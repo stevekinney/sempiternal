@@ -2207,7 +2207,10 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Preview, with separately configured capability.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/nexus-assertions.ts",
+        "fixtures/temporal/standalone-nexus-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2251,7 +2254,10 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Preview, with separately configured capability.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/nexus-assertions.ts",
+        "fixtures/temporal/standalone-nexus-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2295,7 +2301,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Preview, with separately configured capability.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/standalone-nexus-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2339,7 +2347,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Preview, with separately configured capability.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/standalone-nexus-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2383,7 +2393,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Preview, with separately configured capability.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/standalone-nexus-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2427,7 +2439,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Preview, with separately configured capability.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/standalone-nexus-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2586,7 +2600,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Preview, with separately configured capability.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/nexus-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2607,7 +2623,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Preview, with separately configured capability.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/standalone-nexus-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2782,7 +2800,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/nexus-assertions.ts"
+      ]
     },
     {
       "service": "OperatorService",
@@ -2804,7 +2824,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts"
+        "fixtures/temporal/nexus-assertions.ts"
       ]
     },
     {
@@ -2826,7 +2846,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/nexus-assertions.ts"
+      ]
     },
     {
       "service": "OperatorService",
@@ -2848,7 +2870,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts"
+        "fixtures/temporal/nexus-assertions.ts"
       ]
     },
     {
@@ -2870,7 +2892,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/nexus-assertions.ts"
+      ]
     }
   ]
 }

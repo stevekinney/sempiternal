@@ -2,6 +2,7 @@ import {
   ActivityCancellationType,
   allHandlersFinished,
   ApplicationFailure,
+  CancellationScope,
   condition,
   continueAsNew,
   createNexusServiceClient,
@@ -9,6 +10,8 @@ import {
   defineSignal,
   defineUpdate,
   executeChild,
+  isCancellation,
+  NexusOperationCancellationType,
   proxyActivities,
   setHandler,
   sleep,
@@ -93,14 +96,32 @@ export async function nexusHandlerWorkflow(value: string) {
   return `async:${value}`;
 }
 
+export async function nexusHeldWorkflow(value: string) {
+  let released = false;
+  setHandler(finishProbe, () => {
+    released = true;
+  });
+  try {
+    await condition(() => released);
+    return `held:${value}`;
+  } catch (error) {
+    if (isCancellation(error))
+      await CancellationScope.nonCancellable(() => condition(() => released));
+    throw error;
+  }
+}
+
 export async function nexusCallerWorkflow(
   endpoint: string,
-  operation: 'echo' | 'delayed',
+  operation: 'echo' | 'delayed' | 'hold' | 'retry' | 'fail',
   input: string,
+  scheduleToCloseTimeout = 15_000,
 ) {
   const client = createNexusServiceClient({ endpoint, service: echoService });
   return client.executeOperation(operation, input, {
-    scheduleToCloseTimeout: '15s',
+    scheduleToCloseTimeout,
+    cancellationType:
+      NexusOperationCancellationType.WAIT_CANCELLATION_COMPLETED,
   });
 }
 

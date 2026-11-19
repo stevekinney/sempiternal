@@ -2,19 +2,15 @@ import { verifyWorkerDeployments } from './versioning.ts';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { Client } from '@temporalio/client';
 import type { TestWorkflowEnvironment } from '@temporalio/testing';
-import { Worker } from '@temporalio/worker';
 import {
   activityOperations,
   batchOperations,
   namespaceOperations,
-  nexusOperations,
   scheduleOperations,
   wireRecordSchema,
   workerOperations,
-  workflowOperations,
 } from 'temporal-web-core';
 import { createHttpTransport } from 'temporal-web-core/http';
 import {
@@ -28,7 +24,7 @@ import {
   createWorkflowControlOperations,
   createWorkflowOperations,
 } from 'temporal-web-core/server';
-import { echoHandler } from './nexus-handler.ts';
+import { verifyNexus } from './nexus-assertions.ts';
 import { until } from './environment.ts';
 import { verifyWorkflowRules } from './workflow-rule-assertions.ts';
 import { verifyTaskQueueFairness } from './fairness-assertions.ts';
@@ -43,7 +39,11 @@ export async function verifyOperationalDomains(options: {
   probe: { workflowId: string; runId: string };
   preview?: boolean;
   scenario?:
-    'workflow-rules' | 'versioning' | 'taskqueue-fairness' | 'worker-lifecycle';
+    | 'workflow-rules'
+    | 'versioning'
+    | 'taskqueue-fairness'
+    | 'worker-lifecycle'
+    | 'nexus';
   workflowBundle: WorkflowBundleWithSourceMap;
 }) {
   const { environment, namespace, handlerNamespace, taskQueue, prefix } =
@@ -68,27 +68,55 @@ export async function verifyOperationalDomains(options: {
     ),
   ]);
   const origin = 'http://localhost';
-  const context = { connectionId: 'fixture', authorizationKey: randomUUID() };
-  const handler = createHttpHandler({
-    origin,
-    executor,
-    authenticate: () => ({
-      principal: 'fixture-user',
-      scope: context,
-      authorize: ({ resource }) =>
-        !('namespace' in resource) ||
-        [namespace, handlerNamespace].includes(resource.namespace)
-          ? 'allowed'
-          : 'forbidden',
-    }),
-  });
-  const transport = createHttpTransport({
-    endpoint: `${origin}/temporal`,
-    context,
-    headers: () => ({ origin }),
-    fetch: (request, init) => handler(new Request(request, init)),
-  });
+  const connectionId = 'fixture';
+  const fixtureTransport = (administersEndpoints: boolean) => {
+    const context = { connectionId, authorizationKey: randomUUID() };
+    const handler = createHttpHandler({
+      origin,
+      executor,
+      authenticate: () => ({
+        principal: administersEndpoints
+          ? 'fixture-operator'
+          : 'fixture-observer',
+        scope: context,
+        authorize: ({ resource, operation }) => {
+          if (
+            'namespace' in resource &&
+            ![namespace, handlerNamespace].includes(resource.namespace)
+          )
+            return 'forbidden';
+          if (
+            !administersEndpoints &&
+            operation.family === 'nexus-endpoint' &&
+            operation.behavior === 'command'
+          )
+            return 'forbidden';
+          return 'allowed';
+        },
+      }),
+    });
+    return createHttpTransport({
+      endpoint: `${origin}/temporal`,
+      context,
+      headers: () => ({ origin }),
+      fetch: (request, init) => handler(new Request(request, init)),
+    });
+  };
+  const transport = fixtureTransport(true);
   try {
+    const nexus = () =>
+      verifyNexus({
+        environment,
+        transport,
+        endpointObserver: fixtureTransport(false),
+        namespace,
+        handlerNamespace,
+        taskQueue,
+        prefix,
+        workflowBundle: options.workflowBundle,
+        standaloneEnabled: options.preview === true,
+      });
+    if (options.scenario === 'nexus') return { nexus: await nexus() };
     const workerLifecycle = () =>
       verifyWorkerLifecycle({ environment, transport, namespace, prefix });
     if (options.scenario === 'worker-lifecycle')
@@ -118,7 +146,7 @@ export async function verifyOperationalDomains(options: {
       transport,
       execution: {
         kind: 'workflow-execution',
-        connectionId: context.connectionId,
+        connectionId,
         namespace,
         ...options.probe,
       },
@@ -290,72 +318,6 @@ export async function verifyOperationalDomains(options: {
       (result) => result.state === 2,
     );
 
-    const endpointName = `${prefix}-echo`;
-    const handlerTaskQueue = `${prefix}-nexus-handler`;
-    const created = await transport.execute(nexusOperations.createEndpoint, {
-      name: endpointName,
-      targetNamespace: handlerNamespace,
-      taskQueue: handlerTaskQueue,
-    });
-    const endpoint = created.observation.endpoint;
-    assert.ok(
-      endpoint &&
-        typeof endpoint === 'object' &&
-        !Array.isArray(endpoint) &&
-        typeof endpoint.id === 'string' &&
-        typeof endpoint.version === 'string',
-    );
-    const endpointIdentity = {
-      endpointId: endpoint.id,
-      version: endpoint.version,
-    };
-    const remote = await Worker.create({
-      connection: environment.nativeConnection,
-      namespace: handlerNamespace,
-      taskQueue: handlerTaskQueue,
-      workflowsPath: fileURLToPath(new URL('./workflows.ts', import.meta.url)),
-      activities: { echoActivity: async (value: string) => value },
-      nexusServices: [echoHandler(prefix)],
-    });
-    await remote.runUntil(async () => {
-      for (const operation of ['echo', 'delayed'] as const) {
-        const handle = await namespaceClient.workflow.start(
-          'nexusCallerWorkflow',
-          {
-            workflowId: `${prefix}-nexus-${operation}`,
-            taskQueue,
-            args: [endpointName, operation, 'integration'],
-            workflowExecutionTimeout: '30s',
-          },
-        );
-        assert.equal(
-          await handle.result(),
-          operation === 'echo' ? 'sync:integration' : 'async:integration',
-        );
-        const run = {
-          kind: 'workflow-execution' as const,
-          connectionId: 'fixture',
-          namespace,
-          workflowId: handle.workflowId,
-          runId: handle.firstExecutionRunId,
-        };
-        const page = await transport.execute(workflowOperations.history, {
-          execution: run,
-        });
-        const scheduled = page.entries.find(
-          (event) => event.observation.nexusOperationScheduledEventAttributes,
-        );
-        assert.ok(scheduled);
-        const attached = await transport.execute(nexusOperations.attached, {
-          execution: run,
-          scheduledEventId: scheduled.eventId,
-        });
-        assert.ok(
-          Array.isArray(attached.events) && attached.events.length >= 2,
-        );
-      }
-    });
-    await transport.execute(nexusOperations.deleteEndpoint, endpointIdentity);
     const deployment = !options.preview ? await versioning() : undefined;
     return {
       activityId,
@@ -366,7 +328,7 @@ export async function verifyOperationalDomains(options: {
       fairness: await fairness(),
       workerLifecycle: options.preview ? undefined : await workerLifecycle(),
       rules,
-      endpoint: endpointIdentity,
+      nexus: await nexus(),
     };
   } finally {
     await close();

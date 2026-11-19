@@ -43,13 +43,14 @@ if (command === 'verify') {
     scenario === 'workflow-rules' ||
     scenario === 'versioning' ||
     scenario === 'worker-lifecycle' ||
+    scenario === 'nexus' ||
     scenario === 'taskqueue-fairness'
       ? scenario
       : undefined;
   if (
     scenario &&
     !(
-      ['activities', 'workflow-rules', 'taskqueue-fairness'].includes(
+      ['activities', 'workflow-rules', 'taskqueue-fairness', 'nexus'].includes(
         scenario,
       ) && ['standard', 'preview'].includes(profile)
     ) &&
@@ -59,7 +60,7 @@ if (command === 'verify') {
     )
   ) {
     throw new Error(
-      'Supported scenario filters are activities, workflow-rules, and taskqueue-fairness (standard or preview), and task-issues, versioning, and worker-lifecycle (standard)',
+      'Supported scenario filters are activities, workflow-rules, nexus, and taskqueue-fairness (standard or preview), and task-issues, versioning, and worker-lifecycle (standard)',
     );
   }
   const directory =

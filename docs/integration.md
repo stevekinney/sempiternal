@@ -44,6 +44,12 @@ Keep a raw Payload untouched. Choose an in-process codec chain, a configured ser
 
 Encode application mutation values once through the SDK converter or submit an already encoded Payload through the raw service path. Search Attribute values follow the indexing contract. Use the SDK Workflow bundle and converter metadata when replaying an encoded history export. A replay verifies the selected execution history and Workflow bundle.
 
+## Nexus operations
+
+Grant endpoint mutations separately from endpoint observations and Workflow access. Use the endpoint version for update and delete. The attached operation uses the caller's exact Workflow run and its scheduled event ID. Follow a recorded Workflow link to inspect the handler in its own namespace. Keep the handler's operation token opaque.
+
+Standalone start returns an acknowledgement and an exact run ID. Pass that run ID to subsequent observations and controls. The result operation waits for closure and remains subject to observation cancellation and reauthorization. After sending a cancellation, read the execution to distinguish a recorded request from its eventual outcome.
+
 ## Extend a domain
 
 Add a typed operation with a stable ID, strict input schema, response schema, target reference, and authorization action. Install an explicit implementation that supplies the selected namespace to the official SDK RPC. Update the owning RPC entries and regenerate the coverage files. Verify behavior in the appropriate pinned-server fixture before advertising the capability. A provider can implement separate evidence for business approvals, external metrics, or an authenticated principal. Use the host link resolver with exact execution references.

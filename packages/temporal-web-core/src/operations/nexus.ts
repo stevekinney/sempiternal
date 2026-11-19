@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defineOperation } from '../operation.js';
 import type { ConnectionContext, ResourceReference } from '../references.js';
 import { runIdSchema, workflowExecutionSchema } from '../references.js';
 import {
@@ -6,8 +7,9 @@ import {
   eventIdSchema,
   messageInputSchema,
   payloadSchema,
+  wireRecordSchema,
 } from '../wire.js';
-import { pageInput } from '../workflow.js';
+import { acknowledgementSchema, pageInput } from '../workflow.js';
 import {
   criteria,
   durationSchema,
@@ -113,24 +115,31 @@ export const nexusOperations = {
     input: z.strictObject(workflowTarget),
     reference: attachedReference,
   }),
-  start: rawCommand(
-    {
-      id: 'standalone-nexus.start',
-      input: z.strictObject({
-        ...namespaceInput,
-        ...requestId,
-        operationId: name,
-        endpoint: name,
-        service: name,
-        operation: name,
-        input: messageInputSchema,
-        scheduleToCloseTimeout: durationSchema,
-      }),
-      reference: namespaceReference,
-    },
+  start: defineOperation({
+    id: 'standalone-nexus.start',
+    family: 'standalone-nexus',
+    behavior: 'command',
+    idempotency: 'request-id',
+    input: z.strictObject({
+      ...namespaceInput,
+      ...requestId,
+      operationId: name,
+      endpoint: name,
+      service: name,
+      operation: name,
+      input: messageInputSchema,
+      scheduleToCloseTimeout: durationSchema,
+      scheduleToStartTimeout: durationSchema.optional(),
+      startToCloseTimeout: durationSchema.optional(),
+    }),
+    output: acknowledgementSchema.extend({
+      runId: runIdSchema,
+      started: z.boolean(),
+    }),
+    reference: namespaceReference,
     invalidates,
-    'request-id',
-  ),
+    correlation: ({ requestId }) => ({ requestId }),
+  }),
   list: pagedRead({
     id: 'standalone-nexus.list',
     input: z.strictObject(criteria),
@@ -150,9 +159,12 @@ export const nexusOperations = {
     }),
     reference: standaloneReference,
   }),
-  result: rawRead({
+  result: defineOperation({
     id: 'standalone-nexus.result',
+    family: 'standalone-nexus',
+    behavior: 'observation',
     input: z.strictObject(standalone),
+    output: wireRecordSchema,
     reference: standaloneReference,
   }),
   cancel: rawCommand(

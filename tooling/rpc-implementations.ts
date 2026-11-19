@@ -180,8 +180,26 @@ const fixtureOperations: Record<string, string> = {
     'fixtures/temporal/attached-activity-assertions.ts',
   RespondActivityTaskCanceledById:
     'fixtures/temporal/attached-activity-assertions.ts',
-  CreateNexusEndpoint: 'fixtures/temporal/operational-assertions.ts',
-  DeleteNexusEndpoint: 'fixtures/temporal/operational-assertions.ts',
+  CreateNexusEndpoint: 'fixtures/temporal/nexus-assertions.ts',
+  ListNexusEndpoints: 'fixtures/temporal/nexus-assertions.ts',
+  GetNexusEndpoint: 'fixtures/temporal/nexus-assertions.ts',
+  UpdateNexusEndpoint: 'fixtures/temporal/nexus-assertions.ts',
+  DeleteNexusEndpoint: 'fixtures/temporal/nexus-assertions.ts',
+  StartNexusOperationExecution:
+    'fixtures/temporal/nexus-assertions.ts, fixtures/temporal/standalone-nexus-assertions.ts',
+  DescribeNexusOperationExecution:
+    'fixtures/temporal/nexus-assertions.ts, fixtures/temporal/standalone-nexus-assertions.ts',
+  PollNexusOperationExecution:
+    'fixtures/temporal/standalone-nexus-assertions.ts',
+  CountNexusOperationExecutions:
+    'fixtures/temporal/standalone-nexus-assertions.ts',
+  ListNexusOperationExecutions:
+    'fixtures/temporal/standalone-nexus-assertions.ts',
+  RequestCancelNexusOperationExecution:
+    'fixtures/temporal/standalone-nexus-assertions.ts',
+  TerminateNexusOperationExecution: 'fixtures/temporal/nexus-assertions.ts',
+  DeleteNexusOperationExecution:
+    'fixtures/temporal/standalone-nexus-assertions.ts',
   ListSearchAttributes: 'fixtures/temporal/operational-assertions.ts',
   GetSystemInfo: 'fixtures/temporal/operational-assertions.ts',
   GetClusterInfo: 'fixtures/temporal/operational-assertions.ts',

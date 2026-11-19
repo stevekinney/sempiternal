@@ -20,6 +20,31 @@ const { api } = proto.temporal;
 const service = api.workflowservice.v1;
 const operator = api.operatorservice.v1;
 
+async function standalone<T>(operationId: string, dispatch: () => Promise<T>) {
+  try {
+    return await dispatch();
+  } catch (error) {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'code' in error &&
+      error.code === 12 &&
+      'details' in error &&
+      error.details === 'Standalone Nexus operation is disabled'
+    ) {
+      throw new TemporalOperationError({
+        code: 'DISABLED',
+        operationId,
+        message: 'Standalone Nexus operations are disabled in this namespace.',
+        grpcCode: 12,
+        retry: 'do-not-retry',
+        outcome: 'rejected',
+      });
+    }
+    throw error;
+  }
+}
+
 type NexusConnection = Pick<Client, 'workflowService'> & {
   connection: Pick<
     Connection,
@@ -210,54 +235,71 @@ export function createNexusOperations(
           outcome: 'not-dispatched',
           retry: 'do-not-retry',
         });
-      return accepted(
-        normalizeMessage(
-          service.StartNexusOperationExecutionResponse,
-          await send(() =>
-            rpc.startNexusOperationExecution({
-              namespace: input.namespace,
-              identity,
-              requestId: input.requestId,
-              operationId: input.operationId,
-              endpoint: input.endpoint,
-              service: input.service,
-              operation: input.operation,
-              input: payloads[0],
-              scheduleToCloseTimeout: toDuration(input.scheduleToCloseTimeout),
-            }),
-          ),
+      const response = await standalone(nexus.start.descriptor.id, () =>
+        send(() =>
+          rpc.startNexusOperationExecution({
+            namespace: input.namespace,
+            identity,
+            requestId: input.requestId,
+            operationId: input.operationId,
+            endpoint: input.endpoint,
+            service: input.service,
+            operation: input.operation,
+            input: payloads[0],
+            scheduleToCloseTimeout: toDuration(input.scheduleToCloseTimeout),
+            scheduleToStartTimeout: toDuration(input.scheduleToStartTimeout),
+            startToCloseTimeout: toDuration(input.startToCloseTimeout),
+          }),
         ),
-        input.requestId,
       );
+      return {
+        ...accepted(
+          normalizeMessage(
+            service.StartNexusOperationExecutionResponse,
+            response,
+          ),
+          input.requestId,
+        ),
+        runId: response.runId,
+        started: response.started,
+      };
     }),
     read(nexus.describe, async (input) =>
       normalizeMessage(
         service.DescribeNexusOperationExecutionResponse,
-        await rpc.describeNexusOperationExecution(input),
+        await standalone(nexus.describe.descriptor.id, () =>
+          rpc.describeNexusOperationExecution(input),
+        ),
       ),
     ),
     read(nexus.result, async (input) =>
       normalizeMessage(
         service.PollNexusOperationExecutionResponse,
-        await rpc.pollNexusOperationExecution({
-          ...input,
-          waitStage:
-            api.enums.v1.NexusOperationWaitStage
-              .NEXUS_OPERATION_WAIT_STAGE_CLOSED,
-        }),
+        await standalone(nexus.result.descriptor.id, () =>
+          rpc.pollNexusOperationExecution({
+            ...input,
+            waitStage:
+              api.enums.v1.NexusOperationWaitStage
+                .NEXUS_OPERATION_WAIT_STAGE_CLOSED,
+          }),
+        ),
       ),
     ),
     read(nexus.count, async (input) =>
       normalizeMessage(
         service.CountNexusOperationExecutionsResponse,
-        await rpc.countNexusOperationExecutions(input),
+        await standalone(nexus.count.descriptor.id, () =>
+          rpc.countNexusOperationExecutions(input),
+        ),
       ),
     ),
     page(nexus.list, async ({ cursor: continuation, ...input }) => {
-      const response = await rpc.listNexusOperationExecutions({
-        ...input,
-        nextPageToken: token(continuation),
-      });
+      const response = await standalone(nexus.list.descriptor.id, () =>
+        rpc.listNexusOperationExecutions({
+          ...input,
+          nextPageToken: token(continuation),
+        }),
+      );
       const schema = api.nexus.v1.NexusOperationExecutionListInfo;
       return {
         entries: response.operations.map((entry) =>
@@ -274,8 +316,10 @@ export function createNexusOperations(
       accepted(
         normalizeMessage(
           service.RequestCancelNexusOperationExecutionResponse,
-          await send(() =>
-            rpc.requestCancelNexusOperationExecution({ ...input, identity }),
+          await standalone(nexus.cancel.descriptor.id, () =>
+            send(() =>
+              rpc.requestCancelNexusOperationExecution({ ...input, identity }),
+            ),
           ),
         ),
         input.requestId,
@@ -285,8 +329,10 @@ export function createNexusOperations(
       accepted(
         normalizeMessage(
           service.TerminateNexusOperationExecutionResponse,
-          await send(() =>
-            rpc.terminateNexusOperationExecution({ ...input, identity }),
+          await standalone(nexus.terminate.descriptor.id, () =>
+            send(() =>
+              rpc.terminateNexusOperationExecution({ ...input, identity }),
+            ),
           ),
         ),
         input.requestId,
@@ -296,7 +342,9 @@ export function createNexusOperations(
       accepted(
         normalizeMessage(
           service.DeleteNexusOperationExecutionResponse,
-          await send(() => rpc.deleteNexusOperationExecution(input)),
+          await standalone(nexus.delete.descriptor.id, () =>
+            send(() => rpc.deleteNexusOperationExecution(input)),
+          ),
         ),
       ),
     ),

@@ -29,6 +29,7 @@
       "history.enableStandaloneActivityOperatorCommands=true",
       "frontend.enableBatchOperationsForStandaloneActivities=true",
       "frontend.workflowRulesAPIsEnabled=false",
+      "nexusoperation.enableStandalone=false",
       "matching.enableFairness=true",
       "matching.autoEnableV2=false",
       "matching.numTaskqueueReadPartitions=1",
@@ -37,6 +38,8 @@
     ],
     "preview": [
       "frontend.workflowRulesAPIsEnabled=true",
+      "history.enableChasm=true",
+      "nexusoperation.enableStandalone=true",
       "matching.enableFairness=false",
       "matching.autoEnableV2=false",
       "matching.numTaskqueueReadPartitions=1",
