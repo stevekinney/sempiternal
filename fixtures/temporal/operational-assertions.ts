@@ -6,7 +6,6 @@ import { Client } from '@temporalio/client';
 import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import {
   activityOperations,
-  batchOperations,
   namespaceOperations,
   scheduleOperations,
   wireRecordSchema,
@@ -29,6 +28,7 @@ import { until } from './environment.ts';
 import { verifyWorkflowRules } from './workflow-rule-assertions.ts';
 import { verifyTaskQueueFairness } from './fairness-assertions.ts';
 import { verifyWorkerLifecycle } from './worker-lifecycle-assertions.ts';
+import { verifyBatchOperations } from './batch-assertions.ts';
 
 export async function verifyOperationalDomains(options: {
   environment: TestWorkflowEnvironment;
@@ -43,6 +43,7 @@ export async function verifyOperationalDomains(options: {
     | 'versioning'
     | 'taskqueue-fairness'
     | 'worker-lifecycle'
+    | 'batch'
     | 'nexus';
   workflowBundle: WorkflowBundleWithSourceMap;
 }) {
@@ -104,6 +105,14 @@ export async function verifyOperationalDomains(options: {
   };
   const transport = fixtureTransport(true);
   try {
+    const batch = () =>
+      verifyBatchOperations({
+        client: environment.client,
+        transport,
+        namespace,
+        prefix,
+      });
+    if (options.scenario === 'batch') return { batch: await batch() };
     const nexus = () =>
       verifyNexus({
         environment,
@@ -298,32 +307,12 @@ export async function verifyOperationalDomains(options: {
       scheduleId,
     });
 
-    const jobId = `${prefix}-batch`;
-    await transport.execute(batchOperations.start, {
-      namespace,
-      jobId,
-      reason: 'owned zero-target fixture',
-      action: 'terminate',
-      target: { type: 'query', query: `WorkflowId = "${prefix}-absent"` },
-      maxOperationsPerSecond: 5,
-    });
-    await until(
-      'zero-target batch',
-      (signal) =>
-        transport.execute(
-          batchOperations.describe,
-          { namespace, jobId },
-          { signal },
-        ),
-      (result) => result.state === 2,
-    );
-
     const deployment = !options.preview ? await versioning() : undefined;
     return {
       activityId,
       activityRunId: activity.runId,
       scheduleId,
-      batchJobId: jobId,
+      batch: await batch(),
       deployment,
       fairness: await fairness(),
       workerLifecycle: options.preview ? undefined : await workerLifecycle(),

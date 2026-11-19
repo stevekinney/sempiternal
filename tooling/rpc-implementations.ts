@@ -220,9 +220,11 @@ const fixtureOperations: Record<string, string> = {
   PatchSchedule: 'fixtures/temporal/operational-assertions.ts',
   DeleteSchedule: 'fixtures/temporal/operational-assertions.ts',
   DescribeBatchOperation:
-    'fixtures/temporal/operational-assertions.ts, fixtures/temporal/standalone-activity-assertions.ts',
+    'fixtures/temporal/batch-assertions.ts, fixtures/temporal/standalone-activity-assertions.ts',
+  ListBatchOperations: 'fixtures/temporal/batch-assertions.ts',
   StartBatchOperation:
-    'fixtures/temporal/operational-assertions.ts, fixtures/temporal/standalone-activity-assertions.ts, fixtures/temporal/activity-assertions.ts (preview)',
+    'fixtures/temporal/batch-assertions.ts, fixtures/temporal/standalone-activity-assertions.ts, fixtures/temporal/activity-assertions.ts (preview)',
+  StopBatchOperation: 'fixtures/temporal/batch-assertions.ts',
 };
 
 export function rpcFixtureTests(method: string): string[] {

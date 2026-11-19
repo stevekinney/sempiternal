@@ -18,6 +18,8 @@ Async completion, failure, heartbeat, and cancellation reporting accept an exact
 
 For standalone Activity batches, pass an `exact-activities` or `activity-query` target to `batchOperations.start`. A single exact batch uses one authorized connection and namespace, and the host authorizes each target for the requested action. Grant query-based batches only when the caller may act on all executions the supplied query can select. Observe the job and its targets after an accepted start. The server can enable Activity batch actions independently of individual operator commands.
 
+For a bounded Workflow batch, pass an `exact` target with exact Workflow and Run IDs. `batchOperations.stop` acknowledges a stop request. Read `batchOperations.describe` and then describe individual executions to see which actions took effect. Server 1.32.2 reported a stopped job as Failed even though it had already terminated some targets. A completed batch can report a mix of successful and failed target actions.
+
 ## Workflow Rules
 
 `namespaceOperations.createRule` registers an Activity predicate and a `pause-activity` action. Scope the rule with a Workflow Visibility predicate and set an expiry where appropriate. The pinned frontend persists the rule in namespace configuration, so observing the new definition and its effect on an Activity are separate steps. The adapter reports `DISABLED` when rule administration is disabled and `UNSUPPORTED` when the service rejects manual triggering. See [server prerequisites](compatibility.md).

@@ -28,6 +28,8 @@
       "matching.wv.VersionDrainageStatusRefreshInterval=\"1s\"",
       "history.enableStandaloneActivityOperatorCommands=true",
       "frontend.enableBatchOperationsForStandaloneActivities=true",
+      "worker.batcherRPS=1",
+      "worker.batcherConcurrency=1",
       "frontend.workflowRulesAPIsEnabled=false",
       "nexusoperation.enableStandalone=false",
       "matching.enableFairness=true",
@@ -45,6 +47,8 @@
       "matching.numTaskqueueReadPartitions=1",
       "matching.numTaskqueueWritePartitions=1",
       "history.enableStandaloneActivityOperatorCommands=false",
+      "worker.batcherRPS=1",
+      "worker.batcherConcurrency=1",
       "frontend.enableBatchOperationsForStandaloneActivities=false"
     ],
     "stress": []

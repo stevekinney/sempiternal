@@ -1625,7 +1625,7 @@
       "prerequisite": "Each batch action has its own prerequisite.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts",
+        "fixtures/temporal/batch-assertions.ts",
         "fixtures/temporal/standalone-activity-assertions.ts",
         "fixtures/temporal/activity-assertions.ts (preview)"
       ]
@@ -1649,7 +1649,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Each batch action has its own prerequisite.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/batch-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1671,7 +1673,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts",
+        "fixtures/temporal/batch-assertions.ts",
         "fixtures/temporal/standalone-activity-assertions.ts"
       ]
     },
@@ -1694,7 +1696,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/batch-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",

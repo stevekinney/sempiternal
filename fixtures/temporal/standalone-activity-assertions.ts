@@ -173,7 +173,7 @@ export async function verifyStandaloneActivities(options: {
     maxOperationsPerSecond: 10,
     target: {
       type: 'exact-activities',
-      executions: batchTargets.map((target) => ({
+      executions: [...batchTargets, terminated].map((target) => ({
         kind: 'activity-execution' as const,
         connectionId,
         ...target,
@@ -192,7 +192,9 @@ export async function verifyStandaloneActivities(options: {
     (result) => result.state === 2 || result.state === 3,
   );
   assert.equal(batchStatus.state, 2);
+  assert.equal(batchStatus.totalOperationCount, '3');
   assert.equal(batchStatus.completeOperationCount, '2');
+  assert.equal(batchStatus.failureOperationCount, '1');
   await Promise.all(
     batchTargets.map((target) =>
       until(
@@ -304,5 +306,13 @@ export async function verifyStandaloneActivities(options: {
     },
     Boolean,
   );
-  return { execution, canceled, terminated, failed, inspected, batchJobId };
+  return {
+    execution,
+    canceled,
+    terminated,
+    failed,
+    inspected,
+    batchJobId,
+    batchStatus,
+  };
 }
