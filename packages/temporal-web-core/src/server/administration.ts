@@ -6,6 +6,7 @@ import {
   scheduleOperations as schedule,
 } from '../operations/administration.js';
 import type { OperationInput } from '../operation.js';
+import { TemporalOperationError } from '../protocol.js';
 import { createBatchOperations } from './batch.js';
 import { createPayloadEncoder } from './data-converter.js';
 import { normalizeMessage } from './protobuf.js';
@@ -21,6 +22,37 @@ import {
 const { api } = proto.temporal;
 const service = api.workflowservice.v1;
 const operator = api.operatorservice.v1;
+const archivalStates = {
+  enabled: api.enums.v1.ArchivalState.ARCHIVAL_STATE_ENABLED,
+  disabled: api.enums.v1.ArchivalState.ARCHIVAL_STATE_DISABLED,
+};
+const unavailableArchival = new Set([
+  'Cluster is not configured for visibility archival.',
+  'Cluster is not configured for reading archived visibility records.',
+  'Namespace is not configured for visibility archival.',
+]);
+function archivalConfiguration({
+  historyArchival,
+  visibilityArchival,
+}: Pick<
+  OperationInput<typeof namespace.register>,
+  'historyArchival' | 'visibilityArchival'
+>) {
+  return {
+    historyArchivalState: historyArchival
+      ? archivalStates[historyArchival.state]
+      : undefined,
+    historyArchivalUri:
+      historyArchival?.state === 'enabled' ? historyArchival.uri : undefined,
+    visibilityArchivalState: visibilityArchival
+      ? archivalStates[visibilityArchival.state]
+      : undefined,
+    visibilityArchivalUri:
+      visibilityArchival?.state === 'enabled'
+        ? visibilityArchival.uri
+        : undefined,
+  };
+}
 const overlapPolicies = {
   skip: 1,
   'buffer-one': 2,
@@ -117,34 +149,85 @@ export function createAdministrationOperations(
         await connection.operatorService.listSearchAttributes(input),
       ),
     ),
-    command(namespace.register, async ({ retention, ...input }, _, send) =>
-      accepted(
-        normalizeMessage(
-          service.RegisterNamespaceResponse,
-          await send(() =>
-            rpc.registerNamespace({
-              ...input,
-              workflowExecutionRetentionPeriod: toDuration(retention),
-            }),
+    command(
+      namespace.register,
+      async (
+        { retention, historyArchival, visibilityArchival, ...input },
+        _,
+        send,
+      ) =>
+        accepted(
+          normalizeMessage(
+            service.RegisterNamespaceResponse,
+            await send(() =>
+              rpc.registerNamespace({
+                ...input,
+                ...archivalConfiguration({
+                  historyArchival,
+                  visibilityArchival,
+                }),
+                workflowExecutionRetentionPeriod: toDuration(retention),
+              }),
+            ),
           ),
         ),
-      ),
     ),
-    command(namespace.update, async ({ namespace, ...updateInfo }, _, send) =>
-      accepted(
-        normalizeMessage(
-          service.UpdateNamespaceResponse,
-          await send(() => rpc.updateNamespace({ namespace, updateInfo })),
+    command(
+      namespace.update,
+      async (
+        { namespace, historyArchival, visibilityArchival, ...updateInfo },
+        _,
+        send,
+      ) =>
+        accepted(
+          normalizeMessage(
+            service.UpdateNamespaceResponse,
+            await send(() =>
+              rpc.updateNamespace({
+                namespace,
+                updateInfo,
+                config:
+                  historyArchival || visibilityArchival
+                    ? archivalConfiguration({
+                        historyArchival,
+                        visibilityArchival,
+                      })
+                    : undefined,
+              }),
+            ),
+          ),
         ),
-      ),
     ),
     page(
       namespace.archivedExecutions,
       async ({ cursor: continuation, ...input }) => {
-        const response = await rpc.listArchivedWorkflowExecutions({
-          ...input,
-          nextPageToken: token(continuation),
-        });
+        const response = await rpc
+          .listArchivedWorkflowExecutions({
+            ...input,
+            nextPageToken: token(continuation),
+          })
+          .catch((error: unknown) => {
+            if (
+              error &&
+              typeof error === 'object' &&
+              'code' in error &&
+              error.code === 3 &&
+              'details' in error &&
+              typeof error.details === 'string' &&
+              unavailableArchival.has(error.details)
+            ) {
+              throw new TemporalOperationError({
+                code: 'DISABLED',
+                operationId: namespace.archivedExecutions.descriptor.id,
+                message:
+                  'Archived Visibility is disabled for this namespace or cluster.',
+                grpcCode: 3,
+                outcome: 'rejected',
+                retry: 'do-not-retry',
+              });
+            }
+            throw error;
+          });
         const schema = api.workflow.v1.WorkflowExecutionInfo;
         return {
           entries: response.executions.map((entry) =>

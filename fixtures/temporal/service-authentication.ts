@@ -10,6 +10,7 @@ import Long from 'long';
 import { recordedAttribution, workflowOperations } from 'temporal-web-core';
 import type { WorkflowExecution } from 'temporal-web-core';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
+import { verifyArchival } from './archival-assertions.ts';
 import { operationErrorMatches, until } from './environment.ts';
 import { fixtureTransport } from './workflow-assertions.ts';
 
@@ -68,7 +69,17 @@ async function verifyServiceAuthentication() {
       ),
       writeFile(
         join(directory, 'dynamic.yaml'),
-        `frontend.enablePrincipalPropagation:\n  - value: true\n    constraints:\n      namespace: ${enabled}\n`,
+        `frontend.enablePrincipalPropagation:
+  - value: true
+    constraints:
+      namespace: ${enabled}
+system.namespaceMinRetentionLocal:
+  - value: 1s
+history.archivalProcessorArchiveDelay:
+  - value: 0s
+history.retentionTimerJitterDuration:
+  - value: 0s
+`,
       ),
     ]);
     container = await docker(
@@ -214,6 +225,11 @@ async function verifyServiceAuthentication() {
       operationErrorMatches('FORBIDDEN'),
     );
 
+    const archival = await verifyArchival(
+      admin,
+      `toolkit-archive-${id}`,
+      disabled,
+    );
     console.log(
       JSON.stringify(
         {
@@ -223,6 +239,7 @@ async function verifyServiceAuthentication() {
           expiredDenied: true,
           anonymousDenied: true,
           namespaceGrantEnforced: true,
+          archival,
         },
         null,
         2,

@@ -119,7 +119,10 @@ const fixtureOperations: Record<string, string> = {
   ListWorkflowExecutions:
     'fixtures/temporal/workflow-assertions.ts, fixtures/temporal/task-issue-assertions.ts',
   GetWorkflowExecutionHistory:
-    'fixtures/temporal/workflow-assertions.ts, fixtures/temporal/stress.ts',
+    'fixtures/temporal/workflow-assertions.ts, fixtures/temporal/stress.ts, fixtures/temporal/archival-assertions.ts',
+  ListArchivedWorkflowExecutions: 'fixtures/temporal/archival-assertions.ts',
+  RegisterNamespace: 'fixtures/temporal/archival-assertions.ts',
+  UpdateNamespace: 'fixtures/temporal/archival-assertions.ts',
   GetWorkflowExecutionHistoryReverse:
     'fixtures/temporal/workflow-assertions.ts',
   StartWorkflowExecution: 'fixtures/temporal/workflow-assertions.ts',

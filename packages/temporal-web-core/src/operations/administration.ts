@@ -267,6 +267,14 @@ const ruleReference = (
   { connectionId }: ConnectionContext,
 ): ResourceReference => ({ kind: 'workflow-rule', connectionId, ...input });
 const ruleInvalidations = ['workflow-rule.describe', 'workflow-rule.list'];
+const archivalSetting = z.discriminatedUnion('state', [
+  z.strictObject({ state: z.literal('disabled') }),
+  z.strictObject({ state: z.literal('enabled'), uri: z.url().max(2048) }),
+]);
+const archivalSettings = {
+  historyArchival: archivalSetting.optional(),
+  visibilityArchival: archivalSetting.optional(),
+};
 export const namespaceOperations = {
   describe: rawRead({
     id: 'namespace.describe',
@@ -291,6 +299,7 @@ export const namespaceOperations = {
         description: z.string().max(4096),
         retention: durationSchema,
         ownerEmail: z.email().optional(),
+        ...archivalSettings,
       }),
       reference: namespaceReference,
     },
@@ -303,6 +312,7 @@ export const namespaceOperations = {
         ...namespaceInput,
         description: z.string().max(4096),
         ownerEmail: z.email().optional(),
+        ...archivalSettings,
       }),
       reference: namespaceReference,
     },

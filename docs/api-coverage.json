@@ -20,7 +20,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/archival-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -83,7 +85,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/archival-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -177,7 +181,8 @@
       "implementation": "adapter-present",
       "tests": [
         "fixtures/temporal/workflow-assertions.ts",
-        "fixtures/temporal/stress.ts"
+        "fixtures/temporal/stress.ts",
+        "fixtures/temporal/archival-assertions.ts"
       ]
     },
     {
@@ -662,7 +667,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Requires configured archival and archive visibility.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/archival-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",

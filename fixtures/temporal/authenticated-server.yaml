@@ -77,6 +77,31 @@ clusterMetadata:
 dcRedirectionPolicy:
   policy: noop
 
+archival:
+  history:
+    state: enabled
+    enableRead: true
+    provider:
+      filestore:
+        fileMode: '0666'
+        dirMode: '0766'
+  visibility:
+    state: enabled
+    enableRead: true
+    provider:
+      filestore:
+        fileMode: '0666'
+        dirMode: '0766'
+
+namespaceDefaults:
+  archival:
+    history:
+      state: disabled
+      URI: file:///tmp/fixture-history
+    visibility:
+      state: disabled
+      URI: file:///tmp/fixture-visibility
+
 dynamicConfigClient:
   filepath: /fixture/dynamic.yaml
   pollInterval: 10s
