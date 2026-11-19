@@ -28,6 +28,7 @@ import {
 } from 'temporal-web-core/server';
 import { echoHandler } from './nexus-handler.ts';
 import { until } from './environment.ts';
+import { verifyWorkflowRules } from './workflow-rule-assertions.ts';
 
 export async function verifyOperationalDomains(options: {
   environment: TestWorkflowEnvironment;
@@ -35,7 +36,9 @@ export async function verifyOperationalDomains(options: {
   handlerNamespace: string;
   taskQueue: string;
   prefix: string;
+  probe: { workflowId: string; runId: string };
   preview?: boolean;
+  rulesOnly?: boolean;
   workflowBundle: WorkflowBundleWithSourceMap;
 }) {
   const { environment, namespace, handlerNamespace, taskQueue, prefix } =
@@ -80,6 +83,18 @@ export async function verifyOperationalDomains(options: {
     fetch: (request, init) => handler(new Request(request, init)),
   });
   try {
+    const rules = await verifyWorkflowRules({
+      transport,
+      execution: {
+        kind: 'workflow-execution',
+        connectionId: context.connectionId,
+        namespace,
+        ...options.probe,
+      },
+      prefix,
+      enabled: options.preview === true,
+    });
+    if (options.rulesOnly) return { rules };
     const queue = {
       kind: 'task-queue' as const,
       connectionId: 'fixture',
@@ -97,12 +112,6 @@ export async function verifyOperationalDomains(options: {
       { namespace },
     );
     assert.ok(schema.customAttributes);
-    if (options.preview) {
-      const rules = await transport.execute(namespaceOperations.listRules, {
-        namespace,
-      });
-      assert.ok(rules);
-    }
     const count = await transport.execute(
       namespaceOperations.systemInformation,
       {},
@@ -303,6 +312,7 @@ export async function verifyOperationalDomains(options: {
       scheduleId,
       batchJobId: jobId,
       deployment,
+      rules,
       endpoint: endpointIdentity,
     };
   } finally {

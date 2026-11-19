@@ -233,6 +233,11 @@ export const batchOperations = {
 };
 
 const rule = { ...namespaceInput, ruleId: name };
+const ruleReference = (
+  input: { namespace: string; ruleId: string },
+  { connectionId }: ConnectionContext,
+): ResourceReference => ({ kind: 'workflow-rule', connectionId, ...input });
+const ruleInvalidations = ['workflow-rule.describe', 'workflow-rule.list'];
 export const namespaceOperations = {
   describe: rawRead({
     id: 'namespace.describe',
@@ -326,21 +331,48 @@ export const namespaceOperations = {
   rule: rawRead({
     id: 'workflow-rule.describe',
     input: z.strictObject(rule),
-    reference: ({ namespace, ruleId }, { connectionId }) => ({
-      kind: 'workflow-rule',
-      namespace,
-      ruleId,
-      connectionId,
-    }),
+    reference: ruleReference,
   }),
   listRules: rawRead({
     id: 'workflow-rule.list',
-    input: z.strictObject({
-      ...namespaceInput,
-      cursor: base64Schema.optional(),
-    }),
+    input: namespace,
     reference: namespaceReference,
   }),
+  createRule: rawCommand(
+    {
+      id: 'workflow-rule.create',
+      input: z.strictObject({
+        ...rule,
+        description: z.string().max(4096),
+        visibilityQuery: z.string().min(1).max(65_536).optional(),
+        expiresAt: preciseTimeSchema.optional(),
+        activityPredicate: z.string().trim().min(1).max(65_536),
+        action: z.literal('pause-activity'),
+      }),
+      reference: ({ namespace, ruleId }, context) =>
+        ruleReference({ namespace, ruleId }, context),
+    },
+    ruleInvalidations,
+  ),
+  deleteRule: rawCommand(
+    {
+      id: 'workflow-rule.delete',
+      input: z.strictObject(rule),
+      reference: ruleReference,
+    },
+    ruleInvalidations,
+  ),
+  triggerRule: rawCommand(
+    {
+      id: 'workflow-rule.trigger',
+      input: z.strictObject({
+        execution: workflowExecutionSchema,
+        ruleId: name,
+      }),
+      reference: ({ execution }) => execution,
+    },
+    ['workflow.describe', 'history.page'],
+  ),
   systemInformation: rawRead({
     id: 'server.system-info',
     input: z.strictObject({}),

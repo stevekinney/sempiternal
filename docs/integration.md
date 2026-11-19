@@ -16,6 +16,10 @@ Async completion, failure, heartbeat, and cancellation reporting accept an exact
 
 For standalone Activity batches, pass an `exact-activities` or `activity-query` target to `batchOperations.start`. A single exact batch uses one authorized connection and namespace, and the host authorizes each target for the requested action. Grant query-based batches only when the caller may act on all executions the supplied query can select. Observe the job and its targets after an accepted start. The server can enable Activity batch actions independently of individual operator commands.
 
+## Workflow Rules
+
+`namespaceOperations.createRule` registers an Activity predicate and a `pause-activity` action. Scope the rule with a Workflow Visibility predicate and set an expiry where appropriate. The pinned frontend persists the rule in namespace configuration, so observing the new definition and its effect on an Activity are separate steps. The adapter reports `DISABLED` when rule administration is disabled and `UNSUPPORTED` when the service rejects manual triggering. See [server prerequisites](compatibility.md).
+
 ## Resource ownership
 
 Construct a resource with a getter for its inputs. For a transport-owned read, seed `{ key, data, receivedAt }` from SSR where possible. The resource reuses a matching seed when it acquires its first activation lease. A component can acquire a lease with the `activateResource` attachment, and a parent can share the resource through Svelte context. Dispose the resource when its owner is destroyed. `refresh()` resolves after current work succeeds. Superseded or canceled reads reject with `CANCELED` and leave the replacement's visible errors alone.

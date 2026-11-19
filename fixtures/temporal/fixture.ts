@@ -41,11 +41,14 @@ if (command === 'verify') {
   const scenario = values.scenario;
   if (
     scenario &&
-    !(scenario === 'activities' && ['standard', 'preview'].includes(profile)) &&
+    !(
+      ['activities', 'workflow-rules'].includes(scenario) &&
+      ['standard', 'preview'].includes(profile)
+    ) &&
     !(scenario === 'task-issues' && profile === 'standard')
   ) {
     throw new Error(
-      'Supported scenario filters are activities (standard or preview) and task-issues (standard)',
+      'Supported scenario filters are activities and workflow-rules (standard or preview) and task-issues (standard)',
     );
   }
   const directory =
@@ -110,14 +113,17 @@ if (command === 'verify') {
               })
             : undefined,
         operational:
-          !scenario && (profile === 'standard' || profile === 'preview')
+          (!scenario || scenario === 'workflow-rules') &&
+          (profile === 'standard' || profile === 'preview')
             ? await verifyOperationalDomains({
                 environment,
                 namespace,
                 handlerNamespace,
                 taskQueue,
                 prefix,
+                probe,
                 preview: profile === 'preview',
+                rulesOnly: scenario === 'workflow-rules',
                 workflowBundle,
               })
             : undefined,

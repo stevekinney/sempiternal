@@ -1792,16 +1792,22 @@
       "family": "workflow-rule",
       "behavior": "command",
       "disposition": "server-only",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "workflow-rule.create"
+      ],
+      "authorizationActions": [
+        "temporal.workflow-rule.create"
+      ],
       "request": "temporal.api.workflowservice.v1.CreateWorkflowRuleRequest",
       "response": "temporal.api.workflowservice.v1.CreateWorkflowRuleResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Requires a server/profile implementing rules.",
-      "implementation": "pending",
-      "tests": []
+      "prerequisite": "Requires frontend.workflowRulesAPIsEnabled in Server 1.32.2.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/workflow-rule-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1820,9 +1826,11 @@
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Requires a server/profile implementing rules.",
+      "prerequisite": "Requires frontend.workflowRulesAPIsEnabled in Server 1.32.2.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/workflow-rule-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1830,16 +1838,22 @@
       "family": "workflow-rule",
       "behavior": "command",
       "disposition": "server-only",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "workflow-rule.delete"
+      ],
+      "authorizationActions": [
+        "temporal.workflow-rule.delete"
+      ],
       "request": "temporal.api.workflowservice.v1.DeleteWorkflowRuleRequest",
       "response": "temporal.api.workflowservice.v1.DeleteWorkflowRuleResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Requires a server/profile implementing rules.",
-      "implementation": "pending",
-      "tests": []
+      "prerequisite": "Requires frontend.workflowRulesAPIsEnabled in Server 1.32.2.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/workflow-rule-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1858,10 +1872,10 @@
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Requires a server/profile implementing rules.",
+      "prerequisite": "Requires frontend.workflowRulesAPIsEnabled in Server 1.32.2.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts (preview)"
+        "fixtures/temporal/workflow-rule-assertions.ts"
       ]
     },
     {
@@ -1870,16 +1884,23 @@
       "family": "workflow-rule",
       "behavior": "command",
       "disposition": "server-only",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "workflow-rule.trigger"
+      ],
+      "authorizationActions": [
+        "temporal.workflow-rule.trigger"
+      ],
       "request": "temporal.api.workflowservice.v1.TriggerWorkflowRuleRequest",
       "response": "temporal.api.workflowservice.v1.TriggerWorkflowRuleResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Requires a server/profile implementing rules.",
-      "implementation": "pending",
-      "tests": []
+      "prerequisite": "Server 1.32.2 always rejects manual triggering as unimplemented.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/workflow-rule-assertions.ts (preview",
+        "unsupported)"
+      ]
     },
     {
       "service": "WorkflowService",

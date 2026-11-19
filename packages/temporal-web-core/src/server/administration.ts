@@ -12,6 +12,7 @@ import { TemporalOperationError } from '../protocol.js';
 import { workflowOperations } from '../workflow.js';
 import { createPayloadEncoder } from './data-converter.js';
 import { normalizeMessage } from './protobuf.js';
+import { createWorkflowRuleOperations } from './workflow-rules.js';
 import {
   accepted,
   createRpcAdapters,
@@ -214,20 +215,9 @@ export function createAdministrationOperations(
         ),
       ),
     ),
-    read(namespace.rule, async (input) =>
-      normalizeMessage(
-        service.DescribeWorkflowRuleResponse,
-        await rpc.describeWorkflowRule(input),
-      ),
-    ),
-    read(namespace.listRules, async ({ namespace, cursor }) =>
-      normalizeMessage(
-        service.ListWorkflowRulesResponse,
-        await rpc.listWorkflowRules({
-          namespace,
-          nextPageToken: token(cursor),
-        }),
-      ),
+    ...createWorkflowRuleOperations(
+      { connection, workflowService: rpc },
+      identity,
     ),
     read(namespace.systemInformation, async () =>
       normalizeMessage(
