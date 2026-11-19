@@ -128,6 +128,29 @@ export function createWorkerOperations(
         await rpc.describeWorker(input),
       ),
     ),
+    command(worker.updateConfiguration, async (input, _, send) => {
+      const {
+        namespace,
+        workerInstanceKey,
+        workerGroupingKey,
+        reason,
+        workflowCacheSize,
+      } = input;
+      const response = await send(() =>
+        rpc.updateWorkerConfig({
+          namespace,
+          identity,
+          reason,
+          workerConfig: { workflowCacheSize },
+          updateMask: { paths: ['workflow_cache_size'] },
+          selector: { workerInstanceKey },
+          resourceId: workerGroupingKey,
+        }),
+      );
+      return accepted(
+        normalizeMessage(service.UpdateWorkerConfigResponse, response),
+      );
+    }),
     page(
       deployment.list,
       async ({ namespace, pageSize, cursor: continuation }) => {
@@ -171,6 +194,99 @@ export function createWorkerOperations(
             reportTaskQueueStats,
           }),
         ),
+    ),
+    command(
+      deployment.create,
+      async ({ deployment: deploymentName, ...input }, _, send) => {
+        const response = await send(() =>
+          rpc.createWorkerDeployment({ ...input, deploymentName, identity }),
+        );
+        return accepted(
+          normalizeMessage(service.CreateWorkerDeploymentResponse, response),
+          input.requestId,
+        );
+      },
+    ),
+    command(
+      deployment.createVersion,
+      async ({ deployment: deploymentName, buildId, ...input }, _, send) => {
+        const response = await send(() =>
+          rpc.createWorkerDeploymentVersion({
+            ...input,
+            deploymentVersion: { deploymentName, buildId },
+            identity,
+          }),
+        );
+        return accepted(
+          normalizeMessage(
+            service.CreateWorkerDeploymentVersionResponse,
+            response,
+          ),
+          input.requestId,
+        );
+      },
+    ),
+    command(
+      deployment.delete,
+      async ({ namespace, deployment: deploymentName }, _, send) => {
+        const response = await send(() =>
+          rpc.deleteWorkerDeployment({ namespace, deploymentName, identity }),
+        );
+        return accepted(
+          normalizeMessage(service.DeleteWorkerDeploymentResponse, response),
+        );
+      },
+    ),
+    command(
+      deployment.deleteVersion,
+      async (
+        { namespace, deployment: deploymentName, buildId, skipDrainage },
+        _,
+        send,
+      ) => {
+        const response = await send(() =>
+          rpc.deleteWorkerDeploymentVersion({
+            namespace,
+            deploymentVersion: { deploymentName, buildId },
+            identity,
+            skipDrainage,
+          }),
+        );
+        return accepted(
+          normalizeMessage(
+            service.DeleteWorkerDeploymentVersionResponse,
+            response,
+          ),
+        );
+      },
+    ),
+    command(
+      deployment.setManager,
+      async (
+        { namespace, deployment: deploymentName, conflictToken, change },
+        _,
+        send,
+      ) => {
+        const manager =
+          change.kind === 'self'
+            ? { self: true }
+            : { managerIdentity: change.kind === 'set' ? change.identity : '' };
+        const response = await send(() =>
+          rpc.setWorkerDeploymentManager({
+            ...manager,
+            namespace,
+            deploymentName,
+            identity,
+            conflictToken: token(conflictToken),
+          }),
+        );
+        return accepted(
+          normalizeMessage(
+            service.SetWorkerDeploymentManagerResponse,
+            response,
+          ),
+        );
+      },
     ),
     command(
       deployment.setCurrent,

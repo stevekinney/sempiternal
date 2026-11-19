@@ -151,6 +151,24 @@ export function createWorkflowHistoryOperations(
     installOperation(operations.history, (input, context) =>
       history(input, context, false, input.source === 'allow-archive'),
     ),
+    installOperation(operations.reverseHistory, async (input, context) => {
+      const { execution, pageSize, cursor: continuation } = input;
+      const result = await call(context, () =>
+        rpc.getWorkflowExecutionHistoryReverse({
+          namespace: execution.namespace,
+          execution,
+          maximumPageSize: pageSize ?? 100,
+          nextPageToken: continuation ? base64ToBytes(continuation) : undefined,
+        }),
+      );
+      return {
+        execution,
+        source: 'history' as const,
+        order: 'newest-first' as const,
+        entries: result.history?.events?.map(event) ?? [],
+        cursor: cursor(result.nextPageToken),
+      };
+    }),
     installOperation(operations.followHistory, (input, context) =>
       history(input, context, true),
     ),

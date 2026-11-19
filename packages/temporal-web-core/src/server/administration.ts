@@ -1,15 +1,12 @@
 import type { Connection, Client } from '@temporalio/client';
 import type { DataConverter } from '@temporalio/common';
 import proto from '@temporalio/proto';
-import { activityOperations } from '../operations/activities.js';
 import {
-  batchOperations as batch,
   namespaceOperations as namespace,
   scheduleOperations as schedule,
 } from '../operations/administration.js';
 import type { OperationInput } from '../operation.js';
-import { TemporalOperationError } from '../protocol.js';
-import { workflowOperations } from '../workflow.js';
+import { createBatchOperations } from './batch.js';
 import { createPayloadEncoder } from './data-converter.js';
 import { normalizeMessage } from './protobuf.js';
 import { createWorkflowRuleOperations } from './workflow-rules.js';
@@ -225,6 +222,35 @@ export function createAdministrationOperations(
         await rpc.getSystemInfo({}),
       ),
     ),
+    read(namespace.clusterInformation, async () =>
+      normalizeMessage(
+        service.GetClusterInfoResponse,
+        await rpc.getClusterInfo({}),
+      ),
+    ),
+    read(namespace.indexSearchAttributeSchema, async () =>
+      normalizeMessage(
+        service.GetSearchAttributesResponse,
+        await rpc.getSearchAttributes({}),
+      ),
+    ),
+    read(schedule.matchingTimes, async ({ start, end, ...input }) => {
+      const response = await rpc.listScheduleMatchingTimes({
+        ...input,
+        startTime: toDuration(start),
+        endTime: toDuration(end),
+      });
+      return {
+        times: response.startTime.map((time) => ({
+          seconds: time.seconds?.toString() ?? '0',
+          nanos: time.nanos ?? 0,
+        })),
+        observation: normalizeMessage(
+          service.ListScheduleMatchingTimesResponse,
+          response,
+        ),
+      };
+    }),
     read(schedule.describe, async (input) =>
       normalizeMessage(
         service.DescribeScheduleResponse,
@@ -329,143 +355,6 @@ export function createAdministrationOperations(
         input.requestId,
       );
     }),
-    read(batch.describe, async (input) =>
-      normalizeMessage(
-        service.DescribeBatchOperationResponse,
-        await rpc.describeBatchOperation(input),
-      ),
-    ),
-    page(batch.list, async ({ cursor: continuation, ...input }) => {
-      const response = await rpc.listBatchOperations({
-        ...input,
-        nextPageToken: token(continuation),
-      });
-      const schema = api.batch.v1.BatchOperationInfo;
-      return {
-        entries: response.operationInfo.map((entry) =>
-          normalizeMessage(schema, schema.create(entry)),
-        ),
-        cursor: cursor(response.nextPageToken),
-        observation: normalizeMessage(
-          service.ListBatchOperationsResponse,
-          response,
-        ),
-      };
-    }),
-    command(
-      batch.start,
-      async ({ target, action, ...input }, context, send) => {
-        const activityBatch =
-          target.type === 'exact-activities' ||
-          target.type === 'activity-query';
-        const activityCommands = {
-          cancel: activityOperations.requestCancellation,
-          terminate: activityOperations.terminate,
-          delete: activityOperations.delete,
-        };
-        const workflowCommands = {
-          cancel: workflowOperations.requestCancellation,
-          terminate: workflowOperations.terminate,
-          delete: batch.start,
-        };
-        if ('executions' in target) {
-          for (const execution of target.executions) {
-            if (
-              execution.namespace !== input.namespace ||
-              execution.connectionId !== context.request.scope.connectionId
-            ) {
-              throw new TemporalOperationError({
-                operationId: batch.start.descriptor.id,
-                code: 'INVALID_INPUT',
-                message:
-                  'Batch targets must share the authorized namespace and connection.',
-                retry: 'do-not-retry',
-                outcome: 'not-dispatched',
-              });
-            }
-            const executionOperation = activityBatch
-              ? activityCommands[action]
-              : workflowCommands[action];
-            await context.checkAuthorization(
-              executionOperation.descriptor,
-              execution,
-              { execution, action, ...input },
-            );
-          }
-        }
-        const details = { identity, reason: input.reason };
-        const activityFields = {
-          cancel: { cancelActivitiesOperation: details },
-          terminate: { terminateActivitiesOperation: details },
-          delete: { deleteActivitiesOperation: { identity } },
-        };
-        const workflowFields = {
-          cancel: { cancellationOperation: { identity } },
-          terminate: { terminationOperation: { identity } },
-          delete: { deletionOperation: { identity } },
-        };
-        const response = await send(async () => {
-          const request = {
-            ...input,
-            ...(activityBatch
-              ? activityFields[action]
-              : workflowFields[action]),
-            visibilityQuery: 'query' in target ? target.query : undefined,
-            targetExecutions:
-              'executions' in target
-                ? target.executions.map((execution) => ({
-                    type:
-                      execution.kind === 'activity-execution'
-                        ? api.enums.v1.ExecutionType.EXECUTION_TYPE_ACTIVITY
-                        : api.enums.v1.ExecutionType.EXECUTION_TYPE_WORKFLOW,
-                    businessId:
-                      execution.kind === 'activity-execution'
-                        ? execution.activityId
-                        : execution.workflowId,
-                    runId: execution.runId,
-                  }))
-                : undefined,
-          };
-          try {
-            return await rpc.startBatchOperation(request);
-          } catch (error) {
-            if (
-              activityBatch &&
-              error &&
-              typeof error === 'object' &&
-              'code' in error &&
-              error.code === 3 &&
-              'details' in error &&
-              typeof error.details === 'string' &&
-              /^The operation type \*workflowservice\.StartBatchOperationRequest_(Cancel|Terminate|Delete)ActivitiesOperation is not supported for this namespace$/.test(
-                error.details,
-              )
-            ) {
-              throw new TemporalOperationError({
-                code: 'DISABLED',
-                operationId: batch.start.descriptor.id,
-                message:
-                  'Standalone Activity batch commands are disabled in this namespace.',
-                grpcCode: 3,
-                retry: 'do-not-retry',
-                outcome: 'rejected',
-              });
-            }
-            throw error;
-          }
-        });
-        return accepted(
-          normalizeMessage(service.StartBatchOperationResponse, response),
-        );
-      },
-    ),
-    command(batch.stop, async (input, _, send) =>
-      accepted(
-        normalizeMessage(
-          service.StopBatchOperationResponse,
-          await send(() => rpc.stopBatchOperation({ ...input, identity })),
-        ),
-      ),
-    ),
+    ...createBatchOperations({ connection, workflowService: rpc }, identity),
   ];
 }

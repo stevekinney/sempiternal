@@ -39,16 +39,22 @@ if (command === 'verify') {
   const profile = values.profile ?? (command === 'seed' ? 'smoke' : 'standard');
   if (!isProfile(profile)) throw new Error('Invalid fixture profile');
   const scenario = values.scenario;
+  const operationalScenario =
+    scenario === 'workflow-rules' || scenario === 'versioning'
+      ? scenario
+      : undefined;
   if (
     scenario &&
     !(
       ['activities', 'workflow-rules'].includes(scenario) &&
       ['standard', 'preview'].includes(profile)
     ) &&
-    !(scenario === 'task-issues' && profile === 'standard')
+    !(
+      ['task-issues', 'versioning'].includes(scenario) && profile === 'standard'
+    )
   ) {
     throw new Error(
-      'Supported scenario filters are activities and workflow-rules (standard or preview) and task-issues (standard)',
+      'Supported scenario filters are activities and workflow-rules (standard or preview) and task-issues and versioning (standard)',
     );
   }
   const directory =
@@ -113,7 +119,7 @@ if (command === 'verify') {
               })
             : undefined,
         operational:
-          (!scenario || scenario === 'workflow-rules') &&
+          (!scenario || operationalScenario) &&
           (profile === 'standard' || profile === 'preview')
             ? await verifyOperationalDomains({
                 environment,
@@ -123,7 +129,7 @@ if (command === 'verify') {
                 prefix,
                 probe,
                 preview: profile === 'preview',
-                rulesOnly: scenario === 'workflow-rules',
+                scenario: operationalScenario,
                 workflowBundle,
               })
             : undefined,

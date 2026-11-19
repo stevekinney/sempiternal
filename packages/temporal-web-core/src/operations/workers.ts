@@ -15,6 +15,7 @@ import {
   pagedRead,
   rawCommand,
   rawRead,
+  requestId,
 } from './shared.js';
 
 export const queueSectionSchema = z.enum([
@@ -69,6 +70,11 @@ const routingChange = {
   ignoreMissingTaskQueues: z.boolean().optional(),
   allowNoPollers: z.boolean().optional(),
 };
+const deploymentInvalidations = ['deployment.describe', 'deployment.list'];
+const versionInvalidations = [
+  'deployment.describe-version',
+  ...deploymentInvalidations,
+];
 
 const rateChange = z.discriminatedUnion('mode', [
   z.strictObject({
@@ -133,6 +139,20 @@ export const workerOperations = {
     input: z.strictObject({ ...namespaceInput, workerInstanceKey: name }),
     reference: workerReference,
   }),
+  updateConfiguration: rawCommand(
+    {
+      id: 'worker.update-configuration',
+      input: z.strictObject({
+        ...namespaceInput,
+        workerInstanceKey: name,
+        workerGroupingKey: name,
+        reason: name,
+        workflowCacheSize: z.number().int().min(0).max(2_147_483_647),
+      }),
+      reference: workerReference,
+    },
+    ['worker.describe'],
+  ),
 };
 export const deploymentOperations = {
   list: pagedRead({
@@ -153,6 +173,59 @@ export const deploymentOperations = {
     }),
     reference: versionReference,
   }),
+  create: rawCommand(
+    {
+      id: 'deployment.create',
+      input: z.strictObject({ ...deployment, ...requestId }),
+      reference: deploymentReference,
+    },
+    deploymentInvalidations,
+    'request-id',
+  ),
+  createVersion: rawCommand(
+    {
+      id: 'deployment.create-version',
+      input: z.strictObject({ ...version, ...requestId }),
+      reference: versionReference,
+    },
+    versionInvalidations,
+    'request-id',
+  ),
+  delete: rawCommand(
+    {
+      id: 'deployment.delete',
+      input: z.strictObject(deployment),
+      reference: deploymentReference,
+    },
+    deploymentInvalidations,
+  ),
+  deleteVersion: rawCommand(
+    {
+      id: 'deployment.delete-version',
+      input: z.strictObject({
+        ...version,
+        skipDrainage: z.boolean().optional(),
+      }),
+      reference: versionReference,
+    },
+    versionInvalidations,
+  ),
+  setManager: rawCommand(
+    {
+      id: 'deployment.set-manager',
+      input: z.strictObject({
+        ...deployment,
+        conflictToken: base64Schema.optional(),
+        change: z.discriminatedUnion('kind', [
+          z.strictObject({ kind: z.literal('self') }),
+          z.strictObject({ kind: z.literal('set'), identity: name }),
+          z.strictObject({ kind: z.literal('clear') }),
+        ]),
+      }),
+      reference: deploymentReference,
+    },
+    deploymentInvalidations,
+  ),
   updateVersionMetadata: rawCommand(
     {
       id: 'deployment.update-version-metadata',

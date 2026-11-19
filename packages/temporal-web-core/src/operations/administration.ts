@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defineOperation } from '../operation.js';
 import type { ConnectionContext, ResourceReference } from '../references.js';
 import {
   activityExecutionSchema,
@@ -8,6 +9,7 @@ import {
   base64Schema,
   messageInputSchema,
   preciseTimeSchema,
+  wireRecordSchema,
 } from '../wire.js';
 import { pageInput } from '../workflow.js';
 import {
@@ -94,6 +96,33 @@ export const scheduleOperations = {
   describe: rawRead({
     id: 'schedule.describe',
     input: z.strictObject(schedule),
+    reference: scheduleReference,
+  }),
+  matchingTimes: defineOperation({
+    id: 'schedule.matching-times',
+    family: 'schedule',
+    behavior: 'read',
+    input: z
+      .strictObject({
+        ...schedule,
+        start: preciseTimeSchema,
+        end: preciseTimeSchema,
+      })
+      .refine(
+        ({ start, end }) => {
+          const startSeconds = BigInt(start.seconds);
+          const endSeconds = BigInt(end.seconds);
+          return (
+            startSeconds < endSeconds ||
+            (startSeconds === endSeconds && start.nanos < end.nanos)
+          );
+        },
+        { message: 'The matching-time range must end after it starts.' },
+      ),
+    output: z.strictObject({
+      times: z.array(preciseTimeSchema),
+      observation: wireRecordSchema,
+    }),
     reference: scheduleReference,
   }),
   list: pagedRead({
@@ -375,6 +404,16 @@ export const namespaceOperations = {
   ),
   systemInformation: rawRead({
     id: 'server.system-info',
+    input: z.strictObject({}),
+    reference: connection,
+  }),
+  clusterInformation: rawRead({
+    id: 'server.cluster-info',
+    input: z.strictObject({}),
+    reference: connection,
+  }),
+  indexSearchAttributeSchema: rawRead({
+    id: 'server.index-search-attributes',
     input: z.strictObject({}),
     reference: connection,
   }),

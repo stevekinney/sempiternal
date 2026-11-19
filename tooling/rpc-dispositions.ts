@@ -46,12 +46,7 @@ const operator = (
 
 /** Explicit decisions for all RPCs in the SDK's released API. */
 export const groups = [
-  workflow(
-    'namespace',
-    'read',
-    'public',
-    'DescribeNamespace ListNamespaces GetSearchAttributes',
-  ),
+  workflow('namespace', 'read', 'public', 'DescribeNamespace ListNamespaces'),
   workflow(
     'namespace',
     'command',
@@ -149,6 +144,13 @@ export const groups = [
     'Check priority/fairness profile and queue-admin policy.',
   ),
   workflow('server', 'read', 'server-only', 'GetClusterInfo'),
+  workflow(
+    'server',
+    'read',
+    'server-only',
+    'GetSearchAttributes',
+    'Connection-level index schema. Use OperatorService.ListSearchAttributes for namespace schema.',
+  ),
   workflow('server', 'read', 'public', 'GetSystemInfo'),
   workflow(
     'schedule',
@@ -194,6 +196,7 @@ export const groups = [
     'command',
     'server-only',
     'CreateWorkerDeployment CreateWorkerDeploymentVersion DeleteWorkerDeployment DeleteWorkerDeploymentVersion SetWorkerDeploymentManager',
+    'Requires modern Worker Deployments. Version deletion checks drainage unless the operator explicitly overrides it.',
   ),
   workflow(
     'deployment-compute',
@@ -257,7 +260,7 @@ export const groups = [
     'command',
     'server-only',
     'UpdateWorkerConfig',
-    'Requires Worker configuration support.',
+    'Server 1.32.2 rejects UpdateWorkerConfig as unimplemented even with frontend.WorkerCommandsEnabled enabled.',
   ),
   workflow(
     'standalone-activity',

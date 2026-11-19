@@ -20,6 +20,7 @@
     "smoke": [],
     "standard": [
       "frontend.WorkerHeartbeatsEnabled=true",
+      "frontend.WorkerCommandsEnabled=true",
       "history.enableStandaloneActivityOperatorCommands=true",
       "frontend.enableBatchOperationsForStandaloneActivities=true",
       "frontend.workflowRulesAPIsEnabled=false",

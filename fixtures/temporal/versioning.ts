@@ -1,10 +1,86 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import type { Client } from '@temporalio/client';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import { NativeConnection, Worker } from '@temporalio/worker';
-import { deploymentOperations, workerOperations } from 'temporal-web-core';
+import {
+  deploymentOperations,
+  wireRecordSchema,
+  workerOperations,
+} from 'temporal-web-core';
 import type { OperationTransport } from 'temporal-web-core';
-import { until } from './environment.ts';
+import { operationErrorMatches, until } from './environment.ts';
+
+async function verifyDeploymentAdministration(
+  transport: OperationTransport,
+  namespace: string,
+  deployment: string,
+) {
+  const operations = deploymentOperations;
+  const target = { namespace, deployment };
+  const version = { ...target, buildId: 'registered-without-pollers' };
+  const created = await transport.execute(operations.create, {
+    ...target,
+    requestId: randomUUID(),
+  });
+  assert.equal(created.outcome, 'accepted');
+  const conflictToken = created.observation.conflictToken;
+  assert.ok(typeof conflictToken === 'string');
+  const manager = await transport.execute(operations.setManager, {
+    ...target,
+    conflictToken,
+    change: { kind: 'self' },
+  });
+  assert.equal(manager.outcome, 'accepted');
+  const observed = wireRecordSchema.parse(
+    (await transport.execute(operations.describe, target)).workerDeploymentInfo,
+  );
+  assert.equal(observed.managerIdentity, 'toolkit-operations');
+  const managerToken = manager.observation.conflictToken;
+  assert.ok(typeof managerToken === 'string');
+  await transport.execute(operations.setManager, {
+    ...target,
+    conflictToken: managerToken,
+    change: { kind: 'clear' },
+  });
+  const unmanaged = wireRecordSchema.parse(
+    (await transport.execute(operations.describe, target)).workerDeploymentInfo,
+  );
+  assert.equal(unmanaged.managerIdentity ?? '', '');
+  assert.equal(
+    (
+      await transport.execute(operations.createVersion, {
+        ...version,
+        requestId: randomUUID(),
+      })
+    ).outcome,
+    'accepted',
+  );
+  const described = wireRecordSchema.parse(
+    (await transport.execute(operations.describeVersion, version))
+      .workerDeploymentVersionInfo,
+  );
+  assert.deepEqual(described.deploymentVersion, {
+    deploymentName: deployment,
+    buildId: version.buildId,
+  });
+  assert.equal(
+    (await transport.execute(operations.deleteVersion, version)).outcome,
+    'accepted',
+  );
+  await assert.rejects(
+    transport.execute(operations.describeVersion, version),
+    operationErrorMatches('NOT_FOUND'),
+  );
+  assert.equal(
+    (await transport.execute(operations.delete, target)).outcome,
+    'accepted',
+  );
+  await assert.rejects(
+    transport.execute(operations.describe, target),
+    operationErrorMatches('NOT_FOUND'),
+  );
+}
 
 export async function verifyWorkerDeployments(options: {
   address: string;
@@ -16,6 +92,11 @@ export async function verifyWorkerDeployments(options: {
 }) {
   const { client, address, transport, workflowBundle, namespace, prefix } =
     options;
+  await verifyDeploymentAdministration(
+    transport,
+    namespace,
+    `${prefix}-deployment-admin`,
+  );
   const taskQueue = `${prefix}-versioned`;
   const deployment = `${prefix}-deployment`;
   const identity = `${prefix}-shared-display`;
@@ -118,6 +199,21 @@ export async function verifyWorkerDeployments(options: {
           const instanceKeys = workers.map((entry) => entry.workerInstanceKey);
           assert.ok(instanceKeys.every((key) => typeof key === 'string'));
           assert.equal(new Set(instanceKeys).size, 2);
+          const [worker] = workers;
+          assert.ok(worker && typeof worker.workerInstanceKey === 'string');
+          await assert.rejects(
+            transport.execute(workerOperations.updateConfiguration, {
+              namespace,
+              workerInstanceKey: worker.workerInstanceKey,
+              workerGroupingKey:
+                typeof worker.workerGroupingKey === 'string'
+                  ? worker.workerGroupingKey
+                  : `${prefix}-worker-configuration`,
+              reason: 'fixture capability probe',
+              workflowCacheSize: 100,
+            }),
+            operationErrorMatches('UNSUPPORTED', 'rejected'),
+          );
 
           const token = async () => {
             const result = await transport.execute(

@@ -12,6 +12,7 @@ import {
   namespaceOperations,
   nexusOperations,
   scheduleOperations,
+  wireRecordSchema,
   workerOperations,
   workflowOperations,
 } from 'temporal-web-core';
@@ -38,7 +39,7 @@ export async function verifyOperationalDomains(options: {
   prefix: string;
   probe: { workflowId: string; runId: string };
   preview?: boolean;
-  rulesOnly?: boolean;
+  scenario?: 'workflow-rules' | 'versioning';
   workflowBundle: WorkflowBundleWithSourceMap;
 }) {
   const { environment, namespace, handlerNamespace, taskQueue, prefix } =
@@ -83,6 +84,17 @@ export async function verifyOperationalDomains(options: {
     fetch: (request, init) => handler(new Request(request, init)),
   });
   try {
+    const versioning = () =>
+      verifyWorkerDeployments({
+        address: environment.address,
+        client: new Client({ connection, namespace }),
+        transport,
+        namespace,
+        prefix,
+        workflowBundle: options.workflowBundle,
+      });
+    if (options.scenario === 'versioning')
+      return { deployment: await versioning() };
     const rules = await verifyWorkflowRules({
       transport,
       execution: {
@@ -94,7 +106,7 @@ export async function verifyOperationalDomains(options: {
       prefix,
       enabled: options.preview === true,
     });
-    if (options.rulesOnly) return { rules };
+    if (options.scenario === 'workflow-rules') return { rules };
     const queue = {
       kind: 'task-queue' as const,
       connectionId: 'fixture',
@@ -117,6 +129,22 @@ export async function verifyOperationalDomains(options: {
       {},
     );
     assert.equal(count.serverVersion, '1.32.2');
+    const cluster = await transport.execute(
+      namespaceOperations.clusterInformation,
+      {},
+    );
+    assert.equal(cluster.serverVersion, count.serverVersion);
+    assert.ok(
+      typeof cluster.clusterId === 'string' && cluster.clusterId.length > 0,
+    );
+    const indexSchema = await transport.execute(
+      namespaceOperations.indexSearchAttributeSchema,
+      {},
+    );
+    assert.equal(
+      typeof wireRecordSchema.parse(indexSchema.keys).WorkflowId,
+      'number',
+    );
 
     const activityId = `${prefix}-activity`;
     const activity = await transport.execute(activityOperations.start, {
@@ -168,6 +196,19 @@ export async function verifyOperationalDomains(options: {
       namespace,
       scheduleId,
     });
+    const matchingTimes = await transport.execute(
+      scheduleOperations.matchingTimes,
+      {
+        namespace,
+        scheduleId,
+        start: { seconds: '1893456001', nanos: 0 },
+        end: { seconds: '1893628801', nanos: 0 },
+      },
+    );
+    assert.deepEqual(matchingTimes.times, [
+      { seconds: '1893542400', nanos: 0 },
+      { seconds: '1893628800', nanos: 0 },
+    ]);
     assert.ok(
       typeof schedule.conflictToken === 'string' &&
         schedule.conflictToken.length > 0,
@@ -296,16 +337,7 @@ export async function verifyOperationalDomains(options: {
       }
     });
     await transport.execute(nexusOperations.deleteEndpoint, endpointIdentity);
-    const deployment = !options.preview
-      ? await verifyWorkerDeployments({
-          address: environment.address,
-          client: namespaceClient,
-          transport,
-          namespace,
-          prefix,
-          workflowBundle: options.workflowBundle,
-        })
-      : undefined;
+    const deployment = !options.preview ? await versioning() : undefined;
     return {
       activityId,
       activityRunId: activity.runId,

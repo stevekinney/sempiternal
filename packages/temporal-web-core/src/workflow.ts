@@ -195,6 +195,17 @@ export const workflowOperations = {
     output: historyPageSchema,
     reference: byExecution,
   }),
+  reverseHistory: defineOperation({
+    id: 'history.reverse-page',
+    family: 'history',
+    behavior: 'read',
+    input: z.strictObject({ ...target, ...pageInput }),
+    output: historyPageSchema.extend({
+      source: z.literal('history'),
+      order: z.literal('newest-first'),
+    }),
+    reference: byExecution,
+  }),
   exportHistory: defineOperation({
     id: 'history.export',
     family: 'history',

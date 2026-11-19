@@ -186,16 +186,22 @@
       "family": "history",
       "behavior": "read",
       "disposition": "public",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "history.reverse-page"
+      ],
+      "authorizationActions": [
+        "temporal.history.reverse-page"
+      ],
       "request": "temporal.api.workflowservice.v1.GetWorkflowExecutionHistoryReverseRequest",
       "response": "temporal.api.workflowservice.v1.GetWorkflowExecutionHistoryReverseResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
       "prerequisite": "Forward history may also be used as a long poll.",
-      "implementation": "pending",
-      "tests": []
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/workflow-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -699,19 +705,25 @@
     {
       "service": "WorkflowService",
       "method": "GetSearchAttributes",
-      "family": "namespace",
+      "family": "server",
       "behavior": "read",
-      "disposition": "public",
-      "capabilities": [],
-      "authorizationActions": [],
+      "disposition": "server-only",
+      "capabilities": [
+        "server.index-search-attributes"
+      ],
+      "authorizationActions": [
+        "temporal.server.index-search-attributes"
+      ],
       "request": "temporal.api.workflowservice.v1.GetSearchAttributesRequest",
       "response": "temporal.api.workflowservice.v1.GetSearchAttributesResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
-      "implementation": "pending",
-      "tests": []
+      "prerequisite": "Connection-level index schema. Use OperatorService.ListSearchAttributes for namespace schema.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -841,16 +853,22 @@
       "family": "server",
       "behavior": "read",
       "disposition": "server-only",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "server.cluster-info"
+      ],
+      "authorizationActions": [
+        "temporal.server.cluster-info"
+      ],
       "request": "temporal.api.workflowservice.v1.GetClusterInfoRequest",
       "response": "temporal.api.workflowservice.v1.GetClusterInfoResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
-      "implementation": "pending",
-      "tests": []
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -994,16 +1012,22 @@
       "family": "schedule",
       "behavior": "read",
       "disposition": "public",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "schedule.matching-times"
+      ],
+      "authorizationActions": [
+        "temporal.schedule.matching-times"
+      ],
       "request": "temporal.api.workflowservice.v1.ListScheduleMatchingTimesRequest",
       "response": "temporal.api.workflowservice.v1.ListScheduleMatchingTimesResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
-      "implementation": "pending",
-      "tests": []
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1309,16 +1333,22 @@
       "family": "deployment",
       "behavior": "command",
       "disposition": "server-only",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "deployment.delete"
+      ],
+      "authorizationActions": [
+        "temporal.deployment.delete"
+      ],
       "request": "temporal.api.workflowservice.v1.DeleteWorkerDeploymentRequest",
       "response": "temporal.api.workflowservice.v1.DeleteWorkerDeploymentResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
-      "implementation": "pending",
-      "tests": []
+      "prerequisite": "Requires modern Worker Deployments. Version deletion checks drainage unless the operator explicitly overrides it.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/versioning.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1326,16 +1356,22 @@
       "family": "deployment",
       "behavior": "command",
       "disposition": "server-only",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "deployment.delete-version"
+      ],
+      "authorizationActions": [
+        "temporal.deployment.delete-version"
+      ],
       "request": "temporal.api.workflowservice.v1.DeleteWorkerDeploymentVersionRequest",
       "response": "temporal.api.workflowservice.v1.DeleteWorkerDeploymentVersionResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
-      "implementation": "pending",
-      "tests": []
+      "prerequisite": "Requires modern Worker Deployments. Version deletion checks drainage unless the operator explicitly overrides it.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/versioning.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1385,16 +1421,22 @@
       "family": "deployment",
       "behavior": "command",
       "disposition": "server-only",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "deployment.create"
+      ],
+      "authorizationActions": [
+        "temporal.deployment.create"
+      ],
       "request": "temporal.api.workflowservice.v1.CreateWorkerDeploymentRequest",
       "response": "temporal.api.workflowservice.v1.CreateWorkerDeploymentResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
-      "implementation": "pending",
-      "tests": []
+      "prerequisite": "Requires modern Worker Deployments. Version deletion checks drainage unless the operator explicitly overrides it.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/versioning.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1402,16 +1444,22 @@
       "family": "deployment",
       "behavior": "command",
       "disposition": "server-only",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "deployment.create-version"
+      ],
+      "authorizationActions": [
+        "temporal.deployment.create-version"
+      ],
       "request": "temporal.api.workflowservice.v1.CreateWorkerDeploymentVersionRequest",
       "response": "temporal.api.workflowservice.v1.CreateWorkerDeploymentVersionResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
-      "implementation": "pending",
-      "tests": []
+      "prerequisite": "Requires modern Worker Deployments. Version deletion checks drainage unless the operator explicitly overrides it.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/versioning.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1474,16 +1522,22 @@
       "family": "deployment",
       "behavior": "command",
       "disposition": "server-only",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "deployment.set-manager"
+      ],
+      "authorizationActions": [
+        "temporal.deployment.set-manager"
+      ],
       "request": "temporal.api.workflowservice.v1.SetWorkerDeploymentManagerRequest",
       "response": "temporal.api.workflowservice.v1.SetWorkerDeploymentManagerResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
-      "implementation": "pending",
-      "tests": []
+      "prerequisite": "Requires modern Worker Deployments. Version deletion checks drainage unless the operator explicitly overrides it.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/versioning.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2005,16 +2059,22 @@
       "family": "worker",
       "behavior": "command",
       "disposition": "server-only",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "worker.update-configuration"
+      ],
+      "authorizationActions": [
+        "temporal.worker.update-configuration"
+      ],
       "request": "temporal.api.workflowservice.v1.UpdateWorkerConfigRequest",
       "response": "temporal.api.workflowservice.v1.UpdateWorkerConfigResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Requires Worker configuration support.",
-      "implementation": "pending",
-      "tests": []
+      "prerequisite": "Server 1.32.2 rejects UpdateWorkerConfig as unimplemented even with frontend.WorkerCommandsEnabled enabled.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/versioning.ts (unsupported)"
+      ]
     },
     {
       "service": "WorkflowService",

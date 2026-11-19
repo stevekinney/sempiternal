@@ -142,6 +142,24 @@ export async function verifyWorkflowOperations(
     events.length > 2 &&
       events.every((event, position) => event.eventId === String(position + 1)),
   );
+  const reverseEvents: string[] = [];
+  do {
+    const reverse = await transport.execute(operations.reverseHistory, {
+      execution,
+      cursor,
+      pageSize: 2,
+    });
+    assert.deepEqual(reverse.execution, execution);
+    assert.equal(reverse.order, 'newest-first');
+    reverseEvents.push(...reverse.entries.map((entry) => entry.eventId));
+    assert.ok(!reverse.cursor || reverse.cursor !== cursor);
+    cursor = reverse.cursor;
+  } while (cursor && reverseEvents.length <= events.length);
+  assert.ok(!cursor, 'reverse history traversal must finish');
+  assert.deepEqual(
+    reverseEvents,
+    events.toReversed().map((entry) => entry.eventId),
+  );
   const boundary = events.find((event) => event.eventType === 7);
   assert.ok(boundary);
   const prepare = await transport.execute(operations.prepareReset, {

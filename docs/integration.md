@@ -32,6 +32,8 @@ Use `createLoaderResource` when a Kit loader already owns a read. Declare an inv
 
 Canonical observations contain decimal strings for protobuf 64-bit values, numeric enums, nanosecond timestamps, base64 bytes, and opaque cursors. History indexing keeps event identities and known causal edges. Gaps, coverage limits, and retention truncation remain visible. The pinned SDK projection preserves decoded known fields and numeric unknown enum values. Unknown binary fields outside the compiled schema are not part of the inspection DTO.
 
+Use `workflowOperations.reverseHistory` for finite, newest-first pages from an exact run. Continue with its own cursor. Use forward pages for the incremental causal index and archive reads.
+
 Use `taskIssuePreset(namespace)` to find open Workflows with server-reported Workflow Task problems. `observedTaskIssues` preserves the raw indexed payload and exposes the decoded keywords, category, and cause when available. The result carries Visibility provenance because the index can lag the exact execution. Workflow Task failures and terminal Workflow failures have distinct history events.
 
 Keep a raw Payload untouched. Choose an in-process codec chain, a configured server endpoint, or a configured browser codec client for an opt-in decoded projection. Browser codecs use independently configured authentication. A cross-origin codec needs CORS for the application origin, POST, and `X-Namespace`. Enable credentials only where the codec has its own cookie session and accepts credentialed requests. Keep original bytes, codec provenance, and interpreted values in separate fields. A conventional codec endpoint cannot resolve external references. Storage-aware endpoints may preserve references on decode and resolve one reference through an explicit download.
@@ -41,3 +43,7 @@ Encode application mutation values once through the SDK converter or submit an a
 ## Extend a domain
 
 Add a typed operation with a stable ID, strict input schema, response schema, target reference, and authorization action. Install an explicit implementation that supplies the selected namespace to the official SDK RPC. Update the owning RPC entries and regenerate the coverage files. Verify behavior in the appropriate pinned-server fixture before advertising the capability. A provider can implement separate evidence for business approvals, external metrics, or an authenticated principal. Use the host link resolver with exact execution references.
+
+`namespaceOperations.clusterInformation` and `namespaceOperations.indexSearchAttributeSchema` require connection-level authorization. For a namespace's available fields, use `namespaceOperations.searchAttributeSchema`. Use `scheduleOperations.matchingTimes` to preview times in a supplied range. Observe the linked Workflow run to confirm a Schedule execution.
+
+Deployment operations use a namespace, deployment name, and build ID where applicable. Use a conflict token from Describe to guard against intervening changes when setting or clearing a manager. Version deletion respects drainage by default. Passing `skipDrainage` can strand open Workflows pinned to that version until an operator moves them to another build.
