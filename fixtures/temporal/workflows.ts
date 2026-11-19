@@ -10,6 +10,7 @@ import {
   defineSignal,
   defineUpdate,
   executeChild,
+  getExternalWorkflowHandle,
   isCancellation,
   NexusOperationCancellationType,
   proxyActivities,
@@ -193,6 +194,13 @@ export async function advancingWorkflow(remaining: number): Promise<number> {
 
 export async function parentWorkflow() {
   return executeChild(echoWorkflow, { args: ['child'] });
+}
+
+export async function signalExactWorkflow(workflowId: string, runId: string) {
+  await getExternalWorkflowHandle(workflowId, runId).signal(
+    finishProbe,
+    'external signal',
+  );
 }
 
 export async function deferredActivityWorkflow(

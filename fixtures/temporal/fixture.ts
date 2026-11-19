@@ -61,6 +61,7 @@ if (command === 'verify') {
         'nexus',
         'batch',
         'schedules',
+        'workflow-lifecycle',
       ].includes(scenario) && ['standard', 'preview'].includes(profile)
     ) &&
     !(
@@ -74,7 +75,7 @@ if (command === 'verify') {
     )
   ) {
     throw new Error(
-      'Supported scenario filters are activities, batch, schedules, workflow-rules, nexus, and taskqueue-fairness (standard or preview), and approval, external-storage, task-issues, versioning, and worker-lifecycle (standard)',
+      'Supported scenario filters are activities, batch, schedules, workflow-lifecycle, workflow-rules, nexus, and taskqueue-fairness (standard or preview), and approval, external-storage, task-issues, versioning, and worker-lifecycle (standard)',
     );
   }
   const directory =
@@ -129,10 +130,13 @@ if (command === 'verify') {
               )
             : undefined,
         lifecycle:
-          !scenario && profile === 'standard'
+          (!scenario || scenario === 'workflow-lifecycle') &&
+          (profile === 'standard' || profile === 'preview')
             ? await verifyWorkflowLifecycle({
                 environment,
                 namespace,
+                secondNamespace: handlerNamespace,
+                pauseEnabled: profile === 'standard',
                 taskQueue,
                 prefix,
                 workflowBundle,

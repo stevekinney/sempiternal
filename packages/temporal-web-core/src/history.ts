@@ -1,4 +1,4 @@
-import { referenceKey } from './references.js';
+import { referenceKey, runIdSchema } from './references.js';
 import type { WorkflowExecution } from './references.js';
 import type { HistoryEvent, HistoryPage } from './workflow.js';
 import { base64ToBytes } from './wire.js';
@@ -56,6 +56,46 @@ function attributes(event: HistoryEvent): WireRecord | undefined {
     key.endsWith('EventAttributes'),
   );
   return record(entry?.[1]);
+}
+
+/** Read exact run links from the recorded start and close events in this sample. */
+export function recordedRunLineage(index: HistoryIndex) {
+  const start = index.byId.get('1');
+  const started = record(
+    start?.observation.workflowExecutionStartedEventAttributes,
+  );
+  const link = (
+    runId: WireValue | undefined,
+    event: HistoryEvent | undefined,
+  ) => {
+    const parsed = runIdSchema.safeParse(runId);
+    return event && parsed.success
+      ? {
+          execution: { ...index.execution, runId: parsed.data },
+          eventId: event.eventId,
+        }
+      : undefined;
+  };
+  const last = index.events.at(-1);
+  const closed = last?.observation;
+  const transition = record(
+    closed?.workflowExecutionContinuedAsNewEventAttributes ??
+      closed?.workflowExecutionCompletedEventAttributes ??
+      closed?.workflowExecutionFailedEventAttributes ??
+      closed?.workflowExecutionTimedOutEventAttributes,
+  );
+  return {
+    first: link(started?.firstExecutionRunId, start),
+    original: link(started?.originalExecutionRunId, start),
+    previous: link(started?.continuedExecutionRunId, start),
+    next: link(transition?.newExecutionRunId, last),
+    initiator:
+      typeof started?.initiator === 'number' ? started.initiator : undefined,
+    cronSchedule:
+      typeof started?.cronSchedule === 'string'
+        ? started.cronSchedule
+        : undefined,
+  };
 }
 
 /** Merge an ordered history page and index recorded causal references. */

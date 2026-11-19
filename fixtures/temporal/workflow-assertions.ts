@@ -12,6 +12,7 @@ import type { OperationTransport } from 'temporal-web-core';
 import {
   createHttpHandler,
   createOperationExecutor,
+  createWorkflowControlOperations,
   createWorkflowOperations,
 } from 'temporal-web-core/server';
 import { until } from './environment.ts';
@@ -24,12 +25,13 @@ export function fixtureTransport(
 ): OperationTransport {
   const origin = 'http://localhost';
   const context = { connectionId: 'fixture', authorizationKey: randomUUID() };
-  const executor = createOperationExecutor(
-    createWorkflowOperations(client, {
+  const executor = createOperationExecutor([
+    ...createWorkflowOperations(client, {
       identity: 'toolkit-fixture',
       historyExportMetadata: () => replay,
     }),
-  );
+    ...createWorkflowControlOperations(client, 'toolkit-fixture'),
+  ]);
   const handler = createHttpHandler({
     origin,
     executor,

@@ -76,8 +76,15 @@ export const groups = [
     'workflow',
     'command',
     'public',
-    'PauseWorkflowExecution UnpauseWorkflowExecution',
-    'Probe each operation under the configured server profile.',
+    'PauseWorkflowExecution',
+    'Requires frontend.WorkflowPauseEnabled for the target namespace.',
+  ),
+  workflow(
+    'workflow',
+    'command',
+    'public',
+    'UnpauseWorkflowExecution',
+    'Resumes an already paused exact execution.',
   ),
   workflow(
     'workflow',

@@ -22,6 +22,7 @@
     "standard": [
       "frontend.WorkerHeartbeatsEnabled=true",
       "frontend.WorkerCommandsEnabled=true",
+      "frontend.WorkflowPauseEnabled=true",
       "matching.workerRegistryEntryTTL=\"6s\"",
       "matching.workerRegistryEvictionInterval=\"1s\"",
       "matching.wv.VersionDrainageStatusVisibilityGracePeriod=\"2s\"",
@@ -40,6 +41,7 @@
     ],
     "preview": [
       "frontend.workflowRulesAPIsEnabled=true",
+      "frontend.WorkflowPauseEnabled=false",
       "history.enableChasm=true",
       "nexusoperation.enableStandalone=true",
       "matching.enableFairness=false",

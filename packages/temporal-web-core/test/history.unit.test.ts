@@ -8,6 +8,7 @@ import {
   observedFailures,
   observedTaskIssues,
   recordedAttribution,
+  recordedRunLineage,
 } from '../src/index.js';
 import type {
   HistoryEvent,
@@ -93,6 +94,56 @@ test('history retains bounded gap evidence when the neighboring events are disca
     next.events.map(({ eventId }) => eventId),
     ['7'],
   );
+});
+
+test('run lineage uses observed event IDs and never supplies links missing from a partial page', () => {
+  const predecessor = 'cead827e-91e0-4623-86c0-b26dbf02d3f0';
+  const successor = '4583216c-4233-476d-a2e6-c7e9391cab5d';
+  const start = event('1', {
+    workflowExecutionStartedEventAttributes: {
+      firstExecutionRunId: predecessor,
+      continuedExecutionRunId: predecessor,
+      originalExecutionRunId: execution.runId,
+      initiator: 99,
+    },
+  });
+  const close = event('2', {
+    workflowExecutionCompletedEventAttributes: { newExecutionRunId: successor },
+  });
+  const full = recordedRunLineage(
+    appendHistory(emptyHistory(execution), page(start, close), 2),
+  );
+  assert.deepEqual(full.previous, {
+    execution: { ...execution, runId: predecessor },
+    eventId: '1',
+  });
+  assert.deepEqual(full.first, full.previous);
+  assert.deepEqual(full.original, { execution, eventId: '1' });
+  assert.deepEqual(full.next, {
+    execution: { ...execution, runId: successor },
+    eventId: '2',
+  });
+  assert.equal(full.initiator, 99);
+  const partial = recordedRunLineage(
+    appendHistory(emptyHistory(execution), page(close), 2),
+  );
+  assert.equal(partial.previous, undefined);
+  assert.equal(partial.first, undefined);
+  assert.deepEqual(partial.next, full.next);
+  const untrusted = recordedRunLineage(
+    appendHistory(
+      emptyHistory(execution),
+      page(
+        event('2', {
+          workflowExecutionFailedEventAttributes: {
+            newExecutionRunId: 'malformed',
+          },
+        }),
+      ),
+      2,
+    ),
+  );
+  assert.equal(untrusted.next, undefined);
 });
 
 test('a recorded client identity cannot stand in for an authenticated principal', () => {

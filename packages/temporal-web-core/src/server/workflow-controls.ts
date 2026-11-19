@@ -1,6 +1,7 @@
 import proto from '@temporalio/proto';
 import { workflowControlOperations as controls } from '../operations/workflow-controls.js';
 import type { TemporalConnection } from './connection.js';
+import { TemporalOperationError } from '../protocol.js';
 import { normalizeMessage } from './protobuf.js';
 import { accepted, createRpcAdapters } from './rpc.js';
 
@@ -11,11 +12,11 @@ export function createWorkflowControlOperations(
 ) {
   const { command } = createRpcAdapters(connection);
   return [
-    command(controls.pause, async ({ execution, requestId, reason }, _, send) =>
-      accepted(
-        normalizeMessage(
-          service.PauseWorkflowExecutionResponse,
-          await send(() =>
+    command(
+      controls.pause,
+      async ({ execution, requestId, reason }, _, send) => {
+        try {
+          const response = await send(() =>
             rpc.pauseWorkflowExecution({
               namespace: execution.namespace,
               workflowId: execution.workflowId,
@@ -24,10 +25,32 @@ export function createWorkflowControlOperations(
               requestId,
               reason,
             }),
-          ),
-        ),
-        requestId,
-      ),
+          );
+          return accepted(
+            normalizeMessage(service.PauseWorkflowExecutionResponse, response),
+            requestId,
+          );
+        } catch (error) {
+          if (
+            error instanceof Error &&
+            'code' in error &&
+            error.code === 12 &&
+            error.message.includes(
+              'workflow pause is not enabled for namespace:',
+            )
+          ) {
+            throw new TemporalOperationError({
+              operationId: controls.pause.descriptor.id,
+              code: 'DISABLED',
+              grpcCode: 12,
+              message: 'Workflow pause is disabled for this namespace.',
+              retry: 'do-not-retry',
+              outcome: 'rejected',
+            });
+          }
+          throw error;
+        }
+      },
     ),
     command(
       controls.resume,

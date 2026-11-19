@@ -1,19 +1,38 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import proto from '@temporalio/proto';
 import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import { Worker } from '@temporalio/worker';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
-import { workflowOperations } from 'temporal-web-core';
+import {
+  wireRecordSchema,
+  workflowControlOperations,
+  workflowOperations,
+} from 'temporal-web-core';
+import { operationErrorMatches, until } from './environment.ts';
+import { verifyWorkflowRelationships } from './workflow-relationship-assertions.ts';
 import { fixtureTransport } from './workflow-assertions.ts';
+
+const { WorkflowExecutionStatus } = proto.temporal.api.enums.v1;
 
 export async function verifyWorkflowLifecycle(options: {
   environment: TestWorkflowEnvironment;
   namespace: string;
+  secondNamespace: string;
+  pauseEnabled: boolean;
   taskQueue: string;
   prefix: string;
   workflowBundle: WorkflowBundleWithSourceMap;
 }) {
-  const { environment, namespace, taskQueue, prefix, workflowBundle } = options;
+  const {
+    environment,
+    namespace,
+    secondNamespace,
+    taskQueue,
+    prefix,
+    workflowBundle,
+    pauseEnabled,
+  } = options;
   const client = environment.client;
   const transport = fixtureTransport(client, namespace);
   const execution = (workflowId: string, runId: string) => ({
@@ -27,6 +46,115 @@ export async function verifyWorkflowLifecycle(options: {
     transport.execute(workflowOperations.describe, {
       selector: execution(workflowId, runId),
     });
+
+  const pausedWorkflow = await client.workflow.start('probeWorkflow', {
+    workflowId: `${prefix}-paused`,
+    taskQueue,
+    args: ['ready to pause'],
+    workflowExecutionTimeout: '30s',
+  });
+  const pauseTarget = execution(
+    pausedWorkflow.workflowId,
+    pausedWorkflow.firstExecutionRunId,
+  );
+  assert.equal(await pausedWorkflow.query('probeState'), 'ready to pause');
+  const requestPause = transport.execute(workflowControlOperations.pause, {
+    execution: pauseTarget,
+    requestId: randomUUID(),
+    reason: 'fixture pause',
+  });
+  if (!pauseEnabled) {
+    await assert.rejects(
+      requestPause,
+      operationErrorMatches('DISABLED', 'rejected'),
+    );
+    await pausedWorkflow.signal('finishProbe', 'pause disabled');
+    assert.equal(await pausedWorkflow.result(), 'pause disabled');
+    return { pause: { execution: pauseTarget, supported: false } };
+  }
+  assert.equal((await requestPause).outcome, 'accepted');
+  const paused = await describe(pauseTarget.workflowId, pauseTarget.runId);
+  assert.equal(
+    paused.status,
+    WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_PAUSED,
+  );
+  assert.equal(
+    wireRecordSchema.parse(
+      wireRecordSchema.parse(paused.observation.workflowExtendedInfo).pauseInfo,
+    ).reason,
+    'fixture pause',
+  );
+  await transport.execute(workflowOperations.signal, {
+    execution: pauseTarget,
+    requestId: randomUUID(),
+    name: 'finishProbe',
+    arguments: { encoding: 'application', values: ['handled after resume'] },
+  });
+  const pausedHistory = await until(
+    'Signal recorded during Workflow pause',
+    (signal) =>
+      transport.execute(
+        workflowOperations.history,
+        { execution: pauseTarget },
+        { signal },
+      ),
+    (page) =>
+      page.entries.some(
+        ({ observation }) =>
+          observation.workflowExecutionSignaledEventAttributes,
+      ),
+  );
+  const signalPosition = pausedHistory.entries.findIndex(
+    ({ observation }) => observation.workflowExecutionSignaledEventAttributes,
+  );
+  assert.ok(
+    pausedHistory.entries
+      .slice(0, signalPosition)
+      .some(
+        ({ observation }) => observation.workflowExecutionPausedEventAttributes,
+      ),
+  );
+  assert.ok(
+    pausedHistory.entries
+      .slice(signalPosition + 1)
+      .every(
+        ({ observation }) => !observation.workflowTaskScheduledEventAttributes,
+      ),
+  );
+  assert.equal(
+    (await describe(pauseTarget.workflowId, pauseTarget.runId)).status,
+    WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_PAUSED,
+  );
+  assert.equal(
+    (
+      await transport.execute(workflowControlOperations.resume, {
+        execution: pauseTarget,
+        requestId: randomUUID(),
+        reason: 'fixture resume',
+      })
+    ).outcome,
+    'accepted',
+  );
+  assert.equal(await pausedWorkflow.result(), 'handled after resume');
+  const unpaused = await describe(pauseTarget.workflowId, pauseTarget.runId);
+  assert.equal(unpaused.status, 2);
+  assert.equal(
+    wireRecordSchema.parse(unpaused.observation.workflowExtendedInfo).pauseInfo,
+    undefined,
+  );
+  const unpausedHistory = await transport.execute(workflowOperations.history, {
+    execution: pauseTarget,
+  });
+  assert.ok(
+    unpausedHistory.entries.some(
+      ({ observation }) => observation.workflowExecutionUnpausedEventAttributes,
+    ),
+  );
+  const pause = {
+    execution: pauseTarget,
+    supported: true,
+    signalHandledAfterResume: true,
+  };
 
   const running = await client.workflow.start('probeWorkflow', {
     workflowId: `${prefix}-canceled`,
@@ -122,53 +250,6 @@ export async function verifyWorkflowLifecycle(options: {
     );
   });
 
-  const retried = await client.workflow.start('retryWorkflow', {
-    workflowId: `${prefix}-retry`,
-    taskQueue,
-    retry: { maximumAttempts: 2, initialInterval: '100ms' },
-    workflowExecutionTimeout: '10s',
-  });
-  assert.equal(await retried.result(), 2);
-  assert.equal(
-    (await describe(retried.workflowId, retried.firstExecutionRunId)).status,
-    3,
-  );
-
-  const advanced = await client.workflow.start('advancingWorkflow', {
-    workflowId: `${prefix}-continued`,
-    taskQueue,
-    args: [2],
-    workflowExecutionTimeout: '10s',
-  });
-  assert.equal(await advanced.result(), 0);
-  assert.equal(
-    (await describe(advanced.workflowId, advanced.firstExecutionRunId)).status,
-    6,
-  );
-  const latest = await transport.execute(workflowOperations.describe, {
-    selector: {
-      kind: 'workflow-chain',
-      connectionId: 'fixture',
-      namespace,
-      workflowId: advanced.workflowId,
-    },
-  });
-  assert.notEqual(latest.execution.runId, advanced.firstExecutionRunId);
-
-  const parent = await client.workflow.start('parentWorkflow', {
-    workflowId: `${prefix}-parent`,
-    taskQueue,
-    workflowExecutionTimeout: '10s',
-  });
-  assert.equal(await parent.result(), 'child');
-  const parentHistory = await transport.execute(workflowOperations.history, {
-    execution: execution(parent.workflowId, parent.firstExecutionRunId),
-  });
-  assert.ok(
-    parentHistory.entries.some(
-      (entry) => entry.observation.childWorkflowExecutionStartedEventAttributes,
-    ),
-  );
   return {
     canceled: execution(running.workflowId, running.firstExecutionRunId),
     failed: execution(failed.workflowId, failed.firstExecutionRunId),
@@ -178,10 +259,13 @@ export async function verifyWorkflowLifecycle(options: {
     ),
     timedOut: execution(timedOut.workflowId, timedOut.firstExecutionRunId),
     offlineSignal: started.execution,
-    retryInitial: execution(retried.workflowId, retried.firstExecutionRunId),
-    continueAsNew: {
-      firstRunId: advanced.firstExecutionRunId,
-      latest: latest.execution,
-    },
+    pause,
+    relationships: await verifyWorkflowRelationships({
+      client,
+      namespace,
+      secondNamespace,
+      taskQueue,
+      prefix,
+    }),
   };
 }
