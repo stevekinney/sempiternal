@@ -26,6 +26,7 @@ async function verifyServiceAuthentication() {
   await mkdir(output, { recursive: true });
   const directory = await mkdtemp(join(output, 'service-auth-'));
   const connections: Connection[] = [];
+  const failures: unknown[] = [];
   let container: string | undefined;
   try {
     const { publicKey, privateKey } = generateKeyPairSync('rsa', {
@@ -245,25 +246,28 @@ history.retentionTimerJitterDuration:
         2,
       ),
     );
-  } finally {
-    try {
-      const closed = await Promise.allSettled(
-        connections.map((connection) => connection.close()),
-      );
-      const failed = closed.filter((result) => result.status === 'rejected');
-      if (failed.length)
-        throw new AggregateError(
-          failed.map((result) => result.reason),
-          'Failed closing authentication fixture connections',
-        );
-    } finally {
-      try {
-        if (container) await docker('rm', '--force', container);
-      } finally {
-        await rm(directory, { recursive: true, force: true });
-      }
-    }
+  } catch (error) {
+    failures.push(error);
   }
+  const closed = await Promise.allSettled(
+    connections.map(async (connection) => connection.close()),
+  );
+  for (const result of closed) {
+    if (result.status === 'rejected') failures.push(result.reason);
+  }
+  try {
+    if (container) await docker('rm', '--force', container);
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    await rm(directory, { recursive: true, force: true });
+  } catch (error) {
+    failures.push(error);
+  }
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1)
+    throw new AggregateError(failures, 'Service authentication fixture failed');
 }
 
 await verifyServiceAuthentication();
