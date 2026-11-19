@@ -15,12 +15,12 @@ import {
   createWorkflowControlOperations,
   createWorkflowOperations,
 } from 'temporal-web-core/server';
-import { until } from './environment.ts';
+import { operationErrorMatches, until } from './environment.ts';
 
 export function fixtureTransport(
   client: Client,
   namespace: string,
-  denied?: string,
+  denied?: string | (() => string | undefined),
   replay?: ReplayMetadata,
 ): OperationTransport {
   const origin = 'http://localhost';
@@ -41,7 +41,7 @@ export function fixtureTransport(
       authorize: ({ resource, operation }) =>
         'namespace' in resource &&
         resource.namespace === namespace &&
-        operation.id !== denied
+        operation.id !== (typeof denied === 'function' ? denied() : denied)
           ? 'allowed'
           : 'forbidden',
     }),
@@ -68,7 +68,13 @@ export async function verifyWorkflowOperations(
     dataConverter: 'temporal-sdk-default',
     sdkVersion: toolchain.temporalSdk,
   };
-  const transport = fixtureTransport(client, namespace, undefined, replay);
+  let deniedOperation: string | undefined;
+  const transport = fixtureTransport(
+    client,
+    namespace,
+    () => deniedOperation,
+    replay,
+  );
   const operations = workflowOperations;
   const start = {
     namespace,
@@ -178,6 +184,42 @@ export async function verifyWorkflowOperations(
     }),
     /eligible Workflow Task/,
   );
+  const activityRun = await client.workflow.start('manyHistoryEvents', {
+    workflowId: `${prefix}-reset-ineligible-activity`,
+    taskQueue,
+    args: [1],
+    workflowExecutionTimeout: '10s',
+  });
+  assert.equal(await activityRun.result(), 1);
+  const activityExecution = {
+    ...execution,
+    workflowId: activityRun.workflowId,
+    runId: activityRun.firstExecutionRunId,
+  };
+  const activityHistory = await transport.execute(operations.history, {
+    execution: activityExecution,
+  });
+  const activityBoundary = activityHistory.entries.find(
+    ({ observation }) => observation.activityTaskStartedEventAttributes,
+  );
+  assert.ok(activityBoundary);
+  await assert.rejects(
+    transport.execute(operations.prepareReset, {
+      ...prepare.input,
+      execution: activityExecution,
+      observedCurrentRunId: undefined,
+      requestId: randomUUID(),
+      workflowTaskFinishEventId: activityBoundary.eventId,
+    }),
+    operationErrorMatches('INVALID_INPUT', 'not-dispatched'),
+  );
+
+  deniedOperation = operations.reset.descriptor.id;
+  await assert.rejects(
+    transport.execute(operations.reset, prepare.input),
+    operationErrorMatches('FORBIDDEN', 'not-dispatched'),
+  );
+  deniedOperation = undefined;
   assert.equal(
     (
       await transport.execute(operations.describe, {
@@ -193,6 +235,13 @@ export async function verifyWorkflowOperations(
   );
   const reset = await transport.execute(operations.reset, prepare.input);
   assert.notEqual(reset.execution.runId, execution.runId);
+  await assert.rejects(
+    transport.execute(operations.reset, {
+      ...prepare.input,
+      requestId: randomUUID(),
+    }),
+    operationErrorMatches('CONFLICT', 'not-dispatched'),
+  );
   assert.deepEqual(
     (await transport.execute(operations.describe, { selector: execution }))
       .execution,
@@ -231,6 +280,15 @@ export async function verifyWorkflowOperations(
   return {
     transportRun: execution,
     resetRun: reset.execution,
+    resetRevalidation: {
+      preparedBoundary: boundary.eventId,
+      rejectedActivityBoundary: {
+        execution: activityExecution,
+        eventId: activityBoundary.eventId,
+      },
+      deniedAfterPrepare: true,
+      staleCurrentRunRejected: true,
+    },
     replay,
   };
 }

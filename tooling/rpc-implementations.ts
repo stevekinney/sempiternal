@@ -121,7 +121,8 @@ const fixtureOperations: Record<string, string> = {
   SetWorkerDeploymentManager: 'fixtures/temporal/versioning.ts',
   DescribeWorkflowExecution: 'fixtures/temporal/workflow-assertions.ts',
   ListWorkflowExecutions:
-    'fixtures/temporal/workflow-assertions.ts, fixtures/temporal/task-issue-assertions.ts',
+    'fixtures/temporal/visibility-assertions.ts, fixtures/temporal/workflow-assertions.ts, fixtures/temporal/task-issue-assertions.ts',
+  CountWorkflowExecutions: 'fixtures/temporal/visibility-assertions.ts',
   GetWorkflowExecutionHistory:
     'fixtures/temporal/workflow-assertions.ts, fixtures/temporal/workflow-relationship-assertions.ts, fixtures/temporal/stress.ts, fixtures/temporal/archival-assertions.ts',
   ListArchivedWorkflowExecutions: 'fixtures/temporal/archival-assertions.ts',

@@ -649,6 +649,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
+        "fixtures/temporal/visibility-assertions.ts",
         "fixtures/temporal/workflow-assertions.ts",
         "fixtures/temporal/task-issue-assertions.ts"
       ]
@@ -712,7 +713,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/visibility-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",

@@ -14,6 +14,7 @@ import { verifyExternalStorage } from './external-storage-assertions.ts';
 import { verifyOperationalDomains } from './operational-assertions.ts';
 import { verifyStress } from './stress.ts';
 import { verifyTaskIssues } from './task-issue-assertions.ts';
+import { verifyVisibilitySearch } from './visibility-assertions.ts';
 import { verifyWorkflowLifecycle } from './workflow-lifecycle.ts';
 import { verifyWorkflowOperations } from './workflow-assertions.ts';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
@@ -69,13 +70,14 @@ if (command === 'verify') {
         'approval',
         'external-storage',
         'task-issues',
+        'visibility',
         'versioning',
         'worker-lifecycle',
       ].includes(scenario) && profile === 'standard'
     )
   ) {
     throw new Error(
-      'Supported scenario filters are activities, batch, schedules, workflow-lifecycle, workflow-rules, nexus, and taskqueue-fairness (standard or preview), and approval, external-storage, task-issues, versioning, and worker-lifecycle (standard)',
+      'Supported scenario filters are activities, batch, schedules, workflow-lifecycle, workflow-rules, nexus, and taskqueue-fairness (standard or preview), and approval, external-storage, task-issues, visibility, versioning, and worker-lifecycle (standard)',
     );
   }
   const directory =
@@ -146,6 +148,14 @@ if (command === 'verify') {
           (!scenario || scenario === 'external-storage') &&
           profile === 'standard'
             ? await verifyExternalStorage(environment.client, namespace, prefix)
+            : undefined,
+        visibility:
+          (!scenario || scenario === 'visibility') && profile === 'standard'
+            ? await verifyVisibilitySearch(
+                environment.client,
+                namespace,
+                prefix,
+              )
             : undefined,
         approval:
           (!scenario || scenario === 'approval') &&

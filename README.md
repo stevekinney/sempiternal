@@ -25,6 +25,8 @@ Use `--scenario schedules` with standard or preview to verify Schedule conflicts
 
 Use `--scenario workflow-lifecycle` with standard to verify Workflow pause, resume, and exact run relationships. The same scenario in preview verifies the disabled pause response.
 
+Use `--scenario visibility` with standard to verify typed Search Attribute filters, counts, opaque pagination, and eventual index updates.
+
 Use `--scenario external-storage` with standard to verify SDK-created storage references and authorized lazy resolution with a local file-backed driver.
 
 Use `--scenario taskqueue-fairness` in standard and preview to compare dispatch with fairness enabled and disabled. Use `--scenario worker-lifecycle` or `--scenario versioning` in standard to isolate registry shutdown observations or deployment routing and drainage.

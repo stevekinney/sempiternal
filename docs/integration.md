@@ -30,6 +30,8 @@ Construct a resource with a getter for its inputs. For a transport-owned read, s
 
 `createWorkflowSearchResource` keeps the draft query, committed criteria, and snapshot criteria separate. A commit may navigate, and Visibility can converge after the first successful read. Refresh starts at page one. Load-more preserves accepted rows on recoverable failures and uses the server's opaque continuation token. A denied read clears protected results and selection. Focus refresh, reconnect refresh, polling, and previous-query rows are opt-in.
 
+The toolkit passes raw Visibility syntax through to Temporal. Rendering only the first page can leave results unseen. Follow the continuation token even when a page fills the requested size, since the next page can be empty. Visibility queries and counts reflect index updates asynchronously. [List Filter syntax](https://docs.temporal.io/list-filter)
+
 Use `createLoaderResource` when a Kit loader already owns a read. Declare an invalidation dependency for direct SDK calls and invalidate that dependency for targeted refresh. Use `createVisibilityNavigation` to commit criteria with ordinary navigation, or a native GET form. The fixtures cover both explicit read rendering and SSR integration. Live remote-query ownership requires a separate ordered iterator adapter.
 
 ## History and payloads
@@ -39,6 +41,8 @@ Canonical observations contain decimal strings for protobuf 64-bit values, numer
 Use `workflowOperations.reverseHistory` for finite, newest-first pages from an exact run. Continue with its own cursor. Use forward pages for the incremental causal index and archive reads.
 
 Use `recordedRunLineage` with an exact-run history index to read the first, original, previous, and next Run IDs where the sample contains their source events. Each link carries the event ID that supplied it. The `workflow-chain` selector resolves the latest run, while an exact execution selector keeps its Run ID. A reused Workflow ID can start a new chain. The legacy `cronSchedule` start option creates a Workflow run chain independently of the Schedule service. [Temporal Cron Jobs](https://docs.temporal.io/cron-job)
+
+Use `workflowOperations.prepareReset` to validate a recorded Workflow Task boundary and capture the current Run ID. The reset command rechecks the boundary, current run, and authorization before dispatch. Prepare again if the current run changed. The reset acknowledgement provides the resulting Run ID for exact navigation.
 
 Server 1.32.2 enables Workflow pause through `frontend.WorkflowPauseEnabled`. After a pause acknowledgement, Describe reports `PAUSED` and exposes the reason in `workflowExtendedInfo.pauseInfo`. The server can still record Signals while paused. Resume lets the Worker process those Signals. [Temporal Workflow Pause](https://docs.temporal.io/workflow-pause)
 
