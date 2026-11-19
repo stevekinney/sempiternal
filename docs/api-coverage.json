@@ -948,7 +948,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts"
+        "fixtures/temporal/schedule-assertions.ts"
       ]
     },
     {
@@ -971,7 +971,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts"
+        "fixtures/temporal/schedule-assertions.ts"
       ]
     },
     {
@@ -994,7 +994,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts"
+        "fixtures/temporal/schedule-assertions.ts"
       ]
     },
     {
@@ -1017,7 +1017,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts"
+        "fixtures/temporal/schedule-assertions.ts"
       ]
     },
     {
@@ -1040,7 +1040,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts"
+        "fixtures/temporal/schedule-assertions.ts"
       ]
     },
     {
@@ -1063,7 +1063,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts"
+        "fixtures/temporal/schedule-assertions.ts"
       ]
     },
     {
@@ -1085,7 +1085,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/schedule-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1106,7 +1108,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/schedule-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",

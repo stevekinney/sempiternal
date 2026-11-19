@@ -21,6 +21,8 @@ After `pnpm build`, run `pnpm --filter @temporal-toolkit/temporal-fixture test:t
 
 Use `--scenario batch` with standard or preview to verify zero targets and stop a bounded Workflow batch after partial progress.
 
+Use `--scenario schedules` with standard or preview to verify Schedule conflicts, pause and resume, timezone previews, overlap, and bounded backfill.
+
 Use `--scenario taskqueue-fairness` in standard and preview to compare dispatch with fairness enabled and disabled. Use `--scenario worker-lifecycle` or `--scenario versioning` in standard to isolate registry shutdown observations or deployment routing and drainage.
 
 Use `--scenario nexus` in standard or preview to verify endpoint changes and Workflow-attached operations across two namespaces. The preview profile also exercises standalone executions.

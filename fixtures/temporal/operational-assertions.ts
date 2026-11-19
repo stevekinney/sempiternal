@@ -7,7 +7,6 @@ import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import {
   activityOperations,
   namespaceOperations,
-  scheduleOperations,
   wireRecordSchema,
   workerOperations,
 } from 'temporal-web-core';
@@ -29,6 +28,7 @@ import { verifyWorkflowRules } from './workflow-rule-assertions.ts';
 import { verifyTaskQueueFairness } from './fairness-assertions.ts';
 import { verifyWorkerLifecycle } from './worker-lifecycle-assertions.ts';
 import { verifyBatchOperations } from './batch-assertions.ts';
+import { verifyScheduleOperations } from './schedule-assertions.ts';
 
 export async function verifyOperationalDomains(options: {
   environment: TestWorkflowEnvironment;
@@ -44,6 +44,7 @@ export async function verifyOperationalDomains(options: {
     | 'taskqueue-fairness'
     | 'worker-lifecycle'
     | 'batch'
+    | 'schedules'
     | 'nexus';
   workflowBundle: WorkflowBundleWithSourceMap;
 }) {
@@ -113,6 +114,10 @@ export async function verifyOperationalDomains(options: {
         prefix,
       });
     if (options.scenario === 'batch') return { batch: await batch() };
+    const schedules = () =>
+      verifyScheduleOperations({ transport, namespace, prefix, taskQueue });
+    if (options.scenario === 'schedules')
+      return { schedule: await schedules() };
     const nexus = () =>
       verifyNexus({
         environment,
@@ -228,90 +233,11 @@ export async function verifyOperationalDomains(options: {
         .result(),
       'standalone',
     );
-    const scheduleId = `${prefix}-schedule`;
-    const workflowId = `${prefix}-schedule-workflow`;
-    const definition = {
-      timezone: 'America/Denver',
-      intervals: [{ every: { seconds: '86400', nanos: 0 } }],
-      overlap: 'skip' as const,
-      paused: true,
-      workflow: {
-        workflowType: 'echoWorkflow',
-        taskQueue,
-        workflowId,
-        arguments: { encoding: 'application' as const, values: ['schedule'] },
-      },
-    };
-    await transport.execute(scheduleOperations.create, {
-      namespace,
-      scheduleId,
-      requestId: randomUUID(),
-      definition,
-    });
-    const schedule = await transport.execute(scheduleOperations.describe, {
-      namespace,
-      scheduleId,
-    });
-    const matchingTimes = await transport.execute(
-      scheduleOperations.matchingTimes,
-      {
-        namespace,
-        scheduleId,
-        start: { seconds: '1893456001', nanos: 0 },
-        end: { seconds: '1893628801', nanos: 0 },
-      },
-    );
-    assert.deepEqual(matchingTimes.times, [
-      { seconds: '1893542400', nanos: 0 },
-      { seconds: '1893628800', nanos: 0 },
-    ]);
-    assert.ok(
-      typeof schedule.conflictToken === 'string' &&
-        schedule.conflictToken.length > 0,
-    );
-    await transport.execute(scheduleOperations.update, {
-      namespace,
-      scheduleId,
-      requestId: randomUUID(),
-      definition: { ...definition, notes: 'updated' },
-      conflictToken: schedule.conflictToken,
-    });
-    await transport.execute(scheduleOperations.patch, {
-      namespace,
-      scheduleId,
-      requestId: randomUUID(),
-      change: { type: 'trigger' },
-    });
-    const scheduleStatus = await until(
-      'schedule action',
-      (signal) =>
-        transport.execute(
-          scheduleOperations.describe,
-          { namespace, scheduleId },
-          { signal },
-        ),
-      (result) => {
-        const info = result.info;
-        return (
-          !!info &&
-          typeof info === 'object' &&
-          !Array.isArray(info) &&
-          Array.isArray(info.recentActions) &&
-          info.recentActions.length > 0
-        );
-      },
-    );
-    assert.ok(scheduleStatus.info);
-    await transport.execute(scheduleOperations.delete, {
-      namespace,
-      scheduleId,
-    });
-
     const deployment = !options.preview ? await versioning() : undefined;
     return {
       activityId,
       activityRunId: activity.runId,
-      scheduleId,
+      schedule: await schedules(),
       batch: await batch(),
       deployment,
       fairness: await fairness(),
