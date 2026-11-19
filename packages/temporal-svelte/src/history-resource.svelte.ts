@@ -13,11 +13,28 @@ import type {
   OperationTransport,
   WorkflowExecution,
 } from 'temporal-web-core';
-import { createReadController, resourceError } from './read-resource.svelte.js';
+import {
+  createReadController,
+  isAuthorizationFailure,
+  resourceError,
+} from './read-resource.svelte.js';
 import type { ResourceResult } from './read-resource.svelte.js';
 
 type Source = { execution: WorkflowExecution; transport: OperationTransport };
-type Connection = 'idle' | 'connecting' | 'following' | 'closed' | 'error';
+type Connection =
+  'idle' | 'connecting' | 'following' | 'closed' | 'gap' | 'error';
+
+function waitForRetry(signal: AbortSignal, delay: number) {
+  return new Promise<void>((resolve) => {
+    const timer = setTimeout(finish, delay);
+    function finish() {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    }
+    signal.addEventListener('abort', finish, { once: true });
+  });
+}
 
 /** Finite history owns a bounded snapshot. A separately requested long poll processes every page. */
 export function createHistoryResource(options: {
@@ -41,7 +58,7 @@ export function createHistoryResource(options: {
   let connectionError = $state.raw<OperationError>();
   let pageError = $state.raw<OperationError>();
   let pageAbort: AbortController | undefined;
-  let observer: AbortController | undefined;
+  let observer: { key: string; abort: AbortController } | undefined;
   let watcher: (() => void) | undefined;
   let leases = 0;
   let disposed = false;
@@ -52,9 +69,12 @@ export function createHistoryResource(options: {
     key,
     scopeKey: key,
     initial: options.initial,
+    shouldReadAutomatically: (input) => observer?.key !== key(input),
     async read({ transport, execution }, signal) {
       disconnect();
-      pageAbort?.abort();
+      stopPage();
+      connectionError = undefined;
+      pageError = undefined;
       const page = await transport.execute(
         workflowOperations.history,
         { execution, pageSize: options.pageSize },
@@ -66,9 +86,14 @@ export function createHistoryResource(options: {
   const resource = controller.resource;
 
   function disconnect() {
-    observer?.abort();
+    observer?.abort.abort();
     observer = undefined;
     state = 'idle';
+  }
+
+  function stopPage() {
+    pageAbort?.abort();
+    pageAbort = undefined;
   }
 
   async function loadMore() {
@@ -86,6 +111,10 @@ export function createHistoryResource(options: {
     if (snapshot.key !== expectedKey) return;
     const generation = controller.generation;
     const abort = new AbortController();
+    const current = () =>
+      !abort.signal.aborted &&
+      generation === controller.generation &&
+      expectedKey === key(untrack(source));
     pageAbort = abort;
     pageError = undefined;
     try {
@@ -98,8 +127,7 @@ export function createHistoryResource(options: {
         },
         { signal: abort.signal },
       );
-      if (abort.signal.aborted || expectedKey !== key(untrack(source)))
-        throw canceled(workflowOperations.history.descriptor.id);
+      if (!current()) throw canceled(workflowOperations.history.descriptor.id);
       if (page.cursor === snapshot.data.cursor)
         throw new Error('History cursor did not advance');
       controller.replace(
@@ -108,13 +136,15 @@ export function createHistoryResource(options: {
         generation,
       );
     } catch (cause) {
-      if (abort.signal.aborted || expectedKey !== key(untrack(source)))
-        throw canceled(workflowOperations.history.descriptor.id);
-      pageError = resourceError(
+      if (!current()) throw canceled(workflowOperations.history.descriptor.id);
+      const error = resourceError(
         workflowOperations.history.descriptor.id,
         cause,
       );
-      throw new TemporalOperationError(pageError, { cause });
+      if (isAuthorizationFailure(error))
+        controller.discard(expectedKey, generation);
+      if (error.code !== 'CANCELED') pageError = error;
+      throw new TemporalOperationError(error, { cause });
     } finally {
       if (pageAbort === abort) pageAbort = undefined;
     }
@@ -124,19 +154,25 @@ export function createHistoryResource(options: {
     if (disposed || typeof window === 'undefined' || observer) return;
     const active = untrack(source);
     controller.synchronize(active);
-    pageAbort?.abort();
+    let history = resource.result?.data ?? emptyHistory(active.execution);
+    if (history.gaps.length) {
+      state = 'gap';
+      return;
+    }
+    controller.stopRead();
+    stopPage();
     const expectedKey = key(active);
     const generation = controller.generation;
     const abort = new AbortController();
-    observer = abort;
+    observer = { key: expectedKey, abort };
     const current = () =>
       !disposed &&
       !abort.signal.aborted &&
       expectedKey === key(untrack(source));
     state = 'connecting';
     connectionError = undefined;
-    let history = resource.result?.data ?? emptyHistory(active.execution);
     let cursor = history.cursor;
+    let retryDelay = 100;
     try {
       while (current()) {
         try {
@@ -148,8 +184,13 @@ export function createHistoryResource(options: {
           if (!current()) break;
           history = appendHistory(history, page, retention);
           controller.replace(history, expectedKey, generation);
+          if (history.gaps.length) {
+            state = 'gap';
+            break;
+          }
           state = 'following';
           cursor = page.cursor;
+          retryDelay = 100;
           if (!cursor) {
             state = 'closed';
             break;
@@ -163,22 +204,20 @@ export function createHistoryResource(options: {
           if (
             error.code === 'DEADLINE_EXCEEDED' &&
             error.retry === 'safe-to-retry'
-          )
+          ) {
+            await waitForRetry(abort.signal, retryDelay);
+            retryDelay = Math.min(retryDelay * 2, 1000);
             continue;
+          }
           connectionError = error;
           state = 'error';
-          if (error.code === 'UNAUTHENTICATED' || error.code === 'FORBIDDEN') {
-            controller.replace(
-              emptyHistory(active.execution),
-              expectedKey,
-              generation,
-            );
-          }
+          if (isAuthorizationFailure(error))
+            controller.discard(expectedKey, generation);
           throw new TemporalOperationError(error, { cause });
         }
       }
     } finally {
-      if (observer === abort) observer = undefined;
+      if (observer?.abort === abort) observer = undefined;
     }
   }
 
@@ -208,7 +247,7 @@ export function createHistoryResource(options: {
               untrack(() => {
                 current = next;
                 disconnect();
-                pageAbort?.abort();
+                stopPage();
                 pageError = undefined;
                 connectionError = undefined;
               });
@@ -223,7 +262,7 @@ export function createHistoryResource(options: {
         if (--leases === 0) {
           watcher?.();
           disconnect();
-          pageAbort?.abort();
+          stopPage();
         }
       };
     },
@@ -231,7 +270,7 @@ export function createHistoryResource(options: {
       disposed = true;
       watcher?.();
       disconnect();
-      pageAbort?.abort();
+      stopPage();
       resource.dispose();
     },
   };

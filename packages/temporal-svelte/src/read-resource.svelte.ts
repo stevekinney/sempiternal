@@ -30,6 +30,8 @@ export type ReadResourceOptions<Input, Data> = {
   read: (input: Input, signal: AbortSignal) => Promise<Data>;
   initial?: ResourceResult<Data>;
   keepPrevious?: boolean;
+  shouldReadAutomatically?: (input: Input) => boolean;
+  onAuthorizationFailure?: () => void;
   freshness?: {
     staleAfterMs?: number;
     pollEveryMs?: number;
@@ -50,6 +52,10 @@ export function resourceError(
     retry: 'unknown',
     outcome: 'not-dispatched',
   };
+}
+
+export function isAuthorizationFailure(error: OperationError) {
+  return error.code === 'FORBIDDEN' || error.code === 'UNAUTHENTICATED';
 }
 
 /** Allocate one finite read owner. Activation leases are optional and browser-only. */
@@ -150,8 +156,10 @@ export function createReadController<Input, Data>(
         if (!isCurrent()) throw canceled(options.operationId);
         const error = resourceError(options.operationId, cause);
         if (error.code !== 'CANCELED') {
-          if (error.code === 'FORBIDDEN' || error.code === 'UNAUTHENTICATED')
+          if (isAuthorizationFailure(error)) {
             result = undefined;
+            options.onAuthorizationFailure?.();
+          }
           if (result?.key === activeKey) {
             refreshError = error;
             invalidated = true;
@@ -175,14 +183,19 @@ export function createReadController<Input, Data>(
 
   function startLifecycle() {
     const automatic = () => {
-      void refresh().catch(() => undefined);
+      const input = untrack(options.readInput);
+      if (options.shouldReadAutomatically?.(input) !== false)
+        void refreshInput(input).catch(() => undefined);
     };
     const releaseEffect = $effect.root(() => {
       $effect(() => {
         const input = options.readInput();
         untrack(() => {
           const changed = synchronize(input);
-          if (changed || (!result && !initialError))
+          if (
+            (changed || (!result && !initialError)) &&
+            options.shouldReadAutomatically?.(input) !== false
+          )
             void refreshInput(input).catch(() => undefined);
         });
       });
@@ -201,6 +214,11 @@ export function createReadController<Input, Data>(
       window.removeEventListener('online', automatic);
       stopRead();
     };
+  }
+
+  function requireCurrent(key: string, expectedGeneration: number) {
+    if (disposed || key !== activeKey || expectedGeneration !== generation)
+      throw canceled(options.operationId);
   }
 
   const resource: ReadResource<Data> = {
@@ -261,16 +279,20 @@ export function createReadController<Input, Data>(
     resource,
     // Pagination and live observers share the same accepted snapshot.
     synchronize,
+    stopRead,
     get generation() {
       return generation;
     },
-    get key() {
-      return activeKey;
-    },
     replace(data: Data, key: string, expectedGeneration: number) {
-      if (disposed || key !== activeKey || expectedGeneration !== generation)
-        throw canceled(options.operationId);
+      requireCurrent(key, expectedGeneration);
       publish(data, Date.now());
+    },
+    discard(key: string, expectedGeneration: number) {
+      requireCurrent(key, expectedGeneration);
+      stopRead();
+      result = undefined;
+      generation++;
+      options.onAuthorizationFailure?.();
     },
   };
 }

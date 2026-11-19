@@ -75,6 +75,26 @@ test('ordered history merges duplicates, retains missing predecessors, and makes
   );
 });
 
+test('history retains bounded gap evidence when the neighboring events are discarded', () => {
+  const first = appendHistory(
+    emptyHistory(execution),
+    page(event('1'), event('3'), event('6')),
+    1,
+  );
+  assert.deepEqual(
+    first.events.map(({ eventId }) => eventId),
+    ['6'],
+  );
+  assert.equal(first.truncated, true);
+  assert.deepEqual(first.gaps, [{ from: '2', through: '2' }]);
+  const next = appendHistory(first, page(event('6'), event('7')), 1);
+  assert.deepEqual(next.gaps, first.gaps);
+  assert.deepEqual(
+    next.events.map(({ eventId }) => eventId),
+    ['7'],
+  );
+});
+
 test('a recorded client identity cannot stand in for an authenticated principal', () => {
   const input = event('1', {
     workflowExecutionStartedEventAttributes: { identity: 'caller-chosen' },

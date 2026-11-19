@@ -12,7 +12,11 @@ import type {
   VisibilityCriteria,
   WorkflowExecution,
 } from 'temporal-web-core';
-import { createReadController, resourceError } from './read-resource.svelte.js';
+import {
+  createReadController,
+  isAuthorizationFailure,
+  resourceError,
+} from './read-resource.svelte.js';
 import type {
   ReadResource,
   ReadResourceOptions,
@@ -96,6 +100,9 @@ export function createWorkflowSearchResource(options: {
     initial: options.initial,
     keepPrevious: options.keepPrevious,
     freshness: options.freshness,
+    onAuthorizationFailure() {
+      selection = [];
+    },
     read: async ({ transport, criteria }, signal) => {
       refreshSequence++;
       stopPage();
@@ -176,6 +183,7 @@ export function createWorkflowSearchResource(options: {
       !disposed &&
       !abort.signal.aborted &&
       sequence === refreshSequence &&
+      expectedGeneration === controller.generation &&
       expectedKey === key(untrack(source));
     paginationError = undefined;
     loadingMore = true;
@@ -209,6 +217,8 @@ export function createWorkflowSearchResource(options: {
       } catch (cause) {
         if (!isCurrent()) throw canceled(id);
         const error = resourceError(id, cause);
+        if (isAuthorizationFailure(error))
+          controller.discard(expectedKey, expectedGeneration);
         if (error.code !== 'CANCELED') paginationError = error;
         throw new TemporalOperationError(error, { cause });
       } finally {

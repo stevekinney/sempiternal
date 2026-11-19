@@ -1,5 +1,19 @@
 import { expect, test } from '@playwright/test';
 
+for (const scenario of [
+  'revokedContinuations',
+  'staleSearchAndLeases',
+  'historyOwnershipAndReconnect',
+  'historyReferenceChanges',
+]) {
+  test(`plain Svelte resource lifecycle ${scenario}`, async ({ page }) => {
+    await page.goto(`http://127.0.0.1:4173/?resource=${scenario}`);
+    const outcome = page.getByLabel('Resource scenario');
+    await expect(outcome).toHaveText(/\S/);
+    expect(await outcome.textContent()).toBe('passed');
+  });
+}
+
 test('plain Svelte commits draft once and retains accepted rows on refresh error', async ({
   page,
 }) => {

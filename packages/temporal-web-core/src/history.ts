@@ -94,12 +94,27 @@ export function appendHistory(
   const byId = new Map(events.map((event) => [event.eventId, event]));
   const predecessors = new Map<Decimal, readonly Decimal[]>();
   const gaps: HistoryGap[] = [];
-  let expected = truncated && events[0] ? BigInt(events[0].eventId) : 1n;
-  for (const event of events) {
+  const previousFloor =
+    index.truncated && index.events[0] ? BigInt(index.events[0].eventId) : 1n;
+  const retentionFloor = events[0] ? BigInt(events[0].eventId) : previousFloor;
+  // A gap in discarded history requires a fresh traversal. Retain just its
+  // first range so the gap evidence stays bounded with the retained window.
+  let discardedGap = index.gaps.find(
+    ({ through }) => BigInt(through) < previousFloor,
+  );
+  let expected = previousFloor;
+  for (const event of sorted) {
     const id = BigInt(event.eventId);
-    if (id > expected)
-      gaps.push({ from: expected.toString(), through: (id - 1n).toString() });
+    if (id < expected) continue;
+    if (id > expected) {
+      const gap = { from: expected.toString(), through: (id - 1n).toString() };
+      if (id <= retentionFloor) discardedGap ??= gap;
+      else gaps.push(gap);
+    }
     expected = id + 1n;
+  }
+  if (discardedGap) gaps.unshift(discardedGap);
+  for (const event of events) {
     const refs = Object.entries(attributes(event) ?? {}).flatMap(
       ([key, value]) =>
         causalFields.has(key) &&
