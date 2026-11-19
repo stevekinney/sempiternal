@@ -49,6 +49,18 @@ export const rpcImplementations: Record<string, string> = {
   RecordActivityTaskHeartbeatById: 'attached-activity.heartbeat',
   RespondActivityTaskCompleted: 'attached-activity.complete',
   RespondActivityTaskCompletedById: 'attached-activity.complete',
+  PauseActivityExecution: 'standalone-activity.pause',
+  UnpauseActivityExecution: 'standalone-activity.resume',
+  ResetActivityExecution: 'standalone-activity.reset',
+  UpdateActivityExecutionOptions: 'standalone-activity.update-options',
+  PauseActivity: 'attached-activity.pause',
+  UnpauseActivity: 'attached-activity.resume',
+  ResetActivity: 'attached-activity.reset',
+  UpdateActivityOptions: 'attached-activity.update-options',
+  RespondActivityTaskFailed: 'attached-activity.fail',
+  RespondActivityTaskFailedById: 'attached-activity.fail',
+  RespondActivityTaskCanceled: 'attached-activity.report-cancellation',
+  RespondActivityTaskCanceledById: 'attached-activity.report-cancellation',
   CreateNexusEndpoint: 'nexus-endpoint.create',
   ListNexusEndpoints: 'nexus-endpoint.list',
   GetNexusEndpoint: 'nexus-endpoint.describe',
@@ -94,8 +106,45 @@ const fixtureOperations: Record<string, string> = {
   PollWorkflowExecutionUpdate: 'fixtures/temporal/workflow-assertions.ts',
   ResetWorkflowExecution: 'fixtures/temporal/workflow-assertions.ts',
   DescribeTaskQueue: 'fixtures/temporal/operational-assertions.ts',
-  StartActivityExecution: 'fixtures/temporal/operational-assertions.ts',
-  PollActivityExecution: 'fixtures/temporal/operational-assertions.ts',
+  StartActivityExecution: 'fixtures/temporal/standalone-activity-assertions.ts',
+  DescribeActivityExecution:
+    'fixtures/temporal/standalone-activity-assertions.ts',
+  PollActivityExecution: 'fixtures/temporal/standalone-activity-assertions.ts',
+  ListActivityExecutions: 'fixtures/temporal/standalone-activity-assertions.ts',
+  CountActivityExecutions:
+    'fixtures/temporal/standalone-activity-assertions.ts',
+  RequestCancelActivityExecution:
+    'fixtures/temporal/standalone-activity-assertions.ts',
+  TerminateActivityExecution:
+    'fixtures/temporal/standalone-activity-assertions.ts',
+  DeleteActivityExecution:
+    'fixtures/temporal/standalone-activity-assertions.ts',
+  PauseActivityExecution: 'fixtures/temporal/standalone-activity-assertions.ts',
+  UnpauseActivityExecution:
+    'fixtures/temporal/standalone-activity-assertions.ts',
+  ResetActivityExecution: 'fixtures/temporal/standalone-activity-assertions.ts',
+  UpdateActivityExecutionOptions:
+    'fixtures/temporal/standalone-activity-assertions.ts',
+  RecordActivityTaskHeartbeat:
+    'fixtures/temporal/attached-activity-assertions.ts',
+  RecordActivityTaskHeartbeatById:
+    'fixtures/temporal/attached-activity-assertions.ts',
+  RespondActivityTaskCompleted:
+    'fixtures/temporal/attached-activity-assertions.ts',
+  RespondActivityTaskCompletedById:
+    'fixtures/temporal/attached-activity-assertions.ts',
+  PauseActivity: 'fixtures/temporal/attached-activity-assertions.ts',
+  UnpauseActivity: 'fixtures/temporal/attached-activity-assertions.ts',
+  ResetActivity: 'fixtures/temporal/attached-activity-assertions.ts',
+  UpdateActivityOptions: 'fixtures/temporal/attached-activity-assertions.ts',
+  RespondActivityTaskFailed:
+    'fixtures/temporal/attached-activity-assertions.ts',
+  RespondActivityTaskFailedById:
+    'fixtures/temporal/attached-activity-assertions.ts',
+  RespondActivityTaskCanceled:
+    'fixtures/temporal/attached-activity-assertions.ts',
+  RespondActivityTaskCanceledById:
+    'fixtures/temporal/attached-activity-assertions.ts',
   CreateNexusEndpoint: 'fixtures/temporal/operational-assertions.ts',
   DeleteNexusEndpoint: 'fixtures/temporal/operational-assertions.ts',
   ListSearchAttributes: 'fixtures/temporal/operational-assertions.ts',
@@ -106,8 +155,10 @@ const fixtureOperations: Record<string, string> = {
   UpdateSchedule: 'fixtures/temporal/operational-assertions.ts',
   PatchSchedule: 'fixtures/temporal/operational-assertions.ts',
   DeleteSchedule: 'fixtures/temporal/operational-assertions.ts',
-  DescribeBatchOperation: 'fixtures/temporal/operational-assertions.ts',
-  StartBatchOperation: 'fixtures/temporal/operational-assertions.ts',
+  DescribeBatchOperation:
+    'fixtures/temporal/operational-assertions.ts, fixtures/temporal/standalone-activity-assertions.ts',
+  StartBatchOperation:
+    'fixtures/temporal/operational-assertions.ts, fixtures/temporal/standalone-activity-assertions.ts, fixtures/temporal/activity-assertions.ts (preview)',
 };
 
 export function rpcFixtureTests(method: string): string[] {

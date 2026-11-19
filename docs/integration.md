@@ -8,6 +8,14 @@ Install explicit operation families with `createOperationExecutor`, then expose 
 
 A command through the Fetch route requires a same-origin POST with JSON. The executor validates the version and operation input before dispatch. Transport errors after sending a command can have `UNKNOWN_OUTCOME` and `reconcile-first` guidance. Retain the returned correlation and reconcile the exact target before another submission. Query and history reads operate independently of cancellation requests. An idle observation aborts at session expiry or revocation and revalidates authorization every five seconds by default. The host controls revocation across processes.
 
+## Activity commands
+
+Standalone Activity commands use the namespace, Activity ID, and Activity run ID. Workflow-attached operator commands use an exact Workflow run and Activity ID. Option updates send a field mask for the fields present in `change.options`. Use `{ kind: 'restore-original' }` to explicitly restore the server's recorded options. A successful operator response acknowledges the command. Read the execution or pending Activity to observe its state.
+
+Async completion, failure, heartbeat, and cancellation reporting accept an exact Workflow run and Activity ID or an opaque task token. Register a token grant through a trusted Worker-to-host path. Configure `createActivityOperations` with `authorizeActivityToken` to check the token against that grant, including the principal, namespace, connection, and action. The adapter denies token-based commands when the verifier is absent or the grant fails. Keep tokens out of logs and public read responses. Reporting cancellation acknowledges a server cancellation request from an external Activity worker.
+
+For standalone Activity batches, pass an `exact-activities` or `activity-query` target to `batchOperations.start`. A single exact batch uses one authorized connection and namespace, and the host authorizes each target for the requested action. Grant query-based batches only when the caller may act on all executions the supplied query can select. Observe the job and its targets after an accepted start. The server can enable Activity batch actions independently of individual operator commands.
+
 ## Resource ownership
 
 Construct a resource with a getter for its inputs. For a transport-owned read, seed `{ key, data, receivedAt }` from SSR where possible. The resource reuses a matching seed when it acquires its first activation lease. A component can acquire a lease with the `activateResource` attachment, and a parent can share the resource through Svelte context. Dispose the resource when its owner is destroyed. `refresh()` resolves after current work succeeds. Superseded or canceled reads reject with `CANCELED` and leave the replacement's visible errors alone.

@@ -1,3 +1,4 @@
+import { TemporalOperationError } from 'temporal-web-core';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { setTimeout } from 'node:timers/promises';
@@ -41,6 +42,16 @@ export async function until<T>(
   }
   throw new Error(`Timed out observing ${description}`);
 }
+
+export const operationErrorMatches =
+  (
+    code: TemporalOperationError['detail']['code'],
+    outcome?: TemporalOperationError['detail']['outcome'],
+  ) =>
+  (error: unknown) =>
+    error instanceof TemporalOperationError &&
+    error.detail.code === code &&
+    (outcome === undefined || error.detail.outcome === outcome);
 
 export async function withTemporalFixture<T>(
   assertions: (context: {

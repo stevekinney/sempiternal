@@ -1,4 +1,5 @@
 import {
+  ActivityCancellationType,
   allHandlersFinished,
   ApplicationFailure,
   condition,
@@ -138,4 +139,22 @@ export async function advancingWorkflow(remaining: number): Promise<number> {
 
 export async function parentWorkflow() {
   return executeChild(echoWorkflow, { args: ['child'] });
+}
+
+export async function deferredActivityWorkflow(
+  activityId: string,
+  taskQueue: string,
+  mode: 'single-attempt' | 'retry' | 'expire',
+) {
+  const { deferredActivity } = proxyActivities<{
+    deferredActivity(): Promise<string>;
+  }>({
+    activityId,
+    taskQueue,
+    startToCloseTimeout: mode === 'expire' ? '2s' : '25s',
+    ...(mode === 'expire' ? {} : { heartbeatTimeout: '15s' }),
+    retry: { maximumAttempts: mode === 'retry' ? 2 : 1, initialInterval: '1s' },
+    cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
+  });
+  return deferredActivity();
 }

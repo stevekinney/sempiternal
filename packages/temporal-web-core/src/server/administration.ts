@@ -1,6 +1,7 @@
 import type { Connection, Client } from '@temporalio/client';
 import type { DataConverter } from '@temporalio/common';
 import proto from '@temporalio/proto';
+import { activityOperations } from '../operations/activities.js';
 import {
   batchOperations as batch,
   namespaceOperations as namespace,
@@ -364,7 +365,20 @@ export function createAdministrationOperations(
     command(
       batch.start,
       async ({ target, action, ...input }, context, send) => {
-        if (target.type === 'exact') {
+        const activityBatch =
+          target.type === 'exact-activities' ||
+          target.type === 'activity-query';
+        const activityCommands = {
+          cancel: activityOperations.requestCancellation,
+          terminate: activityOperations.terminate,
+          delete: activityOperations.delete,
+        };
+        const workflowCommands = {
+          cancel: workflowOperations.requestCancellation,
+          terminate: workflowOperations.terminate,
+          delete: batch.start,
+        };
+        if ('executions' in target) {
           for (const execution of target.executions) {
             if (
               execution.namespace !== input.namespace ||
@@ -379,31 +393,77 @@ export function createAdministrationOperations(
                 outcome: 'not-dispatched',
               });
             }
-            const executionOperation =
-              action === 'cancel'
-                ? workflowOperations.requestCancellation
-                : action === 'terminate'
-                  ? workflowOperations.terminate
-                  : batch.start;
+            const executionOperation = activityBatch
+              ? activityCommands[action]
+              : workflowCommands[action];
             await context.checkAuthorization(
               executionOperation.descriptor,
               execution,
-              { execution, ...input },
+              { execution, action, ...input },
             );
           }
         }
-        const response = await send(() =>
-          rpc.startBatchOperation({
+        const details = { identity, reason: input.reason };
+        const activityFields = {
+          cancel: { cancelActivitiesOperation: details },
+          terminate: { terminateActivitiesOperation: details },
+          delete: { deleteActivitiesOperation: { identity } },
+        };
+        const workflowFields = {
+          cancel: { cancellationOperation: { identity } },
+          terminate: { terminationOperation: { identity } },
+          delete: { deletionOperation: { identity } },
+        };
+        const response = await send(async () => {
+          const request = {
             ...input,
-            visibilityQuery: target.type === 'query' ? target.query : undefined,
-            executions: target.type === 'exact' ? target.executions : undefined,
-            cancellationOperation:
-              action === 'cancel' ? { identity } : undefined,
-            terminationOperation:
-              action === 'terminate' ? { identity } : undefined,
-            deletionOperation: action === 'delete' ? { identity } : undefined,
-          }),
-        );
+            ...(activityBatch
+              ? activityFields[action]
+              : workflowFields[action]),
+            visibilityQuery: 'query' in target ? target.query : undefined,
+            targetExecutions:
+              'executions' in target
+                ? target.executions.map((execution) => ({
+                    type:
+                      execution.kind === 'activity-execution'
+                        ? api.enums.v1.ExecutionType.EXECUTION_TYPE_ACTIVITY
+                        : api.enums.v1.ExecutionType.EXECUTION_TYPE_WORKFLOW,
+                    businessId:
+                      execution.kind === 'activity-execution'
+                        ? execution.activityId
+                        : execution.workflowId,
+                    runId: execution.runId,
+                  }))
+                : undefined,
+          };
+          try {
+            return await rpc.startBatchOperation(request);
+          } catch (error) {
+            if (
+              activityBatch &&
+              error &&
+              typeof error === 'object' &&
+              'code' in error &&
+              error.code === 3 &&
+              'details' in error &&
+              typeof error.details === 'string' &&
+              /^The operation type \*workflowservice\.StartBatchOperationRequest_(Cancel|Terminate|Delete)ActivitiesOperation is not supported for this namespace$/.test(
+                error.details,
+              )
+            ) {
+              throw new TemporalOperationError({
+                code: 'DISABLED',
+                operationId: batch.start.descriptor.id,
+                message:
+                  'Standalone Activity batch commands are disabled in this namespace.',
+                grpcCode: 3,
+                retry: 'do-not-retry',
+                outcome: 'rejected',
+              });
+            }
+            throw error;
+          }
+        });
         return accepted(
           normalizeMessage(service.StartBatchOperationResponse, response),
         );

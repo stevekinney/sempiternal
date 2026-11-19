@@ -1,8 +1,12 @@
-import type { DataConverter } from '@temporalio/common';
 import proto from '@temporalio/proto';
 import { activityOperations as activity } from '../operations/activities.js';
-import type { OperationInput } from '../operation.js';
 import type { TemporalConnection } from './connection.js';
+import {
+  createActivityControlOperations,
+  toActivityRetryPolicy,
+} from './activity-controls.js';
+import { createAttachedActivityOperations } from './attached-activity-completion.js';
+import type { ActivityAdapterOptions } from './attached-activity-completion.js';
 import { createPayloadEncoder } from './data-converter.js';
 import { normalizeMessage } from './protobuf.js';
 import {
@@ -15,32 +19,13 @@ import {
 
 const { api } = proto.temporal;
 const service = api.workflowservice.v1;
-type Attachment = OperationInput<typeof activity.completeAttached>['target'];
-
 export function createActivityOperations(
   { connection, workflowService: rpc }: TemporalConnection,
-  options: {
-    identity: string;
-    dataConverter?: DataConverter;
-  },
+  options: ActivityAdapterOptions,
 ) {
   const { read, page, command } = createRpcAdapters(connection);
   const { identity } = options;
   const encode = createPayloadEncoder(options.dataConverter);
-  const addressing = (
-    target: Extract<Attachment, { addressing: 'identity' }>,
-  ) => ({
-    namespace: target.execution.namespace,
-    workflowId: target.execution.workflowId,
-    runId: target.execution.runId,
-    activityId: target.activityId,
-    identity,
-  });
-  const serialization = (target: Attachment) =>
-    target.addressing === 'identity'
-      ? { type: 'activity' as const, isLocal: false, ...addressing(target) }
-      : undefined;
-
   return [
     command(activity.start, async (input, _, send) => {
       const conflict = { fail: 1, 'use-existing': 2 } as const;
@@ -68,6 +53,9 @@ export function createActivityOperations(
           scheduleToCloseTimeout: toDuration(input.scheduleToCloseTimeout),
           startToCloseTimeout: toDuration(input.startToCloseTimeout),
           heartbeatTimeout: toDuration(input.heartbeatTimeout),
+          scheduleToStartTimeout: toDuration(input.scheduleToStartTimeout),
+          retryPolicy: toActivityRetryPolicy(input.retryPolicy),
+          priority: input.priority,
           idConflictPolicy:
             (input.conflictPolicy && conflict[input.conflictPolicy]) ||
             undefined,
@@ -152,63 +140,13 @@ export function createActivityOperations(
         ),
       ),
     ),
-    command(
-      activity.heartbeatAttached,
-      async ({ target, details: input }, _, send) => {
-        const details = await encode(input, serialization(target));
-        const observation =
-          target.addressing === 'identity'
-            ? normalizeMessage(
-                service.RecordActivityTaskHeartbeatByIdResponse,
-                await send(() =>
-                  rpc.recordActivityTaskHeartbeatById({
-                    ...addressing(target),
-                    details,
-                  }),
-                ),
-              )
-            : normalizeMessage(
-                service.RecordActivityTaskHeartbeatResponse,
-                await send(() =>
-                  rpc.recordActivityTaskHeartbeat({
-                    namespace: target.namespace,
-                    taskToken: token(target.taskToken),
-                    details,
-                    identity,
-                  }),
-                ),
-              );
-        return accepted(observation);
-      },
+    ...createActivityControlOperations(
+      { connection, workflowService: rpc },
+      identity,
     ),
-    command(
-      activity.completeAttached,
-      async ({ target, result: input }, _, send) => {
-        const result = await encode(input, serialization(target));
-        const observation =
-          target.addressing === 'identity'
-            ? normalizeMessage(
-                service.RespondActivityTaskCompletedByIdResponse,
-                await send(() =>
-                  rpc.respondActivityTaskCompletedById({
-                    ...addressing(target),
-                    result,
-                  }),
-                ),
-              )
-            : normalizeMessage(
-                service.RespondActivityTaskCompletedResponse,
-                await send(() =>
-                  rpc.respondActivityTaskCompleted({
-                    namespace: target.namespace,
-                    taskToken: token(target.taskToken),
-                    result,
-                    identity,
-                  }),
-                ),
-              );
-        return accepted(observation);
-      },
+    ...createAttachedActivityOperations(
+      { connection, workflowService: rpc },
+      options,
     ),
   ];
 }

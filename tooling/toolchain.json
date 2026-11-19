@@ -18,8 +18,16 @@
   },
   "featureFlags": {
     "smoke": [],
-    "standard": ["frontend.WorkerHeartbeatsEnabled=true"],
-    "preview": ["frontend.workflowRulesAPIsEnabled=true"],
+    "standard": [
+      "frontend.WorkerHeartbeatsEnabled=true",
+      "history.enableStandaloneActivityOperatorCommands=true",
+      "frontend.enableBatchOperationsForStandaloneActivities=true"
+    ],
+    "preview": [
+      "frontend.workflowRulesAPIsEnabled=true",
+      "history.enableStandaloneActivityOperatorCommands=false",
+      "frontend.enableBatchOperationsForStandaloneActivities=false"
+    ],
     "stress": []
   },
   "cliSha256": {

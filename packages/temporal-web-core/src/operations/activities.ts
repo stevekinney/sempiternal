@@ -2,7 +2,12 @@ import { z } from 'zod';
 import { defineOperation } from '../operation.js';
 import type { ConnectionContext, ResourceReference } from '../references.js';
 import { runIdSchema, workflowExecutionSchema } from '../references.js';
-import { base64Schema, messageInputSchema } from '../wire.js';
+import {
+  base64Schema,
+  messageInputSchema,
+  wireRecordSchema,
+  wireValueSchema,
+} from '../wire.js';
 import { acknowledgementSchema } from '../workflow.js';
 import {
   criteria,
@@ -53,6 +58,55 @@ const attachedReference = (
     ? input.target.execution
     : namespaceReference(input.target, context);
 
+const exactAttachedActivity = z.strictObject({
+  execution: workflowExecutionSchema,
+  activityId: name,
+});
+const workflowActivityReference = ({
+  execution,
+}: z.infer<typeof exactAttachedActivity>) => execution;
+
+const positiveDuration = durationSchema.refine(
+  ({ seconds, nanos }) => seconds !== '0' || nanos > 0,
+);
+const int32 = z.number().int().min(0).max(2_147_483_647);
+const retryPolicy = z.strictObject({
+  initialInterval: positiveDuration.optional(),
+  maximumInterval: positiveDuration.optional(),
+  backoffCoefficient: z.number().min(1).optional(),
+  maximumAttempts: int32.optional(),
+  nonRetryableErrorTypes: z.array(name).max(128).optional(),
+});
+const priority = z.strictObject({
+  priorityKey: int32.optional(),
+  fairnessKey: z.string().max(2048).optional(),
+  fairnessWeight: z.number().nonnegative().optional(),
+});
+const optionFields = {
+  taskQueue: name.optional(),
+  scheduleToCloseTimeout: durationSchema.optional(),
+  scheduleToStartTimeout: durationSchema.optional(),
+  startToCloseTimeout: durationSchema.optional(),
+  heartbeatTimeout: durationSchema.optional(),
+  retryPolicy: retryPolicy.optional(),
+  priority: priority.optional(),
+};
+const nonempty = (options: Record<string, unknown>) =>
+  Object.values(options).some((value) => value !== undefined);
+const optionChange = <Options extends z.ZodType>(options: Options) =>
+  z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('restore-original') }),
+    z.strictObject({ kind: z.literal('set'), options }),
+  ]);
+
+const reset = {
+  keepPaused: z.boolean().optional(),
+  resetHeartbeat: z.boolean().optional(),
+  restoreOriginalOptions: z.boolean().optional(),
+  jitter: durationSchema.optional(),
+};
+const workflowInvalidates = ['workflow.describe', 'history.page'];
+
 export const activityOperations = {
   start: defineOperation({
     id: 'standalone-activity.start',
@@ -71,6 +125,9 @@ export const activityOperations = {
         scheduleToCloseTimeout: durationSchema.optional(),
         startToCloseTimeout: durationSchema.optional(),
         heartbeatTimeout: durationSchema.optional(),
+        scheduleToStartTimeout: durationSchema.optional(),
+        retryPolicy: retryPolicy.optional(),
+        priority: priority.optional(),
         conflictPolicy: z.enum(['fail', 'use-existing']).optional(),
         reusePolicy: z
           .enum([
@@ -99,9 +156,12 @@ export const activityOperations = {
     }),
     reference: activityReference,
   }),
-  result: rawRead({
+  result: defineOperation({
     id: 'standalone-activity.result',
+    family: 'standalone-activity',
+    behavior: 'observation',
     input: z.strictObject(activity),
+    output: wireRecordSchema,
     reference: activityReference,
   }),
   list: pagedRead({
@@ -140,6 +200,92 @@ export const activityOperations = {
     },
     invalidates,
   ),
+  pause: rawCommand(
+    {
+      id: 'standalone-activity.pause',
+      input: z.strictObject(controls),
+      reference: activityReference,
+    },
+    invalidates,
+    'request-id',
+  ),
+  resume: rawCommand(
+    {
+      id: 'standalone-activity.resume',
+      input: z.strictObject({ ...controls, jitter: durationSchema.optional() }),
+      reference: activityReference,
+    },
+    invalidates,
+    'request-id',
+  ),
+  reset: rawCommand(
+    {
+      id: 'standalone-activity.reset',
+      input: z.strictObject({ ...activity, ...requestId, ...reset }),
+      reference: activityReference,
+    },
+    invalidates,
+    'request-id',
+  ),
+  updateOptions: rawCommand(
+    {
+      id: 'standalone-activity.update-options',
+      input: z.strictObject({
+        ...activity,
+        ...requestId,
+        change: optionChange(
+          z
+            .strictObject({
+              ...optionFields,
+              startDelay: durationSchema.optional(),
+            })
+            .refine(nonempty),
+        ),
+      }),
+      reference: activityReference,
+    },
+    invalidates,
+    'request-id',
+  ),
+  pauseAttached: rawCommand(
+    {
+      id: 'attached-activity.pause',
+      input: exactAttachedActivity.extend({ ...requestId, reason: name }),
+      reference: workflowActivityReference,
+    },
+    workflowInvalidates,
+    'request-id',
+  ),
+  resumeAttached: rawCommand(
+    {
+      id: 'attached-activity.resume',
+      input: exactAttachedActivity.extend({
+        resetAttempts: z.boolean().optional(),
+        resetHeartbeat: z.boolean().optional(),
+        jitter: durationSchema.optional(),
+      }),
+      reference: workflowActivityReference,
+    },
+    workflowInvalidates,
+  ),
+  resetAttached: rawCommand(
+    {
+      id: 'attached-activity.reset',
+      input: exactAttachedActivity.extend(reset),
+      reference: workflowActivityReference,
+    },
+    workflowInvalidates,
+  ),
+  updateAttachedOptions: rawCommand(
+    {
+      id: 'attached-activity.update-options',
+      input: exactAttachedActivity.extend({
+        change: optionChange(z.strictObject(optionFields).refine(nonempty)),
+      }),
+      reference: workflowActivityReference,
+    },
+    workflowInvalidates,
+  ),
   heartbeatAttached: rawCommand(
     {
       id: 'attached-activity.heartbeat',
@@ -161,5 +307,32 @@ export const activityOperations = {
       reference: attachedReference,
     },
     ['workflow.describe', 'history.page'],
+  ),
+  failAttached: rawCommand(
+    {
+      id: 'attached-activity.fail',
+      input: z.strictObject({
+        target: attachedActivity,
+        failure: z.strictObject({
+          message: name,
+          type: name,
+          nonRetryable: z.boolean().optional(),
+          details: z.array(wireValueSchema).max(128).optional(),
+        }),
+      }),
+      reference: attachedReference,
+    },
+    workflowInvalidates,
+  ),
+  reportAttachedCancellation: rawCommand(
+    {
+      id: 'attached-activity.report-cancellation',
+      input: z.strictObject({
+        target: attachedActivity,
+        details: messageInputSchema,
+      }),
+      reference: attachedReference,
+    },
+    workflowInvalidates,
   ),
 };

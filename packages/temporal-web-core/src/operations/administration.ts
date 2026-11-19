@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import type { ConnectionContext, ResourceReference } from '../references.js';
-import { workflowExecutionSchema } from '../references.js';
+import {
+  activityExecutionSchema,
+  workflowExecutionSchema,
+} from '../references.js';
 import {
   base64Schema,
   messageInputSchema,
@@ -205,13 +208,26 @@ export const batchOperations = {
             type: z.literal('query'),
             query: z.string().trim().min(1).max(65_536),
           }),
+          z.strictObject({
+            type: z.literal('exact-activities'),
+            executions: z.array(activityExecutionSchema).min(1).max(1000),
+          }),
+          z.strictObject({
+            type: z.literal('activity-query'),
+            query: z.string().trim().min(1).max(65_536),
+          }),
         ]),
         action: z.enum(['cancel', 'terminate', 'delete']),
         maxOperationsPerSecond: z.number().positive().max(1000),
       }),
       reference: batchReference,
     },
-    ['batch.describe', 'batch.list', 'workflow.search'],
+    [
+      'batch.describe',
+      'batch.list',
+      'workflow.search',
+      'standalone-activity.list',
+    ],
     'operation-specific',
   ),
 };

@@ -284,7 +284,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Explicit async completion authorization and exact identity or independently authorized opaque task token.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/attached-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -305,7 +307,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Explicit async completion authorization and exact identity or independently authorized opaque task token.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/attached-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -326,7 +330,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Explicit async completion authorization and exact identity or independently authorized opaque task token.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/attached-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -347,7 +353,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Explicit async completion authorization and exact identity or independently authorized opaque task token.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/attached-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -355,16 +363,22 @@
       "family": "attached-activity",
       "behavior": "command",
       "disposition": "public",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "attached-activity.fail"
+      ],
+      "authorizationActions": [
+        "temporal.attached-activity.fail"
+      ],
       "request": "temporal.api.workflowservice.v1.RespondActivityTaskFailedRequest",
       "response": "temporal.api.workflowservice.v1.RespondActivityTaskFailedResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
       "prerequisite": "Explicit async completion authorization and exact identity or independently authorized opaque task token.",
-      "implementation": "pending",
-      "tests": []
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/attached-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -372,16 +386,22 @@
       "family": "attached-activity",
       "behavior": "command",
       "disposition": "public",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "attached-activity.fail"
+      ],
+      "authorizationActions": [
+        "temporal.attached-activity.fail"
+      ],
       "request": "temporal.api.workflowservice.v1.RespondActivityTaskFailedByIdRequest",
       "response": "temporal.api.workflowservice.v1.RespondActivityTaskFailedByIdResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
       "prerequisite": "Explicit async completion authorization and exact identity or independently authorized opaque task token.",
-      "implementation": "pending",
-      "tests": []
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/attached-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -389,16 +409,22 @@
       "family": "attached-activity",
       "behavior": "command",
       "disposition": "public",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "attached-activity.report-cancellation"
+      ],
+      "authorizationActions": [
+        "temporal.attached-activity.report-cancellation"
+      ],
       "request": "temporal.api.workflowservice.v1.RespondActivityTaskCanceledRequest",
       "response": "temporal.api.workflowservice.v1.RespondActivityTaskCanceledResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
       "prerequisite": "Explicit async completion authorization and exact identity or independently authorized opaque task token.",
-      "implementation": "pending",
-      "tests": []
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/attached-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -406,16 +432,22 @@
       "family": "attached-activity",
       "behavior": "command",
       "disposition": "public",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "attached-activity.report-cancellation"
+      ],
+      "authorizationActions": [
+        "temporal.attached-activity.report-cancellation"
+      ],
       "request": "temporal.api.workflowservice.v1.RespondActivityTaskCanceledByIdRequest",
       "response": "temporal.api.workflowservice.v1.RespondActivityTaskCanceledByIdResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
       "prerequisite": "Explicit async completion authorization and exact identity or independently authorized opaque task token.",
-      "implementation": "pending",
-      "tests": []
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/attached-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1516,7 +1548,9 @@
       "prerequisite": "Each batch action has its own prerequisite.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts"
+        "fixtures/temporal/operational-assertions.ts",
+        "fixtures/temporal/standalone-activity-assertions.ts",
+        "fixtures/temporal/activity-assertions.ts (preview)"
       ]
     },
     {
@@ -1560,7 +1594,8 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts"
+        "fixtures/temporal/operational-assertions.ts",
+        "fixtures/temporal/standalone-activity-assertions.ts"
       ]
     },
     {
@@ -1641,16 +1676,22 @@
       "family": "attached-activity",
       "behavior": "command",
       "disposition": "public",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "attached-activity.update-options"
+      ],
+      "authorizationActions": [
+        "temporal.attached-activity.update-options"
+      ],
       "request": "temporal.api.workflowservice.v1.UpdateActivityOptionsRequest",
       "response": "temporal.api.workflowservice.v1.UpdateActivityOptionsResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
       "prerequisite": "Check operator controls separately from async completion.",
-      "implementation": "pending",
-      "tests": []
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/attached-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1681,16 +1722,22 @@
       "family": "attached-activity",
       "behavior": "command",
       "disposition": "public",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "attached-activity.pause"
+      ],
+      "authorizationActions": [
+        "temporal.attached-activity.pause"
+      ],
       "request": "temporal.api.workflowservice.v1.PauseActivityRequest",
       "response": "temporal.api.workflowservice.v1.PauseActivityResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
       "prerequisite": "Check operator controls separately from async completion.",
-      "implementation": "pending",
-      "tests": []
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/attached-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1698,16 +1745,22 @@
       "family": "attached-activity",
       "behavior": "command",
       "disposition": "public",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "attached-activity.resume"
+      ],
+      "authorizationActions": [
+        "temporal.attached-activity.resume"
+      ],
       "request": "temporal.api.workflowservice.v1.UnpauseActivityRequest",
       "response": "temporal.api.workflowservice.v1.UnpauseActivityResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
       "prerequisite": "Check operator controls separately from async completion.",
-      "implementation": "pending",
-      "tests": []
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/attached-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1715,16 +1768,22 @@
       "family": "attached-activity",
       "behavior": "command",
       "disposition": "public",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "attached-activity.reset"
+      ],
+      "authorizationActions": [
+        "temporal.attached-activity.reset"
+      ],
       "request": "temporal.api.workflowservice.v1.ResetActivityRequest",
       "response": "temporal.api.workflowservice.v1.ResetActivityResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
       "prerequisite": "Check operator controls separately from async completion.",
-      "implementation": "pending",
-      "tests": []
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/attached-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2018,7 +2077,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts"
+        "fixtures/temporal/standalone-activity-assertions.ts"
       ]
     },
     {
@@ -2061,7 +2120,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/standalone-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2104,7 +2165,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts"
+        "fixtures/temporal/standalone-activity-assertions.ts"
       ]
     },
     {
@@ -2147,7 +2208,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/standalone-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2189,7 +2252,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/standalone-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2231,7 +2296,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/standalone-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2273,7 +2340,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/standalone-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2292,9 +2361,11 @@
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Probe operator controls independently of execution support.",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/standalone-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2302,16 +2373,22 @@
       "family": "standalone-activity",
       "behavior": "command",
       "disposition": "public",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "standalone-activity.pause"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-activity.pause"
+      ],
       "request": "temporal.api.workflowservice.v1.PauseActivityExecutionRequest",
       "response": "temporal.api.workflowservice.v1.PauseActivityExecutionResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Probe operator controls independently of execution support.",
-      "implementation": "pending",
-      "tests": []
+      "prerequisite": "Requires activity.enableStandalone and history.enableStandaloneActivityOperatorCommands in Server 1.32.2.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/standalone-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2319,16 +2396,22 @@
       "family": "standalone-activity",
       "behavior": "command",
       "disposition": "public",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "standalone-activity.reset"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-activity.reset"
+      ],
       "request": "temporal.api.workflowservice.v1.ResetActivityExecutionRequest",
       "response": "temporal.api.workflowservice.v1.ResetActivityExecutionResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Probe operator controls independently of execution support.",
-      "implementation": "pending",
-      "tests": []
+      "prerequisite": "Requires activity.enableStandalone and history.enableStandaloneActivityOperatorCommands in Server 1.32.2.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/standalone-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2336,16 +2419,22 @@
       "family": "standalone-activity",
       "behavior": "command",
       "disposition": "public",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "standalone-activity.resume"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-activity.resume"
+      ],
       "request": "temporal.api.workflowservice.v1.UnpauseActivityExecutionRequest",
       "response": "temporal.api.workflowservice.v1.UnpauseActivityExecutionResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Probe operator controls independently of execution support.",
-      "implementation": "pending",
-      "tests": []
+      "prerequisite": "Requires activity.enableStandalone and history.enableStandaloneActivityOperatorCommands in Server 1.32.2.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/standalone-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2353,16 +2442,22 @@
       "family": "standalone-activity",
       "behavior": "command",
       "disposition": "public",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "standalone-activity.update-options"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-activity.update-options"
+      ],
       "request": "temporal.api.workflowservice.v1.UpdateActivityExecutionOptionsRequest",
       "response": "temporal.api.workflowservice.v1.UpdateActivityExecutionOptionsResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Probe operator controls independently of execution support.",
-      "implementation": "pending",
-      "tests": []
+      "prerequisite": "Requires activity.enableStandalone and history.enableStandaloneActivityOperatorCommands in Server 1.32.2.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/standalone-activity-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",

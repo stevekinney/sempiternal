@@ -262,8 +262,14 @@ export const groups = [
     'standalone-activity',
     'command',
     'public',
-    'DeleteActivityExecution PauseActivityExecution ResetActivityExecution UnpauseActivityExecution UpdateActivityExecutionOptions',
-    'Probe operator controls independently of execution support.',
+    'DeleteActivityExecution',
+  ),
+  workflow(
+    'standalone-activity',
+    'command',
+    'public',
+    'PauseActivityExecution ResetActivityExecution UnpauseActivityExecution UpdateActivityExecutionOptions',
+    'Requires activity.enableStandalone and history.enableStandaloneActivityOperatorCommands in Server 1.32.2.',
   ),
   workflow(
     'standalone-activity',

@@ -191,6 +191,9 @@ catalogs:
     '@sveltejs/vite-plugin-svelte':
       specifier: 7.3.1
       version: 7.3.1
+    '@temporalio/activity':
+      specifier: 1.26.0
+      version: 1.26.0
     '@temporalio/client':
       specifier: 1.26.0
       version: 1.26.0
@@ -407,6 +410,9 @@ importers:
 
   fixtures/temporal:
     dependencies:
+      '@temporalio/activity':
+        specifier: 'catalog:'
+        version: 1.26.0(long@5.3.2)(protobufjs@8.8.1)
       '@temporalio/client':
         specifier: 'catalog:'
         version: 1.26.0(long@5.3.2)(protobufjs@8.8.1)

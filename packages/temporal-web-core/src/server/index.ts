@@ -6,6 +6,7 @@ export * from './connection.js';
 export * from './workflow.js';
 export * from './workers.js';
 export * from './activities.js';
+export type { ActivityAdapterOptions } from './attached-activity-completion.js';
 export * from './nexus.js';
 export * from './administration.js';
 export { createServerPayloadDecoder } from './data-converter.js';

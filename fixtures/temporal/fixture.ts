@@ -8,6 +8,7 @@ import {
   writeManifest,
 } from './manifest.ts';
 import type { FixtureProfile } from './manifest.ts';
+import { verifyActivities } from './activity-assertions.ts';
 import { verifyOperationalDomains } from './operational-assertions.ts';
 import { verifyStress } from './stress.ts';
 import { verifyWorkflowLifecycle } from './workflow-lifecycle.ts';
@@ -19,7 +20,11 @@ const {
   values,
 } = parseArgs({
   allowPositionals: true,
-  options: { profile: { type: 'string' }, manifest: { type: 'string' } },
+  options: {
+    profile: { type: 'string' },
+    manifest: { type: 'string' },
+    scenario: { type: 'string' },
+  },
 });
 function isProfile(input: string): input is FixtureProfile {
   return ['smoke', 'standard', 'preview', 'stress'].includes(input);
@@ -32,6 +37,15 @@ if (command === 'verify') {
 } else if (command === 'seed' || command === 'test') {
   const profile = values.profile ?? (command === 'seed' ? 'smoke' : 'standard');
   if (!isProfile(profile)) throw new Error('Invalid fixture profile');
+  const activitiesOnly = values.scenario === 'activities';
+  if (
+    values.scenario &&
+    (!activitiesOnly || !['standard', 'preview'].includes(profile))
+  ) {
+    throw new Error(
+      'The activities scenario requires a standard or preview profile',
+    );
+  }
   const directory =
     command === 'seed' ? await persistentFixturePath() : undefined;
   const result = await withTemporalFixture(
@@ -74,7 +88,7 @@ if (command === 'verify') {
         visibilityIndexed: true,
         probeFirstEventId: history.history?.events?.[0]?.eventId?.toString(),
         workflow:
-          profile === 'smoke' || profile === 'standard'
+          !activitiesOnly && (profile === 'smoke' || profile === 'standard')
             ? await verifyWorkflowOperations(
                 environment.client,
                 namespace,
@@ -84,7 +98,7 @@ if (command === 'verify') {
               )
             : undefined,
         lifecycle:
-          profile === 'standard'
+          !activitiesOnly && profile === 'standard'
             ? await verifyWorkflowLifecycle({
                 environment,
                 namespace,
@@ -94,7 +108,7 @@ if (command === 'verify') {
               })
             : undefined,
         operational:
-          profile === 'standard' || profile === 'preview'
+          !activitiesOnly && (profile === 'standard' || profile === 'preview')
             ? await verifyOperationalDomains({
                 environment,
                 namespace,
@@ -103,6 +117,17 @@ if (command === 'verify') {
                 prefix,
                 preview: profile === 'preview',
                 workflowBundle,
+              })
+            : undefined,
+        activities:
+          profile === 'standard' || profile === 'preview'
+            ? await verifyActivities({
+                environment,
+                namespace,
+                prefix,
+                taskQueue,
+                workflowBundle,
+                standaloneOperatorsEnabled: profile === 'standard',
               })
             : undefined,
         stress:

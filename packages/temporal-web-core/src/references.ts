@@ -35,6 +35,12 @@ export const taskQueueReferenceSchema = z.strictObject({
   taskQueue: identifierSchema,
   taskType: taskTypeSchema,
 });
+export const activityExecutionSchema = z.strictObject({
+  kind: z.literal('activity-execution'),
+  ...namespace,
+  activityId: identifierSchema,
+  runId: runIdSchema,
+});
 
 export const resourceReferenceSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('connection'), ...connection }),
@@ -63,12 +69,7 @@ export const resourceReferenceSchema = z.discriminatedUnion('kind', [
     ...namespace,
     scheduleId: identifierSchema,
   }),
-  z.strictObject({
-    kind: z.literal('activity-execution'),
-    ...namespace,
-    activityId: identifierSchema,
-    runId: runIdSchema,
-  }),
+  activityExecutionSchema,
   z.strictObject({
     kind: z.literal('nexus-endpoint'),
     ...connection,

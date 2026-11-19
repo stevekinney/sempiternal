@@ -21,7 +21,7 @@ This ledger maps the pinned [product checklist](https://gist.github.com/stevekin
 | Namespace descriptions | Native OSS `NamespaceInfo.description` is in scope. [Pinned namespace API](https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/namespace/v1) | Namespace contracts and authorization tests. |
 | Worker Versioning | Modern OSS deployment model. [Server 1.32 release](https://github.com/temporalio/temporal/releases/tag/v1.32.0) | Core deployment operations, two-build fixture. |
 | Serverless Workers | Compute provisioning is excluded. Compatible metadata remains within the raw wire DTO. [Pinned service inventory](api-coverage.json) | DTO preservation checks. |
-| Standalone Activities | Separate OSS execution family and independently gated operator/batch actions. [Standalone Activities](https://docs.temporal.io/standalone-activity) | Activity contracts and real execution/control fixtures. |
+| Standalone Activities | Separate OSS execution family and independently gated operator and batch actions. [Standalone Activities](https://docs.temporal.io/standalone-activity) | The standard profile covers delayed start, conflicts, retry and heartbeat, terminal states, operator changes, and exact-target batch termination. The preview profile explicitly disables operator and batch actions while allowing execution. |
 | High Availability | Managed Cloud replication and failover. [Temporal Cloud](https://docs.temporal.io/cloud) | Out of scope. |
 | Provisioned Capacity | Managed Cloud capacity. [Temporal Cloud](https://docs.temporal.io/cloud) | Out of scope. |
 | Ruby SDK | SDK metadata and encodings. [Ruby SDK](https://github.com/temporalio/sdk-ruby) | Core preserves raw DTOs. |
