@@ -23,6 +23,8 @@ Use `--scenario batch` with standard or preview to verify zero targets and stop 
 
 Use `--scenario schedules` with standard or preview to verify Schedule conflicts, pause and resume, timezone previews, overlap, and bounded backfill.
 
+Use `--scenario external-storage` with standard to verify SDK-created storage references and authorized lazy resolution with a local file-backed driver.
+
 Use `--scenario taskqueue-fairness` in standard and preview to compare dispatch with fairness enabled and disabled. Use `--scenario worker-lifecycle` or `--scenario versioning` in standard to isolate registry shutdown observations or deployment routing and drainage.
 
 Use `--scenario nexus` in standard or preview to verify endpoint changes and Workflow-attached operations across two namespaces. The preview profile also exercises standalone executions.

@@ -10,6 +10,7 @@ import {
 import type { FixtureProfile } from './manifest.ts';
 import { verifyActivities } from './activity-assertions.ts';
 import { verifyApproval } from './approval-assertions.ts';
+import { verifyExternalStorage } from './external-storage-assertions.ts';
 import { verifyOperationalDomains } from './operational-assertions.ts';
 import { verifyStress } from './stress.ts';
 import { verifyTaskIssues } from './task-issue-assertions.ts';
@@ -63,13 +64,17 @@ if (command === 'verify') {
       ].includes(scenario) && ['standard', 'preview'].includes(profile)
     ) &&
     !(
-      ['approval', 'task-issues', 'versioning', 'worker-lifecycle'].includes(
-        scenario,
-      ) && profile === 'standard'
+      [
+        'approval',
+        'external-storage',
+        'task-issues',
+        'versioning',
+        'worker-lifecycle',
+      ].includes(scenario) && profile === 'standard'
     )
   ) {
     throw new Error(
-      'Supported scenario filters are activities, batch, schedules, workflow-rules, nexus, and taskqueue-fairness (standard or preview), and approval, task-issues, versioning, and worker-lifecycle (standard)',
+      'Supported scenario filters are activities, batch, schedules, workflow-rules, nexus, and taskqueue-fairness (standard or preview), and approval, external-storage, task-issues, versioning, and worker-lifecycle (standard)',
     );
   }
   const directory =
@@ -132,6 +137,11 @@ if (command === 'verify') {
                 prefix,
                 workflowBundle,
               })
+            : undefined,
+        externalStorage:
+          (!scenario || scenario === 'external-storage') &&
+          profile === 'standard'
+            ? await verifyExternalStorage(environment.client, namespace, prefix)
             : undefined,
         approval:
           (!scenario || scenario === 'approval') &&

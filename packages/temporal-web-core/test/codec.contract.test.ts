@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createHttpCodec, projectPayload } from '../src/codecs.js';
+import { setTimeout } from 'node:timers/promises';
+import {
+  createHttpCodec,
+  interpretPayload,
+  projectPayload,
+} from '../src/codecs.js';
 import { bytesToBase64, TemporalOperationError } from '../src/index.js';
 import type { WirePayload } from '../src/index.js';
 
@@ -108,4 +113,82 @@ test('codec authentication and malformed payload results have separate errors', 
         error instanceof TemporalOperationError && error.detail.code === code,
     );
   }
+});
+
+test('payload interpretation distinguishes absent, explicit null, unknown binary and corrupt JSON', () => {
+  assert.deepEqual(interpretPayload({}), { state: 'absent' });
+  assert.deepEqual(
+    interpretPayload({ metadata: { encoding: encoded('binary/null') } }),
+    { state: 'interpreted', encoding: 'binary/null', value: null },
+  );
+  assert.deepEqual(
+    interpretPayload({
+      metadata: { encoding: encoded('binary/proprietary') },
+      data: 'AP+A',
+    }),
+    { state: 'unknown', encoding: 'binary/proprietary' },
+  );
+  assert.deepEqual(interpretPayload({ ...plain, data: encoded('{') }), {
+    state: 'error',
+    encoding: 'json/plain',
+  });
+});
+
+test('lazy codec downloads enforce concurrency, response bytes, and time limits', async () => {
+  const endpoint = 'https://codec.example';
+  const storage: WirePayload = { externalPayloads: [{ sizeBytes: '12' }] };
+  const release = Promise.withResolvers<Response>();
+  const codec = createHttpCodec({
+    endpoint,
+    storageAware: true,
+    provenance,
+    fetch: async () => release.promise,
+  });
+  const first = codec.download(storage);
+  try {
+    await assert.rejects(
+      codec.download(storage),
+      (error) =>
+        error instanceof TemporalOperationError &&
+        error.detail.code === 'UNAVAILABLE',
+    );
+  } finally {
+    release.resolve(Response.json({ payloads: [plain] }));
+    assert.deepEqual(await first, plain);
+  }
+
+  const oversized = createHttpCodec({
+    endpoint,
+    storageAware: true,
+    provenance,
+    maxBytes: 192,
+    fetch: async () =>
+      Response.json({
+        payloads: [{ ...plain, data: encoded('text'.repeat(200)) }],
+      }),
+  });
+  await assert.rejects(
+    oversized.download(storage),
+    (error) =>
+      error instanceof TemporalOperationError && error.detail.code === 'CODEC',
+  );
+
+  const blocking = createHttpCodec({
+    endpoint,
+    storageAware: true,
+    provenance,
+    timeoutMs: 20,
+    fetch: async (_, options) => {
+      await setTimeout(1000, undefined, {
+        signal: options?.signal ?? undefined,
+      });
+      throw new Error('Codec request did not respect its deadline');
+    },
+  });
+  await assert.rejects(
+    blocking.download(storage),
+    (error) =>
+      error instanceof TemporalOperationError &&
+      error.detail.code === 'DEADLINE_EXCEEDED',
+  );
 });
