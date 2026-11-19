@@ -30,6 +30,8 @@ export type ReadResourceOptions<Input, Data> = {
   read: (input: Input, signal: AbortSignal) => Promise<Data>;
   initial?: ResourceResult<Data>;
   keepPrevious?: boolean;
+  /** Revalidate a matching provisional seed on activation while keeping it visible. */
+  shouldRefreshSeed?: (data: Data, input: Input) => boolean;
   shouldReadAutomatically?: (input: Input) => boolean;
   onAuthorizationFailure?: () => void;
   freshness?: {
@@ -192,8 +194,12 @@ export function createReadController<Input, Data>(
         const input = options.readInput();
         untrack(() => {
           const changed = synchronize(input);
+          const provisionalSeed =
+            result !== undefined &&
+            result === options.initial &&
+            options.shouldRefreshSeed?.(result.data, input);
           if (
-            (changed || (!result && !initialError)) &&
+            (changed || ((!result || provisionalSeed) && !initialError)) &&
             options.shouldReadAutomatically?.(input) !== false
           )
             void refreshInput(input).catch(() => undefined);

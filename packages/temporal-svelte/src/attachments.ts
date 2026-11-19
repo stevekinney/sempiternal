@@ -1,10 +1,11 @@
+import { untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 
 /** Lease a resource for the lifetime of the attached element. */
 export function activateResource(resource: {
   activate(): () => void;
 }): Attachment {
-  return () => resource.activate();
+  return () => untrack(() => resource.activate());
 }
 
 /** Request one page on intersection and disconnect the observer on teardown. */

@@ -46,6 +46,8 @@ Use `taskIssuePreset(namespace)` to find open Workflows with server-reported Wor
 
 Keep a raw Payload untouched. Choose an in-process codec chain, a configured server endpoint, or a configured browser codec client for an opt-in decoded projection. Browser codecs use independently configured authentication. A cross-origin codec needs CORS for the application origin, POST, and `X-Namespace`. Enable credentials only where the codec has its own cookie session and accepts credentialed requests. Keep original bytes, codec provenance, and interpreted values in separate fields. A conventional codec endpoint cannot resolve external references. Storage-aware endpoints may preserve references on decode and resolve one reference through an explicit download.
 
+For a browser-only codec, the server can call `createPayloadResource().refresh()` with that codec's configured provenance and serialize the raw `result` as the seed. Configure the same codec identity in the client and pass the seed as `initial`. The first activation decodes the raw seed after hydration. Keep the original payload visible during decoding and render codec errors alongside it. When sharing this resource through Svelte context, each attached consumer holds a lease on the same read.
+
 Encode application mutation values once through the SDK converter or submit an already encoded Payload through the raw service path. Search Attribute values follow the indexing contract. Use the SDK Workflow bundle and converter metadata when replaying an encoded history export. A replay verifies the selected execution history and Workflow bundle.
 
 ## Application messages

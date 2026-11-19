@@ -43,6 +43,9 @@ export function createPayloadResource(options: {
         decoder?.provenance.configurationId,
       ]),
     initial: options.initial,
+    shouldRefreshSeed: (projection, { decoder }) =>
+      decoder?.provenance.mode === 'browser-http' &&
+      projection.decoded === undefined,
     async read({ payload, scope, decoder }, signal) {
       if (
         !decoder ||

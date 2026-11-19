@@ -23,7 +23,6 @@ import {
   createWorkflowOperations,
 } from 'temporal-web-core/server';
 import { verifyNexus } from './nexus-assertions.ts';
-import { until } from './environment.ts';
 import { verifyWorkflowRules } from './workflow-rule-assertions.ts';
 import { verifyTaskQueueFairness } from './fairness-assertions.ts';
 import { verifyWorkerLifecycle } from './worker-lifecycle-assertions.ts';
