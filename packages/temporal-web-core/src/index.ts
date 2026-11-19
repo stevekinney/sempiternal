@@ -10,3 +10,4 @@ export * from './operations/nexus.js';
 export * from './operations/administration.js';
 export * from './message-contracts.js';
 export * from './operations/workflow-controls.js';
+export * from './workflow-streams.js';

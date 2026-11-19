@@ -70,6 +70,14 @@ Grant endpoint mutations separately from endpoint observations and Workflow acce
 
 Standalone start returns an acknowledgement and an exact run ID. Pass that run ID to subsequent observations and controls. The result operation waits for closure and remains subject to observation cancellation and reauthorization. After sending a cancellation, read the execution to distinguish a recorded request from its eventual outcome.
 
+## Observe a Workflow Stream
+
+For workflows using `@temporalio/workflow-streams`, install `createWorkflowStreamOperations` on the server and supply `registeredClient`. Return a configured SDK `Client` only for known stream-enabled runs, in their exact namespace. The host also authorizes the offset query and each observation. A poll uses the SDK's long-poll Update with an idempotent ID. Workflow execution and the accepted Update continue after an HTTP disconnect. Reuse the same cursor to resume the poll. [Workflow Streams](https://docs.temporal.io/develop/typescript/workflows/workflow-streams)
+
+Call `createWorkflowStreamSubscription` with an exact execution and its selected topics. Begin with `start()` and consume `observe(cursor, { signal })` through async iteration. Process the whole batch before saving its returned cursor. The iterator fetches a batch only when the consumer asks for it. The adapter accepts up to 25,000 items and four million encoded characters per SDK response. Offsets are global to the stream, so a topic filter can skip offsets. An unfiltered restart reports `retainedFrom` when the log begins after zero.
+
+On `truncated`, the cursor records the requested offset. Call `start()` explicitly to accept the retained suffix. On `draining`, reconnect with the same cursor to observe the subsequent close. A `closed` frame may carry an exact Continue-as-New successor. Create a new subscription for that registered run. Carry the offset over only if the Workflow startup contract preserves stream state across runs.
+
 ## Extend a domain
 
 Add a typed operation with a stable ID, strict input schema, response schema, target reference, and authorization action. Install an explicit implementation that supplies the selected namespace to the official SDK RPC. Update the owning RPC entries and regenerate the coverage files. Verify behavior in the appropriate pinned-server fixture before advertising the capability. A provider can implement separate evidence for business approvals, external metrics, or an authenticated principal. Use the host link resolver with exact execution references.

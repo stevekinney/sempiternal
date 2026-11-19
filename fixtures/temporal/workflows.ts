@@ -21,6 +21,8 @@ import {
 import { echoService } from './nexus-service.ts';
 import { approvalContract } from './approval-contract.ts';
 
+export { workflowStreamFixture } from './workflow-stream-fixture.ts';
+
 export const finishProbe = defineSignal<[string]>('finishProbe');
 export const probeState = defineQuery<string>('probeState');
 

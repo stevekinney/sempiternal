@@ -12,3 +12,4 @@ export * from './administration.js';
 export { createServerPayloadDecoder } from './data-converter.js';
 export * from './workflow-controls.js';
 export * from './payload-operations.js';
+export * from './workflow-streams.js';

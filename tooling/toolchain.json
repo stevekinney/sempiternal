@@ -6,6 +6,7 @@
   "kit": "3.4.0",
   "temporalSdk": "1.26.0",
   "temporalProto": "1.26.0",
+  "temporalWorkflowStreams": "1.26.0",
   "temporalSdkCommit": "f649d56a70f7e7eae5a921897b3b229970cd0b27",
   "temporalCoreCommit": "c675c32469af707e1c979a7b808c70b4a0608b82",
   "temporalCli": "1.10.0",

@@ -93,5 +93,5 @@ export type ResumableSubscription<Cursor, Batch> = {
   observe(
     cursor: Cursor | undefined,
     options: { signal: AbortSignal },
-  ): AsyncIterable<Batch>;
+  ): AsyncIterable<Batch, void>;
 };

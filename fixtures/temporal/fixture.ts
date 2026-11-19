@@ -17,6 +17,7 @@ import { verifyTaskIssues } from './task-issue-assertions.ts';
 import { verifyVisibilitySearch } from './visibility-assertions.ts';
 import { verifyWorkflowLifecycle } from './workflow-lifecycle.ts';
 import { verifyWorkflowOperations } from './workflow-assertions.ts';
+import { verifyWorkflowStreams } from './workflow-stream-assertions.ts';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
 
 const {
@@ -71,13 +72,14 @@ if (command === 'verify') {
         'external-storage',
         'task-issues',
         'visibility',
+        'workflow-streams',
         'versioning',
         'worker-lifecycle',
       ].includes(scenario) && profile === 'standard'
     )
   ) {
     throw new Error(
-      'Supported scenario filters are activities, batch, schedules, workflow-lifecycle, workflow-rules, nexus, and taskqueue-fairness (standard or preview), and approval, external-storage, task-issues, visibility, versioning, and worker-lifecycle (standard)',
+      'Supported scenario filters are activities, batch, schedules, workflow-lifecycle, workflow-rules, nexus, and taskqueue-fairness (standard or preview), and approval, external-storage, task-issues, visibility, workflow-streams, versioning, and worker-lifecycle (standard)',
     );
   }
   const directory =
@@ -153,6 +155,16 @@ if (command === 'verify') {
           (!scenario || scenario === 'visibility') && profile === 'standard'
             ? await verifyVisibilitySearch(
                 environment.client,
+                namespace,
+                prefix,
+              )
+            : undefined,
+        workflowStreams:
+          (!scenario || scenario === 'workflow-streams') &&
+          profile === 'standard'
+            ? await verifyWorkflowStreams(
+                environment,
+                workflowBundle,
                 namespace,
                 prefix,
               )
