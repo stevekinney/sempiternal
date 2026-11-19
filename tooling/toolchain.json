@@ -21,7 +21,8 @@
     "standard": [
       "frontend.WorkerHeartbeatsEnabled=true",
       "history.enableStandaloneActivityOperatorCommands=true",
-      "frontend.enableBatchOperationsForStandaloneActivities=true"
+      "frontend.enableBatchOperationsForStandaloneActivities=true",
+      "system.numConsecutiveWorkflowTaskProblemsToTriggerSearchAttribute=2"
     ],
     "preview": [
       "frontend.workflowRulesAPIsEnabled=true",

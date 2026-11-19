@@ -11,6 +11,7 @@ import type { FixtureProfile } from './manifest.ts';
 import { verifyActivities } from './activity-assertions.ts';
 import { verifyOperationalDomains } from './operational-assertions.ts';
 import { verifyStress } from './stress.ts';
+import { verifyTaskIssues } from './task-issue-assertions.ts';
 import { verifyWorkflowLifecycle } from './workflow-lifecycle.ts';
 import { verifyWorkflowOperations } from './workflow-assertions.ts';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
@@ -37,13 +38,14 @@ if (command === 'verify') {
 } else if (command === 'seed' || command === 'test') {
   const profile = values.profile ?? (command === 'seed' ? 'smoke' : 'standard');
   if (!isProfile(profile)) throw new Error('Invalid fixture profile');
-  const activitiesOnly = values.scenario === 'activities';
+  const scenario = values.scenario;
   if (
-    values.scenario &&
-    (!activitiesOnly || !['standard', 'preview'].includes(profile))
+    scenario &&
+    !(scenario === 'activities' && ['standard', 'preview'].includes(profile)) &&
+    !(scenario === 'task-issues' && profile === 'standard')
   ) {
     throw new Error(
-      'The activities scenario requires a standard or preview profile',
+      'Supported scenario filters are activities (standard or preview) and task-issues (standard)',
     );
   }
   const directory =
@@ -88,7 +90,7 @@ if (command === 'verify') {
         visibilityIndexed: true,
         probeFirstEventId: history.history?.events?.[0]?.eventId?.toString(),
         workflow:
-          !activitiesOnly && (profile === 'smoke' || profile === 'standard')
+          !scenario && (profile === 'smoke' || profile === 'standard')
             ? await verifyWorkflowOperations(
                 environment.client,
                 namespace,
@@ -98,7 +100,7 @@ if (command === 'verify') {
               )
             : undefined,
         lifecycle:
-          !activitiesOnly && profile === 'standard'
+          !scenario && profile === 'standard'
             ? await verifyWorkflowLifecycle({
                 environment,
                 namespace,
@@ -108,7 +110,7 @@ if (command === 'verify') {
               })
             : undefined,
         operational:
-          !activitiesOnly && (profile === 'standard' || profile === 'preview')
+          !scenario && (profile === 'standard' || profile === 'preview')
             ? await verifyOperationalDomains({
                 environment,
                 namespace,
@@ -120,7 +122,8 @@ if (command === 'verify') {
               })
             : undefined,
         activities:
-          profile === 'standard' || profile === 'preview'
+          (!scenario || scenario === 'activities') &&
+          (profile === 'standard' || profile === 'preview')
             ? await verifyActivities({
                 environment,
                 namespace,
@@ -128,6 +131,16 @@ if (command === 'verify') {
                 taskQueue,
                 workflowBundle,
                 standaloneOperatorsEnabled: profile === 'standard',
+              })
+            : undefined,
+        taskIssues:
+          (!scenario || scenario === 'task-issues') && profile === 'standard'
+            ? await verifyTaskIssues({
+                environment,
+                namespace,
+                prefix,
+                taskQueue,
+                workflowBundle,
               })
             : undefined,
         stress:

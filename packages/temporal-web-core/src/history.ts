@@ -1,6 +1,7 @@
 import { referenceKey } from './references.js';
 import type { WorkflowExecution } from './references.js';
 import type { HistoryEvent, HistoryPage } from './workflow.js';
+import { base64ToBytes } from './wire.js';
 import type { Decimal, WireRecord, WireValue } from './wire.js';
 
 const causalFields = new Set([
@@ -220,7 +221,27 @@ export function exportEncodedHistory(
   };
 }
 
-/** Preserve the server's reported problem payload with Visibility provenance. */
+function taskIssueKeywords(
+  reported: WireRecord | undefined,
+): string[] | undefined {
+  const encoding = record(reported?.metadata)?.encoding;
+  const data = reported?.data;
+  if (typeof encoding !== 'string' || typeof data !== 'string') return;
+  try {
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    if (decoder.decode(base64ToBytes(encoding)) !== 'json/plain') return;
+    const decoded: unknown = JSON.parse(decoder.decode(base64ToBytes(data)));
+    if (
+      Array.isArray(decoded) &&
+      decoded.every((entry) => typeof entry === 'string')
+    )
+      return decoded;
+  } catch {
+    // The original payload still records what Visibility returned.
+  }
+}
+
+/** Preserve the server's reported problem payload and its system keyword list. */
 export function observedTaskIssues(
   observation: WireRecord,
   execution: WorkflowExecution,
@@ -234,7 +255,18 @@ export function observedTaskIssues(
     execution,
   };
   const reported = record(fields?.TemporalReportedProblems);
-  return { evidence, reported };
+  const keywords = taskIssueKeywords(reported);
+  return {
+    evidence,
+    reported,
+    keywords,
+    category: keywords
+      ?.find((keyword) => keyword.startsWith('category='))
+      ?.slice('category='.length),
+    cause: keywords
+      ?.find((keyword) => keyword.startsWith('cause='))
+      ?.slice('cause='.length),
+  };
 }
 
 /** Keep the server's authenticated principal separate from a recorded client identity string. */

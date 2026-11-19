@@ -97,7 +97,8 @@ export const rpcImplementations: Record<string, string> = {
 
 const fixtureOperations: Record<string, string> = {
   DescribeWorkflowExecution: 'fixtures/temporal/workflow-assertions.ts',
-  ListWorkflowExecutions: 'fixtures/temporal/workflow-assertions.ts',
+  ListWorkflowExecutions:
+    'fixtures/temporal/workflow-assertions.ts, fixtures/temporal/task-issue-assertions.ts',
   GetWorkflowExecutionHistory:
     'fixtures/temporal/workflow-assertions.ts, fixtures/temporal/stress.ts',
   StartWorkflowExecution: 'fixtures/temporal/workflow-assertions.ts',

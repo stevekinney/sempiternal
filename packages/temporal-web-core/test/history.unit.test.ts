@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   appendHistory,
+  bytesToBase64,
   emptyHistory,
   exportEncodedHistory,
   observedFailures,
+  observedTaskIssues,
   recordedAttribution,
 } from '../src/index.js';
 import type {
@@ -94,4 +96,34 @@ test('a recorded client identity cannot stand in for an authenticated principal'
   assert.equal(second.principalAvailable, true);
   assert.deepEqual(second.principal, { type: 'jwt', subject: 'subject' });
   assert.equal(second.clientIdentity, 'caller-chosen');
+});
+
+test('Task Issues preserve the server payload and interpret its keyword list', () => {
+  const encode = (value: string) =>
+    bytesToBase64(new TextEncoder().encode(value));
+  const keywords = [
+    'category=WorkflowTaskFailed',
+    'cause=WorkflowTaskFailedCauseWorkflowWorkerUnhandledFailure',
+    'future-key=future-value',
+  ];
+  const reported = {
+    metadata: { encoding: encode('json/plain'), type: encode('KeywordList') },
+    data: encode(JSON.stringify(keywords)),
+  };
+  const input = (payload: typeof reported) => ({
+    searchAttributes: { indexedFields: { TemporalReportedProblems: payload } },
+  });
+  assert.deepEqual(observedTaskIssues(input(reported), execution, 21), {
+    evidence: { origin: 'visibility', receivedAt: 21, execution },
+    reported,
+    keywords,
+    category: 'WorkflowTaskFailed',
+    cause: 'WorkflowTaskFailedCauseWorkflowWorkerUnhandledFailure',
+  });
+  const invalid = { ...reported, data: 'invalid!' };
+  assert.equal(
+    observedTaskIssues(input(invalid), execution, 21).reported,
+    invalid,
+  );
+  assert.equal(observedTaskIssues({}, execution, 21).keywords, undefined);
 });
