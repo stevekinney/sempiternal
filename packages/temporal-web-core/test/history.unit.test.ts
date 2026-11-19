@@ -87,14 +87,14 @@ test('a recorded client identity cannot stand in for an authenticated principal'
       ...input,
       observation: {
         ...input.observation,
-        principal: { type: 'jwt', subject: 'subject' },
+        principal: { type: 'jwt', name: 'subject' },
       },
     },
     execution,
     21,
   );
   assert.equal(second.principalAvailable, true);
-  assert.deepEqual(second.principal, { type: 'jwt', subject: 'subject' });
+  assert.deepEqual(second.principal, { type: 'jwt', name: 'subject' });
   assert.equal(second.clientIdentity, 'caller-chosen');
 });
 

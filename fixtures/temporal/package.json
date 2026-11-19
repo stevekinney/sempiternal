@@ -6,6 +6,7 @@
     "seed": "tsx fixture.ts seed",
     "verify": "tsx fixture.ts verify",
     "test:temporal": "tsx fixture.ts test",
+    "test:service-auth": "tsx service-authentication.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

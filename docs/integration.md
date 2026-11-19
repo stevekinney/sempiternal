@@ -8,6 +8,8 @@ Install explicit operation families with `createOperationExecutor`, then expose 
 
 A command through the Fetch route requires a same-origin POST with JSON. The executor validates the version and operation input before dispatch. Transport errors after sending a command can have `UNKNOWN_OUTCOME` and `reconcile-first` guidance. Retain the returned correlation and reconcile the exact target before another submission. Query and history reads operate independently of cancellation requests. An idle observation aborts at session expiry or revocation and revalidates authorization every five seconds by default. The host controls revocation across processes.
 
+`recordedAttribution` returns the principal supplied in a History event and the recorded client identity as separate fields. `principalAvailable` indicates whether the server supplied one. A host with a shared service credential will see that credential's principal on its service requests. The application session and its authorization audit belong to the host.
+
 ## Activity commands
 
 Standalone Activity commands use the namespace, Activity ID, and Activity run ID. Workflow-attached operator commands use an exact Workflow run and Activity ID. Option updates send a field mask for the fields present in `change.options`. Use `{ kind: 'restore-original' }` to explicitly restore the server's recorded options. A successful operator response acknowledges the command. Read the execution or pending Activity to observe its state.
