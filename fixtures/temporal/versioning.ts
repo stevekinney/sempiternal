@@ -1,14 +1,22 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import type { Client } from '@temporalio/client';
+import proto from '@temporalio/proto';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
-import { NativeConnection, Worker } from '@temporalio/worker';
+import {
+  bundleWorkflowCode,
+  NativeConnection,
+  Runtime,
+  Worker,
+} from '@temporalio/worker';
 import {
   deploymentOperations,
   wireRecordSchema,
   workerOperations,
+  workflowControlOperations,
 } from 'temporal-web-core';
-import type { OperationTransport } from 'temporal-web-core';
+import type { OperationTransport, WorkflowExecution } from 'temporal-web-core';
 import { operationErrorMatches, until } from './environment.ts';
 
 async function verifyDeploymentAdministration(
@@ -100,6 +108,12 @@ export async function verifyWorkerDeployments(options: {
   const taskQueue = `${prefix}-versioned`;
   const deployment = `${prefix}-deployment`;
   const identity = `${prefix}-shared-display`;
+  const upgradedBundle = await bundleWorkflowCode({
+    workflowsPath: fileURLToPath(
+      new URL('./versioning-upgraded-workflows.ts', import.meta.url),
+    ),
+    logger: Runtime.instance().logger,
+  });
   const make = (
     connection: NativeConnection,
     buildId: string,
@@ -109,7 +123,7 @@ export async function verifyWorkerDeployments(options: {
       connection,
       namespace,
       taskQueue,
-      workflowBundle,
+      workflowBundle: buildId === 'one' ? workflowBundle : upgradedBundle,
       identity,
       activities: { echoActivity: async (value: string) => value },
       workerDeploymentOptions: {
@@ -229,6 +243,15 @@ export async function verifyWorkerDeployments(options: {
             buildId: 'one',
             conflictToken: await token(),
           });
+          await assert.rejects(
+            transport.execute(deploymentOperations.setCurrent, {
+              namespace,
+              deployment,
+              buildId: 'without-a-registered-worker',
+              conflictToken: await token(),
+            }),
+            operationErrorMatches('NOT_FOUND', 'rejected'),
+          );
           const start = (suffix: string) =>
             client.workflow.start('probeWorkflow', {
               taskQueue,
@@ -263,6 +286,19 @@ export async function verifyWorkerDeployments(options: {
           assert.equal(
             pinnedDescription.workflowExecutionInfo?.versioningInfo?.behavior,
             1,
+          );
+          const migrating = await start('migrating');
+          await until(
+            'the migrating Workflow first completes a task on the old build',
+            (signal) =>
+              describeBuild(
+                migrating.workflowId,
+                migrating.firstExecutionRunId,
+                signal,
+              ),
+            (result) =>
+              result.workflowExecutionInfo?.versioningInfo?.deploymentVersion
+                ?.buildId === 'one',
           );
           await transport.execute(deploymentOperations.setRamping, {
             namespace,
@@ -304,13 +340,91 @@ export async function verifyWorkerDeployments(options: {
             ).workflowExecutionInfo?.versioningInfo?.deploymentVersion?.buildId,
             'one',
           );
-          await Promise.all(
-            [pinned, upgrading].map((handle) =>
-              handle.signal('finishProbe', 'complete'),
-            ),
+          const drainage = proto.temporal.api.enums.v1.VersionDrainageStatus;
+          const observeDrainage = async (signal: AbortSignal) => {
+            const version = await transport.execute(
+              deploymentOperations.describeVersion,
+              { namespace, deployment, buildId: 'one' },
+              { signal },
+            );
+            const info = wireRecordSchema.parse(
+              version.workerDeploymentVersionInfo,
+            );
+            return wireRecordSchema.parse(info.drainageInfo ?? {}).status;
+          };
+          await until(
+            'the old build remains draining with an open pinned workflow',
+            observeDrainage,
+            (status) => status === drainage.VERSION_DRAINAGE_STATUS_DRAINING,
           );
+
+          const execution: WorkflowExecution = {
+            kind: 'workflow-execution',
+            connectionId: 'fixture',
+            namespace,
+            workflowId: migrating.workflowId,
+            runId: migrating.firstExecutionRunId,
+          };
+          const change = await transport.execute(
+            workflowControlOperations.changeVersion,
+            {
+              execution,
+              override: { type: 'one-time', deployment, buildId: 'two' },
+            },
+          );
+          assert.equal(change.outcome, 'accepted');
+          const beforeCompletion = await describeBuild(
+            execution.workflowId,
+            execution.runId,
+            AbortSignal.timeout(5000),
+          );
+          assert.equal(
+            beforeCompletion.workflowExecutionInfo?.versioningInfo
+              ?.versioningOverride?.oneTime?.targetDeploymentVersion?.buildId,
+            'two',
+          );
+          await migrating.signal('finishProbe', 'complete');
+          assert.equal(await migrating.result(), 'complete');
+          const completed = await describeBuild(
+            execution.workflowId,
+            execution.runId,
+            AbortSignal.timeout(5000),
+          );
+          assert.equal(
+            completed.workflowExecutionInfo?.versioningInfo?.deploymentVersion
+              ?.buildId,
+            'two',
+          );
+          assert.equal(
+            completed.workflowExecutionInfo?.versioningInfo
+              ?.versioningOverride ?? undefined,
+            undefined,
+          );
+
           await Promise.all(
-            [pinned, upgrading].map((handle) => handle.result()),
+            [pinned, upgrading].map(async (handle) => {
+              await handle.signal('finishProbe', 'complete');
+              assert.equal(await handle.result(), 'complete');
+            }),
+          );
+          const previousHistory = await pinned.fetchHistory();
+          const upgradedHistory = await upgrading.fetchHistory();
+          const timer =
+            proto.temporal.api.enums.v1.EventType.EVENT_TYPE_TIMER_STARTED;
+          assert.ok(
+            previousHistory.events?.every((event) => event.eventType !== timer),
+          );
+          assert.ok(
+            upgradedHistory.events?.some((event) => event.eventType === timer),
+          );
+          await Worker.runReplayHistory(
+            { workflowBundle: upgradedBundle },
+            previousHistory,
+          );
+          await until(
+            'the old build drains after its pinned work completes',
+            observeDrainage,
+            (status) => status === drainage.VERSION_DRAINAGE_STATUS_DRAINED,
           );
           return {
             deployment,
@@ -318,6 +432,10 @@ export async function verifyWorkerDeployments(options: {
             workerInstanceKeys: instanceKeys,
             pinnedRunId: pinned.firstExecutionRunId,
             autoUpgradeRunId: upgrading.firstExecutionRunId,
+            missingBuildRejected: true,
+            priorBuildDrained: true,
+            oneTimeOverrideConsumed: true,
+            previousBuildHistoryReplayed: true,
           };
         });
       });

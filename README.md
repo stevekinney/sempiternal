@@ -19,6 +19,8 @@ Run `pnpm test:service-auth` with Docker running to verify authenticated Tempora
 
 After `pnpm build`, run `pnpm --filter @temporal-toolkit/temporal-fixture test:temporal --profile standard --scenario activities` for the Activity scenarios. Use `--profile preview` to verify that standalone execution works when the operator and batch controls are disabled. Use `--scenario workflow-rules` to check rule administration in the preview profile and the disabled responses in standard. Use `--scenario task-issues` with standard to isolate Workflow Task failure and recovery.
 
+Use `--scenario taskqueue-fairness` in standard and preview to compare dispatch with fairness enabled and disabled. Use `--scenario worker-lifecycle` or `--scenario versioning` in standard to isolate registry shutdown observations or deployment routing and drainage.
+
 ```sh
 pnpm fixtures:seed --profile smoke
 pnpm fixtures:verify --manifest /absolute/path/to/the/printed/manifest.json

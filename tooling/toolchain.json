@@ -22,13 +22,25 @@
     "standard": [
       "frontend.WorkerHeartbeatsEnabled=true",
       "frontend.WorkerCommandsEnabled=true",
+      "matching.workerRegistryEntryTTL=\"6s\"",
+      "matching.workerRegistryEvictionInterval=\"1s\"",
+      "matching.wv.VersionDrainageStatusVisibilityGracePeriod=\"2s\"",
+      "matching.wv.VersionDrainageStatusRefreshInterval=\"1s\"",
       "history.enableStandaloneActivityOperatorCommands=true",
       "frontend.enableBatchOperationsForStandaloneActivities=true",
       "frontend.workflowRulesAPIsEnabled=false",
+      "matching.enableFairness=true",
+      "matching.autoEnableV2=false",
+      "matching.numTaskqueueReadPartitions=1",
+      "matching.numTaskqueueWritePartitions=1",
       "system.numConsecutiveWorkflowTaskProblemsToTriggerSearchAttribute=2"
     ],
     "preview": [
       "frontend.workflowRulesAPIsEnabled=true",
+      "matching.enableFairness=false",
+      "matching.autoEnableV2=false",
+      "matching.numTaskqueueReadPartitions=1",
+      "matching.numTaskqueueWritePartitions=1",
       "history.enableStandaloneActivityOperatorCommands=false",
       "frontend.enableBatchOperationsForStandaloneActivities=false"
     ],

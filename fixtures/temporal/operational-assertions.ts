@@ -25,11 +25,14 @@ import {
   createNexusOperations,
   createOperationExecutor,
   createWorkerOperations,
+  createWorkflowControlOperations,
   createWorkflowOperations,
 } from 'temporal-web-core/server';
 import { echoHandler } from './nexus-handler.ts';
 import { until } from './environment.ts';
 import { verifyWorkflowRules } from './workflow-rule-assertions.ts';
+import { verifyTaskQueueFairness } from './fairness-assertions.ts';
+import { verifyWorkerLifecycle } from './worker-lifecycle-assertions.ts';
 
 export async function verifyOperationalDomains(options: {
   environment: TestWorkflowEnvironment;
@@ -39,7 +42,8 @@ export async function verifyOperationalDomains(options: {
   prefix: string;
   probe: { workflowId: string; runId: string };
   preview?: boolean;
-  scenario?: 'workflow-rules' | 'versioning';
+  scenario?:
+    'workflow-rules' | 'versioning' | 'taskqueue-fairness' | 'worker-lifecycle';
   workflowBundle: WorkflowBundleWithSourceMap;
 }) {
   const { environment, namespace, handlerNamespace, taskQueue, prefix } =
@@ -51,6 +55,7 @@ export async function verifyOperationalDomains(options: {
   const scoped = { connection, workflowService: client.workflowService };
   const executor = createOperationExecutor([
     ...createWorkflowOperations(scoped, settings),
+    ...createWorkflowControlOperations(scoped, settings.identity),
     ...createWorkerOperations(scoped, settings.identity),
     ...createActivityOperations(scoped, settings),
     ...createAdministrationOperations(
@@ -84,6 +89,20 @@ export async function verifyOperationalDomains(options: {
     fetch: (request, init) => handler(new Request(request, init)),
   });
   try {
+    const workerLifecycle = () =>
+      verifyWorkerLifecycle({ environment, transport, namespace, prefix });
+    if (options.scenario === 'worker-lifecycle')
+      return { workerLifecycle: await workerLifecycle() };
+    const fairness = () =>
+      verifyTaskQueueFairness({
+        environment,
+        transport,
+        namespace,
+        prefix,
+        enabled: !options.preview,
+      });
+    if (options.scenario === 'taskqueue-fairness')
+      return { fairness: await fairness() };
     const versioning = () =>
       verifyWorkerDeployments({
         address: environment.address,
@@ -344,6 +363,8 @@ export async function verifyOperationalDomains(options: {
       scheduleId,
       batchJobId: jobId,
       deployment,
+      fairness: await fairness(),
+      workerLifecycle: options.preview ? undefined : await workerLifecycle(),
       rules,
       endpoint: endpointIdentity,
     };

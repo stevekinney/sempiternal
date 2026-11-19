@@ -851,7 +851,9 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts"
+        "fixtures/temporal/operational-assertions.ts",
+        "fixtures/temporal/fairness-assertions.ts",
+        "fixtures/temporal/worker-lifecycle-assertions.ts"
       ]
     },
     {
@@ -919,7 +921,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/fairness-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1222,7 +1226,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/versioning.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1311,7 +1317,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Record propagation separately from acknowledgements.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/versioning.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1399,7 +1407,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Record propagation separately from acknowledgements.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/versioning.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1776,7 +1786,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/versioning.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1999,7 +2011,10 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Requires Worker inventory support and client heartbeats.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/versioning.ts",
+        "fixtures/temporal/worker-lifecycle-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2041,7 +2056,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Check priority/fairness profile and queue-admin policy.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/fairness-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -2102,7 +2119,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Requires Worker inventory support and client heartbeats.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/worker-lifecycle-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",

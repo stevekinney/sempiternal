@@ -40,21 +40,26 @@ if (command === 'verify') {
   if (!isProfile(profile)) throw new Error('Invalid fixture profile');
   const scenario = values.scenario;
   const operationalScenario =
-    scenario === 'workflow-rules' || scenario === 'versioning'
+    scenario === 'workflow-rules' ||
+    scenario === 'versioning' ||
+    scenario === 'worker-lifecycle' ||
+    scenario === 'taskqueue-fairness'
       ? scenario
       : undefined;
   if (
     scenario &&
     !(
-      ['activities', 'workflow-rules'].includes(scenario) &&
-      ['standard', 'preview'].includes(profile)
+      ['activities', 'workflow-rules', 'taskqueue-fairness'].includes(
+        scenario,
+      ) && ['standard', 'preview'].includes(profile)
     ) &&
     !(
-      ['task-issues', 'versioning'].includes(scenario) && profile === 'standard'
+      ['task-issues', 'versioning', 'worker-lifecycle'].includes(scenario) &&
+      profile === 'standard'
     )
   ) {
     throw new Error(
-      'Supported scenario filters are activities and workflow-rules (standard or preview) and task-issues and versioning (standard)',
+      'Supported scenario filters are activities, workflow-rules, and taskqueue-fairness (standard or preview), and task-issues, versioning, and worker-lifecycle (standard)',
     );
   }
   const directory =

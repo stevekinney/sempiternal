@@ -112,6 +112,10 @@ const fixtureOperations: Record<string, string> = {
   UpdateWorkerConfig: 'fixtures/temporal/versioning.ts (unsupported)',
   CreateWorkerDeployment: 'fixtures/temporal/versioning.ts',
   CreateWorkerDeploymentVersion: 'fixtures/temporal/versioning.ts',
+  DescribeWorkerDeploymentVersion: 'fixtures/temporal/versioning.ts',
+  SetWorkerDeploymentCurrentVersion: 'fixtures/temporal/versioning.ts',
+  SetWorkerDeploymentRampingVersion: 'fixtures/temporal/versioning.ts',
+  UpdateWorkflowExecutionOptions: 'fixtures/temporal/versioning.ts',
   DeleteWorkerDeployment: 'fixtures/temporal/versioning.ts',
   DeleteWorkerDeploymentVersion: 'fixtures/temporal/versioning.ts',
   SetWorkerDeploymentManager: 'fixtures/temporal/versioning.ts',
@@ -130,7 +134,13 @@ const fixtureOperations: Record<string, string> = {
   ExecuteMultiOperation: 'fixtures/temporal/workflow-assertions.ts',
   PollWorkflowExecutionUpdate: 'fixtures/temporal/workflow-assertions.ts',
   ResetWorkflowExecution: 'fixtures/temporal/workflow-assertions.ts',
-  DescribeTaskQueue: 'fixtures/temporal/operational-assertions.ts',
+  DescribeTaskQueue:
+    'fixtures/temporal/operational-assertions.ts, fixtures/temporal/fairness-assertions.ts, fixtures/temporal/worker-lifecycle-assertions.ts',
+  ListTaskQueuePartitions: 'fixtures/temporal/fairness-assertions.ts',
+  UpdateTaskQueueConfig: 'fixtures/temporal/fairness-assertions.ts',
+  ListWorkers:
+    'fixtures/temporal/versioning.ts, fixtures/temporal/worker-lifecycle-assertions.ts',
+  DescribeWorker: 'fixtures/temporal/worker-lifecycle-assertions.ts',
   StartActivityExecution: 'fixtures/temporal/standalone-activity-assertions.ts',
   DescribeActivityExecution:
     'fixtures/temporal/standalone-activity-assertions.ts',
