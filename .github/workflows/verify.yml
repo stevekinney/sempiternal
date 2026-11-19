@@ -18,4 +18,5 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm verify
       - run: pnpm test:preview
+      - run: pnpm test:stress
       - run: pnpm test:service-auth

@@ -36,11 +36,13 @@ export async function verifyStress(
   do {
     const page = await transport.execute(operation.history, {
       execution,
-      pageSize: 50,
+      pageSize: 10,
       cursor: index.cursor,
     });
     assert.ok(page.cursor === undefined || page.cursor !== index.cursor);
-    count += page.entries.length;
+    assert.ok(page.entries.length > 0);
+    for (const event of page.entries)
+      assert.equal(event.eventId, String(++count));
     pages++;
     assert.ok(pages <= 100);
     index = appendHistory(index, page, retention);
@@ -49,5 +51,9 @@ export async function verifyStress(
   } while (index.cursor);
   assert.equal(index.truncated, true);
   assert.ok(count > 1000);
+  assert.ok(
+    pages >= 5,
+    `expected multiple persistence continuations, received ${pages} pages`,
+  );
   return { execution, count, pages, retention };
 }

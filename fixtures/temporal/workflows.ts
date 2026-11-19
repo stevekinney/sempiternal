@@ -133,10 +133,19 @@ const { echoActivity } = proxyActivities<{
 });
 
 export async function manyHistoryEvents(count: number) {
-  const results = await Promise.all(
-    Array.from({ length: count }, (_, index) => echoActivity(String(index))),
-  );
-  return results.length;
+  const waveSize = 12;
+  let completed = 0;
+  while (completed < count) {
+    const start = completed;
+    const results = await Promise.all(
+      Array.from({ length: Math.min(waveSize, count - start) }, (_, index) =>
+        echoActivity(String(start + index)),
+      ),
+    );
+    completed += results.length;
+    if (completed < count) await sleep('1ms');
+  }
+  return completed;
 }
 
 export async function failureWorkflow() {
