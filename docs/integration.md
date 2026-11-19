@@ -1,0 +1,29 @@
+# Integration contracts
+
+## Scope and transport
+
+Create a connection with `connectTemporal` once per trusted configuration and close it during host shutdown. It disables SDK gRPC retries by default. When supplying a preconfigured SDK connection, configure its interceptors to respect command-specific idempotency. The host passes SDK connection credentials and owns application credentials separately.
+
+Install explicit operation families with `createOperationExecutor`, then expose the executor through `createHttpHandler`. Configure the trusted application origin, authenticate each request, and return the opaque connection and authorization keys assigned to that session. Namespace grants, per-operation authorization, and endpoint administration policy belong to the host. Authorize codec access and history export independently. The application owns OIDC login, cookie issuance, and session refresh. `createSessionRefresh` can coalesce its refresh calls. Replace the authorization key and revoke the previous context on logout, permission changes, or principal change.
+
+A command through the Fetch route requires a same-origin POST with JSON. The executor validates the version and operation input before dispatch. Transport errors after sending a command can have `UNKNOWN_OUTCOME` and `reconcile-first` guidance. Retain the returned correlation and reconcile the exact target before another submission. Query and history reads operate independently of cancellation requests. An idle observation aborts at session expiry or revocation and revalidates authorization every five seconds by default. The host controls revocation across processes.
+
+## Resource ownership
+
+Construct a resource with a getter for its inputs. For a transport-owned read, seed `{ key, data, receivedAt }` from SSR where possible. The resource reuses a matching seed when it acquires its first activation lease. A component can acquire a lease with the `activateResource` attachment, and a parent can share the resource through Svelte context. Dispose the resource when its owner is destroyed. `refresh()` resolves after current work succeeds. Superseded or canceled reads reject with `CANCELED` and leave the replacement's visible errors alone.
+
+`createWorkflowSearchResource` keeps the draft query, committed criteria, and snapshot criteria separate. A commit may navigate, and Visibility can converge after the first successful read. Refresh starts at page one. Load-more preserves accepted rows on failure and uses the server's opaque continuation token. Focus refresh, reconnect refresh, polling, and previous-query rows are opt-in.
+
+Use `createLoaderResource` when a Kit loader already owns a read. Declare an invalidation dependency for direct SDK calls and invalidate that dependency for targeted refresh. Use `createVisibilityNavigation` to commit criteria with ordinary navigation, or a native GET form. The fixtures cover both explicit read rendering and SSR integration. Live remote-query ownership requires a separate ordered iterator adapter.
+
+## History and payloads
+
+Canonical observations contain decimal strings for protobuf 64-bit values, numeric enums, nanosecond timestamps, base64 bytes, and opaque cursors. History indexing keeps event identities and known causal edges. Gaps, coverage limits, and retention truncation remain visible. The pinned SDK projection preserves decoded known fields and numeric unknown enum values. Unknown binary fields outside the compiled schema are not part of the inspection DTO.
+
+Keep a raw Payload untouched. Choose an in-process codec chain, a configured server endpoint, or a configured browser codec client for an opt-in decoded projection. Browser codecs use independently configured authentication. A cross-origin codec needs CORS for the application origin, POST, and `X-Namespace`. Enable credentials only where the codec has its own cookie session and accepts credentialed requests. Keep original bytes, codec provenance, and interpreted values in separate fields. A conventional codec endpoint cannot resolve external references. Storage-aware endpoints may preserve references on decode and resolve one reference through an explicit download.
+
+Encode application mutation values once through the SDK converter or submit an already encoded Payload through the raw service path. Search Attribute values follow the indexing contract. Use the SDK Workflow bundle and converter metadata when replaying an encoded history export. A replay verifies the selected execution history and Workflow bundle.
+
+## Extend a domain
+
+Add a typed operation with a stable ID, strict input schema, response schema, target reference, and authorization action. Install an explicit implementation that supplies the selected namespace to the official SDK RPC. Update the owning RPC entries and regenerate the coverage files. Verify behavior in the appropriate pinned-server fixture before advertising the capability. A provider can implement separate evidence for business approvals, external metrics, or an authenticated principal. Use the host link resolver with exact execution references.

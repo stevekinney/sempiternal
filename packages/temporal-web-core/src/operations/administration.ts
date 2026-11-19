@@ -1,0 +1,333 @@
+import { z } from 'zod';
+import type { ConnectionContext, ResourceReference } from '../references.js';
+import { workflowExecutionSchema } from '../references.js';
+import {
+  base64Schema,
+  messageInputSchema,
+  preciseTimeSchema,
+} from '../wire.js';
+import { pageInput } from '../workflow.js';
+import {
+  criteria,
+  durationSchema,
+  name,
+  namespaceInput,
+  namespaceReference,
+  pagedRead,
+  rawCommand,
+  rawRead,
+  requestId,
+} from './shared.js';
+
+const namespace = z.strictObject(namespaceInput);
+const connection = (
+  _: unknown,
+  { connectionId }: ConnectionContext,
+): ResourceReference => ({ kind: 'connection', connectionId });
+const schedule = { ...namespaceInput, scheduleId: name };
+const overlap = z.enum([
+  'skip',
+  'buffer-one',
+  'buffer-all',
+  'cancel-other',
+  'terminate-other',
+  'allow-all',
+]);
+const scheduleReference = (
+  input: { namespace: string; scheduleId: string },
+  { connectionId }: ConnectionContext,
+): ResourceReference => ({
+  kind: 'schedule',
+  connectionId,
+  namespace: input.namespace,
+  scheduleId: input.scheduleId,
+});
+const scheduleDefinition = z
+  .strictObject({
+    cron: z.array(z.string().min(1).max(256)).max(32).optional(),
+    intervals: z
+      .array(
+        z.strictObject({
+          every: durationSchema,
+          offset: durationSchema.optional(),
+        }),
+      )
+      .max(32)
+      .optional(),
+    timezone: z.string().min(1).max(128).optional(),
+    overlap: overlap.optional(),
+    catchupWindow: durationSchema.optional(),
+    pauseOnFailure: z.boolean().optional(),
+    paused: z.boolean().optional(),
+    notes: z.string().max(4096).optional(),
+    workflow: z.strictObject({
+      workflowId: name,
+      workflowType: name,
+      taskQueue: name,
+      arguments: messageInputSchema,
+      executionTimeout: durationSchema.optional(),
+    }),
+  })
+  .refine(
+    (item) => Boolean(item.cron?.length || item.intervals?.length),
+    'Specify a schedule interval or cron expression.',
+  );
+const scheduleInvalidations = ['schedule.describe', 'schedule.list'];
+const scheduleCommand = { ...schedule, ...requestId };
+const backfillWindow = z
+  .strictObject({
+    start: preciseTimeSchema,
+    end: preciseTimeSchema,
+    overlap: overlap.optional(),
+  })
+  .refine(({ start, end }) => {
+    const delta =
+      (BigInt(end.seconds) - BigInt(start.seconds)) * 1_000_000_000n +
+      BigInt(end.nanos - start.nanos);
+    return delta > 0n && delta <= 86_400_000_000_000n;
+  }, 'Each backfill window must be positive and at most 24 hours.');
+
+export const scheduleOperations = {
+  describe: rawRead({
+    id: 'schedule.describe',
+    input: z.strictObject(schedule),
+    reference: scheduleReference,
+  }),
+  list: pagedRead({
+    id: 'schedule.list',
+    input: z.strictObject(criteria),
+    reference: namespaceReference,
+  }),
+  count: rawRead({
+    id: 'schedule.count',
+    input: z.strictObject({ ...namespaceInput, query: criteria.query }),
+    reference: namespaceReference,
+  }),
+  create: rawCommand(
+    {
+      id: 'schedule.create',
+      input: z.strictObject({
+        ...scheduleCommand,
+        definition: scheduleDefinition,
+      }),
+      reference: scheduleReference,
+    },
+    scheduleInvalidations,
+    'request-id',
+  ),
+  update: rawCommand(
+    {
+      id: 'schedule.update',
+      input: z.strictObject({
+        ...scheduleCommand,
+        definition: scheduleDefinition,
+        conflictToken: base64Schema.min(1),
+      }),
+      reference: scheduleReference,
+    },
+    scheduleInvalidations,
+    'request-id',
+  ),
+  delete: rawCommand(
+    {
+      id: 'schedule.delete',
+      input: z.strictObject(schedule),
+      reference: scheduleReference,
+    },
+    scheduleInvalidations,
+  ),
+  patch: rawCommand(
+    {
+      id: 'schedule.patch',
+      input: z.strictObject({
+        ...scheduleCommand,
+        change: z.discriminatedUnion('type', [
+          z.strictObject({ type: z.literal('pause'), note: name }),
+          z.strictObject({ type: z.literal('resume'), note: name }),
+          z.strictObject({
+            type: z.literal('trigger'),
+            overlap: overlap.optional(),
+          }),
+          z.strictObject({
+            type: z.literal('backfill'),
+            windows: z.array(backfillWindow).min(1).max(3),
+          }),
+        ]),
+      }),
+      reference: scheduleReference,
+    },
+    scheduleInvalidations,
+    'request-id',
+  ),
+};
+
+const job = { ...namespaceInput, jobId: name };
+const batchReference = (
+  input: { namespace: string; jobId: string },
+  { connectionId }: ConnectionContext,
+): ResourceReference => ({
+  kind: 'batch',
+  connectionId,
+  namespace: input.namespace,
+  jobId: input.jobId,
+});
+export const batchOperations = {
+  list: pagedRead({
+    id: 'batch.list',
+    input: z.strictObject({ ...namespaceInput, ...pageInput }),
+    reference: namespaceReference,
+  }),
+  describe: rawRead({
+    id: 'batch.describe',
+    input: z.strictObject(job),
+    reference: batchReference,
+  }),
+  stop: rawCommand(
+    {
+      id: 'batch.stop',
+      input: z.strictObject({ ...job, reason: name }),
+      reference: batchReference,
+    },
+    ['batch.describe', 'batch.list'],
+  ),
+  start: rawCommand(
+    {
+      id: 'batch.start',
+      input: z.strictObject({
+        ...job,
+        reason: name,
+        target: z.discriminatedUnion('type', [
+          z.strictObject({
+            type: z.literal('exact'),
+            executions: z.array(workflowExecutionSchema).min(1).max(1000),
+          }),
+          z.strictObject({
+            type: z.literal('query'),
+            query: z.string().trim().min(1).max(65_536),
+          }),
+        ]),
+        action: z.enum(['cancel', 'terminate', 'delete']),
+        maxOperationsPerSecond: z.number().positive().max(1000),
+      }),
+      reference: batchReference,
+    },
+    ['batch.describe', 'batch.list', 'workflow.search'],
+    'operation-specific',
+  ),
+};
+
+const rule = { ...namespaceInput, ruleId: name };
+export const namespaceOperations = {
+  describe: rawRead({
+    id: 'namespace.describe',
+    input: namespace,
+    reference: namespaceReference,
+  }),
+  list: pagedRead({
+    id: 'namespace.list',
+    input: z.strictObject(pageInput),
+    reference: connection,
+  }),
+  searchAttributeSchema: rawRead({
+    id: 'namespace.search-attributes',
+    input: namespace,
+    reference: namespaceReference,
+  }),
+  register: rawCommand(
+    {
+      id: 'namespace.register',
+      input: z.strictObject({
+        ...namespaceInput,
+        description: z.string().max(4096),
+        retention: durationSchema,
+        ownerEmail: z.email().optional(),
+      }),
+      reference: namespaceReference,
+    },
+    ['namespace.list'],
+  ),
+  update: rawCommand(
+    {
+      id: 'namespace.update',
+      input: z.strictObject({
+        ...namespaceInput,
+        description: z.string().max(4096),
+        ownerEmail: z.email().optional(),
+      }),
+      reference: namespaceReference,
+    },
+    ['namespace.describe', 'namespace.list'],
+  ),
+  archivedExecutions: pagedRead({
+    id: 'archival.workflow-search',
+    input: z.strictObject(criteria),
+    reference: namespaceReference,
+  }),
+  addSearchAttributes: rawCommand(
+    {
+      id: 'namespace.add-search-attributes',
+      input: z.strictObject({
+        ...namespaceInput,
+        attributes: z.record(
+          name,
+          z.enum([
+            'text',
+            'keyword',
+            'integer',
+            'double',
+            'boolean',
+            'datetime',
+            'keyword-list',
+          ]),
+        ),
+      }),
+      reference: namespaceReference,
+    },
+    ['namespace.search-attributes'],
+  ),
+  removeSearchAttributes: rawCommand(
+    {
+      id: 'namespace.remove-search-attributes',
+      input: z.strictObject({
+        ...namespaceInput,
+        attributes: z.array(name).min(1).max(50),
+      }),
+      reference: namespaceReference,
+    },
+    ['namespace.search-attributes'],
+  ),
+  delete: rawCommand(
+    {
+      id: 'namespace.delete',
+      input: z.strictObject({
+        ...namespaceInput,
+        delay: durationSchema.optional(),
+      }),
+      reference: namespaceReference,
+    },
+    ['namespace.list'],
+  ),
+  rule: rawRead({
+    id: 'workflow-rule.describe',
+    input: z.strictObject(rule),
+    reference: ({ namespace, ruleId }, { connectionId }) => ({
+      kind: 'workflow-rule',
+      namespace,
+      ruleId,
+      connectionId,
+    }),
+  }),
+  listRules: rawRead({
+    id: 'workflow-rule.list',
+    input: z.strictObject({
+      ...namespaceInput,
+      cursor: base64Schema.optional(),
+    }),
+    reference: namespaceReference,
+  }),
+  systemInformation: rawRead({
+    id: 'server.system-info',
+    input: z.strictObject({}),
+    reference: connection,
+  }),
+};

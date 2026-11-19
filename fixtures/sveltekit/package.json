@@ -1,0 +1,27 @@
+{
+  "name": "@temporal-toolkit/sveltekit-fixture",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "catalog:",
+    "@sveltejs/kit": "catalog:",
+    "svelte": "catalog:",
+    "temporal-svelte": "workspace:*",
+    "temporal-web-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "catalog:",
+    "@sveltejs/vite-plugin-svelte": "catalog:",
+    "svelte-check": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "@types/node": "catalog:"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  }
+}

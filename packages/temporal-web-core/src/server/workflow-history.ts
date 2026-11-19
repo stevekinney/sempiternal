@@ -1,0 +1,277 @@
+import proto from '@temporalio/proto';
+import type { temporal } from '@temporalio/proto';
+import Long from 'long';
+import { TemporalOperationError } from '../protocol.js';
+import {
+  appendHistory,
+  emptyHistory,
+  exportEncodedHistory,
+} from '../history.js';
+import type { ReplayMetadata } from '../history.js';
+import type { WorkflowExecution } from '../references.js';
+import type { OperationInput } from '../operation.js';
+import { base64ToBytes } from '../wire.js';
+import { workflowOperations as operations } from '../workflow.js';
+import type { HistoryEvent } from '../workflow.js';
+import { scopedCall } from './connection.js';
+import type { TemporalConnection } from './connection.js';
+import { installOperation } from './execute.js';
+import type { CallContext } from './execute.js';
+import { normalizeMessage, time } from './protobuf.js';
+import { accepted, cursor } from './rpc.js';
+
+const { api } = proto.temporal;
+const service = api.workflowservice.v1;
+const { HistoryEvent: ProtoHistoryEvent } = api.history.v1;
+type ResetInput = OperationInput<typeof operations.reset>;
+const resetKinds = new Set<number>([
+  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_TASK_STARTED,
+  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_TASK_COMPLETED,
+  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_TASK_FAILED,
+  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_TASK_TIMED_OUT,
+]);
+
+function event(value: temporal.api.history.v1.IHistoryEvent): HistoryEvent {
+  const observation = normalizeMessage(
+    ProtoHistoryEvent,
+    ProtoHistoryEvent.create(value),
+  );
+  if (typeof observation.eventId !== 'string')
+    throw new Error('Temporal history event lacked its event ID');
+  return {
+    eventId: observation.eventId,
+    eventType: value.eventType ?? undefined,
+    eventTime: time(observation.eventTime),
+    observation,
+  };
+}
+
+export function createWorkflowHistoryOperations(
+  { connection, workflowService: rpc }: TemporalConnection,
+  identity: string,
+  historyExportMetadata?: (
+    execution: WorkflowExecution,
+  ) => ReplayMetadata | undefined | Promise<ReplayMetadata | undefined>,
+) {
+  const call = <T>(context: CallContext, operation: () => Promise<T>) =>
+    scopedCall(connection, context, operation);
+  const mutate = <T>(context: CallContext, operation: () => Promise<T>) => {
+    context.markDispatched();
+    return call(context, operation);
+  };
+  async function history(
+    input: { execution: WorkflowExecution; pageSize?: number; cursor?: string },
+    context: CallContext,
+    longPoll: boolean,
+    allowArchive = false,
+  ) {
+    const result = await call(context, () =>
+      rpc.getWorkflowExecutionHistory({
+        namespace: input.execution.namespace,
+        execution: input.execution,
+        nextPageToken: input.cursor ? base64ToBytes(input.cursor) : undefined,
+        maximumPageSize: input.pageSize ?? 100,
+        skipArchival: !allowArchive,
+        waitNewEvent: longPoll,
+      }),
+    );
+    if (result.rawHistory?.length)
+      throw new Error(
+        'Temporal returned raw history blobs without decoded events',
+      );
+    return {
+      execution: input.execution,
+      source: result.archived ? ('archival' as const) : ('history' as const),
+      entries: result.history?.events?.map(event) ?? [],
+      cursor: cursor(result.nextPageToken),
+    };
+  }
+
+  async function checkReset(input: ResetInput, context: CallContext) {
+    const reference = input.execution;
+    await context.checkAuthorization(operations.history.descriptor, reference, {
+      execution: reference,
+      source: 'history',
+    });
+    let pageCursor: string | undefined;
+    let found: HistoryEvent | undefined;
+    for (let pages = 0; pages < 100; pages++) {
+      const page = await history(
+        { execution: reference, cursor: pageCursor, pageSize: 1000 },
+        context,
+        false,
+      );
+      found = page.entries.find(
+        (item) => item.eventId === input.workflowTaskFinishEventId,
+      );
+      if (found || !page.cursor) break;
+      if (page.cursor === pageCursor)
+        throw new Error('History pagination did not advance');
+      pageCursor = page.cursor;
+    }
+    if (!found || !resetKinds.has(found.eventType ?? -1)) {
+      throw new TemporalOperationError({
+        operationId: operations.reset.descriptor.id,
+        code: 'INVALID_INPUT',
+        message: 'Select a recorded, eligible Workflow Task reset boundary.',
+        outcome: 'not-dispatched',
+        retry: 'do-not-retry',
+      });
+    }
+    const selector = {
+      kind: 'workflow-chain' as const,
+      connectionId: reference.connectionId,
+      namespace: reference.namespace,
+      workflowId: reference.workflowId,
+    };
+    await context.checkAuthorization(operations.describe.descriptor, selector, {
+      selector,
+    });
+    const current = await call(context, () =>
+      rpc.describeWorkflowExecution({
+        namespace: reference.namespace,
+        execution: { workflowId: reference.workflowId },
+      }),
+    );
+    const runId = current.workflowExecutionInfo?.execution?.runId;
+    if (!runId) throw new Error('Temporal did not identify the current run');
+    if (input.observedCurrentRunId && input.observedCurrentRunId !== runId) {
+      throw new TemporalOperationError({
+        operationId: operations.reset.descriptor.id,
+        code: 'CONFLICT',
+        message: 'The current Workflow run changed after preparation.',
+        outcome: 'not-dispatched',
+        retry: 'do-not-retry',
+      });
+    }
+    return { ...reference, runId };
+  }
+
+  return [
+    installOperation(operations.history, (input, context) =>
+      history(input, context, false, input.source === 'allow-archive'),
+    ),
+    installOperation(operations.followHistory, (input, context) =>
+      history(input, context, true),
+    ),
+    installOperation(
+      operations.exportHistory,
+      async ({ execution, source }, context) => {
+        await context.checkAuthorization(
+          operations.history.descriptor,
+          execution,
+          { execution, source },
+        );
+        const reject = (code: 'UNSUPPORTED' | 'CONFLICT', message: string) =>
+          new TemporalOperationError({
+            code,
+            operationId: operations.exportHistory.descriptor.id,
+            message,
+            outcome: 'not-dispatched',
+            retry: 'do-not-retry',
+          });
+        const metadata = await historyExportMetadata?.(execution);
+        if (!metadata)
+          throw reject(
+            'UNSUPPORTED',
+            'Replay metadata is unavailable for this execution.',
+          );
+        let index = emptyHistory(execution);
+        let bytes = 0;
+        for (let pages = 0; pages < 100; pages++) {
+          const page = await history(
+            { execution, cursor: index.cursor, pageSize: 250 },
+            context,
+            false,
+            source === 'allow-archive',
+          );
+          bytes += Buffer.byteLength(JSON.stringify(page.entries));
+          if (bytes > 16 * 1024 * 1024)
+            throw reject(
+              'CONFLICT',
+              'History exceeds the encoded export budget.',
+            );
+          if (page.cursor && page.cursor === index.cursor)
+            throw new Error('History export cursor did not advance');
+          index = appendHistory(index, page, 25_000);
+          if (!page.cursor) {
+            const terminal = new Set<number>([
+              api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED,
+              api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_FAILED,
+              api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_TIMED_OUT,
+              api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_CANCELED,
+              api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_TERMINATED,
+              api.enums.v1.EventType
+                .EVENT_TYPE_WORKFLOW_EXECUTION_CONTINUED_AS_NEW,
+            ]);
+            if (!terminal.has(index.events.at(-1)?.eventType ?? -1))
+              throw reject(
+                'CONFLICT',
+                'Replay export requires the recorded terminal event.',
+              );
+            if (index.gaps.length || index.truncated)
+              throw reject(
+                'CONFLICT',
+                'Replay export requires a complete, gap-free history.',
+              );
+            return exportEncodedHistory(index, metadata);
+          }
+        }
+        throw reject(
+          'CONFLICT',
+          'History exceeds the export traversal budget.',
+        );
+      },
+    ),
+    installOperation(operations.prepareReset, async (input, context) => {
+      await context.checkAuthorization(
+        operations.reset.descriptor,
+        input.execution,
+        input,
+      );
+      const current = await checkReset(input, context);
+      return {
+        source: input.execution,
+        current,
+        input: { ...input, observedCurrentRunId: current.runId },
+        observedAt: Date.now(),
+        guaranteed: [
+          'A successful reset creates a new run at the selected Workflow Task boundary.',
+        ],
+        unknown: [
+          'The current run can change between the final check and dispatch.',
+          'Future handler and external effects depend on the new execution.',
+        ],
+      };
+    }),
+    installOperation(operations.reset, async (input, context) => {
+      await checkReset(input, context);
+      await context.checkAuthorization(
+        operations.reset.descriptor,
+        input.execution,
+        input,
+      );
+      const policies = { signals: 1, none: 2, 'all-eligible': 3 } as const;
+      const result = await mutate(context, () =>
+        rpc.resetWorkflowExecution({
+          namespace: input.execution.namespace,
+          workflowExecution: input.execution,
+          workflowTaskFinishEventId: Long.fromString(
+            input.workflowTaskFinishEventId,
+          ),
+          identity,
+          requestId: input.requestId,
+          reason: input.reason,
+          resetReapplyType: input.reapply ? policies[input.reapply] : undefined,
+        }),
+      );
+      return {
+        ...accepted(
+          normalizeMessage(service.ResetWorkflowExecutionResponse, result),
+          input.requestId,
+        ),
+        execution: { ...input.execution, runId: result.runId },
+      };
+    }),
+  ];
+}

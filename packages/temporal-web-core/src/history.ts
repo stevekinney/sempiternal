@@ -1,0 +1,264 @@
+import { referenceKey } from './references.js';
+import type { WorkflowExecution } from './references.js';
+import type { HistoryEvent, HistoryPage } from './workflow.js';
+import type { Decimal, WireRecord, WireValue } from './wire.js';
+
+const causalFields = new Set([
+  'scheduledEventId',
+  'startedEventId',
+  'initiatedEventId',
+  'workflowTaskCompletedEventId',
+  'latestCancelRequestedEventId',
+  'cancelRequestId',
+  'timerStartedEventId',
+  'parentInitiatedEventId',
+]);
+
+export type HistoryGap = { from: Decimal; through: Decimal };
+export type HistoryIndex = {
+  execution: WorkflowExecution;
+  events: readonly HistoryEvent[];
+  byId: ReadonlyMap<Decimal, HistoryEvent>;
+  predecessors: ReadonlyMap<Decimal, readonly Decimal[]>;
+  gaps: readonly HistoryGap[];
+  truncated: boolean;
+  source?: HistoryPage['source'];
+  cursor?: string;
+  receiptTime?: number;
+};
+
+export function emptyHistory(execution: WorkflowExecution): HistoryIndex {
+  return {
+    execution,
+    events: [],
+    byId: new Map(),
+    predecessors: new Map(),
+    gaps: [],
+    truncated: false,
+  };
+}
+
+function compareIds(left: string, right: string) {
+  return (
+    left.length - right.length || (left < right ? -1 : left > right ? 1 : 0)
+  );
+}
+
+function record(value: WireValue | undefined): WireRecord | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value
+    : undefined;
+}
+
+function attributes(event: HistoryEvent): WireRecord | undefined {
+  const entry = Object.entries(event.observation).find(([key]) =>
+    key.endsWith('EventAttributes'),
+  );
+  return record(entry?.[1]);
+}
+
+/** Merge an ordered history page and index recorded causal references. */
+export function appendHistory(
+  index: HistoryIndex,
+  page: HistoryPage,
+  retention: number,
+  receiptTime = Date.now(),
+): HistoryIndex {
+  if (!Number.isSafeInteger(retention) || retention < 1)
+    throw new RangeError('History retention must be a positive integer');
+  if (
+    referenceKey(index.execution) !== referenceKey(page.execution) ||
+    (index.source && index.source !== page.source)
+  ) {
+    throw new Error('History page provenance does not match the index');
+  }
+  if (
+    page.entries.some(
+      (event, position) =>
+        position > 0 &&
+        compareIds(page.entries[position - 1]!.eventId, event.eventId) >= 0,
+    )
+  ) {
+    throw new Error('History page was not ordered by increasing event ID');
+  }
+  const history = new Map(index.byId);
+  for (const event of page.entries) {
+    if (!history.has(event.eventId)) history.set(event.eventId, event);
+  }
+  const sorted = [...history.values()].sort((left, right) =>
+    compareIds(left.eventId, right.eventId),
+  );
+  const events = sorted.slice(-retention);
+  const truncated = index.truncated || sorted.length > events.length;
+  const byId = new Map(events.map((event) => [event.eventId, event]));
+  const predecessors = new Map<Decimal, readonly Decimal[]>();
+  const gaps: HistoryGap[] = [];
+  let expected = truncated && events[0] ? BigInt(events[0].eventId) : 1n;
+  for (const event of events) {
+    const id = BigInt(event.eventId);
+    if (id > expected)
+      gaps.push({ from: expected.toString(), through: (id - 1n).toString() });
+    expected = id + 1n;
+    const refs = Object.entries(attributes(event) ?? {}).flatMap(
+      ([key, value]) =>
+        causalFields.has(key) &&
+        typeof value === 'string' &&
+        /^[1-9][0-9]*$/.test(value)
+          ? [value]
+          : [],
+    );
+    if (refs.length) predecessors.set(event.eventId, [...new Set(refs)]);
+  }
+  return {
+    execution: index.execution,
+    events,
+    byId,
+    predecessors,
+    gaps,
+    truncated,
+    source: page.source,
+    cursor: page.cursor,
+    receiptTime,
+  };
+}
+
+export type DiagnosticEvidence = {
+  origin:
+    | 'history'
+    | 'describe'
+    | 'visibility'
+    | 'application-query'
+    | 'external-provider';
+  receivedAt: number;
+  execution: WorkflowExecution;
+  eventId?: Decimal;
+};
+
+/** Read recorded failure and timeout data from the supplied history sample. */
+export function observedFailures(index: HistoryIndex) {
+  return index.events.flatMap((event) => {
+    const details = attributes(event);
+    if (!details || index.receiptTime === undefined) return [];
+    const failure = record(details.failure);
+    const timeout =
+      record(failure?.timeoutFailureInfo)?.timeoutType ?? details.timeoutType;
+    if (!failure && typeof timeout !== 'number') return [];
+    const chain: WireRecord[] = [];
+    let current = failure;
+    while (current) {
+      chain.push(current);
+      current = record(current.cause);
+    }
+    return [
+      {
+        chain,
+        timeoutType: typeof timeout === 'number' ? timeout : undefined,
+        evidence: {
+          origin:
+            index.source === 'history'
+              ? ('history' as const)
+              : ('history' as const),
+          receivedAt: index.receiptTime,
+          execution: index.execution,
+          eventId: event.eventId,
+        },
+        source: index.source,
+      },
+    ];
+  });
+}
+
+/** Read pending work from Describe, where Temporal reports the current attempt. */
+export function observedPendingWork(
+  observation: WireRecord,
+  execution: WorkflowExecution,
+  receivedAt: number,
+) {
+  const evidence: DiagnosticEvidence = {
+    origin: 'describe',
+    execution,
+    receivedAt,
+  };
+  return {
+    evidence,
+    activities: observation.pendingActivities,
+    children: observation.pendingChildren,
+    workflowTask: observation.pendingWorkflowTask,
+    nexus: observation.pendingNexusOperations,
+  };
+}
+
+export type ReplayMetadata = {
+  workflowBundle: string;
+  dataConverter: string;
+  sdkVersion: string;
+};
+
+/** Export a complete, unmodified encoded history with replay configuration provenance. */
+export function exportEncodedHistory(
+  index: HistoryIndex,
+  metadata: ReplayMetadata,
+) {
+  if (
+    !index.events.length ||
+    index.truncated ||
+    index.gaps.length ||
+    index.cursor
+  ) {
+    throw new Error(
+      'Encoded history export requires a complete, gap-free snapshot',
+    );
+  }
+  return {
+    version: 1 as const,
+    mode: 'encoded' as const,
+    execution: index.execution,
+    source: index.source,
+    observedAt: index.receiptTime,
+    metadata,
+    history: { events: index.events.map((event) => event.observation) },
+  };
+}
+
+/** Preserve the server's reported problem payload with Visibility provenance. */
+export function observedTaskIssues(
+  observation: WireRecord,
+  execution: WorkflowExecution,
+  receivedAt: number,
+) {
+  const attributes = record(observation.searchAttributes);
+  const fields = record(attributes?.indexedFields);
+  const evidence: DiagnosticEvidence = {
+    origin: 'visibility',
+    receivedAt,
+    execution,
+  };
+  const reported = record(fields?.TemporalReportedProblems);
+  return { evidence, reported };
+}
+
+/** Keep the server's authenticated principal separate from a recorded client identity string. */
+export function recordedAttribution(
+  event: HistoryEvent,
+  execution: WorkflowExecution,
+  receivedAt: number,
+) {
+  const eventAttributes = attributes(event);
+  const principal = record(event.observation.principal);
+  const clientIdentity =
+    typeof eventAttributes?.identity === 'string'
+      ? eventAttributes.identity
+      : undefined;
+  const evidence: DiagnosticEvidence = {
+    origin: 'history',
+    execution,
+    receivedAt,
+    eventId: event.eventId,
+  };
+  return {
+    evidence,
+    principal,
+    clientIdentity,
+    principalAvailable: principal !== undefined,
+  };
+}

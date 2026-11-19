@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  appendHistory,
+  emptyHistory,
+  exportEncodedHistory,
+  observedFailures,
+  recordedAttribution,
+} from '../src/index.js';
+import type {
+  HistoryEvent,
+  HistoryPage,
+  WorkflowExecution,
+} from '../src/index.js';
+
+const execution: WorkflowExecution = {
+  kind: 'workflow-execution',
+  connectionId: 'local',
+  namespace: 'owned',
+  workflowId: 'job',
+  runId: 'e1bcc854-45d0-4314-8d0c-91b844afbdcb',
+};
+const event = (
+  eventId: string,
+  observation: HistoryEvent['observation'] = {},
+): HistoryEvent => ({ eventId, observation });
+const page = (...entries: HistoryEvent[]): HistoryPage => ({
+  execution,
+  source: 'history',
+  entries,
+});
+const metadata = {
+  sdkVersion: 'fixture',
+  workflowBundle: 'bundle',
+  dataConverter: 'bytes',
+};
+
+test('ordered history merges duplicates, retains missing predecessors, and makes gaps visible', () => {
+  const first = appendHistory(
+    emptyHistory(execution),
+    page(
+      event('1'),
+      event('3', {
+        activityTaskFailedEventAttributes: {
+          scheduledEventId: '2',
+          failure: {
+            message: 'recorded',
+            cause: { timeoutFailureInfo: { timeoutType: 1 } },
+          },
+        },
+      }),
+    ),
+    4,
+    100,
+  );
+  assert.deepEqual(first.gaps, [{ from: '2', through: '2' }]);
+  assert.deepEqual(first.predecessors.get('3'), ['2']);
+  assert.equal(first.byId.get('2'), undefined);
+  assert.equal(observedFailures(first)[0]?.chain.length, 2);
+  assert.throws(() => exportEncodedHistory(first, metadata), /gap-free/);
+  const repaired = appendHistory(first, page(event('2'), event('3')), 4, 200);
+  assert.deepEqual(repaired.gaps, []);
+  assert.deepEqual(
+    repaired.events.map((event) => event.eventId),
+    ['1', '2', '3'],
+  );
+  assert.equal(observedFailures(repaired)[0]?.evidence.receivedAt, 200);
+  const bounded = appendHistory(repaired, page(event('4'), event('5')), 3);
+  assert.equal(bounded.truncated, true);
+  assert.deepEqual(
+    bounded.events.map((event) => event.eventId),
+    ['3', '4', '5'],
+  );
+});
+
+test('a recorded client identity cannot stand in for an authenticated principal', () => {
+  const input = event('1', {
+    workflowExecutionStartedEventAttributes: { identity: 'caller-chosen' },
+  });
+  const first = recordedAttribution(input, execution, 20);
+  assert.equal(first.principalAvailable, false);
+  assert.equal(first.clientIdentity, 'caller-chosen');
+  const second = recordedAttribution(
+    {
+      ...input,
+      observation: {
+        ...input.observation,
+        principal: { type: 'jwt', subject: 'subject' },
+      },
+    },
+    execution,
+    21,
+  );
+  assert.equal(second.principalAvailable, true);
+  assert.deepEqual(second.principal, { type: 'jwt', subject: 'subject' });
+  assert.equal(second.clientIdentity, 'caller-chosen');
+});

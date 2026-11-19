@@ -1,0 +1,377 @@
+import { z } from 'zod';
+import { defineOperation } from './operation.js';
+import type { ConnectionContext, ResourceReference } from './references.js';
+import {
+  identifierSchema,
+  namespaceSchema,
+  runIdSchema,
+  visibilityCriteriaSchema,
+  workflowExecutionSchema,
+  workflowSelectorSchema,
+} from './references.js';
+import {
+  base64Schema,
+  decimalSchema,
+  eventIdSchema,
+  messageInputSchema,
+  payloadSchema,
+  preciseTimeSchema,
+  wireRecordSchema,
+  wireValueSchema,
+} from './wire.js';
+
+export const pageInput = {
+  pageSize: z.number().int().min(1).max(1000).optional(),
+  cursor: base64Schema.max(131072).optional(),
+};
+const requestId = { requestId: identifierSchema };
+const target = { execution: workflowExecutionSchema };
+const description = z.strictObject({
+  execution: workflowExecutionSchema,
+  status: z.number().int().optional(),
+  workflowType: z.string().optional(),
+  startTime: preciseTimeSchema.optional(),
+  closeTime: preciseTimeSchema.optional(),
+  observation: wireRecordSchema,
+});
+const workflowSummary = description
+  .omit({ observation: true })
+  .extend({ observation: wireRecordSchema });
+const page = <Item extends z.ZodType>(item: Item) =>
+  z.strictObject({ entries: z.array(item), cursor: base64Schema.optional() });
+const byNamespace = (
+  input: { namespace: string },
+  { connectionId }: ConnectionContext,
+): ResourceReference => ({
+  kind: 'namespace',
+  connectionId,
+  namespace: input.namespace,
+});
+const byCriteria = (
+  input: { criteria: { namespace: string } },
+  context: ConnectionContext,
+): ResourceReference => byNamespace(input.criteria, context);
+const byExecution = (input: {
+  execution: ResourceReference;
+}): ResourceReference => input.execution;
+const requestCorrelation = (input: { requestId: string }) => ({
+  requestId: input.requestId,
+});
+const updateCorrelation = (input: { updateId: string }) => ({
+  updateId: input.updateId,
+});
+const workflow = 'workflow';
+const workflowInvalidations = [
+  'workflow.describe',
+  'workflow.search',
+  'workflow.count',
+  'history.page',
+];
+
+export const acknowledgementSchema = z.strictObject({
+  outcome: z.enum(['accepted', 'completed']),
+  correlation: wireRecordSchema.optional(),
+  observation: wireRecordSchema,
+});
+export const workflowStartedSchema = acknowledgementSchema.extend({
+  execution: workflowExecutionSchema,
+});
+export const workflowUpdateSchema = z.strictObject({
+  stage: z.enum(['admitted', 'accepted', 'completed', 'unknown']),
+  execution: workflowExecutionSchema,
+  updateId: identifierSchema,
+  result: z.array(payloadSchema).optional(),
+  failure: wireRecordSchema.optional(),
+  observation: wireRecordSchema,
+});
+export const historyEventSchema = z.strictObject({
+  eventId: eventIdSchema,
+  eventType: z.number().int().optional(),
+  eventTime: preciseTimeSchema.optional(),
+  observation: wireRecordSchema,
+});
+export const historyPageSchema = page(historyEventSchema).extend({
+  execution: workflowExecutionSchema,
+  source: z.enum(['history', 'archival']),
+});
+export type HistoryEvent = z.infer<typeof historyEventSchema>;
+export type HistoryPage = z.infer<typeof historyPageSchema>;
+export type WorkflowDescription = z.infer<typeof description>;
+
+const resetParameters = z.strictObject({
+  ...target,
+  ...requestId,
+  reason: identifierSchema,
+  workflowTaskFinishEventId: eventIdSchema,
+  reapply: z.enum(['signals', 'none', 'all-eligible']).optional(),
+  observedCurrentRunId: runIdSchema.optional(),
+});
+const updateRequest = {
+  updateId: identifierSchema,
+  name: identifierSchema,
+  arguments: messageInputSchema,
+  waitFor: z.enum(['accepted', 'completed']).default('accepted'),
+};
+const timeouts = {
+  executionTimeout: preciseTimeSchema.optional(),
+  runTimeout: preciseTimeSchema.optional(),
+  taskTimeout: preciseTimeSchema.optional(),
+};
+const start = z.strictObject({
+  namespace: namespaceSchema,
+  workflowId: identifierSchema,
+  workflowType: identifierSchema,
+  taskQueue: identifierSchema,
+  ...requestId,
+  ...timeouts,
+  arguments: messageInputSchema,
+  conflictPolicy: z
+    .enum(['fail', 'use-existing', 'terminate-existing'])
+    .optional(),
+  reusePolicy: z
+    .enum([
+      'allow-duplicate',
+      'allow-duplicate-failed-only',
+      'reject-duplicate',
+    ])
+    .optional(),
+  cronSchedule: z.string().max(1024).optional(),
+  priority: z
+    .strictObject({
+      priorityKey: z.number().int().positive().optional(),
+      fairnessKey: identifierSchema.optional(),
+      fairnessWeight: z.number().positive().optional(),
+    })
+    .optional(),
+  searchAttributes: z.record(identifierSchema, wireValueSchema).optional(),
+});
+const byNewWorkflow = (
+  input: { namespace: string; workflowId: string },
+  context: ConnectionContext,
+): ResourceReference => ({
+  kind: 'workflow-chain',
+  connectionId: context.connectionId,
+  namespace: input.namespace,
+  workflowId: input.workflowId,
+});
+
+export const workflowOperations = {
+  describe: defineOperation({
+    id: 'workflow.describe',
+    family: workflow,
+    behavior: 'read',
+    input: z.strictObject({ selector: workflowSelectorSchema }),
+    output: description,
+    reference: (input) => input.selector,
+  }),
+  search: defineOperation({
+    id: 'workflow.search',
+    family: workflow,
+    behavior: 'read',
+    input: z.strictObject({ criteria: visibilityCriteriaSchema, ...pageInput }),
+    output: page(workflowSummary),
+    reference: byCriteria,
+  }),
+  count: defineOperation({
+    id: 'workflow.count',
+    family: workflow,
+    behavior: 'read',
+    input: z.strictObject({ criteria: visibilityCriteriaSchema }),
+    output: z.strictObject({
+      count: decimalSchema,
+      observation: wireRecordSchema,
+    }),
+    reference: byCriteria,
+  }),
+  history: defineOperation({
+    id: 'history.page',
+    family: 'history',
+    behavior: 'read',
+    input: z.strictObject({
+      ...target,
+      ...pageInput,
+      source: z.enum(['history', 'allow-archive']).default('history'),
+    }),
+    output: historyPageSchema,
+    reference: byExecution,
+  }),
+  exportHistory: defineOperation({
+    id: 'history.export',
+    family: 'history',
+    behavior: 'read',
+    input: z.strictObject({
+      ...target,
+      source: z.enum(['history', 'allow-archive']).default('history'),
+    }),
+    output: z.strictObject({
+      version: z.literal(1),
+      mode: z.literal('encoded'),
+      execution: workflowExecutionSchema,
+      source: z.enum(['history', 'archival']).optional(),
+      observedAt: z.number().optional(),
+      metadata: z.strictObject({
+        workflowBundle: identifierSchema,
+        dataConverter: identifierSchema,
+        sdkVersion: identifierSchema,
+      }),
+      history: z.strictObject({ events: z.array(wireRecordSchema) }),
+    }),
+    reference: byExecution,
+  }),
+  followHistory: defineOperation({
+    id: 'history.follow',
+    family: 'history',
+    behavior: 'observation',
+    input: z.strictObject({ ...target, ...pageInput }),
+    output: historyPageSchema,
+    reference: byExecution,
+  }),
+  start: defineOperation({
+    id: 'workflow.start',
+    family: workflow,
+    behavior: 'command',
+    idempotency: 'request-id',
+    input: start,
+    output: workflowStartedSchema,
+    reference: byNewWorkflow,
+    correlation: requestCorrelation,
+    invalidates: workflowInvalidations,
+  }),
+  signalWithStart: defineOperation({
+    id: 'workflow.signal-with-start',
+    family: workflow,
+    behavior: 'command',
+    idempotency: 'request-id',
+    input: start.extend({
+      signalName: identifierSchema,
+      signalArguments: messageInputSchema,
+    }),
+    output: workflowStartedSchema,
+    reference: byNewWorkflow,
+    correlation: requestCorrelation,
+    invalidates: workflowInvalidations,
+  }),
+  query: defineOperation({
+    id: 'workflow.query',
+    family: workflow,
+    behavior: 'read',
+    input: z.strictObject({
+      ...target,
+      name: identifierSchema,
+      arguments: messageInputSchema,
+    }),
+    output: z.strictObject({
+      result: z.array(payloadSchema),
+      observation: wireRecordSchema,
+    }),
+    reference: byExecution,
+  }),
+  signal: defineOperation({
+    id: 'workflow.signal',
+    family: workflow,
+    behavior: 'command',
+    idempotency: 'request-id',
+    input: z.strictObject({
+      ...target,
+      ...requestId,
+      name: identifierSchema,
+      arguments: messageInputSchema,
+    }),
+    output: acknowledgementSchema,
+    reference: byExecution,
+    correlation: requestCorrelation,
+    invalidates: workflowInvalidations,
+  }),
+  update: defineOperation({
+    id: 'workflow.update',
+    family: workflow,
+    behavior: 'command',
+    idempotency: 'update-id',
+    input: z.strictObject({ ...target, ...updateRequest }),
+    output: workflowUpdateSchema,
+    reference: byExecution,
+    correlation: updateCorrelation,
+    invalidates: workflowInvalidations,
+  }),
+  updateWithStart: defineOperation({
+    id: 'workflow.update-with-start',
+    family: workflow,
+    behavior: 'command',
+    idempotency: 'update-id',
+    input: start.extend({ update: z.strictObject(updateRequest) }),
+    output: workflowUpdateSchema,
+    reference: byNewWorkflow,
+    correlation: (input) => ({
+      requestId: input.requestId,
+      updateId: input.update.updateId,
+    }),
+    invalidates: workflowInvalidations,
+  }),
+  pollUpdate: defineOperation({
+    id: 'workflow.poll-update',
+    family: workflow,
+    behavior: 'observation',
+    input: z.strictObject({
+      ...target,
+      updateId: identifierSchema,
+      waitFor: z.enum(['accepted', 'completed']).optional(),
+    }),
+    output: workflowUpdateSchema,
+    reference: byExecution,
+    correlation: updateCorrelation,
+  }),
+  requestCancellation: defineOperation({
+    id: 'workflow.request-cancellation',
+    family: workflow,
+    behavior: 'command',
+    idempotency: 'request-id',
+    input: z.strictObject({
+      ...target,
+      ...requestId,
+      reason: z.string().max(4096).optional(),
+    }),
+    output: acknowledgementSchema,
+    reference: byExecution,
+    correlation: requestCorrelation,
+    invalidates: workflowInvalidations,
+  }),
+  terminate: defineOperation({
+    id: 'workflow.terminate',
+    family: workflow,
+    behavior: 'command',
+    input: z.strictObject({
+      ...target,
+      reason: identifierSchema,
+      details: messageInputSchema.optional(),
+    }),
+    output: acknowledgementSchema,
+    reference: byExecution,
+    invalidates: workflowInvalidations,
+  }),
+  reset: defineOperation({
+    id: 'workflow.reset',
+    family: workflow,
+    behavior: 'command',
+    idempotency: 'request-id',
+    input: resetParameters,
+    output: workflowStartedSchema,
+    reference: byExecution,
+    correlation: requestCorrelation,
+    invalidates: workflowInvalidations,
+  }),
+  prepareReset: defineOperation({
+    id: 'workflow.prepare-reset',
+    family: workflow,
+    behavior: 'read',
+    input: resetParameters,
+    output: z.strictObject({
+      source: workflowExecutionSchema,
+      current: workflowExecutionSchema,
+      input: resetParameters,
+      observedAt: z.number(),
+      guaranteed: z.array(z.string()),
+      unknown: z.array(z.string()),
+    }),
+    reference: byExecution,
+  }),
+};

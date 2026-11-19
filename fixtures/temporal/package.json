@@ -1,0 +1,29 @@
+{
+  "name": "@temporal-toolkit/temporal-fixture",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "seed": "tsx fixture.ts seed",
+    "verify": "tsx fixture.ts verify",
+    "test:temporal": "tsx fixture.ts test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@temporalio/client": "catalog:",
+    "@temporalio/common": "catalog:",
+    "@temporalio/proto": "catalog:",
+    "@temporalio/testing": "catalog:",
+    "@temporalio/worker": "catalog:",
+    "@temporalio/workflow": "catalog:",
+    "long": "catalog:",
+    "protobufjs": "catalog:",
+    "temporal-web-core": "workspace:*",
+    "@temporalio/nexus": "catalog:",
+    "nexus-rpc": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

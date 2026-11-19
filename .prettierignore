@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+docs/api-coverage.json
+docs/protobuf-coverage.json
+artifacts/
+.toolkit/
+.svelte-kit/
+build/
+dist/

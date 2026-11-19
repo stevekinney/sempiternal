@@ -1,0 +1,20 @@
+{
+  "name": "@temporal-toolkit/oidc-fixture",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:contracts": "tsx --test session.contract.test.ts"
+  },
+  "dependencies": {
+    "oidc-provider": "catalog:",
+    "openid-client": "catalog:",
+    "temporal-web-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/oidc-provider": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

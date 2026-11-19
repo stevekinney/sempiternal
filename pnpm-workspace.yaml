@@ -1,0 +1,45 @@
+packages:
+  - packages/*
+  - fixtures/*
+  - applications/*
+
+catalog:
+  '@opentelemetry/api': 1.10.0
+  '@playwright/test': 1.65.1
+  '@sveltejs/adapter-node': 6.0.5
+  '@sveltejs/kit': 3.4.0
+  '@sveltejs/package': 3.0.3
+  '@sveltejs/vite-plugin-svelte': 7.3.1
+  '@temporalio/client': 1.26.0
+  '@temporalio/common': 1.26.0
+  '@temporalio/nexus': 1.26.0
+  '@temporalio/proto': 1.26.0
+  '@temporalio/testing': 1.26.0
+  '@temporalio/worker': 1.26.0
+  '@temporalio/workflow': 1.26.0
+  '@types/node': 22.20.5
+  '@types/oidc-provider': 9.13.1
+  long: 5.3.2
+  nexus-rpc: 0.0.3
+  oidc-provider: 9.15.0
+  openid-client: 6.9.0
+  oxlint: 1.94.0
+  prettier: 3.10.1
+  prettier-plugin-svelte: 4.2.0
+  protobufjs: 8.8.1
+  svelte: 5.58.0
+  svelte-check: 4.7.8
+  tsx: 4.23.15
+  typescript: 6.0.3
+  vite: 8.3.8
+  zod: 4.6.7
+
+allowBuilds:
+  '@swc/core': true
+  esbuild: true
+  protobufjs: false
+
+minimumReleaseAgeExclude:
+  - '@sveltejs/kit@3.4.0'
+  - '@sveltejs/adapter-node@6.0.5'
+  - '@sveltejs/adapter-server@0.1.0'

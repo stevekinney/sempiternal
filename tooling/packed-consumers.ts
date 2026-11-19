@@ -1,0 +1,233 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import toolchain from './toolchain.json' with { type: 'json' };
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const artifacts = join(root, 'artifacts');
+
+function run(
+  command: string,
+  arguments_: string[],
+  directory: string,
+  expectError?: RegExp,
+) {
+  const execution = spawnSync(command, arguments_, {
+    cwd: directory,
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  const output = execution.stdout + execution.stderr;
+  if (execution.error) throw execution.error;
+  if (expectError) {
+    assert.notEqual(
+      execution.status,
+      0,
+      'intentionally invalid browser build succeeded',
+    );
+    assert.match(output, expectError);
+  } else if (execution.status !== 0) {
+    throw new Error(
+      `${command} ${arguments_.join(' ')} failed in ${directory}\n${output}`,
+    );
+  }
+  return execution.stdout;
+}
+
+function manifest(directory: string) {
+  return JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')) as {
+    name: string;
+    version: string;
+    packageManager?: string;
+    scripts?: Record<string, string>;
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+    exports?: Record<string, Record<string, string>>;
+    peerDependencies?: Record<string, string>;
+    peerDependenciesMeta?: Record<string, { optional: boolean }>;
+  };
+}
+
+const packageNames = ['temporal-web-core', 'temporal-svelte'];
+const tarballs = new Map<string, string>();
+mkdirSync(artifacts, { recursive: true });
+for (const name of packageNames) {
+  const directory = join(root, 'packages', name);
+  const { version } = manifest(directory);
+  run('pnpm', ['pack', '--pack-destination', artifacts], directory);
+  const file = join(artifacts, `${name}-${version}.tgz`);
+  assert.ok(existsSync(file));
+  const contents = run('tar', ['-tzf', file], directory).split('\n');
+  const packed = JSON.parse(
+    run('tar', ['-xOzf', file, 'package/package.json'], directory),
+  ) as ReturnType<typeof manifest>;
+  assert.equal(packed.version, version);
+  assert.ok(
+    !Object.values({ ...packed.dependencies, ...packed.devDependencies }).some(
+      (dependency) =>
+        dependency.startsWith('workspace:') ||
+        dependency.startsWith('catalog:'),
+    ),
+  );
+  for (const [entry, conditions] of Object.entries(packed.exports ?? {})) {
+    for (const target of Object.values(conditions)) {
+      assert.ok(
+        contents.includes(`package/${target.slice(2)}`),
+        `${name} ${entry} export target is missing: ${target}`,
+      );
+    }
+  }
+  if (name === 'temporal-svelte') {
+    assert.equal(
+      packed.dependencies?.['temporal-web-core'],
+      manifest(join(root, 'packages', 'temporal-web-core')).version,
+    );
+    assert.equal(
+      packed.peerDependenciesMeta?.['@sveltejs/kit']?.optional,
+      true,
+    );
+    assert.ok(contents.includes('package/dist/read-resource.svelte.js'));
+    const shipped = run(
+      'tar',
+      ['-xOzf', file, 'package/dist/read-resource.svelte.js'],
+      directory,
+    );
+    assert.match(shipped, /\$effect\.root/);
+    assert.match(shipped, /sourceMappingURL=data:application\/json/);
+  }
+  tarballs.set(name, file);
+}
+
+const temporary = mkdtempSync(join(tmpdir(), 'temporal-packed-'));
+try {
+  const workspace = readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8');
+  const catalog = JSON.parse(
+    run('pnpm', ['config', 'get', 'catalog', '--json'], root),
+  ) as Record<string, string>;
+  for (const fixture of ['svelte', 'sveltekit']) {
+    const original = join(root, 'fixtures', fixture);
+    const directory = join(temporary, fixture);
+    cpSync(original, directory, {
+      recursive: true,
+      filter: (file) => {
+        const name = file.slice(original.length + 1).split('/')[0];
+        return ![
+          'node_modules',
+          'dist',
+          '.svelte-kit',
+          'build',
+          'tests',
+        ].includes(name ?? '');
+      },
+    });
+    const packageManifest = manifest(directory);
+    packageManifest.packageManager = `pnpm@${toolchain.pnpm}`;
+    for (const dependencies of [
+      packageManifest.dependencies,
+      packageManifest.devDependencies,
+    ]) {
+      for (const [name, specifier] of Object.entries(dependencies ?? {})) {
+        if (!dependencies) continue;
+        const replacement =
+          specifier === 'catalog:'
+            ? catalog[name]
+            : `file:${tarballs.get(name)}`;
+        assert.ok(replacement, `No packed consumer dependency pin for ${name}`);
+        dependencies[name] = replacement;
+      }
+    }
+    writeFileSync(
+      join(directory, 'package.json'),
+      JSON.stringify(packageManifest, null, 2),
+    );
+    writeFileSync(
+      join(directory, 'pnpm-workspace.yaml'),
+      `overrides:
+  temporal-web-core: 'file:${tarballs.get('temporal-web-core')}'
+${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
+    );
+    if (fixture === 'svelte') {
+      cpSync(
+        join(root, 'tsconfig.base.json'),
+        join(temporary, 'tsconfig.base.json'),
+      );
+      const configurationPath = join(directory, 'tsconfig.json');
+      writeFileSync(
+        configurationPath,
+        readFileSync(configurationPath, 'utf8').replace(
+          '../../tsconfig.base.json',
+          '../tsconfig.base.json',
+        ),
+      );
+    }
+    run('pnpm', ['install'], directory);
+    if (fixture === 'svelte') {
+      assert.ok(
+        !existsSync(join(directory, 'node_modules', '@sveltejs', 'kit')),
+      );
+    }
+    run('pnpm', ['run', 'build'], directory);
+    run('pnpm', ['run', 'typecheck'], directory);
+    const client =
+      fixture === 'svelte'
+        ? join(directory, 'dist')
+        : join(directory, '.svelte-kit', 'output', 'client');
+    let javascriptFiles = 0;
+    for (const relative of readdirSync(client, {
+      recursive: true,
+      encoding: 'utf8',
+    })) {
+      if (!relative.endsWith('.js')) continue;
+      javascriptFiles++;
+      const bundle = readFileSync(join(client, relative), 'utf8');
+      assert.doesNotMatch(
+        bundle,
+        /@temporalio\/(?:client|core-bridge|proto|worker)|@grpc\/grpc-js|node:fs|node:async_hooks/,
+      );
+      if (existsSync(join(client, `${relative}.map`))) {
+        const { sources } = JSON.parse(
+          readFileSync(join(client, `${relative}.map`), 'utf8'),
+        ) as { sources: string[] };
+        assert.ok(
+          !sources.some((source) =>
+            /@temporalio\/|grpc-js|fixture\.server|temporal-web-core[^\n]*\/server\//.test(
+              source,
+            ),
+          ),
+        );
+      }
+    }
+    assert.ok(javascriptFiles > 0, 'expected browser output to inspect');
+    if (fixture === 'sveltekit') {
+      writeFileSync(
+        join(directory, 'src', 'routes', '+page.svelte'),
+        `<script>
+        import { toTemporalActionResult } from 'temporal-svelte/kit/server';
+        console.log(toTemporalActionResult);
+      </script><p>Client guard probe</p>`,
+      );
+      run(
+        'pnpm',
+        ['run', 'build'],
+        directory,
+        /Cannot import .* into code that runs in the browser|illegal.*import|server.only module|\$app\/server.*(?:cannot|denied)/i,
+      );
+    }
+    console.log(`Packed ${fixture} consumer verified`);
+  }
+  console.log(`Tarballs are in ${resolve(artifacts)}`);
+} finally {
+  rmSync(temporary, { recursive: true, force: true });
+}

@@ -1,0 +1,31 @@
+{
+  "node": "22.23.2",
+  "pnpm": "12.21.0",
+  "typescript": "6.0.3",
+  "svelte": "5.58.0",
+  "kit": "3.4.0",
+  "temporalSdk": "1.26.0",
+  "temporalProto": "1.26.0",
+  "temporalSdkCommit": "f649d56a70f7e7eae5a921897b3b229970cd0b27",
+  "temporalCoreCommit": "c675c32469af707e1c979a7b808c70b4a0608b82",
+  "temporalCli": "1.10.0",
+  "temporalServer": "1.32.2",
+  "cliGoApi": "1.63.5",
+  "playwright": "1.65.1",
+  "chromium": {
+    "revision": "1255",
+    "version": "159.0.8154.6"
+  },
+  "featureFlags": {
+    "smoke": [],
+    "standard": ["frontend.WorkerHeartbeatsEnabled=true"],
+    "preview": ["frontend.workflowRulesAPIsEnabled=true"],
+    "stress": []
+  },
+  "cliSha256": {
+    "darwin_amd64": "150603ba135dc5f40f0a8f33b1a09732469692fae9a78e3024318e83f023136a",
+    "darwin_arm64": "40a76ef7d525e6195b083e4cd50b184cc3bb242fea7f8dda2b9a8698ecbb7379",
+    "linux_amd64": "521f461f3d108902763bb71e85cd0fd382dc9357b59604ae03da6ae734d16890",
+    "linux_arm64": "6e526d2f089bf5acead2129f1f63e303b848410d5d9d86b9255359dcea6eaaa8"
+  }
+}

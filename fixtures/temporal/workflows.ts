@@ -1,0 +1,141 @@
+import {
+  allHandlersFinished,
+  ApplicationFailure,
+  condition,
+  continueAsNew,
+  createNexusServiceClient,
+  defineQuery,
+  defineSignal,
+  defineUpdate,
+  executeChild,
+  proxyActivities,
+  setHandler,
+  sleep,
+  workflowInfo,
+} from '@temporalio/workflow';
+import { echoService } from './nexus-service.ts';
+
+export const finishProbe = defineSignal<[string]>('finishProbe');
+export const probeState = defineQuery<string>('probeState');
+
+/** Wait for a Signal so the fixture can inspect a live execution before closing it. */
+export async function probeWorkflow(initial: string): Promise<string> {
+  let value = initial;
+  let finished = false;
+  setHandler(probeState, () => value);
+  setHandler(finishProbe, (result) => {
+    value = result;
+    finished = true;
+  });
+  await condition(() => finished);
+  return value;
+}
+
+export const allowDecision = defineSignal('allowDecision');
+export const decide = defineUpdate<
+  'approved' | 'rejected',
+  [{ version: number; decision: 'approved' | 'rejected' }]
+>('decide');
+export const decision = defineQuery<{
+  version: number;
+  decision?: 'approved' | 'rejected';
+}>('decision');
+
+/** Record the host application's decision protocol with an explicit acceptance gate. */
+export async function approvalWorkflow(expiresAt: number) {
+  let released = false;
+  let current: 'approved' | 'rejected' | undefined;
+  let decisionVersion = 1;
+  let reserved = false;
+  setHandler(allowDecision, () => {
+    released = true;
+  });
+  setHandler(decision, () => ({ version: decisionVersion, decision: current }));
+  setHandler(
+    decide,
+    async (input) => {
+      reserved = true;
+      try {
+        await condition(() => released);
+        current = input.decision;
+        decisionVersion++;
+        return current;
+      } finally {
+        reserved = false;
+      }
+    },
+    {
+      validator: (input) => {
+        if (Date.now() >= expiresAt)
+          throw ApplicationFailure.nonRetryable(
+            'Decision expired',
+            'ExpiredDecision',
+          );
+        if (input.version !== decisionVersion || reserved || current)
+          throw ApplicationFailure.nonRetryable(
+            'Decision conflicts with current application state',
+            'DecisionConflict',
+          );
+      },
+    },
+  );
+  await condition(() => current !== undefined && allHandlersFinished());
+  return current;
+}
+
+export async function echoWorkflow(value: string) {
+  return value;
+}
+
+export async function nexusHandlerWorkflow(value: string) {
+  await sleep('100ms');
+  return `async:${value}`;
+}
+
+export async function nexusCallerWorkflow(
+  endpoint: string,
+  operation: 'echo' | 'delayed',
+  input: string,
+) {
+  const client = createNexusServiceClient({ endpoint, service: echoService });
+  return client.executeOperation(operation, input, {
+    scheduleToCloseTimeout: '15s',
+  });
+}
+
+const { echoActivity } = proxyActivities<{
+  echoActivity(value: string): Promise<string>;
+}>({
+  startToCloseTimeout: '5s',
+  retry: { maximumAttempts: 1 },
+});
+
+export async function manyHistoryEvents(count: number) {
+  const results = await Promise.all(
+    Array.from({ length: count }, (_, index) => echoActivity(String(index))),
+  );
+  return results.length;
+}
+
+export async function failureWorkflow() {
+  throw ApplicationFailure.nonRetryable(
+    'fixture execution failure',
+    'FixtureFailure',
+  );
+}
+
+export async function retryWorkflow() {
+  if (workflowInfo().attempt === 1)
+    throw ApplicationFailure.retryable('fixture first attempt', 'FixtureRetry');
+  return workflowInfo().attempt;
+}
+
+export async function advancingWorkflow(remaining: number): Promise<number> {
+  if (remaining > 0)
+    return await continueAsNew<typeof advancingWorkflow>(remaining - 1);
+  return 0;
+}
+
+export async function parentWorkflow() {
+  return executeChild(echoWorkflow, { args: ['child'] });
+}

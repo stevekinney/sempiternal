@@ -1,0 +1,40 @@
+# Temporal Toolkit
+
+This workspace contains a framework-independent web integration for self-hosted Temporal and Svelte 5 resources for building an operator interface. The applications under `fixtures/` exercise the public package surface.
+
+## Setup
+
+Use the Node version in `.node-version` and the pnpm release in `package.json`.
+
+```sh
+npm install --global pnpm@12.21.0
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
+pnpm verify
+```
+
+`pnpm test:temporal` runs a disposable server on loopback and provisions an owned namespace. `pnpm test:preview` enables the version-pinned Workflow Rules setting. `pnpm test:stress` exercises paginated history with bounded retention. `pnpm dev:temporal` starts a persistent loopback server with a repository-owned SQLite database. Pass `--ui` to enable the bundled UI.
+
+```sh
+pnpm fixtures:seed --profile smoke
+pnpm fixtures:verify --manifest /absolute/path/to/the/printed/manifest.json
+pnpm test:consumers
+```
+
+The seed command verifies its live scenarios before shutdown and prints the saved manifest path. The verify command reopens that owned database and checks the probe's exact run and terminal state. `pnpm test:consumers` builds and inspects the tarballs, installs them in isolated plain Svelte and Kit projects, and verifies browser import boundaries.
+
+## Packages
+
+| Entry | Use |
+| --- | --- |
+| `temporal-web-core` | Operation descriptors, DTOs, references, history indexing, diagnostic evidence, and query presets |
+| `temporal-web-core/http` | Scope-bound browser Fetch transport |
+| `temporal-web-core/codecs` | Codec transport and explicit payload projections |
+| `temporal-web-core/server` | Official SDK connection, allowlisted operation adapters, and application authorization |
+| `temporal-web-core/testing` | Deterministic transport fixtures |
+| `temporal-svelte` | Read resources, workflow search, history, command tracking, and component-tree context |
+| `temporal-svelte/attachments` | Resource leases and opt-in intersection paging |
+| `temporal-svelte/kit` | URL, loader, and optional finite remote-query adapters |
+| `temporal-svelte/kit/server` | Server-only conversion to SvelteKit action results |
+
+See [compatibility](docs/compatibility.md), [API coverage](docs/api-coverage.json), [product-update coverage](docs/release-coverage.md), and [integration contracts](docs/integration.md).

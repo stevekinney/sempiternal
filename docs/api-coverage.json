@@ -1,0 +1,2673 @@
+{
+  "schemaVersion": 1,
+  "operations": [
+    {
+      "service": "WorkflowService",
+      "method": "RegisterNamespace",
+      "family": "namespace",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [
+        "namespace.register"
+      ],
+      "authorizationActions": [
+        "temporal.namespace.register"
+      ],
+      "request": "temporal.api.workflowservice.v1.RegisterNamespaceRequest",
+      "response": "temporal.api.workflowservice.v1.RegisterNamespaceResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DescribeNamespace",
+      "family": "namespace",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "namespace.describe"
+      ],
+      "authorizationActions": [
+        "temporal.namespace.describe"
+      ],
+      "request": "temporal.api.workflowservice.v1.DescribeNamespaceRequest",
+      "response": "temporal.api.workflowservice.v1.DescribeNamespaceResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ListNamespaces",
+      "family": "namespace",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "namespace.list"
+      ],
+      "authorizationActions": [
+        "temporal.namespace.list"
+      ],
+      "request": "temporal.api.workflowservice.v1.ListNamespacesRequest",
+      "response": "temporal.api.workflowservice.v1.ListNamespacesResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "UpdateNamespace",
+      "family": "namespace",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [
+        "namespace.update"
+      ],
+      "authorizationActions": [
+        "temporal.namespace.update"
+      ],
+      "request": "temporal.api.workflowservice.v1.UpdateNamespaceRequest",
+      "response": "temporal.api.workflowservice.v1.UpdateNamespaceResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DeprecateNamespace",
+      "family": "namespace",
+      "behavior": "command",
+      "disposition": "deprecated",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.DeprecateNamespaceRequest",
+      "response": "temporal.api.workflowservice.v1.DeprecateNamespaceResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use UpdateNamespace for lifecycle settings.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "StartWorkflowExecution",
+      "family": "workflow",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.start"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.start"
+      ],
+      "request": "temporal.api.workflowservice.v1.StartWorkflowExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.StartWorkflowExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/workflow-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ExecuteMultiOperation",
+      "family": "workflow",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.update-with-start"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.update-with-start"
+      ],
+      "request": "temporal.api.workflowservice.v1.ExecuteMultiOperationRequest",
+      "response": "temporal.api.workflowservice.v1.ExecuteMultiOperationResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/workflow-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "GetWorkflowExecutionHistory",
+      "family": "history",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "history.page",
+        "history.follow",
+        "history.export",
+        "workflow.prepare-reset",
+        "attached-nexus.describe"
+      ],
+      "authorizationActions": [
+        "temporal.history.page",
+        "temporal.history.follow",
+        "temporal.history.export",
+        "temporal.workflow.prepare-reset",
+        "temporal.attached-nexus.describe"
+      ],
+      "request": "temporal.api.workflowservice.v1.GetWorkflowExecutionHistoryRequest",
+      "response": "temporal.api.workflowservice.v1.GetWorkflowExecutionHistoryResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Forward history may also be used as a long poll.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/workflow-assertions.ts",
+        "fixtures/temporal/stress.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "GetWorkflowExecutionHistoryReverse",
+      "family": "history",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.GetWorkflowExecutionHistoryReverseRequest",
+      "response": "temporal.api.workflowservice.v1.GetWorkflowExecutionHistoryReverseResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Forward history may also be used as a long poll.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "PollWorkflowTaskQueue",
+      "family": "workflow-task",
+      "behavior": "wait",
+      "disposition": "worker-runtime",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.PollWorkflowTaskQueueRequest",
+      "response": "temporal.api.workflowservice.v1.PollWorkflowTaskQueueResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Outside the browser operation registry.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RespondWorkflowTaskCompleted",
+      "family": "workflow-task",
+      "behavior": "command",
+      "disposition": "worker-runtime",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.RespondWorkflowTaskCompletedRequest",
+      "response": "temporal.api.workflowservice.v1.RespondWorkflowTaskCompletedResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Outside the browser operation registry.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RespondWorkflowTaskFailed",
+      "family": "workflow-task",
+      "behavior": "command",
+      "disposition": "worker-runtime",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.RespondWorkflowTaskFailedRequest",
+      "response": "temporal.api.workflowservice.v1.RespondWorkflowTaskFailedResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Outside the browser operation registry.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "PollActivityTaskQueue",
+      "family": "activity-task",
+      "behavior": "wait",
+      "disposition": "worker-runtime",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.PollActivityTaskQueueRequest",
+      "response": "temporal.api.workflowservice.v1.PollActivityTaskQueueResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Outside the browser operation registry.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RecordActivityTaskHeartbeat",
+      "family": "attached-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "attached-activity.heartbeat"
+      ],
+      "authorizationActions": [
+        "temporal.attached-activity.heartbeat"
+      ],
+      "request": "temporal.api.workflowservice.v1.RecordActivityTaskHeartbeatRequest",
+      "response": "temporal.api.workflowservice.v1.RecordActivityTaskHeartbeatResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Explicit async completion authorization and exact identity or independently authorized opaque task token.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RecordActivityTaskHeartbeatById",
+      "family": "attached-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "attached-activity.heartbeat"
+      ],
+      "authorizationActions": [
+        "temporal.attached-activity.heartbeat"
+      ],
+      "request": "temporal.api.workflowservice.v1.RecordActivityTaskHeartbeatByIdRequest",
+      "response": "temporal.api.workflowservice.v1.RecordActivityTaskHeartbeatByIdResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Explicit async completion authorization and exact identity or independently authorized opaque task token.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RespondActivityTaskCompleted",
+      "family": "attached-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "attached-activity.complete"
+      ],
+      "authorizationActions": [
+        "temporal.attached-activity.complete"
+      ],
+      "request": "temporal.api.workflowservice.v1.RespondActivityTaskCompletedRequest",
+      "response": "temporal.api.workflowservice.v1.RespondActivityTaskCompletedResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Explicit async completion authorization and exact identity or independently authorized opaque task token.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RespondActivityTaskCompletedById",
+      "family": "attached-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "attached-activity.complete"
+      ],
+      "authorizationActions": [
+        "temporal.attached-activity.complete"
+      ],
+      "request": "temporal.api.workflowservice.v1.RespondActivityTaskCompletedByIdRequest",
+      "response": "temporal.api.workflowservice.v1.RespondActivityTaskCompletedByIdResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Explicit async completion authorization and exact identity or independently authorized opaque task token.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RespondActivityTaskFailed",
+      "family": "attached-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.RespondActivityTaskFailedRequest",
+      "response": "temporal.api.workflowservice.v1.RespondActivityTaskFailedResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Explicit async completion authorization and exact identity or independently authorized opaque task token.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RespondActivityTaskFailedById",
+      "family": "attached-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.RespondActivityTaskFailedByIdRequest",
+      "response": "temporal.api.workflowservice.v1.RespondActivityTaskFailedByIdResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Explicit async completion authorization and exact identity or independently authorized opaque task token.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RespondActivityTaskCanceled",
+      "family": "attached-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.RespondActivityTaskCanceledRequest",
+      "response": "temporal.api.workflowservice.v1.RespondActivityTaskCanceledResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Explicit async completion authorization and exact identity or independently authorized opaque task token.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RespondActivityTaskCanceledById",
+      "family": "attached-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.RespondActivityTaskCanceledByIdRequest",
+      "response": "temporal.api.workflowservice.v1.RespondActivityTaskCanceledByIdResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Explicit async completion authorization and exact identity or independently authorized opaque task token.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RequestCancelWorkflowExecution",
+      "family": "workflow",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.request-cancellation"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.request-cancellation"
+      ],
+      "request": "temporal.api.workflowservice.v1.RequestCancelWorkflowExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.RequestCancelWorkflowExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "SignalWorkflowExecution",
+      "family": "workflow",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.signal"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.signal"
+      ],
+      "request": "temporal.api.workflowservice.v1.SignalWorkflowExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.SignalWorkflowExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/workflow-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "SignalWithStartWorkflowExecution",
+      "family": "workflow",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.signal-with-start"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.signal-with-start"
+      ],
+      "request": "temporal.api.workflowservice.v1.SignalWithStartWorkflowExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.SignalWithStartWorkflowExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ResetWorkflowExecution",
+      "family": "workflow",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.reset"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.reset"
+      ],
+      "request": "temporal.api.workflowservice.v1.ResetWorkflowExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.ResetWorkflowExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/workflow-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "TerminateWorkflowExecution",
+      "family": "workflow",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.terminate"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.terminate"
+      ],
+      "request": "temporal.api.workflowservice.v1.TerminateWorkflowExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.TerminateWorkflowExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DeleteWorkflowExecution",
+      "family": "workflow",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.delete"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.delete"
+      ],
+      "request": "temporal.api.workflowservice.v1.DeleteWorkflowExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.DeleteWorkflowExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ListOpenWorkflowExecutions",
+      "family": "workflow",
+      "behavior": "read",
+      "disposition": "deprecated",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.ListOpenWorkflowExecutionsRequest",
+      "response": "temporal.api.workflowservice.v1.ListOpenWorkflowExecutionsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use Visibility list and count APIs.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ListClosedWorkflowExecutions",
+      "family": "workflow",
+      "behavior": "read",
+      "disposition": "deprecated",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.ListClosedWorkflowExecutionsRequest",
+      "response": "temporal.api.workflowservice.v1.ListClosedWorkflowExecutionsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use Visibility list and count APIs.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ListWorkflowExecutions",
+      "family": "workflow",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.search"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.search"
+      ],
+      "request": "temporal.api.workflowservice.v1.ListWorkflowExecutionsRequest",
+      "response": "temporal.api.workflowservice.v1.ListWorkflowExecutionsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/workflow-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ListArchivedWorkflowExecutions",
+      "family": "archival",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "archival.workflow-search"
+      ],
+      "authorizationActions": [
+        "temporal.archival.workflow-search"
+      ],
+      "request": "temporal.api.workflowservice.v1.ListArchivedWorkflowExecutionsRequest",
+      "response": "temporal.api.workflowservice.v1.ListArchivedWorkflowExecutionsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Requires configured archival and archive visibility.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ScanWorkflowExecutions",
+      "family": "workflow",
+      "behavior": "read",
+      "disposition": "deprecated",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.ScanWorkflowExecutionsRequest",
+      "response": "temporal.api.workflowservice.v1.ScanWorkflowExecutionsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use Visibility list and count APIs.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "CountWorkflowExecutions",
+      "family": "workflow",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.count"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.count"
+      ],
+      "request": "temporal.api.workflowservice.v1.CountWorkflowExecutionsRequest",
+      "response": "temporal.api.workflowservice.v1.CountWorkflowExecutionsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "GetSearchAttributes",
+      "family": "namespace",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.GetSearchAttributesRequest",
+      "response": "temporal.api.workflowservice.v1.GetSearchAttributesResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RespondQueryTaskCompleted",
+      "family": "workflow-task",
+      "behavior": "command",
+      "disposition": "worker-runtime",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.RespondQueryTaskCompletedRequest",
+      "response": "temporal.api.workflowservice.v1.RespondQueryTaskCompletedResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Outside the browser operation registry.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ResetStickyTaskQueue",
+      "family": "workflow-task",
+      "behavior": "command",
+      "disposition": "worker-runtime",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.ResetStickyTaskQueueRequest",
+      "response": "temporal.api.workflowservice.v1.ResetStickyTaskQueueResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Outside the browser operation registry.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ShutdownWorker",
+      "family": "workflow-task",
+      "behavior": "command",
+      "disposition": "worker-runtime",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.ShutdownWorkerRequest",
+      "response": "temporal.api.workflowservice.v1.ShutdownWorkerResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Outside the browser operation registry.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "QueryWorkflow",
+      "family": "workflow",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.query"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.query"
+      ],
+      "request": "temporal.api.workflowservice.v1.QueryWorkflowRequest",
+      "response": "temporal.api.workflowservice.v1.QueryWorkflowResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DescribeWorkflowExecution",
+      "family": "workflow",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.describe",
+        "workflow.prepare-reset",
+        "attached-nexus.describe"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.describe",
+        "temporal.workflow.prepare-reset",
+        "temporal.attached-nexus.describe"
+      ],
+      "request": "temporal.api.workflowservice.v1.DescribeWorkflowExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.DescribeWorkflowExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/workflow-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DescribeTaskQueue",
+      "family": "task-queue",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "task-queue.section"
+      ],
+      "authorizationActions": [
+        "temporal.task-queue.section"
+      ],
+      "request": "temporal.api.workflowservice.v1.DescribeTaskQueueRequest",
+      "response": "temporal.api.workflowservice.v1.DescribeTaskQueueResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "GetClusterInfo",
+      "family": "server",
+      "behavior": "read",
+      "disposition": "server-only",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.GetClusterInfoRequest",
+      "response": "temporal.api.workflowservice.v1.GetClusterInfoResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "GetSystemInfo",
+      "family": "server",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "server.system-info"
+      ],
+      "authorizationActions": [
+        "temporal.server.system-info"
+      ],
+      "request": "temporal.api.workflowservice.v1.GetSystemInfoRequest",
+      "response": "temporal.api.workflowservice.v1.GetSystemInfoResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ListTaskQueuePartitions",
+      "family": "task-queue",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "task-queue.partitions"
+      ],
+      "authorizationActions": [
+        "temporal.task-queue.partitions"
+      ],
+      "request": "temporal.api.workflowservice.v1.ListTaskQueuePartitionsRequest",
+      "response": "temporal.api.workflowservice.v1.ListTaskQueuePartitionsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "CreateSchedule",
+      "family": "schedule",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "schedule.create"
+      ],
+      "authorizationActions": [
+        "temporal.schedule.create"
+      ],
+      "request": "temporal.api.workflowservice.v1.CreateScheduleRequest",
+      "response": "temporal.api.workflowservice.v1.CreateScheduleResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DescribeSchedule",
+      "family": "schedule",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "schedule.describe"
+      ],
+      "authorizationActions": [
+        "temporal.schedule.describe"
+      ],
+      "request": "temporal.api.workflowservice.v1.DescribeScheduleRequest",
+      "response": "temporal.api.workflowservice.v1.DescribeScheduleResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "UpdateSchedule",
+      "family": "schedule",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "schedule.update"
+      ],
+      "authorizationActions": [
+        "temporal.schedule.update"
+      ],
+      "request": "temporal.api.workflowservice.v1.UpdateScheduleRequest",
+      "response": "temporal.api.workflowservice.v1.UpdateScheduleResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "PatchSchedule",
+      "family": "schedule",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "schedule.patch"
+      ],
+      "authorizationActions": [
+        "temporal.schedule.patch"
+      ],
+      "request": "temporal.api.workflowservice.v1.PatchScheduleRequest",
+      "response": "temporal.api.workflowservice.v1.PatchScheduleResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ListScheduleMatchingTimes",
+      "family": "schedule",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.ListScheduleMatchingTimesRequest",
+      "response": "temporal.api.workflowservice.v1.ListScheduleMatchingTimesResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DeleteSchedule",
+      "family": "schedule",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "schedule.delete"
+      ],
+      "authorizationActions": [
+        "temporal.schedule.delete"
+      ],
+      "request": "temporal.api.workflowservice.v1.DeleteScheduleRequest",
+      "response": "temporal.api.workflowservice.v1.DeleteScheduleResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ListSchedules",
+      "family": "schedule",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "schedule.list"
+      ],
+      "authorizationActions": [
+        "temporal.schedule.list"
+      ],
+      "request": "temporal.api.workflowservice.v1.ListSchedulesRequest",
+      "response": "temporal.api.workflowservice.v1.ListSchedulesResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "CountSchedules",
+      "family": "schedule",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "schedule.count"
+      ],
+      "authorizationActions": [
+        "temporal.schedule.count"
+      ],
+      "request": "temporal.api.workflowservice.v1.CountSchedulesRequest",
+      "response": "temporal.api.workflowservice.v1.CountSchedulesResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "UpdateWorkerBuildIdCompatibility",
+      "family": "legacy-versioning",
+      "behavior": "command",
+      "disposition": "deprecated",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.UpdateWorkerBuildIdCompatibilityRequest",
+      "response": "temporal.api.workflowservice.v1.UpdateWorkerBuildIdCompatibilityResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Deprecated APIs are outside the modern deployments adapter.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "GetWorkerBuildIdCompatibility",
+      "family": "legacy-versioning",
+      "behavior": "read",
+      "disposition": "deprecated",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.GetWorkerBuildIdCompatibilityRequest",
+      "response": "temporal.api.workflowservice.v1.GetWorkerBuildIdCompatibilityResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Deprecated APIs are outside the modern deployments adapter.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "UpdateWorkerVersioningRules",
+      "family": "legacy-versioning",
+      "behavior": "command",
+      "disposition": "deprecated",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.UpdateWorkerVersioningRulesRequest",
+      "response": "temporal.api.workflowservice.v1.UpdateWorkerVersioningRulesResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Deprecated APIs are outside the modern deployments adapter.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "GetWorkerVersioningRules",
+      "family": "legacy-versioning",
+      "behavior": "read",
+      "disposition": "deprecated",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.GetWorkerVersioningRulesRequest",
+      "response": "temporal.api.workflowservice.v1.GetWorkerVersioningRulesResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Deprecated APIs are outside the modern deployments adapter.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "GetWorkerTaskReachability",
+      "family": "legacy-versioning",
+      "behavior": "read",
+      "disposition": "deprecated",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.GetWorkerTaskReachabilityRequest",
+      "response": "temporal.api.workflowservice.v1.GetWorkerTaskReachabilityResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Deprecated APIs are outside the modern deployments adapter.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DescribeDeployment",
+      "family": "legacy-versioning",
+      "behavior": "read",
+      "disposition": "deprecated",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.DescribeDeploymentRequest",
+      "response": "temporal.api.workflowservice.v1.DescribeDeploymentResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Deprecated APIs are outside the modern deployments adapter.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DescribeWorkerDeploymentVersion",
+      "family": "deployment",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "deployment.describe-version"
+      ],
+      "authorizationActions": [
+        "temporal.deployment.describe-version"
+      ],
+      "request": "temporal.api.workflowservice.v1.DescribeWorkerDeploymentVersionRequest",
+      "response": "temporal.api.workflowservice.v1.DescribeWorkerDeploymentVersionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ListDeployments",
+      "family": "legacy-versioning",
+      "behavior": "read",
+      "disposition": "deprecated",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.ListDeploymentsRequest",
+      "response": "temporal.api.workflowservice.v1.ListDeploymentsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Deprecated APIs are outside the modern deployments adapter.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "GetDeploymentReachability",
+      "family": "legacy-versioning",
+      "behavior": "read",
+      "disposition": "deprecated",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.GetDeploymentReachabilityRequest",
+      "response": "temporal.api.workflowservice.v1.GetDeploymentReachabilityResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Deprecated APIs are outside the modern deployments adapter.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "GetCurrentDeployment",
+      "family": "legacy-versioning",
+      "behavior": "read",
+      "disposition": "deprecated",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.GetCurrentDeploymentRequest",
+      "response": "temporal.api.workflowservice.v1.GetCurrentDeploymentResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Deprecated APIs are outside the modern deployments adapter.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "SetCurrentDeployment",
+      "family": "legacy-versioning",
+      "behavior": "command",
+      "disposition": "deprecated",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.SetCurrentDeploymentRequest",
+      "response": "temporal.api.workflowservice.v1.SetCurrentDeploymentResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Deprecated APIs are outside the modern deployments adapter.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "SetWorkerDeploymentCurrentVersion",
+      "family": "deployment",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "deployment.set-current"
+      ],
+      "authorizationActions": [
+        "temporal.deployment.set-current"
+      ],
+      "request": "temporal.api.workflowservice.v1.SetWorkerDeploymentCurrentVersionRequest",
+      "response": "temporal.api.workflowservice.v1.SetWorkerDeploymentCurrentVersionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Record propagation separately from acknowledgements.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DescribeWorkerDeployment",
+      "family": "deployment",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "deployment.describe"
+      ],
+      "authorizationActions": [
+        "temporal.deployment.describe"
+      ],
+      "request": "temporal.api.workflowservice.v1.DescribeWorkerDeploymentRequest",
+      "response": "temporal.api.workflowservice.v1.DescribeWorkerDeploymentResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DeleteWorkerDeployment",
+      "family": "deployment",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.DeleteWorkerDeploymentRequest",
+      "response": "temporal.api.workflowservice.v1.DeleteWorkerDeploymentResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DeleteWorkerDeploymentVersion",
+      "family": "deployment",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.DeleteWorkerDeploymentVersionRequest",
+      "response": "temporal.api.workflowservice.v1.DeleteWorkerDeploymentVersionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "SetWorkerDeploymentRampingVersion",
+      "family": "deployment",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "deployment.set-ramping"
+      ],
+      "authorizationActions": [
+        "temporal.deployment.set-ramping"
+      ],
+      "request": "temporal.api.workflowservice.v1.SetWorkerDeploymentRampingVersionRequest",
+      "response": "temporal.api.workflowservice.v1.SetWorkerDeploymentRampingVersionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Record propagation separately from acknowledgements.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ListWorkerDeployments",
+      "family": "deployment",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "deployment.list"
+      ],
+      "authorizationActions": [
+        "temporal.deployment.list"
+      ],
+      "request": "temporal.api.workflowservice.v1.ListWorkerDeploymentsRequest",
+      "response": "temporal.api.workflowservice.v1.ListWorkerDeploymentsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "CreateWorkerDeployment",
+      "family": "deployment",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.CreateWorkerDeploymentRequest",
+      "response": "temporal.api.workflowservice.v1.CreateWorkerDeploymentResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "CreateWorkerDeploymentVersion",
+      "family": "deployment",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.CreateWorkerDeploymentVersionRequest",
+      "response": "temporal.api.workflowservice.v1.CreateWorkerDeploymentVersionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "UpdateWorkerDeploymentVersionComputeConfig",
+      "family": "deployment-compute",
+      "behavior": "command",
+      "disposition": "deferred",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.UpdateWorkerDeploymentVersionComputeConfigRequest",
+      "response": "temporal.api.workflowservice.v1.UpdateWorkerDeploymentVersionComputeConfigResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Managed compute and provider provisioning are outside scope.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ValidateWorkerDeploymentVersionComputeConfig",
+      "family": "deployment-compute",
+      "behavior": "command",
+      "disposition": "deferred",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.ValidateWorkerDeploymentVersionComputeConfigRequest",
+      "response": "temporal.api.workflowservice.v1.ValidateWorkerDeploymentVersionComputeConfigResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Managed compute and provider provisioning are outside scope.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "UpdateWorkerDeploymentVersionMetadata",
+      "family": "deployment",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "deployment.update-version-metadata"
+      ],
+      "authorizationActions": [
+        "temporal.deployment.update-version-metadata"
+      ],
+      "request": "temporal.api.workflowservice.v1.UpdateWorkerDeploymentVersionMetadataRequest",
+      "response": "temporal.api.workflowservice.v1.UpdateWorkerDeploymentVersionMetadataResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Record propagation separately from acknowledgements.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "SetWorkerDeploymentManager",
+      "family": "deployment",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.SetWorkerDeploymentManagerRequest",
+      "response": "temporal.api.workflowservice.v1.SetWorkerDeploymentManagerResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "UpdateWorkflowExecution",
+      "family": "workflow",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.update"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.update"
+      ],
+      "request": "temporal.api.workflowservice.v1.UpdateWorkflowExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.UpdateWorkflowExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Acceptance and completion are distinct stages.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "PollWorkflowExecutionUpdate",
+      "family": "workflow",
+      "behavior": "wait",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.poll-update"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.poll-update"
+      ],
+      "request": "temporal.api.workflowservice.v1.PollWorkflowExecutionUpdateRequest",
+      "response": "temporal.api.workflowservice.v1.PollWorkflowExecutionUpdateResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/workflow-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "StartBatchOperation",
+      "family": "batch",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "batch.start"
+      ],
+      "authorizationActions": [
+        "temporal.batch.start"
+      ],
+      "request": "temporal.api.workflowservice.v1.StartBatchOperationRequest",
+      "response": "temporal.api.workflowservice.v1.StartBatchOperationResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Each batch action has its own prerequisite.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "StopBatchOperation",
+      "family": "batch",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "batch.stop"
+      ],
+      "authorizationActions": [
+        "temporal.batch.stop"
+      ],
+      "request": "temporal.api.workflowservice.v1.StopBatchOperationRequest",
+      "response": "temporal.api.workflowservice.v1.StopBatchOperationResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Each batch action has its own prerequisite.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DescribeBatchOperation",
+      "family": "batch",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "batch.describe"
+      ],
+      "authorizationActions": [
+        "temporal.batch.describe"
+      ],
+      "request": "temporal.api.workflowservice.v1.DescribeBatchOperationRequest",
+      "response": "temporal.api.workflowservice.v1.DescribeBatchOperationResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ListBatchOperations",
+      "family": "batch",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "batch.list"
+      ],
+      "authorizationActions": [
+        "temporal.batch.list"
+      ],
+      "request": "temporal.api.workflowservice.v1.ListBatchOperationsRequest",
+      "response": "temporal.api.workflowservice.v1.ListBatchOperationsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "PollNexusTaskQueue",
+      "family": "nexus-task",
+      "behavior": "wait",
+      "disposition": "worker-runtime",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.PollNexusTaskQueueRequest",
+      "response": "temporal.api.workflowservice.v1.PollNexusTaskQueueResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Outside the browser operation registry.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RespondNexusTaskCompleted",
+      "family": "nexus-task",
+      "behavior": "command",
+      "disposition": "worker-runtime",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.RespondNexusTaskCompletedRequest",
+      "response": "temporal.api.workflowservice.v1.RespondNexusTaskCompletedResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Outside the browser operation registry.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RespondNexusTaskFailed",
+      "family": "nexus-task",
+      "behavior": "command",
+      "disposition": "worker-runtime",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.RespondNexusTaskFailedRequest",
+      "response": "temporal.api.workflowservice.v1.RespondNexusTaskFailedResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Outside the browser operation registry.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "UpdateActivityOptions",
+      "family": "attached-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.UpdateActivityOptionsRequest",
+      "response": "temporal.api.workflowservice.v1.UpdateActivityOptionsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Check operator controls separately from async completion.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "UpdateWorkflowExecutionOptions",
+      "family": "workflow",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.change-priority",
+        "workflow.change-version"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.change-priority",
+        "temporal.workflow.change-version"
+      ],
+      "request": "temporal.api.workflowservice.v1.UpdateWorkflowExecutionOptionsRequest",
+      "response": "temporal.api.workflowservice.v1.UpdateWorkflowExecutionOptionsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "PauseActivity",
+      "family": "attached-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.PauseActivityRequest",
+      "response": "temporal.api.workflowservice.v1.PauseActivityResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Check operator controls separately from async completion.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "UnpauseActivity",
+      "family": "attached-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.UnpauseActivityRequest",
+      "response": "temporal.api.workflowservice.v1.UnpauseActivityResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Check operator controls separately from async completion.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ResetActivity",
+      "family": "attached-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.ResetActivityRequest",
+      "response": "temporal.api.workflowservice.v1.ResetActivityResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Check operator controls separately from async completion.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "CreateWorkflowRule",
+      "family": "workflow-rule",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.CreateWorkflowRuleRequest",
+      "response": "temporal.api.workflowservice.v1.CreateWorkflowRuleResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Requires a server/profile implementing rules.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DescribeWorkflowRule",
+      "family": "workflow-rule",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "workflow-rule.describe"
+      ],
+      "authorizationActions": [
+        "temporal.workflow-rule.describe"
+      ],
+      "request": "temporal.api.workflowservice.v1.DescribeWorkflowRuleRequest",
+      "response": "temporal.api.workflowservice.v1.DescribeWorkflowRuleResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Requires a server/profile implementing rules.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DeleteWorkflowRule",
+      "family": "workflow-rule",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.DeleteWorkflowRuleRequest",
+      "response": "temporal.api.workflowservice.v1.DeleteWorkflowRuleResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Requires a server/profile implementing rules.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ListWorkflowRules",
+      "family": "workflow-rule",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "workflow-rule.list"
+      ],
+      "authorizationActions": [
+        "temporal.workflow-rule.list"
+      ],
+      "request": "temporal.api.workflowservice.v1.ListWorkflowRulesRequest",
+      "response": "temporal.api.workflowservice.v1.ListWorkflowRulesResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Requires a server/profile implementing rules.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts (preview)"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "TriggerWorkflowRule",
+      "family": "workflow-rule",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.TriggerWorkflowRuleRequest",
+      "response": "temporal.api.workflowservice.v1.TriggerWorkflowRuleResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Requires a server/profile implementing rules.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RecordWorkerHeartbeat",
+      "family": "worker",
+      "behavior": "command",
+      "disposition": "worker-runtime",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.RecordWorkerHeartbeatRequest",
+      "response": "temporal.api.workflowservice.v1.RecordWorkerHeartbeatResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Outside the browser operation registry.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ListWorkers",
+      "family": "worker",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "worker.list"
+      ],
+      "authorizationActions": [
+        "temporal.worker.list"
+      ],
+      "request": "temporal.api.workflowservice.v1.ListWorkersRequest",
+      "response": "temporal.api.workflowservice.v1.ListWorkersResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Requires Worker inventory support and client heartbeats.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "CountWorkers",
+      "family": "worker",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "worker.count"
+      ],
+      "authorizationActions": [
+        "temporal.worker.count"
+      ],
+      "request": "temporal.api.workflowservice.v1.CountWorkersRequest",
+      "response": "temporal.api.workflowservice.v1.CountWorkersResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Requires Worker inventory support and client heartbeats.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "UpdateTaskQueueConfig",
+      "family": "task-queue",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [
+        "task-queue.change-configuration"
+      ],
+      "authorizationActions": [
+        "temporal.task-queue.change-configuration"
+      ],
+      "request": "temporal.api.workflowservice.v1.UpdateTaskQueueConfigRequest",
+      "response": "temporal.api.workflowservice.v1.UpdateTaskQueueConfigResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Check priority/fairness profile and queue-admin policy.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "FetchWorkerConfig",
+      "family": "worker",
+      "behavior": "read",
+      "disposition": "worker-runtime",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.FetchWorkerConfigRequest",
+      "response": "temporal.api.workflowservice.v1.FetchWorkerConfigResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Outside the browser operation registry.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "UpdateWorkerConfig",
+      "family": "worker",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.UpdateWorkerConfigRequest",
+      "response": "temporal.api.workflowservice.v1.UpdateWorkerConfigResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Requires Worker configuration support.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DescribeWorker",
+      "family": "worker",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "worker.describe"
+      ],
+      "authorizationActions": [
+        "temporal.worker.describe"
+      ],
+      "request": "temporal.api.workflowservice.v1.DescribeWorkerRequest",
+      "response": "temporal.api.workflowservice.v1.DescribeWorkerResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Requires Worker inventory support and client heartbeats.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "PauseWorkflowExecution",
+      "family": "workflow",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.pause"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.pause"
+      ],
+      "request": "temporal.api.workflowservice.v1.PauseWorkflowExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.PauseWorkflowExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Probe each operation under the configured server profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "UnpauseWorkflowExecution",
+      "family": "workflow",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "workflow.resume"
+      ],
+      "authorizationActions": [
+        "temporal.workflow.resume"
+      ],
+      "request": "temporal.api.workflowservice.v1.UnpauseWorkflowExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.UnpauseWorkflowExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Probe each operation under the configured server profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "StartActivityExecution",
+      "family": "standalone-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "standalone-activity.start"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-activity.start"
+      ],
+      "request": "temporal.api.workflowservice.v1.StartActivityExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.StartActivityExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "StartNexusOperationExecution",
+      "family": "standalone-nexus",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "standalone-nexus.start"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-nexus.start"
+      ],
+      "request": "temporal.api.workflowservice.v1.StartNexusOperationExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.StartNexusOperationExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Preview, with separately configured capability.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DescribeActivityExecution",
+      "family": "standalone-activity",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "standalone-activity.describe"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-activity.describe"
+      ],
+      "request": "temporal.api.workflowservice.v1.DescribeActivityExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.DescribeActivityExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DescribeNexusOperationExecution",
+      "family": "standalone-nexus",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "standalone-nexus.describe"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-nexus.describe"
+      ],
+      "request": "temporal.api.workflowservice.v1.DescribeNexusOperationExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.DescribeNexusOperationExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Preview, with separately configured capability.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "PollActivityExecution",
+      "family": "standalone-activity",
+      "behavior": "wait",
+      "disposition": "public",
+      "capabilities": [
+        "standalone-activity.result"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-activity.result"
+      ],
+      "request": "temporal.api.workflowservice.v1.PollActivityExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.PollActivityExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
+    },
+    {
+      "service": "WorkflowService",
+      "method": "PollNexusOperationExecution",
+      "family": "standalone-nexus",
+      "behavior": "wait",
+      "disposition": "public",
+      "capabilities": [
+        "standalone-nexus.result"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-nexus.result"
+      ],
+      "request": "temporal.api.workflowservice.v1.PollNexusOperationExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.PollNexusOperationExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Preview, with separately configured capability.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ListActivityExecutions",
+      "family": "standalone-activity",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "standalone-activity.list"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-activity.list"
+      ],
+      "request": "temporal.api.workflowservice.v1.ListActivityExecutionsRequest",
+      "response": "temporal.api.workflowservice.v1.ListActivityExecutionsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ListNexusOperationExecutions",
+      "family": "standalone-nexus",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "standalone-nexus.list"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-nexus.list"
+      ],
+      "request": "temporal.api.workflowservice.v1.ListNexusOperationExecutionsRequest",
+      "response": "temporal.api.workflowservice.v1.ListNexusOperationExecutionsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Preview, with separately configured capability.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "CountActivityExecutions",
+      "family": "standalone-activity",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "standalone-activity.count"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-activity.count"
+      ],
+      "request": "temporal.api.workflowservice.v1.CountActivityExecutionsRequest",
+      "response": "temporal.api.workflowservice.v1.CountActivityExecutionsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "CountNexusOperationExecutions",
+      "family": "standalone-nexus",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "standalone-nexus.count"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-nexus.count"
+      ],
+      "request": "temporal.api.workflowservice.v1.CountNexusOperationExecutionsRequest",
+      "response": "temporal.api.workflowservice.v1.CountNexusOperationExecutionsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Preview, with separately configured capability.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RequestCancelActivityExecution",
+      "family": "standalone-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "standalone-activity.cancel"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-activity.cancel"
+      ],
+      "request": "temporal.api.workflowservice.v1.RequestCancelActivityExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.RequestCancelActivityExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "RequestCancelNexusOperationExecution",
+      "family": "standalone-nexus",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "standalone-nexus.cancel"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-nexus.cancel"
+      ],
+      "request": "temporal.api.workflowservice.v1.RequestCancelNexusOperationExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.RequestCancelNexusOperationExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Preview, with separately configured capability.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "TerminateActivityExecution",
+      "family": "standalone-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "standalone-activity.terminate"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-activity.terminate"
+      ],
+      "request": "temporal.api.workflowservice.v1.TerminateActivityExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.TerminateActivityExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DeleteActivityExecution",
+      "family": "standalone-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "standalone-activity.delete"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-activity.delete"
+      ],
+      "request": "temporal.api.workflowservice.v1.DeleteActivityExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.DeleteActivityExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Probe operator controls independently of execution support.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "PauseActivityExecution",
+      "family": "standalone-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.PauseActivityExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.PauseActivityExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Probe operator controls independently of execution support.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "ResetActivityExecution",
+      "family": "standalone-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.ResetActivityExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.ResetActivityExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Probe operator controls independently of execution support.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "UnpauseActivityExecution",
+      "family": "standalone-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.UnpauseActivityExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.UnpauseActivityExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Probe operator controls independently of execution support.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "UpdateActivityExecutionOptions",
+      "family": "standalone-activity",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.UpdateActivityExecutionOptionsRequest",
+      "response": "temporal.api.workflowservice.v1.UpdateActivityExecutionOptionsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Probe operator controls independently of execution support.",
+      "implementation": "pending",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "TerminateNexusOperationExecution",
+      "family": "standalone-nexus",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "standalone-nexus.terminate"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-nexus.terminate"
+      ],
+      "request": "temporal.api.workflowservice.v1.TerminateNexusOperationExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.TerminateNexusOperationExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Preview, with separately configured capability.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "DeleteNexusOperationExecution",
+      "family": "standalone-nexus",
+      "behavior": "command",
+      "disposition": "public",
+      "capabilities": [
+        "standalone-nexus.delete"
+      ],
+      "authorizationActions": [
+        "temporal.standalone-nexus.delete"
+      ],
+      "request": "temporal.api.workflowservice.v1.DeleteNexusOperationExecutionRequest",
+      "response": "temporal.api.workflowservice.v1.DeleteNexusOperationExecutionResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Preview, with separately configured capability.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "WorkflowService",
+      "method": "PollWorkflowExecutionTimeSkipping",
+      "family": "time-skipping",
+      "behavior": "wait",
+      "disposition": "test-internal",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.workflowservice.v1.PollWorkflowExecutionTimeSkippingRequest",
+      "response": "temporal.api.workflowservice.v1.PollWorkflowExecutionTimeSkippingResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Time-skipping test server protocol.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "OperatorService",
+      "method": "AddSearchAttributes",
+      "family": "namespace",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [
+        "namespace.add-search-attributes"
+      ],
+      "authorizationActions": [
+        "temporal.namespace.add-search-attributes"
+      ],
+      "request": "temporal.api.operatorservice.v1.AddSearchAttributesRequest",
+      "response": "temporal.api.operatorservice.v1.AddSearchAttributesResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/operatorservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "OperatorService",
+      "method": "RemoveSearchAttributes",
+      "family": "namespace",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [
+        "namespace.remove-search-attributes"
+      ],
+      "authorizationActions": [
+        "temporal.namespace.remove-search-attributes"
+      ],
+      "request": "temporal.api.operatorservice.v1.RemoveSearchAttributesRequest",
+      "response": "temporal.api.operatorservice.v1.RemoveSearchAttributesResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/operatorservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "OperatorService",
+      "method": "ListSearchAttributes",
+      "family": "namespace",
+      "behavior": "read",
+      "disposition": "server-only",
+      "capabilities": [
+        "namespace.search-attributes"
+      ],
+      "authorizationActions": [
+        "temporal.namespace.search-attributes"
+      ],
+      "request": "temporal.api.operatorservice.v1.ListSearchAttributesRequest",
+      "response": "temporal.api.operatorservice.v1.ListSearchAttributesResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/operatorservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
+    },
+    {
+      "service": "OperatorService",
+      "method": "DeleteNamespace",
+      "family": "namespace",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [
+        "namespace.delete"
+      ],
+      "authorizationActions": [
+        "temporal.namespace.delete"
+      ],
+      "request": "temporal.api.operatorservice.v1.DeleteNamespaceRequest",
+      "response": "temporal.api.operatorservice.v1.DeleteNamespaceResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/operatorservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "OperatorService",
+      "method": "AddOrUpdateRemoteCluster",
+      "family": "cluster",
+      "behavior": "command",
+      "disposition": "deferred",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.operatorservice.v1.AddOrUpdateRemoteClusterRequest",
+      "response": "temporal.api.operatorservice.v1.AddOrUpdateRemoteClusterResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/operatorservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Outside the browser operation registry.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "OperatorService",
+      "method": "RemoveRemoteCluster",
+      "family": "cluster",
+      "behavior": "command",
+      "disposition": "deferred",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.operatorservice.v1.RemoveRemoteClusterRequest",
+      "response": "temporal.api.operatorservice.v1.RemoveRemoteClusterResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/operatorservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Outside the browser operation registry.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "OperatorService",
+      "method": "ListClusters",
+      "family": "cluster",
+      "behavior": "read",
+      "disposition": "deferred",
+      "capabilities": [],
+      "authorizationActions": [],
+      "request": "temporal.api.operatorservice.v1.ListClustersRequest",
+      "response": "temporal.api.operatorservice.v1.ListClustersResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/operatorservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Outside the browser operation registry.",
+      "implementation": null,
+      "tests": []
+    },
+    {
+      "service": "OperatorService",
+      "method": "GetNexusEndpoint",
+      "family": "nexus-endpoint",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "nexus-endpoint.describe"
+      ],
+      "authorizationActions": [
+        "temporal.nexus-endpoint.describe"
+      ],
+      "request": "temporal.api.operatorservice.v1.GetNexusEndpointRequest",
+      "response": "temporal.api.operatorservice.v1.GetNexusEndpointResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/operatorservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "OperatorService",
+      "method": "CreateNexusEndpoint",
+      "family": "nexus-endpoint",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [
+        "nexus-endpoint.create"
+      ],
+      "authorizationActions": [
+        "temporal.nexus-endpoint.create"
+      ],
+      "request": "temporal.api.operatorservice.v1.CreateNexusEndpointRequest",
+      "response": "temporal.api.operatorservice.v1.CreateNexusEndpointResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/operatorservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
+    },
+    {
+      "service": "OperatorService",
+      "method": "UpdateNexusEndpoint",
+      "family": "nexus-endpoint",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [
+        "nexus-endpoint.update"
+      ],
+      "authorizationActions": [
+        "temporal.nexus-endpoint.update"
+      ],
+      "request": "temporal.api.operatorservice.v1.UpdateNexusEndpointRequest",
+      "response": "temporal.api.operatorservice.v1.UpdateNexusEndpointResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/operatorservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    },
+    {
+      "service": "OperatorService",
+      "method": "DeleteNexusEndpoint",
+      "family": "nexus-endpoint",
+      "behavior": "command",
+      "disposition": "server-only",
+      "capabilities": [
+        "nexus-endpoint.delete"
+      ],
+      "authorizationActions": [
+        "temporal.nexus-endpoint.delete"
+      ],
+      "request": "temporal.api.operatorservice.v1.DeleteNexusEndpointRequest",
+      "response": "temporal.api.operatorservice.v1.DeleteNexusEndpointResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/operatorservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operational-assertions.ts"
+      ]
+    },
+    {
+      "service": "OperatorService",
+      "method": "ListNexusEndpoints",
+      "family": "nexus-endpoint",
+      "behavior": "read",
+      "disposition": "public",
+      "capabilities": [
+        "nexus-endpoint.list"
+      ],
+      "authorizationActions": [
+        "temporal.nexus-endpoint.list"
+      ],
+      "request": "temporal.api.operatorservice.v1.ListNexusEndpointsRequest",
+      "response": "temporal.api.operatorservice.v1.ListNexusEndpointsResponse",
+      "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/operatorservice/v1/service.proto",
+      "sdk": "1.26.0",
+      "serverBaseline": "1.32.2",
+      "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
+      "implementation": "adapter-present",
+      "tests": []
+    }
+  ]
+}
