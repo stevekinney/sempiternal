@@ -21,7 +21,8 @@
     "protobufjs": "catalog:",
     "temporal-web-core": "workspace:*",
     "@temporalio/nexus": "catalog:",
-    "nexus-rpc": "catalog:"
+    "nexus-rpc": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

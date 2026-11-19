@@ -9,6 +9,7 @@ import {
 } from './manifest.ts';
 import type { FixtureProfile } from './manifest.ts';
 import { verifyActivities } from './activity-assertions.ts';
+import { verifyApproval } from './approval-assertions.ts';
 import { verifyOperationalDomains } from './operational-assertions.ts';
 import { verifyStress } from './stress.ts';
 import { verifyTaskIssues } from './task-issue-assertions.ts';
@@ -55,12 +56,13 @@ if (command === 'verify') {
       ) && ['standard', 'preview'].includes(profile)
     ) &&
     !(
-      ['task-issues', 'versioning', 'worker-lifecycle'].includes(scenario) &&
-      profile === 'standard'
+      ['approval', 'task-issues', 'versioning', 'worker-lifecycle'].includes(
+        scenario,
+      ) && profile === 'standard'
     )
   ) {
     throw new Error(
-      'Supported scenario filters are activities, workflow-rules, nexus, and taskqueue-fairness (standard or preview), and task-issues, versioning, and worker-lifecycle (standard)',
+      'Supported scenario filters are activities, workflow-rules, nexus, and taskqueue-fairness (standard or preview), and approval, task-issues, versioning, and worker-lifecycle (standard)',
     );
   }
   const directory =
@@ -120,6 +122,16 @@ if (command === 'verify') {
                 environment,
                 namespace,
                 taskQueue,
+                prefix,
+                workflowBundle,
+              })
+            : undefined,
+        approval:
+          (!scenario || scenario === 'approval') &&
+          (profile === 'standard' || profile === 'smoke')
+            ? await verifyApproval({
+                environment,
+                namespace,
                 prefix,
                 workflowBundle,
               })

@@ -130,9 +130,12 @@ const fixtureOperations: Record<string, string> = {
   GetWorkflowExecutionHistoryReverse:
     'fixtures/temporal/workflow-assertions.ts',
   StartWorkflowExecution: 'fixtures/temporal/workflow-assertions.ts',
-  SignalWorkflowExecution: 'fixtures/temporal/workflow-assertions.ts',
-  ExecuteMultiOperation: 'fixtures/temporal/workflow-assertions.ts',
-  PollWorkflowExecutionUpdate: 'fixtures/temporal/workflow-assertions.ts',
+  QueryWorkflow: 'fixtures/temporal/approval-assertions.ts',
+  SignalWorkflowExecution:
+    'fixtures/temporal/workflow-assertions.ts, fixtures/temporal/approval-assertions.ts',
+  UpdateWorkflowExecution: 'fixtures/temporal/approval-assertions.ts',
+  ExecuteMultiOperation: 'fixtures/temporal/approval-assertions.ts',
+  PollWorkflowExecutionUpdate: 'fixtures/temporal/approval-assertions.ts',
   ResetWorkflowExecution: 'fixtures/temporal/workflow-assertions.ts',
   DescribeTaskQueue:
     'fixtures/temporal/operational-assertions.ts, fixtures/temporal/fairness-assertions.ts, fixtures/temporal/worker-lifecycle-assertions.ts',

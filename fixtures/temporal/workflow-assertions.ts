@@ -7,7 +7,6 @@ import proto from '@temporalio/proto';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
 import type { ReplayMetadata } from 'temporal-web-core';
 import { createHttpTransport } from 'temporal-web-core/http';
-import { interpretPayload } from 'temporal-web-core/codecs';
 import { bytesToBase64, workflowOperations } from 'temporal-web-core';
 import type { OperationTransport } from 'temporal-web-core';
 import {
@@ -227,84 +226,9 @@ export async function verifyWorkflowOperations(
     (page) => page.entries.length > 0,
   );
 
-  const approvalInput = {
-    ...start,
-    requestId: randomUUID(),
-    workflowId: `${prefix}-approval`,
-    workflowType: 'approvalWorkflow',
-    arguments: {
-      encoding: 'application' as const,
-      values: [Date.now() + 25_000],
-    },
-    conflictPolicy: 'fail' as const,
-    update: {
-      name: 'decide',
-      updateId: randomUUID(),
-      arguments: {
-        encoding: 'application' as const,
-        values: [{ version: 1, decision: 'approved' }],
-      },
-    },
-  };
-  const denied = fixtureTransport(
-    client,
-    namespace,
-    operations.updateWithStart.descriptor.id,
-  );
-  await assert.rejects(
-    denied.execute(operations.updateWithStart, approvalInput),
-    /denied/,
-  );
-  const pending = await transport.execute(
-    operations.updateWithStart,
-    approvalInput,
-  );
-  assert.equal(pending.stage, 'accepted');
-  const approved = pending.execution;
-  const beforeRelease = await transport.execute(operations.pollUpdate, {
-    execution: approved,
-    updateId: pending.updateId,
-  });
-  assert.equal(beforeRelease.stage, 'accepted');
-  await transport.execute(operations.signal, {
-    execution: approved,
-    requestId: randomUUID(),
-    name: 'allowDecision',
-    arguments: { encoding: 'application', values: [] },
-  });
-  const completed = await until(
-    'completed approval Update',
-    (signal) =>
-      transport.execute(
-        operations.pollUpdate,
-        {
-          execution: approved,
-          updateId: pending.updateId,
-          waitFor: 'completed',
-        },
-        { signal },
-      ),
-    (update) => update.stage === 'completed',
-  );
-  assert.ok(completed.result?.[0]);
-  const interpreted = interpretPayload(completed.result[0]);
-  assert.deepEqual(interpreted, {
-    state: 'interpreted',
-    encoding: 'json/plain',
-    value: 'approved',
-  });
-  assert.equal(
-    await client.workflow
-      .getHandle(approved.workflowId, approved.runId)
-      .result(),
-    'approved',
-  );
-
   return {
     transportRun: execution,
     resetRun: reset.execution,
-    approvalRun: approved,
-    updateId: completed.updateId,
     replay,
   };
 }

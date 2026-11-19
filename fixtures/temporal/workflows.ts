@@ -18,6 +18,7 @@ import {
   workflowInfo,
 } from '@temporalio/workflow';
 import { echoService } from './nexus-service.ts';
+import { approvalContract } from './approval-contract.ts';
 
 export const finishProbe = defineSignal<[string]>('finishProbe');
 export const probeState = defineQuery<string>('probeState');
@@ -35,32 +36,46 @@ export async function probeWorkflow(initial: string): Promise<string> {
   return value;
 }
 
-export const allowDecision = defineSignal('allowDecision');
-export const decide = defineUpdate<
-  'approved' | 'rejected',
-  [{ version: number; decision: 'approved' | 'rejected' }]
->('decide');
-export const decision = defineQuery<{
-  version: number;
-  decision?: 'approved' | 'rejected';
-}>('decision');
+const approval = approvalContract.messages;
+type Decision = ReturnType<typeof approval.decide.output.parse>;
+const allowDecision = defineSignal(approval.release.name);
+const withdrawDecision = defineSignal(approval.withdraw.name);
+const decide = defineUpdate<
+  Decision,
+  ReturnType<typeof approval.decide.input.parse>
+>(approval.decide.name);
+const decision = defineQuery<ReturnType<typeof approval.status.output.parse>>(
+  approval.status.name,
+);
 
 /** Record the host application's decision protocol with an explicit acceptance gate. */
 export async function approvalWorkflow(expiresAt: number) {
-  let released = false;
-  let current: 'approved' | 'rejected' | undefined;
+  let release: 'apply' | 'withdraw' | undefined;
+  let current: Decision | undefined;
   let decisionVersion = 1;
   let reserved = false;
   setHandler(allowDecision, () => {
-    released = true;
+    release ??= 'apply';
   });
-  setHandler(decision, () => ({ version: decisionVersion, decision: current }));
+  setHandler(withdrawDecision, () => {
+    release ??= 'withdraw';
+  });
+  setHandler(decision, () => ({
+    version: decisionVersion,
+    pending: reserved,
+    decision: current,
+  }));
   setHandler(
     decide,
     async (input) => {
       reserved = true;
       try {
-        await condition(() => released);
+        await condition(() => release !== undefined);
+        if (release === 'withdraw')
+          throw ApplicationFailure.nonRetryable(
+            'Decision withdrawn before application',
+            'DecisionWithdrawn',
+          );
         current = input.decision;
         decisionVersion++;
         return current;
@@ -70,6 +85,11 @@ export async function approvalWorkflow(expiresAt: number) {
     },
     {
       validator: (input) => {
+        if (!approval.decide.input.safeParse([input]).success)
+          throw ApplicationFailure.nonRetryable(
+            'Malformed decision',
+            'InvalidDecision',
+          );
         if (Date.now() >= expiresAt)
           throw ApplicationFailure.nonRetryable(
             'Decision expired',
@@ -83,8 +103,12 @@ export async function approvalWorkflow(expiresAt: number) {
       },
     },
   );
-  await condition(() => current !== undefined && allHandlersFinished());
-  return current;
+  await condition(
+    () =>
+      (current !== undefined || release === 'withdraw') &&
+      allHandlersFinished(),
+  );
+  return current ?? 'withdrawn';
 }
 
 export async function echoWorkflow(value: string) {

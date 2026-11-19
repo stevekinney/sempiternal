@@ -149,7 +149,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/workflow-assertions.ts"
+        "fixtures/temporal/approval-assertions.ts"
       ]
     },
     {
@@ -501,7 +501,8 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/workflow-assertions.ts"
+        "fixtures/temporal/workflow-assertions.ts",
+        "fixtures/temporal/approval-assertions.ts"
       ]
     },
     {
@@ -802,7 +803,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/approval-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1575,7 +1578,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Acceptance and completion are distinct stages.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/approval-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1597,7 +1602,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/workflow-assertions.ts"
+        "fixtures/temporal/approval-assertions.ts"
       ]
     },
     {

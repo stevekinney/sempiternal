@@ -44,6 +44,12 @@ Keep a raw Payload untouched. Choose an in-process codec chain, a configured ser
 
 Encode application mutation values once through the SDK converter or submit an already encoded Payload through the raw service path. Search Attribute values follow the indexing contract. Use the SDK Workflow bundle and converter metadata when replaying an encoded history export. A replay verifies the selected execution history and Workflow bundle.
 
+## Application messages
+
+Register a Workflow type and its versioned Query, Signal, and Update contracts with `defineWorkflowMessages`. The approval fixture uses the same registry to name its handlers, validate decisions before acceptance, and parse the application's query and result payloads. Its projection ties the decision state to the exact run and the observed Query receipt.
+
+Poll an accepted Update with its original run and Update ID. The fixture stops its first Worker after acceptance, submits a release Signal while the queue is offline, and polls through a new transport after Worker replacement. Expiry and decision conflicts are checked at acceptance. A withdrawal after acceptance appears as a completed Update carrying a failure.
+
 ## Nexus operations
 
 Grant endpoint mutations separately from endpoint observations and Workflow access. Use the endpoint version for update and delete. The attached operation uses the caller's exact Workflow run and its scheduled event ID. Follow a recorded Workflow link to inspect the handler in its own namespace. Keep the handler's operation token opaque.

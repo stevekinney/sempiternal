@@ -26,7 +26,7 @@ This ledger maps the pinned [product checklist](https://gist.github.com/stevekin
 | Provisioned Capacity | Managed Cloud capacity. [Temporal Cloud](https://docs.temporal.io/cloud) | Out of scope. |
 | Ruby SDK | SDK metadata and encodings. [Ruby SDK](https://github.com/temporalio/sdk-ruby) | Core preserves raw DTOs. |
 | Rust SDK | SDK metadata and encodings. [Rust SDK](https://github.com/temporalio/sdk-rust) | Core preserves raw DTOs. |
-| OpenAI Agents SDK, Braintrust, Google ADK | Application integrations. [TypeScript SDK 1.26](https://github.com/temporalio/sdk-typescript/releases/tag/v1.26.0) | Application message and evidence interfaces, deterministic approval fixture. |
+| OpenAI Agents SDK, Braintrust, Google ADK | Application integrations. [TypeScript SDK 1.26](https://github.com/temporalio/sdk-typescript/releases/tag/v1.26.0) | The approval fixture uses registered message schemas and an evidence-linked projection. It verifies denied, duplicate, conflicting, and expired decisions, handler failure after acceptance, and reconnection across a Worker restart. |
 | Cursor plugin, Developer Skill | Developer tooling. [Temporal skills](https://github.com/temporalio/skill-temporal-developer) | Out of scope. |
 | OpenMetrics | Managed metrics endpoint excluded. OSS observations and injected telemetry remain in scope. [OSS Service metrics](https://docs.temporal.io/references/cluster-metrics) | Host operation hooks. |
 | Environment Config | Use a configured official SDK client and host-owned credential settings. [Environment configuration](https://docs.temporal.io/develop/environment-configuration) | Node SDK integration and per-request scope tests. |
