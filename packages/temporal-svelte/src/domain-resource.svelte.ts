@@ -18,7 +18,6 @@ import type {
   OperationTransport,
   TaskQueueReference,
   TaskQueueSection,
-  WireRecord,
   WorkflowSelector,
 } from 'temporal-gateway';
 import { untrack } from 'svelte';
@@ -54,7 +53,7 @@ type DomainOptions<Details, Data> = {
 export function createWorkerResource(
   options: DomainOptions<
     { namespace: string; workerInstanceKey: string },
-    WireRecord
+    OperationOutput<typeof workerOperations.describe>
   >,
 ) {
   return createReadResource({
@@ -123,7 +122,7 @@ export function createStandaloneActivityResource(
 export function createNexusEndpointResource(
   options: DomainOptions<
     OperationInput<typeof nexusOperations.describeEndpoint>,
-    WireRecord
+    OperationOutput<typeof nexusOperations.describeEndpoint>
   >,
 ) {
   return createReadResource({
@@ -254,7 +253,11 @@ type QueueSectionData =
   | ({ section: 'partitions' } & OperationOutput<
       typeof workerOperations.partitions
     >)
-  | { section: 'workers'; entries: WireRecord[]; incomplete: boolean };
+  | {
+      section: 'workers';
+      entries: OperationOutput<typeof workerOperations.list>['entries'];
+      incomplete: boolean;
+    };
 type QueueSection = QueueSectionData['section'];
 
 /** Observe queue sections independently so one denied read leaves other observations intact. */

@@ -1,51 +1,22 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import proto from '@temporalio/proto';
 import {
-  base64Schema,
-  decimalSchema,
-  preciseTimeSchema,
   scheduleOperations,
   workflowExecutionSchema,
   workflowOperations,
 } from 'temporal-gateway';
-import type { OperationInput, OperationTransport } from 'temporal-gateway';
-import { z } from 'zod';
+import type {
+  OperationInput,
+  OperationOutput,
+  OperationTransport,
+} from 'temporal-gateway';
 import { operationErrorMatches, until } from './environment.ts';
 
-const { ScheduleOverlapPolicy, WorkflowExecutionStatus } =
-  proto.temporal.api.enums.v1;
 const time = (date: string) => ({
   seconds: String(Date.parse(date) / 1000),
   nanos: 0,
 });
 const duration = (seconds: number) => ({ seconds: String(seconds), nanos: 0 });
-const actionSchema = z.object({
-  scheduleTime: preciseTimeSchema.extend({
-    nanos: z.number().int().default(0),
-  }),
-  startWorkflowResult: z.object({ workflowId: z.string(), runId: z.uuid() }),
-});
-const descriptionSchema = z.object({
-  conflictToken: base64Schema.min(1),
-  schedule: z.object({
-    spec: z.object({ timezoneName: z.string() }),
-    policies: z.object({
-      overlapPolicy: z.number(),
-      catchupWindow: z.object({ seconds: decimalSchema }),
-    }),
-    state: z.object({
-      paused: z.boolean().default(false),
-      notes: z.string().default(''),
-    }),
-  }),
-  info: z.object({
-    actionCount: decimalSchema.default('0'),
-    overlapSkipped: decimalSchema.default('0'),
-    recentActions: z.array(actionSchema).default([]),
-  }),
-});
-
 export async function verifyScheduleOperations({
   transport,
   namespace,
@@ -73,10 +44,8 @@ export async function verifyScheduleOperations({
       executionTimeout: duration(120),
     },
   } satisfies OperationInput<typeof scheduleOperations.create>['definition'];
-  const describe = async (signal?: AbortSignal) =>
-    descriptionSchema.parse(
-      await transport.execute(scheduleOperations.describe, target, { signal }),
-    );
+  const describe = (signal?: AbortSignal) =>
+    transport.execute(scheduleOperations.describe, target, { signal });
   const patch = (
     change: OperationInput<typeof scheduleOperations.patch>['change'],
   ) =>
@@ -113,11 +82,8 @@ export async function verifyScheduleOperations({
   const original = await describe();
   assert.equal(original.schedule.state.paused, true);
   assert.equal(original.schedule.spec.timezoneName, definition.timezone);
-  assert.equal(
-    original.schedule.policies.overlapPolicy,
-    ScheduleOverlapPolicy.SCHEDULE_OVERLAP_POLICY_SKIP,
-  );
-  assert.equal(original.schedule.policies.catchupWindow.seconds, '900');
+  assert.equal(original.schedule.policies.overlapPolicy, 'skip');
+  assert.equal(original.schedule.policies.catchupWindow?.seconds, '900');
 
   const intervals = await transport.execute(scheduleOperations.matchingTimes, {
     ...target,
@@ -161,7 +127,7 @@ export async function verifyScheduleOperations({
     (snapshot) => snapshot.schedule.state.notes === 'first writer',
   );
   assert.notEqual(updated.conflictToken, original.conflictToken);
-  assert.equal(updated.schedule.policies.catchupWindow.seconds, '1800');
+  assert.equal(updated.schedule.policies.catchupWindow?.seconds, '1800');
   const matching = await transport.execute(scheduleOperations.matchingTimes, {
     ...target,
     start: time('2025-03-08T00:00:00Z'),
@@ -192,7 +158,7 @@ export async function verifyScheduleOperations({
       snapshot.schedule.state.notes === 'paused after competing writes',
   );
   assert.equal(paused.schedule.state.paused, true);
-  assert.equal(paused.schedule.policies.catchupWindow.seconds, '1800');
+  assert.equal(paused.schedule.policies.catchupWindow?.seconds, '1800');
 
   assert.equal((await patch({ type: 'trigger' })).outcome, 'accepted');
   const first = await until(
@@ -201,13 +167,19 @@ export async function verifyScheduleOperations({
     (snapshot) => snapshot.info.actionCount === '1',
   );
   assert.ok(first.info.recentActions[0]);
-  const actionExecution = (action: z.infer<typeof actionSchema>) =>
-    workflowExecutionSchema.parse({
+  const actionExecution = (
+    action: OperationOutput<
+      typeof scheduleOperations.describe
+    >['info']['recentActions'][number],
+  ) => {
+    assert.ok(action.type === 'workflow');
+    return workflowExecutionSchema.parse({
       kind: 'workflow-execution',
       namespace,
       connectionId: transport.context.connectionId,
-      ...action.startWorkflowResult,
+      ...action.execution,
     });
+  };
   const firstExecution = actionExecution(first.info.recentActions[0]);
   assert.equal(
     (
@@ -215,7 +187,7 @@ export async function verifyScheduleOperations({
         selector: firstExecution,
       })
     ).status,
-    WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_RUNNING,
+    'running',
   );
   assert.equal((await patch({ type: 'trigger' })).outcome, 'accepted');
   const skipped = await until(
@@ -258,7 +230,9 @@ export async function verifyScheduleOperations({
   );
   assert.equal(backfilled.info.recentActions.length, 4);
   const historical = backfilled.info.recentActions.filter(
-    (action) => action.startWorkflowResult.runId !== firstExecution.runId,
+    (action) =>
+      action.type === 'workflow' &&
+      action.execution.runId !== firstExecution.runId,
   );
   assert.deepEqual(
     historical
@@ -274,10 +248,7 @@ export async function verifyScheduleOperations({
     });
     assert.deepEqual(response.execution, execution);
     assert.equal(response.workflowType, 'probeWorkflow');
-    assert.equal(
-      response.status,
-      WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_RUNNING,
-    );
+    assert.equal(response.status, 'running');
     await transport.execute(workflowOperations.signal, {
       execution,
       name: 'finishProbe',
@@ -297,12 +268,7 @@ export async function verifyScheduleOperations({
           ),
         ),
       ),
-    (runs) =>
-      runs.every(
-        ({ status }) =>
-          status ===
-          WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_COMPLETED,
-      ),
+    (runs) => runs.every(({ status }) => status === 'completed'),
   );
   assert.equal(
     (await patch({ type: 'resume', note: 'resumed by fixture' })).outcome,

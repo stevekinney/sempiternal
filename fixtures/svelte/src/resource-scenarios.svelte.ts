@@ -1,10 +1,8 @@
 import { tick } from 'svelte';
+import { nexusIdentitiesAndScope } from './nexus-resource-scenario.js';
 import { taskQueueSections } from './task-queue-scenario.js';
 import {
-  createAttachedNexusResource,
   createHistoryResource,
-  createNexusEndpointResource,
-  createStandaloneNexusResource,
   createWorkflowSearchResource,
 } from 'temporal-svelte';
 import { TemporalOperationError } from 'temporal-gateway';
@@ -80,7 +78,12 @@ function history(
 }
 
 function searchPage(target = execution, cursor?: string) {
-  return { entries: [{ execution: target, observation: {} }], cursor };
+  return {
+    entries: [
+      { execution: target, status: 'running', statusCode: 1, observation: {} },
+    ],
+    cursor,
+  };
 }
 
 async function revokedContinuations() {
@@ -371,85 +374,6 @@ async function historyReferenceChanges() {
   }
 }
 
-async function nexusIdentitiesAndScope() {
-  const permitted = createFakeTransport(context, ({ operation }) =>
-    operation === 'attached-nexus.describe'
-      ? { historyIncomplete: false, events: [] }
-      : operation === 'standalone-nexus.describe'
-        ? { runId: execution.runId, info: {}, completionCallbacks: [] }
-        : { observation: operation },
-  );
-  const changedSession = createFakeTransport(
-    { ...context, authorizationKey: 'second' },
-    ({ operation }) => {
-      if (operation === 'nexus-endpoint.describe')
-        throw failure(operation, 'FORBIDDEN');
-      return { historyIncomplete: true, events: [] };
-    },
-  );
-  let transport = permitted;
-  const endpointTarget = { endpointId: 'registry-id' };
-  const attachedTarget = { execution, scheduledEventId: '9007199254740993' };
-  const standaloneTarget = {
-    namespace: 'handler',
-    operationId: 'standalone-id',
-    runId: execution.runId,
-  };
-  const endpoint = createNexusEndpointResource({
-    transport: () => transport,
-    readTarget: () => endpointTarget,
-  });
-  const attached = createAttachedNexusResource({
-    transport: () => transport,
-    readTarget: () => attachedTarget,
-  });
-  const standalone = createStandaloneNexusResource({
-    transport: () => transport,
-    readTarget: () => standaloneTarget,
-  });
-  const resources = [endpoint, attached, standalone];
-  try {
-    check(!permitted.calls.length, 'Construction started a Nexus read');
-    await Promise.all(resources.map((resource) => resource.refresh()));
-    const expected = [
-      ['nexus-endpoint.describe', endpointTarget],
-      ['attached-nexus.describe', attachedTarget],
-      [
-        'standalone-nexus.describe',
-        { ...standaloneTarget, includeOutcome: true },
-      ],
-    ];
-    check(
-      JSON.stringify(
-        permitted.calls.map(({ operation, input }) => [operation, input]),
-      ) === JSON.stringify(expected),
-      'Nexus reads mixed endpoint, exact caller event, or standalone identities',
-    );
-    check(
-      endpoint.result?.data.observation === 'nexus-endpoint.describe' &&
-        attached.result?.data.historyIncomplete === false &&
-        standalone.result?.data.runId === execution.runId,
-      'A Nexus resource did not expose its own observation',
-    );
-    transport = changedSession;
-    check(
-      resources.every((resource) => resource.result === undefined),
-      'Nexus resources exposed data from the previous authorization scope',
-    );
-    await Promise.all([
-      reject(endpoint.refresh(), 'FORBIDDEN'),
-      attached.refresh(),
-    ]);
-    check(
-      endpoint.initialError?.code === 'FORBIDDEN' &&
-        attached.result?.data.historyIncomplete === true,
-      'A denied endpoint read interfered with the authorized attached operation',
-    );
-  } finally {
-    for (const resource of resources) resource.dispose();
-  }
-}
-
 async function intersectionAttachmentCleanup() {
   const sentinel = document.createElement('div');
   sentinel.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px';
@@ -493,7 +417,8 @@ export const resourceScenarios = {
   staleSearchAndLeases,
   historyOwnershipAndReconnect,
   historyReferenceChanges,
-  nexusIdentitiesAndScope,
+  nexusIdentitiesAndScope: () =>
+    nexusIdentitiesAndScope(execution, context, check, failure, reject),
   intersectionAttachmentCleanup,
   taskQueueSections,
 };

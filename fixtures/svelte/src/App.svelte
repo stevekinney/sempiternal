@@ -26,6 +26,8 @@
               workflowId: criteria.query || 'seed',
               runId: '78caa35c-2265-4b78-bccf-b3bfaac620cc',
             },
+            status: 'running',
+            statusCode: 1,
             observation: {},
           },
         ],

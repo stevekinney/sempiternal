@@ -2,11 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Client } from '@temporalio/client';
 import proto from '@temporalio/proto';
-import {
-  namespaceOperations,
-  wireRecordSchema,
-  workflowOperations,
-} from 'temporal-gateway';
+import { namespaceOperations, workflowOperations } from 'temporal-gateway';
 import { createHttpTransport } from 'temporal-gateway/http';
 import {
   createAdministrationOperations,
@@ -50,7 +46,7 @@ export async function verifyArchival(
 
   const namespaces = namespaceOperations;
   const workflows = workflowOperations;
-  const { ArchivalState, EventType } = proto.temporal.api.enums.v1;
+  const { EventType } = proto.temporal.api.enums.v1;
   const description = 'Owned History and Visibility archive fixture';
   assert.equal(
     (
@@ -79,17 +75,11 @@ export async function verifyArchival(
     ).outcome,
     'accepted',
   );
-  const configuration = wireRecordSchema.parse(
-    (await transport.execute(namespaces.describe, { namespace })).config,
-  );
-  assert.equal(
-    configuration.historyArchivalState,
-    ArchivalState.ARCHIVAL_STATE_ENABLED,
-  );
-  assert.equal(
-    configuration.visibilityArchivalState,
-    ArchivalState.ARCHIVAL_STATE_ENABLED,
-  );
+  const configuration = await transport.execute(namespaces.describe, {
+    namespace,
+  });
+  assert.equal(configuration.historyArchival.state, 'enabled');
+  assert.equal(configuration.visibilityArchival.state, 'enabled');
   await assert.rejects(
     transport.execute(namespaces.archivedExecutions, {
       namespace: disabledNamespace,
@@ -150,10 +140,7 @@ export async function verifyArchival(
         { signal },
       ),
     (result) =>
-      result.entries.some(
-        (entry) =>
-          wireRecordSchema.parse(entry.execution).runId === execution.runId,
-      ),
+      result.entries.some((entry) => entry.execution.runId === execution.runId),
   );
   assert.equal(archived.observation.source, 'archival');
   assert.equal(archived.entries.length, 1);

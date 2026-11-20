@@ -1,13 +1,9 @@
 import assert from 'node:assert/strict';
 import type { Client } from '@temporalio/client';
-import proto from '@temporalio/proto';
 import { batchOperations, workflowOperations } from 'temporal-gateway';
 import type { OperationTransport, WorkflowExecution } from 'temporal-gateway';
 import { until } from './environment.ts';
 import type { probeWorkflow } from './workflows.ts';
-
-const { BatchOperationState, WorkflowExecutionStatus } =
-  proto.temporal.api.enums.v1;
 
 export async function verifyBatchOperations({
   client,
@@ -39,7 +35,7 @@ export async function verifyBatchOperations({
   const empty = await until(
     'zero-target batch',
     (signal) => describe(zeroJobId, signal),
-    (job) => job.state === BatchOperationState.BATCH_OPERATION_STATE_COMPLETED,
+    (job) => job.state === 'completed',
   );
   assert.equal(empty.totalOperationCount, '0');
   assert.equal(empty.completeOperationCount, '0');
@@ -81,10 +77,8 @@ export async function verifyBatchOperations({
         return result.status;
       }),
     );
-  const isRunning = (status: number | undefined) =>
-    status === WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_RUNNING;
-  const isTerminated = (status: number | undefined) =>
-    status === WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_TERMINATED;
+  const isRunning = (status: string) => status === 'running';
+  const isTerminated = (status: string) => status === 'terminated';
   assert.ok((await statuses(AbortSignal.timeout(10_000))).every(isRunning));
   const jobId = `${prefix}-batch-stop`;
   const start = await transport.execute(batchOperations.start, {
@@ -106,12 +100,16 @@ export async function verifyBatchOperations({
     'The batch completed all targets before stop',
   );
   const running = await describe(jobId, AbortSignal.timeout(10_000));
-  assert.equal(
-    running.state,
-    BatchOperationState.BATCH_OPERATION_STATE_RUNNING,
-  );
+  assert.equal(running.state, 'running');
   assert.ok(running.target.type === 'exact');
-  assert.equal(running.target.executions.length, targets.length);
+  assert.deepEqual(
+    running.target.executions.map(({ type, businessId, runId }) => [
+      type,
+      businessId,
+      runId,
+    ]),
+    targets.map(({ workflowId, runId }) => ['workflow', workflowId, runId]),
+  );
   const stop = await transport.execute(batchOperations.stop, {
     namespace,
     jobId,
@@ -121,7 +119,7 @@ export async function verifyBatchOperations({
   const stopped = await until(
     'terminal stopped batch job',
     (signal) => describe(jobId, signal),
-    (job) => job.state === BatchOperationState.BATCH_OPERATION_STATE_FAILED,
+    (job) => job.state === 'failed',
   );
   const observed = await statuses(AbortSignal.timeout(10_000));
   assert.ok(

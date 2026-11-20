@@ -1,3 +1,4 @@
+import { inspectWorkflowStatus } from '../execution-information.js';
 import proto, { type temporal } from '@temporalio/proto';
 import {
   workflowExecutionSchema,
@@ -30,7 +31,7 @@ export function information(
       workflowId: info.execution.workflowId,
       runId: info.execution.runId,
     }),
-    status: info.status ?? undefined,
+    ...inspectWorkflowStatus(info.status),
     workflowType: info.type?.name ?? undefined,
     startTime: time(raw.startTime),
     closeTime: time(raw.closeTime),

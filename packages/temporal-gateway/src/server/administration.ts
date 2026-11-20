@@ -1,3 +1,12 @@
+import {
+  inspectClusterInformation,
+  inspectHealth,
+  inspectSystemInformation,
+  inspectNamespace,
+} from '../administration-information.js';
+import { inspectScheduleSummary } from '../schedule-information.js';
+import { information } from './workflow-information.js';
+import { inspectScheduleDescription } from '../schedule-information.js';
 import { inspectVisibilityCount } from '../visibility.js';
 import type { Connection, Client } from '@temporalio/client';
 import type { DataConverter } from '@temporalio/common';
@@ -126,9 +135,11 @@ export function createAdministrationOperations(
 
   return [
     read(namespace.describe, async (input) =>
-      normalizeMessage(
-        service.DescribeNamespaceResponse,
-        await rpc.describeNamespace(input),
+      inspectNamespace(
+        normalizeMessage(
+          service.DescribeNamespaceResponse,
+          await rpc.describeNamespace(input),
+        ),
       ),
     ),
     page(namespace.list, async ({ pageSize, cursor: continuation }) => {
@@ -139,7 +150,7 @@ export function createAdministrationOperations(
       const schema = service.DescribeNamespaceResponse;
       return {
         entries: response.namespaces.map((entry) =>
-          normalizeMessage(schema, schema.create(entry)),
+          inspectNamespace(normalizeMessage(schema, schema.create(entry))),
         ),
         cursor: cursor(response.nextPageToken),
         observation: normalizeMessage(service.ListNamespacesResponse, response),
@@ -207,7 +218,7 @@ export function createAdministrationOperations(
     ),
     page(
       namespace.archivedExecutions,
-      async ({ cursor: continuation, ...input }) => {
+      async ({ cursor: continuation, ...input }, context) => {
         const response = await rpc
           .listArchivedWorkflowExecutions({
             ...input,
@@ -238,7 +249,12 @@ export function createAdministrationOperations(
         const schema = api.workflow.v1.WorkflowExecutionInfo;
         return {
           entries: response.executions.map((entry) =>
-            normalizeMessage(schema, schema.create(entry)),
+            information(
+              input.namespace,
+              context.request.scope.connectionId,
+              entry,
+              normalizeMessage(schema, schema.create(entry)),
+            ),
           ),
           cursor: cursor(response.nextPageToken),
           observation: { source: 'archival' },
@@ -307,15 +323,19 @@ export function createAdministrationOperations(
       identity,
     ),
     read(namespace.systemInformation, async () =>
-      normalizeMessage(
-        service.GetSystemInfoResponse,
-        await rpc.getSystemInfo({}),
+      inspectSystemInformation(
+        normalizeMessage(
+          service.GetSystemInfoResponse,
+          await rpc.getSystemInfo({}),
+        ),
       ),
     ),
     read(namespace.clusterInformation, async () =>
-      normalizeMessage(
-        service.GetClusterInfoResponse,
-        await rpc.getClusterInfo({}),
+      inspectClusterInformation(
+        normalizeMessage(
+          service.GetClusterInfoResponse,
+          await rpc.getClusterInfo({}),
+        ),
       ),
     ),
     read(namespace.health, async () => {
@@ -328,9 +348,8 @@ export function createAdministrationOperations(
           retry: 'do-not-retry',
           outcome: 'not-dispatched',
         });
-      return normalizeMessage(
-        proto.grpc.health.v1.HealthCheckResponse,
-        await connection.healthService.check({ service: '' }),
+      return inspectHealth(
+        (await connection.healthService.check({ service: '' })).status,
       );
     }),
     read(namespace.indexSearchAttributeSchema, async () => {
@@ -364,13 +383,7 @@ export function createAdministrationOperations(
         service.DescribeScheduleResponse,
         await rpc.describeSchedule(input),
       );
-      const { schedule: definition, info, conflictToken } = observation;
-      return schedule.describe.output.parse({
-        schedule: definition,
-        info,
-        conflictToken,
-        observation,
-      });
+      return inspectScheduleDescription(observation);
     }),
     read(schedule.count, async (input) =>
       inspectVisibilityCount(
@@ -392,7 +405,9 @@ export function createAdministrationOperations(
         const schema = api.schedule.v1.ScheduleListEntry;
         return {
           entries: response.schedules.map((entry) =>
-            normalizeMessage(schema, schema.create(entry)),
+            inspectScheduleSummary(
+              normalizeMessage(schema, schema.create(entry)),
+            ),
           ),
           cursor: cursor(response.nextPageToken),
           observation: normalizeMessage(

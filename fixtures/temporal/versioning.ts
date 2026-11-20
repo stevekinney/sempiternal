@@ -13,7 +13,6 @@ import {
 import {
   deploymentOperations,
   readTaskQueueSection,
-  wireRecordSchema,
   workerOperations,
   workflowControlOperations,
   workflowOperations,
@@ -34,7 +33,7 @@ async function verifyDeploymentAdministration(
     requestId: randomUUID(),
   });
   assert.equal(created.outcome, 'accepted');
-  const conflictToken = created.observation.conflictToken;
+  const conflictToken = created.conflictToken;
   assert.ok(typeof conflictToken === 'string');
   const manager = await transport.execute(operations.setManager, {
     ...target,
@@ -42,20 +41,18 @@ async function verifyDeploymentAdministration(
     change: { kind: 'self' },
   });
   assert.equal(manager.outcome, 'accepted');
-  const observed = wireRecordSchema.parse(
-    (await transport.execute(operations.describe, target)).workerDeploymentInfo,
-  );
+  const observed = (await transport.execute(operations.describe, target))
+    .workerDeploymentInfo;
   assert.equal(observed.managerIdentity, 'toolkit-operations');
-  const managerToken = manager.observation.conflictToken;
+  const managerToken = manager.conflictToken;
   assert.ok(typeof managerToken === 'string');
   await transport.execute(operations.setManager, {
     ...target,
     conflictToken: managerToken,
     change: { kind: 'clear' },
   });
-  const unmanaged = wireRecordSchema.parse(
-    (await transport.execute(operations.describe, target)).workerDeploymentInfo,
-  );
+  const unmanaged = (await transport.execute(operations.describe, target))
+    .workerDeploymentInfo;
   assert.equal(unmanaged.managerIdentity ?? '', '');
   assert.equal(
     (
@@ -66,23 +63,16 @@ async function verifyDeploymentAdministration(
     ).outcome,
     'accepted',
   );
-  const described = wireRecordSchema.parse(
-    (await transport.execute(operations.describeVersion, version))
-      .workerDeploymentVersionInfo,
-  );
+  const described = (
+    await transport.execute(operations.describeVersion, version)
+  ).workerDeploymentVersionInfo;
   assert.deepEqual(described.deploymentVersion, {
-    deploymentName: deployment,
+    deployment,
     buildId: version.buildId,
   });
-  const readMetadata = async () => {
-    const response = await transport.execute(
-      operations.describeVersion,
-      version,
-    );
-    const info = wireRecordSchema.parse(response.workerDeploymentVersionInfo);
-    const metadata = wireRecordSchema.parse(info.metadata ?? {});
-    return wireRecordSchema.parse(metadata.entries ?? {});
-  };
+  const readMetadata = async () =>
+    (await transport.execute(operations.describeVersion, version))
+      .workerDeploymentVersionInfo.metadata;
   const label = {
     data: Buffer.from('fixture deployment metadata').toString('base64'),
   };
@@ -188,24 +178,8 @@ export async function verifyWorkerDeployments(options: {
                 { signal },
               ),
             (result) => {
-              const summary = result.workerDeploymentInfo;
-              if (
-                !summary ||
-                typeof summary !== 'object' ||
-                Array.isArray(summary) ||
-                !Array.isArray(summary.versionSummaries)
-              )
-                return false;
-              const builds = summary.versionSummaries.flatMap((entry) =>
-                entry &&
-                typeof entry === 'object' &&
-                !Array.isArray(entry) &&
-                entry.deploymentVersion &&
-                typeof entry.deploymentVersion === 'object' &&
-                !Array.isArray(entry.deploymentVersion) &&
-                typeof entry.deploymentVersion.buildId === 'string'
-                  ? [entry.deploymentVersion.buildId]
-                  : [],
+              const builds = result.workerDeploymentInfo.versionSummaries.map(
+                (entry) => entry.deploymentVersion.buildId,
               );
               return [...trackedBuilds].every((build) =>
                 builds.includes(build),
@@ -406,22 +380,19 @@ export async function verifyWorkerDeployments(options: {
             ).workflowExecutionInfo?.versioningInfo?.deploymentVersion?.buildId,
             'one',
           );
-          const drainage = proto.temporal.api.enums.v1.VersionDrainageStatus;
           const observeDrainage = async (signal: AbortSignal) => {
             const version = await transport.execute(
               deploymentOperations.describeVersion,
               { namespace, deployment, buildId: 'one' },
               { signal },
             );
-            const info = wireRecordSchema.parse(
-              version.workerDeploymentVersionInfo,
-            );
-            return wireRecordSchema.parse(info.drainageInfo ?? {}).status;
+            return version.workerDeploymentVersionInfo.drainage;
           };
           await until(
             'the old build remains draining with an open pinned workflow',
             observeDrainage,
-            (status) => status === drainage.VERSION_DRAINAGE_STATUS_DRAINING,
+            (drainage) =>
+              drainage.type === 'observed' && drainage.status === 'draining',
           );
 
           const execution: WorkflowExecution = {
@@ -496,7 +467,8 @@ export async function verifyWorkerDeployments(options: {
           await until(
             'the old build drains after its pinned work completes',
             observeDrainage,
-            (status) => status === drainage.VERSION_DRAINAGE_STATUS_DRAINED,
+            (drainage) =>
+              drainage.type === 'observed' && drainage.status === 'drained',
           );
           return {
             deployment,

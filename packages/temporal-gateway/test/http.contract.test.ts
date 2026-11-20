@@ -68,7 +68,8 @@ test('a rejected Query returns its recorded Workflow status as an error instead 
     (error: unknown) =>
       error instanceof TemporalOperationError &&
       error.detail.code === 'CONFLICT' &&
-      error.detail.details?.status === 2,
+      error.detail.details?.status === 'completed' &&
+      error.detail.details?.statusCode === 2,
   );
 });
 

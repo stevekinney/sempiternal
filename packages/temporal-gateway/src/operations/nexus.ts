@@ -1,3 +1,9 @@
+import { nexusSummarySchema } from '../execution-information.js';
+import { nexusEndpointSchema } from '../nexus-endpoint.js';
+import {
+  nexusInformationSchema,
+  pendingNexusInformationSchema,
+} from '../execution-information.js';
 import { z } from 'zod';
 import { temporalFailureSchema } from '../failure.js';
 import { visibilityCountSchema } from '../visibility.js';
@@ -24,9 +30,9 @@ import {
   name,
   namespaceInput,
   namespaceReference,
+  operationalPage,
   pagedRead,
   rawCommand,
-  rawRead,
   requestId,
 } from './shared.js';
 
@@ -64,7 +70,7 @@ const standalone = { ...namespaceInput, operationId: name, runId: runIdSchema };
 const observedExecution = z.strictObject({
   runId: runIdSchema,
   outcome: singlePayloadOutcomeSchema.optional(),
-  info: wireRecordSchema,
+  info: nexusInformationSchema,
   input: payloadSchema.optional(),
   lastAttemptFailure: temporalFailureSchema.optional(),
   longPollToken: base64Schema.optional(),
@@ -114,33 +120,44 @@ const invalidates = [
 ];
 
 export const nexusOperations = {
-  listEndpoints: pagedRead({
+  listEndpoints: defineOperation({
     id: 'nexus-endpoint.list',
+    family: 'nexus-endpoint',
+    behavior: 'read',
+    output: operationalPage.extend({ entries: z.array(nexusEndpointSchema) }),
     input: z.strictObject({ ...pageInput, name: name.optional() }),
     reference: connectionReference,
   }),
-  describeEndpoint: rawRead({
+  describeEndpoint: defineOperation({
     id: 'nexus-endpoint.describe',
+    family: 'nexus-endpoint',
+    behavior: 'read',
+    output: z.strictObject({
+      endpoint: nexusEndpointSchema,
+      observation: wireRecordSchema,
+    }),
     input: z.strictObject(endpoint),
     reference: endpointReference,
   }),
-  createEndpoint: rawCommand(
-    {
-      id: 'nexus-endpoint.create',
-      input: z.strictObject(endpointSpec),
-      reference: connectionReference,
-    },
-    ['nexus-endpoint.list'],
-  ),
-  updateEndpoint: rawCommand(
-    {
-      id: 'nexus-endpoint.update',
-      input: z.strictObject({ ...endpointVersion, ...endpointSpec }),
-      reference: endpointReference,
-    },
-    ['nexus-endpoint.list', 'nexus-endpoint.describe'],
-    'operation-specific',
-  ),
+  createEndpoint: defineOperation({
+    id: 'nexus-endpoint.create',
+    family: 'nexus-endpoint',
+    behavior: 'command',
+    input: z.strictObject(endpointSpec),
+    output: acknowledgementSchema.extend({ endpoint: nexusEndpointSchema }),
+    reference: connectionReference,
+    invalidates: ['nexus-endpoint.list'],
+  }),
+  updateEndpoint: defineOperation({
+    id: 'nexus-endpoint.update',
+    family: 'nexus-endpoint',
+    behavior: 'command',
+    idempotency: 'operation-specific',
+    input: z.strictObject({ ...endpointVersion, ...endpointSpec }),
+    output: acknowledgementSchema.extend({ endpoint: nexusEndpointSchema }),
+    reference: endpointReference,
+    invalidates: ['nexus-endpoint.list', 'nexus-endpoint.describe'],
+  }),
   deleteEndpoint: rawCommand(
     {
       id: 'nexus-endpoint.delete',
@@ -158,7 +175,7 @@ export const nexusOperations = {
     output: z.strictObject({
       events: z.array(historyEventSchema),
       historyIncomplete: z.boolean(),
-      pending: wireRecordSchema.optional(),
+      pending: pendingNexusInformationSchema.optional(),
     }),
     reference: attachedReference,
   }),
@@ -187,11 +204,14 @@ export const nexusOperations = {
     invalidates,
     correlation: ({ requestId }) => ({ requestId }),
   }),
-  list: pagedRead({
-    id: 'standalone-nexus.list',
-    input: z.strictObject(criteria),
-    reference: namespaceReference,
-  }),
+  list: pagedRead(
+    {
+      id: 'standalone-nexus.list',
+      input: z.strictObject(criteria),
+      reference: namespaceReference,
+    },
+    nexusSummarySchema,
+  ),
   count: defineOperation({
     id: 'standalone-nexus.count',
     family: 'standalone-nexus',

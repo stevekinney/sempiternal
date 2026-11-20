@@ -75,7 +75,8 @@ test('Describe pending collections default to arrays and malformed collections f
     execution,
     1,
   );
-  assert.deepEqual(observed.activities, [{ activityId: 'activity' }]);
+  assert.equal(observed.activities[0]?.activityId, 'activity');
+  assert.equal(observed.activities[0]?.state, 'unspecified');
   assert.deepEqual(observed.children, []);
   assert.deepEqual(observed.nexus, []);
   assert.equal(observed.workflowTask, undefined);

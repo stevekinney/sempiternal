@@ -2,12 +2,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Client } from '@temporalio/client';
 import proto from '@temporalio/proto';
-import { nexusOperations, wireRecordSchema } from 'temporal-gateway';
+import { nexusOperations } from 'temporal-gateway';
 import type { OperationTransport } from 'temporal-gateway';
 import { operationErrorMatches, until } from './environment.ts';
 
-const { EventType, NexusOperationExecutionStatus, PendingNexusOperationState } =
-  proto.temporal.api.enums.v1;
+const { EventType } = proto.temporal.api.enums.v1;
 
 export async function verifyStandaloneNexus(options: {
   transport: OperationTransport;
@@ -94,10 +93,7 @@ export async function verifyStandaloneNexus(options: {
   assert.ok(described.input);
   assert.ok(described.outcome?.type === 'success');
   assert.equal(described.outcome.payloads[0].data, expected);
-  assert.equal(
-    wireRecordSchema.parse(described.info).status,
-    NexusOperationExecutionStatus.NEXUS_OPERATION_EXECUTION_STATUS_COMPLETED,
-  );
+  assert.equal(described.info.status, 'completed');
 
   const retried = await start('retry', 'preview-retry');
   const retrying = await until(
@@ -105,12 +101,8 @@ export async function verifyStandaloneNexus(options: {
     (signal) =>
       transport.execute(nexusOperations.describe, retried, { signal }),
     (result) => {
-      const info = wireRecordSchema.parse(result.info);
-      return (
-        info.status ===
-          NexusOperationExecutionStatus.NEXUS_OPERATION_EXECUTION_STATUS_RUNNING &&
-        !!result.lastAttemptFailure
-      );
+      const info = result.info;
+      return info.status === 'running' && !!result.lastAttemptFailure;
     },
   );
   assert.ok(retrying.lastAttemptFailure?.message);
@@ -129,37 +121,32 @@ export async function verifyStandaloneNexus(options: {
       failedResult.outcome.failure.cause,
   );
   assert.equal(
-    wireRecordSchema.parse(
-      (await transport.execute(nexusOperations.describe, failed)).info,
-    ).status,
-    NexusOperationExecutionStatus.NEXUS_OPERATION_EXECUTION_STATUS_FAILED,
+    (await transport.execute(nexusOperations.describe, failed)).info.status,
+    'failed',
   );
 
   const active = await start('hold', 'standalone-cancel-first');
   const readActive = async (signal: AbortSignal) =>
-    wireRecordSchema.parse(
-      (await transport.execute(nexusOperations.describe, active, { signal }))
-        .info,
-    );
+    (await transport.execute(nexusOperations.describe, active, { signal }))
+      .info;
   const started = await until(
     'standalone Nexus async handler starts',
     readActive,
-    (entry) =>
-      entry.state ===
-      PendingNexusOperationState.PENDING_NEXUS_OPERATION_STATE_STARTED,
+    (entry) => entry.state === 'started',
   );
   assert.ok(started.operationToken);
   assert.ok(Array.isArray(started.links));
   const handlerId = `${prefix}-nexus-held-standalone-cancel-first`;
-  const handlerLink = started.links
-    .map((link) =>
-      wireRecordSchema.parse(wireRecordSchema.parse(link).workflowEvent ?? {}),
-    )
-    .find(
-      (link) =>
-        link.namespace === handlerNamespace && link.workflowId === handlerId,
-    );
-  assert.ok(handlerLink && typeof handlerLink.runId === 'string');
+  const handlerLink = started.links.find(
+    (link) =>
+      link.type === 'workflow-event' &&
+      link.namespace === handlerNamespace &&
+      link.workflowId === handlerId,
+  );
+  assert.ok(
+    handlerLink?.type === 'workflow-event' &&
+      typeof handlerLink.runId === 'string',
+  );
   const requestId = randomUUID();
   const cancellation = {
     ...active,
@@ -175,10 +162,7 @@ export async function verifyStandaloneNexus(options: {
     readActive,
     (entry) => !!entry.cancellationInfo,
   );
-  assert.equal(
-    requested.status,
-    NexusOperationExecutionStatus.NEXUS_OPERATION_EXECUTION_STATUS_RUNNING,
-  );
+  assert.equal(requested.status, 'running');
   const handler = handlerClient.workflow.getHandle(
     handlerId,
     handlerLink.runId,
@@ -202,7 +186,7 @@ export async function verifyStandaloneNexus(options: {
   assert.equal(canceled.outcome.type, 'failure');
   assert.equal(
     (await readActive(AbortSignal.timeout(5000))).status,
-    NexusOperationExecutionStatus.NEXUS_OPERATION_EXECUTION_STATUS_CANCELED,
+    'canceled',
   );
   assert.equal(
     (await transport.execute(nexusOperations.cancel, cancellation)).outcome,

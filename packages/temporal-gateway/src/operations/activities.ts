@@ -1,3 +1,6 @@
+import { appliedActivityOptionsSchema } from '../execution-information.js';
+import { activitySummarySchema } from '../execution-information.js';
+import { activityInformationSchema } from '../execution-information.js';
 import { z } from 'zod';
 import { visibilityCountSchema } from '../visibility.js';
 import { temporalFailureSchema } from '../failure.js';
@@ -29,7 +32,7 @@ const observedActivity = z.strictObject({
   runId: runIdSchema,
   outcome: payloadsOutcomeSchema.optional(),
   retryState: z.number().int().optional(),
-  info: wireRecordSchema,
+  info: activityInformationSchema,
   input: z.array(payloadSchema).optional(),
   heartbeatDetails: z.array(payloadSchema).optional(),
   lastFailure: temporalFailureSchema.optional(),
@@ -202,11 +205,14 @@ export const activityOperations = {
     output: polledResult,
     reference: activityReference,
   }),
-  list: pagedRead({
-    id: 'standalone-activity.list',
-    input: z.strictObject(criteria),
-    reference: namespaceReference,
-  }),
+  list: pagedRead(
+    {
+      id: 'standalone-activity.list',
+      input: z.strictObject(criteria),
+      reference: namespaceReference,
+    },
+    activitySummarySchema,
+  ),
   count: defineOperation({
     id: 'standalone-activity.count',
     family: 'standalone-activity',
@@ -268,26 +274,30 @@ export const activityOperations = {
     invalidates,
     'request-id',
   ),
-  updateOptions: rawCommand(
-    {
-      id: 'standalone-activity.update-options',
-      input: z.strictObject({
-        ...activity,
-        ...requestId,
-        change: optionChange(
-          z
-            .strictObject({
-              ...optionFields,
-              startDelay: durationSchema.optional(),
-            })
-            .refine(nonempty),
-        ),
-      }),
-      reference: activityReference,
-    },
-    invalidates,
-    'request-id',
-  ),
+  updateOptions: defineOperation({
+    id: 'standalone-activity.update-options',
+    input: z.strictObject({
+      ...activity,
+      ...requestId,
+      change: optionChange(
+        z
+          .strictObject({
+            ...optionFields,
+            startDelay: durationSchema.optional(),
+          })
+          .refine(nonempty),
+      ),
+    }),
+    reference: activityReference,
+    family: 'standalone-activity',
+    behavior: 'command',
+    idempotency: 'request-id',
+    output: acknowledgementSchema.extend({
+      appliedOptions: appliedActivityOptionsSchema,
+    }),
+    invalidates: invalidates,
+    correlation: ({ requestId }) => ({ requestId }),
+  }),
   pauseAttached: rawCommand(
     {
       id: 'attached-activity.pause',
@@ -317,16 +327,20 @@ export const activityOperations = {
     },
     workflowInvalidates,
   ),
-  updateAttachedOptions: rawCommand(
-    {
-      id: 'attached-activity.update-options',
-      input: exactAttachedActivity.extend({
-        change: optionChange(z.strictObject(optionFields).refine(nonempty)),
-      }),
-      reference: workflowActivityReference,
-    },
-    workflowInvalidates,
-  ),
+  updateAttachedOptions: defineOperation({
+    id: 'attached-activity.update-options',
+    input: exactAttachedActivity.extend({
+      change: optionChange(z.strictObject(optionFields).refine(nonempty)),
+    }),
+    reference: workflowActivityReference,
+    family: 'attached-activity',
+    behavior: 'command',
+    idempotency: 'none',
+    output: acknowledgementSchema.extend({
+      appliedOptions: appliedActivityOptionsSchema,
+    }),
+    invalidates: workflowInvalidates,
+  }),
   heartbeatAttached: rawCommand(
     {
       id: 'attached-activity.heartbeat',

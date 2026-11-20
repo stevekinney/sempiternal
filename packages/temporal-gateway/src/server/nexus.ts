@@ -1,3 +1,9 @@
+import { inspectNexusSummary } from '../execution-information.js';
+import { inspectNexusEndpoint } from '../nexus-endpoint.js';
+import {
+  inspectNexusInformation,
+  inspectPendingNexusInformation,
+} from '../execution-information.js';
 import { inspectFailure } from '../failure.js';
 import { inspectVisibilityCount } from '../visibility.js';
 import type { Connection, Client } from '@temporalio/client';
@@ -98,7 +104,9 @@ export function createNexusOperations(
         const schema = api.nexus.v1.Endpoint;
         return {
           entries: response.endpoints.map((entry) =>
-            normalizeMessage(schema, schema.create(entry)),
+            inspectNexusEndpoint(
+              normalizeMessage(schema, schema.create(entry)),
+            ),
           ),
           cursor: cursor(response.nextPageToken),
           observation: normalizeMessage(
@@ -108,36 +116,44 @@ export function createNexusOperations(
         };
       },
     ),
-    read(nexus.describeEndpoint, async ({ endpointId }) =>
-      normalizeMessage(
+    read(nexus.describeEndpoint, async ({ endpointId }) => {
+      const observation = normalizeMessage(
         operator.GetNexusEndpointResponse,
         await operatorRpc.getNexusEndpoint({ id: endpointId }),
-      ),
-    ),
-    command(nexus.createEndpoint, async (input, _, send) =>
-      accepted(
-        normalizeMessage(
-          operator.CreateNexusEndpointResponse,
-          await send(() =>
-            operatorRpc.createNexusEndpoint({ spec: endpointSpec(input) }),
-          ),
+      );
+      return {
+        endpoint: inspectNexusEndpoint(observation.endpoint),
+        observation,
+      };
+    }),
+    command(nexus.createEndpoint, async (input, _, send) => {
+      const observation = normalizeMessage(
+        operator.CreateNexusEndpointResponse,
+        await send(() =>
+          operatorRpc.createNexusEndpoint({ spec: endpointSpec(input) }),
         ),
-      ),
-    ),
-    command(nexus.updateEndpoint, async (input, _, send) =>
-      accepted(
-        normalizeMessage(
-          operator.UpdateNexusEndpointResponse,
-          await send(() =>
-            operatorRpc.updateNexusEndpoint({
-              id: input.endpointId,
-              version: Long.fromString(input.version),
-              spec: endpointSpec(input),
-            }),
-          ),
+      );
+      return {
+        ...accepted(observation),
+        endpoint: inspectNexusEndpoint(observation.endpoint),
+      };
+    }),
+    command(nexus.updateEndpoint, async (input, _, send) => {
+      const observation = normalizeMessage(
+        operator.UpdateNexusEndpointResponse,
+        await send(() =>
+          operatorRpc.updateNexusEndpoint({
+            id: input.endpointId,
+            version: Long.fromString(input.version),
+            spec: endpointSpec(input),
+          }),
         ),
-      ),
-    ),
+      );
+      return {
+        ...accepted(observation),
+        endpoint: inspectNexusEndpoint(observation.endpoint),
+      };
+    }),
     command(nexus.deleteEndpoint, async ({ endpointId, version }, _, send) =>
       accepted(
         normalizeMessage(
@@ -213,9 +229,11 @@ export function createNexusOperations(
         historyIncomplete: !!continuation,
         ...(pending
           ? {
-              pending: normalizeMessage(
-                api.workflow.v1.PendingNexusOperationInfo,
-                api.workflow.v1.PendingNexusOperationInfo.create(pending),
+              pending: inspectPendingNexusInformation(
+                normalizeMessage(
+                  api.workflow.v1.PendingNexusOperationInfo,
+                  api.workflow.v1.PendingNexusOperationInfo.create(pending),
+                ),
               ),
             }
           : {}),
@@ -288,7 +306,7 @@ export function createNexusOperations(
       const { lastAttemptFailure, ...info } = wireRecordSchema.parse(raw.info);
       return nexus.describe.output.parse({
         ...fields,
-        info,
+        info: inspectNexusInformation(info),
         input: input.includeInput ? payload : undefined,
         outcome: input.includeOutcome ? observedNexusOutcome(raw) : undefined,
         lastAttemptFailure:
@@ -344,7 +362,7 @@ export function createNexusOperations(
       const schema = api.nexus.v1.NexusOperationExecutionListInfo;
       return {
         entries: response.operations.map((entry) =>
-          normalizeMessage(schema, schema.create(entry)),
+          inspectNexusSummary(normalizeMessage(schema, schema.create(entry))),
         ),
         cursor: cursor(response.nextPageToken),
         observation: normalizeMessage(

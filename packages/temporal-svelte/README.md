@@ -62,7 +62,7 @@ The finite operational factories take a `transport` getter, `readTarget`, and op
 | Export | Use |
 | --- | --- |
 | `createWorkerResource` | Read an exact Worker instance key. A display identity can identify multiple instances. |
-| `createDeploymentResource` | Read a Worker Deployment by namespace and deployment name. |
+| `createDeploymentResource` | Read a Worker Deployment by namespace and deployment name, including routing and version drainage. |
 | `createStandaloneActivityResource`, `createStandaloneNexusResource` | Read a standalone execution by its exact namespace, ID, and Run ID. |
 | `createNexusEndpointResource`, `createAttachedNexusResource` | Read an endpoint by registry ID or a Workflow's attached Nexus operation by exact caller run and scheduled event ID. Supply `transport` and `readTarget` getters, with optional `initial` and `freshness`. |
 | `createScheduleResource`, `createBatchResource` | Read Schedule state or batch progress by the namespace and resource identifier. |

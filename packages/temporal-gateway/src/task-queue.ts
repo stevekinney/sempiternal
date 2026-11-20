@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { namedCode } from './execution-information.js';
 import { deploymentVersion } from './versioning.js';
 import {
   base64Schema,
   decimalSchema,
   preciseTimeSchema,
+  payloadSchema,
   wireRecordSchema,
   type WireRecord,
   type WireValue,
@@ -213,20 +215,80 @@ function inspectRouting(value: WireValue | undefined) {
   });
 }
 
+const deploymentVersionStatus = namedCode([
+  'unspecified',
+  'inactive',
+  'current',
+  'ramping',
+  'draining',
+  'drained',
+  'created',
+]);
+const drainageStatus = namedCode(['unspecified', 'draining', 'drained']);
+const deploymentVersionIdentity = z.strictObject({
+  deployment: z.string().min(1),
+  buildId: z.string().min(1),
+});
+const versionSummary = z.strictObject({
+  deploymentVersion: deploymentVersionIdentity,
+  status: deploymentVersionStatus.schema,
+  statusCode: z.number().int(),
+  drainage: z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('unreported') }),
+    z.strictObject({
+      type: z.literal('observed'),
+      status: drainageStatus.schema,
+      statusCode: z.number().int(),
+      lastChecked: preciseTimeSchema.optional(),
+      lastChanged: preciseTimeSchema.optional(),
+    }),
+  ]),
+});
+function inspectVersionSummary(raw: WireRecord) {
+  const status = deploymentVersionStatus.inspect(raw.status);
+  const drainage = record(raw.drainageInfo);
+  const observed = drainageStatus.inspect(drainage.status);
+  return versionSummary.parse({
+    deploymentVersion: deploymentVersion(raw.deploymentVersion),
+    status: status.name,
+    statusCode: status.code,
+    drainage:
+      raw.drainageInfo === undefined
+        ? { type: 'unreported' }
+        : {
+            type: 'observed',
+            status: observed.name,
+            statusCode: observed.code,
+            lastChecked: time(drainage.lastCheckedTime),
+            lastChanged: time(drainage.lastChangedTime),
+          },
+  });
+}
+const workerDeploymentInformation = z.strictObject({
+  name: z.string().min(1),
+  managerIdentity: z.string().optional(),
+  versionSummaries: z.array(versionSummary),
+});
 export const deploymentDescriptionSchema = z.strictObject({
   conflictToken: base64Schema.min(1),
-  workerDeploymentInfo: wireRecordSchema,
+  workerDeploymentInfo: workerDeploymentInformation,
   routing: routingConfigurationSchema,
   observation: wireRecordSchema,
 });
 
 export function inspectDeploymentDescription(observation: WireRecord) {
+  const info = wireRecordSchema.parse(observation.workerDeploymentInfo);
   return deploymentDescriptionSchema.parse({
     conflictToken: observation.conflictToken,
-    workerDeploymentInfo: observation.workerDeploymentInfo,
-    routing: inspectRouting(
-      record(observation.workerDeploymentInfo).routingConfig,
-    ),
+    workerDeploymentInfo: {
+      name: info.name,
+      managerIdentity: info.managerIdentity || undefined,
+      versionSummaries: z
+        .array(wireRecordSchema)
+        .parse(info.versionSummaries ?? [])
+        .map(inspectVersionSummary),
+    },
+    routing: inspectRouting(info.routingConfig),
     observation,
   });
 }
@@ -329,7 +391,9 @@ const statisticsReport = z.discriminatedUnion('state', [
   }),
 ]);
 export const deploymentVersionDescriptionSchema = z.strictObject({
-  workerDeploymentVersionInfo: wireRecordSchema,
+  workerDeploymentVersionInfo: versionSummary.extend({
+    metadata: z.record(z.string(), payloadSchema),
+  }),
   taskQueues: z.array(
     z.strictObject({
       name: z.string().min(1),
@@ -347,8 +411,12 @@ export function inspectDeploymentVersionDescription(
   observation: WireRecord,
   requested: boolean,
 ) {
+  const raw = wireRecordSchema.parse(observation.workerDeploymentVersionInfo);
   return deploymentVersionDescriptionSchema.parse({
-    workerDeploymentVersionInfo: observation.workerDeploymentVersionInfo,
+    workerDeploymentVersionInfo: {
+      ...inspectVersionSummary(raw),
+      metadata: record(raw.metadata).entries ?? {},
+    },
     taskQueues: z
       .array(wireRecordSchema)
       .parse(observation.versionTaskQueues ?? [])
@@ -359,6 +427,19 @@ export function inspectDeploymentVersionDescription(
           ? inspectQueueStatisticsReport(queue)
           : { state: 'not-requested' },
       })),
+    observation,
+  });
+}
+
+export const deploymentSummarySchema = z.strictObject({
+  name: z.string().min(1),
+  routing: routingConfigurationSchema,
+  observation: wireRecordSchema,
+});
+export function inspectDeploymentSummary(observation: WireRecord) {
+  return deploymentSummarySchema.parse({
+    name: observation.name,
+    routing: inspectRouting(observation.routingConfig),
     observation,
   });
 }

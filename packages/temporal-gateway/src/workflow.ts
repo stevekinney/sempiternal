@@ -1,3 +1,4 @@
+import { workflowStatusFields } from './execution-information.js';
 import { z } from 'zod';
 import { visibilityCountSchema } from './visibility.js';
 import { versioningOverrideSchema } from './versioning.js';
@@ -39,7 +40,7 @@ const historyExportInput = z.strictObject({
 });
 const description = z.strictObject({
   execution: workflowExecutionSchema,
-  status: z.number().int().optional(),
+  ...workflowStatusFields,
   workflowType: z.string().optional(),
   startTime: preciseTimeSchema.optional(),
   closeTime: preciseTimeSchema.optional(),
@@ -430,7 +431,8 @@ export const workflowOperations = {
     output: z.strictObject({
       source: workflowExecutionSchema,
       current: workflowExecutionSchema,
-      currentStatus: z.number().int().optional(),
+      currentStatus: workflowStatusFields.status,
+      currentStatusCode: workflowStatusFields.statusCode,
       boundary: historyEventHeaderSchema.required({ eventType: true }),
       input: resetParameters,
       observedAt: z.number(),

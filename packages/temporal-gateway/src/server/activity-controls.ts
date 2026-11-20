@@ -1,3 +1,4 @@
+import { inspectAppliedActivityOptions } from '../execution-information.js';
 import proto from '@temporalio/proto';
 import { activityOperations as activity } from '../operations/activities.js';
 import type { OperationInput } from '../operation.js';
@@ -147,13 +148,16 @@ export function createActivityControlOperations(
             }),
           ),
       );
-      return accepted(
-        normalizeMessage(
-          service.UpdateActivityExecutionOptionsResponse,
-          response,
-        ),
-        input.requestId,
+      const observation = normalizeMessage(
+        service.UpdateActivityExecutionOptionsResponse,
+        response,
       );
+      return {
+        ...accepted(observation, input.requestId),
+        appliedOptions: inspectAppliedActivityOptions(
+          observation.activityOptions,
+        ),
+      };
     }),
     command(
       activity.pauseAttached,
@@ -223,9 +227,16 @@ export function createActivityControlOperations(
             ...optionUpdate(change),
           }),
         );
-        return accepted(
-          normalizeMessage(service.UpdateActivityOptionsResponse, response),
+        const observation = normalizeMessage(
+          service.UpdateActivityOptionsResponse,
+          response,
         );
+        return {
+          ...accepted(observation),
+          appliedOptions: inspectAppliedActivityOptions(
+            observation.activityOptions,
+          ),
+        };
       },
     ),
   ];

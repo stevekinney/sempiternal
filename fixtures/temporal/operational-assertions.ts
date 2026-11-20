@@ -50,9 +50,8 @@ async function verifyNamespaceAdministration(
     retention: { seconds: '86400', nanos: 0 },
   });
   assert.equal(accepted.outcome, 'accepted');
-  const info = wireRecordSchema.parse(
-    (await observer.execute(namespaces.describe, target)).namespaceInfo,
-  );
+  const info = (await observer.execute(namespaces.describe, target))
+    .namespaceInfo;
   assert.equal(info.name, namespace);
   assert.equal(info.description, description);
   await assert.rejects(observer.execute(namespaces.list, {}), forbidden);
@@ -63,12 +62,7 @@ async function verifyNamespaceAdministration(
       pageSize: 1,
       cursor,
     });
-    if (
-      page.entries.some(
-        (entry) =>
-          wireRecordSchema.parse(entry.namespaceInfo).name === namespace,
-      )
-    ) {
+    if (page.entries.some((entry) => entry.namespaceInfo.name === namespace)) {
       listed = true;
       break;
     }
@@ -382,10 +376,7 @@ export async function verifyOperationalDomains(options: {
       {},
     );
     const health = await transport.execute(namespaceOperations.health, {});
-    assert.equal(
-      health.status,
-      proto.grpc.health.v1.HealthCheckResponse.ServingStatus.SERVING,
-    );
+    assert.equal(health.status, 'serving');
     assert.equal(cluster.serverVersion, count.serverVersion);
     assert.ok(
       typeof cluster.clusterId === 'string' && cluster.clusterId.length > 0,

@@ -95,6 +95,8 @@ export const executor = createOperationExecutor([
                 ? '737add34-1e68-4b7d-bf8c-97f0eecf9040'
                 : '78caa35c-2265-4b78-bccf-b3bfaac620cc',
             },
+            status: 'running' as const,
+            statusCode: 1,
             observation: {},
           },
         ],

@@ -1,3 +1,4 @@
+import { inspectWorkflowRule } from '../administration-information.js';
 import proto from '@temporalio/proto';
 import type { OperationDescriptor } from '../operation.js';
 import { namespaceOperations as rules } from '../operations/administration.js';
@@ -69,16 +70,15 @@ export function createWorkflowRuleOperations(
 ) {
   const { read, page, command } = createRpcAdapters(connection);
   return [
-    read(rules.rule, async (input) =>
-      rules.rule.output.parse(
-        normalizeMessage(
-          service.DescribeWorkflowRuleResponse,
-          await dispatchRule(rules.rule.descriptor, 'Describe', () =>
-            rpc.describeWorkflowRule(input),
-          ),
+    read(rules.rule, async (input) => {
+      const observation = normalizeMessage(
+        service.DescribeWorkflowRuleResponse,
+        await dispatchRule(rules.rule.descriptor, 'Describe', () =>
+          rpc.describeWorkflowRule(input),
         ),
-      ),
-    ),
+      );
+      return { rule: inspectWorkflowRule(observation.rule) };
+    }),
     page(rules.listRules, async ({ namespace, cursor: continuation }) => {
       const response = await dispatchRule(
         rules.listRules.descriptor,
@@ -92,7 +92,7 @@ export function createWorkflowRuleOperations(
       const schema = proto.temporal.api.rules.v1.WorkflowRule;
       return {
         entries: response.rules.map((rule) =>
-          normalizeMessage(schema, schema.create(rule)),
+          inspectWorkflowRule(normalizeMessage(schema, schema.create(rule))),
         ),
         cursor: cursor(response.nextPageToken),
         observation: normalizeMessage(

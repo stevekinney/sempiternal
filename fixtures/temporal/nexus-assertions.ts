@@ -7,10 +7,8 @@ import { Worker } from '@temporalio/worker';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import {
   readTaskQueueSection,
-  inspectTemporalCallback,
-  inspectTemporalLink,
+  inspectHistoryEventDetails,
   nexusOperations,
-  wireRecordSchema,
   workflowOperations,
 } from 'temporal-gateway';
 import type { OperationTransport, WorkflowExecution } from 'temporal-gateway';
@@ -19,8 +17,7 @@ import { echoHandler } from './nexus-handler.ts';
 import { verifyStandaloneNexus } from './standalone-nexus-assertions.ts';
 import type { nexusCallerWorkflow } from './workflows.ts';
 
-const { EventType, NexusOperationExecutionStatus, PendingNexusOperationState } =
-  proto.temporal.api.enums.v1;
+const { EventType } = proto.temporal.api.enums.v1;
 
 export async function verifyNexus(options: {
   environment: TestWorkflowEnvironment;
@@ -52,7 +49,7 @@ export async function verifyNexus(options: {
     targetNamespace: handlerNamespace,
     taskQueue: offlineQueue,
   });
-  const endpoint = wireRecordSchema.parse(created.observation.endpoint);
+  const endpoint = created.endpoint;
   assert.ok(
     typeof endpoint.id === 'string' && typeof endpoint.version === 'string',
   );
@@ -159,10 +156,9 @@ export async function verifyNexus(options: {
     ).endpoint,
     endpoint,
   );
-  const changed = wireRecordSchema.parse(
-    (await transport.execute(nexusOperations.updateEndpoint, update))
-      .observation.endpoint,
-  );
+  const changed = (
+    await transport.execute(nexusOperations.updateEndpoint, update)
+  ).endpoint;
   assert.ok(
     typeof changed.version === 'string' && changed.version !== endpoint.version,
   );
@@ -170,14 +166,11 @@ export async function verifyNexus(options: {
     transport.execute(nexusOperations.updateEndpoint, update),
     operationErrorMatches('CONFLICT', 'rejected'),
   );
-  const described = wireRecordSchema.parse(
-    (await transport.execute(nexusOperations.describeEndpoint, { endpointId }))
-      .endpoint,
-  );
-  const expectedTarget = wireRecordSchema.parse(
-    wireRecordSchema.parse(described.spec).target,
-  );
-  assert.deepEqual(expectedTarget.worker, {
+  const described = (
+    await transport.execute(nexusOperations.describeEndpoint, { endpointId })
+  ).endpoint;
+  assert.deepEqual(described.target, {
+    type: 'worker',
     namespace: handlerNamespace,
     taskQueue: handlerTaskQueue,
   });
@@ -215,12 +208,9 @@ export async function verifyNexus(options: {
       const backingOff = await until(
         'retryable Nexus handler failure',
         retry.attached,
-        (entry) =>
-          !!wireRecordSchema.parse(entry.pending ?? {}).lastAttemptFailure,
+        (entry) => !!entry.pending?.lastAttemptFailure,
       );
-      const pending = wireRecordSchema.parse(backingOff.pending);
-      const failure = wireRecordSchema.parse(pending.lastAttemptFailure);
-      assert.ok(failure.message);
+      assert.ok(backingOff.pending?.lastAttemptFailure?.message);
       releaseRetry.resolve();
       assert.equal(await retry.handle.result(), 'retried:retrying');
 
@@ -232,34 +222,29 @@ export async function verifyNexus(options: {
         (event) => event.type === 'nexus-operation-failed',
       );
       assert.ok(failed);
-      const terminalFailure = wireRecordSchema.parse(failed.attributes.failure);
-      assert.ok(terminalFailure.nexusOperationExecutionFailureInfo);
-      assert.ok(terminalFailure.cause);
+      const terminalFailure = inspectHistoryEventDetails(failed).failure;
+      assert.equal(terminalFailure?.info.type, 'nexus-operation-execution');
+      assert.ok(terminalFailure?.cause);
       assert.equal(rejected.pending, undefined);
 
       const cancellation = await call('cancel-first', 'hold');
       const started = await until(
         'asynchronous Nexus operation starts',
         cancellation.attached,
-        (entry) =>
-          wireRecordSchema.parse(entry.pending ?? {}).state ===
-          PendingNexusOperationState.PENDING_NEXUS_OPERATION_STATE_STARTED,
+        (entry) => entry.pending?.state === 'started',
       );
-      assert.ok(wireRecordSchema.parse(started.pending).operationToken);
+      assert.ok(started.pending?.operationToken);
 
       const startEvent = started.events.find(
         (event) => event.type === 'nexus-operation-started',
       );
-      const links = startEvent?.metadata.links;
-      assert.ok(Array.isArray(links));
-      const handlerLink = links
-        .map((link) => inspectTemporalLink(wireRecordSchema.parse(link)))
-        .find(
-          (link) =>
-            link.type === 'workflow-event' &&
-            link.namespace === handlerNamespace &&
-            link.workflowId === `${prefix}-nexus-held-cancel-first`,
-        );
+      assert.ok(startEvent);
+      const handlerLink = inspectHistoryEventDetails(startEvent).links.find(
+        (link) =>
+          link.type === 'workflow-event' &&
+          link.namespace === handlerNamespace &&
+          link.workflowId === `${prefix}-nexus-held-cancel-first`,
+      );
       assert.ok(
         handlerLink?.type === 'workflow-event' &&
           handlerLink.reference.type === 'event' &&
@@ -290,28 +275,16 @@ export async function verifyNexus(options: {
         EventType.EVENT_TYPE_WORKFLOW_EXECUTION_STARTED,
       );
       assert.equal(handlerStart.type, 'workflow-execution-started');
-      const { attributes } = handlerStart;
-      assert.equal(
-        wireRecordSchema.parse(attributes.workflowType).name,
-        'nexusHeldWorkflow',
-      );
+      const details = inspectHistoryEventDetails(handlerStart);
+      assert.equal(details.workflowType, 'nexusHeldWorkflow');
       assert.ok(
-        Array.isArray(attributes.completionCallbacks) &&
-          attributes.completionCallbacks.length > 0,
-      );
-      assert.ok(
-        attributes.completionCallbacks.some(
-          (callback) =>
-            inspectTemporalCallback(wireRecordSchema.parse(callback)).type !==
-            'unknown',
-        ),
+        details.callbacks.some((callback) => callback.type !== 'unknown'),
       );
       await cancellation.handle.cancel();
       const beforeRelease = await until(
         'Nexus cancellation request while operation is pending',
         cancellation.attached,
-        (entry) =>
-          !!wireRecordSchema.parse(entry.pending ?? {}).cancellationInfo,
+        (entry) => !!entry.pending?.cancellationInfo,
       );
       assert.ok(
         beforeRelease.events.some(
@@ -383,7 +356,6 @@ async function verifyOfflineStandaloneNexus(options: {
   endpointName: string;
 }) {
   const { transport, namespace, prefix, endpointName } = options;
-  const status = NexusOperationExecutionStatus;
   const start = async (suffix: string) => {
     const operationId = `${prefix}-standalone-offline-${suffix}`;
     const { runId } = await transport.execute(nexusOperations.start, {
@@ -415,10 +387,7 @@ async function verifyOfflineStandaloneNexus(options: {
     ...terminated,
     includeOutcome: true,
   });
-  assert.equal(
-    wireRecordSchema.parse(terminatedResult.info).status,
-    status.NEXUS_OPERATION_EXECUTION_STATUS_TERMINATED,
-  );
+  assert.equal(terminatedResult.info.status, 'terminated');
   assert.equal(terminatedResult.outcome?.type, 'failure');
   const expiredResult = await until(
     'standalone Nexus reaches its schedule-to-start timeout',
@@ -428,15 +397,9 @@ async function verifyOfflineStandaloneNexus(options: {
         { ...expired, includeOutcome: true },
         { signal },
       ),
-    (result) =>
-      wireRecordSchema.parse(result.info).status ===
-      status.NEXUS_OPERATION_EXECUTION_STATUS_TIMED_OUT,
+    (result) => result.info.status === 'timed-out',
   );
   assert.equal(expiredResult.outcome?.type, 'failure');
-  const expiredInfo = wireRecordSchema.parse(expiredResult.info);
-  assert.equal(
-    wireRecordSchema.parse(expiredInfo.scheduleToStartTimeout).seconds,
-    '3',
-  );
+  assert.equal(expiredResult.info.scheduleToStartTimeout?.seconds, '3');
   return { expired, terminated };
 }

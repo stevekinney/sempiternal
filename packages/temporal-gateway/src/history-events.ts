@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { inspectFailure } from './failure.js';
+import { inspectTemporalCallback, inspectTemporalLink } from './links.js';
+import { deploymentVersion, inspectVersioningOverride } from './versioning.js';
 import { historyEventDefinitions } from './history-event-definitions.js';
 import { decimalSchema, eventIdSchema, wireRecordSchema } from './wire.js';
 import type { WireRecord } from './wire.js';
@@ -140,5 +143,66 @@ export function encodeHistoryEvent(event: HistoryEvent): WireRecord {
     ...(event.type === 'unknown'
       ? {}
       : { [historyEventDefinitions[event.type][1]]: event.attributes }),
+  };
+}
+
+/** Inspect nested details without changing the event used for encoded History replay. */
+export function inspectHistoryEventDetails(event: HistoryEvent) {
+  const attributes = wireRecordSchema.parse(event.attributes ?? {});
+  const links = z
+    .array(wireRecordSchema)
+    .parse(event.metadata.links ?? [])
+    .map(inspectTemporalLink);
+  const callbacks = z
+    .array(wireRecordSchema)
+    .parse(attributes.completionCallbacks ?? [])
+    .map(inspectTemporalCallback);
+  const failure =
+    attributes.failure === undefined
+      ? undefined
+      : inspectFailure(wireRecordSchema.parse(attributes.failure));
+  const workflowType =
+    attributes.workflowType === undefined
+      ? undefined
+      : z
+          .string()
+          .optional()
+          .parse(wireRecordSchema.parse(attributes.workflowType).name);
+  const versioningOverride =
+    attributes.versioningOverride !== undefined
+      ? inspectVersioningOverride(attributes.versioningOverride)
+      : event.type === 'workflow-execution-started' ||
+          attributes.unsetVersioningOverride === true
+        ? { type: 'none' as const }
+        : { type: 'unchanged' as const };
+  const autoUpgrade =
+    attributes.inheritedAutoUpgradeInfo === undefined
+      ? undefined
+      : wireRecordSchema.parse(attributes.inheritedAutoUpgradeInfo);
+  const inheritance =
+    attributes.inheritedPinnedVersion !== undefined
+      ? {
+          type: 'pinned' as const,
+          version: deploymentVersion(attributes.inheritedPinnedVersion),
+        }
+      : autoUpgrade
+        ? {
+            type: 'auto-upgrade' as const,
+            sourceVersion:
+              autoUpgrade.sourceDeploymentVersion === undefined
+                ? undefined
+                : deploymentVersion(autoUpgrade.sourceDeploymentVersion),
+            revision: decimalSchema.parse(
+              autoUpgrade.sourceDeploymentRevisionNumber ?? '0',
+            ),
+          }
+        : { type: 'none' as const };
+  return {
+    links,
+    callbacks,
+    failure,
+    workflowType,
+    versioningOverride,
+    inheritance,
   };
 }

@@ -26,7 +26,7 @@ Install the local archive with `pnpm add ./temporal-gateway-0.1.0.tgz`. The inte
 | `VisibilityCriteria`, `visibilityCriteriaSchema`, `QueryPreset`, `queryPresetSchema`, `QueryPresetStorage`, `serializeQueryPreset`, `parseQueryPreset`, `taskIssuePreset` | Validate namespace and raw Visibility syntax, serialize a versioned user preset, supply host storage, or build the Task Issues preset. |
 | `MessageInput`, `messageInputSchema`, `WorkflowMessageContract`, `defineWorkflowMessages`, `ApplicationProjection` | Distinguish application values from encoded payloads, register typed Query, Signal, and Update names and schemas, and project application state from observations. |
 | `WorkflowDescription`, `acknowledgementSchema`, `workflowStartedSchema`, `workflowUpdateSchema` | Read canonical Workflow detail, validate a command acknowledgement or its exact started execution, and distinguish accepted and completed Updates. |
-| `HistoryEvent`, `historyEventSchema`, `HistoryPage`, `historyPageSchema`, `HistoryIndex`, `HistoryGap` | Read paged exact-run History. Narrow `HistoryEvent.type` to access its single typed `attributes` object. Shared protobuf fields live in `metadata`. An unknown numeric event has `type: 'unknown'` and `attributes: null`. |
+| `HistoryEvent`, `historyEventSchema`, `inspectHistoryEventDetails`, `HistoryPage`, `historyPageSchema`, `HistoryIndex`, `HistoryGap` | Read paged exact-run History. Narrow `HistoryEvent.type` to access its single typed `attributes` object. Shared protobuf fields live in `metadata`. Use `inspectHistoryEventDetails` for nested failures, links, callbacks, and version inheritance. An unknown numeric event has `type: 'unknown'` and `attributes: null`. |
 | `TemporalFailure`, `temporalFailureSchema`, `inspectFailure` | Inspect one typed failure detail through `info.type`. Follow `cause` independently. `unspecified` represents a failure with no recorded detail variant. |
 | `TemporalLink`, `temporalLinkSchema`, `inspectTemporalLink` | Inspect all six recorded link variants. A Workflow event link distinguishes event-ID, request-ID, and unspecified references. Identifiers are available when present on the wire. |
 | `TemporalCallback`, `temporalCallbackSchema`, `inspectTemporalCallback` | Inspect recorded Nexus, internal, or Nexus handler callback destinations and their links. Unknown destinations retain their wire observation. |
@@ -40,7 +40,7 @@ Install the local archive with `pnpm add ./temporal-gateway-0.1.0.tgz`. The inte
 
 | Methods | Use |
 | --- | --- |
-| `describe`, `search`, `count` | Describe a run or chain with its recorded versioning override, page through Visibility results, or count an explicit filter. Visibility counts include decimal group counts and the encoded values for each group. |
+| `describe`, `search`, `count` | Describe a run or chain with a named execution status and its recorded versioning override, page through Visibility results, or count an explicit filter. Visibility counts include decimal group counts and the encoded values for each group. |
 | `history`, `reverseHistory`, `followHistory`, `exportHistory` | Page forward or backward, follow ordered changes with a bounded observation, or export the authorized encoded history. |
 | `exportDiagnosticHistory` | Export a separately authorized redacted event timeline. Its transformation manifest lists the retained IDs, event types, and timestamps. The timeline can describe an open run and always carries `replayable: false`. |
 | `start`, `signalWithStart`, `query`, `signal` | Use `disposition` on start to distinguish `started` from `reused`. Signal-with-start distinguishes `started` from `signaled-existing`. Read application state with `query` and submit a Signal with `signal`. Pass `rejectWhen: 'closed'` or `'not-completed-cleanly'` to apply a Query lifecycle condition. A rejected Query reports `CONFLICT` with the recorded status when available. |
@@ -63,32 +63,32 @@ if (result.state === 'reported') {
 }
 ```
 
-The pollers section and `partitions` return arrays. Statistics and configuration distinguish reported from unreported data. A rate of zero represents a configured limit. Routing gives you the current target and an active or inactive ramp. Current and ramp targets can each be unversioned. `changeQueueConfiguration` changes fairness configuration. `list`, `count`, and `describe` read Worker Registry state. `updateConfiguration` sends a Worker command when supported by the configured server.
+The pollers section and `partitions` return arrays. Statistics and configuration distinguish reported from unreported data. A rate of zero represents a configured limit. Routing gives you the current target and an active or inactive ramp. Current and ramp targets can each be unversioned. `changeQueueConfiguration` changes fairness configuration. `list`, `count`, and `describe` read Worker Registry state. List rows and Describe heartbeats carry named statuses. `updateConfiguration` sends a Worker command when supported by the configured server.
 
 ### `deploymentOperations`
 
-`list`, `describe`, and `describeVersion` inspect deployments and their exact builds. `describeVersion` gives each queue a `report` that distinguishes unrequested, unreported, and measured statistics. `create`, `createVersion`, `delete`, and `deleteVersion` manage them. `setManager` changes or clears the managing identity. `updateVersionMetadata` upserts or removes payload-valued metadata. `setCurrent` and `setRamping` accept an explicit version or unversioned target. Read the conflict token and current routing from `describe` before writing and observe actual routing and drainage before retiring a build.
+`list`, `describe`, and `describeVersion` inspect deployments and their exact builds, including named version status, drainage observations, and metadata. `describeVersion` gives each queue a `report` that distinguishes unrequested, unreported, and measured statistics. `create`, `createVersion`, `delete`, and `deleteVersion` manage them. `setManager` changes or clears the managing identity. `updateVersionMetadata` upserts or removes payload-valued metadata. `setCurrent` and `setRamping` accept an explicit version or unversioned target. Read the conflict token and current routing from `describe` before writing. Creation, manager changes, and routing writes return a fresh `conflictToken`. Read the resulting state and observe actual routing and drainage before retiring a build.
 
 ### `activityOperations`
 
 | Methods | Use |
 | --- | --- |
-| `start`, `describe`, `result`, `list`, `count` | Start a standalone Activity and observe the exact execution or Visibility results. `start` reports whether the execution was started or reused. `describe` returns execution info and callbacks. Request encoded arguments and outcomes with `includeInput` and `includeOutcome`. Pass its `longPollToken` back to wait for a change on the same run. `result` reports `pending` or `completed`, with a required tagged outcome on completion. `retryState` is separate. |
-| `requestCancellation`, `terminate`, `delete`, `pause`, `resume`, `reset`, `updateOptions` | Send a separately authorized operator command to a standalone Activity run. |
-| `pauseAttached`, `resumeAttached`, `resetAttached`, `updateAttachedOptions` | Control an Activity attached to an exact Workflow run by its Activity ID. |
+| `start`, `describe`, `result`, `list`, `count` | Start a standalone Activity and observe the exact execution or Visibility results. `start` reports whether the execution was started or reused. `describe` returns named execution status and run state, plus callbacks. Request encoded arguments and outcomes with `includeInput` and `includeOutcome`. Pass its `longPollToken` back to wait for a change on the same run. `result` reports `pending` or `completed`, with a required tagged outcome on completion. `retryState` is separate. |
+| `requestCancellation`, `terminate`, `delete`, `pause`, `resume`, `reset`, `updateOptions` | Send a separately authorized operator command to a standalone Activity run. `updateOptions` returns `appliedOptions`. |
+| `pauseAttached`, `resumeAttached`, `resetAttached`, `updateAttachedOptions` | Control an Activity attached to an exact Workflow run by its Activity ID. `updateAttachedOptions` returns `appliedOptions`. |
 | `heartbeatAttached`, `completeAttached`, `failAttached`, `reportAttachedCancellation` | Report external Activity progress or outcome with an exact identity or a host-authorized opaque task token. |
 
 ### `nexusOperations`
 
-`listEndpoints`, `describeEndpoint`, `createEndpoint`, `updateEndpoint`, and `deleteEndpoint` manage endpoint configuration. Pass the endpoint version when modifying it. `attached` inspects a Workflow-attached Nexus operation and its evidence. `start`, `list`, `count`, `describe`, `result`, `cancel`, `terminate`, and `delete` cover separately gated standalone Nexus execution. `start` reports whether the execution was started or reused. `describe` returns execution info and callbacks, and accepts `includeInput`, `includeOutcome`, and the exact run’s `longPollToken`. `result` reports `pending` or `completed`. A successful Nexus outcome contains one payload.
+`listEndpoints`, `describeEndpoint`, `createEndpoint`, `updateEndpoint`, and `deleteEndpoint` manage endpoint configuration. Endpoint reads and writes return a typed endpoint with a tagged routing target. Pass the endpoint version when modifying it. `attached` inspects a Workflow-attached Nexus operation and its evidence. `start`, `list`, `count`, `describe`, `result`, `cancel`, `terminate`, and `delete` cover separately gated standalone Nexus execution. `start` reports whether the execution was started or reused. `describe` returns execution info and callbacks, and accepts `includeInput`, `includeOutcome`, and the exact run’s `longPollToken`. `result` reports `pending` or `completed`. A successful Nexus outcome contains one payload.
 
 ### `scheduleOperations`
 
-`describe`, `matchingTimes`, `list`, and `count` read schedules and bounded matching-time previews. `create`, `update`, and `delete` manage definitions. `patch` submits pause, resume, trigger, or bounded backfill changes. Pass the required `conflictToken` from `describe` to update and observe the definition and linked Workflow runs for applied effects.
+`describe`, `matchingTimes`, `list`, and `count` read schedules and bounded matching-time previews. Schedule Describe includes pause state, overlap policy, action allowance, and recent action results. `create`, `update`, and `delete` manage definitions. `patch` submits pause, resume, trigger, or bounded backfill changes. Pass the required `conflictToken` from `describe` to update and observe the definition and linked Workflow runs for applied effects.
 
 ### `batchOperations`
 
-`start` submits a bounded batch with authorized explicit or query targets. `list` and `describe` report progress and terminal counts. `describe` distinguishes query targets, exact targets, and omitted target information. `stop` acknowledges a stop request. Read the resulting job and individual targets to confirm which commands took effect.
+`start` submits a bounded batch with authorized explicit or query targets. `list` and `describe` report named batch states, progress, and terminal counts. `describe` distinguishes query targets, exact targets, and omitted target information. `stop` acknowledges a stop request. Read the resulting job and individual targets to confirm which commands took effect.
 
 ### `namespaceOperations`
 
@@ -97,8 +97,8 @@ The pollers section and `partitions` return arrays. Statistics and configuration
 | `describe`, `list`, `register`, `update`, `delete` | Inspect or administer namespaces. Listing requires a connection-level grant. |
 | `searchAttributeSchema`, `addSearchAttributes`, `removeSearchAttributes`, `indexSearchAttributeSchema` | Inspect namespace or index-wide Search Attributes, or change the namespace's permitted schema with an operator grant. |
 | `archivedExecutions` | Page through authorized archived Visibility when the cluster and namespace enable it. |
-| `rule`, `listRules`, `createRule`, `deleteRule`, `triggerRule` | Read or manage separately gated Workflow Rules. `listRules` provides `entries` and a continuation `cursor`. The pinned server rejects manual triggering as unsupported. |
-| `systemInformation`, `clusterInformation`, `health` | Inspect connection-level service and cluster metadata or the configured endpoint's gRPC health status. |
+| `rule`, `listRules`, `createRule`, `deleteRule`, `triggerRule` | Read or manage separately gated Workflow Rules with tagged triggers and actions. `listRules` provides `entries` and a continuation `cursor`. The pinned server rejects manual triggering as unsupported. |
+| `systemInformation`, `clusterInformation`, `health` | Inspect typed service capabilities and cluster metadata or the configured endpoint’s named gRPC health status. |
 
 ### `workflowStreamOperations`
 

@@ -42,13 +42,16 @@ type ReadOptions<Input extends z.ZodType> = {
   ) => ResourceReference;
 };
 
-/** Define a read that retains the released server response as an inspection DTO. */
-export function rawRead<Input extends z.ZodType>(options: ReadOptions<Input>) {
+/** Define a read with a validated observation. */
+export function observedRead<Input extends z.ZodType, Output extends z.ZodType>(
+  options: ReadOptions<Input>,
+  output: Output,
+) {
   return defineOperation({
     ...options,
     family: options.id.split('.')[0]!,
     behavior: 'read',
-    output: wireRecordSchema,
+    output,
   });
 }
 
@@ -75,13 +78,14 @@ export function rawCommand<Input extends z.ZodType>(
   });
 }
 
-export function pagedRead<Input extends z.ZodType>(
+export function pagedRead<Input extends z.ZodType, Entry extends z.ZodType>(
   options: ReadOptions<Input>,
+  entry: Entry,
 ) {
   return defineOperation({
     ...options,
     family: options.id.split('.')[0]!,
     behavior: 'read',
-    output: operationalPage,
+    output: operationalPage.extend({ entries: z.array(entry) }),
   });
 }

@@ -1,3 +1,12 @@
+import {
+  inspectBatchExecution,
+  inspectSystemInformation,
+} from '../src/administration-information.js';
+import {
+  encodeHistoryEvent,
+  inspectHistoryEvent,
+  inspectHistoryEventDetails,
+} from '../src/history-events.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -15,6 +24,13 @@ import {
 } from '../src/task-queue.js';
 import { inspectVisibilityCount } from '../src/visibility.js';
 import { updateResult } from '../src/server/workflow-information.js';
+import { inspectNexusEndpoint } from '../src/nexus-endpoint.js';
+import { inspectScheduleDescription } from '../src/schedule-information.js';
+import {
+  inspectActivityInformation,
+  inspectNexusInformation,
+  inspectWorkflowStatus,
+} from '../src/execution-information.js';
 
 test('versioning overrides distinguish absent, retained, exact and malformed targets', () => {
   assert.deepEqual(inspectVersioningOverride(), { type: 'none' });
@@ -196,7 +212,9 @@ test('standalone polls enforce pending and completed outcome contracts', () => {
 
 test('deployment statistics distinguish unrequested, unreported and measured values', () => {
   const observation: WireRecord = {
-    workerDeploymentVersionInfo: {},
+    workerDeploymentVersionInfo: {
+      deploymentVersion: { deploymentName: 'deployment', buildId: 'build' },
+    },
     versionTaskQueues: [
       {
         name: 'first',
@@ -261,5 +279,138 @@ test('Update references cannot substitute another Workflow or Update ID', () => 
         {},
       ),
     /different Workflow execution or Update ID/,
+  );
+});
+
+test('execution statuses expose names and retain future numeric values', () => {
+  assert.deepEqual(inspectWorkflowStatus(8), {
+    status: 'paused',
+    statusCode: 8,
+  });
+  assert.deepEqual(inspectWorkflowStatus(), {
+    status: 'unspecified',
+    statusCode: 0,
+  });
+  assert.deepEqual(inspectWorkflowStatus(91), {
+    status: 'unknown',
+    statusCode: 91,
+  });
+  assert.deepEqual(
+    inspectActivityInformation({
+      status: 7,
+      attempt: 2,
+      startDelay: { seconds: '10' },
+    }).startDelay,
+    { seconds: '10', nanos: 0 },
+  );
+  const nexus = inspectNexusInformation({
+    status: 1,
+    state: 3,
+    operationToken: 'token',
+  });
+  assert.equal(nexus.status, 'running');
+  assert.equal(nexus.state, 'started');
+  assert.equal(nexus.operationToken, 'token');
+});
+
+test('endpoint targets distinguish external routing and reject conflicting routes', () => {
+  const endpoint = {
+    id: 'endpoint',
+    version: '9007199254740997',
+    spec: {
+      name: 'example',
+      target: { external: { url: 'https://example.org' } },
+    },
+  };
+  assert.deepEqual(inspectNexusEndpoint(endpoint).target, {
+    type: 'external',
+    url: 'https://example.org',
+  });
+  assert.throws(
+    () =>
+      inspectNexusEndpoint({
+        ...endpoint,
+        spec: {
+          ...endpoint.spec,
+          target: {
+            ...endpoint.spec.target,
+            worker: { namespace: 'default', taskQueue: 'queue' },
+          },
+        },
+      }),
+    /mutually exclusive/,
+  );
+});
+
+test('Schedule descriptions preserve action outcome and precise zero values', () => {
+  const result = inspectScheduleDescription({
+    conflictToken: 'YQ==',
+    schedule: { state: { limitedActions: true } },
+    info: {
+      recentActions: [
+        {
+          scheduleTime: {},
+          startWorkflowResult: {
+            workflowId: 'workflow',
+            runId: 'b91ad70f-713d-4bee-ad3b-d2c746176f43',
+          },
+          startWorkflowStatus: 2,
+        },
+        { scheduleTime: {} },
+      ],
+    },
+  });
+  assert.deepEqual(result.schedule.state.allowance, {
+    type: 'limited',
+    remaining: '0',
+  });
+  assert.equal(result.info.actionCount, '0');
+  assert.deepEqual(
+    result.info.recentActions.map((action) => action.type),
+    ['workflow', 'unreported'],
+  );
+});
+
+test('typed History details leave protobuf replay slots intact', () => {
+  const wire = {
+    eventId: '1',
+    eventType: 1,
+    workflowExecutionStartedEventAttributes: {
+      workflowType: { name: 'probe' },
+      inheritedPinnedVersion: {
+        deploymentName: 'deployment',
+        buildId: 'build',
+      },
+      versioningOverride: { autoUpgrade: true },
+    },
+  };
+  const event = inspectHistoryEvent(wire);
+  const details = inspectHistoryEventDetails(event);
+  assert.equal(details.workflowType, 'probe');
+  assert.deepEqual(details.inheritance, {
+    type: 'pinned',
+    version: { deployment: 'deployment', buildId: 'build' },
+  });
+  assert.deepEqual(details.versioningOverride, { type: 'auto-upgrade' });
+  assert.deepEqual(encodeHistoryEvent(event), wire);
+});
+
+test('server metadata distinguishes missing capabilities from false flags', () => {
+  assert.deepEqual(inspectSystemInformation({}).capabilities, {
+    state: 'unreported',
+  });
+  const observed = inspectSystemInformation({
+    capabilities: { nexus: true },
+  }).capabilities;
+  assert.ok(observed.state === 'reported');
+  assert.equal(observed.flags.nexus, true);
+  assert.equal(observed.flags.supportsSchedules, false);
+  assert.deepEqual(
+    inspectBatchExecution({
+      type: 2,
+      businessId: 'activity',
+      runId: 'b91ad70f-713d-4bee-ad3b-d2c746176f43',
+    }).type,
+    'activity',
   );
 });

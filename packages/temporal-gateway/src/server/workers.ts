@@ -1,3 +1,8 @@
+import { inspectDeploymentSummary } from '../task-queue.js';
+import {
+  inspectWorkerDescription,
+  inspectWorkerSummary,
+} from '../worker-information.js';
 import { countSchema } from '../visibility.js';
 import {
   inspectDeploymentDescription,
@@ -92,9 +97,11 @@ export function createWorkerOperations(
         });
         return {
           entries: response.workers.map((entry) =>
-            normalizeMessage(
-              api.worker.v1.WorkerListInfo,
-              api.worker.v1.WorkerListInfo.create(entry),
+            inspectWorkerSummary(
+              normalizeMessage(
+                api.worker.v1.WorkerListInfo,
+                api.worker.v1.WorkerListInfo.create(entry),
+              ),
             ),
           ),
           cursor: cursor(response.nextPageToken),
@@ -113,9 +120,11 @@ export function createWorkerOperations(
       });
     }),
     read(worker.describe, async (input) =>
-      normalizeMessage(
-        service.DescribeWorkerResponse,
-        await rpc.describeWorker(input),
+      inspectWorkerDescription(
+        normalizeMessage(
+          service.DescribeWorkerResponse,
+          await rpc.describeWorker(input),
+        ),
       ),
     ),
     command(worker.updateConfiguration, async (input, _, send) => {
@@ -157,7 +166,9 @@ export function createWorkerOperations(
           service.ListWorkerDeploymentsResponse.WorkerDeploymentSummary;
         return {
           entries: response.workerDeployments.map((entry) =>
-            normalizeMessage(schema, schema.create(entry)),
+            inspectDeploymentSummary(
+              normalizeMessage(schema, schema.create(entry)),
+            ),
           ),
           cursor: cursor(response.nextPageToken),
           observation,
@@ -196,10 +207,14 @@ export function createWorkerOperations(
         const response = await send(() =>
           rpc.createWorkerDeployment({ ...input, deploymentName, identity }),
         );
-        return accepted(
-          normalizeMessage(service.CreateWorkerDeploymentResponse, response),
-          input.requestId,
+        const observation = normalizeMessage(
+          service.CreateWorkerDeploymentResponse,
+          response,
         );
+        return deployment.create.output.parse({
+          ...accepted(observation, input.requestId),
+          conflictToken: observation.conflictToken,
+        });
       },
     ),
     command(
@@ -275,49 +290,65 @@ export function createWorkerOperations(
             conflictToken: token(conflictToken),
           }),
         );
-        return accepted(
-          normalizeMessage(
-            service.SetWorkerDeploymentManagerResponse,
-            response,
-          ),
+        const observation = normalizeMessage(
+          service.SetWorkerDeploymentManagerResponse,
+          response,
         );
+        return deployment.setManager.output.parse({
+          ...accepted(observation),
+          conflictToken: observation.conflictToken,
+        });
       },
     ),
     command(
       deployment.setCurrent,
-      async ({ deployment, conflictToken, target, ...input }, _, send) =>
-        accepted(
-          normalizeMessage(
-            service.SetWorkerDeploymentCurrentVersionResponse,
-            await send(() =>
-              rpc.setWorkerDeploymentCurrentVersion({
-                ...input,
-                identity,
-                deploymentName: deployment,
-                buildId: target.type === 'version' ? target.buildId : '',
-                conflictToken: token(conflictToken),
-              }),
-            ),
+      async (
+        { deployment: deploymentName, conflictToken, target, ...input },
+        _,
+        send,
+      ) => {
+        const observation = normalizeMessage(
+          service.SetWorkerDeploymentCurrentVersionResponse,
+          await send(() =>
+            rpc.setWorkerDeploymentCurrentVersion({
+              ...input,
+              identity,
+              deploymentName,
+              buildId: target.type === 'version' ? target.buildId : '',
+              conflictToken: token(conflictToken),
+            }),
           ),
-        ),
+        );
+        return deployment.setCurrent.output.parse({
+          ...accepted(observation),
+          conflictToken: observation.conflictToken,
+        });
+      },
     ),
     command(
       deployment.setRamping,
-      async ({ deployment, conflictToken, target, ...input }, _, send) =>
-        accepted(
-          normalizeMessage(
-            service.SetWorkerDeploymentRampingVersionResponse,
-            await send(() =>
-              rpc.setWorkerDeploymentRampingVersion({
-                ...input,
-                identity,
-                deploymentName: deployment,
-                buildId: target.type === 'version' ? target.buildId : '',
-                conflictToken: token(conflictToken),
-              }),
-            ),
+      async (
+        { deployment: deploymentName, conflictToken, target, ...input },
+        _,
+        send,
+      ) => {
+        const observation = normalizeMessage(
+          service.SetWorkerDeploymentRampingVersionResponse,
+          await send(() =>
+            rpc.setWorkerDeploymentRampingVersion({
+              ...input,
+              identity,
+              deploymentName,
+              buildId: target.type === 'version' ? target.buildId : '',
+              conflictToken: token(conflictToken),
+            }),
           ),
-        ),
+        );
+        return deployment.setRamping.output.parse({
+          ...accepted(observation),
+          conflictToken: observation.conflictToken,
+        });
+      },
     ),
     command(
       deployment.updateVersionMetadata,

@@ -3,13 +3,11 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import proto from '@temporalio/proto';
 import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import { Worker } from '@temporalio/worker';
 import {
   readTaskQueueSection,
   activityOperations,
-  wireRecordSchema,
   workerOperations,
 } from 'temporal-gateway';
 import type { OperationTransport, TaskQueueReference } from 'temporal-gateway';
@@ -22,9 +20,8 @@ export async function verifyWorkerLifecycle(options: {
   prefix: string;
 }) {
   const { environment, transport, namespace, prefix } = options;
-  const status = proto.temporal.api.enums.v1.WorkerStatus;
-  const running = status.WORKER_STATUS_RUNNING;
-  const shuttingDown = status.WORKER_STATUS_SHUTTING_DOWN;
+  const running = 'running';
+  const shuttingDown = 'shutting-down';
   const queueReference = (taskQueue: string): TaskQueueReference => ({
     kind: 'task-queue',
     namespace,
@@ -55,9 +52,7 @@ export async function verifyWorkerLifecycle(options: {
       { namespace, workerInstanceKey },
       { signal },
     );
-    return wireRecordSchema.parse(
-      wireRecordSchema.parse(response.workerInfo).workerHeartbeat,
-    );
+    return response.heartbeat;
   };
   const activity = async (taskQueue: string) => {
     const activityId = `${taskQueue}-echo`;

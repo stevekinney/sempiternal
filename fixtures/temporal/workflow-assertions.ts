@@ -98,7 +98,7 @@ export async function verifyWorkflowOperations(
     selector: execution,
   });
   assert.deepEqual(described.execution, execution);
-  assert.equal(described.status, 1);
+  assert.equal(described.status, 'running');
 
   const diagnosticOnly = fixtureTransport(
     client,
@@ -249,11 +249,7 @@ export async function verifyWorkflowOperations(
     eventTime: boundary.eventTime,
     eventType: boundary.eventType,
   });
-  assert.equal(
-    prepare.currentStatus,
-    proto.temporal.api.enums.v1.WorkflowExecutionStatus
-      .WORKFLOW_EXECUTION_STATUS_COMPLETED,
-  );
+  assert.equal(prepare.currentStatus, 'completed');
   assert.equal(prepare.authorization, 'allowed');
   assert.deepEqual(prepare.capability, supported);
   const unreported = await diagnosticOnly.execute(

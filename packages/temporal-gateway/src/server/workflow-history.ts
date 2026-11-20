@@ -1,3 +1,4 @@
+import { inspectWorkflowStatus } from '../execution-information.js';
 import proto from '@temporalio/proto';
 import Long from 'long';
 import { isHistoryClose } from '../history-events.js';
@@ -144,9 +145,11 @@ export function createWorkflowHistoryOperations(
         retry: 'do-not-retry',
       });
     }
+    const status = inspectWorkflowStatus(current.workflowExecutionInfo?.status);
     return {
       current: { ...reference, runId },
-      currentStatus: current.workflowExecutionInfo?.status ?? undefined,
+      currentStatus: status.status,
+      currentStatusCode: status.statusCode,
       boundary: {
         eventId: found.eventId,
         eventTime: found.eventTime,

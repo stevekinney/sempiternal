@@ -1,3 +1,5 @@
+import { inspectActivitySummary } from '../execution-information.js';
+import { inspectActivityInformation } from '../execution-information.js';
 import { inspectVisibilityCount } from '../visibility.js';
 import proto from '@temporalio/proto';
 import { inspectFailure } from '../failure.js';
@@ -110,7 +112,7 @@ export function createActivityOperations(
           : (wireRecordSchema.parse(value).payloads ?? []);
       return activity.describe.output.parse({
         ...fields,
-        info,
+        info: inspectActivityInformation(info),
         ...(input.includeOutcome ? observedActivityOutcome(outcome) : {}),
         input: input.includeInput ? payloads(argumentsMessage) : undefined,
         heartbeatDetails:
@@ -158,7 +160,9 @@ export function createActivityOperations(
       const schema = api.activity.v1.ActivityExecutionListInfo;
       return {
         entries: response.executions.map((entry) =>
-          normalizeMessage(schema, schema.create(entry)),
+          inspectActivitySummary(
+            normalizeMessage(schema, schema.create(entry)),
+          ),
         ),
         cursor: cursor(response.nextPageToken),
         observation: normalizeMessage(

@@ -1,3 +1,4 @@
+import { inspectWorkflowStatus } from '../execution-information.js';
 import type {
   DataConverter,
   WorkflowSerializationContext,
@@ -316,7 +317,7 @@ export function createWorkflowOperations(
           details:
             result.queryRejected.status == null
               ? undefined
-              : { status: result.queryRejected.status },
+              : inspectWorkflowStatus(result.queryRejected.status),
           retry: 'do-not-retry',
           outcome: 'rejected',
         });

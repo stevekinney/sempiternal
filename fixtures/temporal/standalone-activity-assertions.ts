@@ -7,7 +7,6 @@ import { Worker } from '@temporalio/worker';
 import {
   activityOperations as activities,
   batchOperations,
-  wireRecordSchema,
 } from 'temporal-gateway';
 import type { OperationInput, OperationTransport } from 'temporal-gateway';
 import { operationErrorMatches, until } from './environment.ts';
@@ -54,11 +53,7 @@ export async function verifyStandaloneActivities(options: {
   const startInput = { ...input('retry'), startDelay: duration(2) };
   const execution = await start(startInput);
   const delayed = await transport.execute(activities.describe, execution);
-  assert.equal(
-    wireRecordSchema.parse(wireRecordSchema.parse(delayed.info).startDelay)
-      .seconds,
-    '2',
-  );
+  assert.equal(delayed.info.startDelay?.seconds, '2');
   await assert.rejects(
     transport.execute(activities.start, { ...startInput, ...requestId() }),
     operationErrorMatches('CONFLICT'),
@@ -79,24 +74,15 @@ export async function verifyStandaloneActivities(options: {
   await until(
     'paused standalone Activity',
     (signal) => read(execution, signal),
-    (info) => info?.status === 7,
+    (info) => info.status === 'paused',
   );
   const updated = await transport.execute(activities.updateOptions, {
     ...execution,
     ...requestId(),
     change: { kind: 'set', options: { startToCloseTimeout: duration(18) } },
   });
-  const updatedOptions = wireRecordSchema.parse(
-    updated.observation.activityOptions,
-  );
-  assert.equal(
-    wireRecordSchema.parse(updatedOptions.startToCloseTimeout).seconds,
-    '18',
-  );
-  assert.equal(
-    wireRecordSchema.parse(updatedOptions.heartbeatTimeout).seconds,
-    '15',
-  );
+  assert.equal(updated.appliedOptions.startToCloseTimeout?.seconds, '18');
+  assert.equal(updated.appliedOptions.heartbeatTimeout?.seconds, '15');
   await transport.execute(activities.reset, {
     ...execution,
     ...requestId(),
@@ -106,20 +92,14 @@ export async function verifyStandaloneActivities(options: {
   await until(
     'still paused after standalone reset',
     (signal) => read(execution, signal),
-    (info) => info?.status === 7,
+    (info) => info.status === 'paused',
   );
   const restored = await transport.execute(activities.updateOptions, {
     ...execution,
     ...requestId(),
     change: { kind: 'restore-original' },
   });
-  assert.equal(
-    wireRecordSchema.parse(
-      wireRecordSchema.parse(restored.observation.activityOptions)
-        .startToCloseTimeout,
-    ).seconds,
-    '20',
-  );
+  assert.equal(restored.appliedOptions.startToCloseTimeout?.seconds, '20');
   await transport.execute(activities.resume, {
     ...execution,
     ...requestId(),
@@ -128,7 +108,7 @@ export async function verifyStandaloneActivities(options: {
   await until(
     'resumed standalone Activity',
     (signal) => read(execution, signal),
-    (info) => info?.status === 1,
+    (info) => info.status === 'running',
   );
 
   const canceled = await start(input('canceled'));
@@ -140,7 +120,7 @@ export async function verifyStandaloneActivities(options: {
   await until(
     'canceled standalone Activity',
     (signal) => read(canceled, signal),
-    (info) => info?.status === 4,
+    (info) => info.status === 'canceled',
   );
   const terminated = await start(input('terminated'));
   await transport.execute(activities.terminate, {
@@ -151,7 +131,7 @@ export async function verifyStandaloneActivities(options: {
   await until(
     'terminated standalone Activity',
     (signal) => read(terminated, signal),
-    (info) => info?.status === 5,
+    (info) => info.status === 'terminated',
   );
   const batchTargets = await Promise.all([
     start(input('batch-first')),
@@ -182,9 +162,9 @@ export async function verifyStandaloneActivities(options: {
         { namespace, jobId: batchJobId },
         { signal },
       ),
-    (result) => result.state === 2 || result.state === 3,
+    (result) => result.state === 'completed' || result.state === 'failed',
   );
-  assert.equal(batchStatus.state, 2);
+  assert.equal(batchStatus.state, 'completed');
   assert.equal(batchStatus.totalOperationCount, '3');
   assert.equal(batchStatus.completeOperationCount, '2');
   assert.equal(batchStatus.failureOperationCount, '1');
@@ -193,7 +173,7 @@ export async function verifyStandaloneActivities(options: {
       until(
         'terminated standalone Activity batch target',
         (signal) => read(target, signal),
-        (info) => info?.status === 5,
+        (info) => info.status === 'terminated',
       ),
     ),
   );

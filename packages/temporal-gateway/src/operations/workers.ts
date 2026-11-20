@@ -1,3 +1,8 @@
+import { deploymentSummarySchema } from '../task-queue.js';
+import {
+  workerDescriptionSchema,
+  workerSummarySchema,
+} from '../worker-information.js';
 import { countSchema } from '../visibility.js';
 import { z } from 'zod';
 import {
@@ -21,15 +26,15 @@ import type {
 } from '../references.js';
 import { taskQueueReferenceSchema } from '../references.js';
 import { base64Schema, payloadSchema } from '../wire.js';
-import { pageInput } from '../workflow.js';
+import { acknowledgementSchema, pageInput } from '../workflow.js';
 import {
   criteria,
   name,
   namespaceInput,
   namespaceReference,
+  operationalPage,
   pagedRead,
   rawCommand,
-  rawRead,
   requestId,
 } from './shared.js';
 
@@ -142,8 +147,11 @@ export const workerOperations = {
     input: z.strictObject(queue),
     reference: queueReference,
   }),
-  list: pagedRead({
+  list: defineOperation({
     id: 'worker.list',
+    family: 'worker',
+    behavior: 'read',
+    output: operationalPage.extend({ entries: z.array(workerSummarySchema) }),
     input: z.strictObject(criteria),
     reference: namespaceReference,
   }),
@@ -155,8 +163,11 @@ export const workerOperations = {
     input: z.strictObject({ ...namespaceInput, query: criteria.query }),
     reference: namespaceReference,
   }),
-  describe: rawRead({
+  describe: defineOperation({
     id: 'worker.describe',
+    family: 'worker',
+    behavior: 'read',
+    output: workerDescriptionSchema,
     input: z.strictObject({ ...namespaceInput, workerInstanceKey: name }),
     reference: workerReference,
   }),
@@ -175,12 +186,19 @@ export const workerOperations = {
     ['worker.describe'],
   ),
 };
+const routingAcknowledgement = acknowledgementSchema.extend({
+  conflictToken: base64Schema.min(1),
+});
+
 export const deploymentOperations = {
-  list: pagedRead({
-    id: 'deployment.list',
-    input: z.strictObject({ ...namespaceInput, ...pageInput }),
-    reference: namespaceReference,
-  }),
+  list: pagedRead(
+    {
+      id: 'deployment.list',
+      input: z.strictObject({ ...namespaceInput, ...pageInput }),
+      reference: namespaceReference,
+    },
+    deploymentSummarySchema,
+  ),
   describe: defineOperation({
     id: 'deployment.describe',
     family: 'deployment',
@@ -200,15 +218,17 @@ export const deploymentOperations = {
     }),
     reference: versionReference,
   }),
-  create: rawCommand(
-    {
-      id: 'deployment.create',
-      input: z.strictObject({ ...deployment, ...requestId }),
-      reference: deploymentReference,
-    },
-    deploymentInvalidations,
-    'request-id',
-  ),
+  create: defineOperation({
+    id: 'deployment.create',
+    input: z.strictObject({ ...deployment, ...requestId }),
+    reference: deploymentReference,
+    family: 'deployment',
+    behavior: 'command',
+    idempotency: 'request-id',
+    output: routingAcknowledgement,
+    invalidates: deploymentInvalidations,
+    correlation: ({ requestId }) => ({ requestId }),
+  }),
   createVersion: rawCommand(
     {
       id: 'deployment.create-version',
@@ -237,22 +257,24 @@ export const deploymentOperations = {
     },
     versionInvalidations,
   ),
-  setManager: rawCommand(
-    {
-      id: 'deployment.set-manager',
-      input: z.strictObject({
-        ...deployment,
-        conflictToken: base64Schema.optional(),
-        change: z.discriminatedUnion('kind', [
-          z.strictObject({ kind: z.literal('self') }),
-          z.strictObject({ kind: z.literal('set'), identity: name }),
-          z.strictObject({ kind: z.literal('clear') }),
-        ]),
-      }),
-      reference: deploymentReference,
-    },
-    deploymentInvalidations,
-  ),
+  setManager: defineOperation({
+    id: 'deployment.set-manager',
+    input: z.strictObject({
+      ...deployment,
+      conflictToken: base64Schema.optional(),
+      change: z.discriminatedUnion('kind', [
+        z.strictObject({ kind: z.literal('self') }),
+        z.strictObject({ kind: z.literal('set'), identity: name }),
+        z.strictObject({ kind: z.literal('clear') }),
+      ]),
+    }),
+    reference: deploymentReference,
+    family: 'deployment',
+    behavior: 'command',
+    idempotency: 'none',
+    output: routingAcknowledgement,
+    invalidates: deploymentInvalidations,
+  }),
   updateVersionMetadata: rawCommand(
     {
       id: 'deployment.update-version-metadata',
@@ -265,27 +287,29 @@ export const deploymentOperations = {
     },
     ['deployment.describe-version'],
   ),
-  setCurrent: rawCommand(
-    {
-      id: 'deployment.set-current',
-      input: z.strictObject(routingChange),
-      reference: deploymentReference,
-    },
-    ['deployment.describe', 'task-queue.section'],
-    'operation-specific',
-  ),
-  setRamping: rawCommand(
-    {
-      id: 'deployment.set-ramping',
-      input: z.strictObject({
-        ...routingChange,
-        percentage: z.number().min(0).max(100),
-      }),
-      reference: deploymentReference,
-    },
-    ['deployment.describe', 'task-queue.section'],
-    'operation-specific',
-  ),
+  setCurrent: defineOperation({
+    id: 'deployment.set-current',
+    input: z.strictObject(routingChange),
+    reference: deploymentReference,
+    family: 'deployment',
+    behavior: 'command',
+    idempotency: 'operation-specific',
+    output: routingAcknowledgement,
+    invalidates: ['deployment.describe', 'task-queue.section'],
+  }),
+  setRamping: defineOperation({
+    id: 'deployment.set-ramping',
+    input: z.strictObject({
+      ...routingChange,
+      percentage: z.number().min(0).max(100),
+    }),
+    reference: deploymentReference,
+    family: 'deployment',
+    behavior: 'command',
+    idempotency: 'operation-specific',
+    output: routingAcknowledgement,
+    invalidates: ['deployment.describe', 'task-queue.section'],
+  }),
 };
 
 /** Read a queue section and infer its result from the requested section. */

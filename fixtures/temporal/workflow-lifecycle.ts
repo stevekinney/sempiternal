@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import proto from '@temporalio/proto';
 import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import { Worker } from '@temporalio/worker';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
@@ -12,8 +11,6 @@ import {
 import { operationErrorMatches, until } from './environment.ts';
 import { verifyWorkflowRelationships } from './workflow-relationship-assertions.ts';
 import { fixtureTransport } from './workflow-assertions.ts';
-
-const { WorkflowExecutionStatus } = proto.temporal.api.enums.v1;
 
 export async function verifyWorkflowLifecycle(options: {
   environment: TestWorkflowEnvironment;
@@ -74,10 +71,7 @@ export async function verifyWorkflowLifecycle(options: {
   }
   assert.equal((await requestPause).outcome, 'accepted');
   const paused = await describe(pauseTarget.workflowId, pauseTarget.runId);
-  assert.equal(
-    paused.status,
-    WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_PAUSED,
-  );
+  assert.equal(paused.status, 'paused');
   assert.equal(
     wireRecordSchema.parse(
       wireRecordSchema.parse(paused.observation.workflowExtendedInfo).pauseInfo,
@@ -116,7 +110,7 @@ export async function verifyWorkflowLifecycle(options: {
   );
   assert.equal(
     (await describe(pauseTarget.workflowId, pauseTarget.runId)).status,
-    WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_PAUSED,
+    'paused',
   );
   assert.equal(
     (
@@ -130,7 +124,7 @@ export async function verifyWorkflowLifecycle(options: {
   );
   assert.equal(await pausedWorkflow.result(), 'handled after resume');
   const unpaused = await describe(pauseTarget.workflowId, pauseTarget.runId);
-  assert.equal(unpaused.status, 2);
+  assert.equal(unpaused.status, 'completed');
   assert.equal(
     wireRecordSchema.parse(unpaused.observation.workflowExtendedInfo).pauseInfo,
     undefined,
@@ -157,7 +151,7 @@ export async function verifyWorkflowLifecycle(options: {
   });
   assert.equal(
     (await describe(running.workflowId, running.firstExecutionRunId)).status,
-    1,
+    'running',
   );
   await transport.execute(workflowOperations.requestCancellation, {
     execution: execution(running.workflowId, running.firstExecutionRunId),
@@ -166,7 +160,7 @@ export async function verifyWorkflowLifecycle(options: {
   await assert.rejects(running.result(), /cancell?ed/i);
   assert.equal(
     (await describe(running.workflowId, running.firstExecutionRunId)).status,
-    4,
+    'canceled',
   );
 
   const failed = await client.workflow.start('failureWorkflow', {
@@ -177,7 +171,7 @@ export async function verifyWorkflowLifecycle(options: {
   await assert.rejects(failed.result());
   assert.equal(
     (await describe(failed.workflowId, failed.firstExecutionRunId)).status,
-    3,
+    'failed',
   );
 
   const offlineQueue = `${prefix}-offline`;
@@ -195,7 +189,7 @@ export async function verifyWorkflowLifecycle(options: {
   assert.equal(
     (await describe(terminated.workflowId, terminated.firstExecutionRunId))
       .status,
-    5,
+    'terminated',
   );
 
   const timedOut = await client.workflow.start('probeWorkflow', {
@@ -207,7 +201,7 @@ export async function verifyWorkflowLifecycle(options: {
   await assert.rejects(timedOut.result());
   assert.equal(
     (await describe(timedOut.workflowId, timedOut.firstExecutionRunId)).status,
-    7,
+    'timed-out',
   );
 
   const started = await transport.execute(workflowOperations.signalWithStart, {
@@ -226,7 +220,7 @@ export async function verifyWorkflowLifecycle(options: {
   assert.equal(
     (await describe(started.execution.workflowId, started.execution.runId))
       .status,
-    1,
+    'running',
   );
   const late = await Worker.create({
     connection: environment.nativeConnection,

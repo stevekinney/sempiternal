@@ -1,3 +1,10 @@
+import { wireRecordSchema } from '../wire.js';
+import { z } from 'zod';
+import {
+  inspectBatchState,
+  inspectBatchExecution,
+  inspectBatchSummary,
+} from '../administration-information.js';
 import proto from '@temporalio/proto';
 import { activityOperations } from '../operations/activities.js';
 import { batchOperations as batch } from '../operations/administration.js';
@@ -30,13 +37,19 @@ export function createBatchOperations(
       const target = response.query
         ? { type: 'query', query: response.query }
         : response.executions?.length
-          ? { type: 'exact', executions: observation.executions }
+          ? {
+              type: 'exact',
+              executions: z
+                .array(wireRecordSchema)
+                .parse(observation.executions)
+                .map(inspectBatchExecution),
+            }
           : { type: 'unreported' };
       return batch.describe.output.parse({
         target,
         observation,
         jobId: response.jobId,
-        state: response.state ?? 0,
+        ...inspectBatchState(response.state),
         totalOperationCount: observation.totalOperationCount ?? '0',
         completeOperationCount: observation.completeOperationCount ?? '0',
         failureOperationCount: observation.failureOperationCount ?? '0',
@@ -50,7 +63,7 @@ export function createBatchOperations(
       const schema = api.batch.v1.BatchOperationInfo;
       return {
         entries: response.operationInfo.map((entry) =>
-          normalizeMessage(schema, schema.create(entry)),
+          inspectBatchSummary(normalizeMessage(schema, schema.create(entry))),
         ),
         cursor: cursor(response.nextPageToken),
         observation: normalizeMessage(

@@ -12,7 +12,7 @@ import {
 import { until } from './environment.ts';
 import { fixtureTransport } from './workflow-assertions.ts';
 
-const { EventType, WorkflowExecutionStatus } = proto.temporal.api.enums.v1;
+const { EventType } = proto.temporal.api.enums.v1;
 
 export async function verifyTaskIssues(options: {
   environment: TestWorkflowEnvironment;
@@ -58,8 +58,7 @@ export async function verifyTaskIssues(options: {
       entries.some(
         (entry) =>
           entry.execution.runId === terminal.firstExecutionRunId &&
-          entry.status ===
-            WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_FAILED,
+          entry.status === 'failed',
       ),
   );
   const preset = taskIssuePreset(namespace);
@@ -102,10 +101,7 @@ export async function verifyTaskIssues(options: {
     const [entry] = entries;
     assert.ok(entry);
     assert.deepEqual(entry.execution, execution);
-    assert.equal(
-      entry.status,
-      WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_RUNNING,
-    );
+    assert.equal(entry.status, 'running');
     const issue = observedTaskIssues(entry.observation, execution, Date.now());
     assert.equal(issue.evidence.origin, 'visibility');
     assert.equal(issue.category, 'WorkflowTaskFailed');
@@ -140,10 +136,7 @@ export async function verifyTaskIssues(options: {
       selector: execution,
     });
     assert.deepEqual(observation.execution, execution);
-    assert.equal(
-      observation.status,
-      WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_RUNNING,
-    );
+    assert.equal(observation.status, 'running');
     const handle = environment.client.workflow.getHandle(
       execution.workflowId,
       execution.runId,

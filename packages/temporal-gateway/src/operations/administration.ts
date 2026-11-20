@@ -1,3 +1,15 @@
+import {
+  batchStateFields,
+  batchExecutionSchema,
+  clusterInformationSchema,
+  healthSchema,
+  systemInformationSchema,
+  batchSummarySchema,
+  namespaceDescriptionSchema,
+  workflowRuleSchema,
+} from '../administration-information.js';
+import { scheduleSummarySchema } from '../schedule-information.js';
+import { scheduleDescriptionSchema } from '../schedule-information.js';
 import { visibilityCountSchema } from '../visibility.js';
 import { z } from 'zod';
 import { defineOperation } from '../operation.js';
@@ -13,7 +25,7 @@ import {
   preciseTimeSchema,
   wireRecordSchema,
 } from '../wire.js';
-import { pageInput } from '../workflow.js';
+import { pageInput, workflowOperations } from '../workflow.js';
 import {
   criteria,
   durationSchema,
@@ -22,7 +34,7 @@ import {
   namespaceReference,
   pagedRead,
   rawCommand,
-  rawRead,
+  observedRead,
   requestId,
 } from './shared.js';
 
@@ -31,6 +43,11 @@ const connection = (
   _: unknown,
   { connectionId }: ConnectionContext,
 ): ResourceReference => ({ kind: 'connection', connectionId });
+const serverRead = <Output extends z.ZodType>(id: string, output: Output) =>
+  observedRead(
+    { id, input: z.strictObject({}), reference: connection },
+    output,
+  );
 const schedule = { ...namespaceInput, scheduleId: name };
 const overlap = z.enum([
   'skip',
@@ -99,12 +116,7 @@ export const scheduleOperations = {
     id: 'schedule.describe',
     family: 'schedule',
     behavior: 'read',
-    output: z.strictObject({
-      schedule: wireRecordSchema,
-      info: wireRecordSchema,
-      conflictToken: base64Schema.min(1),
-      observation: wireRecordSchema,
-    }),
+    output: scheduleDescriptionSchema,
     input: z.strictObject(schedule),
     reference: scheduleReference,
   }),
@@ -135,11 +147,14 @@ export const scheduleOperations = {
     }),
     reference: scheduleReference,
   }),
-  list: pagedRead({
-    id: 'schedule.list',
-    input: z.strictObject(criteria),
-    reference: namespaceReference,
-  }),
+  list: pagedRead(
+    {
+      id: 'schedule.list',
+      input: z.strictObject(criteria),
+      reference: namespaceReference,
+    },
+    scheduleSummarySchema,
+  ),
   count: defineOperation({
     id: 'schedule.count',
     family: 'schedule',
@@ -217,18 +232,21 @@ const batchReference = (
   jobId: input.jobId,
 });
 export const batchOperations = {
-  list: pagedRead({
-    id: 'batch.list',
-    input: z.strictObject({ ...namespaceInput, ...pageInput }),
-    reference: namespaceReference,
-  }),
+  list: pagedRead(
+    {
+      id: 'batch.list',
+      input: z.strictObject({ ...namespaceInput, ...pageInput }),
+      reference: namespaceReference,
+    },
+    batchSummarySchema,
+  ),
   describe: defineOperation({
     id: 'batch.describe',
     family: 'batch',
     behavior: 'read',
     output: z.strictObject({
       jobId: name,
-      state: z.number().int(),
+      ...batchStateFields,
       totalOperationCount: decimalSchema,
       completeOperationCount: decimalSchema,
       failureOperationCount: decimalSchema,
@@ -236,7 +254,7 @@ export const batchOperations = {
         z.strictObject({ type: z.literal('query'), query: z.string().min(1) }),
         z.strictObject({
           type: z.literal('exact'),
-          executions: z.array(wireRecordSchema).min(1),
+          executions: z.array(batchExecutionSchema).min(1),
         }),
         z.strictObject({ type: z.literal('unreported') }),
       ]),
@@ -307,16 +325,22 @@ const archivalSettings = {
   visibilityArchival: archivalSetting.optional(),
 };
 export const namespaceOperations = {
-  describe: rawRead({
+  describe: defineOperation({
     id: 'namespace.describe',
+    family: 'namespace',
+    behavior: 'read',
+    output: namespaceDescriptionSchema,
     input: namespace,
     reference: namespaceReference,
   }),
-  list: pagedRead({
-    id: 'namespace.list',
-    input: z.strictObject(pageInput),
-    reference: connection,
-  }),
+  list: pagedRead(
+    {
+      id: 'namespace.list',
+      input: z.strictObject(pageInput),
+      reference: connection,
+    },
+    namespaceDescriptionSchema,
+  ),
   searchAttributeSchema: defineOperation({
     id: 'namespace.search-attributes',
     family: 'namespace',
@@ -356,11 +380,14 @@ export const namespaceOperations = {
     },
     ['namespace.describe', 'namespace.list'],
   ),
-  archivedExecutions: pagedRead({
-    id: 'archival.workflow-search',
-    input: z.strictObject(criteria),
-    reference: namespaceReference,
-  }),
+  archivedExecutions: pagedRead(
+    {
+      id: 'archival.workflow-search',
+      input: z.strictObject(criteria),
+      reference: namespaceReference,
+    },
+    workflowOperations.search.output.shape.entries.element,
+  ),
   addSearchAttributes: rawCommand(
     {
       id: 'namespace.add-search-attributes',
@@ -409,15 +436,18 @@ export const namespaceOperations = {
     id: 'workflow-rule.describe',
     family: 'workflow-rule',
     behavior: 'read',
-    output: z.strictObject({ rule: wireRecordSchema }),
+    output: z.strictObject({ rule: workflowRuleSchema }),
     input: z.strictObject(rule),
     reference: ruleReference,
   }),
-  listRules: pagedRead({
-    id: 'workflow-rule.list',
-    input: namespace.extend({ cursor: pageInput.cursor }),
-    reference: namespaceReference,
-  }),
+  listRules: pagedRead(
+    {
+      id: 'workflow-rule.list',
+      input: namespace.extend({ cursor: pageInput.cursor }),
+      reference: namespaceReference,
+    },
+    workflowRuleSchema,
+  ),
   createRule: rawCommand(
     {
       id: 'workflow-rule.create',
@@ -453,27 +483,14 @@ export const namespaceOperations = {
     },
     ['workflow.describe', 'history.page'],
   ),
-  systemInformation: rawRead({
-    id: 'server.system-info',
-    input: z.strictObject({}),
-    reference: connection,
-  }),
-  clusterInformation: rawRead({
-    id: 'server.cluster-info',
-    input: z.strictObject({}),
-    reference: connection,
-  }),
-  health: rawRead({
-    id: 'server.health',
-    input: z.strictObject({}),
-    reference: connection,
-  }),
-  indexSearchAttributeSchema: defineOperation({
-    id: 'server.index-search-attributes',
-    family: 'server',
-    behavior: 'read',
-    output: z.strictObject({ keys: z.record(z.string(), z.number().int()) }),
-    input: z.strictObject({}),
-    reference: connection,
-  }),
+  systemInformation: serverRead('server.system-info', systemInformationSchema),
+  clusterInformation: serverRead(
+    'server.cluster-info',
+    clusterInformationSchema,
+  ),
+  health: serverRead('server.health', healthSchema),
+  indexSearchAttributeSchema: serverRead(
+    'server.index-search-attributes',
+    z.strictObject({ keys: z.record(z.string(), z.number().int()) }),
+  ),
 };

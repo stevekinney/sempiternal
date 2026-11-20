@@ -14,8 +14,7 @@ import type { OperationInput, WorkflowExecution } from 'temporal-gateway';
 import { operationErrorMatches, until } from './environment.ts';
 import { fixtureTransport } from './workflow-assertions.ts';
 
-const { ContinueAsNewInitiator, WorkflowExecutionStatus } =
-  proto.temporal.api.enums.v1;
+const { ContinueAsNewInitiator } = proto.temporal.api.enums.v1;
 
 export async function verifyWorkflowRelationships({
   client,
@@ -77,10 +76,7 @@ export async function verifyWorkflowRelationships({
   });
   assert.equal(await retry.result(), 2);
   const retryFirst = reference(retry.workflowId, retry.firstExecutionRunId);
-  assert.equal(
-    (await describe(retryFirst)).status,
-    WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_FAILED,
-  );
+  assert.equal((await describe(retryFirst)).status, 'failed');
   const retryNext = lineage(await history(retryFirst)).next?.execution;
   assert.ok(retryNext);
   const retryPage = await history(retryNext);
@@ -94,10 +90,7 @@ export async function verifyWorkflowRelationships({
   const retryStart = retryPage.entries[0];
   assert.ok(retryStart?.type === 'workflow-execution-started');
   assert.equal(retryStart.attributes.attempt, 2);
-  assert.equal(
-    (await describe(retryNext)).status,
-    WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_COMPLETED,
-  );
+  assert.equal((await describe(retryNext)).status, 'completed');
 
   const advancing = await client.workflow.start('advancingWorkflow', {
     workflowId: `${prefix}-continued`,
@@ -120,10 +113,7 @@ export async function verifyWorkflowRelationships({
       successor.initiator,
       ContinueAsNewInitiator.CONTINUE_AS_NEW_INITIATOR_WORKFLOW,
     );
-    assert.equal(
-      (await describe(current)).status,
-      WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_CONTINUED_AS_NEW,
-    );
+    assert.equal((await describe(current)).status, 'continued-as-new');
     current = next;
     continued.push(next);
   }
@@ -227,10 +217,7 @@ export async function verifyWorkflowRelationships({
     { selector: other.execution },
   );
   assert.deepEqual(otherDescription.execution, other.execution);
-  assert.equal(
-    otherDescription.status,
-    WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_RUNNING,
-  );
+  assert.equal(otherDescription.status, 'running');
   await otherTransport.execute(workflowOperations.terminate, {
     execution: other.execution,
     reason: 'owned namespace comparison complete',
@@ -263,10 +250,7 @@ export async function verifyWorkflowRelationships({
     execution: cronLink.execution,
     reason: 'bounded legacy Cron proof complete',
   });
-  assert.equal(
-    (await describe(cronLink.execution)).status,
-    WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_TERMINATED,
-  );
+  assert.equal((await describe(cronLink.execution)).status, 'terminated');
 
   const parent = await client.workflow.start('parentWorkflow', {
     workflowId: `${prefix}-parent`,

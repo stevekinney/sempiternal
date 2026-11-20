@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { namespaceOperations, wireRecordSchema } from 'temporal-gateway';
+import { namespaceOperations } from 'temporal-gateway';
 import type { OperationTransport, WorkflowExecution } from 'temporal-gateway';
 import { operationErrorMatches } from './environment.ts';
 
@@ -36,13 +36,13 @@ export async function verifyWorkflowRules(options: {
   const created = await create();
   assert.equal(created.outcome, 'accepted');
   const persisted = (await describe()).rule;
-  assert.deepEqual(created.observation.rule, persisted);
-  const spec = wireRecordSchema.parse(persisted.spec);
-  assert.equal(spec.id, target.ruleId);
-  assert.deepEqual(spec.activityStart, {
+  assert.deepEqual(created.observation.rule, persisted.observation);
+  assert.equal(persisted.id, target.ruleId);
+  assert.deepEqual(persisted.trigger, {
+    type: 'activity-start',
     predicate: 'ActivityType = "deferredActivity"',
   });
-  assert.deepEqual(spec.actions, [{ activityPause: {} }]);
+  assert.deepEqual(persisted.actions, [{ type: 'pause-activity' }]);
   assert.deepEqual((await list()).entries, [persisted]);
   await assert.rejects(create(), operationErrorMatches('CONFLICT', 'rejected'));
   await assert.rejects(

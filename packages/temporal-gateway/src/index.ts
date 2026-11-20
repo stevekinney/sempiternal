@@ -25,3 +25,5 @@ export {
   versioningOverrideSchema,
   type VersioningOverride,
 } from './versioning.js';
+
+export { inspectHistoryEventDetails } from './history-events.js';
