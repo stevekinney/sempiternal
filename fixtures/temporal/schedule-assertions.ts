@@ -8,8 +8,8 @@ import {
   scheduleOperations,
   workflowExecutionSchema,
   workflowOperations,
-} from 'temporal-integration';
-import type { OperationInput, OperationTransport } from 'temporal-integration';
+} from 'temporal-gateway';
+import type { OperationInput, OperationTransport } from 'temporal-gateway';
 import { z } from 'zod';
 import { operationErrorMatches, until } from './environment.ts';
 

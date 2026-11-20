@@ -4,14 +4,14 @@ import {
   referenceKey,
   TemporalOperationError,
   workflowOperations,
-} from 'temporal-integration';
+} from 'temporal-gateway';
 import type {
   OperationError,
   OperationOutput,
   OperationTransport,
   VisibilityCriteria,
   WorkflowExecution,
-} from 'temporal-integration';
+} from 'temporal-gateway';
 import {
   createReadController,
   isAuthorizationFailure,

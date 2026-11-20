@@ -4,7 +4,7 @@
     createKitLiveQueryResource,
     createRemoteResource,
   } from 'temporal-svelte/kit';
-  import { workflowOperations } from 'temporal-integration';
+  import { workflowOperations } from 'temporal-gateway';
   import type { PageProps } from './$types';
   import { observeFixture } from './live.remote.js';
   import { searchWorkflows } from './search.remote.js';

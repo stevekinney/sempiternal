@@ -1,8 +1,8 @@
 # temporal-svelte
 
-`temporal-svelte` adds reactive resources to the scoped operation contracts from `temporal-integration`. Give a resource one owner for its data. Pass an SSR result from a loader, or activate a transport-owned resource in the browser. The root and attachments work in plain Svelte 5. The Kit entry points require SvelteKit.
+`temporal-svelte` adds reactive resources to the scoped operation contracts from `temporal-gateway`. Give a resource one owner for its data. Pass an SSR result from a loader, or activate a transport-owned resource in the browser. The root and attachments work in plain Svelte 5. The Kit entry points require SvelteKit.
 
-The package declares a `~5.58.0` Svelte peer and an optional `~3.4.0` Kit peer. When you install the local tarball, resolve its `temporal-integration` dependency to the matching local core archive with a package manager override. [Svelte documentation](https://svelte.dev/docs/svelte/overview) · [SvelteKit documentation](https://svelte.dev/docs/kit/introduction)
+The package declares a `~5.58.0` Svelte peer and an optional `~3.4.0` Kit peer. When you install the local tarball, resolve its `temporal-gateway` dependency to the matching local core archive with a package manager override. [Svelte documentation](https://svelte.dev/docs/svelte/overview) · [SvelteKit documentation](https://svelte.dev/docs/kit/introduction)
 
 ## `temporal-svelte`
 
@@ -34,7 +34,7 @@ The package declares a `~5.58.0` Svelte peer and an optional `~3.4.0` Kit peer. 
   import { onDestroy } from 'svelte';
   import { createWorkflowSearchResource } from 'temporal-svelte';
   import { activateResource } from 'temporal-svelte/attachments';
-  import type { OperationTransport } from 'temporal-integration';
+  import type { OperationTransport } from 'temporal-gateway';
 
   let { transport }: { transport: OperationTransport } = $props();
   let criteria = $state({ namespace: 'default', query: '' });

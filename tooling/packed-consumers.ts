@@ -132,7 +132,7 @@ function checkPublicApiReadme(
   }
 }
 
-const packageNames = ['temporal-integration', 'temporal-svelte'];
+const packageNames = ['temporal-gateway', 'temporal-svelte'];
 const tarballs = new Map<string, string>();
 mkdirSync(artifacts, { recursive: true });
 for (const name of packageNames) {
@@ -172,8 +172,8 @@ for (const name of packageNames) {
   }
   if (name === 'temporal-svelte') {
     assert.equal(
-      packed.dependencies?.['temporal-integration'],
-      manifest(join(root, 'packages', 'temporal-integration')).version,
+      packed.dependencies?.['temporal-gateway'],
+      manifest(join(root, 'packages', 'temporal-gateway')).version,
     );
     assert.equal(
       packed.peerDependenciesMeta?.['@sveltejs/kit']?.optional,
@@ -236,7 +236,7 @@ try {
     writeFileSync(
       join(directory, 'pnpm-workspace.yaml'),
       `overrides:
-  temporal-integration: 'file:${tarballs.get('temporal-integration')}'
+  temporal-gateway: 'file:${tarballs.get('temporal-gateway')}'
 ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
     );
     if (fixture === 'svelte') {
@@ -283,7 +283,7 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
         ) as { sources: string[] };
         assert.ok(
           !sources.some((source) =>
-            /@temporalio\/|grpc-js|fixture\.server|temporal-integration[^\n]*\/server\//.test(
+            /@temporalio\/|grpc-js|fixture\.server|temporal-gateway[^\n]*\/server\//.test(
               source,
             ),
           ),

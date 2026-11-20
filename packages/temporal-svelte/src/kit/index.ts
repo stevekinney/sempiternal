@@ -4,8 +4,8 @@ import {
   successSchema,
   TemporalOperationError,
   unwrapOperationEnvelope,
-} from 'temporal-integration';
-import type { VisibilityCriteria } from 'temporal-integration';
+} from 'temporal-gateway';
+import type { VisibilityCriteria } from 'temporal-gateway';
 import { createReadResource } from '../read-resource.svelte.js';
 import type { ResourceResult } from '../read-resource.svelte.js';
 

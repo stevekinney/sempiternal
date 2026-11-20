@@ -4,7 +4,7 @@ import {
   appendHistory,
   emptyHistory,
   workflowOperations,
-} from 'temporal-integration';
+} from 'temporal-gateway';
 import { fixtureTransport } from './workflow-assertions.ts';
 
 export async function verifyStress(

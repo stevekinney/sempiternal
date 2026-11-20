@@ -21,7 +21,7 @@
     "@temporalio/workflow-streams": "catalog:",
     "long": "catalog:",
     "protobufjs": "catalog:",
-    "temporal-integration": "workspace:*",
+    "temporal-gateway": "workspace:*",
     "@temporalio/nexus": "catalog:",
     "nexus-rpc": "catalog:",
     "zod": "catalog:"

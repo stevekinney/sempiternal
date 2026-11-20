@@ -13,7 +13,7 @@ A command through the Fetch route requires a same-origin POST with JSON. The exe
 Use `ResolveResourceLink` when your application renders a link from a saved reference. The callback can return `undefined` for resources your application has no route for. The destination still needs to authorize the read.
 
 ```ts
-import type { ResolveResourceLink } from 'temporal-integration';
+import type { ResolveResourceLink } from 'temporal-gateway';
 
 const resolveResourceLink: ResolveResourceLink = (reference) => {
   if (reference.kind !== 'workflow-execution') return undefined;

@@ -1,7 +1,7 @@
 import '$app/server';
 import { fail } from '@sveltejs/kit';
-import type { OperationEnvelope } from 'temporal-integration';
-import { operationErrorStatus } from 'temporal-integration';
+import type { OperationEnvelope } from 'temporal-gateway';
+import { operationErrorStatus } from 'temporal-gateway';
 
 /** Preserve the protocol error DTO through a SvelteKit form action. */
 export function toTemporalActionResult<Data>(result: OperationEnvelope<Data>) {

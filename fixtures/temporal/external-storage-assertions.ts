@@ -15,20 +15,17 @@ import {
   TemporalOperationError,
   wireRecordSchema,
   workflowOperations,
-} from 'temporal-integration';
-import type { WorkflowExecution } from 'temporal-integration';
-import {
-  interpretPayload,
-  payloadOperations,
-} from 'temporal-integration/codecs';
-import { createHttpTransport } from 'temporal-integration/http';
+} from 'temporal-gateway';
+import type { WorkflowExecution } from 'temporal-gateway';
+import { interpretPayload, payloadOperations } from 'temporal-gateway/codecs';
+import { createHttpTransport } from 'temporal-gateway/http';
 import {
   createHttpHandler,
   createOperationExecutor,
   createPayloadOperations,
   createWorkflowOperations,
   normalizeMessage,
-} from 'temporal-integration/server';
+} from 'temporal-gateway/server';
 import { z } from 'zod';
 import { operationErrorMatches, until } from './environment.ts';
 import type { probeWorkflow } from './workflows.ts';

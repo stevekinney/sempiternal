@@ -1,8 +1,8 @@
 import type { RemoteLiveQuery } from '$app/server';
 import { isHttpError } from '@sveltejs/kit';
 import { untrack } from 'svelte';
-import { failureSchema, TemporalOperationError } from 'temporal-integration';
-import type { OperationEnvelope, OperationError } from 'temporal-integration';
+import { failureSchema, TemporalOperationError } from 'temporal-gateway';
+import type { OperationEnvelope, OperationError } from 'temporal-gateway';
 import {
   isAuthorizationFailure,
   resourceError,

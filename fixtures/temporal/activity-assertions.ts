@@ -4,16 +4,16 @@ import { activityInfo, CompleteAsyncError } from '@temporalio/activity';
 import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import { Worker } from '@temporalio/worker';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
-import { activityOperations, batchOperations } from 'temporal-integration';
-import type { OperationInput, WorkflowExecution } from 'temporal-integration';
-import { createHttpTransport } from 'temporal-integration/http';
+import { activityOperations, batchOperations } from 'temporal-gateway';
+import type { OperationInput, WorkflowExecution } from 'temporal-gateway';
+import { createHttpTransport } from 'temporal-gateway/http';
 import {
   connectTemporal,
   createActivityOperations,
   createAdministrationOperations,
   createHttpHandler,
   createOperationExecutor,
-} from 'temporal-integration/server';
+} from 'temporal-gateway/server';
 import { operationErrorMatches } from './environment.ts';
 import { verifyAttachedActivities } from './attached-activity-assertions.ts';
 import { verifyStandaloneActivities } from './standalone-activity-assertions.ts';

@@ -1,4 +1,4 @@
-import { TemporalOperationError } from 'temporal-integration';
+import { TemporalOperationError } from 'temporal-gateway';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { setTimeout } from 'node:timers/promises';

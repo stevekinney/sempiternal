@@ -6,13 +6,13 @@ import {
   createStandaloneNexusResource,
   createWorkflowSearchResource,
 } from 'temporal-svelte';
-import { TemporalOperationError } from 'temporal-integration';
+import { TemporalOperationError } from 'temporal-gateway';
 import type {
   HistoryPage,
   OperationError,
   WorkflowExecution,
-} from 'temporal-integration';
-import { createFakeTransport } from 'temporal-integration/testing';
+} from 'temporal-gateway';
+import { createFakeTransport } from 'temporal-gateway/testing';
 
 const execution: WorkflowExecution = {
   kind: 'workflow-execution',

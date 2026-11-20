@@ -5,11 +5,8 @@ import { Worker } from '@temporalio/worker';
 import {
   activityOperations as activities,
   wireRecordSchema,
-} from 'temporal-integration';
-import type {
-  OperationTransport,
-  WorkflowExecution,
-} from 'temporal-integration';
+} from 'temporal-gateway';
+import type { OperationTransport, WorkflowExecution } from 'temporal-gateway';
 import type { RegisteredActivityTask } from './activity-assertions.ts';
 import { operationErrorMatches, until } from './environment.ts';
 import type { deferredActivityWorkflow } from './workflows.ts';

@@ -6,25 +6,22 @@ Start with an operation contract. It names the input and output schemas, the res
 
 | Import from | Use |
 | --- | --- |
-| `temporal-integration` | Read `OperationDescriptor`, derive `OperationInput` and `OperationOutput`, or use `defineOperation` for a host extension. Handle `TemporalOperationError.detail` and `Capability` explicitly. |
-| `temporal-integration` | Use `resourceReferenceSchema` and `referenceKey` for exact identities. `WorkflowExecution` requires a Run ID. Use `WorkflowSelector` when the UI deliberately follows a chain. |
-| `temporal-integration` | Accumulate exact-run History with `emptyHistory` and `appendHistory`. Read recorded lineage, failures, pending work, Task Issues, and attribution with the selectors in the [History module](../packages/temporal-integration/src/history.ts). Use `exportEncodedHistory` for a complete validated index plus replay metadata, and `workflowOperations.exportDiagnosticHistory` for a separately authorized redacted timeline. |
-| `temporal-integration` | Register typed application messages with `defineWorkflowMessages`. Store a query preset with `serializeQueryPreset` and `parseQueryPreset`. Use `taskIssuePreset` for the built-in Task Issues filter. |
-| `temporal-integration/http` | Create a scoped `OperationTransport` with `createHttpTransport`. Pass an `AbortSignal` and an operation timeout to `execute` when the caller owns cancellation. |
-| `temporal-integration/codecs` | Preserve the original wire payload with `projectPayload`. Supply `createHttpCodec` for authorized remote decoding. Use `payloadOperations` for server-controlled decoding and explicit external download. |
-| `temporal-integration/testing` | Use `createFakeTransport` to script deterministic replies, faults, and request races. |
+| `temporal-gateway` | Read `OperationDescriptor`, derive `OperationInput` and `OperationOutput`, or use `defineOperation` for a host extension. Handle `TemporalOperationError.detail` and `Capability` explicitly. |
+| `temporal-gateway` | Use `resourceReferenceSchema` and `referenceKey` for exact identities. `WorkflowExecution` requires a Run ID. Use `WorkflowSelector` when the UI deliberately follows a chain. |
+| `temporal-gateway` | Accumulate exact-run History with `emptyHistory` and `appendHistory`. Read recorded lineage, failures, pending work, Task Issues, and attribution with the selectors in the [History module](../packages/temporal-gateway/src/history.ts). Use `exportEncodedHistory` for a complete validated index plus replay metadata, and `workflowOperations.exportDiagnosticHistory` for a separately authorized redacted timeline. |
+| `temporal-gateway` | Register typed application messages with `defineWorkflowMessages`. Store a query preset with `serializeQueryPreset` and `parseQueryPreset`. Use `taskIssuePreset` for the built-in Task Issues filter. |
+| `temporal-gateway/http` | Create a scoped `OperationTransport` with `createHttpTransport`. Pass an `AbortSignal` and an operation timeout to `execute` when the caller owns cancellation. |
+| `temporal-gateway/codecs` | Preserve the original wire payload with `projectPayload`. Supply `createHttpCodec` for authorized remote decoding. Use `payloadOperations` for server-controlled decoding and explicit external download. |
+| `temporal-gateway/testing` | Use `createFakeTransport` to script deterministic replies, faults, and request races. |
 
-The [core barrel](../packages/temporal-integration/src/index.ts) lists the browser-safe operation families. Use `workflowOperations` for Visibility, exact Workflow reads, messages, lifecycle commands, History, and export. Use `workflowControlOperations` for policy-sensitive Workflow controls, `workerOperations` and `deploymentOperations` for Worker and queue state, and the Activity, Nexus, Schedule, batch, and namespace operation families for their respective resources. The [RPC inventory](api-coverage.json) maps released methods to installed operation IDs and evidence.
+The [core barrel](../packages/temporal-gateway/src/index.ts) lists the browser-safe operation families. Use `workflowOperations` for Visibility, exact Workflow reads, messages, lifecycle commands, History, and export. Use `workflowControlOperations` for policy-sensitive Workflow controls, `workerOperations` and `deploymentOperations` for Worker and queue state, and the Activity, Nexus, Schedule, batch, and namespace operation families for their respective resources. The [RPC inventory](api-coverage.json) maps released methods to installed operation IDs and evidence.
 
 For a paginated Visibility view, pass the last page's cursor with the same criteria and scope.
 
 ```ts
-import { workflowOperations } from 'temporal-integration';
-import type {
-  ConnectionContext,
-  VisibilityCriteria,
-} from 'temporal-integration';
-import { createHttpTransport } from 'temporal-integration/http';
+import { workflowOperations } from 'temporal-gateway';
+import type { ConnectionContext, VisibilityCriteria } from 'temporal-gateway';
+import { createHttpTransport } from 'temporal-gateway/http';
 
 export function readWorkflowPage(
   endpoint: URL,
@@ -44,9 +41,9 @@ export function readWorkflowPage(
 
 ## Server ownership
 
-Import `connectTemporal`, `createOperationExecutor`, and `createHttpHandler` from `temporal-integration/server`. Keep the connection in the host, close it at shutdown, and use the host's request principal to build `RequestContext`. Install only the operation adapters that your endpoint serves. The [server barrel](../packages/temporal-integration/src/server/index.ts) includes Workflow, Worker, Activity, Nexus, administration, payload, and Workflow Streams adapters.
+Import `connectTemporal`, `createOperationExecutor`, and `createHttpHandler` from `temporal-gateway/server`. Keep the connection in the host, close it at shutdown, and use the host's request principal to build `RequestContext`. Install only the operation adapters that your endpoint serves. The [server barrel](../packages/temporal-gateway/src/server/index.ts) includes Workflow, Worker, Activity, Nexus, administration, payload, and Workflow Streams adapters.
 
-Use `installOperation` to add a single application operation. An authentication adapter can use `createAuthorizationScopes` for opaque scope keys and `createSessionRefresh` for coalesced session refresh. The [HTTP contract test](../packages/temporal-integration/test/http.contract.test.ts) shows the boundary between the request's claimed scope and the server principal.
+Use `installOperation` to add a single application operation. An authentication adapter can use `createAuthorizationScopes` for opaque scope keys and `createSessionRefresh` for coalesced session refresh. The [HTTP contract test](../packages/temporal-gateway/test/http.contract.test.ts) shows the boundary between the request's claimed scope and the server principal.
 
 The [fixture fetch host](../fixtures/temporal/workflow-stream-assertions.ts) installs a Workflow Streams adapter for a registered exact run. In SvelteKit form actions, `toTemporalActionResult` from `temporal-svelte/kit/server` preserves the typed failure envelope. See the [Kit action fixture](../fixtures/sveltekit/src/routes/+page.server.ts).
 

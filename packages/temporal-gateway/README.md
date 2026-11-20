@@ -1,10 +1,10 @@
-# temporal-integration
+# temporal-gateway
 
-`temporal-integration` lets an application expose a scoped subset of self-hosted Temporal to browser clients. The core defines operation schemas and normalization. Your server owns the official SDK client, authorization, and the operations it installs. Use Node for the server entry point. The browser can use the root, HTTP, and codec entry points.
+`temporal-gateway` lets an application expose a scoped subset of self-hosted Temporal to browser clients. The core defines operation schemas and normalization. Your server owns the official SDK client, authorization, and the operations it installs. Use Node for the server entry point. The browser can use the root, HTTP, and codec entry points.
 
-Install the local archive with `pnpm add ./temporal-integration-0.1.0.tgz`. The integration fixtures use Node 22.23.2, the Temporal TypeScript SDK 1.26.0, and Temporal Server 1.32.2. [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
+Install the local archive with `pnpm add ./temporal-gateway-0.1.0.tgz`. The integration fixtures use Node 22.23.2, the Temporal TypeScript SDK 1.26.0, and Temporal Server 1.32.2. [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
 
-## `temporal-integration`
+## `temporal-gateway`
 
 | Export | Contract |
 | --- | --- |
@@ -90,7 +90,7 @@ Install the local archive with `pnpm add ./temporal-integration-0.1.0.tgz`. The 
 
 `offset` queries the registered protocol's latest offset. `poll` uses a bounded, resumable SDK Update poll. Prefer `createWorkflowStreamSubscription` to manage cursor scope, topics, and demand-driven batch iteration.
 
-## `temporal-integration/http`
+## `temporal-gateway/http`
 
 | Export | Contract |
 | --- | --- |
@@ -98,12 +98,9 @@ Install the local archive with `pnpm add ./temporal-integration-0.1.0.tgz`. The 
 | `readJson` | Read strict UTF-8 JSON from a Fetch request or response under a byte limit. |
 
 ```ts
-import { workflowOperations } from 'temporal-integration';
-import type {
-  ConnectionContext,
-  VisibilityCriteria,
-} from 'temporal-integration';
-import { createHttpTransport } from 'temporal-integration/http';
+import { workflowOperations } from 'temporal-gateway';
+import type { ConnectionContext, VisibilityCriteria } from 'temporal-gateway';
+import { createHttpTransport } from 'temporal-gateway/http';
 
 export function readWorkflowPage(
   endpoint: URL,
@@ -120,7 +117,7 @@ export function readWorkflowPage(
 }
 ```
 
-## `temporal-integration/codecs`
+## `temporal-gateway/codecs`
 
 | Export | Contract |
 | --- | --- |
@@ -133,7 +130,7 @@ export function readWorkflowPage(
 
 `decode` requests a scoped server projection. `download` explicitly fetches an external payload reference after host authorization. Rendering or decoding a stored reference leaves the external object untouched.
 
-## `temporal-integration/server`
+## `temporal-gateway/server`
 
 | Export | Contract |
 | --- | --- |
@@ -149,6 +146,6 @@ export function readWorkflowPage(
 | `createServerPayloadDecoder`, `createPayloadOperations` | Use the host's SDK converter or install authorized server decoding and explicit external-download operations with limits. |
 | `normalizeMessage`, `time` | Normalize a known protobuf message to a wire record or parse a precise timestamp value. Numeric enum values remain inspectable. |
 
-## `temporal-integration/testing`
+## `temporal-gateway/testing`
 
 `createFakeTransport` creates a deterministic `OperationTransport` with an explicit scope and a scriptable handler. It records `FakeCall` entries containing the operation ID, validated input, and request options such as an abort signal or timeout.

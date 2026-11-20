@@ -1,5 +1,5 @@
-import { defineWorkflowMessages, referenceKey } from 'temporal-integration';
-import type { ApplicationProjection } from 'temporal-integration';
+import { defineWorkflowMessages, referenceKey } from 'temporal-gateway';
+import type { ApplicationProjection } from 'temporal-gateway';
 import { z } from 'zod';
 
 const decision = z.enum(['approved', 'rejected']);

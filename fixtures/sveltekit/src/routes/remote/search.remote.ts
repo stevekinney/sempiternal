@@ -1,8 +1,5 @@
 import { getRequestEvent, query } from '$app/server';
-import {
-  visibilityCriteriaSchema,
-  workflowOperations,
-} from 'temporal-integration';
+import { visibilityCriteriaSchema, workflowOperations } from 'temporal-gateway';
 import { z } from 'zod';
 import { executor, fixtureSession } from '#lib/fixture.server.js';
 

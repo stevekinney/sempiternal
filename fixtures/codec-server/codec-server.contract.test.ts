@@ -10,8 +10,8 @@ import {
   bytesToBase64,
   payloadSchema,
   TemporalOperationError,
-} from 'temporal-integration';
-import { createHttpCodec, interpretPayload } from 'temporal-integration/codecs';
+} from 'temporal-gateway';
+import { createHttpCodec, interpretPayload } from 'temporal-gateway/codecs';
 
 test('loopback codec compresses, decodes, isolates bad bytes, and requires its own credentials', async () => {
   const token = randomUUID();

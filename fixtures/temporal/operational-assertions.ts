@@ -12,9 +12,9 @@ import {
   workerOperations,
   workflowControlOperations,
   workflowOperations,
-} from 'temporal-integration';
-import type { OperationTransport } from 'temporal-integration';
-import { createHttpTransport } from 'temporal-integration/http';
+} from 'temporal-gateway';
+import type { OperationTransport } from 'temporal-gateway';
+import { createHttpTransport } from 'temporal-gateway/http';
 import {
   connectTemporal,
   createActivityOperations,
@@ -25,7 +25,7 @@ import {
   createWorkerOperations,
   createWorkflowControlOperations,
   createWorkflowOperations,
-} from 'temporal-integration/server';
+} from 'temporal-gateway/server';
 import { verifyNexus } from './nexus-assertions.ts';
 import { verifyWorkflowRules } from './workflow-rule-assertions.ts';
 import { verifyTaskQueueFairness } from './fairness-assertions.ts';

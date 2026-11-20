@@ -2,11 +2,8 @@ import { setTimeout } from 'node:timers/promises';
 import { getRequestEvent, query } from '$app/server';
 import { error } from '@sveltejs/kit';
 import type { KitLiveWindow } from 'temporal-svelte/kit';
-import {
-  protocolVersion,
-  visibilityCriteriaSchema,
-} from 'temporal-integration';
-import type { OperationEnvelope } from 'temporal-integration';
+import { protocolVersion, visibilityCriteriaSchema } from 'temporal-gateway';
+import type { OperationEnvelope } from 'temporal-gateway';
 import { z } from 'zod';
 import {
   fixtureSearchFailure,

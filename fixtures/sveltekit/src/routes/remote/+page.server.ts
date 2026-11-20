@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { error } from '@sveltejs/kit';
-import { operationErrorStatus, workflowOperations } from 'temporal-integration';
+import { operationErrorStatus, workflowOperations } from 'temporal-gateway';
 import type { PageServerLoad } from './$types';
 import { fixtureSession, liveFixtureRuns } from '#lib/fixture.server.js';
 import { observeFixture } from './live.remote.js';

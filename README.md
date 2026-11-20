@@ -82,11 +82,11 @@ This excerpt shows the probe record from a smoke seed. The full manifest include
 
 | Entry | Use |
 | --- | --- |
-| `temporal-integration` | Operation descriptors, DTOs, references, history indexing, diagnostic evidence, and query presets |
-| `temporal-integration/http` | Scope-bound browser Fetch transport |
-| `temporal-integration/codecs` | Codec transport and explicit payload projections |
-| `temporal-integration/server` | Official SDK connection, allowlisted operation adapters, and application authorization |
-| `temporal-integration/testing` | Deterministic transport fixtures |
+| `temporal-gateway` | Operation descriptors, DTOs, references, history indexing, diagnostic evidence, and query presets |
+| `temporal-gateway/http` | Scope-bound browser Fetch transport |
+| `temporal-gateway/codecs` | Codec transport and explicit payload projections |
+| `temporal-gateway/server` | Official SDK connection, allowlisted operation adapters, and application authorization |
+| `temporal-gateway/testing` | Deterministic transport fixtures |
 | `temporal-svelte` | Read resources, workflow search, history, command tracking, and component-tree context |
 | `temporal-svelte/attachments` | Resource leases and opt-in intersection paging |
 | `temporal-svelte/kit` | URL, loader, and optional finite and live remote-query adapters |
@@ -94,4 +94,4 @@ This excerpt shows the probe record from a smoke seed. The full manifest include
 
 See the [Kit integration guide](docs/integration.md#resource-ownership) for seeded finite queries and opt-in live queries with cursor recovery.
 
-The [core README](packages/temporal-integration/README.md) and [Svelte README](packages/temporal-svelte/README.md) document the exports and ship with their tarballs. See the [integration API guide](docs/api-reference.md), [compatibility matrix](docs/compatibility.md), [RPC coverage](docs/api-coverage.json), and [product-update coverage](docs/release-coverage.md) for cross-package conventions.
+The [core README](packages/temporal-gateway/README.md) and [Svelte README](packages/temporal-svelte/README.md) document the exports and ship with their tarballs. See the [integration API guide](docs/api-reference.md), [compatibility matrix](docs/compatibility.md), [RPC coverage](docs/api-coverage.json), and [product-update coverage](docs/release-coverage.md) for cross-package conventions.
