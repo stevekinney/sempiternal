@@ -61,4 +61,4 @@ The seed command verifies its live scenarios before shutdown and prints the save
 
 See the [Kit integration guide](docs/integration.md#resource-ownership) for seeded finite queries and opt-in live queries with cursor recovery.
 
-See [compatibility](docs/compatibility.md), [API coverage](docs/api-coverage.json), [product-update coverage](docs/release-coverage.md), and [integration contracts](docs/integration.md).
+See the [public API reference](docs/api-reference.md), [compatibility matrix](docs/compatibility.md), [RPC coverage](docs/api-coverage.json), and [product-update coverage](docs/release-coverage.md).

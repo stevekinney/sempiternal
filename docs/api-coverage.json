@@ -481,7 +481,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/workflow-lifecycle.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -572,7 +574,11 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/workflow-lifecycle.ts",
+        "fixtures/temporal/workflow-relationship-assertions.ts",
+        "fixtures/temporal/visibility-assertions.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1355,7 +1361,9 @@
       "serverBaseline": "1.32.2",
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
-      "tests": []
+      "tests": [
+        "fixtures/temporal/versioning.ts"
+      ]
     },
     {
       "service": "WorkflowService",

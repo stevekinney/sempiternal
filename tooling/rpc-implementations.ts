@@ -112,6 +112,7 @@ const fixtureOperations: Record<string, string> = {
   UpdateWorkerConfig: 'fixtures/temporal/versioning.ts (unsupported)',
   CreateWorkerDeployment: 'fixtures/temporal/versioning.ts',
   CreateWorkerDeploymentVersion: 'fixtures/temporal/versioning.ts',
+  DescribeWorkerDeployment: 'fixtures/temporal/versioning.ts',
   DescribeWorkerDeploymentVersion: 'fixtures/temporal/versioning.ts',
   SetWorkerDeploymentCurrentVersion: 'fixtures/temporal/versioning.ts',
   SetWorkerDeploymentRampingVersion: 'fixtures/temporal/versioning.ts',
@@ -132,6 +133,9 @@ const fixtureOperations: Record<string, string> = {
     'fixtures/temporal/workflow-assertions.ts',
   StartWorkflowExecution:
     'fixtures/temporal/workflow-assertions.ts, fixtures/temporal/workflow-relationship-assertions.ts',
+  RequestCancelWorkflowExecution: 'fixtures/temporal/workflow-lifecycle.ts',
+  TerminateWorkflowExecution:
+    'fixtures/temporal/workflow-lifecycle.ts, fixtures/temporal/workflow-relationship-assertions.ts, fixtures/temporal/visibility-assertions.ts',
   PauseWorkflowExecution: 'fixtures/temporal/workflow-lifecycle.ts',
   UnpauseWorkflowExecution: 'fixtures/temporal/workflow-lifecycle.ts',
   SignalWithStartWorkflowExecution: 'fixtures/temporal/workflow-lifecycle.ts',
