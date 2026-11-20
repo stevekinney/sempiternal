@@ -1,11 +1,20 @@
+import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { once } from 'node:events';
 import Provider from 'oidc-provider';
+import type { Configuration } from 'oidc-provider';
 
 /** Run an isolated OIDC issuer with a fixture-only deterministic login interaction. */
-export async function startOidcFixture() {
+export async function startOidcFixture(
+  options: {
+    redirect?: URL;
+    temporalNamespace?: string;
+    webRedirect?: URL;
+    webSecret?: string;
+  } = {},
+) {
   let handle: (
     request: IncomingMessage,
     response: ServerResponse,
@@ -17,8 +26,10 @@ export async function startOidcFixture() {
   if (!address || typeof address === 'string')
     throw new Error('OIDC fixture failed to bind');
   const issuer = new URL(`http://127.0.0.1:${address.port}`);
-  const redirect = new URL('/callback', issuer);
+  const redirect = options.redirect ?? new URL('/callback', issuer);
   const clientId = 'toolkit-fixture';
+  const webClientId = 'toolkit-web-fixture';
+  const resource = 'urn:temporal:fixture';
   const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const jwk = privateKey.export({ format: 'jwk' });
 
@@ -33,9 +44,45 @@ export async function startOidcFixture() {
         token_endpoint_auth_method: 'none',
         grant_types: ['authorization_code', 'refresh_token'],
       },
+      ...(options.webRedirect
+        ? [
+            {
+              client_id: webClientId,
+              client_secret: options.webSecret,
+              redirect_uris: [options.webRedirect.href],
+              response_types: ['code'],
+              token_endpoint_auth_method: 'client_secret_basic',
+              grant_types: ['authorization_code', 'refresh_token'],
+            } satisfies NonNullable<Configuration['clients']>[number],
+          ]
+        : []),
     ],
-    pkce: { required: () => true },
-    features: { devInteractions: { enabled: false } },
+    pkce: { required: (_context, client) => client.clientId === clientId },
+    features: {
+      devInteractions: { enabled: false },
+      ...(options.temporalNamespace
+        ? {
+            resourceIndicators: {
+              enabled: true,
+              defaultResource: () => resource,
+              getResourceServerInfo: () => ({
+                scope: 'temporal',
+                accessTokenFormat: 'jwt',
+              }),
+              useGrantedResource: () => true,
+            },
+          }
+        : {}),
+    },
+    extraTokenClaims: () =>
+      options.temporalNamespace
+        ? {
+            permissions: [
+              `${options.temporalNamespace}:write`,
+              'temporal-system:read',
+            ],
+          }
+        : {},
     interactions: {
       url: (_context, interaction) => `/interaction/${interaction.uid}`,
     },
@@ -61,7 +108,7 @@ export async function startOidcFixture() {
       return;
     }
     void (async () => {
-      const { prompt, session } = await provider.interactionDetails(
+      const { prompt, session, params } = await provider.interactionDetails(
         request,
         response,
       );
@@ -74,10 +121,12 @@ export async function startOidcFixture() {
       if (prompt.name !== 'consent' || !session)
         throw new Error('Unexpected OIDC interaction');
       const grant = new provider.Grant({
-        clientId,
+        clientId: String(params.client_id),
         accountId: session.accountId,
       });
       grant.addOIDCScope('openid offline_access');
+      if (options.temporalNamespace)
+        grant.addResourceScope(resource, 'temporal');
       const grantId = await grant.save();
       await provider.interactionFinished(
         request,
@@ -95,6 +144,7 @@ export async function startOidcFixture() {
     issuer,
     redirect,
     clientId,
+    webClientId,
     async close() {
       server.closeAllConnections();
       await new Promise<void>((resolve, reject) =>
@@ -102,4 +152,39 @@ export async function startOidcFixture() {
       );
     },
   };
+}
+
+/** Follow fixture issuer redirects without sending cookies outside its flow. */
+export async function authorizationRedirect(
+  authorization: URL,
+  callback: URL,
+  cookies = new Map<string, string>(),
+) {
+  let url = authorization;
+  for (let step = 0; step < 12; step++) {
+    if (url.origin === callback.origin && url.pathname === callback.pathname)
+      return url;
+    assert.equal(url.origin, authorization.origin);
+    const cookie = [...cookies.entries()]
+      .map(([name, value]) => `${name}=${value}`)
+      .join('; ');
+    const response = await fetch(url, {
+      redirect: 'manual',
+      headers: { cookie },
+    });
+    assert.ok(
+      response.status >= 300 && response.status < 400,
+      `Unexpected authorization response: ${response.status}`,
+    );
+    for (const entry of response.headers.getSetCookie()) {
+      const first = entry.split(';', 1)[0] ?? '';
+      const separator = first.indexOf('=');
+      if (separator > 0)
+        cookies.set(first.slice(0, separator), first.slice(separator + 1));
+    }
+    const location = response.headers.get('location');
+    assert.ok(location);
+    url = new URL(location, url);
+  }
+  throw new Error('OIDC callback was not reached');
 }

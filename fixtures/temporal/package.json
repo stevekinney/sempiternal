@@ -7,6 +7,7 @@
     "verify": "tsx fixture.ts verify",
     "test:saved": "tsx --test saved-fixture.test.ts",
     "test:temporal": "tsx fixture.ts test",
+    "test:oidc": "tsx oidc-authentication.ts",
     "test:service-auth": "tsx service-authentication.ts",
     "typecheck": "tsc --noEmit"
   },

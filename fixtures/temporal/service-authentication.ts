@@ -8,6 +8,8 @@ import Long from 'long';
 import { recordedAttribution, workflowOperations } from 'temporal-gateway';
 import type { WorkflowExecution } from 'temporal-gateway';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
+import { toolkitExecutable } from '../../tooling/temporal-server.ts';
+import { cliInvoker, mcpInvoker } from './parity-transports.ts';
 import { verifyArchival } from './archival-assertions.ts';
 import {
   operationErrorMatches,
@@ -212,6 +214,62 @@ history.retentionTimerJitterDuration:
       operationErrorMatches('FORBIDDEN'),
     );
 
+    const bearerFile = join(directory, 'bearer-token');
+    const successfulBearer = token(principal, [`${enabled}:write`]);
+    await writeFile(bearerFile, successfulBearer, { mode: 0o600 });
+    const flags = [
+      '--address',
+      address,
+      '--namespace',
+      enabled,
+      '--context',
+      'auth-fixture',
+      '--receipt-directory',
+      join(directory, 'receipts'),
+      '--bearer-token-file',
+      bearerFile,
+    ];
+    const binary = await toolkitExecutable();
+    const cli = cliInvoker(binary, flags);
+    const mcp = await mcpInvoker(binary, flags);
+    try {
+      const describe = {
+        selector: { ...protectedRun.execution, connectionId: 'auth-fixture' },
+      };
+      assert.equal((await cli('workflow.describe', describe)).error, null);
+      assert.equal(
+        (await mcp.invoke('workflow.describe', describe)).error,
+        null,
+      );
+      const start = {
+        namespace: enabled,
+        workflowId: `${enabled}-client-start`,
+        workflowType: 'probeWorkflow',
+        taskQueue: `${enabled}-offline`,
+        requestId: randomUUID(),
+        arguments: { encoding: 'application', values: [] },
+      };
+      const accepted = await cli('workflow.start', start);
+      assert.equal(accepted.error, null);
+      assert.ok(accepted.target.runId);
+      const reused = await mcp.invoke('workflow.start', start);
+      assert.equal(reused.error, null);
+      assert.equal(reused.target.runId, accepted.target.runId);
+
+      await writeFile(bearerFile, token(principal, [`${enabled}:read`], -60));
+      const denied = await mcp.invoke('workflow.describe', describe);
+      assert.equal(denied.error?.code, 'FORBIDDEN');
+      const deniedReplay = await cli('workflow.start', start);
+      assert.equal(deniedReplay.error?.code, 'FORBIDDEN');
+      await writeFile(bearerFile, successfulBearer);
+      assert.equal(
+        (await mcp.invoke('workflow.describe', describe)).error,
+        null,
+      );
+    } finally {
+      await mcp.close();
+    }
+
     const archival = await verifyArchival(
       admin,
       `toolkit-archive-${id}`,
@@ -232,6 +290,7 @@ history.retentionTimerJitterDuration:
           observations,
           expiredDenied: true,
           anonymousDenied: true,
+          cliAndMcpBearerCredentialsVerified: true,
           untrustedSignatureDenied: true,
           namespaceGrantEnforced: true,
           archival,

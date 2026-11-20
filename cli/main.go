@@ -29,6 +29,7 @@ func usage(out io.Writer, shared catalog) {
 		fmt.Fprintf(out, "  %-23s %s\n", strings.Join(op.Path, " "), op.Description)
 	}
 	fmt.Fprintln(out, "  server start            Run a local Temporal server")
+	fmt.Fprintln(out, "  auth                    Manage a local OIDC session")
 	fmt.Fprintln(out, "  mcp                     Serve the operation catalog over STDIO")
 	fmt.Fprintln(out, "  schema                  Print the shared operation catalog as JSON")
 	fmt.Fprintln(out, "Use --help after an operation for options.")
@@ -37,6 +38,9 @@ func usage(out io.Writer, shared catalog) {
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "server" {
 		return runServer(ctx, args[1:], stdin, stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "auth" {
+		return runAuth(ctx, args[1:], stdout, stderr)
 	}
 	shared, err := loadCatalog()
 	if err != nil {
@@ -96,6 +100,8 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	flags.StringVar(&settings.receiptDirectory, "receipt-directory", directory, "Directory for local start receipts")
 	flags.DurationVar(&settings.timeout, "timeout", 15*time.Second, "Deadline per operation")
 	flags.BoolVar(&settings.tls, "tls", false, "Use TLS with the system trust store")
+	flags.StringVar(&settings.bearerTokenFile, "bearer-token-file", "", "Read a Temporal bearer token from this file for each call")
+	flags.StringVar(&settings.oidcSessionFile, "oidc-session-file", "", "Use an OIDC session created by temporal auth login")
 	var inputFile, inline, output, workflowID, runID, workflowType, taskQueue, requestID, arguments string
 	if !serve {
 		flags.StringVar(&inputFile, "request-file", "", "Read JSON from a file, or - for stdin")
@@ -125,6 +131,15 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 			return 2
 		}
 		return printResult(stdout, stderr, output, newResult(op.ID, settings.target()).fail("INVALID_INPUT", "Invalid command options.", "do-not-retry"))
+	}
+
+	if settings.bearerTokenFile != "" && settings.oidcSessionFile != "" {
+		const message = "Use one credential source: --bearer-token-file or --oidc-session-file."
+		if serve {
+			fmt.Fprintln(stderr, message)
+			return 2
+		}
+		return printResult(stdout, stderr, output, newResult(op.ID, settings.target()).fail("INVALID_INPUT", message, "do-not-retry"))
 	}
 
 	if settings.namespace == "" || settings.connectionID == "" || settings.timeout <= 0 {

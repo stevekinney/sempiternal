@@ -55,6 +55,7 @@ type localServerOptions struct {
 	jwksFile             string
 	archiveDirectory     string
 	dynamicConfigFile    string
+	uiOIDCConfig         string
 	namespaces           []string
 	dynamicConfiguration dynamicconfig.StaticClient
 }
@@ -75,6 +76,7 @@ func runServer(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 	options := localServerOptions{dynamicConfiguration: localDynamicConfiguration()}
 	flags.IntVar(&options.port, "port", 7233, "Loopback gRPC port (0 picks an available port)")
 	flags.IntVar(&options.uiPort, "ui-port", 0, "Loopback Web UI port (0 disables the UI)")
+	flags.StringVar(&options.uiOIDCConfig, "ui-oidc-config", "", "Local YAML file with the Web UI OIDC provider settings")
 	flags.StringVar(&options.database, "database", "", "SQLite file (defaults to a temporary database)")
 	flags.StringVar(&options.jwksFile, "jwks-file", "", "Public JWKS file for local JWT authentication")
 	flags.StringVar(&options.archiveDirectory, "archive-directory", "", "Directory for file-based History and Visibility archival")
@@ -128,6 +130,10 @@ func runServer(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 	}
 	if flags.NArg() != 0 || options.port < 0 || options.port > 65535 || options.uiPort < 0 || options.uiPort > 65535 {
 		fmt.Fprintln(stderr, "Expected named options and ports between 0 and 65535.")
+		return 2
+	}
+	if options.uiOIDCConfig != "" && options.uiPort == 0 {
+		fmt.Fprintln(stderr, "--ui-oidc-config requires --ui-port.")
 		return 2
 	}
 	if hasInlineOverrides && options.dynamicConfigFile != "" {
@@ -325,7 +331,7 @@ func serveLocalTemporal(ctx context.Context, options localServerOptions, stdout 
 	}
 	var uiURL string
 	if options.uiPort != 0 {
-		localUI, err := startLocalUI(ctx, address, options.uiPort)
+		localUI, err := startLocalUI(ctx, address, options.uiPort, options.uiOIDCConfig)
 		if err != nil {
 			if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
 				return nil

@@ -3,14 +3,20 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
+	"net/url"
+	"os"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	uiserver "github.com/temporalio/ui-server/v2/server"
 	uiconfig "github.com/temporalio/ui-server/v2/server/config"
 	uioptions "github.com/temporalio/ui-server/v2/server/server_options"
+	"gopkg.in/yaml.v3"
 )
 
 type localWebUI struct {
@@ -18,7 +24,11 @@ type localWebUI struct {
 	stop func()
 }
 
-func startLocalUI(ctx context.Context, temporalAddress string, port int) (localWebUI, error) {
+func startLocalUI(ctx context.Context, temporalAddress string, port int, oidcConfig string) (localWebUI, error) {
+	auth, err := webUIAuthentication(oidcConfig, port)
+	if err != nil {
+		return localWebUI{}, err
+	}
 	address := net.JoinHostPort(localServerHost, strconv.Itoa(port))
 	listener, err := net.Listen("tcp4", address)
 	if err != nil {
@@ -30,6 +40,7 @@ func startLocalUI(ctx context.Context, temporalAddress string, port int) (localW
 		Port:                port,
 		TemporalGRPCAddress: temporalAddress,
 		EnableUI:            true,
+		Auth:                auth,
 		CORS:                uiconfig.CORS{CookieInsecure: true},
 		HideLogs:            true,
 		DisableNewsFetch:    true,
@@ -68,4 +79,43 @@ func startLocalUI(ctx context.Context, temporalAddress string, port int) (localW
 		case <-ticker.C:
 		}
 	}
+}
+
+func webUIAuthentication(path string, port int) (uiconfig.Auth, error) {
+	if path == "" {
+		return uiconfig.Auth{}, nil
+	}
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return uiconfig.Auth{}, fmt.Errorf("could not read the Web UI OIDC configuration file")
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return uiconfig.Auth{}, fmt.Errorf("could not read the Web UI OIDC configuration file")
+	}
+	defer file.Close()
+	var provider uiconfig.AuthProvider
+	const maximumConfigBytes = 64 * 1024
+	config, err := io.ReadAll(io.LimitReader(file, maximumConfigBytes+1))
+	if err != nil || len(config) > maximumConfigBytes || yaml.Unmarshal(config, &provider) != nil {
+		return uiconfig.Auth{}, fmt.Errorf("invalid Web UI OIDC configuration file")
+	}
+	if !secureOIDCURL(provider.ProviderURL, true) || provider.ClientID == "" {
+		return uiconfig.Auth{}, fmt.Errorf("Web UI OIDC requires a provider URL and client ID")
+	}
+	if provider.IssuerUrl != "" && !secureOIDCURL(provider.IssuerUrl, strings.HasPrefix(provider.ProviderURL, "http://")) {
+		return uiconfig.Auth{}, fmt.Errorf("invalid Web UI OIDC issuer URL")
+	}
+	callback := (&url.URL{
+		Scheme: "http", Host: net.JoinHostPort(localServerHost, strconv.Itoa(port)), Path: "/auth/sso/callback",
+	}).String()
+	if provider.CallbackURL != "" && provider.CallbackURL != callback {
+		return uiconfig.Auth{}, fmt.Errorf("Web UI OIDC callback must be %s", callback)
+	}
+	provider.CallbackURL = callback
+	provider.Type = "oidc"
+	if !slices.Contains(provider.Scopes, oidcOpenIDScope) {
+		provider.Scopes = append([]string{oidcOpenIDScope}, provider.Scopes...)
+	}
+	return uiconfig.Auth{Enabled: true, Providers: []uiconfig.AuthProvider{provider}}, nil
 }

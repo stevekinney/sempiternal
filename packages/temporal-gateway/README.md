@@ -163,3 +163,7 @@ export function readWorkflowPage(
 ## `temporal-gateway/testing`
 
 `createFakeTransport` creates a deterministic `OperationTransport` with an explicit scope and a scriptable handler. It records `FakeCall` entries containing the operation ID, validated input, and request options such as an abort signal or timeout.
+
+## OIDC-backed hosts
+
+Your host signs users in and owns its OIDC session and cookie. Use `createHttpHandler` to derive the trusted principal and authorization scope from that session. If Temporal requires a bearer token, supply the current access token through the server-side SDK connection options accepted by `connectTemporal`. Use `createSessionRefresh` to coalesce refresh calls and `createAuthorizationScopes` to revoke the previous scope on session replacement or logout. The [OIDC session contract fixture](../../fixtures/oidc/session.contract.test.ts) exercises that lifecycle with an issuer.

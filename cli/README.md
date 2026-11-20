@@ -31,6 +31,22 @@ Launch STDIO MCP as a subprocess of an MCP client.
 
 The client can discover and call `temporal_workflow_describe` and `temporal_workflow_start`. Results use MCP structured content. Both tools run inside the configured namespace and context. Help and schema discovery work without a Temporal connection.
 
+Both the CLI and STDIO MCP accept `--bearer-token-file PATH` for a host-issued Temporal access token. The file contains the token alone and is read for each operation. Keep it private and have the credential owner replace it atomically on refresh. Use `--tls` for remote addresses. Plaintext bearer requests are limited to literal loopback addresses. Authenticated start retries send the same request ID to Temporal so the current credential is checked.
+
+## Sign in to an OIDC issuer
+
+Register a public authorization-code client with your issuer and allow the loopback callback `http://127.0.0.1:<port>/oidc/callback`. Use `--callback-port` if the issuer requires a specific port. Configure the issuer to issue a Temporal access token with the audience and permissions expected by your Temporal Service.
+
+```sh
+./artifacts/temporal auth login --issuer https://identity.example.com --client-id temporal-cli --address temporal.example.com:7233 --tls --session-file ~/.config/temporal-toolkit/work.json
+./artifacts/temporal workflow describe --address temporal.example.com:7233 --tls --namespace orders --workflow-id order-42 --oidc-session-file ~/.config/temporal-toolkit/work.json
+./artifacts/temporal mcp --address temporal.example.com:7233 --tls --namespace orders --oidc-session-file ~/.config/temporal-toolkit/work.json
+./artifacts/temporal auth status --session-file ~/.config/temporal-toolkit/work.json
+./artifacts/temporal auth logout --session-file ~/.config/temporal-toolkit/work.json
+```
+
+Open the displayed URL in your browser. Login uses PKCE and verifies the ID token and callback nonce. The CLI stores the resulting credentials in the private session file. CLI and MCP refresh expired access tokens through the configured issuer and share the rotated session file. Use `--scopes` to request provider-specific Temporal scopes. `auth status` shows identity, target, and expiry. `auth logout` clears the local session and leaves the browser’s issuer session under the issuer’s control. Use the same address and TLS mode you chose at login.
+
 ## Start a local server
 
 ```sh
@@ -43,6 +59,16 @@ The command runs Temporal Server 1.32.2 in the foreground on loopback using SQLi
 For scripts, read the first line of stdout as JSON. It contains `address` and `namespaces` after the gRPC health check and namespace lookups pass. When enabled, the ready Web UI URL appears as `uiUrl`. Server logs go to stderr. Send SIGINT or SIGTERM to stop the process. For a managed subprocess, pass `--shutdown-on-stdin-close` and keep a pipe to stdin open. Closing the write end requests graceful shutdown, including when the parent exits unexpectedly and the OS closes the pipe. The server discards any bytes sent to the pipe. Wait for the server process to exit before reopening its database.
 
 Pass `--jwks-file PATH` to enable Temporal’s default JWT ClaimMapper and Authorizer on the local API. This option reads public keys from a local JWKS file. The server generates a separate in-memory mutual TLS identity for its internal RPCs. Use `--archive-directory PATH` to enable file-backed History and Visibility archival. Namespaces opt in individually, with `history` and `visibility` subdirectories as the default archive locations.
+
+For Web UI sign-in, register a web client with callback `http://127.0.0.1:8233/auth/sso/callback`. Save the provider settings in a private file and start the server with `--ui-port 8233 --ui-oidc-config PATH`. The file accepts Temporal Web UI OIDC provider settings, such as:
+
+```yaml
+providerUrl: https://identity.example.com
+clientId: temporal-web
+scopes: [openid, profile, offline_access]
+```
+
+Supply `clientSecret` in that private file if the provider requires it. The Web UI forwards the issuer's access token to Temporal by default. To validate signed JWTs on the Temporal API itself, also supply `--jwks-file PATH` with that issuer's public JWKS. For ordinary local development, launch `server start` with the default configuration and connect without credential options.
 
 ## Start recovery
 

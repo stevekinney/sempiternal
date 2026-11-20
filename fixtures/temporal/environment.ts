@@ -70,6 +70,8 @@ type FixtureServerOptions = {
   jwksFile?: string;
   archiveDirectory?: string;
   dynamicConfigFile?: string;
+  uiPort?: number;
+  uiOIDCConfig?: string;
 };
 
 /** Start the toolkit binary and wait for its confirmed gRPC endpoint. */
@@ -82,6 +84,8 @@ export async function startToolkitServer(
     jwksFile,
     archiveDirectory,
     dynamicConfigFile,
+    uiPort,
+    uiOIDCConfig,
   }: FixtureServerOptions = {},
 ) {
   const child = spawn(
@@ -95,6 +99,8 @@ export async function startToolkitServer(
       ...namespaces.flatMap((name) => ['--namespace', name]),
       ...(database ? ['--database', database] : []),
       ...(jwksFile ? ['--jwks-file', jwksFile] : []),
+      ...(uiPort ? ['--ui-port', String(uiPort)] : []),
+      ...(uiOIDCConfig ? ['--ui-oidc-config', uiOIDCConfig] : []),
       ...(archiveDirectory ? ['--archive-directory', archiveDirectory] : []),
       ...(dynamicConfigFile
         ? ['--dynamic-config-file', dynamicConfigFile]

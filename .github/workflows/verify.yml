@@ -28,3 +28,4 @@ jobs:
       - run: pnpm test:stress
       - name: Verify embedded JWT authentication and file archival
         run: pnpm test:service-auth
+      - run: pnpm test:oidc

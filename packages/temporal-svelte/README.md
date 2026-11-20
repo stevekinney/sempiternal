@@ -89,3 +89,7 @@ Enable Kit's experimental remote functions in the host. Await the live query in 
 ## `temporal-svelte/kit/server`
 
 Use `toTemporalActionResult` in a Kit server action. It returns a successful `OperationEnvelope` or a Kit action failure carrying the normalized error and corresponding HTTP status.
+
+## OIDC-backed sessions
+
+Sign in through your application host and pass its authorization scope to the resource or transport. Use the authorization scope as part of the resource’s `scopeKey`, and change that key on session replacement or logout so protected results from the prior session are retired. The same resources work with a local Temporal server through a host without OIDC.

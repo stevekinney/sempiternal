@@ -11,38 +11,7 @@ import {
   installOperation,
 } from 'temporal-gateway/server';
 import { createHttpTransport } from 'temporal-gateway/http';
-import { startOidcFixture } from './provider.ts';
-
-async function authorizationRedirect(authorization: URL, callback: URL) {
-  const cookies = new Map<string, string>();
-  let url = authorization;
-  for (let step = 0; step < 12; step++) {
-    if (url.origin === callback.origin && url.pathname === callback.pathname)
-      return url;
-    assert.equal(url.origin, authorization.origin);
-    const cookie = [...cookies.entries()]
-      .map(([name, value]) => `${name}=${value}`)
-      .join('; ');
-    const response = await fetch(url, {
-      redirect: 'manual',
-      headers: { cookie },
-    });
-    assert.ok(
-      response.status >= 300 && response.status < 400,
-      `Unexpected authorization response: ${response.status}`,
-    );
-    for (const entry of response.headers.getSetCookie()) {
-      const first = entry.split(';', 1)[0] ?? '';
-      const separator = first.indexOf('=');
-      if (separator > 0)
-        cookies.set(first.slice(0, separator), first.slice(separator + 1));
-    }
-    const location = response.headers.get('location');
-    assert.ok(location);
-    url = new URL(location, url);
-  }
-  throw new Error('OIDC callback was not reached');
-}
+import { authorizationRedirect, startOidcFixture } from './provider.ts';
 
 test('OIDC expiry, coalesced refresh, logout, and failed refresh revoke the old authorization scope', async () => {
   const fixture = await startOidcFixture();

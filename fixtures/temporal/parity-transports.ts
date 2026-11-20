@@ -93,6 +93,7 @@ export function cliInvoker(
             INVALID_INPUT: 2,
             NOT_FOUND: 3,
             FORBIDDEN: 4,
+            UNAUTHENTICATED: 4,
             CONFLICT: 5,
           }[result.error.code] ?? 1),
     );

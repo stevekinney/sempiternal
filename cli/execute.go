@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 )
 
 type configuration struct {
@@ -20,6 +21,8 @@ type configuration struct {
 	namespace        string
 	connectionID     string
 	receiptDirectory string
+	bearerTokenFile  string
+	oidcSessionFile  string
 	timeout          time.Duration
 	tls              bool
 }
@@ -81,9 +84,19 @@ func (settings configuration) execute(ctx context.Context, op operation, body js
 		return r.fail("INVALID_INPUT", "The Temporal address must be a valid host:port.", "do-not-retry")
 	}
 	defer connection.Close()
-	client := service.NewWorkflowServiceClient(connection)
 	ctx, cancel := context.WithTimeout(ctx, settings.timeout)
 	defer cancel()
+	bearer, err := settings.bearerToken(ctx)
+	if errors.Is(err, errBearerTransport) {
+		return r.fail("INVALID_INPUT", errBearerTransport.Error(), "do-not-retry")
+	}
+	if err != nil {
+		return r.fail("UNAUTHENTICATED", err.Error(), "do-not-retry")
+	}
+	if bearer != "" {
+		ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+bearer)
+	}
+	client := service.NewWorkflowServiceClient(connection)
 
 	if startRequest == nil {
 		return validateResult(op, describeWorkflow(ctx, client, r))
@@ -95,6 +108,11 @@ func (settings configuration) execute(ctx context.Context, op operation, body js
 	if settings.tls {
 		endpoint = "grpcs://" + settings.address
 	}
+	if bearer != "" {
+		// Store only the transport's auth mode. Receipt replay must always
+		// go through the server with the currently supplied credentials.
+		endpoint += "#bearer"
+	}
 	identity, err := prepareReceipt(settings.receiptDirectory, endpoint, r.Target, requestID, value)
 	if errors.Is(err, errReceiptConflict) {
 		return r.fail("CONFLICT", "The request ID is already bound to different start inputs.", "do-not-retry")
@@ -104,20 +122,22 @@ func (settings configuration) execute(ctx context.Context, op operation, body js
 	}
 	r.Receipt = &identity
 	path := acceptedReceiptPath(settings.receiptDirectory, identity.OperationID)
-	confirmed, err := os.ReadFile(path)
-	if err == nil {
-		var previous result
-		if err := json.Unmarshal(confirmed, &previous); err != nil || previous.Submission != "accepted" ||
-			previous.Receipt == nil || previous.Receipt.OperationID != identity.OperationID || previous.Receipt.RequestID != requestID ||
-			previous.Target.Context != r.Target.Context || previous.Target.Namespace != r.Target.Namespace ||
-			previous.Target.WorkflowID != r.Target.WorkflowID || previous.Target.RunID == "" ||
-			previous.Receipt.RunID != previous.Target.RunID {
-			return r.fail("INTERNAL", "The accepted receipt is invalid.", "reconcile-first")
+	if bearer == "" {
+		confirmed, err := os.ReadFile(path)
+		if err == nil {
+			var previous result
+			if err := json.Unmarshal(confirmed, &previous); err != nil || previous.Submission != "accepted" ||
+				previous.Receipt == nil || previous.Receipt.OperationID != identity.OperationID || previous.Receipt.RequestID != requestID ||
+				previous.Target.Context != r.Target.Context || previous.Target.Namespace != r.Target.Namespace ||
+				previous.Target.WorkflowID != r.Target.WorkflowID || previous.Target.RunID == "" ||
+				previous.Receipt.RunID != previous.Target.RunID {
+				return r.fail("INTERNAL", "The accepted receipt is invalid.", "reconcile-first")
+			}
+			return validateResult(op, previous)
 		}
-		return validateResult(op, previous)
-	}
-	if !errors.Is(err, os.ErrNotExist) {
-		return r.fail("INTERNAL", "The accepted receipt could not be read.", "reconcile-first")
+		if !errors.Is(err, os.ErrNotExist) {
+			return r.fail("INTERNAL", "The accepted receipt could not be read.", "reconcile-first")
+		}
 	}
 	if ctx.Err() != nil {
 		return r.fail("CANCELED", "The request ended before dispatch.", "safe-to-retry")
