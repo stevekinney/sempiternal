@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, untrack } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import {
     createKitLiveQueryResource,
     createRemoteResource,
@@ -10,6 +10,10 @@
   import { searchWorkflows } from './search.remote.js';
 
   let { data }: PageProps = $props();
+  let hydrated = $state(false);
+  onMount(() => {
+    hydrated = true;
+  });
   const remote = createRemoteResource({
     operation: workflowOperations.search,
     readInput: () => ({
@@ -93,7 +97,7 @@
       {failure.code}: {failure.message}
     </p>
   {/if}
-  <button onclick={refreshRemote}>Refresh remote</button>
+  <button disabled={!hydrated} onclick={refreshRemote}>Refresh remote</button>
 </main>
 
 <section aria-label="Live remote query fixture">
@@ -113,13 +117,17 @@
       {live.error.message}
     </p>
   {/if}
-  <button onclick={live.connect}>Connect live</button>
-  <button onclick={live.reconnect}>Reconnect live</button>
-  <button onclick={live.disconnect}>Disconnect live</button>
-  <button onclick={() => (query = 'gap')}>Select gap query</button>
-  <button onclick={() => (query = 'held')}>Select held query</button>
-  <button onclick={() => (scopeKey = 'test-second')}>Use second session</button>
-  <button onclick={inspectLiveFixture}>Inspect live fixture</button>
+  <fieldset disabled={!hydrated} aria-label="Live query controls">
+    <button onclick={live.connect}>Connect live</button>
+    <button onclick={live.reconnect}>Reconnect live</button>
+    <button onclick={live.disconnect}>Disconnect live</button>
+    <button onclick={() => (query = 'gap')}>Select gap query</button>
+    <button onclick={() => (query = 'held')}>Select held query</button>
+    <button onclick={() => (scopeKey = 'test-second')}>
+      Use second session
+    </button>
+    <button onclick={inspectLiveFixture}>Inspect live fixture</button>
+  </fieldset>
   <a href="/">Back to workflow search</a>
   <output aria-label="Live server starts">
     {diagnostics?.starts.join(', ')}

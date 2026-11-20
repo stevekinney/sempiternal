@@ -10,17 +10,33 @@ test('Kit live queries seed once, fold ordered windows, and resume from the acce
       remoteRequests.push(request.url());
   });
 
-  const response = await page.goto(`${base}/remote`);
-  const html = await response?.text();
-  expect(html).toContain('<li>first:events:0</li>');
-  expect(html).toContain('<li>first:remote</li>');
+  const hydrationRequested = Promise.withResolvers<void>();
+  const releaseHydration = Promise.withResolvers<void>();
+  await page.route('**/_app/immutable/entry/start.*.js', async (route) => {
+    hydrationRequested.resolve();
+    await releaseHydration.promise;
+    await route.continue();
+  });
+
+  const inspectControl = page.getByRole('button', {
+    name: 'Inspect live fixture',
+  });
+  try {
+    const response = await page.goto(`${base}/remote`, { waitUntil: 'commit' });
+    const html = await response?.text();
+    expect(html).toContain('<li>first:events:0</li>');
+    expect(html).toContain('<li>first:remote</li>');
+    await hydrationRequested.promise;
+    await expect(inspectControl).toBeDisabled();
+  } finally {
+    releaseHydration.resolve();
+  }
   const rows = page.getByLabel('Live entries').getByRole('listitem');
   const status = page.getByLabel('Live status');
   const offset = page.getByLabel('Next offset');
   const starts = page.getByLabel('Live server starts');
   const closed = page.getByLabel('Live server closes');
-  const inspect = () =>
-    page.getByRole('button', { name: 'Inspect live fixture' }).click();
+  const inspect = () => inspectControl.click();
 
   await inspect();
   await expect(rows).toHaveText(['first:events:0']);
