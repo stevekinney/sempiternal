@@ -1,20 +1,27 @@
 import { referenceKey, runIdSchema } from './references.js';
-import { encodeHistoryEvent } from './history-events.js';
+import { encodeHistoryEvent, isHistoryClose } from './history-events.js';
 import type { WorkflowExecution } from './references.js';
 import type { HistoryEvent, HistoryPage } from './workflow.js';
 import { base64ToBytes } from './wire.js';
 import type { Decimal, WireRecord, WireValue } from './wire.js';
 
-const causalFields = new Set([
+type AttributeField<Event extends HistoryEvent> = Event extends {
+  attributes: WireRecord;
+}
+  ? keyof Event['attributes']
+  : never;
+
+const causalFields = new Set<string>([
   'scheduledEventId',
   'startedEventId',
   'initiatedEventId',
   'workflowTaskCompletedEventId',
   'latestCancelRequestedEventId',
-  'cancelRequestId',
-  'timerStartedEventId',
-  'parentInitiatedEventId',
-]);
+  'acceptedEventId',
+  'acceptedRequestSequencingEventId',
+  'rejectedRequestSequencingEventId',
+  'requestedEventId',
+] satisfies AttributeField<HistoryEvent>[]);
 
 export type HistoryGap = { from: Decimal; through: Decimal };
 export type HistoryIndex = {
@@ -50,6 +57,35 @@ function record(value: WireValue | undefined): WireRecord | undefined {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? value
     : undefined;
+}
+
+function sameWireValue(
+  left: WireValue | undefined,
+  right: WireValue | undefined,
+): boolean {
+  if (left === right) return true;
+  if (Array.isArray(left))
+    return (
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((value, position) => sameWireValue(value, right[position]))
+    );
+  const leftRecord = record(left);
+  const rightRecord = record(right);
+  if (!leftRecord || !rightRecord) return false;
+  const fields = Object.entries(leftRecord).filter(
+    ([, value]) => value !== undefined,
+  );
+  return (
+    fields.length ===
+      Object.values(rightRecord).filter((value) => value !== undefined)
+        .length &&
+    fields.every(
+      ([key, value]) =>
+        Object.hasOwn(rightRecord, key) &&
+        sameWireValue(value, rightRecord[key]),
+    )
+  );
 }
 
 function attributes(event: HistoryEvent): WireRecord | undefined {
@@ -120,7 +156,25 @@ export function appendHistory(
   ) {
     throw new Error('History page was not ordered by increasing event ID');
   }
+  const replacement = page.entries.find((event) => {
+    const prior = index.byId.get(event.eventId);
+    return prior !== undefined && !sameWireValue(prior, event);
+  })?.eventId;
+  const last = page.entries.at(-1);
+  const terminal = last && isHistoryClose(last) ? last.eventId : undefined;
+  // Temporal can expose transient Workflow Task events and later reuse their
+  // IDs. A replacement invalidates the old suffix from that ID onward. A
+  // terminal event also proves the run has no events after its ID.
   const history = new Map(index.byId);
+  if (replacement !== undefined || terminal !== undefined) {
+    for (const id of history.keys()) {
+      if (
+        (replacement !== undefined && compareIds(id, replacement) >= 0) ||
+        (terminal !== undefined && compareIds(id, terminal) > 0)
+      )
+        history.delete(id);
+    }
+  }
   for (const event of page.entries) {
     if (!history.has(event.eventId)) history.set(event.eventId, event);
   }
@@ -138,7 +192,9 @@ export function appendHistory(
   // A gap in discarded history requires a fresh traversal. Retain just its
   // first range so the gap evidence stays bounded with the retained window.
   let discardedGap = index.gaps.find(
-    ({ through }) => BigInt(through) < previousFloor,
+    ({ through }) =>
+      BigInt(through) < previousFloor &&
+      (terminal === undefined || compareIds(through, terminal) < 0),
   );
   let expected = previousFloor;
   for (const event of sorted) {

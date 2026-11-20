@@ -1,5 +1,6 @@
 import proto from '@temporalio/proto';
 import Long from 'long';
+import { isHistoryClose } from '../history-events.js';
 import { TemporalOperationError } from '../protocol.js';
 import {
   appendHistory,
@@ -23,14 +24,6 @@ const { api } = proto.temporal;
 const service = api.workflowservice.v1;
 type ResetInput = OperationInput<typeof operations.reset>;
 type ExportInput = Required<OperationInput<typeof operations.exportHistory>>;
-const terminalEvents = new Set<number>([
-  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED,
-  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_FAILED,
-  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_TIMED_OUT,
-  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_CANCELED,
-  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_TERMINATED,
-  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_CONTINUED_AS_NEW,
-]);
 const resetKinds = new Set<number>([
   api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_TASK_STARTED,
   api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_TASK_COMPLETED,
@@ -246,7 +239,7 @@ export function createWorkflowHistoryOperations(
           'UNSUPPORTED',
         );
       const index = await readExportHistory(input, context, operationId);
-      if (!terminalEvents.has(index.events.at(-1)?.eventType ?? -1))
+      if (!isHistoryClose(index.events.at(-1)))
         throw exportError(
           operationId,
           'Replay export requires the recorded terminal event.',

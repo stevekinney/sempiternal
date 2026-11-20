@@ -42,6 +42,19 @@ type KnownHistoryEvent = {
 export type HistoryEvent = z.output<typeof eventBody> &
   (KnownHistoryEvent | { type: 'unknown'; attributes: null });
 
+const closeEventTypes = new Set<HistoryEvent['type']>([
+  'workflow-execution-completed',
+  'workflow-execution-failed',
+  'workflow-execution-timed-out',
+  'workflow-execution-canceled',
+  'workflow-execution-terminated',
+  'workflow-execution-continued-as-new',
+]);
+
+export function isHistoryClose(event: HistoryEvent | undefined) {
+  return event !== undefined && closeEventTypes.has(event.type);
+}
+
 const variants = Object.entries(historyEventDefinitions);
 const byNumber = new Map<number, { type: string; field: string }>(
   variants.map(([type, [number, field]]) => [number, { type, field }]),
