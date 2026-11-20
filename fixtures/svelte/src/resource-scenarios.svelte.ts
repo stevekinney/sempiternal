@@ -68,7 +68,12 @@ function history(
   return {
     execution: target,
     source: 'history',
-    entries: entries.map((eventId) => ({ eventId, observation: {} })),
+    entries: entries.map((eventId) => ({
+      eventId,
+      type: 'unknown',
+      attributes: null,
+      metadata: {},
+    })),
     cursor,
   };
 }
@@ -366,15 +371,17 @@ async function historyReferenceChanges() {
 }
 
 async function nexusIdentitiesAndScope() {
-  const permitted = createFakeTransport(context, ({ operation }) => ({
-    observation: operation,
-  }));
+  const permitted = createFakeTransport(context, ({ operation }) =>
+    operation === 'attached-nexus.describe'
+      ? { historyIncomplete: false, events: [] }
+      : { observation: operation },
+  );
   const changedSession = createFakeTransport(
     { ...context, authorizationKey: 'second' },
     ({ operation }) => {
       if (operation === 'nexus-endpoint.describe')
         throw failure(operation, 'FORBIDDEN');
-      return { observation: 'second session' };
+      return { historyIncomplete: true, events: [] };
     },
   );
   let transport = permitted;
@@ -416,10 +423,9 @@ async function nexusIdentitiesAndScope() {
       'Nexus reads mixed endpoint, exact caller event, or standalone identities',
     );
     check(
-      resources.every(
-        (resource, index) =>
-          resource.result?.data.observation === expected[index]?.[0],
-      ),
+      endpoint.result?.data.observation === 'nexus-endpoint.describe' &&
+        attached.result?.data.historyIncomplete === false &&
+        standalone.result?.data.observation === 'standalone-nexus.describe',
       'A Nexus resource did not expose its own observation',
     );
     transport = changedSession;
@@ -433,7 +439,7 @@ async function nexusIdentitiesAndScope() {
     ]);
     check(
       endpoint.initialError?.code === 'FORBIDDEN' &&
-        attached.result?.data.observation === 'second session',
+        attached.result?.data.historyIncomplete === true,
       'A denied endpoint read interfered with the authorized attached operation',
     );
   } finally {

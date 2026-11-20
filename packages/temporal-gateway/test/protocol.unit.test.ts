@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import Long from 'long';
 import proto from '@temporalio/proto';
 import type { temporal } from '@temporalio/proto';
+import protobuf from 'protobufjs';
 import {
   base64ToBytes,
   bytesToBase64,
@@ -12,7 +13,46 @@ import {
   workflowExecutionSchema,
 } from '../src/index.js';
 import type { ResolveResourceLink } from '../src/index.js';
-import { normalizeMessage } from '../src/server/protobuf.js';
+import { encodeHistoryEvent } from '../src/history-events.js';
+import {
+  normalizeHistoryEvent,
+  normalizeMessage,
+} from '../src/server/protobuf.js';
+
+test('History inspection preserves the raw event and encoded payload for SDK replay', () => {
+  const { HistoryEvent } = proto.temporal.api.history.v1;
+  const event = HistoryEvent.create({
+    eventId: Long.fromString('9007199254740993'),
+    eventType:
+      proto.temporal.api.enums.v1.EventType
+        .EVENT_TYPE_WORKFLOW_EXECUTION_STARTED,
+    eventTime: { seconds: Long.fromString('1762012012') },
+    taskId: Long.fromString('9007199254740994'),
+    workerMayIgnore: true,
+    workflowExecutionStartedEventAttributes: {
+      attempt: 2,
+      input: {
+        payloads: [
+          {
+            data: Uint8Array.from([0, 128, 255]),
+            metadata: { encoding: Uint8Array.from([1, 255]) },
+          },
+        ],
+      },
+    },
+  });
+  const inspected = normalizeHistoryEvent(event);
+  assert.ok(inspected.type === 'workflow-execution-started');
+  assert.equal(inspected.attributes.attempt, 2);
+  const raw = encodeHistoryEvent(inspected);
+  assert.deepEqual(raw, normalizeMessage(HistoryEvent, event));
+  assert.ok(proto instanceof protobuf.Root);
+  const reflected = proto.lookupType('temporal.api.history.v1.HistoryEvent');
+  assert.deepEqual(
+    reflected.encode(reflected.fromObject(raw)).finish(),
+    reflected.encode(event).finish(),
+  );
+});
 
 test('SDK DTO preserves large IDs, unknown numeric variants, nanoseconds, and bytes', () => {
   const { HistoryEvent } = proto.temporal.api.history.v1;

@@ -13,7 +13,6 @@ import {
   payloadSchema,
   referenceKey,
   TemporalOperationError,
-  wireRecordSchema,
   workflowOperations,
 } from 'temporal-gateway';
 import type { WorkflowExecution } from 'temporal-gateway';
@@ -33,9 +32,7 @@ import type { probeWorkflow } from './workflows.ts';
 const { Payload } = proto.temporal.api.common.v1;
 const storageReferenceConverter = new ProtobufJsonPayloadConverter(proto);
 const recordedInput = z.object({
-  workflowExecutionStartedEventAttributes: z.object({
-    input: z.object({ payloads: z.tuple([payloadSchema]) }),
-  }),
+  input: z.object({ payloads: z.tuple([payloadSchema]) }),
 });
 
 export async function verifyExternalStorage(
@@ -226,9 +223,8 @@ export async function verifyExternalStorage(
     });
     const entry = page.entries[0];
     assert.equal(entry?.eventId, '1');
-    const [original] = recordedInput.parse(
-      wireRecordSchema.parse(entry?.observation),
-    ).workflowExecutionStartedEventAttributes.input.payloads;
+    assert.ok(entry?.type === 'workflow-execution-started');
+    const [original] = recordedInput.parse(entry.attributes).input.payloads;
     assert.equal(original.externalPayloads?.length, 1);
     assert.ok(original.data);
     assert.deepEqual(interpretPayload(original), { state: 'unknown' });

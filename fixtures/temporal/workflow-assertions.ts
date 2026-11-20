@@ -288,7 +288,7 @@ export async function verifyWorkflowOperations(
     execution: activityExecution,
   });
   const activityBoundary = activityHistory.entries.find(
-    ({ observation }) => observation.activityTaskStartedEventAttributes,
+    ({ type }) => type === 'activity-task-started',
   );
   assert.ok(activityBoundary);
   await assert.rejects(

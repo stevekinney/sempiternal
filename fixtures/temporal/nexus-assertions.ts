@@ -126,12 +126,7 @@ export async function verifyNexus(options: {
   await assert.rejects(timeout.handle.result());
   const timedOut = await timeout.attached();
   assert.ok(
-    Array.isArray(timedOut.events) &&
-      timedOut.events.some(
-        (entry) =>
-          wireRecordSchema.parse(entry).eventType ===
-          EventType.EVENT_TYPE_NEXUS_OPERATION_TIMED_OUT,
-      ),
+    timedOut.events.some((entry) => entry.type === 'nexus-operation-timed-out'),
   );
   const offlineStandalone = standaloneEnabled
     ? await verifyOfflineStandaloneNexus({
@@ -202,18 +197,16 @@ export async function verifyNexus(options: {
       const synchronous = await call('synchronous', 'echo');
       assert.equal(await synchronous.handle.result(), 'sync:synchronous');
       const synchronousObservation = await synchronous.attached();
-      assert.ok(Array.isArray(synchronousObservation.events));
+
       assert.equal(
         synchronousObservation.events.some(
-          (entry) =>
-            wireRecordSchema.parse(entry).eventType ===
-            EventType.EVENT_TYPE_NEXUS_OPERATION_STARTED,
+          (entry) => entry.type === 'nexus-operation-started',
         ),
         false,
       );
       const asynchronous = await call('asynchronous', 'delayed');
       assert.equal(await asynchronous.handle.result(), 'async:asynchronous');
-      assert.ok(Array.isArray((await asynchronous.attached()).events));
+      assert.ok((await asynchronous.attached()).events.length);
 
       const retry = await call('retrying', 'retry');
       const backingOff = await until(
@@ -231,18 +224,12 @@ export async function verifyNexus(options: {
       const terminal = await call('rejected', 'fail');
       await assert.rejects(terminal.handle.result());
       const rejected = await terminal.attached();
-      assert.ok(Array.isArray(rejected.events));
-      const failed = rejected.events
-        .map((event) => wireRecordSchema.parse(event))
-        .find(
-          (event) =>
-            event.eventType === EventType.EVENT_TYPE_NEXUS_OPERATION_FAILED,
-        );
-      assert.ok(failed);
-      const terminalFailure = wireRecordSchema.parse(
-        wireRecordSchema.parse(failed.nexusOperationFailedEventAttributes)
-          .failure,
+
+      const failed = rejected.events.find(
+        (event) => event.type === 'nexus-operation-failed',
       );
+      assert.ok(failed);
+      const terminalFailure = wireRecordSchema.parse(failed.attributes.failure);
       assert.ok(terminalFailure.nexusOperationExecutionFailureInfo);
       assert.ok(terminalFailure.cause);
       assert.equal(rejected.pending, undefined);
@@ -256,15 +243,13 @@ export async function verifyNexus(options: {
           PendingNexusOperationState.PENDING_NEXUS_OPERATION_STATE_STARTED,
       );
       assert.ok(wireRecordSchema.parse(started.pending).operationToken);
-      assert.ok(Array.isArray(started.events));
-      const startEvent = started.events
-        .map((event) => wireRecordSchema.parse(event))
-        .find(
-          (event) =>
-            event.eventType === EventType.EVENT_TYPE_NEXUS_OPERATION_STARTED,
-        );
-      assert.ok(startEvent && Array.isArray(startEvent.links));
-      const handlerLink = startEvent.links
+
+      const startEvent = started.events.find(
+        (event) => event.type === 'nexus-operation-started',
+      );
+      const links = startEvent?.metadata.links;
+      assert.ok(Array.isArray(links));
+      const handlerLink = links
         .map((link) =>
           wireRecordSchema.parse(
             wireRecordSchema.parse(link).workflowEvent ?? {},
@@ -306,9 +291,8 @@ export async function verifyNexus(options: {
         handlerStart.eventType,
         EventType.EVENT_TYPE_WORKFLOW_EXECUTION_STARTED,
       );
-      const attributes = wireRecordSchema.parse(
-        handlerStart.observation.workflowExecutionStartedEventAttributes,
-      );
+      assert.equal(handlerStart.type, 'workflow-execution-started');
+      const { attributes } = handlerStart;
       assert.equal(
         wireRecordSchema.parse(attributes.workflowType).name,
         'nexusHeldWorkflow',
@@ -325,12 +309,9 @@ export async function verifyNexus(options: {
           !!wireRecordSchema.parse(entry.pending ?? {}).cancellationInfo,
       );
       assert.ok(
-        Array.isArray(beforeRelease.events) &&
-          beforeRelease.events.some(
-            (entry) =>
-              wireRecordSchema.parse(entry).eventType ===
-              EventType.EVENT_TYPE_NEXUS_OPERATION_CANCEL_REQUESTED,
-          ),
+        beforeRelease.events.some(
+          (entry) => entry.type === 'nexus-operation-cancel-requested',
+        ),
       );
       await until(
         'Nexus handler receives the cancellation request',
@@ -349,12 +330,9 @@ export async function verifyNexus(options: {
       await assert.rejects(cancellation.handle.result());
       const canceled = await cancellation.attached();
       assert.ok(
-        Array.isArray(canceled.events) &&
-          canceled.events.some(
-            (entry) =>
-              wireRecordSchema.parse(entry).eventType ===
-              EventType.EVENT_TYPE_NEXUS_OPERATION_CANCELED,
-          ),
+        canceled.events.some(
+          (entry) => entry.type === 'nexus-operation-canceled',
+        ),
       );
 
       const standalone = await verifyStandaloneNexus({

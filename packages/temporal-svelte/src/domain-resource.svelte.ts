@@ -139,7 +139,7 @@ export function createNexusEndpointResource(
 export function createAttachedNexusResource(
   options: DomainOptions<
     OperationInput<typeof nexusOperations.attached>,
-    WireRecord
+    OperationOutput<typeof nexusOperations.attached>
   >,
 ) {
   return createReadResource({

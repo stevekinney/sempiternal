@@ -24,11 +24,11 @@ Install the local archive with `pnpm add ./temporal-gateway-0.1.0.tgz`. The inte
 | `VisibilityCriteria`, `visibilityCriteriaSchema`, `QueryPreset`, `queryPresetSchema`, `QueryPresetStorage`, `serializeQueryPreset`, `parseQueryPreset`, `taskIssuePreset` | Validate namespace and raw Visibility syntax, serialize a versioned user preset, supply host storage, or build the Task Issues preset. |
 | `MessageInput`, `messageInputSchema`, `WorkflowMessageContract`, `defineWorkflowMessages`, `ApplicationProjection` | Distinguish application values from encoded payloads, register typed Query, Signal, and Update names and schemas, and project application state from observations. |
 | `WorkflowDescription`, `acknowledgementSchema`, `workflowStartedSchema`, `workflowUpdateSchema` | Read canonical Workflow detail, validate a command acknowledgement or its exact started execution, and distinguish accepted and completed Updates. |
-| `HistoryEvent`, `historyEventSchema`, `HistoryPage`, `historyPageSchema`, `HistoryIndex`, `HistoryGap` | Read paged exact-run History and track event provenance and coverage, including gaps. |
+| `HistoryEvent`, `historyEventSchema`, `HistoryPage`, `historyPageSchema`, `HistoryIndex`, `HistoryGap` | Read paged exact-run History. Narrow `HistoryEvent.type` to access its single typed `attributes` object. Shared protobuf fields live in `metadata`. An unknown numeric event has `type: 'unknown'` and `attributes: null`. |
 | `emptyHistory`, `appendHistory`, `recordedRunLineage`, `recordedAttribution` | Create or extend an exact-run History index, then inspect recorded link or attribution evidence. |
 | `DiagnosticEvidence`, `observedFailures`, `observedPendingWork`, `observedTaskIssues` | Inspect what recorded events and server observations support, including the event IDs used by a diagnostic selector. |
 | `suggestWorkflowReads` | Turn missing, stale, or incomplete exact-run Describe and History observations into finite read suggestions. A fresh, gap-free partial History may carry a cursor. |
-| `ReplayMetadata`, `exportEncodedHistory` | Export a complete encoded index with its bundle, SDK, and converter metadata. The exporter requires a gap-free snapshot. |
+| `ReplayMetadata`, `exportEncodedHistory` | Restore a complete, gap-free index to the SDK replay layout, with original protobuf field names and encoded payloads. Include bundle, SDK, and converter metadata. |
 | `WorkflowStreamCursor`, `WorkflowStreamFrame`, `createWorkflowStreamSubscription` | Observe an explicitly registered exact run with topic filtering and bounded batches. Persist a cursor after processing its batch. Truncation, drain, and a Continue-as-New successor are explicit frames. |
 
 ### `workflowOperations`

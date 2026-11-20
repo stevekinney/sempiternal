@@ -91,12 +91,9 @@ export async function verifyWorkflowRelationships({
   );
   assert.deepEqual(retried.first?.execution, retryFirst);
   assert.deepEqual(retried.previous?.execution, retryFirst);
-  assert.equal(
-    wireRecordSchema.parse(
-      retryPage.entries[0]?.observation.workflowExecutionStartedEventAttributes,
-    ).attempt,
-    2,
-  );
+  const retryStart = retryPage.entries[0];
+  assert.ok(retryStart?.type === 'workflow-execution-started');
+  assert.equal(retryStart.attributes.attempt, 2);
   assert.equal(
     (await describe(retryNext)).status,
     WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_COMPLETED,
@@ -273,36 +270,36 @@ export async function verifyWorkflowRelationships({
     parent.firstExecutionRunId,
   );
   const parentPage = await history(parentExecution);
-  const childStarted = wireRecordSchema.parse(
-    parentPage.entries.find(
-      ({ observation }) =>
-        observation.childWorkflowExecutionStartedEventAttributes,
-    )?.observation.childWorkflowExecutionStartedEventAttributes,
-  );
+  const childStarted = parentPage.entries.find(
+    (event) => event.type === 'child-workflow-execution-started',
+  )?.attributes;
+  assert.ok(childStarted);
   const childIdentity = wireRecordSchema.parse(childStarted.workflowExecution);
   const child = workflowExecutionSchema.parse({
     ...parentExecution,
     ...childIdentity,
   });
   const childPage = await history(child);
-  const childStart = wireRecordSchema.parse(
-    childPage.entries[0]?.observation.workflowExecutionStartedEventAttributes,
-  );
+  const childStart = childPage.entries[0];
+  assert.ok(childStart?.type === 'workflow-execution-started');
   assert.equal(childStarted.namespace, child.namespace);
-  assert.equal(childStart.parentWorkflowNamespace, parentExecution.namespace);
-  assert.deepEqual(childStart.parentWorkflowExecution, {
+  assert.equal(
+    childStart.attributes.parentWorkflowNamespace,
+    parentExecution.namespace,
+  );
+  assert.deepEqual(childStart.attributes.parentWorkflowExecution, {
     workflowId: parentExecution.workflowId,
     runId: parentExecution.runId,
   });
   assert.equal(
-    childStart.parentInitiatedEventId,
+    childStart.attributes.parentInitiatedEventId,
     childStarted.initiatedEventId,
   );
   assert.ok(
     parentPage.entries.some(
-      ({ eventId, observation }) =>
+      ({ eventId, type }) =>
         eventId === childStarted.initiatedEventId &&
-        observation.startChildWorkflowExecutionInitiatedEventAttributes,
+        type === 'start-child-workflow-execution-initiated',
     ),
   );
 
@@ -325,27 +322,23 @@ export async function verifyWorkflowRelationships({
   );
   const sent = (await history(senderExecution)).entries;
   const initiated = sent.find(
-    ({ observation }) =>
-      observation.signalExternalWorkflowExecutionInitiatedEventAttributes,
+    ({ type }) => type === 'signal-external-workflow-execution-initiated',
   );
   assert.ok(initiated);
-  const acknowledged = wireRecordSchema.parse(
-    sent.find(
-      ({ observation }) =>
-        observation.externalWorkflowExecutionSignaledEventAttributes,
-    )?.observation.externalWorkflowExecutionSignaledEventAttributes,
-  );
+  const acknowledged = sent.find(
+    (event) => event.type === 'external-workflow-execution-signaled',
+  )?.attributes;
+  assert.ok(acknowledged);
   assert.deepEqual(acknowledged.workflowExecution, {
     workflowId: recipient.execution.workflowId,
     runId: recipient.execution.runId,
   });
   assert.equal(acknowledged.namespace, recipient.execution.namespace);
   assert.equal(acknowledged.initiatedEventId, initiated.eventId);
-  const received = wireRecordSchema.parse(
-    (await history(recipient.execution)).entries.find(
-      ({ observation }) => observation.workflowExecutionSignaledEventAttributes,
-    )?.observation.workflowExecutionSignaledEventAttributes,
-  );
+  const received = (await history(recipient.execution)).entries.find(
+    (event) => event.type === 'workflow-execution-signaled',
+  )?.attributes;
+  assert.ok(received);
   assert.equal(received.signalName, 'finishProbe');
   assert.deepEqual(received.externalWorkflowExecution, {
     workflowId: senderExecution.workflowId,

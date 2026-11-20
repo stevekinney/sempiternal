@@ -1,7 +1,7 @@
 export * from './authorization.js';
 export * from './execute.js';
 export * from './handler.js';
-export * from './protobuf.js';
+export { normalizeMessage, time } from './protobuf.js';
 export * from './connection.js';
 export * from './workflow.js';
 export * from './workers.js';

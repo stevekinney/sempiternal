@@ -97,6 +97,96 @@ for (const method of Object.keys(rpcImplementations)) {
 const history = root.lookupType('temporal.api.history.v1.HistoryEvent');
 const eventType = root.lookupEnum('temporal.api.enums.v1.EventType');
 
+const historyScalarSchemas: Record<string, string> = {
+  string: 'z.string()',
+  bool: 'z.boolean()',
+  bytes: 'wire.base64Schema',
+  int32: 'z.number().int()',
+  uint32: 'z.number().int()',
+  sint32: 'z.number().int()',
+  fixed32: 'z.number().int()',
+  sfixed32: 'z.number().int()',
+  int64: 'wire.decimalSchema',
+  uint64: 'wire.decimalSchema',
+  sint64: 'wire.decimalSchema',
+  fixed64: 'wire.decimalSchema',
+  sfixed64: 'wire.decimalSchema',
+  float: 'z.union([z.number(), z.enum(["NaN", "Infinity", "-Infinity"])])',
+  double: 'z.union([z.number(), z.enum(["NaN", "Infinity", "-Infinity"])])',
+};
+
+function historyAttributeSchema(field: InstanceType<typeof protobuf.Field>) {
+  const resolved = field.resolve().resolvedType;
+  const scalar =
+    resolved instanceof protobuf.Type
+      ? 'wire.wireRecordSchema'
+      : resolved instanceof protobuf.Enum
+        ? 'z.number().int()'
+        : historyScalarSchemas[field.type];
+  if (!scalar)
+    throw new Error(`Unclassified History attribute field ${field.fullName}`);
+  const schema = field.map
+    ? `z.record(z.string(), ${scalar})`
+    : field.repeated
+      ? `z.array(${scalar})`
+      : scalar;
+  return `${schema}.optional()`;
+}
+
+const attributeFields = new Map(
+  history.oneofsArray.flatMap((oneof) =>
+    oneof.fieldsArray.map(
+      (field) => [field.name.toLowerCase(), field] as const,
+    ),
+  ),
+);
+const eventVariants = Object.entries(eventType.values).flatMap(
+  ([name, number]) => {
+    if (name === 'EVENT_TYPE_UNSPECIFIED') return [];
+    const label = name.replace(/^EVENT_TYPE_/, '').toLowerCase();
+    const key = `${label.replaceAll('_', '')}eventattributes`;
+    const field = attributeFields.get(key);
+    const message = field?.resolve().resolvedType;
+    if (!field || !(message instanceof protobuf.Type))
+      throw new Error(`Missing History attribute case for ${name}`);
+    attributeFields.delete(key);
+    const shape = message.fieldsArray.map(
+      (attribute) => `${attribute.name}: ${historyAttributeSchema(attribute)}`,
+    );
+    return [
+      `  '${label.replaceAll('_', '-')}': [${number}, '${field.name}', z.strictObject({ ${shape.join(', ')} })],`,
+    ];
+  },
+);
+if (attributeFields.size)
+  throw new Error(
+    `Unclassified History attribute cases: ${[...attributeFields.keys()].join(', ')}`,
+  );
+
+const historyDefinitions = new URL(
+  '../packages/temporal-gateway/src/history-event-definitions.ts',
+  import.meta.url,
+);
+const generatedHistoryDefinitions = [
+  '// Generated from the pinned SDK by tooling/inventory.ts.',
+  "import { z } from 'zod';",
+  "import * as wire from './wire.js';",
+  '',
+  '// prettier-ignore',
+  'export const historyEventDefinitions = {',
+  ...eventVariants,
+  '} as const;',
+  '',
+].join('\n');
+if (process.argv.includes('--check')) {
+  if (readFileSync(historyDefinitions, 'utf8') !== generatedHistoryDefinitions)
+    throw new Error(
+      'History event definitions differ from the pinned SDK. Run pnpm inventory after reviewing the changes.',
+    );
+} else {
+  writeFileSync(historyDefinitions, generatedHistoryDefinitions);
+}
+
 function walk(
   namespace: typeof root | InstanceType<typeof protobuf.Namespace>,
 ): Array<InstanceType<typeof protobuf.ReflectionObject>> {

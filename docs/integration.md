@@ -67,6 +67,19 @@ Yield cumulative, contiguous `KitLiveWindow` values. For example, with resume of
 
 Canonical observations contain decimal strings for protobuf 64-bit values, numeric enums, nanosecond timestamps, base64 bytes, and opaque cursors. History indexing keeps event identities and known causal edges. Gaps, coverage limits, and retention truncation remain visible. The pinned SDK projection preserves decoded known fields and numeric unknown enum values. Unknown binary fields outside the compiled schema are not part of the inspection DTO.
 
+History reads return `HistoryEvent` with `type`, one `attributes` object, and shared event `metadata`. A check against a concrete `type` narrows `attributes` to that protobuf message's wire fields. The adapter validates that the recorded event code and protobuf attribute slot agree. The `unknown` variant preserves an unrecognized numeric `eventType` and shared metadata, with `attributes: null`. A timestamp retains the protobuf's provided seconds and nanoseconds. An omitted component represents zero.
+
+```ts
+import type { HistoryEvent } from 'temporal-gateway';
+
+function recordedAttempt(event: HistoryEvent) {
+  if (event.type === 'workflow-execution-started')
+    return event.attributes.attempt;
+}
+```
+
+`workflowOperations.exportHistory` and `exportEncodedHistory` return the replay layout. Each exported event uses the original numeric code and protobuf attribute field name, with the encoded payloads and fields from the SDK observation. Pass the exported `history` to the SDK replay API.
+
 Use `workflowOperations.reverseHistory` for finite, newest-first pages from an exact run. Continue with its own cursor. Use forward pages for the incremental causal index and archive reads.
 
 Use `recordedRunLineage` with an exact-run history index to read the first, original, previous, and next Run IDs where the sample contains their source events. Each link carries the event ID that supplied it. The `workflow-chain` selector resolves the latest run, while an exact execution selector keeps its Run ID. A reused Workflow ID can start a new chain. The legacy `cronSchedule` start option creates a Workflow run chain independently of the Schedule service. [Temporal Cron Jobs](https://docs.temporal.io/cron-job)

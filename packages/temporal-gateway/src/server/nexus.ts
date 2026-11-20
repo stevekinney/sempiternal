@@ -4,10 +4,11 @@ import proto from '@temporalio/proto';
 import Long from 'long';
 import { nexusOperations as nexus } from '../operations/nexus.js';
 import { workflowOperations } from '../workflow.js';
+import type { HistoryEvent } from '../workflow.js';
 import { TemporalOperationError } from '../protocol.js';
-import type { WireRecord, WirePayload } from '../wire.js';
+import type { WirePayload } from '../wire.js';
 import { createPayloadEncoder } from './data-converter.js';
-import { normalizeMessage } from './protobuf.js';
+import { normalizeHistoryEvent, normalizeMessage } from './protobuf.js';
 import {
   accepted,
   createRpcAdapters,
@@ -159,9 +160,8 @@ export function createNexusOperations(
         (operation) =>
           operation.scheduledEventId?.toString() === scheduledEventId,
       );
-      const events: WireRecord[] = [];
+      const events: HistoryEvent[] = [];
       let continuation: Uint8Array | undefined;
-      const schema = api.history.v1.HistoryEvent;
       for (let pages = 0; pages < 100; pages++) {
         const response = await rpc.getWorkflowExecutionHistory({
           namespace: execution.namespace,
@@ -171,26 +171,17 @@ export function createNexusOperations(
           skipArchival: true,
         });
         for (const event of response.history?.events ?? []) {
+          const normalized = normalizeHistoryEvent(event);
+          const { attributes } = normalized;
           if (
-            event.eventId?.toString() === scheduledEventId &&
-            event.nexusOperationScheduledEventAttributes
-          ) {
-            events.push(normalizeMessage(schema, schema.create(event)));
-            continue;
-          }
-          const raw = normalizeMessage(schema, schema.create(event));
-          for (const [field, attributes] of Object.entries(raw)) {
-            if (
-              field.startsWith('nexusOperation') &&
-              attributes &&
-              typeof attributes === 'object' &&
-              !Array.isArray(attributes) &&
-              attributes.scheduledEventId === scheduledEventId
-            ) {
-              events.push(raw);
-              break;
-            }
-          }
+            normalized.type === 'nexus-operation-scheduled'
+              ? normalized.eventId === scheduledEventId
+              : normalized.type.startsWith('nexus-operation-') &&
+                attributes &&
+                'scheduledEventId' in attributes &&
+                attributes.scheduledEventId === scheduledEventId
+          )
+            events.push(normalized);
         }
         if (!response.nextPageToken.length) {
           continuation = undefined;

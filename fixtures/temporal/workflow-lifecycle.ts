@@ -99,27 +99,20 @@ export async function verifyWorkflowLifecycle(options: {
         { signal },
       ),
     (page) =>
-      page.entries.some(
-        ({ observation }) =>
-          observation.workflowExecutionSignaledEventAttributes,
-      ),
+      page.entries.some(({ type }) => type === 'workflow-execution-signaled'),
   );
   const signalPosition = pausedHistory.entries.findIndex(
-    ({ observation }) => observation.workflowExecutionSignaledEventAttributes,
+    ({ type }) => type === 'workflow-execution-signaled',
   );
   assert.ok(
     pausedHistory.entries
       .slice(0, signalPosition)
-      .some(
-        ({ observation }) => observation.workflowExecutionPausedEventAttributes,
-      ),
+      .some(({ type }) => type === 'workflow-execution-paused'),
   );
   assert.ok(
     pausedHistory.entries
       .slice(signalPosition + 1)
-      .every(
-        ({ observation }) => !observation.workflowTaskScheduledEventAttributes,
-      ),
+      .every(({ type }) => type !== 'workflow-task-scheduled'),
   );
   assert.equal(
     (await describe(pauseTarget.workflowId, pauseTarget.runId)).status,
@@ -147,7 +140,7 @@ export async function verifyWorkflowLifecycle(options: {
   });
   assert.ok(
     unpausedHistory.entries.some(
-      ({ observation }) => observation.workflowExecutionUnpausedEventAttributes,
+      ({ type }) => type === 'workflow-execution-unpaused',
     ),
   );
   const pause = {

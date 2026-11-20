@@ -1,5 +1,4 @@
 import proto from '@temporalio/proto';
-import type { temporal } from '@temporalio/proto';
 import Long from 'long';
 import { TemporalOperationError } from '../protocol.js';
 import {
@@ -17,12 +16,11 @@ import { scopedCall } from './connection.js';
 import type { TemporalConnection } from './connection.js';
 import { installOperation } from './execute.js';
 import type { CallContext } from './execute.js';
-import { normalizeMessage, time } from './protobuf.js';
+import { normalizeHistoryEvent, normalizeMessage } from './protobuf.js';
 import { accepted, cursor } from './rpc.js';
 
 const { api } = proto.temporal;
 const service = api.workflowservice.v1;
-const { HistoryEvent: ProtoHistoryEvent } = api.history.v1;
 type ResetInput = OperationInput<typeof operations.reset>;
 type ExportInput = Required<OperationInput<typeof operations.exportHistory>>;
 const terminalEvents = new Set<number>([
@@ -39,21 +37,6 @@ const resetKinds = new Set<number>([
   api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_TASK_FAILED,
   api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_TASK_TIMED_OUT,
 ]);
-
-function event(value: temporal.api.history.v1.IHistoryEvent): HistoryEvent {
-  const observation = normalizeMessage(
-    ProtoHistoryEvent,
-    ProtoHistoryEvent.create(value),
-  );
-  if (typeof observation.eventId !== 'string')
-    throw new Error('Temporal history event lacked its event ID');
-  return {
-    eventId: observation.eventId,
-    eventType: value.eventType ?? undefined,
-    eventTime: time(observation.eventTime),
-    observation,
-  };
-}
 
 function exportError(
   operationId: string,
@@ -105,7 +88,7 @@ export function createWorkflowHistoryOperations(
     return {
       execution: input.execution,
       source: result.archived ? ('archival' as const) : ('history' as const),
-      entries: result.history?.events?.map(event) ?? [],
+      entries: result.history?.events?.map(normalizeHistoryEvent) ?? [],
       cursor: cursor(result.nextPageToken),
     };
   }
@@ -245,7 +228,7 @@ export function createWorkflowHistoryOperations(
         execution,
         source: 'history' as const,
         order: 'newest-first' as const,
-        entries: result.history?.events?.map(event) ?? [],
+        entries: result.history?.events?.map(normalizeHistoryEvent) ?? [],
         cursor: cursor(result.nextPageToken),
       };
     }),

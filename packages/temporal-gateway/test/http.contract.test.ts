@@ -4,6 +4,7 @@ import { setTimeout } from 'node:timers/promises';
 import { createHttpTransport } from '../src/http.js';
 import {
   capabilitySchema,
+  protocolVersion,
   TemporalOperationError,
   workflowOperations,
 } from '../src/index.js';
@@ -203,6 +204,32 @@ test('a syntactically invalid response is distinct from an unavailable read endp
   const malformed = fixture.makeTransport(async () => new Response('not JSON'));
   await assert.rejects(
     malformed.execute(workflowOperations.followHistory, { execution }),
+    temporalError('INVALID_RESPONSE'),
+  );
+});
+
+test('a History response with attributes from another event type rejects at the Fetch boundary', async () => {
+  const transport = setup().makeTransport(async () =>
+    Response.json({
+      version: protocolVersion,
+      ok: true,
+      data: {
+        execution,
+        source: 'history',
+        entries: [
+          {
+            eventId: '1',
+            eventType: 1,
+            type: 'workflow-execution-started',
+            metadata: {},
+            attributes: { scheduledEventId: '9' },
+          },
+        ],
+      },
+    }),
+  );
+  await assert.rejects(
+    transport.execute(workflowOperations.history, { execution }),
     temporalError('INVALID_RESPONSE'),
   );
 });

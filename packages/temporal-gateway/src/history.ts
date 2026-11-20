@@ -1,4 +1,5 @@
 import { referenceKey, runIdSchema } from './references.js';
+import { encodeHistoryEvent } from './history-events.js';
 import type { WorkflowExecution } from './references.js';
 import type { HistoryEvent, HistoryPage } from './workflow.js';
 import { base64ToBytes } from './wire.js';
@@ -52,18 +53,14 @@ function record(value: WireValue | undefined): WireRecord | undefined {
 }
 
 function attributes(event: HistoryEvent): WireRecord | undefined {
-  const entry = Object.entries(event.observation).find(([key]) =>
-    key.endsWith('EventAttributes'),
-  );
-  return record(entry?.[1]);
+  return event.attributes ?? undefined;
 }
 
 /** Read exact run links from the recorded start and close events in this sample. */
 export function recordedRunLineage(index: HistoryIndex) {
   const start = index.byId.get('1');
-  const started = record(
-    start?.observation.workflowExecutionStartedEventAttributes,
-  );
+  const started =
+    start?.type === 'workflow-execution-started' ? start.attributes : undefined;
   const link = (
     runId: WireValue | undefined,
     event: HistoryEvent | undefined,
@@ -77,13 +74,14 @@ export function recordedRunLineage(index: HistoryIndex) {
       : undefined;
   };
   const last = index.events.at(-1);
-  const closed = last?.observation;
-  const transition = record(
-    closed?.workflowExecutionContinuedAsNewEventAttributes ??
-      closed?.workflowExecutionCompletedEventAttributes ??
-      closed?.workflowExecutionFailedEventAttributes ??
-      closed?.workflowExecutionTimedOutEventAttributes,
-  );
+  const transition =
+    last &&
+    (last.type === 'workflow-execution-continued-as-new' ||
+      last.type === 'workflow-execution-completed' ||
+      last.type === 'workflow-execution-failed' ||
+      last.type === 'workflow-execution-timed-out')
+      ? last.attributes
+      : undefined;
   return {
     first: link(started?.firstExecutionRunId, start),
     original: link(started?.originalExecutionRunId, start),
@@ -357,7 +355,7 @@ export function exportEncodedHistory(
     source: index.source,
     observedAt: index.receiptTime,
     metadata,
-    history: { events: index.events.map((event) => event.observation) },
+    history: { events: index.events.map(encodeHistoryEvent) },
   };
 }
 
@@ -416,7 +414,7 @@ export function recordedAttribution(
   receivedAt: number,
 ) {
   const eventAttributes = attributes(event);
-  const principal = record(event.observation.principal);
+  const principal = record(event.metadata.principal);
   const clientIdentity =
     typeof eventAttributes?.identity === 'string'
       ? eventAttributes.identity

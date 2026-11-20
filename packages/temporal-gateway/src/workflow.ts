@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  historyEventHeaderSchema,
+  historyEventSchema,
+} from './history-events.js';
 import { defineOperation } from './operation.js';
 import type { ConnectionContext, ResourceReference } from './references.js';
 import { capabilitySchema } from './protocol.js';
@@ -89,17 +93,12 @@ export const workflowUpdateSchema = z.strictObject({
   failure: wireRecordSchema.optional(),
   observation: wireRecordSchema,
 });
-export const historyEventSchema = z.strictObject({
-  eventId: eventIdSchema,
-  eventType: z.number().int().optional(),
-  eventTime: preciseTimeSchema.optional(),
-  observation: wireRecordSchema,
-});
 export const historyPageSchema = page(historyEventSchema).extend({
   execution: workflowExecutionSchema,
   source: z.enum(['history', 'archival']),
 });
-export type HistoryEvent = z.infer<typeof historyEventSchema>;
+export { historyEventSchema } from './history-events.js';
+export type { HistoryEvent } from './history-events.js';
 export type HistoryPage = z.infer<typeof historyPageSchema>;
 export type WorkflowDescription = z.infer<typeof description>;
 
@@ -251,7 +250,7 @@ export const workflowOperations = {
           z.literal('eventTime'),
         ]),
       }),
-      timeline: z.array(historyEventSchema.omit({ observation: true })),
+      timeline: z.array(historyEventHeaderSchema),
     }),
     reference: byExecution,
   }),
@@ -405,9 +404,7 @@ export const workflowOperations = {
       source: workflowExecutionSchema,
       current: workflowExecutionSchema,
       currentStatus: z.number().int().optional(),
-      boundary: historyEventSchema
-        .omit({ observation: true })
-        .required({ eventType: true }),
+      boundary: historyEventHeaderSchema.required({ eventType: true }),
       input: resetParameters,
       observedAt: z.number(),
       capability: capabilitySchema,

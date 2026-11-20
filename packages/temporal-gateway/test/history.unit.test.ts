@@ -5,15 +5,19 @@ import {
   bytesToBase64,
   emptyHistory,
   exportEncodedHistory,
+  historyEventSchema,
   observedFailures,
   observedTaskIssues,
   recordedAttribution,
   recordedRunLineage,
   suggestWorkflowReads,
 } from '../src/index.js';
+import { inspectHistoryEvent } from '../src/history-events.js';
+import { historyEventDefinitions } from '../src/history-event-definitions.js';
 import type {
   HistoryEvent,
   HistoryPage,
+  WireRecord,
   WorkflowExecution,
 } from '../src/index.js';
 
@@ -24,10 +28,8 @@ const execution: WorkflowExecution = {
   workflowId: 'job',
   runId: 'e1bcc854-45d0-4314-8d0c-91b844afbdcb',
 };
-const event = (
-  eventId: string,
-  observation: HistoryEvent['observation'] = {},
-): HistoryEvent => ({ eventId, observation });
+const event = (eventId: string, raw: WireRecord = {}): HistoryEvent =>
+  inspectHistoryEvent({ eventId, ...raw });
 const page = (...entries: HistoryEvent[]): HistoryPage => ({
   execution,
   source: 'history',
@@ -38,6 +40,104 @@ const metadata = {
   workflowBundle: 'bundle',
   dataConverter: 'bytes',
 };
+
+test('each pinned History type selects its single attribute shape and round-trips for replay', () => {
+  for (const [type, [eventType, field]] of Object.entries(
+    historyEventDefinitions,
+  )) {
+    const raw: WireRecord = {
+      eventId: '1',
+      eventType,
+      eventTime: { seconds: '1762012012' },
+      taskId: '9007199254740993',
+      [field]: {},
+    };
+    const inspected = inspectHistoryEvent(raw);
+    assert.equal(inspected.type, type);
+    assert.deepEqual(inspected.attributes, {});
+    assert.deepEqual(inspected.metadata, { taskId: '9007199254740993' });
+    const index = appendHistory(emptyHistory(execution), page(inspected), 1);
+    assert.deepEqual(exportEncodedHistory(index, metadata).history.events, [
+      raw,
+    ]);
+  }
+});
+
+test('History rejects a missing, mismatched, or duplicate attribute slot', () => {
+  const header = { eventId: '1', eventType: 1 };
+  assert.throws(
+    () => inspectHistoryEvent(header),
+    /Invalid History attributes/,
+  );
+  assert.throws(
+    () =>
+      inspectHistoryEvent({
+        ...header,
+        activityTaskStartedEventAttributes: {},
+      }),
+    /Invalid History attributes/,
+  );
+  assert.throws(
+    () =>
+      inspectHistoryEvent({
+        ...header,
+        workflowExecutionStartedEventAttributes: {},
+        activityTaskStartedEventAttributes: {},
+      }),
+    /Invalid History attributes/,
+  );
+  const started = inspectHistoryEvent({
+    ...header,
+    workflowExecutionStartedEventAttributes: { attempt: 2 },
+  });
+  assert.ok(started.type === 'workflow-execution-started');
+  const attempt: number | undefined = started.attributes.attempt;
+  assert.equal(attempt, 2);
+  assert.equal(
+    historyEventSchema.safeParse({ ...started, eventType: 2 }).success,
+    false,
+  );
+  assert.equal(
+    historyEventSchema.safeParse({ ...started, attributes: { attempt: '2' } })
+      .success,
+    false,
+  );
+  assert.equal(
+    historyEventSchema.safeParse({
+      ...started,
+      attributes: { activityId: 'unrelated' },
+    }).success,
+    false,
+  );
+  assert.equal(
+    historyEventSchema.safeParse({
+      ...started,
+      type: 'unknown',
+      attributes: null,
+    }).success,
+    false,
+  );
+  assert.equal(
+    historyEventSchema.safeParse({
+      ...started,
+      metadata: { timerStartedEventAttributes: {} },
+    }).success,
+    false,
+  );
+  const unknown = inspectHistoryEvent({
+    eventId: '1',
+    eventType: 16001,
+    workerMayIgnore: true,
+  });
+  assert.deepEqual(unknown, {
+    eventId: '1',
+    eventType: 16001,
+    eventTime: undefined,
+    type: 'unknown',
+    attributes: null,
+    metadata: { workerMayIgnore: true },
+  });
+});
 
 test('workflow read suggestions preserve exact receipt evidence and use only fresh cursors', () => {
   const settings = { execution, now: 200, maxAgeMs: 50 };
@@ -137,6 +237,7 @@ test('ordered history merges duplicates, retains missing predecessors, and makes
     page(
       event('1'),
       event('3', {
+        eventType: 13,
         activityTaskFailedEventAttributes: {
           scheduledEventId: '2',
           failure: {
@@ -193,6 +294,7 @@ test('run lineage uses observed event IDs and never supplies links missing from 
   const predecessor = 'cead827e-91e0-4623-86c0-b26dbf02d3f0';
   const successor = '4583216c-4233-476d-a2e6-c7e9391cab5d';
   const start = event('1', {
+    eventType: 1,
     workflowExecutionStartedEventAttributes: {
       firstExecutionRunId: predecessor,
       continuedExecutionRunId: predecessor,
@@ -201,6 +303,7 @@ test('run lineage uses observed event IDs and never supplies links missing from 
     },
   });
   const close = event('2', {
+    eventType: 2,
     workflowExecutionCompletedEventAttributes: { newExecutionRunId: successor },
   });
   const full = recordedRunLineage(
@@ -228,6 +331,7 @@ test('run lineage uses observed event IDs and never supplies links missing from 
       emptyHistory(execution),
       page(
         event('2', {
+          eventType: 3,
           workflowExecutionFailedEventAttributes: {
             newExecutionRunId: 'malformed',
           },
@@ -241,6 +345,7 @@ test('run lineage uses observed event IDs and never supplies links missing from 
 
 test('a recorded client identity cannot stand in for an authenticated principal', () => {
   const input = event('1', {
+    eventType: 1,
     workflowExecutionStartedEventAttributes: { identity: 'caller-chosen' },
   });
   const first = recordedAttribution(input, execution, 20);
@@ -249,8 +354,8 @@ test('a recorded client identity cannot stand in for an authenticated principal'
   const second = recordedAttribution(
     {
       ...input,
-      observation: {
-        ...input.observation,
+      metadata: {
+        ...input.metadata,
         principal: { type: 'jwt', name: 'subject' },
       },
     },

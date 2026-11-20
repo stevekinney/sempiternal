@@ -9,7 +9,11 @@ import {
   payloadSchema,
   wireRecordSchema,
 } from '../wire.js';
-import { acknowledgementSchema, pageInput } from '../workflow.js';
+import {
+  acknowledgementSchema,
+  historyEventSchema,
+  pageInput,
+} from '../workflow.js';
 import {
   criteria,
   durationSchema,
@@ -110,9 +114,16 @@ export const nexusOperations = {
     ['nexus-endpoint.list', 'nexus-endpoint.describe'],
     'operation-specific',
   ),
-  attached: rawRead({
+  attached: defineOperation({
     id: 'attached-nexus.describe',
+    family: 'attached-nexus',
+    behavior: 'read',
     input: z.strictObject(workflowTarget),
+    output: z.strictObject({
+      events: z.array(historyEventSchema),
+      historyIncomplete: z.boolean(),
+      pending: wireRecordSchema.optional(),
+    }),
     reference: attachedReference,
   }),
   start: defineOperation({
