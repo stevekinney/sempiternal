@@ -2,24 +2,177 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdir, mkdtemp } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { defaultPayloadConverter } from '@temporalio/common';
+import proto from '@temporalio/proto';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
+import { z } from 'zod';
 import {
   isolateTemporalCli,
   temporalExecutable,
 } from '../../tooling/temporal-cli.ts';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
+import { probeDefinition, until } from './environment.ts';
 
 const ownedRoot = fileURLToPath(
   new URL('../../.toolkit/fixtures/', import.meta.url),
 );
-export type FixtureProfile = 'smoke' | 'standard' | 'preview' | 'stress';
-type Ownership = {
-  prefix: string;
-  namespace: string;
-  handlerNamespace: string;
-  taskQueue: string;
-};
-type Probe = { workflowId: string; runId: string };
+export const fixtureProfileSchema = z.enum([
+  'smoke',
+  'standard',
+  'preview',
+  'stress',
+]);
+const probe = z.strictObject({
+  workflowId: z.string().min(1),
+  runId: z.uuid(),
+});
+const expectations = z.strictObject({
+  workflowStatus: z.literal('COMPLETED'),
+  firstEventId: z.string().regex(/^[1-9][0-9]*$/),
+  result: z.string(),
+});
+const manifestSchema = z.strictObject({
+  version: z.literal(2),
+  toolchain: z.unknown(),
+  profile: fixtureProfileSchema,
+  scenario: z.string().optional(),
+  featureFlags: z.array(z.string()),
+  ownership: z.strictObject({
+    prefix: z.string().regex(/^toolkit-[a-f0-9-]+$/),
+    namespace: z.string(),
+    handlerNamespace: z.string(),
+    taskQueue: z.string(),
+  }),
+  probe,
+  probeDefinition: z.strictObject({
+    workflowType: z.literal(probeDefinition.workflowType),
+    initialValue: z.literal(probeDefinition.initialValue),
+    timeoutSeconds: z.literal(probeDefinition.timeoutSeconds),
+    completionSignal: z.literal(probeDefinition.completionSignal),
+    completionValue: z.literal(probeDefinition.completionValue),
+  }),
+  expectedProbe: expectations,
+  observations: z.record(z.string(), z.unknown()),
+});
+type FixtureManifest = z.infer<typeof manifestSchema>;
+
+const { EventType, HistoryEventFilterType, WorkflowExecutionStatus } =
+  proto.temporal.api.enums.v1;
+export const expectedProbe = {
+  workflowStatus: 'COMPLETED',
+  firstEventId: '1',
+  result: probeDefinition.completionValue,
+} as const satisfies FixtureManifest['expectedProbe'];
+
+export function createFixtureManifest(
+  fixture: Pick<
+    FixtureManifest,
+    'profile' | 'scenario' | 'ownership' | 'probe' | 'observations'
+  >,
+): FixtureManifest {
+  return {
+    version: 2,
+    toolchain,
+    ...fixture,
+    featureFlags: toolchain.featureFlags[fixture.profile],
+    probeDefinition,
+    expectedProbe,
+  };
+}
+
+export async function verifyFixtureProbe(
+  { connection }: TestWorkflowEnvironment,
+  ownership: FixtureManifest['ownership'],
+  execution: FixtureManifest['probe'],
+  expected: FixtureManifest['expectedProbe'],
+) {
+  const { namespace, taskQueue } = ownership;
+  const service = connection.workflowService;
+  const status = WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_COMPLETED;
+  const [system, description, firstPage, closePage] =
+    await connection.withDeadline(Date.now() + 10_000, () =>
+      Promise.all([
+        service.getSystemInfo({}),
+        service.describeWorkflowExecution({ namespace, execution }),
+        service.getWorkflowExecutionHistory({
+          namespace,
+          execution,
+          maximumPageSize: 1,
+        }),
+        service.getWorkflowExecutionHistory({
+          namespace,
+          execution,
+          historyEventFilterType:
+            HistoryEventFilterType.HISTORY_EVENT_FILTER_TYPE_CLOSE_EVENT,
+        }),
+      ]),
+    );
+  assert.equal(system.serverVersion, toolchain.temporalServer);
+  const described = description.workflowExecutionInfo;
+  assert.equal(described?.execution?.workflowId, execution.workflowId);
+  assert.equal(described?.execution?.runId, execution.runId);
+  assert.equal(described?.status, status);
+  const first = firstPage.history?.events?.[0];
+  assert.equal(
+    first?.eventId?.toString(),
+    expected.firstEventId,
+    'Probe first History event ID',
+  );
+  assert.equal(
+    first?.eventType,
+    EventType.EVENT_TYPE_WORKFLOW_EXECUTION_STARTED,
+  );
+  const start = first.workflowExecutionStartedEventAttributes;
+  assert.equal(start?.workflowType?.name, probeDefinition.workflowType);
+  assert.equal(start?.taskQueue?.name, taskQueue);
+  assert.equal(
+    start?.workflowExecutionTimeout?.seconds?.toString(),
+    String(probeDefinition.timeoutSeconds),
+  );
+  const input = start?.input?.payloads?.[0];
+  assert.ok(input, 'Probe input is missing from History');
+  assert.equal(
+    defaultPayloadConverter.fromPayload(input),
+    probeDefinition.initialValue,
+  );
+
+  const closeEvent = closePage.history?.events?.[0];
+  assert.equal(
+    closeEvent?.eventType,
+    EventType.EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED,
+  );
+  const result =
+    closeEvent.workflowExecutionCompletedEventAttributes?.result?.payloads?.[0];
+  assert.ok(result, 'Probe result is missing from History');
+  assert.equal(
+    defaultPayloadConverter.fromPayload(result),
+    expected.result,
+    'Probe result',
+  );
+
+  await until(
+    'completed probe Visibility indexing',
+    (signal) =>
+      connection.withAbortSignal(signal, () =>
+        service.listWorkflowExecutions({
+          namespace,
+          query: `WorkflowId = "${execution.workflowId}"`,
+          pageSize: 1,
+        }),
+      ),
+    (page) =>
+      page.executions.some(
+        (entry) =>
+          entry.execution?.runId === execution.runId && entry.status === status,
+      ),
+  );
+  return {
+    exactRunStatus: expected.workflowStatus,
+    firstEventId: first.eventId?.toString(),
+    closeEventId: closeEvent.eventId?.toString(),
+    visibilityIndexed: true,
+  };
+}
 
 export async function persistentFixturePath() {
   await mkdir(ownedRoot, { recursive: true, mode: 0o700 });
@@ -28,19 +181,13 @@ export async function persistentFixturePath() {
 
 export async function writeManifest(
   directory: string,
-  manifest: {
-    profile: FixtureProfile;
-    ownership: Ownership;
-    probe: Probe;
-    observations: unknown;
-  },
+  manifest: FixtureManifest,
 ) {
   const path = join(directory, 'manifest.json');
-  await writeFile(
-    path,
-    JSON.stringify({ version: 1, toolchain, ...manifest }, null, 2) + '\n',
-    { mode: 0o600, flag: 'wx' },
-  );
+  await writeFile(path, JSON.stringify(manifest, null, 2) + '\n', {
+    mode: 0o600,
+    flag: 'wx',
+  });
   return path;
 }
 
@@ -65,19 +212,19 @@ export async function verifySavedManifest(input: string) {
   assert.equal(basename(database), 'temporal.sqlite');
   assert.ok((await stat(database)).isFile());
 
-  const manifest = JSON.parse(await readFile(path, 'utf8')) as {
-    version: number;
-    toolchain: typeof toolchain;
-    profile: FixtureProfile;
-    ownership: Ownership;
-    probe: Probe;
-  };
-  assert.equal(manifest.version, 1);
+  const manifest = manifestSchema.parse(
+    JSON.parse(await readFile(path, 'utf8')),
+  );
   assert.deepEqual(manifest.toolchain, toolchain);
-  assert.match(manifest.ownership.namespace, /^toolkit-[a-f0-9-]+$/);
-  assert.equal(manifest.ownership.namespace, manifest.ownership.prefix);
-  assert.equal(manifest.probe.workflowId, `${manifest.ownership.prefix}-probe`);
-  assert.ok(manifest.probe.runId);
+  assert.deepEqual(
+    manifest.featureFlags,
+    toolchain.featureFlags[manifest.profile],
+  );
+  const { prefix, namespace, handlerNamespace, taskQueue } = manifest.ownership;
+  assert.equal(namespace, prefix);
+  assert.equal(handlerNamespace, `${prefix}-nexus`);
+  assert.equal(taskQueue, `${prefix}-workflow`);
+  assert.equal(manifest.probe.workflowId, `${prefix}-probe`);
   const executable = await temporalExecutable();
   const configuration = await isolateTemporalCli();
   const environment = await TestWorkflowEnvironment.createLocal({
@@ -87,23 +234,23 @@ export async function verifySavedManifest(input: string) {
       namespace: manifest.ownership.namespace,
       ui: false,
       dbFilename: database,
-      extraArgs: configuration,
+      extraArgs: [
+        ...configuration,
+        ...manifest.featureFlags.flatMap((flag) => [
+          '--dynamic-config-value',
+          flag,
+        ]),
+      ],
     },
   });
   try {
-    const description =
-      await environment.connection.workflowService.describeWorkflowExecution({
-        namespace: manifest.ownership.namespace,
-        execution: manifest.probe,
-      });
-    assert.equal(
-      description.workflowExecutionInfo?.execution?.runId,
-      manifest.probe.runId,
+    const observation = await verifyFixtureProbe(
+      environment,
+      manifest.ownership,
+      manifest.probe,
+      manifest.expectedProbe,
     );
-    assert.equal(description.workflowExecutionInfo?.status, 2);
-    console.log(
-      `Verified saved ${manifest.profile} fixture ${manifest.probe.runId}`,
-    );
+    return { profile: manifest.profile, probe: manifest.probe, observation };
   } finally {
     await environment.teardown();
   }

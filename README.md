@@ -37,13 +37,44 @@ Use `--scenario nexus` in standard or preview to verify endpoint changes and Wor
 
 Use `--scenario approval` in standard to verify registered application messages and an Update that survives Worker replacement.
 
+### Saved fixtures
+
 ```sh
 pnpm fixtures:seed --profile smoke
 pnpm fixtures:verify --manifest /absolute/path/to/the/printed/manifest.json
-pnpm test:consumers
+pnpm test:fixtures:saved
 ```
 
-The seed command verifies its live scenarios before shutdown and prints the saved manifest path. The verify command reopens that owned database and checks the probe's exact run and terminal state. `pnpm test:consumers` builds and inspects the tarballs, installs them in isolated plain Svelte and Kit projects, and verifies browser import boundaries.
+The seed command runs the selected live scenarios and prints the path to the manifest beside its SQLite database. The saved verifier reopens that owned database, checks the probe's exact Run ID and terminal status, validates the recorded start fields and completion payload, and waits for the completed run to appear in Visibility. The full `pnpm verify` gate exercises that round trip and checks that a mismatched History expectation fails.
+
+This excerpt shows the probe record from a smoke seed. The full manifest includes the pinned toolchain, namespace and queue ownership, probe creation inputs, and live scenario observations such as exact reset Run IDs, Update IDs, and replay bundle fingerprints. Each seed gets its own identifiers.
+
+```json
+{
+  "version": 2,
+  "profile": "smoke",
+  "featureFlags": [],
+  "probe": {
+    "workflowId": "toolkit-21c4de83-6ff8-46af-83a1-22b6f6afbf93-probe",
+    "runId": "01a1f649-c616-7372-ba50-a55c69c8de1c"
+  },
+  "expectedProbe": {
+    "workflowStatus": "COMPLETED",
+    "firstEventId": "1",
+    "result": "complete"
+  },
+  "observations": {
+    "probe": {
+      "exactRunStatus": "COMPLETED",
+      "firstEventId": "1",
+      "closeEventId": "9",
+      "visibilityIndexed": true
+    }
+  }
+}
+```
+
+`pnpm test:consumers` builds and inspects the tarballs, installs them in isolated plain Svelte and Kit projects, and verifies browser import boundaries.
 
 ## Packages
 

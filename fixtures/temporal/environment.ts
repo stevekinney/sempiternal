@@ -20,6 +20,14 @@ import {
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import type { probeWorkflow } from './workflows.ts';
 
+export const probeDefinition = {
+  workflowType: 'probeWorkflow',
+  initialValue: 'ready',
+  timeoutSeconds: 30,
+  completionSignal: 'finishProbe',
+  completionValue: 'complete',
+} as const;
+
 export const searchAttributes = Object.values(SearchAttributeType).map((type) =>
   defineSearchAttributeKey(`Toolkit${type}`, type),
 );
@@ -144,25 +152,28 @@ export async function withTemporalFixture<T>(
       const workflowId = `${prefix}-probe`;
       const handle = await environment.client.workflow.start<
         typeof probeWorkflow
-      >('probeWorkflow', {
+      >(probeDefinition.workflowType, {
         workflowId,
         taskQueue,
-        args: ['ready'],
-        workflowExecutionTimeout: '30s',
+        args: [probeDefinition.initialValue],
+        workflowExecutionTimeout: probeDefinition.timeoutSeconds * 1000,
       });
       const runId = handle.firstExecutionRunId;
       const readiness = await environment.connection.withDeadline(
         Date.now() + 10_000,
         () => handle.query<string>('probeState'),
       );
-      if (readiness !== 'ready')
+      if (readiness !== probeDefinition.initialValue)
         throw new Error('Unexpected Worker readiness response');
-      await handle.signal('finishProbe', 'complete');
+      await handle.signal(
+        probeDefinition.completionSignal,
+        probeDefinition.completionValue,
+      );
       const result = await environment.connection.withDeadline(
         Date.now() + 10_000,
         () => handle.result(),
       );
-      if (result !== 'complete')
+      if (result !== probeDefinition.completionValue)
         throw new Error('Probe did not complete with its signal value');
       return assertions({
         environment,

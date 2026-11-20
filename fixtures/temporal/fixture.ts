@@ -1,13 +1,15 @@
-import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { withTemporalFixture, until } from './environment.ts';
+import { withTemporalFixture } from './environment.ts';
 import {
+  createFixtureManifest,
+  expectedProbe,
+  fixtureProfileSchema,
   persistentFixturePath,
+  verifyFixtureProbe,
   verifySavedManifest,
   writeManifest,
 } from './manifest.ts';
-import type { FixtureProfile } from './manifest.ts';
 import { verifyActivities } from './activity-assertions.ts';
 import { verifyApproval } from './approval-assertions.ts';
 import { verifyExternalStorage } from './external-storage-assertions.ts';
@@ -31,17 +33,16 @@ const {
     scenario: { type: 'string' },
   },
 });
-function isProfile(input: string): input is FixtureProfile {
-  return ['smoke', 'standard', 'preview', 'stress'].includes(input);
-}
-
 if (command === 'verify') {
   if (!values.manifest)
     throw new Error('Pass --manifest with an owned fixture manifest');
-  await verifySavedManifest(values.manifest);
+  console.log(
+    JSON.stringify(await verifySavedManifest(values.manifest), null, 2),
+  );
 } else if (command === 'seed' || command === 'test') {
-  const profile = values.profile ?? (command === 'seed' ? 'smoke' : 'standard');
-  if (!isProfile(profile)) throw new Error('Invalid fixture profile');
+  const profile = fixtureProfileSchema.parse(
+    values.profile ?? (command === 'seed' ? 'smoke' : 'standard'),
+  );
   const scenario = values.scenario;
   const operationalScenario =
     scenario === 'workflow-rules' ||
@@ -94,35 +95,15 @@ if (command === 'verify') {
       probe,
       workflowBundle,
     }) => {
-      const service = environment.connection.workflowService;
-      assert.equal(
-        (await service.getSystemInfo({})).serverVersion,
-        toolchain.temporalServer,
-      );
-      const history = await service.getWorkflowExecutionHistory({
-        namespace,
-        execution: probe,
-        maximumPageSize: 1,
-      });
-      assert.equal(history.history?.events?.[0]?.eventId?.toString(), '1');
-      await until(
-        'probe Visibility indexing',
-        (signal) =>
-          environment.connection.withAbortSignal(signal, () =>
-            service.listWorkflowExecutions({
-              namespace,
-              query: `WorkflowId = "${probe.workflowId}"`,
-              pageSize: 1,
-            }),
-          ),
-        (page) =>
-          page.executions?.some(
-            (entry) => entry.execution?.runId === probe.runId,
-          ) ?? false,
+      const ownership = { prefix, namespace, handlerNamespace, taskQueue };
+      const probeObservation = await verifyFixtureProbe(
+        environment,
+        ownership,
+        probe,
+        expectedProbe,
       );
       const observations = {
-        visibilityIndexed: true,
-        probeFirstEventId: history.history?.events?.[0]?.eventId?.toString(),
+        probe: probeObservation,
         workflow:
           !scenario && (profile === 'smoke' || profile === 'standard')
             ? await verifyWorkflowOperations(
@@ -226,12 +207,13 @@ if (command === 'verify') {
               )
             : undefined,
       };
-      return {
+      return createFixtureManifest({
         profile,
-        ownership: { prefix, namespace, handlerNamespace, taskQueue },
+        scenario,
+        ownership,
         probe,
         observations,
-      };
+      });
     },
     {
       database: directory ? join(directory, 'temporal.sqlite') : undefined,
@@ -241,7 +223,7 @@ if (command === 'verify') {
   console.log(
     directory
       ? await writeManifest(directory, result)
-      : JSON.stringify({ version: 1, toolchain, ...result }, null, 2),
+      : JSON.stringify(result, null, 2),
   );
 } else {
   throw new Error('Choose seed, verify, or test');

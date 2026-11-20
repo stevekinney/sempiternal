@@ -5,6 +5,7 @@
   "scripts": {
     "seed": "tsx fixture.ts seed",
     "verify": "tsx fixture.ts verify",
+    "test:saved": "tsx --test saved-fixture.test.ts",
     "test:temporal": "tsx fixture.ts test",
     "test:service-auth": "tsx service-authentication.ts",
     "typecheck": "tsc --noEmit"
