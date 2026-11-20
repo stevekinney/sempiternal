@@ -73,11 +73,12 @@ async function startToolkitServer(executable: string, namespaces: string[]) {
     [
       'server',
       'start',
+      '--shutdown-on-stdin-close',
       '--port',
       '0',
       ...namespaces.flatMap((name) => ['--namespace', name]),
     ],
-    { stdio: ['ignore', 'pipe', 'pipe'] },
+    { stdio: ['pipe', 'pipe', 'pipe'] },
   );
   const output = createInterface({ input: child.stdout });
   let diagnostics = '';
@@ -96,8 +97,7 @@ async function startToolkitServer(executable: string, namespaces: string[]) {
     child.once('close', (code, signal) => resolve({ code, signal, error }));
   });
   const stop = async () => {
-    if (child.exitCode === null && child.signalCode === null)
-      child.kill('SIGTERM');
+    child.stdin.end();
     const { code, signal, error } = await closed;
     if (code !== 0) {
       throw new Error(
@@ -130,8 +130,7 @@ async function startToolkitServer(executable: string, namespaces: string[]) {
       .parse(JSON.parse(readiness[0]));
     return { address, [Symbol.asyncDispose]: stop };
   } catch (error) {
-    if (child.exitCode === null && child.signalCode === null)
-      child.kill('SIGTERM');
+    child.stdin.destroy();
     await closed;
     throw new Error(
       `Toolkit Temporal server did not become ready: ${diagnostics}`,

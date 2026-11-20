@@ -36,7 +36,7 @@ func usage(out io.Writer, shared catalog) {
 
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "server" {
-		return runServer(ctx, args[1:], stdout, stderr)
+		return runServer(ctx, args[1:], stdin, stdout, stderr)
 	}
 	shared, err := loadCatalog()
 	if err != nil {

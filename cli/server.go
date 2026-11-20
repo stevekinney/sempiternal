@@ -43,11 +43,12 @@ import (
 
 const localServerHost = "127.0.0.1"
 
-func runServer(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+func runServer(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("server start", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	port := flags.Int("port", 7233, "Loopback gRPC port (0 picks an available port)")
 	database := flags.String("database", "", "SQLite file (defaults to a temporary database)")
+	shutdownOnStdinClose := flags.Bool("shutdown-on-stdin-close", false, "Shut down when the parent closes stdin")
 	var namespaces []string
 	flags.Func("namespace", "Namespace to provision (repeatable, defaults to default)", func(name string) error {
 		if name == "" || strings.TrimSpace(name) != name {
@@ -88,17 +89,33 @@ func runServer(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	if len(namespaces) == 0 {
 		namespaces = []string{"default"}
 	}
+	if *shutdownOnStdinClose {
+		lifetime, cancel := context.WithCancelCause(ctx)
+		defer cancel(nil)
+		ctx = lifetime
+		go func() {
+			_, err := io.Copy(io.Discard, stdin)
+			if err != nil {
+				err = fmt.Errorf("read server lifetime pipe: %w", err)
+			}
+			cancel(err)
+		}()
+	}
 	if err := serveLocalTemporal(ctx, *port, *database, namespaces, stdout); err != nil {
-		if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
-			return 0
-		}
 		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	if cause := context.Cause(ctx); cause != nil && !errors.Is(cause, context.Canceled) {
+		fmt.Fprintln(stderr, cause)
 		return 1
 	}
 	return 0
 }
 
 func serveLocalTemporal(ctx context.Context, port int, database string, namespaces []string, stdout io.Writer) (failure error) {
+	if ctx.Err() != nil {
+		return nil
+	}
 	if database == "" {
 		directory, err := os.MkdirTemp("", "temporal-local-")
 		if err != nil {
@@ -193,8 +210,8 @@ func serveLocalTemporal(ctx context.Context, port int, database string, namespac
 	if err != nil {
 		return fmt.Errorf("configure local Temporal server: %w", err)
 	}
-	if err := ctx.Err(); err != nil {
-		return err
+	if ctx.Err() != nil {
+		return nil
 	}
 	if err := server.Start(); err != nil {
 		return fmt.Errorf("start local Temporal server: %w", err)
@@ -205,7 +222,13 @@ func serveLocalTemporal(ctx context.Context, port int, database string, namespac
 		}
 	}()
 	if err := waitForLocalTemporal(ctx, address, namespaces); err != nil {
+		if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
+			return nil
+		}
 		return err
+	}
+	if ctx.Err() != nil {
+		return nil
 	}
 	ready := struct {
 		Address    string   `json:"address"`
