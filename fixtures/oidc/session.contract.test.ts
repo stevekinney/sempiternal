@@ -47,7 +47,7 @@ async function authorizationRedirect(authorization: URL, callback: URL) {
   throw new Error('OIDC callback was not reached');
 }
 
-test('OIDC login, expiry, coalesced refresh, and logout rotate the host authorization scope', async () => {
+test('OIDC expiry, coalesced refresh, logout, and failed refresh revoke the old authorization scope', async () => {
   const fixture = await startOidcFixture();
   const scopes = createAuthorizationScopes();
   try {
@@ -162,6 +162,22 @@ test('OIDC login, expiry, coalesced refresh, and logout rotate the host authoriz
     owner.logout();
     assert.equal(active.revocation.aborted, true);
     await assert.rejects(read(active.scope), rejected('UNAUTHENTICATED'));
+
+    const failed = session(
+      'fixture-invalid-refresh-token',
+      Date.now() + 10_000,
+    );
+    owner.replace(failed);
+    assert.deepEqual((await read(failed.scope)).entries, []);
+    await assert.rejects(
+      owner.refresh(),
+      (error: unknown) =>
+        error instanceof oidc.ResponseBodyError &&
+        error.error === 'invalid_grant',
+    );
+    assert.equal(owner.current, undefined);
+    assert.equal(failed.revocation.aborted, true);
+    await assert.rejects(read(failed.scope), rejected('UNAUTHENTICATED'));
   } finally {
     scopes.dispose();
     await fixture.close();

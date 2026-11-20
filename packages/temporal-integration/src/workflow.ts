@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { defineOperation } from './operation.js';
 import type { ConnectionContext, ResourceReference } from './references.js';
+import { capabilitySchema } from './protocol.js';
 import {
   identifierSchema,
   namespaceSchema,
@@ -403,8 +404,14 @@ export const workflowOperations = {
     output: z.strictObject({
       source: workflowExecutionSchema,
       current: workflowExecutionSchema,
+      currentStatus: z.number().int().optional(),
+      boundary: historyEventSchema
+        .omit({ observation: true })
+        .required({ eventType: true }),
       input: resetParameters,
       observedAt: z.number(),
+      capability: capabilitySchema,
+      authorization: z.literal('allowed'),
       guaranteed: z.array(z.string()),
       unknown: z.array(z.string()),
     }),

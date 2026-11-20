@@ -27,6 +27,7 @@ Install the local archive with `pnpm add ./temporal-integration-0.1.0.tgz`. The 
 | `HistoryEvent`, `historyEventSchema`, `HistoryPage`, `historyPageSchema`, `HistoryIndex`, `HistoryGap` | Read paged exact-run History and track event provenance and coverage, including gaps. |
 | `emptyHistory`, `appendHistory`, `recordedRunLineage`, `recordedAttribution` | Create or extend an exact-run History index, then inspect recorded link or attribution evidence. |
 | `DiagnosticEvidence`, `observedFailures`, `observedPendingWork`, `observedTaskIssues` | Inspect what recorded events and server observations support, including the event IDs used by a diagnostic selector. |
+| `suggestWorkflowReads` | Turn missing, stale, or incomplete exact-run Describe and History observations into finite read suggestions. A fresh, gap-free partial History may carry a cursor. |
 | `ReplayMetadata`, `exportEncodedHistory` | Export a complete encoded index with its bundle, SDK, and converter metadata. The exporter requires a gap-free snapshot. |
 | `WorkflowStreamCursor`, `WorkflowStreamFrame`, `createWorkflowStreamSubscription` | Observe an explicitly registered exact run with topic filtering and bounded batches. Persist a cursor after processing its batch. Truncation, drain, and a Continue-as-New successor are explicit frames. |
 
@@ -40,7 +41,7 @@ Install the local archive with `pnpm add ./temporal-integration-0.1.0.tgz`. The 
 | `start`, `signalWithStart`, `query`, `signal` | Start a Workflow, submit a Signal with start, read an application query, or send a Signal. |
 | `update`, `updateWithStart`, `pollUpdate` | Submit an Update, submit one with a start operation, or resolve a known Update handle. Check the lifecycle stage before claiming completion. |
 | `requestCancellation`, `terminate` | Request Workflow cancellation or terminate a particular run. Read the execution separately for terminal evidence. |
-| `prepareReset`, `reset` | Capture a recorded Workflow Task boundary and current Run ID, then revalidate and dispatch a reset. Use the returned exact run for navigation. |
+| `prepareReset`, `reset` | Capture a recorded Workflow Task boundary, current Run ID and status, and observed capability and authorization, then revalidate and dispatch a reset. Use the returned exact run for navigation. |
 
 ### `workflowControlOperations`
 
@@ -83,7 +84,7 @@ Install the local archive with `pnpm add ./temporal-integration-0.1.0.tgz`. The 
 | `searchAttributeSchema`, `addSearchAttributes`, `removeSearchAttributes`, `indexSearchAttributeSchema` | Inspect namespace or index-wide Search Attributes, or change the namespace's permitted schema with an operator grant. |
 | `archivedExecutions` | Page through authorized archived Visibility when the cluster and namespace enable it. |
 | `rule`, `listRules`, `createRule`, `deleteRule`, `triggerRule` | Read or manage separately gated Workflow Rules. The pinned server rejects manual triggering as unsupported. |
-| `systemInformation`, `clusterInformation` | Inspect connection-level service and cluster metadata. |
+| `systemInformation`, `clusterInformation`, `health` | Inspect connection-level service and cluster metadata or the configured endpoint's gRPC health status. |
 
 ### `workflowStreamOperations`
 

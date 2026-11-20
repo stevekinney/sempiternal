@@ -422,6 +422,11 @@ export const namespaceOperations = {
     input: z.strictObject({}),
     reference: connection,
   }),
+  health: rawRead({
+    id: 'server.health',
+    input: z.strictObject({}),
+    reference: connection,
+  }),
   indexSearchAttributeSchema: rawRead({
     id: 'server.index-search-attributes',
     input: z.strictObject({}),

@@ -12,6 +12,7 @@ import {
 import type {
   MessageInput,
   OperationError,
+  OperationInput,
   OperationOutput,
   OperationTransport,
   TaskQueueReference,
@@ -113,6 +114,55 @@ export function createStandaloneActivityResource(
   });
 }
 
+/** Read an endpoint registry record by its server-issued endpoint ID. */
+export function createNexusEndpointResource(
+  options: DomainOptions<
+    OperationInput<typeof nexusOperations.describeEndpoint>,
+    WireRecord
+  >,
+) {
+  return createReadResource({
+    ...options,
+    operationId: nexusOperations.describeEndpoint.descriptor.id,
+    readInput: () => ({
+      transport: options.transport(),
+      details: options.readTarget(),
+    }),
+    key: keyed,
+    scopeKey: ({ transport }) => scopedKey(transport),
+    read: ({ transport, details }, signal) =>
+      transport.execute(nexusOperations.describeEndpoint, details, { signal }),
+  });
+}
+
+/** Read a Nexus operation attached to a scheduled event in the caller's exact run. */
+export function createAttachedNexusResource(
+  options: DomainOptions<
+    OperationInput<typeof nexusOperations.attached>,
+    WireRecord
+  >,
+) {
+  return createReadResource({
+    ...options,
+    operationId: nexusOperations.attached.descriptor.id,
+    readInput: () => ({
+      transport: options.transport(),
+      details: options.readTarget(),
+    }),
+    key: ({ transport, details }) =>
+      JSON.stringify([
+        scopedKey(transport, details.execution.namespace),
+        referenceKey(details.execution),
+        details.scheduledEventId,
+      ]),
+    scopeKey: ({ transport, details }) =>
+      scopedKey(transport, details.execution.namespace),
+    read: ({ transport, details }, signal) =>
+      transport.execute(nexusOperations.attached, details, { signal }),
+  });
+}
+
+/** Read a standalone Nexus execution and its recorded result when available. */
 export function createStandaloneNexusResource(
   options: DomainOptions<
     { namespace: string; operationId: string; runId: string },

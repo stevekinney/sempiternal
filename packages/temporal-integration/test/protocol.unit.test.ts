@@ -11,6 +11,7 @@ import {
   serializeQueryPreset,
   workflowExecutionSchema,
 } from '../src/index.js';
+import type { ResolveResourceLink } from '../src/index.js';
 import { normalizeMessage } from '../src/server/protobuf.js';
 
 test('SDK DTO preserves large IDs, unknown numeric variants, nanoseconds, and bytes', () => {
@@ -75,6 +76,24 @@ test('exact references and raw query presets round-trip without cursor or select
     referenceKey(
       workflowExecutionSchema.parse(JSON.parse(JSON.stringify(execution))),
     ),
+  );
+  const resolveResourceLink: ResolveResourceLink = (reference) => {
+    if (reference.kind !== 'workflow-execution') return undefined;
+    const path = [
+      reference.connectionId,
+      reference.namespace,
+      reference.workflowId,
+      reference.runId,
+    ].map(encodeURIComponent);
+    return `/workflows/${path.join('/')}`;
+  };
+  assert.equal(
+    resolveResourceLink(execution),
+    '/workflows/local/testing/unrelated%2F%F0%9F%92%A1/3cf33169-e172-4aa3-8130-a1bf1af1bc74',
+  );
+  assert.equal(
+    resolveResourceLink({ kind: 'connection', connectionId: 'local' }),
+    undefined,
   );
   const preset = {
     version: 1 as const,

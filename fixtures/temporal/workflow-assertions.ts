@@ -5,7 +5,7 @@ import { Worker } from '@temporalio/worker';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import proto from '@temporalio/proto';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
-import type { ReplayMetadata } from 'temporal-integration';
+import type { Capability, ReplayMetadata } from 'temporal-integration';
 import { createHttpTransport } from 'temporal-integration/http';
 import { bytesToBase64, workflowOperations } from 'temporal-integration';
 import type { OperationTransport } from 'temporal-integration';
@@ -22,6 +22,7 @@ export function fixtureTransport(
   namespace: string,
   denied?: string | (() => string | undefined),
   replay?: ReplayMetadata,
+  capability?: (name: string) => Capability,
 ): OperationTransport {
   const origin = 'http://localhost';
   const context = { connectionId: 'fixture', authorizationKey: randomUUID() };
@@ -38,6 +39,7 @@ export function fixtureTransport(
     authenticate: () => ({
       principal: 'fixture-user',
       scope: context,
+      capability,
       authorize: ({ resource, operation }) =>
         'namespace' in resource &&
         resource.namespace === namespace &&
@@ -69,13 +71,19 @@ export async function verifyWorkflowOperations(
     sdkVersion: toolchain.temporalSdk,
   };
   let deniedOperation: string | undefined;
+  const operations = workflowOperations;
+  const supported: Capability = { state: 'supported', maturity: 'stable' };
+  let resetCapability: Capability = supported;
   const transport = fixtureTransport(
     client,
     namespace,
     () => deniedOperation,
     replay,
+    (name) =>
+      name === operations.reset.descriptor.capability
+        ? resetCapability
+        : supported,
   );
-  const operations = workflowOperations;
   const start = {
     namespace,
     taskQueue,
@@ -226,6 +234,37 @@ export async function verifyWorkflowOperations(
     reapply: 'none',
   });
   assert.deepEqual(prepare.current, execution);
+  assert.deepEqual(prepare.boundary, {
+    eventId: boundary.eventId,
+    eventTime: boundary.eventTime,
+    eventType: boundary.eventType,
+  });
+  assert.equal(
+    prepare.currentStatus,
+    proto.temporal.api.enums.v1.WorkflowExecutionStatus
+      .WORKFLOW_EXECUTION_STATUS_COMPLETED,
+  );
+  assert.equal(prepare.authorization, 'allowed');
+  assert.deepEqual(prepare.capability, supported);
+  const unreported = await diagnosticOnly.execute(
+    operations.prepareReset,
+    prepare.input,
+  );
+  assert.equal(unreported.capability.state, 'unknown');
+  resetCapability = {
+    state: 'disabled',
+    reason: 'Disabled in the fixture context.',
+  };
+  const disabled = await transport.execute(
+    operations.prepareReset,
+    prepare.input,
+  );
+  assert.deepEqual(disabled.capability, resetCapability);
+  await assert.rejects(
+    transport.execute(operations.reset, prepare.input),
+    operationErrorMatches('DISABLED', 'not-dispatched'),
+  );
+  resetCapability = supported;
   await assert.rejects(
     transport.execute(operations.prepareReset, {
       ...prepare.input,
@@ -336,6 +375,7 @@ export async function verifyWorkflowOperations(
         eventId: activityBoundary.eventId,
       },
       deniedAfterPrepare: true,
+      disabledAfterPrepare: true,
       staleCurrentRunRejected: true,
     },
     replay,

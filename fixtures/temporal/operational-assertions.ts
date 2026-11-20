@@ -384,6 +384,11 @@ export async function verifyOperationalDomains(options: {
       namespaceOperations.clusterInformation,
       {},
     );
+    const health = await transport.execute(namespaceOperations.health, {});
+    assert.equal(
+      health.status,
+      proto.grpc.health.v1.HealthCheckResponse.ServingStatus.SERVING,
+    );
     assert.equal(cluster.serverVersion, count.serverVersion);
     assert.ok(
       typeof cluster.clusterId === 'string' && cluster.clusterId.length > 0,
@@ -427,6 +432,7 @@ export async function verifyOperationalDomains(options: {
     return {
       activityId,
       activityRunId: activity.runId,
+      health,
       schedule: await schedules(),
       batch: await batch(),
       deployment,

@@ -9,6 +9,7 @@ import {
   observedTaskIssues,
   recordedAttribution,
   recordedRunLineage,
+  suggestWorkflowReads,
 } from '../src/index.js';
 import type {
   HistoryEvent,
@@ -37,6 +38,98 @@ const metadata = {
   workflowBundle: 'bundle',
   dataConverter: 'bytes',
 };
+
+test('workflow read suggestions preserve exact receipt evidence and use only fresh cursors', () => {
+  const settings = { execution, now: 200, maxAgeMs: 50 };
+  const other = { ...execution, runId: '4583216c-4233-476d-a2e6-c7e9391cab5d' };
+  assert.deepEqual(
+    suggestWorkflowReads({
+      ...settings,
+      describe: { execution: other, receivedAt: 200 },
+      history: emptyHistory(other),
+    }),
+    [
+      {
+        operationId: 'workflow.describe',
+        input: { selector: execution },
+        reason: 'missing',
+      },
+      { operationId: 'history.page', input: { execution }, reason: 'missing' },
+    ],
+  );
+  const complete = appendHistory(
+    emptyHistory(execution),
+    page(event('1')),
+    10,
+    180,
+  );
+  const describe = { execution, receivedAt: 180 };
+  assert.deepEqual(
+    suggestWorkflowReads({ ...settings, describe, history: complete }),
+    [],
+  );
+  assert.deepEqual(
+    suggestWorkflowReads({
+      ...settings,
+      describe: { ...describe, receivedAt: 149 },
+      history: { ...complete, receiptTime: 149, cursor: 'AA==' },
+    }),
+    [
+      {
+        operationId: 'workflow.describe',
+        input: { selector: execution },
+        reason: 'stale',
+        evidence: { origin: 'describe', execution, receivedAt: 149 },
+      },
+      {
+        operationId: 'history.page',
+        input: { execution },
+        reason: 'stale',
+        evidence: { origin: 'history', execution, receivedAt: 149 },
+      },
+    ],
+  );
+  const continuation = { ...complete, cursor: 'AA==' };
+  assert.deepEqual(
+    suggestWorkflowReads({ ...settings, describe, history: continuation }),
+    [
+      {
+        operationId: 'history.page',
+        input: { execution, cursor: 'AA==' },
+        reason: 'incomplete',
+        evidence: { origin: 'history', execution, receivedAt: 180 },
+      },
+    ],
+  );
+  const gap = appendHistory(
+    complete,
+    { ...page(event('3')), cursor: 'AA==' },
+    10,
+    195,
+  );
+  assert.deepEqual(
+    suggestWorkflowReads({ ...settings, describe, history: gap }),
+    [
+      {
+        operationId: 'history.page',
+        input: { execution },
+        reason: 'gap',
+        evidence: { origin: 'history', execution, receivedAt: 195 },
+      },
+    ],
+  );
+  const truncated = appendHistory(
+    complete,
+    { ...page(event('2')), cursor: 'AA==' },
+    1,
+    195,
+  );
+  assert.equal(
+    suggestWorkflowReads({ ...settings, describe, history: truncated })[0]
+      ?.reason,
+    'truncated',
+  );
+});
 
 test('ordered history merges duplicates, retains missing predecessors, and makes gaps visible', () => {
   const first = appendHistory(

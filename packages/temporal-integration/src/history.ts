@@ -210,10 +210,7 @@ export function observedFailures(index: HistoryIndex) {
         chain,
         timeoutType: typeof timeout === 'number' ? timeout : undefined,
         evidence: {
-          origin:
-            index.source === 'history'
-              ? ('history' as const)
-              : ('history' as const),
+          origin: 'history' as const,
           receivedAt: index.receiptTime,
           execution: index.execution,
           eventId: event.eventId,
@@ -242,6 +239,94 @@ export function observedPendingWork(
     workflowTask: observation.pendingWorkflowTask,
     nexus: observation.pendingNexusOperations,
   };
+}
+
+type WorkflowReadSuggestion =
+  | {
+      operationId: 'workflow.describe';
+      input: { selector: WorkflowExecution };
+      reason: 'missing' | 'stale';
+      evidence?: DiagnosticEvidence;
+    }
+  | {
+      operationId: 'history.page';
+      input: { execution: WorkflowExecution; cursor?: string };
+      reason: 'missing' | 'stale' | 'incomplete' | 'gap' | 'truncated';
+      evidence?: DiagnosticEvidence;
+    };
+
+/** Suggest finite reads from supplied exact-run receipts without issuing a request. */
+export function suggestWorkflowReads(options: {
+  execution: WorkflowExecution;
+  describe?: Pick<DiagnosticEvidence, 'execution' | 'receivedAt'>;
+  history?: HistoryIndex;
+  now: number;
+  maxAgeMs: number;
+}): readonly WorkflowReadSuggestion[] {
+  const { execution, describe, history, now, maxAgeMs } = options;
+  if (!Number.isFinite(now) || !Number.isFinite(maxAgeMs) || maxAgeMs < 0)
+    throw new RangeError(
+      'Use a finite observation clock and nonnegative maximum age.',
+    );
+
+  const key = referenceKey(execution);
+  const reads: WorkflowReadSuggestion[] = [];
+  const stale = (receivedAt: number) => now - receivedAt > maxAgeMs;
+  if (!describe || referenceKey(describe.execution) !== key) {
+    reads.push({
+      operationId: 'workflow.describe',
+      input: { selector: execution },
+      reason: 'missing',
+    });
+  } else if (stale(describe.receivedAt)) {
+    reads.push({
+      operationId: 'workflow.describe',
+      input: { selector: execution },
+      reason: 'stale',
+      evidence: {
+        origin: 'describe',
+        execution,
+        receivedAt: describe.receivedAt,
+      },
+    });
+  }
+
+  if (
+    !history ||
+    referenceKey(history.execution) !== key ||
+    history.receiptTime === undefined
+  ) {
+    reads.push({
+      operationId: 'history.page',
+      input: { execution },
+      reason: 'missing',
+    });
+    return reads;
+  }
+  const reason = history.gaps.length
+    ? 'gap'
+    : history.truncated
+      ? 'truncated'
+      : stale(history.receiptTime)
+        ? 'stale'
+        : history.cursor
+          ? 'incomplete'
+          : undefined;
+  if (reason)
+    reads.push({
+      operationId: 'history.page',
+      input:
+        reason === 'incomplete'
+          ? { execution, cursor: history.cursor }
+          : { execution },
+      reason,
+      evidence: {
+        origin: 'history',
+        execution,
+        receivedAt: history.receiptTime,
+      },
+    });
+  return reads;
 }
 
 export type ReplayMetadata = {

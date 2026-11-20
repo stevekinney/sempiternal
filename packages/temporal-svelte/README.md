@@ -64,6 +64,7 @@ The finite operational factories take a `transport` getter, `readTarget`, and op
 | `createWorkerResource` | Read an exact Worker instance key. A display identity can identify multiple instances. |
 | `createDeploymentResource` | Read a Worker Deployment by namespace and deployment name. |
 | `createStandaloneActivityResource`, `createStandaloneNexusResource` | Read a standalone execution by its exact namespace, ID, and Run ID. |
+| `createNexusEndpointResource`, `createAttachedNexusResource` | Read an endpoint by registry ID or a Workflow's attached Nexus operation by exact caller run and scheduled event ID. Supply `transport` and `readTarget` getters, with optional `initial` and `freshness`. |
 | `createScheduleResource`, `createBatchResource` | Read Schedule state or batch progress by the namespace and resource identifier. |
 | `createTaskQueueResource` | Supply `transport`, `readQueue`, and optional `sections`. Use `queue` and `section(name)` to access independent observations. `refresh(section)` targets one section. `activate` and `dispose` manage the shared lifecycle. |
 | `createCommandTracker` | Provide a `scopeKey`, optional `invalidate` callback, and optional `maximumHistory`. `run(descriptor, target, dispatch, correlation)` records pending, successful, and failed invocations without conflating command acceptance with execution completion. Use `commands`, `forTarget`, and `dispose` to read or release that state. |

@@ -132,7 +132,8 @@ export function createWorkflowHistoryOperations(
         throw new Error('History pagination did not advance');
       pageCursor = page.cursor;
     }
-    if (!found || !resetKinds.has(found.eventType ?? -1)) {
+    const eventType = found?.eventType;
+    if (!found || eventType === undefined || !resetKinds.has(eventType)) {
       throw new TemporalOperationError({
         operationId: operations.reset.descriptor.id,
         code: 'INVALID_INPUT',
@@ -167,7 +168,15 @@ export function createWorkflowHistoryOperations(
         retry: 'do-not-retry',
       });
     }
-    return { ...reference, runId };
+    return {
+      current: { ...reference, runId },
+      currentStatus: current.workflowExecutionInfo?.status ?? undefined,
+      boundary: {
+        eventId: found.eventId,
+        eventTime: found.eventTime,
+        eventType,
+      },
+    };
   }
 
   function authorizeExport(input: ExportInput, context: CallContext) {
@@ -295,12 +304,20 @@ export function createWorkflowHistoryOperations(
         input.execution,
         input,
       );
-      const current = await checkReset(input, context);
+      const observation = await checkReset(input, context);
+      const capability = (await context.request.capability?.(
+        operations.reset.descriptor.capability,
+      )) ?? {
+        state: 'unknown' as const,
+        reason: 'The host did not report a reset capability state.',
+      };
       return {
         source: input.execution,
-        current,
-        input: { ...input, observedCurrentRunId: current.runId },
+        ...observation,
+        input: { ...input, observedCurrentRunId: observation.current.runId },
         observedAt: Date.now(),
+        capability,
+        authorization: 'allowed' as const,
         guaranteed: [
           'A successful reset creates a new run at the selected Workflow Task boundary.',
         ],

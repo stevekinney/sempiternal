@@ -10,6 +10,23 @@ A command through the Fetch route requires a same-origin POST with JSON. The exe
 
 `recordedAttribution` returns the principal supplied in a History event and the recorded client identity as separate fields. `principalAvailable` indicates whether the server supplied one. A host with a shared service credential will see that credential's principal on its service requests. The application session and its authorization audit belong to the host.
 
+Use `ResolveResourceLink` when your application renders a link from a saved reference. The callback can return `undefined` for resources your application has no route for. The destination still needs to authorize the read.
+
+```ts
+import type { ResolveResourceLink } from 'temporal-integration';
+
+const resolveResourceLink: ResolveResourceLink = (reference) => {
+  if (reference.kind !== 'workflow-execution') return undefined;
+  const path = [
+    reference.connectionId,
+    reference.namespace,
+    reference.workflowId,
+    reference.runId,
+  ].map(encodeURIComponent);
+  return `/workflows/${path.join('/')}`;
+};
+```
+
 ## Activity commands
 
 Standalone Activity commands use the namespace, Activity ID, and Activity run ID. Workflow-attached operator commands use an exact Workflow run and Activity ID. Option updates send a field mask for the fields present in `change.options`. Use `{ kind: 'restore-original' }` to explicitly restore the server's recorded options. A successful operator response acknowledges the command. Read the execution or pending Activity to observe its state.
@@ -54,7 +71,11 @@ Use `workflowOperations.reverseHistory` for finite, newest-first pages from an e
 
 Use `recordedRunLineage` with an exact-run history index to read the first, original, previous, and next Run IDs where the sample contains their source events. Each link carries the event ID that supplied it. The `workflow-chain` selector resolves the latest run, while an exact execution selector keeps its Run ID. A reused Workflow ID can start a new chain. The legacy `cronSchedule` start option creates a Workflow run chain independently of the Schedule service. [Temporal Cron Jobs](https://docs.temporal.io/cron-job)
 
-Use `workflowOperations.prepareReset` to validate a recorded Workflow Task boundary and capture the current Run ID. The reset command rechecks the boundary, current run, and authorization before dispatch. Prepare again if the current run changed. The reset acknowledgement provides the resulting Run ID for exact navigation.
+Use `workflowOperations.prepareReset` to validate a recorded Workflow Task boundary and capture the current Run ID and status at the reported observation time. The result records the host's capability decision, or `unknown` if the host did not report one. The reset command rechecks capability, authorization, boundary, and current run before dispatch. Prepare again if the current run changed. The reset acknowledgement provides the resulting Run ID for exact navigation.
+
+Use `suggestWorkflowReads` to derive finite next reads from the exact-run Describe receipt and History index. It reports missing observations and cites receipt times for stale or incomplete observations. It preserves a fresh continuation token and starts a new traversal when History has gaps, was truncated, or is stale.
+
+Use `namespaceOperations.health` for the configured frontend's gRPC health status. Pass a Node SDK `Connection` to `createAdministrationOperations` for this read. Connection implementations without a health service return `UNSUPPORTED`. A serving frontend establishes endpoint readiness. Worker readiness and Visibility convergence use their own observations.
 
 Server 1.32.2 enables Workflow pause through `frontend.WorkflowPauseEnabled`. After a pause acknowledgement, Describe reports `PAUSED` and exposes the reason in `workflowExtendedInfo.pauseInfo`. The server can still record Signals while paused. Resume lets the Worker process those Signals. [Temporal Workflow Pause](https://docs.temporal.io/workflow-pause)
 
@@ -81,6 +102,8 @@ Poll an accepted Update with its original run and Update ID. The fixture stops i
 ## Nexus operations
 
 Grant endpoint mutations separately from endpoint observations and Workflow access. Use the endpoint version for update and delete. The attached operation uses the caller's exact Workflow run and its scheduled event ID. Follow a recorded Workflow link to inspect the handler in its own namespace. Keep the handler's operation token opaque.
+
+In Svelte, use `createNexusEndpointResource` to read a registry record and `createAttachedNexusResource` to observe one scheduled operation in the caller's exact run. Use `createStandaloneNexusResource` for an independent execution. Each resource delegates to its corresponding transport operation and keeps the authorization scope in its read key.
 
 Standalone start returns an acknowledgement and an exact run ID. Pass that run ID to subsequent observations and controls. The result operation waits for closure and remains subject to observation cancellation and reauthorization. After sending a cancellation, read the execution to distinguish a recorded request from its eventual outcome.
 

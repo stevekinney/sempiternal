@@ -1,6 +1,9 @@
 import { tick } from 'svelte';
 import {
+  createAttachedNexusResource,
   createHistoryResource,
+  createNexusEndpointResource,
+  createStandaloneNexusResource,
   createWorkflowSearchResource,
 } from 'temporal-svelte';
 import { TemporalOperationError } from 'temporal-integration';
@@ -361,9 +364,86 @@ async function historyReferenceChanges() {
   }
 }
 
+async function nexusIdentitiesAndScope() {
+  const permitted = createFakeTransport(context, ({ operation }) => ({
+    observation: operation,
+  }));
+  const changedSession = createFakeTransport(
+    { ...context, authorizationKey: 'second' },
+    ({ operation }) => {
+      if (operation === 'nexus-endpoint.describe')
+        throw failure(operation, 'FORBIDDEN');
+      return { observation: 'second session' };
+    },
+  );
+  let transport = permitted;
+  const endpointTarget = { endpointId: 'registry-id' };
+  const attachedTarget = { execution, scheduledEventId: '9007199254740993' };
+  const standaloneTarget = {
+    namespace: 'handler',
+    operationId: 'standalone-id',
+    runId: execution.runId,
+  };
+  const endpoint = createNexusEndpointResource({
+    transport: () => transport,
+    readTarget: () => endpointTarget,
+  });
+  const attached = createAttachedNexusResource({
+    transport: () => transport,
+    readTarget: () => attachedTarget,
+  });
+  const standalone = createStandaloneNexusResource({
+    transport: () => transport,
+    readTarget: () => standaloneTarget,
+  });
+  const resources = [endpoint, attached, standalone];
+  try {
+    check(!permitted.calls.length, 'Construction started a Nexus read');
+    await Promise.all(resources.map((resource) => resource.refresh()));
+    const expected = [
+      ['nexus-endpoint.describe', endpointTarget],
+      ['attached-nexus.describe', attachedTarget],
+      [
+        'standalone-nexus.describe',
+        { ...standaloneTarget, includeOutcome: true },
+      ],
+    ];
+    check(
+      JSON.stringify(
+        permitted.calls.map(({ operation, input }) => [operation, input]),
+      ) === JSON.stringify(expected),
+      'Nexus reads mixed endpoint, exact caller event, or standalone identities',
+    );
+    check(
+      resources.every(
+        (resource, index) =>
+          resource.result?.data.observation === expected[index]?.[0],
+      ),
+      'A Nexus resource did not expose its own observation',
+    );
+    transport = changedSession;
+    check(
+      resources.every((resource) => resource.result === undefined),
+      'Nexus resources exposed data from the previous authorization scope',
+    );
+    await Promise.all([
+      reject(endpoint.refresh(), 'FORBIDDEN'),
+      attached.refresh(),
+    ]);
+    check(
+      endpoint.initialError?.code === 'FORBIDDEN' &&
+        attached.result?.data.observation === 'second session',
+      'A denied endpoint read interfered with the authorized attached operation',
+    );
+  } finally {
+    for (const resource of resources) resource.dispose();
+  }
+}
+
 export const resourceScenarios = {
   revokedContinuations,
   staleSearchAndLeases,
   historyOwnershipAndReconnect,
   historyReferenceChanges,
+  nexusIdentitiesAndScope,
 };

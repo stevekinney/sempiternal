@@ -65,7 +65,8 @@ type AdministrationConnection = Pick<Client, 'workflowService'> & {
   connection: Pick<
     Connection,
     'operatorService' | 'withDeadline' | 'withAbortSignal'
-  >;
+  > &
+    Partial<Pick<Connection, 'healthService'>>;
 };
 
 export function createAdministrationOperations(
@@ -311,6 +312,21 @@ export function createAdministrationOperations(
         await rpc.getClusterInfo({}),
       ),
     ),
+    read(namespace.health, async () => {
+      if (!connection.healthService)
+        throw new TemporalOperationError({
+          operationId: namespace.health.descriptor.id,
+          code: 'UNSUPPORTED',
+          message:
+            'The SDK connection does not expose the gRPC health service.',
+          retry: 'do-not-retry',
+          outcome: 'not-dispatched',
+        });
+      return normalizeMessage(
+        proto.grpc.health.v1.HealthCheckResponse,
+        await connection.healthService.check({ service: '' }),
+      );
+    }),
     read(namespace.indexSearchAttributeSchema, async () =>
       normalizeMessage(
         service.GetSearchAttributesResponse,
