@@ -10,8 +10,11 @@ import {
   wireRecordSchema,
   workerOperations,
   workflowOperations,
-} from 'temporal-web-core';
-import type { OperationTransport, WorkflowExecution } from 'temporal-web-core';
+} from 'temporal-integration';
+import type {
+  OperationTransport,
+  WorkflowExecution,
+} from 'temporal-integration';
 import { operationErrorMatches, until } from './environment.ts';
 import { echoHandler } from './nexus-handler.ts';
 import { verifyStandaloneNexus } from './standalone-nexus-assertions.ts';

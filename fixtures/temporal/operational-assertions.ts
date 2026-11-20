@@ -9,8 +9,8 @@ import {
   namespaceOperations,
   wireRecordSchema,
   workerOperations,
-} from 'temporal-web-core';
-import { createHttpTransport } from 'temporal-web-core/http';
+} from 'temporal-integration';
+import { createHttpTransport } from 'temporal-integration/http';
 import {
   connectTemporal,
   createActivityOperations,
@@ -21,7 +21,7 @@ import {
   createWorkerOperations,
   createWorkflowControlOperations,
   createWorkflowOperations,
-} from 'temporal-web-core/server';
+} from 'temporal-integration/server';
 import { verifyNexus } from './nexus-assertions.ts';
 import { verifyWorkflowRules } from './workflow-rule-assertions.ts';
 import { verifyTaskQueueFairness } from './fairness-assertions.ts';

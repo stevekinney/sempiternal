@@ -3,13 +3,13 @@ import {
   createHistoryResource,
   createWorkflowSearchResource,
 } from 'temporal-svelte';
-import { TemporalOperationError } from 'temporal-web-core';
+import { TemporalOperationError } from 'temporal-integration';
 import type {
   HistoryPage,
   OperationError,
   WorkflowExecution,
-} from 'temporal-web-core';
-import { createFakeTransport } from 'temporal-web-core/testing';
+} from 'temporal-integration';
+import { createFakeTransport } from 'temporal-integration/testing';
 
 const execution: WorkflowExecution = {
   kind: 'workflow-execution',

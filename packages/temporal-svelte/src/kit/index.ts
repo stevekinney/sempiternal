@@ -1,5 +1,5 @@
 import { goto } from '$app/navigation';
-import type { VisibilityCriteria } from 'temporal-web-core';
+import type { VisibilityCriteria } from 'temporal-integration';
 import { createReadResource } from '../read-resource.svelte.js';
 import type { ResourceResult } from '../read-resource.svelte.js';
 

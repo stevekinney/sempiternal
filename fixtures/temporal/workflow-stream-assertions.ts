@@ -15,20 +15,20 @@ import {
   createWorkflowStreamSubscription,
   payloadSchema,
   workflowStreamOperations,
-} from 'temporal-web-core';
+} from 'temporal-integration';
 import type {
   WorkflowExecution,
   WorkflowStreamCursor,
-} from 'temporal-web-core';
-import { interpretPayload } from 'temporal-web-core/codecs';
-import { createHttpTransport } from 'temporal-web-core/http';
+} from 'temporal-integration';
+import { interpretPayload } from 'temporal-integration/codecs';
+import { createHttpTransport } from 'temporal-integration/http';
 import {
   createHttpHandler,
   createOperationExecutor,
   createServerPayloadDecoder,
   createWorkflowStreamOperations,
   normalizeMessage,
-} from 'temporal-web-core/server';
+} from 'temporal-integration/server';
 import { operationErrorMatches, until } from './environment.ts';
 import { encryptedEncoding, fixtureCodec } from './fixture-envelope-codec.ts';
 import type { workflowStreamFixture } from './workflow-stream-fixture.ts';

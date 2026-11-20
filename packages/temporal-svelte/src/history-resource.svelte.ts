@@ -6,13 +6,13 @@ import {
   referenceKey,
   TemporalOperationError,
   workflowOperations,
-} from 'temporal-web-core';
+} from 'temporal-integration';
 import type {
   HistoryIndex,
   OperationError,
   OperationTransport,
   WorkflowExecution,
-} from 'temporal-web-core';
+} from 'temporal-integration';
 import {
   createReadController,
   isAuthorizationFailure,

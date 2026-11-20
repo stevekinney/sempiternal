@@ -304,9 +304,9 @@ importers:
 
   fixtures/codec-server:
     dependencies:
-      temporal-web-core:
+      temporal-integration:
         specifier: workspace:*
-        version: link:../../packages/temporal-web-core
+        version: link:../../packages/temporal-integration
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -329,9 +329,9 @@ importers:
       openid-client:
         specifier: 'catalog:'
         version: 6.9.0
-      temporal-web-core:
+      temporal-integration:
         specifier: workspace:*
-        version: link:../../packages/temporal-web-core
+        version: link:../../packages/temporal-integration
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -351,12 +351,12 @@ importers:
       svelte:
         specifier: 'catalog:'
         version: 5.58.0
+      temporal-integration:
+        specifier: workspace:*
+        version: link:../../packages/temporal-integration
       temporal-svelte:
         specifier: workspace:*
         version: link:../../packages/temporal-svelte
-      temporal-web-core:
-        specifier: workspace:*
-        version: link:../../packages/temporal-web-core
     devDependencies:
       '@sveltejs/vite-plugin-svelte':
         specifier: 'catalog:'
@@ -385,12 +385,12 @@ importers:
       svelte:
         specifier: 'catalog:'
         version: 5.58.0
+      temporal-integration:
+        specifier: workspace:*
+        version: link:../../packages/temporal-integration
       temporal-svelte:
         specifier: workspace:*
         version: link:../../packages/temporal-svelte
-      temporal-web-core:
-        specifier: workspace:*
-        version: link:../../packages/temporal-web-core
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -452,9 +452,9 @@ importers:
       protobufjs:
         specifier: 'catalog:'
         version: 8.8.1
-      temporal-web-core:
+      temporal-integration:
         specifier: workspace:*
-        version: link:../../packages/temporal-web-core
+        version: link:../../packages/temporal-integration
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -469,26 +469,7 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
-  packages/temporal-svelte:
-    dependencies:
-      temporal-web-core:
-        specifier: workspace:*
-        version: link:../temporal-web-core
-    devDependencies:
-      '@sveltejs/kit':
-        specifier: 'catalog:'
-        version: 3.4.0(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(terser@5.51.2)(tsx@4.23.15)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(terser@5.51.2)(tsx@4.23.15))
-      '@sveltejs/package':
-        specifier: 'catalog:'
-        version: 3.0.3(svelte@5.58.0)(typescript@6.0.3)
-      svelte:
-        specifier: 'catalog:'
-        version: 5.58.0
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-
-  packages/temporal-web-core:
+  packages/temporal-integration:
     dependencies:
       '@temporalio/client':
         specifier: 'catalog:'
@@ -515,6 +496,25 @@ importers:
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/temporal-svelte:
+    dependencies:
+      temporal-integration:
+        specifier: workspace:*
+        version: link:../temporal-integration
+    devDependencies:
+      '@sveltejs/kit':
+        specifier: 'catalog:'
+        version: 3.4.0(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(terser@5.51.2)(tsx@4.23.15)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@22.20.5)(esbuild@0.28.2)(terser@5.51.2)(tsx@4.23.15))
+      '@sveltejs/package':
+        specifier: 'catalog:'
+        version: 3.0.3(svelte@5.58.0)(typescript@6.0.3)
+      svelte:
+        specifier: 'catalog:'
+        version: 5.58.0
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

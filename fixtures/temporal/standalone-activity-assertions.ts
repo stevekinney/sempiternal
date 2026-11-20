@@ -8,8 +8,8 @@ import {
   activityOperations as activities,
   batchOperations,
   wireRecordSchema,
-} from 'temporal-web-core';
-import type { OperationInput, OperationTransport } from 'temporal-web-core';
+} from 'temporal-integration';
+import type { OperationInput, OperationTransport } from 'temporal-integration';
 import { operationErrorMatches, until } from './environment.ts';
 
 const duration = (seconds: number) => ({ seconds: String(seconds), nanos: 0 });

@@ -7,7 +7,7 @@
     "test:contracts": "tsx --test codec-server.contract.test.ts"
   },
   "dependencies": {
-    "temporal-web-core": "workspace:*",
+    "temporal-integration": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

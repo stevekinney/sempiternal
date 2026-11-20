@@ -45,7 +45,7 @@
     }
   },
   "dependencies": {
-    "temporal-web-core": "workspace:*"
+    "temporal-integration": "workspace:*"
   },
   "devDependencies": {
     "@sveltejs/kit": "catalog:",

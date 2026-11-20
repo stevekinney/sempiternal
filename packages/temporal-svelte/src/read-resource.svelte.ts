@@ -1,6 +1,6 @@
 import { untrack } from 'svelte';
-import { canceled, TemporalOperationError } from 'temporal-web-core';
-import type { OperationError } from 'temporal-web-core';
+import { canceled, TemporalOperationError } from 'temporal-integration';
+import type { OperationError } from 'temporal-integration';
 
 export type ResourceResult<Data> = {
   key: string;

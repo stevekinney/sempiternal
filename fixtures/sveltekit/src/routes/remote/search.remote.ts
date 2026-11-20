@@ -3,7 +3,7 @@ import { error } from '@sveltejs/kit';
 import {
   visibilityCriteriaSchema,
   workflowOperations,
-} from 'temporal-web-core';
+} from 'temporal-integration';
 import { z } from 'zod';
 import { executor, fixtureSession } from '#lib/fixture.server.js';
 

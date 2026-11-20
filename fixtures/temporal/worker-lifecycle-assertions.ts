@@ -10,8 +10,11 @@ import {
   activityOperations,
   wireRecordSchema,
   workerOperations,
-} from 'temporal-web-core';
-import type { OperationTransport, TaskQueueReference } from 'temporal-web-core';
+} from 'temporal-integration';
+import type {
+  OperationTransport,
+  TaskQueueReference,
+} from 'temporal-integration';
 import { until } from './environment.ts';
 
 export async function verifyWorkerLifecycle(options: {

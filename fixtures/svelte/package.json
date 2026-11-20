@@ -9,7 +9,7 @@
   "dependencies": {
     "svelte": "catalog:",
     "temporal-svelte": "workspace:*",
-    "temporal-web-core": "workspace:*"
+    "temporal-integration": "workspace:*"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "catalog:",

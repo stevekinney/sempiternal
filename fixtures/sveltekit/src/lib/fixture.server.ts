@@ -1,9 +1,9 @@
-import { workflowOperations } from 'temporal-web-core';
+import { workflowOperations } from 'temporal-integration';
 import {
   createOperationExecutor,
   installOperation,
-} from 'temporal-web-core/server';
-import type { RequestContext } from 'temporal-web-core/server';
+} from 'temporal-integration/server';
+import type { RequestContext } from 'temporal-integration/server';
 import type { Cookies } from '@sveltejs/kit';
 
 export const liveFixtureRuns = new Map<

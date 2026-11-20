@@ -7,7 +7,7 @@
   import {
     workflowOperations,
     unwrapOperationEnvelope,
-  } from 'temporal-web-core';
+  } from 'temporal-integration';
   import type { PageProps } from './$types';
   import { observeFixture } from './live.remote.js';
   import { searchWorkflows } from './search.remote.js';

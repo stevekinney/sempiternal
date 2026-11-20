@@ -9,8 +9,8 @@ import {
   wireRecordSchema,
   workflowExecutionSchema,
   workflowOperations,
-} from 'temporal-web-core';
-import type { OperationInput, WorkflowExecution } from 'temporal-web-core';
+} from 'temporal-integration';
+import type { OperationInput, WorkflowExecution } from 'temporal-integration';
 import { operationErrorMatches, until } from './environment.ts';
 import { fixtureTransport } from './workflow-assertions.ts';
 

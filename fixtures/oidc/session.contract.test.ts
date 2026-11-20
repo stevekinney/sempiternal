@@ -2,15 +2,18 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import * as oidc from 'openid-client';
-import { TemporalOperationError, workflowOperations } from 'temporal-web-core';
+import {
+  TemporalOperationError,
+  workflowOperations,
+} from 'temporal-integration';
 import {
   createAuthorizationScopes,
   createHttpHandler,
   createOperationExecutor,
   createSessionRefresh,
   installOperation,
-} from 'temporal-web-core/server';
-import { createHttpTransport } from 'temporal-web-core/http';
+} from 'temporal-integration/server';
+import { createHttpTransport } from 'temporal-integration/http';
 import { startOidcFixture } from './provider.ts';
 
 async function authorizationRedirect(authorization: URL, callback: URL) {

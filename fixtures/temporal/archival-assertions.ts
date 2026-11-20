@@ -6,14 +6,14 @@ import {
   namespaceOperations,
   wireRecordSchema,
   workflowOperations,
-} from 'temporal-web-core';
-import { createHttpTransport } from 'temporal-web-core/http';
+} from 'temporal-integration';
+import { createHttpTransport } from 'temporal-integration/http';
 import {
   createAdministrationOperations,
   createHttpHandler,
   createOperationExecutor,
   createWorkflowOperations,
-} from 'temporal-web-core/server';
+} from 'temporal-integration/server';
 import { operationErrorMatches, until } from './environment.ts';
 
 export async function verifyArchival(

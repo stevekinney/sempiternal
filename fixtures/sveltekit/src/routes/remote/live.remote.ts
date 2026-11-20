@@ -2,7 +2,7 @@ import { setTimeout } from 'node:timers/promises';
 import { getRequestEvent, query } from '$app/server';
 import { error } from '@sveltejs/kit';
 import type { KitLiveWindow } from 'temporal-svelte/kit';
-import { visibilityCriteriaSchema } from 'temporal-web-core';
+import { visibilityCriteriaSchema } from 'temporal-integration';
 import { z } from 'zod';
 import { fixtureSession, liveFixtureRuns } from '#lib/fixture.server.js';
 

@@ -8,7 +8,7 @@ import {
   wireRecordSchema,
   workflowControlOperations,
   workflowOperations,
-} from 'temporal-web-core';
+} from 'temporal-integration';
 import { operationErrorMatches, until } from './environment.ts';
 import { verifyWorkflowRelationships } from './workflow-relationship-assertions.ts';
 import { fixtureTransport } from './workflow-assertions.ts';

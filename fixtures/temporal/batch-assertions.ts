@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import type { Client } from '@temporalio/client';
 import proto from '@temporalio/proto';
-import { batchOperations, workflowOperations } from 'temporal-web-core';
-import type { OperationTransport, WorkflowExecution } from 'temporal-web-core';
+import { batchOperations, workflowOperations } from 'temporal-integration';
+import type {
+  OperationTransport,
+  WorkflowExecution,
+} from 'temporal-integration';
 import { until } from './environment.ts';
 import type { probeWorkflow } from './workflows.ts';
 

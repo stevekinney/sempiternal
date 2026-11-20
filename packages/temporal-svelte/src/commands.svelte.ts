@@ -2,13 +2,13 @@ import {
   canceled,
   referenceKey,
   TemporalOperationError,
-} from 'temporal-web-core';
+} from 'temporal-integration';
 import type {
   OperationDescriptor,
   OperationError,
   ResourceReference,
   WireRecord,
-} from 'temporal-web-core';
+} from 'temporal-integration';
 import { resourceError } from './read-resource.svelte.js';
 
 type CommandState = {

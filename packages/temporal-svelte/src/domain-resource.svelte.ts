@@ -8,7 +8,7 @@ import {
   TemporalOperationError,
   workerOperations,
   workflowOperations,
-} from 'temporal-web-core';
+} from 'temporal-integration';
 import type {
   MessageInput,
   OperationError,
@@ -17,7 +17,7 @@ import type {
   TaskQueueReference,
   WireRecord,
   WorkflowSelector,
-} from 'temporal-web-core';
+} from 'temporal-integration';
 import { untrack } from 'svelte';
 import { createCommandTracker } from './commands.svelte.js';
 import { createReadResource } from './read-resource.svelte.js';

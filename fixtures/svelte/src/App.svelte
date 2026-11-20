@@ -2,8 +2,8 @@
   import { onDestroy } from 'svelte';
   import { createWorkflowSearchResource } from 'temporal-svelte';
   import { activateResource } from 'temporal-svelte/attachments';
-  import { createFakeTransport } from 'temporal-web-core/testing';
-  import type { VisibilityCriteria } from 'temporal-web-core';
+  import { createFakeTransport } from 'temporal-integration/testing';
+  import type { VisibilityCriteria } from 'temporal-integration';
 
   let criteria = $state.raw<VisibilityCriteria>({
     namespace: 'fixture',

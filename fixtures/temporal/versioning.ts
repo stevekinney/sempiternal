@@ -15,8 +15,11 @@ import {
   wireRecordSchema,
   workerOperations,
   workflowControlOperations,
-} from 'temporal-web-core';
-import type { OperationTransport, WorkflowExecution } from 'temporal-web-core';
+} from 'temporal-integration';
+import type {
+  OperationTransport,
+  WorkflowExecution,
+} from 'temporal-integration';
 import { operationErrorMatches, until } from './environment.ts';
 
 async function verifyDeploymentAdministration(

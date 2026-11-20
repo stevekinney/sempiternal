@@ -1,5 +1,5 @@
 {
-  "name": "temporal-web-core",
+  "name": "temporal-integration",
   "version": "0.1.0",
   "description": "Typed, scoped web integration for Temporal OSS",
   "type": "module",

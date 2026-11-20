@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Client } from '@temporalio/client';
 import proto from '@temporalio/proto';
-import { nexusOperations, wireRecordSchema } from 'temporal-web-core';
-import type { OperationTransport } from 'temporal-web-core';
+import { nexusOperations, wireRecordSchema } from 'temporal-integration';
+import type { OperationTransport } from 'temporal-integration';
 import { operationErrorMatches, until } from './environment.ts';
 
 const { EventType, NexusOperationExecutionStatus, PendingNexusOperationState } =

@@ -5,16 +5,16 @@ import { Worker } from '@temporalio/worker';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import proto from '@temporalio/proto';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
-import type { ReplayMetadata } from 'temporal-web-core';
-import { createHttpTransport } from 'temporal-web-core/http';
-import { bytesToBase64, workflowOperations } from 'temporal-web-core';
-import type { OperationTransport } from 'temporal-web-core';
+import type { ReplayMetadata } from 'temporal-integration';
+import { createHttpTransport } from 'temporal-integration/http';
+import { bytesToBase64, workflowOperations } from 'temporal-integration';
+import type { OperationTransport } from 'temporal-integration';
 import {
   createHttpHandler,
   createOperationExecutor,
   createWorkflowControlOperations,
   createWorkflowOperations,
-} from 'temporal-web-core/server';
+} from 'temporal-integration/server';
 import { operationErrorMatches, until } from './environment.ts';
 
 export function fixtureTransport(
