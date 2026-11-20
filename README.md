@@ -23,6 +23,8 @@ Use `--scenario batch` with standard or preview to verify zero targets and stop 
 
 Use `--scenario schedules` with standard or preview to verify Schedule conflicts, pause and resume, timezone previews, overlap, and bounded backfill.
 
+Use `--scenario namespace-administration` with standard or preview to verify namespace description and pagination, Search Attribute changes, exact-run deletion, and namespace deletion behind operator grants.
+
 Use `--scenario workflow-lifecycle` with standard to verify Workflow pause, resume, and exact run relationships. The same scenario in preview verifies the disabled pause response.
 
 Use `--scenario visibility` with standard to verify typed Search Attribute filters, counts, opaque pagination, and eventual index updates.

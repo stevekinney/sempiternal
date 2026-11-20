@@ -112,8 +112,10 @@ const fixtureOperations: Record<string, string> = {
   UpdateWorkerConfig: 'fixtures/temporal/versioning.ts (unsupported)',
   CreateWorkerDeployment: 'fixtures/temporal/versioning.ts',
   CreateWorkerDeploymentVersion: 'fixtures/temporal/versioning.ts',
+  ListWorkerDeployments: 'fixtures/temporal/versioning.ts',
   DescribeWorkerDeployment: 'fixtures/temporal/versioning.ts',
   DescribeWorkerDeploymentVersion: 'fixtures/temporal/versioning.ts',
+  UpdateWorkerDeploymentVersionMetadata: 'fixtures/temporal/versioning.ts',
   SetWorkerDeploymentCurrentVersion: 'fixtures/temporal/versioning.ts',
   SetWorkerDeploymentRampingVersion: 'fixtures/temporal/versioning.ts',
   UpdateWorkflowExecutionOptions: 'fixtures/temporal/versioning.ts',
@@ -127,8 +129,15 @@ const fixtureOperations: Record<string, string> = {
   GetWorkflowExecutionHistory:
     'fixtures/temporal/workflow-assertions.ts, fixtures/temporal/workflow-relationship-assertions.ts, fixtures/temporal/stress.ts, fixtures/temporal/archival-assertions.ts',
   ListArchivedWorkflowExecutions: 'fixtures/temporal/archival-assertions.ts',
-  RegisterNamespace: 'fixtures/temporal/archival-assertions.ts',
+  DescribeNamespace:
+    'fixtures/temporal/operational-assertions.ts, fixtures/temporal/archival-assertions.ts',
+  ListNamespaces: 'fixtures/temporal/operational-assertions.ts',
+  RegisterNamespace:
+    'fixtures/temporal/operational-assertions.ts, fixtures/temporal/archival-assertions.ts',
   UpdateNamespace: 'fixtures/temporal/archival-assertions.ts',
+  DeleteNamespace: 'fixtures/temporal/operational-assertions.ts',
+  AddSearchAttributes: 'fixtures/temporal/operational-assertions.ts',
+  RemoveSearchAttributes: 'fixtures/temporal/operational-assertions.ts',
   GetWorkflowExecutionHistoryReverse:
     'fixtures/temporal/workflow-assertions.ts',
   StartWorkflowExecution:
@@ -136,6 +145,7 @@ const fixtureOperations: Record<string, string> = {
   RequestCancelWorkflowExecution: 'fixtures/temporal/workflow-lifecycle.ts',
   TerminateWorkflowExecution:
     'fixtures/temporal/workflow-lifecycle.ts, fixtures/temporal/workflow-relationship-assertions.ts, fixtures/temporal/visibility-assertions.ts',
+  DeleteWorkflowExecution: 'fixtures/temporal/operational-assertions.ts',
   PauseWorkflowExecution: 'fixtures/temporal/workflow-lifecycle.ts',
   UnpauseWorkflowExecution: 'fixtures/temporal/workflow-lifecycle.ts',
   SignalWithStartWorkflowExecution: 'fixtures/temporal/workflow-lifecycle.ts',
@@ -155,6 +165,7 @@ const fixtureOperations: Record<string, string> = {
   UpdateTaskQueueConfig: 'fixtures/temporal/fairness-assertions.ts',
   ListWorkers:
     'fixtures/temporal/versioning.ts, fixtures/temporal/worker-lifecycle-assertions.ts',
+  CountWorkers: 'fixtures/temporal/versioning.ts',
   DescribeWorker: 'fixtures/temporal/worker-lifecycle-assertions.ts',
   StartActivityExecution: 'fixtures/temporal/standalone-activity-assertions.ts',
   DescribeActivityExecution:
@@ -224,7 +235,7 @@ const fixtureOperations: Record<string, string> = {
   DeleteWorkflowRule: 'fixtures/temporal/workflow-rule-assertions.ts',
   DescribeWorkflowRule: 'fixtures/temporal/workflow-rule-assertions.ts',
   TriggerWorkflowRule:
-    'fixtures/temporal/workflow-rule-assertions.ts (preview, unsupported)',
+    'fixtures/temporal/workflow-rule-assertions.ts (unsupported in preview)',
   DescribeSchedule: 'fixtures/temporal/schedule-assertions.ts',
   ListScheduleMatchingTimes: 'fixtures/temporal/schedule-assertions.ts',
   ListSchedules: 'fixtures/temporal/schedule-assertions.ts',

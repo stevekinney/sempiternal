@@ -24,6 +24,7 @@
       "frontend.WorkerHeartbeatsEnabled=true",
       "frontend.WorkerCommandsEnabled=true",
       "frontend.WorkflowPauseEnabled=true",
+      "history.transferProcessorUpdateAckInterval=\"1s\"",
       "matching.workerRegistryEntryTTL=\"6s\"",
       "matching.workerRegistryEvictionInterval=\"1s\"",
       "matching.wv.VersionDrainageStatusVisibilityGracePeriod=\"2s\"",
@@ -43,6 +44,7 @@
     "preview": [
       "frontend.workflowRulesAPIsEnabled=true",
       "frontend.WorkflowPauseEnabled=false",
+      "history.transferProcessorUpdateAckInterval=\"1s\"",
       "history.enableChasm=true",
       "nexusoperation.enableStandalone=true",
       "matching.enableFairness=false",

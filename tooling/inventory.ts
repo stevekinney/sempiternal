@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import proto from '@temporalio/proto';
 import protobuf from 'protobufjs';
 import type { Root } from 'protobufjs';
@@ -42,6 +42,18 @@ const operations = services.flatMap((service) => {
         disposition.disposition === 'public' ||
         disposition.disposition === 'server-only';
       const implementation = rpcImplementations[method.name]?.split(', ') ?? [];
+      const tests = rpcFixtureTests(method.name);
+      if (implementation.length && !tests.length)
+        throw new Error(
+          `Missing fixture evidence for ${service}.${method.name}`,
+        );
+      for (const test of tests) {
+        const path = test.replace(/ \([^)]*\)$/, '');
+        if (!existsSync(new URL(`../${path}`, import.meta.url)))
+          throw new Error(
+            `Invalid fixture reference for ${service}.${method.name}: ${test}`,
+          );
+      }
       return {
         service,
         method: method.name,
@@ -67,7 +79,7 @@ const operations = services.flatMap((service) => {
           : exposed
             ? 'pending'
             : null,
-        tests: rpcFixtureTests(method.name),
+        tests,
       };
     });
 });

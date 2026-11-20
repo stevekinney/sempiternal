@@ -3,13 +3,17 @@ import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Client } from '@temporalio/client';
+import proto from '@temporalio/proto';
 import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import {
   activityOperations,
   namespaceOperations,
   wireRecordSchema,
   workerOperations,
+  workflowControlOperations,
+  workflowOperations,
 } from 'temporal-integration';
+import type { OperationTransport } from 'temporal-integration';
 import { createHttpTransport } from 'temporal-integration/http';
 import {
   connectTemporal,
@@ -28,6 +32,180 @@ import { verifyTaskQueueFairness } from './fairness-assertions.ts';
 import { verifyWorkerLifecycle } from './worker-lifecycle-assertions.ts';
 import { verifyBatchOperations } from './batch-assertions.ts';
 import { verifyScheduleOperations } from './schedule-assertions.ts';
+import { operationErrorMatches, until } from './environment.ts';
+
+async function verifyNamespaceAdministration(
+  transport: OperationTransport,
+  observer: OperationTransport,
+  namespace: string,
+) {
+  const target = { namespace };
+  const description = 'Owned namespace administration fixture';
+  const namespaces = namespaceOperations;
+  const workflows = workflowOperations;
+  const forbidden = operationErrorMatches('FORBIDDEN', 'not-dispatched');
+  const accepted = await transport.execute(namespaces.register, {
+    ...target,
+    description,
+    retention: { seconds: '86400', nanos: 0 },
+  });
+  assert.equal(accepted.outcome, 'accepted');
+  const info = wireRecordSchema.parse(
+    (await observer.execute(namespaces.describe, target)).namespaceInfo,
+  );
+  assert.equal(info.name, namespace);
+  assert.equal(info.description, description);
+  await assert.rejects(observer.execute(namespaces.list, {}), forbidden);
+  let cursor: string | undefined;
+  let listed = false;
+  for (let pages = 0; pages < 20; pages++) {
+    const page = await transport.execute(namespaces.list, {
+      pageSize: 1,
+      cursor,
+    });
+    if (
+      page.entries.some(
+        (entry) =>
+          wireRecordSchema.parse(entry.namespaceInfo).name === namespace,
+      )
+    ) {
+      listed = true;
+      break;
+    }
+    if (!page.cursor) break;
+    assert.notEqual(page.cursor, cursor);
+    cursor = page.cursor;
+  }
+  assert.ok(listed, 'The namespace list contains the owned namespace');
+
+  const attributes = { FixtureAddedKeyword: 'keyword' as const };
+  await assert.rejects(
+    observer.execute(namespaces.addSearchAttributes, { ...target, attributes }),
+    forbidden,
+  );
+  const customAttributes = async (signal: AbortSignal) => {
+    const result = await transport.execute(
+      namespaces.searchAttributeSchema,
+      target,
+      { signal },
+    );
+    return wireRecordSchema.parse(result.customAttributes ?? {});
+  };
+  const added = await transport.execute(namespaces.addSearchAttributes, {
+    ...target,
+    attributes,
+  });
+  assert.equal(added.outcome, 'accepted');
+  await until(
+    'added namespace Search Attribute',
+    customAttributes,
+    (schema) =>
+      schema.FixtureAddedKeyword ===
+      proto.temporal.api.enums.v1.IndexedValueType.INDEXED_VALUE_TYPE_KEYWORD,
+  );
+  const removed = await transport.execute(namespaces.removeSearchAttributes, {
+    ...target,
+    attributes: Object.keys(attributes),
+  });
+  assert.equal(removed.outcome, 'accepted');
+  await until(
+    'removed namespace Search Attribute',
+    customAttributes,
+    (schema) => !Object.hasOwn(schema, 'FixtureAddedKeyword'),
+  );
+
+  const start = {
+    ...target,
+    taskQueue: `${namespace}-offline`,
+    workflowType: 'probeWorkflow',
+    workflowId: `${namespace}-delete-run`,
+    reusePolicy: 'allow-duplicate' as const,
+    arguments: { encoding: 'application' as const, values: ['exact delete'] },
+  };
+  const first = (
+    await transport.execute(workflows.start, {
+      ...start,
+      requestId: randomUUID(),
+    })
+  ).execution;
+  await transport.execute(workflows.terminate, {
+    execution: first,
+    reason: 'close before deletion',
+  });
+  const second = (
+    await transport.execute(workflows.start, {
+      ...start,
+      requestId: randomUUID(),
+    })
+  ).execution;
+  assert.notEqual(first.runId, second.runId);
+  await assert.rejects(
+    observer.execute(workflowControlOperations.delete, { execution: first }),
+    forbidden,
+  );
+  assert.equal(
+    (
+      await transport.execute(workflowControlOperations.delete, {
+        execution: first,
+      })
+    ).outcome,
+    'accepted',
+  );
+  const missing = operationErrorMatches('NOT_FOUND');
+  const checkMissing = (error: unknown) => {
+    if (!missing(error)) throw error;
+    return true;
+  };
+  await until(
+    'deleted exact Workflow execution',
+    (signal) =>
+      transport
+        .execute(workflows.describe, { selector: first }, { signal })
+        .then(() => false, checkMissing),
+    Boolean,
+  );
+  await assert.rejects(
+    transport.execute(workflows.history, { execution: first }),
+    missing,
+  );
+  assert.deepEqual(
+    (await transport.execute(workflows.describe, { selector: second }))
+      .execution,
+    second,
+  );
+  await transport.execute(workflows.terminate, {
+    execution: second,
+    reason: 'finish owned fixture',
+  });
+
+  const deletion = { ...target, delay: { seconds: '0', nanos: 0 } };
+  await assert.rejects(
+    observer.execute(namespaces.delete, deletion),
+    forbidden,
+  );
+  const deleted = await transport.execute(namespaces.delete, deletion);
+  assert.equal(deleted.outcome, 'accepted');
+  assert.ok(
+    typeof deleted.observation.deletedNamespace === 'string' &&
+      deleted.observation.deletedNamespace.length > 0,
+  );
+  await until(
+    'deleted namespace name removed',
+    (signal) =>
+      transport
+        .execute(namespaces.describe, target, { signal })
+        .then(() => false, checkMissing),
+    Boolean,
+  );
+  return {
+    namespace,
+    description,
+    searchAttributeRoundTrip: true,
+    deletedWorkflow: first,
+    preservedWorkflow: second,
+    deletedNamespace: deleted.observation.deletedNamespace,
+  };
+}
 
 export async function verifyOperationalDomains(options: {
   environment: TestWorkflowEnvironment;
@@ -44,6 +222,7 @@ export async function verifyOperationalDomains(options: {
     | 'worker-lifecycle'
     | 'batch'
     | 'schedules'
+    | 'namespace-administration'
     | 'nexus';
   workflowBundle: WorkflowBundleWithSourceMap;
 }) {
@@ -70,26 +249,30 @@ export async function verifyOperationalDomains(options: {
   ]);
   const origin = 'http://localhost';
   const connectionId = 'fixture';
-  const fixtureTransport = (administersEndpoints: boolean) => {
+  const administrationNamespace = `${prefix}-administration`;
+  const fixtureTransport = (administrator: boolean) => {
     const context = { connectionId, authorizationKey: randomUUID() };
     const handler = createHttpHandler({
       origin,
       executor,
       authenticate: () => ({
-        principal: administersEndpoints
-          ? 'fixture-operator'
-          : 'fixture-observer',
+        principal: administrator ? 'fixture-operator' : 'fixture-observer',
         scope: context,
         authorize: ({ resource, operation }) => {
           if (
             'namespace' in resource &&
-            ![namespace, handlerNamespace].includes(resource.namespace)
+            ![namespace, handlerNamespace, administrationNamespace].includes(
+              resource.namespace,
+            )
           )
             return 'forbidden';
           if (
-            !administersEndpoints &&
-            operation.family === 'nexus-endpoint' &&
-            operation.behavior === 'command'
+            !administrator &&
+            (operation.id === namespaceOperations.list.descriptor.id ||
+              (operation.behavior === 'command' &&
+                (operation.family === 'nexus-endpoint' ||
+                  ('namespace' in resource &&
+                    resource.namespace === administrationNamespace))))
           )
             return 'forbidden';
           return 'allowed';
@@ -105,6 +288,14 @@ export async function verifyOperationalDomains(options: {
   };
   const transport = fixtureTransport(true);
   try {
+    const namespaceAdministration = () =>
+      verifyNamespaceAdministration(
+        transport,
+        fixtureTransport(false),
+        administrationNamespace,
+      );
+    if (options.scenario === 'namespace-administration')
+      return { namespaceAdministration: await namespaceAdministration() };
     const batch = () =>
       verifyBatchOperations({
         client: environment.client,
@@ -241,6 +432,7 @@ export async function verifyOperationalDomains(options: {
       deployment,
       fairness: await fairness(),
       workerLifecycle: options.preview ? undefined : await workerLifecycle(),
+      namespaceAdministration: await namespaceAdministration(),
       rules,
       nexus: await nexus(),
     };

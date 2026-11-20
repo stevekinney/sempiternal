@@ -75,6 +75,30 @@ async function verifyDeploymentAdministration(
     deploymentName: deployment,
     buildId: version.buildId,
   });
+  const readMetadata = async () => {
+    const response = await transport.execute(
+      operations.describeVersion,
+      version,
+    );
+    const info = wireRecordSchema.parse(response.workerDeploymentVersionInfo);
+    const metadata = wireRecordSchema.parse(info.metadata ?? {});
+    return wireRecordSchema.parse(metadata.entries ?? {});
+  };
+  const label = {
+    data: Buffer.from('fixture deployment metadata').toString('base64'),
+  };
+  const updated = await transport.execute(operations.updateVersionMetadata, {
+    ...version,
+    upsert: { label },
+  });
+  assert.equal(updated.outcome, 'accepted');
+  assert.deepEqual((await readMetadata()).label, label);
+  const removed = await transport.execute(operations.updateVersionMetadata, {
+    ...version,
+    remove: ['label'],
+  });
+  assert.equal(removed.outcome, 'accepted');
+  assert.equal((await readMetadata()).label, undefined);
   assert.equal(
     (await transport.execute(operations.deleteVersion, version)).outcome,
     'accepted',
@@ -148,13 +172,13 @@ export async function verifyWorkerDeployments(options: {
           await until(
             'deployment versions to register',
             (signal) =>
-              client.connection.withAbortSignal(signal, () =>
-                service.listWorkerDeployments({ namespace }),
+              transport.execute(
+                deploymentOperations.list,
+                { namespace, pageSize: 100 },
+                { signal },
               ),
             (result) =>
-              result.workerDeployments.some(
-                (deploymentEntry) => deploymentEntry.name === deployment,
-              ),
+              result.entries.some((entry) => entry.name === deployment),
           );
           await until(
             'both deployment builds',
@@ -216,6 +240,16 @@ export async function verifyWorkerDeployments(options: {
           const instanceKeys = workers.map((entry) => entry.workerInstanceKey);
           assert.ok(instanceKeys.every((key) => typeof key === 'string'));
           assert.equal(new Set(instanceKeys).size, 2);
+          const workerCount = await until(
+            'count of Workers on the versioned task queue',
+            (signal) =>
+              transport.execute(
+                workerOperations.count,
+                { namespace, query: `TaskQueue = "${taskQueue}"` },
+                { signal },
+              ),
+            ({ count }) => count === '2',
+          );
           const [worker] = workers;
           assert.ok(worker && typeof worker.workerInstanceKey === 'string');
           await assert.rejects(
@@ -433,6 +467,8 @@ export async function verifyWorkerDeployments(options: {
             deployment,
             buildIds: ['one', 'two'],
             workerInstanceKeys: instanceKeys,
+            workerCount: workerCount.count,
+            versionMetadataRoundTrip: true,
             pinnedRunId: pinned.firstExecutionRunId,
             autoUpgradeRunId: upgrading.firstExecutionRunId,
             missingBuildRejected: true,
