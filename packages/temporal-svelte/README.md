@@ -1,0 +1,90 @@
+# temporal-svelte
+
+`temporal-svelte` adds reactive resources to the scoped operation contracts from `temporal-web-core`. Give a resource one owner for its data. Pass an SSR result from a loader, or activate a transport-owned resource in the browser. The root and attachments work in plain Svelte 5. The Kit entry points require SvelteKit.
+
+The package declares a `~5.58.0` Svelte peer and an optional `~3.4.0` Kit peer. When you install the local tarball, resolve its `temporal-web-core` dependency to the matching local core archive with a package manager override. [Svelte documentation](https://svelte.dev/docs/svelte/overview) · [SvelteKit documentation](https://svelte.dev/docs/kit/introduction)
+
+## `temporal-svelte`
+
+### Finite reads
+
+`createReadResource` creates a `ReadResource` from `ReadResourceOptions`. Supply `operationId`, `readInput`, `key`, `scopeKey`, and an abortable `read`. Use `initial` to pass a matching SSR result. `keepPrevious` can keep rows visible across criteria changes in the same scope. `shouldRefreshSeed`, `shouldReadAutomatically`, and `onAuthorizationFailure` customize the read policy. The `freshness` options enable stale time, polling, focus, or reconnect revalidation.
+
+| Member | Use |
+| --- | --- |
+| `result` | Read the accepted `ResourceResult` with `key`, `data`, and `receivedAt`. A successful empty result still has data. |
+| `isInitialLoading`, `isRefreshing` | Distinguish a read with no accepted snapshot from one that can keep showing data. |
+| `isStale`, `isPreviousResult` | Distinguish stale current data from an explicitly retained result for earlier criteria. |
+| `initialError`, `refreshError` | Read initial and background errors separately. An ordinary refresh failure preserves accepted data. An authorization failure clears protected data. |
+| `refresh()`, `invalidate()` | Revalidate the current resource explicitly or mark it stale for later. `refresh()` rejects with a normalized error, including `CANCELED` if superseded. |
+| `activate()`, `dispose()` | Acquire a browser lifecycle lease with an idempotent release function, or permanently dispose the owner. The last lease releases automatic observation work. |
+
+### Search and exact-run detail
+
+| Export | Contract |
+| --- | --- |
+| `createWorkflowSearchResource`, `WorkflowSearchResource` | Supply a `transport` getter, `readCriteria`, and `commitCriteria`. Optional `initial`, `pageSize`, `keepPrevious`, and `freshness` configure the finite read. `draftQuery` and `setDraftQuery` manage edits. `applyQuery` commits once and resets pagination when criteria change. `criteria` is committed state. `selection` and `setSelected` use exact references. `loadMore`, `isLoadingMore`, and `paginationError` track cursor paging separately from refresh. |
+| `SearchResult`, `SearchSource`, `workflowSearchKey` | A result pairs a Visibility page with its criteria. `SearchSource` pairs the criteria with its transport. Build an SSR seed key from the criteria and the transport's connection and authorization context. |
+| `createWorkflowExecutionResource` | Supply `transport` and `readTarget` with a deliberate exact or chain selector. Use `read` for the finite resource and `commands` for the tracker. `requestCancellation`, `terminate`, and `sendSignal` act on the captured execution. `dispose` closes both owners. |
+| `createHistoryResource` | Supply `transport`, `readExecution`, and optionally `initial`, `pageSize`, and `retention`. Use `read` for the indexed snapshot and `loadMore` for finite pages. `connect`, `disconnect`, `connectionState`, `connectionError`, and `paginationError` track an ordered, resumable exact-run observation. `activate` leases it and `dispose` releases ownership. |
+| `createPayloadResource` | Supply `scope`, `readPayload`, a `decoder` getter, and optional `interpreters` or `initial`. Render the original wire payload alongside its scoped projection. A browser-only decoder starts after activation. |
+
+```svelte
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import { createWorkflowSearchResource } from 'temporal-svelte';
+  import { activateResource } from 'temporal-svelte/attachments';
+  import type { OperationTransport } from 'temporal-web-core';
+
+  let { transport }: { transport: OperationTransport } = $props();
+  let criteria = $state({ namespace: 'default', query: '' });
+  const search = createWorkflowSearchResource({
+    transport: () => transport,
+    readCriteria: () => criteria,
+    commitCriteria: (next) => {
+      criteria = next;
+    },
+  });
+  onDestroy(search.dispose);
+</script>
+
+<ul {@attach activateResource(search)}>
+  {#each search.result?.data.entries ?? [] as { execution } (execution.runId)}
+    <li>{execution.workflowId}</li>
+  {/each}
+</ul>
+```
+
+### Operational resources and commands
+
+The finite operational factories take a `transport` getter, `readTarget`, and optional `initial` and `freshness` options. Replace the scope or target when the user changes connection, namespace, or execution.
+
+| Export | Use |
+| --- | --- |
+| `createWorkerResource` | Read an exact Worker instance key. A display identity can identify multiple instances. |
+| `createDeploymentResource` | Read a Worker Deployment by namespace and deployment name. |
+| `createStandaloneActivityResource`, `createStandaloneNexusResource` | Read a standalone execution by its exact namespace, ID, and Run ID. |
+| `createScheduleResource`, `createBatchResource` | Read Schedule state or batch progress by the namespace and resource identifier. |
+| `createTaskQueueResource` | Supply `transport`, `readQueue`, and optional `sections`. Use `queue` and `section(name)` to access independent observations. `refresh(section)` targets one section. `activate` and `dispose` manage the shared lifecycle. |
+| `createCommandTracker` | Provide a `scopeKey`, optional `invalidate` callback, and optional `maximumHistory`. `run(descriptor, target, dispatch, correlation)` records pending, successful, and failed invocations without conflating command acceptance with execution completion. Use `commands`, `forTarget`, and `dispose` to read or release that state. |
+| `setTemporalTransport`, `getTemporalTransport` | Install and read a caller-owned `OperationTransport` in the current Svelte component tree. |
+
+## `temporal-svelte/attachments`
+
+`activateResource` accepts a resource and releases its lifecycle lease when the element detaches. `loadMoreWhenVisible` accepts the paging resource and optional `IntersectionObserverInit`, calls `loadMore` on intersection, and disconnects on teardown. The resource owns paging, duplicate request guards, and error state.
+
+## `temporal-svelte/kit`
+
+| Export | Contract |
+| --- | --- |
+| `readVisibilityCriteria`, `createVisibilityNavigation` | Read `namespace` and `query` from a URL, with a known namespace fallback. The navigation adapter supplies `readCriteria` and `commitCriteria` using ordinary Kit navigation. |
+| `LoaderSnapshot`, `createLoaderResource` | Adopt the current loader snapshot by getter. Use a success result or `{ key, error }` and a targeted invalidation callback. Recoverable same-key errors retain accepted data. |
+| `createRemoteResource` | Supply `operationId`, `readInput`, `key`, `scopeKey`, a finite `query`, and optional `initial`. Render the returned `resource.result` to reuse the loader seed. `resource.refresh()` delegates to the remote query. `awaitable` exposes the underlying query for that key and scope. |
+| `createKitLiveQueryResource`, `KitLiveQueryStatus` | Opt in to `query.live` with `operationId`, `readInput`, `key`, `scopeKey`, and a `query` factory. Optional `initial` carries the first SSR window and its scope. `maxEntries` bounds the retained snapshot and each accepted window. `windowMilliseconds` supplies a requested deadline. Read `result`, `status`, `connected`, and `error`. Start with `connect()`, resume with `reconnect()`, retain the current snapshot with `disconnect()`, and close ownership with `dispose()`. |
+| `KitLiveResume`, `KitLiveWindow`, `KitLiveSnapshot` | Pass `offset`, `windowId`, and `expiresAt` to the remote. Yield contiguous cumulative windows with `fromOffset` and `entries`. Set `rotate: true` on a final yield to resume at the accepted offset. Read retained `entries`, `fromOffset`, and `nextOffset` from `result.data`. |
+
+Enable Kit's experimental remote functions in the host. Await the live query in a server loader to obtain its first yield and close the server iterator. Pass the SSR seed as `initial`, then connect explicitly in the browser. The server authorizes from the request and bounds every window by its own deadlines. Cumulative windows let the browser recover ordered entries when Kit coalesces pending values. A change in input or scope retires the old observation. [Kit live queries](https://svelte.dev/docs/kit/remote-functions#query.live)
+
+## `temporal-svelte/kit/server`
+
+Use `toTemporalActionResult` in a Kit server action. It returns a successful `OperationEnvelope` or a Kit action failure carrying the normalized error and corresponding HTTP status.

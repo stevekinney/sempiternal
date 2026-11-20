@@ -92,4 +92,4 @@ This excerpt shows the probe record from a smoke seed. The full manifest include
 
 See the [Kit integration guide](docs/integration.md#resource-ownership) for seeded finite queries and opt-in live queries with cursor recovery.
 
-See the [public API reference](docs/api-reference.md), [compatibility matrix](docs/compatibility.md), [RPC coverage](docs/api-coverage.json), and [product-update coverage](docs/release-coverage.md).
+The [core README](packages/temporal-web-core/README.md) and [Svelte README](packages/temporal-svelte/README.md) document the exports and ship with their tarballs. See the [integration API guide](docs/api-reference.md), [compatibility matrix](docs/compatibility.md), [RPC coverage](docs/api-coverage.json), and [product-update coverage](docs/release-coverage.md) for cross-package conventions.

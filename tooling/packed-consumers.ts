@@ -13,6 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import toolchain from './toolchain.json' with { type: 'json' };
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -60,6 +61,77 @@ function manifest(directory: string) {
   };
 }
 
+function documentedSection(markdown: string, name: string, level: 2 | 3) {
+  const lines = markdown.split('\n');
+  const heading = `${'#'.repeat(level)} \`${name}\``;
+  const start = lines.indexOf(heading);
+  assert.notEqual(start, -1, `README is missing the ${name} section`);
+  const remaining = lines.slice(start + 1);
+  const end = remaining.findIndex((line) => {
+    const depth = /^(#+) /.exec(line)?.[1]?.length;
+    return depth !== undefined && depth <= level;
+  });
+  return (end === -1 ? remaining : remaining.slice(0, end)).join('\n');
+}
+
+function checkPublicApiReadme(
+  directory: string,
+  packed: ReturnType<typeof manifest>,
+  readme: string,
+) {
+  const entries = Object.entries(packed.exports ?? {}).map(
+    ([entry, conditions]) => {
+      assert.ok(
+        conditions.types,
+        `${packed.name} ${entry} is missing declarations`,
+      );
+      return {
+        name: entry === '.' ? packed.name : packed.name + entry.slice(1),
+        declarations: resolve(directory, conditions.types),
+      };
+    },
+  );
+  const program = ts.createProgram(
+    entries.map(({ declarations }) => declarations),
+    {
+      module: ts.ModuleKind.NodeNext,
+      strict: true,
+      skipLibCheck: true,
+    },
+  );
+  const checker = program.getTypeChecker();
+  for (const entry of entries) {
+    const source = program.getSourceFile(entry.declarations);
+    const module = source && checker.getSymbolAtLocation(source);
+    assert.ok(module, `Could not load declarations for ${entry.name}`);
+    const section = documentedSection(readme, entry.name, 2);
+    for (const exported of checker.getExportsOfModule(module)) {
+      const name = exported.getName();
+      assert.ok(
+        section.includes(`\`${name}\``),
+        `README must document ${entry.name} export ${name}`,
+      );
+      const symbol =
+        exported.flags & ts.SymbolFlags.Alias
+          ? checker.getAliasedSymbol(exported)
+          : exported;
+      if (!name.endsWith('Operations') || !symbol.valueDeclaration) continue;
+      const type = checker.getTypeOfSymbolAtLocation(
+        symbol,
+        symbol.valueDeclaration,
+      );
+      if (type.getCallSignatures().length > 0) continue;
+      const family = documentedSection(section, name, 3);
+      for (const method of type.getProperties()) {
+        assert.ok(
+          family.includes(`\`${method.getName()}\``),
+          `README must document ${entry.name} ${name}.${method.getName()}`,
+        );
+      }
+    }
+  }
+}
+
 const packageNames = ['temporal-web-core', 'temporal-svelte'];
 const tarballs = new Map<string, string>();
 mkdirSync(artifacts, { recursive: true });
@@ -70,10 +142,19 @@ for (const name of packageNames) {
   const file = join(artifacts, `${name}-${version}.tgz`);
   assert.ok(existsSync(file));
   const contents = run('tar', ['-tzf', file], directory).split('\n');
+  assert.ok(
+    contents.includes('package/README.md'),
+    `${name} README did not ship`,
+  );
   const packed = JSON.parse(
     run('tar', ['-xOzf', file, 'package/package.json'], directory),
   ) as ReturnType<typeof manifest>;
   assert.equal(packed.version, version);
+  checkPublicApiReadme(
+    directory,
+    packed,
+    run('tar', ['-xOzf', file, 'package/README.md'], directory),
+  );
   assert.ok(
     !Object.values({ ...packed.dependencies, ...packed.devDependencies }).some(
       (dependency) =>
