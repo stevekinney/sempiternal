@@ -32,6 +32,7 @@ export async function verifyStress(
   let index = emptyHistory(execution);
   let count = 0;
   let pages = 0;
+  let dataPages = 0;
   const retention = 128;
   do {
     const page = await transport.execute(operation.history, {
@@ -40,7 +41,7 @@ export async function verifyStress(
       cursor: index.cursor,
     });
     assert.ok(page.cursor === undefined || page.cursor !== index.cursor);
-    assert.ok(page.entries.length > 0);
+    if (page.entries.length > 0) dataPages++;
     for (const event of page.entries)
       assert.equal(event.eventId, String(++count));
     pages++;
@@ -50,10 +51,11 @@ export async function verifyStress(
     assert.deepEqual(index.gaps, []);
   } while (index.cursor);
   assert.equal(index.truncated, true);
+  assert.equal(index.events.at(-1)?.type, 'workflow-execution-completed');
   assert.ok(count > 1000);
   assert.ok(
-    pages >= 5,
-    `expected multiple persistence continuations, received ${pages} pages`,
+    dataPages >= 5,
+    `expected multiple nonempty History pages, received ${dataPages}`,
   );
-  return { execution, count, pages, retention };
+  return { execution, count, pages, dataPages, retention };
 }

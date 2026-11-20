@@ -290,6 +290,18 @@ test('history retains bounded gap evidence when the neighboring events are disca
   );
 });
 
+test('an empty terminal History page clears the cursor and preserves recorded events', () => {
+  const index = appendHistory(
+    emptyHistory(execution),
+    { ...page(event('1')), cursor: 'AA==' },
+    2,
+  );
+  const complete = appendHistory(index, page(), 2);
+  assert.equal(complete.cursor, undefined);
+  assert.deepEqual(complete.events, index.events);
+  assert.deepEqual(complete.gaps, []);
+});
+
 test('run lineage uses observed event IDs and never supplies links missing from a partial page', () => {
   const predecessor = 'cead827e-91e0-4623-86c0-b26dbf02d3f0';
   const successor = '4583216c-4233-476d-a2e6-c7e9391cab5d';

@@ -170,7 +170,6 @@ export async function manyHistoryEvents(count: number) {
       ),
     );
     completed += results.length;
-    if (completed < count) await sleep('1ms');
   }
   return completed;
 }
