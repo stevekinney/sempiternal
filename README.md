@@ -17,7 +17,7 @@ The [toolkit CLI](cli/README.md) starts the local development and fixture server
 
 `pnpm test:temporal` runs a disposable server on loopback and provisions an owned namespace. `pnpm test:preview` enables the version-pinned Workflow Rules setting. `pnpm test:stress` exercises paginated history with bounded retention. `pnpm dev:temporal` starts a persistent loopback server with a repository-owned SQLite database. Run `pnpm dev:temporal --ui` to enable the bundled Web UI at `http://127.0.0.1:8233`.
 
-Run `pnpm test:service-auth` with Docker running to verify authenticated Temporal Service requests and file archival. The profile boots a digest-pinned Server 1.32.2 image with the default JWT ClaimMapper and Authorizer, using only generated fixture credentials and a loopback port.
+Run `pnpm test:service-auth` to verify JWT authentication, namespace-scoped principal attribution, and file-backed History and Visibility archival. The fixture starts the embedded Temporal server on loopback with generated signing keys and a temporary archive directory.
 
 After `pnpm build`, run `pnpm --filter @temporal-toolkit/temporal-fixture test:temporal --profile standard --scenario activities` for the Activity scenarios. Use `--profile preview` to verify that standalone execution works when the operator and batch controls are disabled. Use `--scenario workflow-rules` to check rule administration in the preview profile and the disabled responses in standard. Use `--scenario task-issues` with standard to isolate Workflow Task failure and recovery.
 

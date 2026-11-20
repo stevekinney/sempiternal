@@ -16,6 +16,7 @@ export async function verifyArchival(
   client: Client,
   namespace: string,
   disabledNamespace: string,
+  archive: { history: string; visibility: string },
 ) {
   const scope = { connectionId: 'fixture', authorizationKey: randomUUID() };
   const identity = 'archive-fixture';
@@ -56,7 +57,7 @@ export async function verifyArchival(
         retention: { seconds: '2', nanos: 0 },
         historyArchival: {
           state: 'enabled',
-          uri: 'file:///tmp/fixture-history',
+          uri: archive.history,
         },
       })
     ).outcome,
@@ -69,7 +70,7 @@ export async function verifyArchival(
         description,
         visibilityArchival: {
           state: 'enabled',
-          uri: 'file:///tmp/fixture-visibility',
+          uri: archive.visibility,
         },
       })
     ).outcome,

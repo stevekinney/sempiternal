@@ -67,12 +67,22 @@ type FixtureServerOptions = {
   database?: string;
   flags?: readonly string[];
   serverExecutable?: string;
+  jwksFile?: string;
+  archiveDirectory?: string;
+  dynamicConfigFile?: string;
 };
 
 /** Start the toolkit binary and wait for its confirmed gRPC endpoint. */
 export async function startToolkitServer(
   namespaces: string[],
-  { database, flags = [], serverExecutable }: FixtureServerOptions = {},
+  {
+    database,
+    flags = [],
+    serverExecutable,
+    jwksFile,
+    archiveDirectory,
+    dynamicConfigFile,
+  }: FixtureServerOptions = {},
 ) {
   const child = spawn(
     serverExecutable ?? (await toolkitExecutable()),
@@ -84,6 +94,11 @@ export async function startToolkitServer(
       '0',
       ...namespaces.flatMap((name) => ['--namespace', name]),
       ...(database ? ['--database', database] : []),
+      ...(jwksFile ? ['--jwks-file', jwksFile] : []),
+      ...(archiveDirectory ? ['--archive-directory', archiveDirectory] : []),
+      ...(dynamicConfigFile
+        ? ['--dynamic-config-file', dynamicConfigFile]
+        : []),
       ...flags.flatMap((value) => ['--dynamic-config-value', value]),
     ],
     { stdio: ['pipe', 'pipe', 'pipe'] },

@@ -1,22 +1,20 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Client, Connection } from '@temporalio/client';
 import Long from 'long';
 import { recordedAttribution, workflowOperations } from 'temporal-gateway';
 import type { WorkflowExecution } from 'temporal-gateway';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
 import { verifyArchival } from './archival-assertions.ts';
-import { operationErrorMatches, until } from './environment.ts';
+import {
+  operationErrorMatches,
+  startToolkitServer,
+  until,
+} from './environment.ts';
 import { fixtureTransport } from './workflow-assertions.ts';
-
-const execute = promisify(execFile);
-const docker = async (...arguments_: string[]) =>
-  (await execute('docker', arguments_)).stdout.trim();
 
 async function verifyServiceAuthentication() {
   const id = randomUUID();
@@ -27,15 +25,23 @@ async function verifyServiceAuthentication() {
   const directory = await mkdtemp(join(output, 'service-auth-'));
   const connections: Connection[] = [];
   const failures: unknown[] = [];
-  let container: string | undefined;
+  let server: Awaited<ReturnType<typeof startToolkitServer>> | undefined;
   try {
     const { publicKey, privateKey } = generateKeyPairSync('rsa', {
       modulusLength: 2048,
     });
+    const untrustedKey = generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+    }).privateKey;
     const keyId = randomUUID();
     const encode = (value: object) =>
       Buffer.from(JSON.stringify(value)).toString('base64url');
-    const token = (subject: string, permissions: string[], expiresIn = 120) => {
+    const token = (
+      subject: string,
+      permissions: string[],
+      expiresIn = 120,
+      signingKey = privateKey,
+    ) => {
       const header = encode({ alg: 'RS256', kid: keyId });
       const claims = encode({
         sub: subject,
@@ -46,17 +52,16 @@ async function verifyServiceAuthentication() {
       const signature = sign(
         'RSA-SHA256',
         Buffer.from(unsigned),
-        privateKey,
+        signingKey,
       ).toString('base64url');
       return `${unsigned}.${signature}`;
     };
+    const jwksFile = join(directory, 'jwks.json');
+    const archiveDirectory = join(directory, 'archive');
+    const dynamicConfigFile = join(directory, 'dynamic.yaml');
     await Promise.all([
-      copyFile(
-        new URL('./authenticated-server.yaml', import.meta.url),
-        join(directory, 'server.yaml'),
-      ),
       writeFile(
-        join(directory, 'jwks.json'),
+        jwksFile,
         JSON.stringify({
           keys: [
             {
@@ -69,7 +74,7 @@ async function verifyServiceAuthentication() {
         }),
       ),
       writeFile(
-        join(directory, 'dynamic.yaml'),
+        dynamicConfigFile,
         `frontend.enablePrincipalPropagation:
   - value: true
     constraints:
@@ -83,34 +88,12 @@ history.retentionTimerJitterDuration:
 `,
       ),
     ]);
-    container = await docker(
-      'run',
-      '--detach',
-      '--name',
-      `toolkit-auth-${id}`,
-      '--publish',
-      '127.0.0.1::7233',
-      '--mount',
-      `type=bind,source=${directory},target=/fixture,readonly`,
-      '--entrypoint',
-      'temporal-server',
-      toolchain.temporalServerImage,
-      '--config-file',
-      '/fixture/server.yaml',
-      'start',
-      '--service',
-      'frontend',
-      '--service',
-      'internal-frontend',
-      '--service',
-      'history',
-      '--service',
-      'matching',
-      '--service',
-      'worker',
-    );
-    const address = await docker('port', container, '7233/tcp');
-    assert.match(address, /^127\.0\.0\.1:\d+$/);
+    server = await startToolkitServer(['default'], {
+      jwksFile,
+      archiveDirectory,
+      dynamicConfigFile,
+    });
+    const { address } = server;
     const connect = (apiKey?: () => string) => {
       const connection = Connection.lazy({
         address,
@@ -202,7 +185,10 @@ history.retentionTimerJitterDuration:
     const restricted = connect(() =>
       token('fixture-namespace-reader', [`${enabled}:read`]),
     );
-    for (const client of [connect(), expired]) {
+    const forged = connect(() =>
+      token(principal, [`${enabled}:read`], 120, untrustedKey),
+    );
+    for (const client of [connect(), expired, forged]) {
       await assert.rejects(
         fixtureTransport(client, enabled).execute(workflowOperations.history, {
           execution: protectedRun.execution,
@@ -230,7 +216,14 @@ history.retentionTimerJitterDuration:
       admin,
       `toolkit-archive-${id}`,
       disabled,
+      {
+        history: pathToFileURL(join(archiveDirectory, 'history')).href,
+        visibility: pathToFileURL(join(archiveDirectory, 'visibility')).href,
+      },
     );
+    for (const archive of ['history', 'visibility']) {
+      assert.ok((await readdir(join(archiveDirectory, archive))).length > 0);
+    }
     console.log(
       JSON.stringify(
         {
@@ -239,6 +232,7 @@ history.retentionTimerJitterDuration:
           observations,
           expiredDenied: true,
           anonymousDenied: true,
+          untrustedSignatureDenied: true,
           namespaceGrantEnforced: true,
           archival,
         },
@@ -256,7 +250,7 @@ history.retentionTimerJitterDuration:
     if (result.status === 'rejected') failures.push(result.reason);
   }
   try {
-    if (container) await docker('rm', '--force', container);
+    await server?.[Symbol.asyncDispose]();
   } catch (error) {
     failures.push(error);
   }

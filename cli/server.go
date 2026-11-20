@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -20,6 +21,7 @@ import (
 	"go.temporal.io/server/chasm"
 	"go.temporal.io/server/chasm/lib/activity"
 	"go.temporal.io/server/chasm/lib/nexusoperation"
+	"go.temporal.io/server/common/authorization"
 	"go.temporal.io/server/common/cluster"
 	"go.temporal.io/server/common/config"
 	"go.temporal.io/server/common/dynamicconfig"
@@ -39,6 +41,7 @@ import (
 	"go.temporal.io/server/temporal"
 	"go.uber.org/fx"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/health/grpc_health_v1"
 	"gopkg.in/yaml.v3"
@@ -49,6 +52,9 @@ const localServerHost = "127.0.0.1"
 type localServerOptions struct {
 	port, uiPort         int
 	database             string
+	jwksFile             string
+	archiveDirectory     string
+	dynamicConfigFile    string
 	namespaces           []string
 	dynamicConfiguration dynamicconfig.StaticClient
 }
@@ -70,6 +76,10 @@ func runServer(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 	flags.IntVar(&options.port, "port", 7233, "Loopback gRPC port (0 picks an available port)")
 	flags.IntVar(&options.uiPort, "ui-port", 0, "Loopback Web UI port (0 disables the UI)")
 	flags.StringVar(&options.database, "database", "", "SQLite file (defaults to a temporary database)")
+	flags.StringVar(&options.jwksFile, "jwks-file", "", "Public JWKS file for local JWT authentication")
+	flags.StringVar(&options.archiveDirectory, "archive-directory", "", "Directory for file-based History and Visibility archival")
+	flags.StringVar(&options.dynamicConfigFile, "dynamic-config-file", "", "Temporal dynamic configuration YAML file")
+	hasInlineOverrides := false
 	flags.Func("dynamic-config-value", "Temporal dynamic configuration KEY=YAML_VALUE (repeatable)", func(input string) error {
 		key, value, found := strings.Cut(input, "=")
 		if !found || key == "" || strings.TrimSpace(key) != key || strings.TrimSpace(value) == "" {
@@ -80,6 +90,7 @@ func runServer(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 			return err
 		}
 		options.dynamicConfiguration[dynamicconfig.MakeKey(key)] = decoded
+		hasInlineOverrides = true
 		return nil
 	})
 	shutdownOnStdinClose := flags.Bool("shutdown-on-stdin-close", false, "Shut down when the parent closes stdin")
@@ -117,6 +128,10 @@ func runServer(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 	}
 	if flags.NArg() != 0 || options.port < 0 || options.port > 65535 || options.uiPort < 0 || options.uiPort > 65535 {
 		fmt.Fprintln(stderr, "Expected named options and ports between 0 and 65535.")
+		return 2
+	}
+	if hasInlineOverrides && options.dynamicConfigFile != "" {
+		fmt.Fprintln(stderr, "Use either --dynamic-config-file or --dynamic-config-value.")
 		return 2
 	}
 	if len(options.namespaces) == 0 {
@@ -163,15 +178,19 @@ func serveLocalTemporal(ctx context.Context, options localServerOptions, stdout 
 		return err
 	}
 
-	configuredServices := make(map[string]config.Service, len(temporal.DefaultServices))
-	hosts := make(map[primitives.ServiceName]static.Hosts, len(temporal.DefaultServices))
-	listeners := make(map[primitives.ServiceName]net.Listener, len(temporal.DefaultServices))
+	services := temporal.DefaultServices
+	if options.jwksFile != "" {
+		services = append(slices.Clone(services), string(primitives.InternalFrontendService))
+	}
+	configuredServices := make(map[string]config.Service, len(services))
+	hosts := make(map[primitives.ServiceName]static.Hosts, len(services))
+	listeners := make(map[primitives.ServiceName]net.Listener, len(services))
 	defer func() {
 		for _, listener := range listeners {
 			_ = listener.Close()
 		}
 	}()
-	for _, service := range temporal.DefaultServices {
+	for _, service := range services {
 		requestedPort := 0
 		if service == string(primitives.FrontendService) {
 			requestedPort = options.port
@@ -243,20 +262,44 @@ func serveLocalTemporal(ctx context.Context, options localServerOptions, stdout 
 	configuration.Archival.Visibility.State = "disabled"
 	configuration.NamespaceDefaults.Archival.History.State = "disabled"
 	configuration.NamespaceDefaults.Archival.Visibility.State = "disabled"
-	configuration.PublicClient.HostPort = address
-	configuration.PublicClient.HTTPHostPort = httpAddress
+	if options.archiveDirectory != "" {
+		if err := configureLocalArchive(configuration, options.archiveDirectory); err != nil {
+			return err
+		}
+	}
+	logger := log.NewZapLogger(log.BuildZapLogger(log.Config{Level: "warn"}))
+	serverOptions := []temporal.ServerOption{
+		temporal.WithConfig(configuration),
+		temporal.ForServices(services),
+		temporal.WithStaticHosts(hosts),
+		temporal.WithLogger(logger),
+	}
+	if options.dynamicConfigFile == "" {
+		serverOptions = append(serverOptions, temporal.WithDynamicConfigClient(options.dynamicConfiguration))
+	} else {
+		configuration.DynamicConfigClient = &dynamicconfig.FileBasedClientConfig{
+			Filepath: options.dynamicConfigFile, PollInterval: 10 * time.Second,
+		}
+	}
+	namespaceAddress := address
+	var namespaceTLS *tls.Config
+	if options.jwksFile == "" {
+		configuration.PublicClient.HostPort = address
+		configuration.PublicClient.HTTPHostPort = httpAddress
+	} else {
+		authOptions, internode, err := localAuthentication(options.jwksFile, logger)
+		if err != nil {
+			return err
+		}
+		serverOptions = append(serverOptions, authOptions...)
+		namespaceTLS = internode
+		namespaceAddress = listeners[primitives.InternalFrontendService].Addr().String()
+	}
 	// Temporal constructs its frontend HTTP listener from the configured port.
 	if err := httpListener.Close(); err != nil {
 		return fmt.Errorf("release frontend HTTP port: %w", err)
 	}
-	server, err := temporal.NewServerFx(
-		localServerModule(listeners),
-		temporal.WithConfig(configuration),
-		temporal.ForServices(temporal.DefaultServices),
-		temporal.WithStaticHosts(hosts),
-		temporal.WithDynamicConfigClient(options.dynamicConfiguration),
-		temporal.WithLogger(log.NewZapLogger(log.BuildZapLogger(log.Config{Level: "warn"}))),
-	)
+	server, err := temporal.NewServerFx(localServerModule(listeners), serverOptions...)
 	if err != nil {
 		return fmt.Errorf("configure local Temporal server: %w", err)
 	}
@@ -271,7 +314,7 @@ func serveLocalTemporal(ctx context.Context, options localServerOptions, stdout 
 			failure = errors.Join(failure, fmt.Errorf("stop local Temporal server: %w", err))
 		}
 	}()
-	if err := waitForLocalTemporal(ctx, address, options.namespaces); err != nil {
+	if err := waitForLocalTemporal(ctx, address, options.namespaces, namespaceAddress, namespaceTLS); err != nil {
 		if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
 			return nil
 		}
@@ -317,18 +360,25 @@ func localServerModule(listeners map[primitives.ServiceName]net.Listener) fx.Opt
 			return temporal.NewService(app, name, parameters.Logger), app.Err()
 		}
 	}
+	providers := []any{
+		temporal.NewServerFxImpl,
+		temporal.ServerOptionsProvider,
+		resource.ArchivalMetadataProvider,
+		temporal.TaskCategoryRegistryProvider,
+		temporal.ApplyClusterMetadataConfigProvider,
+		service(primitives.FrontendService, frontend.Module, fx.Supply([]grpc.UnaryServerInterceptor(nil))),
+		service(primitives.HistoryService, history.QueueModule, history.Module, replication.Module),
+		service(primitives.MatchingService, matching.Module),
+		service(primitives.WorkerService, worker.Module),
+	}
+	if listeners[primitives.InternalFrontendService] != nil {
+		providers = append(providers, service(primitives.InternalFrontendService,
+			frontend.Module, fx.Supply([]grpc.UnaryServerInterceptor(nil)),
+			fx.Decorate(func() authorization.ClaimMapper { return authorization.NewInternalClaimMapper() }),
+		))
+	}
 	return fx.Options(
-		fx.Provide(
-			temporal.NewServerFxImpl,
-			temporal.ServerOptionsProvider,
-			resource.ArchivalMetadataProvider,
-			temporal.TaskCategoryRegistryProvider,
-			temporal.ApplyClusterMetadataConfigProvider,
-			service(primitives.FrontendService, frontend.Module, fx.Supply([]grpc.UnaryServerInterceptor(nil))),
-			service(primitives.HistoryService, history.QueueModule, history.Module, replication.Module),
-			service(primitives.MatchingService, matching.Module),
-			service(primitives.WorkerService, worker.Module),
-		),
+		fx.Provide(providers...),
 		dynamicconfig.Module,
 		pprof.Module,
 		temporal.TraceExportModule,
@@ -339,7 +389,7 @@ func localServerModule(listeners map[primitives.ServiceName]net.Listener) fx.Opt
 	)
 }
 
-func waitForLocalTemporal(ctx context.Context, address string, namespaces []string) error {
+func waitForLocalTemporal(ctx context.Context, address string, namespaces []string, namespaceAddress string, namespaceTLS *tls.Config) error {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	connection, err := grpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()))
@@ -348,7 +398,15 @@ func waitForLocalTemporal(ctx context.Context, address string, namespaces []stri
 	}
 	defer connection.Close()
 	health := grpc_health_v1.NewHealthClient(connection)
-	workflows := workflowservice.NewWorkflowServiceClient(connection)
+	namespaceConnection := connection
+	if namespaceTLS != nil {
+		namespaceConnection, err = grpc.NewClient(namespaceAddress, grpc.WithTransportCredentials(credentials.NewTLS(namespaceTLS)))
+		if err != nil {
+			return err
+		}
+		defer namespaceConnection.Close()
+	}
+	workflows := workflowservice.NewWorkflowServiceClient(namespaceConnection)
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
 	for {

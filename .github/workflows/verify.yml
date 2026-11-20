@@ -26,4 +26,5 @@ jobs:
       - run: pnpm verify
       - run: pnpm test:preview
       - run: pnpm test:stress
-      - run: pnpm test:service-auth
+      - name: Verify embedded JWT authentication and file archival
+        run: pnpm test:service-auth

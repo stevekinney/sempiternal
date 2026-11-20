@@ -1,6 +1,6 @@
 # Compatibility
 
-The checked-in [toolchain manifest](../tooling/toolchain.json) records the fixture versions and the authenticated server image digest. The [CLI Go module](../cli/go.mod) pins the embedded server, Web UI, and Go API. [API coverage](api-coverage.json) records the disposition of each pinned service RPC. [Protobuf coverage](protobuf-coverage.json) records the API shape fingerprint, history variants, and fields that directly contain a Payload, Payloads, or external payload details. A nested failure or history event can reach a payload through these fields. Search Attribute values are indexed data with separate semantics.
+The checked-in [toolchain manifest](../tooling/toolchain.json) records fixture versions. The [CLI Go module](../cli/go.mod) pins the embedded server, Web UI, and Go API. [API coverage](api-coverage.json) records the disposition of each pinned service RPC. [Protobuf coverage](protobuf-coverage.json) records the API shape fingerprint, history variants, and fields that directly contain a Payload, Payloads, or external payload details. A nested failure or history event can reach a payload through these fields. Search Attribute values are indexed data with separate semantics.
 
 | Component | Pin | Source |
 | --- | --- | --- |
