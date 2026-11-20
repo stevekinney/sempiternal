@@ -11,19 +11,21 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@grpc/grpc-js": "1.14.7",
+    "@modelcontextprotocol/sdk": "1.27.1",
     "@temporalio/activity": "catalog:",
     "@temporalio/client": "catalog:",
     "@temporalio/common": "catalog:",
+    "@temporalio/nexus": "catalog:",
     "@temporalio/proto": "catalog:",
     "@temporalio/testing": "catalog:",
     "@temporalio/worker": "catalog:",
     "@temporalio/workflow": "catalog:",
     "@temporalio/workflow-streams": "catalog:",
     "long": "catalog:",
+    "nexus-rpc": "catalog:",
     "protobufjs": "catalog:",
     "temporal-gateway": "workspace:*",
-    "@temporalio/nexus": "catalog:",
-    "nexus-rpc": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

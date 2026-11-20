@@ -1,0 +1,56 @@
+# Temporal CLI and MCP foundation
+
+This Go executable implements `workflow.describe` and `workflow.start`. The CLI and STDIO MCP use the same operation catalog, validation, namespace scope, and handlers. The TypeScript gateway has independent handlers and uses the same Workflow contracts for parity checks.
+
+## Build and run
+
+Use Go 1.26.4. From the repository root, build into the ignored artifact directory to keep this executable separate from the upstream fixture server binary.
+
+```sh
+mkdir -p artifacts
+(cd cli && go build -o ../artifacts/temporal .)
+./artifacts/temporal --help
+./artifacts/temporal schema
+```
+
+The default target is `127.0.0.1:7233` in namespace `default` with context ID `local`. Set `--address`, `--namespace`, and `--context` explicitly when using another target. Use `--tls` for TLS with the system trust store. This foundation uses explicit connection flags and Temporal's built-in JSON payload representation. It has been verified against the repository's Temporal OSS 1.32.2 fixture.
+
+```sh
+./artifacts/temporal workflow describe --workflow-id order-42 --output json
+./artifacts/temporal workflow describe --workflow-id order-42 --run-id 936ff03b-fb45-4d0c-b3c8-97266db720c1 --output json
+./artifacts/temporal workflow start --workflow-id order-42 --workflow-type Order --task-queue orders --request-id order-42-start --arguments '["order-42"]' --output json
+```
+
+A Describe selector without a Run ID resolves the current Run. Describing a failed Workflow succeeds and reports the failure as the execution's status. A successful start acknowledges submission and returns the accepted Run ID. For nested options or already encoded payloads, use `--request-file` or `--input` with the request shape from `temporal schema`.
+
+Launch STDIO MCP as a subprocess of an MCP client.
+
+```sh
+./artifacts/temporal mcp --address 127.0.0.1:7233 --namespace default --context local
+```
+
+The client can discover and call `temporal_workflow_describe` and `temporal_workflow_start`. Results use MCP structured content. Both tools run inside the configured namespace and context. Help and schema discovery work without a Temporal connection.
+
+## Start recovery
+
+Start writes a local receipt before the RPC. The receipt binds the endpoint, effective target, request ID, and input fingerprint. It stores no application payload bytes. Confirmed acceptance records the Run ID separately and can be read back by repeating the same request.
+
+An ambiguous start returns `UNKNOWN_OUTCOME`, the original request ID, and reconciliation guidance. Keep the receipt directory available across invocations with `--receipt-directory`. Describe the Workflow and use available evidence to correlate the Run to the original request. A Workflow ID alone cannot identify which start created a Run. Retry only if the operation's verified idempotency rules permit it, with the original target, arguments, and request ID.
+
+## Contracts and verification
+
+[The versioned Workflow contract](contracts/workflow-v1.json) is generated from the gateway schemas and shared with the Go dispatcher and MCP discovery. The contract covers typed operation data. The web gateway includes protocol-specific observations, and CLI and MCP include their result and receipt envelope. The parity fixture compares shared facts and checks actual Temporal state independently.
+
+With the repository's pinned Node and pnpm versions and Go available, run:
+
+```sh
+(cd cli && go test ./...)
+pnpm test:parity
+```
+
+The parity test builds the Go executable, starts one disposable Temporal server, and exercises real HTTP, CLI, and STDIO MCP calls. It checks exact versus chain reads, application and encoded payloads, accepted starts, and lost-response recovery. The recovery test verifies that only the original Run exists. After changes to gateway schemas, review the contract diff and regenerate with:
+
+```sh
+pnpm --filter temporal-gateway run build
+pnpm --filter @temporal-toolkit/temporal-fixture exec tsx shared-contract.ts --write
+```

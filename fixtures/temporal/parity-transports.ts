@@ -1,0 +1,374 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { promisify } from 'node:util';
+import {
+  Client as GrpcClient,
+  credentials,
+  Server,
+  ServerCredentials,
+  status,
+  type ServerUnaryCall,
+  type sendUnaryData,
+} from '@grpc/grpc-js';
+import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import type { Client as TemporalClient } from '@temporalio/client';
+import proto from '@temporalio/proto';
+import {
+  type OperationError,
+  type OperationInput,
+  TemporalOperationError,
+  workflowOperations,
+} from 'temporal-gateway';
+import { createHttpTransport } from 'temporal-gateway/http';
+import {
+  createHttpHandler,
+  createOperationExecutor,
+  createWorkflowOperations,
+} from 'temporal-gateway/server';
+import { z } from 'zod';
+
+const exec = promisify(execFile);
+export type OperationName = 'workflow.describe' | 'workflow.start';
+export const resultSchema = z.object({
+  schemaVersion: z.literal('temporal.cli/v1'),
+  operation: z.enum(['workflow.describe', 'workflow.start']),
+  outcome: z.enum(['succeeded', 'failed', 'unknown']),
+  submission: z.enum(['none', 'accepted', 'rejected', 'unknown']),
+  target: z.object({
+    context: z.string(),
+    namespace: z.string(),
+    workflowId: z.string().optional(),
+    runId: z.string().optional(),
+  }),
+  data: z.unknown(),
+  error: z.object({ code: z.string(), retry: z.string() }).nullable(),
+  receipt: z
+    .object({
+      operationId: z.string(),
+      requestId: z.string(),
+      runId: z.string().optional(),
+    })
+    .nullable(),
+});
+export type ParityResult = z.infer<typeof resultSchema>;
+export type Invoke = (
+  operation: OperationName,
+  input: unknown,
+) => Promise<ParityResult>;
+
+export function cliInvoker(
+  binary: string,
+  connection: readonly string[],
+): Invoke {
+  return async (operation, input) => {
+    const args = [
+      ...operation.split('.'),
+      ...connection,
+      '--output',
+      'json',
+      '--input',
+      JSON.stringify(input),
+    ];
+    let exit = 0;
+    let stdout: string;
+    try {
+      ({ stdout } = await exec(binary, args, { timeout: 20_000 }));
+    } catch (error) {
+      const failure = z
+        .object({ code: z.number(), stdout: z.string() })
+        .parse(error);
+      exit = failure.code;
+      stdout = failure.stdout;
+    }
+    const result = resultSchema.parse(JSON.parse(stdout));
+    assert.equal(
+      exit,
+      result.error === null
+        ? 0
+        : ({
+            UNKNOWN_OUTCOME: 9,
+            INVALID_INPUT: 2,
+            NOT_FOUND: 3,
+            FORBIDDEN: 4,
+            CONFLICT: 5,
+          }[result.error.code] ?? 1),
+    );
+    return result;
+  };
+}
+
+export async function mcpInvoker(
+  binary: string,
+  connection: readonly string[],
+) {
+  const client = new McpClient({
+    name: 'temporal-toolkit-parity',
+    version: '1',
+  });
+  const transport = new StdioClientTransport({
+    command: binary,
+    args: ['mcp', ...connection],
+    stderr: 'pipe',
+  });
+  await client.connect(transport);
+  const { tools } = await client.listTools();
+  assert.deepEqual(tools.map(({ name }) => name).sort(), [
+    'temporal_workflow_describe',
+    'temporal_workflow_start',
+  ]);
+  assert.ok(tools.every((tool) => tool.outputSchema));
+  return {
+    close: () => client.close(),
+    invoke: (async (operation, input) => {
+      const reply = await client.callTool({
+        name: `temporal_${operation.replace('.', '_')}`,
+        arguments: z.record(z.string(), z.unknown()).parse(input),
+      });
+      const result = resultSchema.parse(reply.structuredContent);
+      assert.equal(reply.isError === true, result.error !== null);
+      return result;
+    }) satisfies Invoke,
+  };
+}
+
+// Forward real protobuf bytes. The upstream Start response proves the server accepted
+// the recorded request before the downstream RPC returns an ambiguous transport error.
+export async function grpcResponseLoss(
+  address: string,
+  requestIDs: ReadonlySet<string>,
+) {
+  const upstream = new GrpcClient(address, credentials.createInsecure());
+  const server = new Server();
+  const serviceName = '/temporal.api.workflowservice.v1.WorkflowService/';
+  const unary = (method: string) => ({
+    path: serviceName + method,
+    requestStream: false,
+    responseStream: false,
+    requestSerialize: (value: Buffer) => value,
+    requestDeserialize: (value: Buffer) => value,
+    responseSerialize: (value: Buffer) => value,
+    responseDeserialize: (value: Buffer) => value,
+  });
+  const { StartWorkflowExecutionRequest, StartWorkflowExecutionResponse } =
+    proto.temporal.api.workflowservice.v1;
+  const accepted = new Map<string, string>();
+  server.addService(
+    {
+      startWorkflowExecution: unary('StartWorkflowExecution'),
+      describeWorkflowExecution: unary('DescribeWorkflowExecution'),
+    },
+    {
+      startWorkflowExecution(
+        call: ServerUnaryCall<Buffer, Buffer>,
+        callback: sendUnaryData<Buffer>,
+      ) {
+        const input = StartWorkflowExecutionRequest.decode(call.request);
+        upstream.makeUnaryRequest<Buffer, Buffer>(
+          serviceName + 'StartWorkflowExecution',
+          (value) => value,
+          (value) => value,
+          call.request,
+          { deadline: call.getDeadline() },
+          (error, response) => {
+            if (error || !response) {
+              callback(
+                error ?? {
+                  code: status.INTERNAL,
+                  message: 'No upstream response',
+                },
+              );
+            } else if (
+              requestIDs.has(input.requestId) &&
+              !accepted.has(input.requestId)
+            ) {
+              accepted.set(
+                input.requestId,
+                StartWorkflowExecutionResponse.decode(response).runId,
+              );
+              callback({
+                code: status.UNKNOWN,
+                message: 'Parity fixture withheld the accepted response',
+              });
+            } else {
+              callback(null, response);
+            }
+          },
+        );
+      },
+      describeWorkflowExecution(
+        call: ServerUnaryCall<Buffer, Buffer>,
+        callback: sendUnaryData<Buffer>,
+      ) {
+        upstream.makeUnaryRequest<Buffer, Buffer>(
+          serviceName + 'DescribeWorkflowExecution',
+          (value) => value,
+          (value) => value,
+          call.request,
+          { deadline: call.getDeadline() },
+          callback,
+        );
+      },
+    },
+  );
+  const port = await new Promise<number>((resolve, reject) =>
+    server.bindAsync(
+      '127.0.0.1:0',
+      ServerCredentials.createInsecure(),
+      (error, bound) => (error ? reject(error) : resolve(bound)),
+    ),
+  );
+  return {
+    address: `127.0.0.1:${port}`,
+    accepted,
+    close() {
+      server.forceShutdown();
+      upstream.close();
+    },
+  };
+}
+
+function webOutcome(error?: OperationError) {
+  return error
+    ? {
+        outcome: error.outcome === 'unknown' ? 'unknown' : 'failed',
+        submission: error.outcome === 'unknown' ? 'unknown' : 'none',
+      }
+    : { outcome: 'succeeded', submission: 'none' };
+}
+
+export async function webInvoker(
+  client: TemporalClient,
+  namespace: string,
+  droppedRequestID: string,
+) {
+  const context = { connectionId: 'fixture', authorizationKey: randomUUID() };
+  const accepted = new Map<string, string>();
+  const executor = createOperationExecutor(
+    createWorkflowOperations(client, { identity: 'parity-web' }),
+  );
+  let origin = '';
+  let handler: ReturnType<typeof createHttpHandler>;
+  const server = createServer(async (incoming, outgoing) => {
+    try {
+      const chunks: Buffer[] = [];
+      for await (const chunk of incoming) chunks.push(Buffer.from(chunk));
+      const body = Buffer.concat(chunks).toString();
+      const request = new Request(new URL(incoming.url ?? '/', origin), {
+        method: incoming.method,
+        headers: new Headers(incoming.headers as Record<string, string>),
+        body,
+      });
+      const response = await handler(request);
+      const requestBody = JSON.parse(body);
+      if (
+        requestBody.operation === 'workflow.start' &&
+        requestBody.input.requestId === droppedRequestID &&
+        !accepted.has(droppedRequestID) &&
+        response.ok
+      ) {
+        const envelope = await response.json();
+        const result = workflowOperations.start.output.parse(envelope.data);
+        accepted.set(droppedRequestID, result.execution.runId);
+        outgoing.destroy();
+        return;
+      }
+      outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+      outgoing.end(Buffer.from(await response.arrayBuffer()));
+    } catch {
+      outgoing.destroy();
+    }
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  origin = `http://127.0.0.1:${address.port}`;
+  handler = createHttpHandler({
+    origin,
+    executor,
+    authenticate: () => ({
+      principal: 'parity-web',
+      scope: context,
+      authorize: ({ resource }) =>
+        'namespace' in resource && resource.namespace === namespace
+          ? 'allowed'
+          : 'forbidden',
+    }),
+  });
+  const transport = createHttpTransport({
+    endpoint: `${origin}/temporal`,
+    context,
+    headers: () => ({ origin }),
+  });
+  return {
+    accepted,
+    close: () =>
+      new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      ),
+    invoke: (async (id, input) => {
+      const op =
+        id === 'workflow.describe'
+          ? workflowOperations.describe
+          : workflowOperations.start;
+      const resultTarget: ParityResult['target'] = {
+        context: context.connectionId,
+        namespace,
+      };
+      const raw = input as {
+        selector?: { workflowId: string; runId?: string };
+        workflowId?: string;
+      };
+      const workflowId = raw.selector?.workflowId ?? raw.workflowId;
+      if (workflowId) resultTarget.workflowId = workflowId;
+      if (raw.selector?.runId) resultTarget.runId = raw.selector.runId;
+      const base = {
+        schemaVersion: 'temporal.cli/v1' as const,
+        operation: id,
+        target: resultTarget,
+        receipt: null,
+      };
+      try {
+        const data =
+          id === 'workflow.describe'
+            ? await transport.execute(
+                workflowOperations.describe,
+                input as OperationInput<typeof workflowOperations.describe>,
+              )
+            : await transport.execute(
+                workflowOperations.start,
+                input as OperationInput<typeof workflowOperations.start>,
+              );
+        resultTarget.runId = data.execution.runId;
+        const { observation: _wire, ...normalized } = data;
+        return resultSchema.parse({
+          ...base,
+          ...webOutcome(),
+          submission: id === 'workflow.start' ? 'accepted' : 'none',
+          data: normalized,
+          error: null,
+        });
+      } catch (error) {
+        if (!(error instanceof TemporalOperationError)) throw error;
+        const correlation = error.detail.correlation;
+        return resultSchema.parse({
+          ...base,
+          ...webOutcome(error.detail),
+          data: null,
+          error: error.detail,
+          receipt: correlation?.requestId
+            ? {
+                operationId: op.descriptor.id,
+                requestId: correlation.requestId,
+              }
+            : null,
+        });
+      }
+    }) satisfies Invoke,
+  };
+}

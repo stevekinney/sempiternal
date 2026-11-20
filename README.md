@@ -1,6 +1,6 @@
 # Temporal Toolkit
 
-This workspace contains a framework-independent web integration for self-hosted Temporal and Svelte 5 resources for building an operator interface. The applications under `fixtures/` exercise the public package surface.
+This workspace contains a framework-independent web integration for self-hosted Temporal and Svelte 5 resources for building an operator interface. The applications under `fixtures/` exercise the public package surface. The [CLI and STDIO MCP foundation](cli/README.md) shares Workflow contracts with the gateway and provides a separate live parity gate.
 
 ## Setup
 
