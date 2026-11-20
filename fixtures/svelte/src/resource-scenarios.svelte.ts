@@ -13,6 +13,7 @@ import type {
   WorkflowExecution,
 } from 'temporal-gateway';
 import { createFakeTransport } from 'temporal-gateway/testing';
+import { loadMoreWhenVisible } from 'temporal-svelte/attachments';
 
 const execution: WorkflowExecution = {
   kind: 'workflow-execution',
@@ -440,10 +441,49 @@ async function nexusIdentitiesAndScope() {
   }
 }
 
+async function intersectionAttachmentCleanup() {
+  const sentinel = document.createElement('div');
+  sentinel.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px';
+  const firstPageRequested = Promise.withResolvers<void>();
+  let pageRequests = 0;
+  const attach = loadMoreWhenVisible({
+    async loadMore() {
+      pageRequests++;
+      firstPageRequested.resolve();
+    },
+  });
+  document.body.append(sentinel);
+  const cleanup = attach(sentinel);
+  try {
+    await firstPageRequested.promise;
+  } finally {
+    if (typeof cleanup === 'function') cleanup();
+    sentinel.remove();
+  }
+
+  const intersectingAgain = Promise.withResolvers<void>();
+  const viewport = new IntersectionObserver(([entry]) => {
+    if (entry?.isIntersecting) intersectingAgain.resolve();
+    else document.body.append(sentinel);
+  });
+  viewport.observe(sentinel);
+  try {
+    await intersectingAgain.promise;
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => resolve()),
+    );
+    check(pageRequests === 1, 'A detached intersection requested another page');
+  } finally {
+    viewport.disconnect();
+    sentinel.remove();
+  }
+}
+
 export const resourceScenarios = {
   revokedContinuations,
   staleSearchAndLeases,
   historyOwnershipAndReconnect,
   historyReferenceChanges,
   nexusIdentitiesAndScope,
+  intersectionAttachmentCleanup,
 };
