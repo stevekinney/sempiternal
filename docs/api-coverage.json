@@ -163,6 +163,7 @@
         "history.page",
         "history.follow",
         "history.export",
+        "history.export-diagnostic",
         "workflow.prepare-reset",
         "attached-nexus.describe"
       ],
@@ -170,6 +171,7 @@
         "temporal.history.page",
         "temporal.history.follow",
         "temporal.history.export",
+        "temporal.history.export-diagnostic",
         "temporal.workflow.prepare-reset",
         "temporal.attached-nexus.describe"
       ],

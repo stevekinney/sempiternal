@@ -36,6 +36,7 @@ Install the local archive with `pnpm add ./temporal-web-core-0.1.0.tgz`. The int
 | --- | --- |
 | `describe`, `search`, `count` | Describe a run or chain, page through Visibility results, or count an explicit filter. |
 | `history`, `reverseHistory`, `followHistory`, `exportHistory` | Page forward or backward, follow ordered changes with a bounded observation, or export the authorized encoded history. |
+| `exportDiagnosticHistory` | Export a separately authorized redacted event timeline. Its transformation manifest lists the retained IDs, event types, and timestamps. The timeline can describe an open run and always carries `replayable: false`. |
 | `start`, `signalWithStart`, `query`, `signal` | Start a Workflow, submit a Signal with start, read an application query, or send a Signal. |
 | `update`, `updateWithStart`, `pollUpdate` | Submit an Update, submit one with a start operation, or resolve a known Update handle. Check the lifecycle stage before claiming completion. |
 | `requestCancellation`, `terminate` | Request Workflow cancellation or terminate a particular run. Read the execution separately for terminal evidence. |

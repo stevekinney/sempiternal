@@ -26,6 +26,10 @@ export const pageInput = {
 };
 const requestId = { requestId: identifierSchema };
 const target = { execution: workflowExecutionSchema };
+const historyExportInput = z.strictObject({
+  ...target,
+  source: z.enum(['history', 'allow-archive']).default('history'),
+});
 const description = z.strictObject({
   execution: workflowExecutionSchema,
   status: z.number().int().optional(),
@@ -210,10 +214,7 @@ export const workflowOperations = {
     id: 'history.export',
     family: 'history',
     behavior: 'read',
-    input: z.strictObject({
-      ...target,
-      source: z.enum(['history', 'allow-archive']).default('history'),
-    }),
+    input: historyExportInput,
     output: z.strictObject({
       version: z.literal(1),
       mode: z.literal('encoded'),
@@ -226,6 +227,30 @@ export const workflowOperations = {
         sdkVersion: identifierSchema,
       }),
       history: z.strictObject({ events: z.array(wireRecordSchema) }),
+    }),
+    reference: byExecution,
+  }),
+  exportDiagnosticHistory: defineOperation({
+    id: 'history.export-diagnostic',
+    family: 'history',
+    behavior: 'read',
+    input: historyExportInput,
+    output: z.strictObject({
+      version: z.literal(1),
+      mode: z.literal('redacted-diagnostic'),
+      replayable: z.literal(false),
+      execution: workflowExecutionSchema,
+      source: z.enum(['history', 'archival']),
+      observedAt: z.number().optional(),
+      manifest: z.strictObject({
+        strategy: z.literal('allowlisted-event-metadata'),
+        retainedEventFields: z.tuple([
+          z.literal('eventId'),
+          z.literal('eventType'),
+          z.literal('eventTime'),
+        ]),
+      }),
+      timeline: z.array(historyEventSchema.omit({ observation: true })),
     }),
     reference: byExecution,
   }),

@@ -9,7 +9,7 @@ import {
 } from '../history.js';
 import type { ReplayMetadata } from '../history.js';
 import type { WorkflowExecution } from '../references.js';
-import type { OperationInput } from '../operation.js';
+import type { OperationInput, OperationOutput } from '../operation.js';
 import { base64ToBytes } from '../wire.js';
 import { workflowOperations as operations } from '../workflow.js';
 import type { HistoryEvent } from '../workflow.js';
@@ -24,6 +24,15 @@ const { api } = proto.temporal;
 const service = api.workflowservice.v1;
 const { HistoryEvent: ProtoHistoryEvent } = api.history.v1;
 type ResetInput = OperationInput<typeof operations.reset>;
+type ExportInput = Required<OperationInput<typeof operations.exportHistory>>;
+const terminalEvents = new Set<number>([
+  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED,
+  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_FAILED,
+  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_TIMED_OUT,
+  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_CANCELED,
+  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_TERMINATED,
+  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_CONTINUED_AS_NEW,
+]);
 const resetKinds = new Set<number>([
   api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_TASK_STARTED,
   api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_TASK_COMPLETED,
@@ -44,6 +53,20 @@ function event(value: temporal.api.history.v1.IHistoryEvent): HistoryEvent {
     eventTime: time(observation.eventTime),
     observation,
   };
+}
+
+function exportError(
+  operationId: string,
+  message: string,
+  code: 'UNSUPPORTED' | 'CONFLICT' = 'CONFLICT',
+) {
+  return new TemporalOperationError({
+    code,
+    operationId,
+    message,
+    outcome: 'not-dispatched',
+    retry: 'do-not-retry',
+  });
 }
 
 export function createWorkflowHistoryOperations(
@@ -147,6 +170,54 @@ export function createWorkflowHistoryOperations(
     return { ...reference, runId };
   }
 
+  function authorizeExport(input: ExportInput, context: CallContext) {
+    return context.checkAuthorization(
+      operations.history.descriptor,
+      input.execution,
+      input,
+    );
+  }
+
+  async function readExportHistory(
+    input: ExportInput,
+    context: CallContext,
+    operationId: string,
+  ) {
+    const { execution, source } = input;
+    let index = emptyHistory(execution);
+    let bytes = 0;
+    for (let pages = 0; pages < 100; pages++) {
+      const page = await history(
+        { execution, cursor: index.cursor, pageSize: 250 },
+        context,
+        false,
+        source === 'allow-archive',
+      );
+      bytes += Buffer.byteLength(JSON.stringify(page.entries));
+      if (bytes > 16 * 1024 * 1024)
+        throw exportError(
+          operationId,
+          'History exceeds the export byte budget.',
+        );
+      if (page.cursor && page.cursor === index.cursor)
+        throw new Error('History export cursor did not advance');
+      index = appendHistory(index, page, 25_000);
+      if (!page.cursor) {
+        if (!index.events.length || index.gaps.length || index.truncated)
+          throw exportError(
+            operationId,
+            'Export requires a complete, gap-free history sample.',
+          );
+        await authorizeExport(input, context);
+        return { ...index, source: page.source };
+      }
+    }
+    throw exportError(
+      operationId,
+      'History exceeds the export traversal budget.',
+    );
+  }
+
   return [
     installOperation(operations.history, (input, context) =>
       history(input, context, false, input.source === 'allow-archive'),
@@ -172,73 +243,50 @@ export function createWorkflowHistoryOperations(
     installOperation(operations.followHistory, (input, context) =>
       history(input, context, true),
     ),
+    installOperation(operations.exportHistory, async (input, context) => {
+      const operationId = operations.exportHistory.descriptor.id;
+      await authorizeExport(input, context);
+      const metadata = await historyExportMetadata?.(input.execution);
+      if (!metadata)
+        throw exportError(
+          operationId,
+          'Replay metadata is unavailable for this execution.',
+          'UNSUPPORTED',
+        );
+      const index = await readExportHistory(input, context, operationId);
+      if (!terminalEvents.has(index.events.at(-1)?.eventType ?? -1))
+        throw exportError(
+          operationId,
+          'Replay export requires the recorded terminal event.',
+        );
+      return exportEncodedHistory(index, metadata);
+    }),
     installOperation(
-      operations.exportHistory,
-      async ({ execution, source }, context) => {
-        await context.checkAuthorization(
-          operations.history.descriptor,
-          execution,
-          { execution, source },
+      operations.exportDiagnosticHistory,
+      async (input, context) => {
+        await authorizeExport(input, context);
+        const index = await readExportHistory(
+          input,
+          context,
+          operations.exportDiagnosticHistory.descriptor.id,
         );
-        const reject = (code: 'UNSUPPORTED' | 'CONFLICT', message: string) =>
-          new TemporalOperationError({
-            code,
-            operationId: operations.exportHistory.descriptor.id,
-            message,
-            outcome: 'not-dispatched',
-            retry: 'do-not-retry',
-          });
-        const metadata = await historyExportMetadata?.(execution);
-        if (!metadata)
-          throw reject(
-            'UNSUPPORTED',
-            'Replay metadata is unavailable for this execution.',
-          );
-        let index = emptyHistory(execution);
-        let bytes = 0;
-        for (let pages = 0; pages < 100; pages++) {
-          const page = await history(
-            { execution, cursor: index.cursor, pageSize: 250 },
-            context,
-            false,
-            source === 'allow-archive',
-          );
-          bytes += Buffer.byteLength(JSON.stringify(page.entries));
-          if (bytes > 16 * 1024 * 1024)
-            throw reject(
-              'CONFLICT',
-              'History exceeds the encoded export budget.',
-            );
-          if (page.cursor && page.cursor === index.cursor)
-            throw new Error('History export cursor did not advance');
-          index = appendHistory(index, page, 25_000);
-          if (!page.cursor) {
-            const terminal = new Set<number>([
-              api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED,
-              api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_FAILED,
-              api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_TIMED_OUT,
-              api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_CANCELED,
-              api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_TERMINATED,
-              api.enums.v1.EventType
-                .EVENT_TYPE_WORKFLOW_EXECUTION_CONTINUED_AS_NEW,
-            ]);
-            if (!terminal.has(index.events.at(-1)?.eventType ?? -1))
-              throw reject(
-                'CONFLICT',
-                'Replay export requires the recorded terminal event.',
-              );
-            if (index.gaps.length || index.truncated)
-              throw reject(
-                'CONFLICT',
-                'Replay export requires a complete, gap-free history.',
-              );
-            return exportEncodedHistory(index, metadata);
-          }
-        }
-        throw reject(
-          'CONFLICT',
-          'History exceeds the export traversal budget.',
-        );
+        return {
+          version: 1,
+          mode: 'redacted-diagnostic',
+          replayable: false,
+          execution: input.execution,
+          source: index.source,
+          observedAt: index.receiptTime,
+          manifest: {
+            strategy: 'allowlisted-event-metadata',
+            retainedEventFields: ['eventId', 'eventType', 'eventTime'],
+          },
+          timeline: index.events.map(({ eventId, eventType, eventTime }) => ({
+            eventId,
+            eventType,
+            eventTime,
+          })),
+        } satisfies OperationOutput<typeof operations.exportDiagnosticHistory>;
       },
     ),
     installOperation(operations.prepareReset, async (input, context) => {

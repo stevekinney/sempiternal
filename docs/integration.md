@@ -68,6 +68,8 @@ For a browser-only codec, the server can call `createPayloadResource().refresh()
 
 Encode application mutation values once through the SDK converter or submit an already encoded Payload through the raw service path. Search Attribute values follow the indexing contract. Use the SDK Workflow bundle and converter metadata when replaying an encoded history export. A replay verifies the selected execution history and Workflow bundle.
 
+Use `workflowOperations.exportDiagnosticHistory` to export an exact run's event IDs, numeric types, and timestamps. The file includes the exact execution reference, observation source, and a versioned manifest listing those retained event fields. The projection discards all event attributes, including payloads, identities, and free-form text. It carries `mode: 'redacted-diagnostic'` and `replayable: false`. It works for an open run and requires both the `temporal.history.export-diagnostic` and `temporal.history.page` grants. Encoded replay export has its own authorization action.
+
 ## Application messages
 
 Register a Workflow type and its versioned Query, Signal, and Update contracts with `defineWorkflowMessages`. The approval fixture uses the same registry to name its handlers, validate decisions before acceptance, and parse the application's query and result payloads. Its projection ties the decision state to the exact run and the observed Query receipt.

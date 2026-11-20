@@ -92,6 +92,19 @@ export async function verifyWorkflowOperations(
   assert.deepEqual(described.execution, execution);
   assert.equal(described.status, 1);
 
+  const diagnosticOnly = fixtureTransport(
+    client,
+    namespace,
+    operations.exportHistory.descriptor.id,
+  );
+  const runningDiagnostic = await diagnosticOnly.execute(
+    operations.exportDiagnosticHistory,
+    { execution },
+  );
+  assert.deepEqual(runningDiagnostic.execution, execution);
+  assert.ok(runningDiagnostic.timeline.length > 0);
+  assert.equal(runningDiagnostic.replayable, false);
+
   const payload = {
     metadata: {
       encoding: bytesToBase64(new TextEncoder().encode('json/plain')),
@@ -149,6 +162,42 @@ export async function verifyWorkflowOperations(
     events.length > 2 &&
       events.every((event, position) => event.eventId === String(position + 1)),
   );
+  const diagnostic = await diagnosticOnly.execute(
+    operations.exportDiagnosticHistory,
+    { execution },
+  );
+  assert.deepEqual(diagnostic.manifest, {
+    strategy: 'allowlisted-event-metadata',
+    retainedEventFields: ['eventId', 'eventType', 'eventTime'],
+  });
+  assert.equal(diagnostic.mode, 'redacted-diagnostic');
+  assert.equal(diagnostic.source, 'history');
+  assert.equal(diagnostic.replayable, false);
+  assert.deepEqual(
+    diagnostic.timeline,
+    events.map(({ eventId, eventType, eventTime }) => ({
+      eventId,
+      eventType,
+      eventTime,
+    })),
+  );
+  assert.ok(!('history' in diagnostic));
+  assert.ok(!('metadata' in diagnostic));
+  assert.ok(JSON.stringify(exported).includes(payload.data));
+  assert.ok(!JSON.stringify(diagnostic).includes(payload.data));
+  assert.ok(JSON.stringify(exported).includes('finishProbe'));
+  assert.ok(!JSON.stringify(diagnostic).includes('finishProbe'));
+  for (const denied of [
+    operations.exportDiagnosticHistory,
+    operations.history,
+  ]) {
+    deniedOperation = denied.descriptor.id;
+    await assert.rejects(
+      transport.execute(operations.exportDiagnosticHistory, { execution }),
+      operationErrorMatches('FORBIDDEN', 'not-dispatched'),
+    );
+  }
+  deniedOperation = undefined;
   const reverseEvents: string[] = [];
   do {
     const reverse = await transport.execute(operations.reverseHistory, {
@@ -290,5 +339,11 @@ export async function verifyWorkflowOperations(
       staleCurrentRunRejected: true,
     },
     replay,
+    diagnosticExport: {
+      runningEvents: runningDiagnostic.timeline.length,
+      closedEvents: diagnostic.timeline.length,
+      retainedEventFields: diagnostic.manifest.retainedEventFields,
+      replayable: diagnostic.replayable,
+    },
   };
 }

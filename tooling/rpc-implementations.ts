@@ -11,7 +11,7 @@ export const rpcImplementations: Record<string, string> = {
   ListWorkflowExecutions: 'workflow.search',
   CountWorkflowExecutions: 'workflow.count',
   GetWorkflowExecutionHistory:
-    'history.page, history.follow, history.export, workflow.prepare-reset, attached-nexus.describe',
+    'history.page, history.follow, history.export, history.export-diagnostic, workflow.prepare-reset, attached-nexus.describe',
   GetWorkflowExecutionHistoryReverse: 'history.reverse-page',
   StartWorkflowExecution: 'workflow.start',
   SignalWithStartWorkflowExecution: 'workflow.signal-with-start',
