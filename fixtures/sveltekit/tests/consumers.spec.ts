@@ -70,9 +70,16 @@ test('Kit finite remote queries preserve typed results and form actions preserve
 }) => {
   const base = 'http://127.0.0.1:4174';
   await page.goto(`${base}/remote`);
-  await expect(page.getByRole('listitem')).toHaveText('first:remote');
-  await page.getByRole('button', { name: 'Refresh remote' }).click();
-  await expect(page.getByRole('listitem')).toHaveText('first:remote');
+  const remoteRows = page.getByRole('main').getByRole('listitem');
+  await expect(remoteRows).toHaveText('first:remote');
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().includes('/searchWorkflows?') && response.ok(),
+    ),
+    page.getByRole('button', { name: 'Refresh remote' }).click(),
+  ]);
+  await expect(remoteRows).toHaveText('first:remote');
   await page.goto(base);
   await page.getByRole('button', { name: 'Inspect another namespace' }).click();
   await expect(page.getByRole('alert')).toContainText('FORBIDDEN');

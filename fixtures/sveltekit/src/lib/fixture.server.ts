@@ -6,6 +6,11 @@ import {
 import type { RequestContext } from 'temporal-web-core/server';
 import type { Cookies } from '@sveltejs/kit';
 
+export const liveFixtureRuns = new Map<
+  string,
+  { starts: string[]; closes: string[] }
+>();
+
 export function fixtureSession(cookies: Cookies): RequestContext {
   const user = cookies.get('fixture-user') === 'second' ? 'second' : 'first';
   return {

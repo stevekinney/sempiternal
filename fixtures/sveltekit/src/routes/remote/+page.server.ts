@@ -1,0 +1,38 @@
+import { randomUUID } from 'node:crypto';
+import type { PageServerLoad } from './$types';
+import { fixtureSession, liveFixtureRuns } from '#lib/fixture.server.js';
+import { observeFixture } from './live.remote.js';
+import { searchWorkflows } from './search.remote.js';
+
+export const load: PageServerLoad = async ({ cookies }) => {
+  const { scope } = fixtureSession(cookies);
+  const fixtureId = randomUUID();
+  liveFixtureRuns.set(fixtureId, { starts: [], closes: [] });
+  const input = {
+    fixtureId,
+    criteria: { namespace: 'fixture', query: 'events' },
+    scopeKey: scope.authorizationKey,
+  };
+  const finiteCriteria = { namespace: 'fixture', query: 'remote' };
+  const [window, finite] = await Promise.all([
+    observeFixture({
+      ...input,
+      resume: { offset: 0, windowId: 'seed', expiresAt: Date.now() + 2_500 },
+    }),
+    searchWorkflows({
+      criteria: finiteCriteria,
+      scopeKey: scope.authorizationKey,
+    }),
+  ]);
+  return {
+    liveInput: input,
+    liveSeed: { data: window, receivedAt: Date.now() },
+    finiteCriteria,
+    finiteScope: scope.authorizationKey,
+    finiteSeed: {
+      key: JSON.stringify(finiteCriteria),
+      data: finite,
+      receivedAt: Date.now(),
+    },
+  };
+};

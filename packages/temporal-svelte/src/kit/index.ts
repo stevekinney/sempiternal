@@ -1,6 +1,7 @@
 import { goto } from '$app/navigation';
 import type { VisibilityCriteria } from 'temporal-web-core';
 import { createReadResource } from '../read-resource.svelte.js';
+import type { ResourceResult } from '../read-resource.svelte.js';
 
 export function readVisibilityCriteria(
   url: URL,
@@ -33,6 +34,13 @@ export function createVisibilityNavigation(
 
 export { createLoaderResource } from './loader-resource.svelte.js';
 export type { LoaderSnapshot } from './loader-resource.svelte.js';
+export { createKitLiveQueryResource } from './live-query-resource.svelte.js';
+export type {
+  KitLiveQueryStatus,
+  KitLiveResume,
+  KitLiveSnapshot,
+  KitLiveWindow,
+} from './live-query-resource.svelte.js';
 
 /** Delegate finite remote reads and refresh to the provided query owner. */
 export function createRemoteResource<Input, Data>(options: {
@@ -41,6 +49,7 @@ export function createRemoteResource<Input, Data>(options: {
   key: (input: Input) => string;
   scopeKey: (input: Input) => string;
   query: (input: Input) => PromiseLike<Data> & { refresh(): Promise<void> };
+  initial?: ResourceResult<Data>;
 }) {
   let current:
     | { key: string; scope: string; query: ReturnType<typeof options.query> }
@@ -56,11 +65,8 @@ export function createRemoteResource<Input, Data>(options: {
   const state = createReadResource({
     ...options,
     read: async (input) => {
-      const reused =
-        current?.key === options.key(input) &&
-        current.scope === options.scopeKey(input);
       const selected = query(input);
-      if (reused) await selected.refresh();
+      await selected.refresh();
       return await selected;
     },
   });

@@ -1,27 +1,76 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
-  import { createRemoteResource } from 'temporal-svelte/kit';
+  import { onDestroy, untrack } from 'svelte';
+  import {
+    createKitLiveQueryResource,
+    createRemoteResource,
+  } from 'temporal-svelte/kit';
   import {
     workflowOperations,
     unwrapOperationEnvelope,
   } from 'temporal-web-core';
+  import type { PageProps } from './$types';
+  import { observeFixture } from './live.remote.js';
   import { searchWorkflows } from './search.remote.js';
 
+  let { data }: PageProps = $props();
   const remote = createRemoteResource({
     operationId: workflowOperations.search.descriptor.id,
-    readInput: () => ({ namespace: 'fixture', query: 'remote' }),
-    key: (criteria) => JSON.stringify(criteria),
-    scopeKey: (criteria) => criteria.namespace,
-    query: (criteria) => searchWorkflows({ criteria }),
+    readInput: () => ({
+      criteria: data.finiteCriteria,
+      scopeKey: data.finiteScope,
+    }),
+    key: ({ criteria }) => JSON.stringify(criteria),
+    scopeKey: (input) => input.scopeKey,
+    query: searchWorkflows,
+    initial: untrack(() => data.finiteSeed),
   });
+  const envelope = $derived(remote.resource.result?.data);
   onDestroy(remote.resource.dispose);
+
+  let query = $state<string>();
+  let scopeKey = $state<string>();
+  let diagnostics = $state<{ starts: string[]; closes: string[] }>();
+  const readInput = () => ({
+    ...data.liveInput,
+    criteria: {
+      ...data.liveInput.criteria,
+      query: query ?? data.liveInput.criteria.query,
+    },
+    scopeKey: scopeKey ?? data.liveInput.scopeKey,
+  });
+  const key = (input: ReturnType<typeof readInput>) =>
+    JSON.stringify([input.fixtureId, input.criteria]);
+  const live = createKitLiveQueryResource({
+    operationId: 'fixture.observe',
+    readInput,
+    key,
+    scopeKey: (input) => input.scopeKey,
+    query: (input, resume) => observeFixture({ ...input, resume }),
+    initial: untrack(() => ({
+      key: key(data.liveInput),
+      scopeKey: data.liveInput.scopeKey,
+      ...data.liveSeed,
+    })),
+    maxEntries: 4,
+    windowMilliseconds: 2_500,
+  });
+  onDestroy(live.dispose);
+
+  async function inspectLiveFixture() {
+    const response = await fetch(
+      `/remote?fixture=${data.liveInput.fixtureId}`,
+      {
+        headers: { accept: 'application/json' },
+      },
+    );
+    if (!response.ok) throw new Error('Fixture diagnostics unavailable');
+    diagnostics = await response.json();
+  }
 </script>
 
 <main>
   <h1>Finite remote query fixture</h1>
-  {#await remote.awaitable}
-    <p>Loading workflows</p>
-  {:then envelope}
+  {#if envelope?.ok}
     {@const snapshot = workflowOperations.search.output.parse(
       unwrapOperationEnvelope(envelope),
     )}
@@ -30,10 +79,40 @@
         <li>{execution.workflowId}</li>
       {/each}
     </ul>
-  {:catch}
+  {:else}
     <p role="alert">Remote query failed</p>
-  {/await}
+  {/if}
   <button onclick={() => void remote.resource.refresh().catch(() => undefined)}>
     Refresh remote
   </button>
 </main>
+
+<section aria-label="Live remote query fixture">
+  <ul aria-label="Live entries">
+    {#each live.result?.data.entries ?? [] as entry (entry)}
+      <li>{entry}</li>
+    {/each}
+  </ul>
+  <output aria-label="Live status">{live.status}</output>
+  <output aria-label="Live connection">
+    {live.connected ? 'connected' : 'disconnected'}
+  </output>
+  <output aria-label="Next offset">{live.result?.data.nextOffset ?? ''}</output>
+  {#if live.error}
+    <p role="alert">{live.error.code} {live.error.message}</p>
+  {/if}
+  <button onclick={live.connect}>Connect live</button>
+  <button onclick={live.reconnect}>Reconnect live</button>
+  <button onclick={live.disconnect}>Disconnect live</button>
+  <button onclick={() => (query = 'gap')}>Select gap query</button>
+  <button onclick={() => (query = 'held')}>Select held query</button>
+  <button onclick={() => (scopeKey = 'test-second')}>Use second session</button>
+  <button onclick={inspectLiveFixture}>Inspect live fixture</button>
+  <a href="/">Back to workflow search</a>
+  <output aria-label="Live server starts">
+    {diagnostics?.starts.join(', ')}
+  </output>
+  <output aria-label="Live server closes">
+    {diagnostics?.closes.join(', ')}
+  </output>
+</section>

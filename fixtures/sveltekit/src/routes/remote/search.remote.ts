@@ -1,15 +1,25 @@
 import { getRequestEvent, query } from '$app/server';
-import { workflowOperations } from 'temporal-web-core';
+import { error } from '@sveltejs/kit';
+import {
+  visibilityCriteriaSchema,
+  workflowOperations,
+} from 'temporal-web-core';
+import { z } from 'zod';
 import { executor, fixtureSession } from '#lib/fixture.server.js';
 
 export const searchWorkflows = query(
-  workflowOperations.search.input,
-  async (input) => {
+  z.strictObject({
+    criteria: visibilityCriteriaSchema,
+    scopeKey: z.string().max(24),
+  }),
+  async ({ criteria, scopeKey }) => {
     const { cookies } = getRequestEvent();
     const request = fixtureSession(cookies);
+    if (request.scope.authorizationKey !== scopeKey)
+      error(403, 'Remote query scope denied');
     return executor.execute(
       workflowOperations.search.descriptor.id,
-      input,
+      { criteria },
       request.scope,
       request,
     );

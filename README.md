@@ -56,7 +56,9 @@ The seed command verifies its live scenarios before shutdown and prints the save
 | `temporal-web-core/testing` | Deterministic transport fixtures |
 | `temporal-svelte` | Read resources, workflow search, history, command tracking, and component-tree context |
 | `temporal-svelte/attachments` | Resource leases and opt-in intersection paging |
-| `temporal-svelte/kit` | URL, loader, and optional finite remote-query adapters |
+| `temporal-svelte/kit` | URL, loader, and optional finite and live remote-query adapters |
 | `temporal-svelte/kit/server` | Server-only conversion to SvelteKit action results |
+
+See the [Kit integration guide](docs/integration.md#resource-ownership) for seeded finite queries and opt-in live queries with cursor recovery.
 
 See [compatibility](docs/compatibility.md), [API coverage](docs/api-coverage.json), [product-update coverage](docs/release-coverage.md), and [integration contracts](docs/integration.md).

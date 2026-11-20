@@ -391,6 +391,9 @@ importers:
       temporal-web-core:
         specifier: workspace:*
         version: link:../../packages/temporal-web-core
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@sveltejs/adapter-node':
         specifier: 'catalog:'
