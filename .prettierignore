@@ -2,6 +2,7 @@ pnpm-lock.yaml
 docs/api-coverage.json
 docs/protobuf-coverage.json
 artifacts/
+applications/playground/public/engine/
 .toolkit/
 .svelte-kit/
 build/

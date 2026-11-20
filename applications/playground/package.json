@@ -1,0 +1,23 @@
+{
+  "name": "@temporal-toolkit/playground",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:playground": "node scripts/build-wasm.ts && vite build",
+    "dev": "node scripts/build-wasm.ts && vite",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "svelte": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@sveltejs/vite-plugin-svelte": "catalog:",
+    "@types/node": "catalog:",
+    "svelte-check": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}

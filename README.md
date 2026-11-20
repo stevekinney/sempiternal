@@ -2,6 +2,8 @@
 
 This workspace contains a framework-independent web integration for self-hosted Temporal and Svelte 5 resources for building an operator interface. The applications under `fixtures/` exercise the public package surface. The [CLI and STDIO MCP foundation](cli/README.md) shares Workflow contracts with the gateway and provides a separate live parity gate.
 
+The [browser playground](applications/playground/README.md) runs a bundled Workflow on real Temporal Server in a regular browser tab.
+
 ## Setup
 
 Use the Node version in `.node-version`, the pnpm release in `package.json`, and the Go version in `cli/go.mod` for the embedded Temporal server.

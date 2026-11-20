@@ -1,0 +1,39 @@
+--- a/common/persistence/sql/sqlplugin/sqlite/driver.go
++++ b/common/persistence/sql/sqlplugin/sqlite/driver.go
+@@ -7,2 +7,2 @@
+-	"modernc.org/sqlite"
+-	sqlite3 "modernc.org/sqlite/lib"
++	sqlite "github.com/ncruces/go-sqlite3"
++	_ "github.com/ncruces/go-sqlite3/driver"
+@@ -12,2 +12,2 @@
+-	goSQLDriverName       = "sqlite"
+-	sqlConstraintCodes    = sqlite3.SQLITE_CONSTRAINT | sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY | sqlite3.SQLITE_CONSTRAINT_UNIQUE
++	goSQLDriverName       = "sqlite3"
++	sqlConstraintCodes    = sqlite.CONSTRAINT
+@@ -22 +22 @@
+-		return sqlErr.Code()&sqlConstraintCodes != 0
++		return sqlErr.Code() == sqlConstraintCodes
+--- a/common/persistence/sql/sqlplugin/sqlite/plugin.go
++++ b/common/persistence/sql/sqlplugin/sqlite/plugin.go
+@@ -4,0 +5,3 @@
++	sqlite "github.com/ncruces/go-sqlite3"
++	sqlitedriver "github.com/ncruces/go-sqlite3/driver"
++	"github.com/ncruces/go-sqlite3/ext/fts5"
+@@ -87 +90,16 @@
+-	db, err := sqlx.Connect(goSQLDriverName, dsn)
++	rawDB, err := sqlitedriver.Open(dsn, func(connection *sqlite.Conn) error {
++		for _, flag := range []sqlite.DBConfig{sqlite.DBCONFIG_DQS_DDL, sqlite.DBCONFIG_DQS_DML} {
++			if _, err := connection.Config(flag, true); err != nil {
++				return err
++			}
++		}
++		return fts5.Register(connection)
++	})
++	if err != nil {
++		return nil, err
++	}
++	db := sqlx.NewDb(rawDB, goSQLDriverName)
++	err = db.Ping()
++	if err != nil {
++		_ = db.Close()
++	}
