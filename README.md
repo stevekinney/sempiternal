@@ -4,7 +4,7 @@ This workspace contains a framework-independent web integration for self-hosted 
 
 ## Setup
 
-Use the Node version in `.node-version` and the pnpm release in `package.json`.
+Use the Node version in `.node-version`, the pnpm release in `package.json`, and the Go version in `cli/go.mod` for the embedded Temporal server.
 
 ```sh
 npm install --global pnpm@12.21.0
@@ -13,9 +13,9 @@ pnpm exec playwright install chromium
 pnpm verify
 ```
 
-The [toolkit CLI](cli/README.md) can start an embedded local Temporal server with `temporal server start`. `pnpm test:parity` builds that CLI and uses it to start the server for the HTTP, CLI, and STDIO MCP parity tests.
+The [toolkit CLI](cli/README.md) starts the local development and fixture servers with `temporal server start`. The launchers build the toolkit binary with Go. `pnpm test:parity` uses the same server command for HTTP, CLI, and STDIO MCP parity tests.
 
-`pnpm test:temporal` runs a disposable server on loopback and provisions an owned namespace. `pnpm test:preview` enables the version-pinned Workflow Rules setting. `pnpm test:stress` exercises paginated history with bounded retention. `pnpm dev:temporal` starts a persistent loopback server with a repository-owned SQLite database. Pass `--ui` to enable the bundled UI.
+`pnpm test:temporal` runs a disposable server on loopback and provisions an owned namespace. `pnpm test:preview` enables the version-pinned Workflow Rules setting. `pnpm test:stress` exercises paginated history with bounded retention. `pnpm dev:temporal` starts a persistent loopback server with a repository-owned SQLite database. Run `pnpm dev:temporal --ui` to enable the bundled Web UI at `http://127.0.0.1:8233`.
 
 Run `pnpm test:service-auth` with Docker running to verify authenticated Temporal Service requests and file archival. The profile boots a digest-pinned Server 1.32.2 image with the default JWT ClaimMapper and Authorizer, using only generated fixture credentials and a loopback port.
 

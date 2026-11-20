@@ -4,7 +4,7 @@ This Go executable runs a local Temporal server and implements `workflow.describ
 
 ## Build and run
 
-Use Go 1.26.10 or later. From the repository root, build into the ignored artifact directory to keep this executable separate from the upstream fixture server binary.
+Use the Go version in `cli/go.mod`. From the repository root, build into the ignored artifact directory.
 
 ```sh
 mkdir -p artifacts
@@ -38,9 +38,9 @@ The client can discover and call `temporal_workflow_describe` and `temporal_work
 ./artifacts/temporal server start --port 0 --namespace orders --database ./orders.sqlite
 ```
 
-The command runs Temporal Server 1.32.2 in the foreground on loopback using SQLite. It uses port `7233` and namespace `default` unless you specify them. Use `--port 0` for an available port, repeat `--namespace` to provision multiple namespaces, and pass `--database` to keep state across restarts. Otherwise the command creates a temporary database and removes it at shutdown.
+The command runs Temporal Server 1.32.2 in the foreground on loopback using SQLite. It uses port `7233` and namespace `default` unless you specify them. Use `--port 0` for an available port, repeat `--namespace` to provision multiple namespaces, and pass `--database` to keep state across restarts. Otherwise the command creates a temporary database and removes it at shutdown. Use `--ui-port 8233` to serve the bundled Web UI on loopback. Repeat `--dynamic-config-value KEY=YAML_VALUE` to set Temporal dynamic configuration overrides for the lifetime of the server.
 
-For scripts, read the first line of stdout as JSON. It contains `address` and `namespaces` after the gRPC health check and namespace lookups pass. Server logs go to stderr. Send SIGINT or SIGTERM to stop the process. For a managed subprocess, pass `--shutdown-on-stdin-close` and keep a pipe to stdin open. Closing the write end requests graceful shutdown, including when the parent exits unexpectedly and the OS closes the pipe. The server discards any bytes sent to the pipe. Wait for the server process to exit before reopening its database.
+For scripts, read the first line of stdout as JSON. It contains `address` and `namespaces` after the gRPC health check and namespace lookups pass. When enabled, the ready Web UI URL appears as `uiUrl`. Server logs go to stderr. Send SIGINT or SIGTERM to stop the process. For a managed subprocess, pass `--shutdown-on-stdin-close` and keep a pipe to stdin open. Closing the write end requests graceful shutdown, including when the parent exits unexpectedly and the OS closes the pipe. The server discards any bytes sent to the pipe. Wait for the server process to exit before reopening its database.
 
 ## Start recovery
 

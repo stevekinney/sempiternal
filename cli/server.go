@@ -18,6 +18,8 @@ import (
 
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/server/chasm"
+	"go.temporal.io/server/chasm/lib/activity"
+	"go.temporal.io/server/chasm/lib/nexusoperation"
 	"go.temporal.io/server/common/cluster"
 	"go.temporal.io/server/common/config"
 	"go.temporal.io/server/common/dynamicconfig"
@@ -39,23 +41,54 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/health/grpc_health_v1"
+	"gopkg.in/yaml.v3"
 )
 
 const localServerHost = "127.0.0.1"
 
+type localServerOptions struct {
+	port, uiPort         int
+	database             string
+	namespaces           []string
+	dynamicConfiguration dynamicconfig.StaticClient
+}
+
+func localDynamicConfiguration() dynamicconfig.StaticClient {
+	return dynamicconfig.StaticClient{
+		dynamicconfig.HistoryCacheHostLevelMaxSize.Key():                         8096,
+		dynamicconfig.FrontendMaxNamespaceVisibilityRPSPerInstance.Key():         100,
+		activity.EnableStandaloneActivityOperatorCommands.Key():                  true,
+		dynamicconfig.FrontendEnableBatchOperationsForStandaloneActivities.Key(): true,
+		nexusoperation.Enabled.Key():                                             true,
+	}
+}
+
 func runServer(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("server start", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	port := flags.Int("port", 7233, "Loopback gRPC port (0 picks an available port)")
-	database := flags.String("database", "", "SQLite file (defaults to a temporary database)")
+	options := localServerOptions{dynamicConfiguration: localDynamicConfiguration()}
+	flags.IntVar(&options.port, "port", 7233, "Loopback gRPC port (0 picks an available port)")
+	flags.IntVar(&options.uiPort, "ui-port", 0, "Loopback Web UI port (0 disables the UI)")
+	flags.StringVar(&options.database, "database", "", "SQLite file (defaults to a temporary database)")
+	flags.Func("dynamic-config-value", "Temporal dynamic configuration KEY=YAML_VALUE (repeatable)", func(input string) error {
+		key, value, found := strings.Cut(input, "=")
+		if !found || key == "" || strings.TrimSpace(key) != key || strings.TrimSpace(value) == "" {
+			return fmt.Errorf("expected KEY=YAML_VALUE")
+		}
+		var decoded any
+		if err := yaml.Unmarshal([]byte(value), &decoded); err != nil {
+			return err
+		}
+		options.dynamicConfiguration[dynamicconfig.MakeKey(key)] = decoded
+		return nil
+	})
 	shutdownOnStdinClose := flags.Bool("shutdown-on-stdin-close", false, "Shut down when the parent closes stdin")
-	var namespaces []string
 	flags.Func("namespace", "Namespace to provision (repeatable, defaults to default)", func(name string) error {
 		if name == "" || strings.TrimSpace(name) != name {
 			return fmt.Errorf("namespace must be nonempty and have no surrounding whitespace")
 		}
-		if !slices.Contains(namespaces, name) {
-			namespaces = append(namespaces, name)
+		if !slices.Contains(options.namespaces, name) {
+			options.namespaces = append(options.namespaces, name)
 		}
 		return nil
 	})
@@ -82,12 +115,12 @@ func runServer(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 		}
 		return 2
 	}
-	if flags.NArg() != 0 || *port < 0 || *port > 65535 {
-		fmt.Fprintln(stderr, "Expected named options and a port between 0 and 65535.")
+	if flags.NArg() != 0 || options.port < 0 || options.port > 65535 || options.uiPort < 0 || options.uiPort > 65535 {
+		fmt.Fprintln(stderr, "Expected named options and ports between 0 and 65535.")
 		return 2
 	}
-	if len(namespaces) == 0 {
-		namespaces = []string{"default"}
+	if len(options.namespaces) == 0 {
+		options.namespaces = []string{"default"}
 	}
 	if *shutdownOnStdinClose {
 		lifetime, cancel := context.WithCancelCause(ctx)
@@ -101,7 +134,7 @@ func runServer(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 			cancel(err)
 		}()
 	}
-	if err := serveLocalTemporal(ctx, *port, *database, namespaces, stdout); err != nil {
+	if err := serveLocalTemporal(ctx, options, stdout); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
@@ -112,10 +145,11 @@ func runServer(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 	return 0
 }
 
-func serveLocalTemporal(ctx context.Context, port int, database string, namespaces []string, stdout io.Writer) (failure error) {
+func serveLocalTemporal(ctx context.Context, options localServerOptions, stdout io.Writer) (failure error) {
 	if ctx.Err() != nil {
 		return nil
 	}
+	database := options.database
 	if database == "" {
 		directory, err := os.MkdirTemp("", "temporal-local-")
 		if err != nil {
@@ -140,7 +174,7 @@ func serveLocalTemporal(ctx context.Context, port int, database string, namespac
 	for _, service := range temporal.DefaultServices {
 		requestedPort := 0
 		if service == string(primitives.FrontendService) {
-			requestedPort = port
+			requestedPort = options.port
 		}
 		reservation, err := net.Listen("tcp4", net.JoinHostPort(localServerHost, strconv.Itoa(requestedPort)))
 		if err != nil {
@@ -153,7 +187,17 @@ func serveLocalTemporal(ctx context.Context, port int, database string, namespac
 		}}
 		hosts[primitives.ServiceName(service)] = static.SingleLocalHost(reservation.Addr().String())
 	}
-	address := net.JoinHostPort(localServerHost, strconv.Itoa(configuredServices[string(primitives.FrontendService)].RPC.GRPCPort))
+	frontendName := string(primitives.FrontendService)
+	address := listeners[primitives.FrontendService].Addr().String()
+	httpListener, err := net.Listen("tcp4", net.JoinHostPort(localServerHost, "0"))
+	if err != nil {
+		return fmt.Errorf("reserve frontend HTTP port: %w", err)
+	}
+	defer httpListener.Close()
+	frontendService := configuredServices[frontendName]
+	frontendService.RPC.HTTPPort = httpListener.Addr().(*net.TCPAddr).Port
+	configuredServices[frontendName] = frontendService
+	httpAddress := httpListener.Addr().String()
 	const clusterName = "active"
 	sqlConfiguration := &config.SQL{
 		PluginName:        sqliteplugin.PluginName,
@@ -168,7 +212,7 @@ func serveLocalTemporal(ctx context.Context, port int, database string, namespac
 		return err
 	}
 	var namespaceConfigurations []*sqlite.NamespaceConfig
-	for _, name := range namespaces {
+	for _, name := range options.namespaces {
 		namespace, err := sqlite.NewNamespaceConfig(clusterName, name, false, nil)
 		if err != nil {
 			return err
@@ -190,7 +234,7 @@ func serveLocalTemporal(ctx context.Context, port int, database string, namespac
 			FailoverVersionIncrement: 10,
 			MasterClusterName:        clusterName, CurrentClusterName: clusterName,
 			ClusterInformation: map[string]cluster.ClusterInformation{
-				clusterName: {Enabled: true, InitialFailoverVersion: 1, RPCAddress: address},
+				clusterName: {Enabled: true, InitialFailoverVersion: 1, RPCAddress: address, HTTPAddress: httpAddress},
 			},
 		},
 	}
@@ -200,11 +244,17 @@ func serveLocalTemporal(ctx context.Context, port int, database string, namespac
 	configuration.NamespaceDefaults.Archival.History.State = "disabled"
 	configuration.NamespaceDefaults.Archival.Visibility.State = "disabled"
 	configuration.PublicClient.HostPort = address
+	configuration.PublicClient.HTTPHostPort = httpAddress
+	// Temporal constructs its frontend HTTP listener from the configured port.
+	if err := httpListener.Close(); err != nil {
+		return fmt.Errorf("release frontend HTTP port: %w", err)
+	}
 	server, err := temporal.NewServerFx(
 		localServerModule(listeners),
 		temporal.WithConfig(configuration),
 		temporal.ForServices(temporal.DefaultServices),
 		temporal.WithStaticHosts(hosts),
+		temporal.WithDynamicConfigClient(options.dynamicConfiguration),
 		temporal.WithLogger(log.NewZapLogger(log.BuildZapLogger(log.Config{Level: "warn"}))),
 	)
 	if err != nil {
@@ -221,7 +271,7 @@ func serveLocalTemporal(ctx context.Context, port int, database string, namespac
 			failure = errors.Join(failure, fmt.Errorf("stop local Temporal server: %w", err))
 		}
 	}()
-	if err := waitForLocalTemporal(ctx, address, namespaces); err != nil {
+	if err := waitForLocalTemporal(ctx, address, options.namespaces); err != nil {
 		if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
 			return nil
 		}
@@ -230,10 +280,23 @@ func serveLocalTemporal(ctx context.Context, port int, database string, namespac
 	if ctx.Err() != nil {
 		return nil
 	}
+	var uiURL string
+	if options.uiPort != 0 {
+		localUI, err := startLocalUI(ctx, address, options.uiPort)
+		if err != nil {
+			if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
+				return nil
+			}
+			return err
+		}
+		defer localUI.stop()
+		uiURL = localUI.url
+	}
 	ready := struct {
 		Address    string   `json:"address"`
 		Namespaces []string `json:"namespaces"`
-	}{Address: address, Namespaces: namespaces}
+		UIURL      string   `json:"uiUrl,omitempty"`
+	}{Address: address, Namespaces: options.namespaces, UIURL: uiURL}
 	if err := json.NewEncoder(stdout).Encode(ready); err != nil {
 		return fmt.Errorf("report local Temporal address: %w", err)
 	}

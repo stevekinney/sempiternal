@@ -18,10 +18,7 @@ import {
   Runtime,
   Worker,
 } from '@temporalio/worker';
-import {
-  isolateTemporalCli,
-  temporalExecutable,
-} from '../../tooling/temporal-cli.ts';
+import { toolkitExecutable } from '../../tooling/temporal-server.ts';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import type { probeWorkflow } from './workflows.ts';
 
@@ -66,10 +63,19 @@ export const operationErrorMatches =
     error.detail.code === code &&
     (outcome === undefined || error.detail.outcome === outcome);
 
+type FixtureServerOptions = {
+  database?: string;
+  flags?: readonly string[];
+  serverExecutable?: string;
+};
+
 /** Start the toolkit binary and wait for its confirmed gRPC endpoint. */
-async function startToolkitServer(executable: string, namespaces: string[]) {
+export async function startToolkitServer(
+  namespaces: string[],
+  { database, flags = [], serverExecutable }: FixtureServerOptions = {},
+) {
   const child = spawn(
-    executable,
+    serverExecutable ?? (await toolkitExecutable()),
     [
       'server',
       'start',
@@ -77,6 +83,8 @@ async function startToolkitServer(executable: string, namespaces: string[]) {
       '--port',
       '0',
       ...namespaces.flatMap((name) => ['--namespace', name]),
+      ...(database ? ['--database', database] : []),
+      ...flags.flatMap((value) => ['--dynamic-config-value', value]),
     ],
     { stdio: ['pipe', 'pipe', 'pipe'] },
   );
@@ -141,33 +149,6 @@ async function startToolkitServer(executable: string, namespaces: string[]) {
   }
 }
 
-async function startPinnedFixtureServer(
-  namespace: string,
-  handlerNamespace: string,
-  options: { database?: string; flags?: readonly string[] },
-) {
-  return TestWorkflowEnvironment.createLocal({
-    server: {
-      executable: { type: 'existing-path', path: await temporalExecutable() },
-      ip: '127.0.0.1',
-      namespace,
-      ui: false,
-      dbFilename: options.database,
-      log: { format: 'pretty', level: 'error' },
-      searchAttributes,
-      extraArgs: [
-        ...(await isolateTemporalCli()),
-        '--namespace',
-        handlerNamespace,
-        ...(options.flags ?? []).flatMap((flag) => [
-          '--dynamic-config-value',
-          flag,
-        ]),
-      ],
-    },
-  });
-}
-
 export async function withTemporalFixture<T>(
   assertions: (context: {
     environment: TestWorkflowEnvironment;
@@ -178,9 +159,7 @@ export async function withTemporalFixture<T>(
     probe: { workflowId: string; runId: string };
     workflowBundle: WorkflowBundleWithSourceMap;
   }) => Promise<T>,
-  options:
-    | { database?: string; flags?: readonly string[]; serverExecutable?: never }
-    | { serverExecutable: string; database?: never; flags?: never } = {},
+  options: FixtureServerOptions = {},
 ) {
   const prefix = `toolkit-${randomUUID()}`;
   const namespace = prefix;
@@ -197,18 +176,14 @@ export async function withTemporalFixture<T>(
     }),
   });
 
-  await using server = options.serverExecutable
-    ? await startToolkitServer(options.serverExecutable, [
-        namespace,
-        handlerNamespace,
-      ])
-    : undefined;
-  const environment = server
-    ? await TestWorkflowEnvironment.createFromExistingServer({
-        address: server.address,
-        namespace,
-      })
-    : await startPinnedFixtureServer(namespace, handlerNamespace, options);
+  await using server = await startToolkitServer(
+    [namespace, handlerNamespace],
+    options,
+  );
+  const environment = await TestWorkflowEnvironment.createFromExistingServer({
+    address: server.address,
+    namespace,
+  });
   try {
     const health = await environment.connection.healthService.check({
       service: '',
@@ -222,19 +197,17 @@ export async function withTemporalFixture<T>(
         }),
       ),
     );
-    if (server) {
-      await environment.connection.operatorService.addSearchAttributes({
-        namespace,
-        searchAttributes: Object.fromEntries(
-          searchAttributes.map(({ name, type }) => [
-            name,
-            proto.temporal.api.enums.v1.IndexedValueType[
-              `INDEXED_VALUE_TYPE_${type}`
-            ],
-          ]),
-        ),
-      });
-    }
+    await environment.connection.operatorService.addSearchAttributes({
+      namespace,
+      searchAttributes: Object.fromEntries(
+        searchAttributes.map(({ name, type }) => [
+          name,
+          proto.temporal.api.enums.v1.IndexedValueType[
+            `INDEXED_VALUE_TYPE_${type}`
+          ],
+        ]),
+      ),
+    });
     const schema =
       await environment.connection.operatorService.listSearchAttributes({
         namespace,

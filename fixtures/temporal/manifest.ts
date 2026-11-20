@@ -6,12 +6,8 @@ import { defaultPayloadConverter } from '@temporalio/common';
 import proto from '@temporalio/proto';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { z } from 'zod';
-import {
-  isolateTemporalCli,
-  temporalExecutable,
-} from '../../tooling/temporal-cli.ts';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
-import { probeDefinition, until } from './environment.ts';
+import { probeDefinition, startToolkitServer, until } from './environment.ts';
 
 const ownedRoot = fileURLToPath(
   new URL('../../.toolkit/fixtures/', import.meta.url),
@@ -33,7 +29,15 @@ const expectations = z.strictObject({
 });
 const manifestSchema = z.strictObject({
   version: z.literal(2),
-  toolchain: z.unknown(),
+  toolchain: z
+    .object({
+      temporalServer: z.string(),
+      temporalSdk: z.string(),
+      temporalProto: z.string(),
+      temporalSdkCommit: z.string(),
+      temporalCoreCommit: z.string(),
+    })
+    .passthrough(),
   profile: fixtureProfileSchema,
   scenario: z.string().optional(),
   featureFlags: z.array(z.string()),
@@ -215,7 +219,15 @@ export async function verifySavedManifest(input: string) {
   const manifest = manifestSchema.parse(
     JSON.parse(await readFile(path, 'utf8')),
   );
-  assert.deepEqual(manifest.toolchain, toolchain);
+  for (const key of [
+    'temporalServer',
+    'temporalSdk',
+    'temporalProto',
+    'temporalSdkCommit',
+    'temporalCoreCommit',
+  ] as const) {
+    assert.equal(manifest.toolchain[key], toolchain[key], `Fixture ${key}`);
+  }
   assert.deepEqual(
     manifest.featureFlags,
     toolchain.featureFlags[manifest.profile],
@@ -225,23 +237,13 @@ export async function verifySavedManifest(input: string) {
   assert.equal(handlerNamespace, `${prefix}-nexus`);
   assert.equal(taskQueue, `${prefix}-workflow`);
   assert.equal(manifest.probe.workflowId, `${prefix}-probe`);
-  const executable = await temporalExecutable();
-  const configuration = await isolateTemporalCli();
-  const environment = await TestWorkflowEnvironment.createLocal({
-    server: {
-      executable: { type: 'existing-path', path: executable },
-      ip: '127.0.0.1',
-      namespace: manifest.ownership.namespace,
-      ui: false,
-      dbFilename: database,
-      extraArgs: [
-        ...configuration,
-        ...manifest.featureFlags.flatMap((flag) => [
-          '--dynamic-config-value',
-          flag,
-        ]),
-      ],
-    },
+  await using server = await startToolkitServer([namespace, handlerNamespace], {
+    database,
+    flags: manifest.featureFlags,
+  });
+  const environment = await TestWorkflowEnvironment.createFromExistingServer({
+    address: server.address,
+    namespace,
   });
   try {
     const observation = await verifyFixtureProbe(

@@ -13,7 +13,7 @@
     "format:check": "prettier --check .",
     "inventory": "node tooling/inventory.ts",
     "inventory:check": "node tooling/inventory.ts --check",
-    "dev:temporal": "node tooling/temporal-cli.ts --start",
+    "dev:temporal": "node tooling/temporal-server.ts",
     "fixtures:seed": "pnpm --filter temporal-gateway run build && pnpm --filter @temporal-toolkit/temporal-fixture run seed",
     "fixtures:verify": "pnpm --filter @temporal-toolkit/temporal-fixture run verify",
     "test:unit": "pnpm -r --if-present run test:unit",
