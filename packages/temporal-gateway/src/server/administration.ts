@@ -1,3 +1,4 @@
+import { inspectVisibilityCount } from '../visibility.js';
 import type { Connection, Client } from '@temporalio/client';
 import type { DataConverter } from '@temporalio/common';
 import proto from '@temporalio/proto';
@@ -144,12 +145,17 @@ export function createAdministrationOperations(
         observation: normalizeMessage(service.ListNamespacesResponse, response),
       };
     }),
-    read(namespace.searchAttributeSchema, async (input) =>
-      normalizeMessage(
+    read(namespace.searchAttributeSchema, async (input) => {
+      const observation = normalizeMessage(
         operator.ListSearchAttributesResponse,
         await connection.operatorService.listSearchAttributes(input),
-      ),
-    ),
+      );
+      return namespace.searchAttributeSchema.output.parse({
+        systemAttributes: observation.systemAttributes ?? {},
+        customAttributes: observation.customAttributes ?? {},
+        storageSchema: observation.storageSchema ?? {},
+      });
+    }),
     command(
       namespace.register,
       async (
@@ -327,12 +333,15 @@ export function createAdministrationOperations(
         await connection.healthService.check({ service: '' }),
       );
     }),
-    read(namespace.indexSearchAttributeSchema, async () =>
-      normalizeMessage(
+    read(namespace.indexSearchAttributeSchema, async () => {
+      const observation = normalizeMessage(
         service.GetSearchAttributesResponse,
         await rpc.getSearchAttributes({}),
-      ),
-    ),
+      );
+      return namespace.indexSearchAttributeSchema.output.parse({
+        keys: observation.keys ?? {},
+      });
+    }),
     read(schedule.matchingTimes, async ({ start, end, ...input }) => {
       const response = await rpc.listScheduleMatchingTimes({
         ...input,
@@ -350,16 +359,25 @@ export function createAdministrationOperations(
         ),
       };
     }),
-    read(schedule.describe, async (input) =>
-      normalizeMessage(
+    read(schedule.describe, async (input) => {
+      const observation = normalizeMessage(
         service.DescribeScheduleResponse,
         await rpc.describeSchedule(input),
-      ),
-    ),
+      );
+      const { schedule: definition, info, conflictToken } = observation;
+      return schedule.describe.output.parse({
+        schedule: definition,
+        info,
+        conflictToken,
+        observation,
+      });
+    }),
     read(schedule.count, async (input) =>
-      normalizeMessage(
-        service.CountSchedulesResponse,
-        await rpc.countSchedules(input),
+      inspectVisibilityCount(
+        normalizeMessage(
+          service.CountSchedulesResponse,
+          await rpc.countSchedules(input),
+        ),
       ),
     ),
     page(

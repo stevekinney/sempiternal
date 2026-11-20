@@ -6,10 +6,10 @@ import { Client } from '@temporalio/client';
 import proto from '@temporalio/proto';
 import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import {
+  readTaskQueueSection,
   activityOperations,
   namespaceOperations,
   wireRecordSchema,
-  workerOperations,
   workflowControlOperations,
   workflowOperations,
 } from 'temporal-gateway';
@@ -365,10 +365,7 @@ export async function verifyOperationalDomains(options: {
       taskQueue,
       taskType: 'workflow' as const,
     };
-    const pollers = await transport.execute(workerOperations.queueSection, {
-      queue,
-      section: 'pollers',
-    });
+    const pollers = await readTaskQueueSection(transport, queue, 'pollers');
     assert.ok(Array.isArray(pollers.pollers) && pollers.pollers.length >= 1);
     const schema = await transport.execute(
       namespaceOperations.searchAttributeSchema,
@@ -418,7 +415,7 @@ export async function verifyOperationalDomains(options: {
       runId: activity.runId,
     });
     assert.ok(
-      found.outcome,
+      found.state === 'completed',
       'Temporal reports a closed standalone Activity outcome',
     );
     const namespaceClient = new Client({ connection, namespace });

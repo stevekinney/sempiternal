@@ -39,6 +39,27 @@ export function readWorkflowPage(
 }
 ```
 
+## Protobuf projections
+
+[`protobuf-coverage.json`](protobuf-coverage.json) inventories every declared `oneof` in the pinned Temporal API. `gatewayReachable` means a group occurs in the request or response graph of an installed adapter. The server checks for conflicting variants throughout normalized protobuf observations, including repeated and mapped messages. A reachable field may be part of the SDK protocol or a raw observation.
+
+History uses `event.type` to narrow `event.attributes`. `inspectFailure` exposes a typed `info` variant and keeps `cause` separate. `inspectTemporalLink` distinguishes both the target kind and the event-reference kind. A Workflow event link can name an event ID, a request ID, or the execution alone. Temporal UI's History guards and route checks are useful examples of the distinctions these projections make explicit. [Temporal UI event types](https://github.com/temporalio/ui/blob/f88de6aa96252647d1179e628273edf02cee07c3/src/lib/types/events.ts) · [Temporal UI links](https://github.com/temporalio/ui/blob/f88de6aa96252647d1179e628273edf02cee07c3/src/lib/utilities/event-link.ts)
+
+Completed Workflow Updates carry a tagged `outcome`. Admitted and accepted Updates can be polled using their exact execution and Update ID. Standalone Activity and Nexus reads expose the same success or failure distinction when an outcome was returned. Successful Nexus outcomes contain one payload. Activity retry state is available separately when Temporal reports it. `inspectTemporalCallback` projects the recorded destination and its links. Use encoded History export for SDK replay.
+
+| Operation family | Presence and validation rules |
+| --- | --- |
+| Workflow | Start and Signal-with-Start distinguish a new run from an existing run. The first Run ID is present when the server supplies deduplication evidence. Query rejection is a conflict. Completed Updates require one outcome, and Update-with-Start returns its ordered start and update results. Describe projects the recorded versioning override. |
+| History and replay | A recognized event requires its matching attribute slot. A start event cannot inherit both pinned and auto-upgrade behavior. Encoded replay restores the original protobuf shape. |
+| Task queues and deployments | Pollers and partitions are arrays. Statistics and configuration distinguish an absent report from zero values. Routing has explicit unversioned targets and ramp state. Deployment version statistics distinguish unrequested and unreported data. Deployment writes take an explicit version or unversioned target. |
+| Activities and Nexus | Start distinguishes new and reused runs. Describe requires execution info and returns callback arrays. Optional input and outcome still depend on request flags and lifecycle. Result polls distinguish pending and completed, and only asynchronous Nexus starts can supply an operation token. |
+| Visibility and schedules | Visibility counters expose decimal totals and positional payload values with per-group decimal counts. Schedule updates take the conflict token earned from Describe. |
+| Batch | Start selects either a Visibility query or exact executions. Describe models the returned selection and normalizes zero counts. A server can omit target information. |
+| Namespace and cluster | Resource changes remain scoped. Search Attribute maps default to empty maps. Workflow Rule listing returns an explicit continuation cursor. Namespace settings, cluster metadata, and Workflow Rule details retain normalized wire values. |
+| SDK and control-plane RPCs | Worker task completions, matching internals, and service APIs without an installed adapter stay at the SDK boundary. The RPC inventory records their dispositions. |
+
+On Temporal 1.32.2, a pinned override requires both an exact version and the pinned behavior enum. Auto-upgrade requires the selected boolean to be true. One-time routing requires an exact target and clears after a task completes there. [Temporal 1.32.2 override validation](https://github.com/temporalio/temporal/blob/v1.32.2/common/worker_versioning/worker_versioning.go#L751) · [Workflow Service protobuf](https://github.com/temporalio/sdk-rust/blob/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/request_response.proto)
+
 ## Server ownership
 
 Import `connectTemporal`, `createOperationExecutor`, and `createHttpHandler` from `temporal-gateway/server`. Keep the connection in the host, close it at shutdown, and use the host's request principal to build `RequestContext`. Install only the operation adapters that your endpoint serves. The [server barrel](../packages/temporal-gateway/src/server/index.ts) includes Workflow, Worker, Activity, Nexus, administration, payload, and Workflow Streams adapters.

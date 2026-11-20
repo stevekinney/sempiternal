@@ -7,6 +7,7 @@ import proto from '@temporalio/proto';
 import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import { Worker } from '@temporalio/worker';
 import {
+  readTaskQueueSection,
   activityOperations,
   wireRecordSchema,
   workerOperations,
@@ -196,10 +197,11 @@ export async function verifyWorkerLifecycle(options: {
       ),
       noHeartbeatQueue,
     );
-    const pollers = await transport.execute(workerOperations.queueSection, {
-      queue: queueReference(noHeartbeatQueue),
-      section: 'pollers',
-    });
+    const pollers = await readTaskQueueSection(
+      transport,
+      queueReference(noHeartbeatQueue),
+      'pollers',
+    );
     assert.ok(Array.isArray(pollers.pollers) && pollers.pollers.length > 0);
     assert.deepEqual(await rows(noHeartbeatQueue), []);
     await stop('SIGTERM');

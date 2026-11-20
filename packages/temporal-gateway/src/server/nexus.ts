@@ -1,12 +1,16 @@
+import { inspectFailure } from '../failure.js';
+import { inspectVisibilityCount } from '../visibility.js';
 import type { Connection, Client } from '@temporalio/client';
 import type { DataConverter } from '@temporalio/common';
 import proto from '@temporalio/proto';
 import Long from 'long';
+import { inspectSinglePayloadOutcome } from '../execution-outcome.js';
 import { nexusOperations as nexus } from '../operations/nexus.js';
 import { workflowOperations } from '../workflow.js';
 import type { HistoryEvent } from '../workflow.js';
 import { TemporalOperationError } from '../protocol.js';
-import type { WirePayload } from '../wire.js';
+import type { WirePayload, WireRecord } from '../wire.js';
+import { wireRecordSchema } from '../wire.js';
 import { createPayloadEncoder } from './data-converter.js';
 import { normalizeHistoryEvent, normalizeMessage } from './protobuf.js';
 import {
@@ -20,6 +24,12 @@ import {
 const { api } = proto.temporal;
 const service = api.workflowservice.v1;
 const operator = api.operatorservice.v1;
+
+function observedNexusOutcome(raw: WireRecord) {
+  return raw.result === undefined && raw.failure === undefined
+    ? undefined
+    : inspectSinglePayloadOutcome(raw);
+}
 
 async function standalone<T>(operationId: string, dispatch: () => Promise<T>) {
   try {
@@ -252,19 +262,44 @@ export function createNexusOperations(
           input.requestId,
         ),
         runId: response.runId,
-        started: response.started,
+        disposition: response.started
+          ? ('started' as const)
+          : ('reused' as const),
       };
     }),
-    read(nexus.describe, async (input) =>
-      normalizeMessage(
+    read(nexus.describe, async ({ longPollToken, ...input }) => {
+      const raw = normalizeMessage(
         service.DescribeNexusOperationExecutionResponse,
         await standalone(nexus.describe.descriptor.id, () =>
-          rpc.describeNexusOperationExecution(input),
+          rpc.describeNexusOperationExecution({
+            ...input,
+            longPollToken: token(longPollToken),
+          }),
         ),
-      ),
-    ),
-    read(nexus.result, async (input) =>
-      normalizeMessage(
+      );
+      if (raw.runId !== input.runId)
+        throw new Error('Nexus describe returned a different execution');
+      const {
+        result: _result,
+        failure: _failure,
+        input: payload,
+        ...fields
+      } = raw;
+      const { lastAttemptFailure, ...info } = wireRecordSchema.parse(raw.info);
+      return nexus.describe.output.parse({
+        ...fields,
+        info,
+        input: input.includeInput ? payload : undefined,
+        outcome: input.includeOutcome ? observedNexusOutcome(raw) : undefined,
+        lastAttemptFailure:
+          lastAttemptFailure === undefined
+            ? undefined
+            : inspectFailure(wireRecordSchema.parse(lastAttemptFailure)),
+        completionCallbacks: raw.completionCallbacks ?? [],
+      });
+    }),
+    read(nexus.result, async (input) => {
+      const raw = normalizeMessage(
         service.PollNexusOperationExecutionResponse,
         await standalone(nexus.result.descriptor.id, () =>
           rpc.pollNexusOperationExecution({
@@ -274,13 +309,28 @@ export function createNexusOperations(
                 .NEXUS_OPERATION_WAIT_STAGE_CLOSED,
           }),
         ),
-      ),
-    ),
+      );
+      const outcome = observedNexusOutcome(raw);
+      if (raw.runId && raw.runId !== input.runId)
+        throw new Error('Nexus poll returned a different execution');
+      return nexus.result.output.parse({
+        runId: input.runId,
+        waitStage: raw.waitStage ?? 0,
+        operationToken: raw.operationToken || undefined,
+        propagatedNexusSerializationContext:
+          raw.propagatedNexusSerializationContext,
+        ...(outcome === undefined
+          ? { state: 'pending' }
+          : { state: 'completed', outcome }),
+      });
+    }),
     read(nexus.count, async (input) =>
-      normalizeMessage(
-        service.CountNexusOperationExecutionsResponse,
-        await standalone(nexus.count.descriptor.id, () =>
-          rpc.countNexusOperationExecutions(input),
+      inspectVisibilityCount(
+        normalizeMessage(
+          service.CountNexusOperationExecutionsResponse,
+          await standalone(nexus.count.descriptor.id, () =>
+            rpc.countNexusOperationExecutions(input),
+          ),
         ),
       ),
     ),

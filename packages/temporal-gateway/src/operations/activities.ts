@@ -1,9 +1,13 @@
 import { z } from 'zod';
+import { visibilityCountSchema } from '../visibility.js';
+import { temporalFailureSchema } from '../failure.js';
+import { payloadsOutcomeSchema } from '../execution-outcome.js';
 import { defineOperation } from '../operation.js';
 import type { ConnectionContext, ResourceReference } from '../references.js';
 import { runIdSchema, workflowExecutionSchema } from '../references.js';
 import {
   base64Schema,
+  payloadSchema,
   messageInputSchema,
   wireRecordSchema,
   wireValueSchema,
@@ -17,11 +21,36 @@ import {
   namespaceReference,
   pagedRead,
   rawCommand,
-  rawRead,
   requestId,
 } from './shared.js';
 
 const activity = { ...namespaceInput, activityId: name, runId: runIdSchema };
+const observedActivity = z.strictObject({
+  runId: runIdSchema,
+  outcome: payloadsOutcomeSchema.optional(),
+  retryState: z.number().int().optional(),
+  info: wireRecordSchema,
+  input: z.array(payloadSchema).optional(),
+  heartbeatDetails: z.array(payloadSchema).optional(),
+  lastFailure: temporalFailureSchema.optional(),
+  longPollToken: base64Schema.optional(),
+  callbacks: z.array(wireRecordSchema),
+  propagatedNexusSerializationContext: wireRecordSchema.optional(),
+});
+const pollIdentity = {
+  runId: runIdSchema,
+  retryState: z.number().int().optional(),
+  propagatedNexusSerializationContext: wireRecordSchema.optional(),
+};
+const polledResult = z.discriminatedUnion('state', [
+  z.strictObject({ ...pollIdentity, state: z.literal('pending') }),
+  z.strictObject({
+    ...pollIdentity,
+    state: z.literal('completed'),
+    outcome: payloadsOutcomeSchema,
+  }),
+]);
+
 const activityReference = (
   input: { namespace: string; activityId: string; runId: string },
   { connectionId }: ConnectionContext,
@@ -142,18 +171,27 @@ export const activityOperations = {
           !!input.scheduleToCloseTimeout || !!input.startToCloseTimeout,
         'An Activity execution timeout is required',
       ),
-    output: acknowledgementSchema.extend({ runId: runIdSchema }),
+    output: acknowledgementSchema.extend({
+      runId: runIdSchema,
+      disposition: z.enum(['started', 'reused']),
+    }),
     reference: namespaceReference,
     invalidates,
     correlation: (input) => ({ requestId: input.requestId }),
   }),
-  describe: rawRead({
+  describe: defineOperation({
     id: 'standalone-activity.describe',
+    family: 'standalone-activity',
+    behavior: 'read',
     input: z.strictObject({
       ...activity,
       includeInput: z.boolean().optional(),
       includeOutcome: z.boolean().optional(),
+      longPollToken: base64Schema.min(1).optional(),
+      includeHeartbeatDetails: z.boolean().default(true),
+      includeLastFailure: z.boolean().default(true),
     }),
+    output: observedActivity,
     reference: activityReference,
   }),
   result: defineOperation({
@@ -161,7 +199,7 @@ export const activityOperations = {
     family: 'standalone-activity',
     behavior: 'observation',
     input: z.strictObject(activity),
-    output: wireRecordSchema,
+    output: polledResult,
     reference: activityReference,
   }),
   list: pagedRead({
@@ -169,8 +207,11 @@ export const activityOperations = {
     input: z.strictObject(criteria),
     reference: namespaceReference,
   }),
-  count: rawRead({
+  count: defineOperation({
     id: 'standalone-activity.count',
+    family: 'standalone-activity',
+    behavior: 'read',
+    output: visibilityCountSchema,
     input: z.strictObject({ ...namespaceInput, query: criteria.query }),
     reference: namespaceReference,
   }),

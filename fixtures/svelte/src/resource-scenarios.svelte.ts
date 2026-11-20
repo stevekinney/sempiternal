@@ -1,4 +1,5 @@
 import { tick } from 'svelte';
+import { taskQueueSections } from './task-queue-scenario.js';
 import {
   createAttachedNexusResource,
   createHistoryResource,
@@ -374,7 +375,9 @@ async function nexusIdentitiesAndScope() {
   const permitted = createFakeTransport(context, ({ operation }) =>
     operation === 'attached-nexus.describe'
       ? { historyIncomplete: false, events: [] }
-      : { observation: operation },
+      : operation === 'standalone-nexus.describe'
+        ? { runId: execution.runId, info: {}, completionCallbacks: [] }
+        : { observation: operation },
   );
   const changedSession = createFakeTransport(
     { ...context, authorizationKey: 'second' },
@@ -425,7 +428,7 @@ async function nexusIdentitiesAndScope() {
     check(
       endpoint.result?.data.observation === 'nexus-endpoint.describe' &&
         attached.result?.data.historyIncomplete === false &&
-        standalone.result?.data.observation === 'standalone-nexus.describe',
+        standalone.result?.data.runId === execution.runId,
       'A Nexus resource did not expose its own observation',
     );
     transport = changedSession;
@@ -492,4 +495,5 @@ export const resourceScenarios = {
   historyReferenceChanges,
   nexusIdentitiesAndScope,
   intersectionAttachmentCleanup,
+  taskQueueSections,
 };

@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import { Worker } from '@temporalio/worker';
 import {
+  readTaskQueueSection,
   activityOperations,
-  wireRecordSchema,
   workerOperations,
 } from 'temporal-gateway';
 import type { OperationTransport, TaskQueueReference } from 'temporal-gateway';
@@ -27,10 +27,7 @@ export async function verifyTaskQueueFairness(options: {
     taskType: 'activity',
   };
   const operations = workerOperations;
-  const pollers = await transport.execute(operations.queueSection, {
-    queue,
-    section: 'pollers',
-  });
+  const pollers = await readTaskQueueSection(transport, queue, 'pollers');
   assert.deepEqual(pollers.pollers, []);
   const partitions = await transport.execute(operations.partitions, { queue });
   assert.ok(Array.isArray(partitions.activityTaskQueuePartitions));
@@ -44,35 +41,26 @@ export async function verifyTaskQueueFairness(options: {
     defaultFairnessRateLimit: limit,
     fairnessWeights: { heavy: 4, temporary: 2 },
   });
-  const readConfiguration = async (signal: AbortSignal) =>
-    wireRecordSchema.parse(
-      (
-        await transport.execute(
-          operations.queueSection,
-          { queue, section: 'configuration' },
-          { signal },
-        )
-      ).configuration ?? {},
-    );
+  const readConfiguration = (signal: AbortSignal) =>
+    readTaskQueueSection(transport, queue, 'configuration', { signal });
   const configured = await until(
     'queue weight and rate changes',
     readConfiguration,
-    (configuration) =>
-      configuration.queueRateLimit !== undefined &&
-      configuration.fairnessKeysRateLimitDefault !== undefined &&
-      configuration.fairnessWeightOverrides !== undefined,
+    (result) =>
+      result.state === 'reported' &&
+      result.configuration.queueRateLimit.mode === 'limited' &&
+      result.configuration.fairnessKeysRateLimitDefault.mode === 'limited' &&
+      result.configuration.fairnessWeightOverrides.temporary === 2,
   );
+  assert.ok(configured.state === 'reported');
   for (const rate of [
-    configured.queueRateLimit,
-    configured.fairnessKeysRateLimitDefault,
+    configured.configuration.queueRateLimit,
+    configured.configuration.fairnessKeysRateLimitDefault,
   ]) {
-    assert.equal(
-      wireRecordSchema.parse(wireRecordSchema.parse(rate).rateLimit)
-        .requestsPerSecond,
-      limit.requestsPerSecond,
-    );
+    assert.ok(rate.mode === 'limited');
+    assert.equal(rate.requestsPerSecond, limit.requestsPerSecond);
   }
-  assert.deepEqual(configured.fairnessWeightOverrides, {
+  assert.deepEqual(configured.configuration.fairnessWeightOverrides, {
     heavy: 4,
     temporary: 2,
   });
@@ -85,20 +73,14 @@ export async function verifyTaskQueueFairness(options: {
   const reset = await until(
     'queue rate reset and weight removal',
     readConfiguration,
-    (configuration) => {
-      const overrides = wireRecordSchema.parse(
-        configuration.fairnessWeightOverrides ?? {},
-      );
-      return (
-        !overrides.temporary &&
-        !wireRecordSchema.parse(configuration.queueRateLimit ?? {}).rateLimit &&
-        !wireRecordSchema.parse(
-          configuration.fairnessKeysRateLimitDefault ?? {},
-        ).rateLimit
-      );
-    },
+    (result) =>
+      result.state === 'reported' &&
+      result.configuration.fairnessWeightOverrides.temporary === undefined &&
+      result.configuration.queueRateLimit.mode === 'default' &&
+      result.configuration.fairnessKeysRateLimitDefault.mode === 'default',
   );
-  assert.deepEqual(reset.fairnessWeightOverrides, { heavy: 4 });
+  assert.ok(reset.state === 'reported');
+  assert.deepEqual(reset.configuration.fairnessWeightOverrides, { heavy: 4 });
 
   const runs: { activityId: string; runId: string; fairnessKey: string }[] = [];
   for (let index = 0; index < 48; index++) {
@@ -120,20 +102,14 @@ export async function verifyTaskQueueFairness(options: {
   const backlog = await until(
     'both keys in the offline Activity backlog',
     (signal) =>
-      transport.execute(
-        operations.queueSection,
-        { queue, section: 'statistics' },
-        { signal },
-      ),
-    ({ statistics }) =>
-      Number(
-        wireRecordSchema.parse(statistics ?? {}).approximateBacklogCount ?? 0,
-      ) >= runs.length,
+      readTaskQueueSection(transport, queue, 'statistics', { signal }),
+    (result) =>
+      result.state === 'reported' &&
+      BigInt(result.statistics.approximateBacklogCount) >= BigInt(runs.length),
   );
-  assert.ok(backlog.statistics);
-  const priorityBreakdown = wireRecordSchema.parse(backlog.byPriority);
-  assert.ok(priorityBreakdown['3']);
-  assert.equal(priorityBreakdown['1'], undefined);
+  assert.ok(backlog.state === 'reported');
+  assert.ok(backlog.byPriority['3']);
+  assert.equal(backlog.byPriority['1'], undefined);
 
   const dispatched: string[] = [];
   const worker = await Worker.create({

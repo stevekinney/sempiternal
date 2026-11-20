@@ -1,3 +1,4 @@
+import { visibilityCountSchema } from '../visibility.js';
 import { z } from 'zod';
 import { defineOperation } from '../operation.js';
 import type { ConnectionContext, ResourceReference } from '../references.js';
@@ -7,6 +8,7 @@ import {
 } from '../references.js';
 import {
   base64Schema,
+  decimalSchema,
   messageInputSchema,
   preciseTimeSchema,
   wireRecordSchema,
@@ -93,8 +95,16 @@ const backfillWindow = z
   }, 'Each backfill window must be positive and at most 24 hours.');
 
 export const scheduleOperations = {
-  describe: rawRead({
+  describe: defineOperation({
     id: 'schedule.describe',
+    family: 'schedule',
+    behavior: 'read',
+    output: z.strictObject({
+      schedule: wireRecordSchema,
+      info: wireRecordSchema,
+      conflictToken: base64Schema.min(1),
+      observation: wireRecordSchema,
+    }),
     input: z.strictObject(schedule),
     reference: scheduleReference,
   }),
@@ -130,8 +140,11 @@ export const scheduleOperations = {
     input: z.strictObject(criteria),
     reference: namespaceReference,
   }),
-  count: rawRead({
+  count: defineOperation({
     id: 'schedule.count',
+    family: 'schedule',
+    behavior: 'read',
+    output: visibilityCountSchema,
     input: z.strictObject({ ...namespaceInput, query: criteria.query }),
     reference: namespaceReference,
   }),
@@ -209,8 +222,26 @@ export const batchOperations = {
     input: z.strictObject({ ...namespaceInput, ...pageInput }),
     reference: namespaceReference,
   }),
-  describe: rawRead({
+  describe: defineOperation({
     id: 'batch.describe',
+    family: 'batch',
+    behavior: 'read',
+    output: z.strictObject({
+      jobId: name,
+      state: z.number().int(),
+      totalOperationCount: decimalSchema,
+      completeOperationCount: decimalSchema,
+      failureOperationCount: decimalSchema,
+      target: z.discriminatedUnion('type', [
+        z.strictObject({ type: z.literal('query'), query: z.string().min(1) }),
+        z.strictObject({
+          type: z.literal('exact'),
+          executions: z.array(wireRecordSchema).min(1),
+        }),
+        z.strictObject({ type: z.literal('unreported') }),
+      ]),
+      observation: wireRecordSchema,
+    }),
     input: z.strictObject(job),
     reference: batchReference,
   }),
@@ -286,8 +317,15 @@ export const namespaceOperations = {
     input: z.strictObject(pageInput),
     reference: connection,
   }),
-  searchAttributeSchema: rawRead({
+  searchAttributeSchema: defineOperation({
     id: 'namespace.search-attributes',
+    family: 'namespace',
+    behavior: 'read',
+    output: z.strictObject({
+      systemAttributes: z.record(z.string(), z.number().int()),
+      customAttributes: z.record(z.string(), z.number().int()),
+      storageSchema: z.record(z.string(), z.string()),
+    }),
     input: namespace,
     reference: namespaceReference,
   }),
@@ -367,14 +405,17 @@ export const namespaceOperations = {
     },
     ['namespace.list'],
   ),
-  rule: rawRead({
+  rule: defineOperation({
     id: 'workflow-rule.describe',
+    family: 'workflow-rule',
+    behavior: 'read',
+    output: z.strictObject({ rule: wireRecordSchema }),
     input: z.strictObject(rule),
     reference: ruleReference,
   }),
-  listRules: rawRead({
+  listRules: pagedRead({
     id: 'workflow-rule.list',
-    input: namespace,
+    input: namespace.extend({ cursor: pageInput.cursor }),
     reference: namespaceReference,
   }),
   createRule: rawCommand(
@@ -427,8 +468,11 @@ export const namespaceOperations = {
     input: z.strictObject({}),
     reference: connection,
   }),
-  indexSearchAttributeSchema: rawRead({
+  indexSearchAttributeSchema: defineOperation({
     id: 'server.index-search-attributes',
+    family: 'server',
+    behavior: 'read',
+    output: z.strictObject({ keys: z.record(z.string(), z.number().int()) }),
     input: z.strictObject({}),
     reference: connection,
   }),

@@ -120,7 +120,14 @@ export function createWorkflowControlOperations(
           override.type === 'auto-upgrade'
             ? { autoUpgrade: true }
             : override.type === 'pinned'
-              ? { pinned: { version } }
+              ? {
+                  pinned: {
+                    version,
+                    behavior:
+                      proto.temporal.api.workflow.v1.VersioningOverride
+                        .PinnedOverrideBehavior.PINNED_OVERRIDE_BEHAVIOR_PINNED,
+                  },
+                }
               : override.type === 'one-time'
                 ? { oneTime: { targetDeploymentVersion: version } }
                 : undefined;

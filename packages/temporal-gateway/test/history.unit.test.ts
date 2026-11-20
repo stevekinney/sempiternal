@@ -12,7 +12,10 @@ import {
   recordedRunLineage,
   suggestWorkflowReads,
 } from '../src/index.js';
-import { inspectHistoryEvent } from '../src/history-events.js';
+import {
+  encodeHistoryEvent,
+  inspectHistoryEvent,
+} from '../src/history-events.js';
 import { historyEventDefinitions } from '../src/history-event-definitions.js';
 import type {
   HistoryEvent,
@@ -533,4 +536,28 @@ test('Task Issues preserve the server payload and interpret its keyword list', (
     invalid,
   );
   assert.equal(observedTaskIssues({}, execution, 21).keywords, undefined);
+});
+
+test('Workflow start history rejects conflicting inheritance while retaining replay slots', () => {
+  const version = { deploymentName: 'deployment', buildId: 'build' };
+  const attributes = { inheritedPinnedVersion: version };
+  const wire = {
+    eventId: '1',
+    eventType: 1,
+    workflowExecutionStartedEventAttributes: attributes,
+  };
+  const observed = inspectHistoryEvent(wire);
+  assert.equal(observed.type, 'workflow-execution-started');
+  assert.deepEqual(encodeHistoryEvent(observed), wire);
+  assert.throws(
+    () =>
+      inspectHistoryEvent({
+        ...wire,
+        workflowExecutionStartedEventAttributes: {
+          ...attributes,
+          inheritedAutoUpgradeInfo: { sourceDeploymentVersion: version },
+        },
+      }),
+    /mutually exclusive/,
+  );
 });

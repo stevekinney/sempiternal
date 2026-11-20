@@ -32,7 +32,7 @@ export async function verifyStandaloneNexus(options: {
     value: string,
   ) => {
     const operationId = `${prefix}-standalone-${value}`;
-    const { runId, started, outcome } = await transport.execute(
+    const { runId, disposition, outcome } = await transport.execute(
       nexusOperations.start,
       {
         namespace,
@@ -49,7 +49,7 @@ export async function verifyStandaloneNexus(options: {
       },
     );
     assert.equal(outcome, 'accepted');
-    assert.equal(started, true);
+    assert.equal(disposition, 'started');
     return { namespace, operationId, runId };
   };
   if (!enabled) {
@@ -71,10 +71,12 @@ export async function verifyStandaloneNexus(options: {
   }
   const completed = await start('echo', 'preview');
   const result = await transport.execute(nexusOperations.result, completed);
+  assert.ok(result.state === 'completed');
   const expected = Buffer.from(JSON.stringify('sync:preview')).toString(
     'base64',
   );
-  assert.equal(wireRecordSchema.parse(result.result).data, expected);
+  assert.ok(result.outcome.type === 'success');
+  assert.equal(result.outcome.payloads[0].data, expected);
   await assert.rejects(
     transport.execute(nexusOperations.cancel, {
       ...completed,
@@ -90,7 +92,8 @@ export async function verifyStandaloneNexus(options: {
   });
   assert.equal(described.runId, completed.runId);
   assert.ok(described.input);
-  assert.equal(wireRecordSchema.parse(described.result).data, expected);
+  assert.ok(described.outcome?.type === 'success');
+  assert.equal(described.outcome.payloads[0].data, expected);
   assert.equal(
     wireRecordSchema.parse(described.info).status,
     NexusOperationExecutionStatus.NEXUS_OPERATION_EXECUTION_STATUS_COMPLETED,
@@ -106,23 +109,25 @@ export async function verifyStandaloneNexus(options: {
       return (
         info.status ===
           NexusOperationExecutionStatus.NEXUS_OPERATION_EXECUTION_STATUS_RUNNING &&
-        !!info.lastAttemptFailure
+        !!result.lastAttemptFailure
       );
     },
   );
-  assert.ok(
-    wireRecordSchema.parse(
-      wireRecordSchema.parse(retrying.info).lastAttemptFailure,
-    ).message,
-  );
+  assert.ok(retrying.lastAttemptFailure?.message);
   const retryResult = await transport.execute(nexusOperations.result, retried);
+  assert.ok(retryResult.state === 'completed');
+  assert.ok(retryResult.outcome.type === 'success');
   assert.equal(
-    wireRecordSchema.parse(retryResult.result).data,
+    retryResult.outcome.payloads[0].data,
     Buffer.from(JSON.stringify('retried:preview-retry')).toString('base64'),
   );
   const failed = await start('fail', 'preview-failure');
   const failedResult = await transport.execute(nexusOperations.result, failed);
-  assert.ok(wireRecordSchema.parse(failedResult.failure).cause);
+  assert.ok(failedResult.state === 'completed');
+  assert.ok(
+    failedResult.outcome.type === 'failure' &&
+      failedResult.outcome.failure.cause,
+  );
   assert.equal(
     wireRecordSchema.parse(
       (await transport.execute(nexusOperations.describe, failed)).info,
@@ -193,7 +198,8 @@ export async function verifyStandaloneNexus(options: {
   );
   await handler.signal('finishProbe', 'release');
   const canceled = await transport.execute(nexusOperations.result, active);
-  assert.ok(canceled.failure);
+  assert.ok(canceled.state === 'completed');
+  assert.equal(canceled.outcome.type, 'failure');
   assert.equal(
     (await readActive(AbortSignal.timeout(5000))).status,
     NexusOperationExecutionStatus.NEXUS_OPERATION_EXECUTION_STATUS_CANCELED,

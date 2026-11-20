@@ -222,6 +222,7 @@ export async function verifyWorkflowLifecycle(options: {
     signalArguments: { encoding: 'application', values: ['handled'] },
   });
   assert.equal(started.outcome, 'accepted');
+  assert.equal(started.disposition, 'started');
   assert.equal(
     (await describe(started.execution.workflowId, started.execution.runId))
       .status,

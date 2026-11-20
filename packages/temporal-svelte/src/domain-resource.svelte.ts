@@ -5,6 +5,7 @@ import {
   deploymentOperations,
   nexusOperations,
   referenceKey,
+  readTaskQueueSection,
   TemporalOperationError,
   workerOperations,
   workflowOperations,
@@ -16,6 +17,7 @@ import type {
   OperationOutput,
   OperationTransport,
   TaskQueueReference,
+  TaskQueueSection,
   WireRecord,
   WorkflowSelector,
 } from 'temporal-gateway';
@@ -72,7 +74,10 @@ export function createWorkerResource(
 
 /** Read current/ramping Worker Deployment state independently from execution routing. */
 export function createDeploymentResource(
-  options: DomainOptions<{ namespace: string; deployment: string }, WireRecord>,
+  options: DomainOptions<
+    { namespace: string; deployment: string },
+    OperationOutput<typeof deploymentOperations.describe>
+  >,
 ) {
   return createReadResource({
     ...options,
@@ -92,7 +97,7 @@ export function createDeploymentResource(
 export function createStandaloneActivityResource(
   options: DomainOptions<
     { namespace: string; activityId: string; runId: string },
-    WireRecord
+    OperationOutput<typeof activityOperations.describe>
   >,
 ) {
   return createReadResource({
@@ -166,7 +171,7 @@ export function createAttachedNexusResource(
 export function createStandaloneNexusResource(
   options: DomainOptions<
     { namespace: string; operationId: string; runId: string },
-    WireRecord
+    OperationOutput<typeof nexusOperations.describe>
   >,
 ) {
   return createReadResource({
@@ -189,7 +194,10 @@ export function createStandaloneNexusResource(
 }
 
 export function createScheduleResource(
-  options: DomainOptions<{ namespace: string; scheduleId: string }, WireRecord>,
+  options: DomainOptions<
+    { namespace: string; scheduleId: string },
+    OperationOutput<typeof scheduleOperations.describe>
+  >,
 ) {
   return createReadResource({
     ...options,
@@ -207,7 +215,10 @@ export function createScheduleResource(
 }
 
 export function createBatchResource(
-  options: DomainOptions<{ namespace: string; jobId: string }, WireRecord>,
+  options: DomainOptions<
+    { namespace: string; jobId: string },
+    OperationOutput<typeof batchOperations.describe>
+  >,
 ) {
   return createReadResource({
     ...options,
@@ -224,10 +235,10 @@ export function createBatchResource(
   });
 }
 
-type SectionState =
+type SectionState<Data> =
   | { state: 'not-requested' }
-  | { state: 'loading'; previous?: ResourceResult<WireRecord> }
-  | { state: 'ready'; result: ResourceResult<WireRecord> }
+  | { state: 'loading'; previous?: ResourceResult<Data> }
+  | { state: 'ready'; result: ResourceResult<Data> }
   | {
       state: 'unsupported' | 'forbidden' | 'disabled' | 'unknown';
       error: OperationError;
@@ -235,16 +246,16 @@ type SectionState =
   | {
       state: 'error';
       error: OperationError;
-      previous?: ResourceResult<WireRecord>;
+      previous?: ResourceResult<Data>;
     };
 
-type QueueSection =
-  | 'pollers'
-  | 'statistics'
-  | 'configuration'
-  | 'routing'
-  | 'partitions'
-  | 'workers';
+type QueueSectionData =
+  | TaskQueueSection
+  | ({ section: 'partitions' } & OperationOutput<
+      typeof workerOperations.partitions
+    >)
+  | { section: 'workers'; entries: WireRecord[]; incomplete: boolean };
+type QueueSection = QueueSectionData['section'];
 
 /** Observe queue sections independently so one denied read leaves other observations intact. */
 export function createTaskQueueResource(options: {
@@ -288,13 +299,16 @@ export function createTaskQueueResource(options: {
             async read(
               { transport, details: queue },
               signal,
-            ): Promise<WireRecord> {
+            ): Promise<QueueSectionData> {
               if (section === 'partitions')
-                return transport.execute(
-                  workerOperations.partitions,
-                  { queue },
-                  { signal },
-                );
+                return {
+                  section,
+                  ...(await transport.execute(
+                    workerOperations.partitions,
+                    { queue },
+                    { signal },
+                  )),
+                };
               if (section === 'workers') {
                 const result = await transport.execute(
                   workerOperations.list,
@@ -302,17 +316,16 @@ export function createTaskQueueResource(options: {
                   { signal },
                 );
                 return {
+                  section,
                   entries: result.entries.filter(
                     (worker) => worker.taskQueue === queue.taskQueue,
                   ),
                   incomplete: !!result.cursor,
                 };
               }
-              return transport.execute(
-                workerOperations.queueSection,
-                { queue, section },
-                { signal },
-              );
+              return readTaskQueueSection(transport, queue, section, {
+                signal,
+              });
             },
           }),
         ] as const,
@@ -322,9 +335,21 @@ export function createTaskQueueResource(options: {
     get queue() {
       return options.readQueue();
     },
-    section(section: QueueSection): SectionState {
+    section<Section extends QueueSection>(
+      section: Section,
+    ): SectionState<Extract<QueueSectionData, { section: Section }>> {
       const resource = sections.get(section)!;
-      const result = resource.result;
+      const observed = resource.result;
+      const result =
+        observed?.data.section === section
+          ? {
+              ...observed,
+              data: observed.data as Extract<
+                QueueSectionData,
+                { section: Section }
+              >,
+            }
+          : undefined;
       const error = resource.initialError ?? resource.refreshError;
       if (resource.isInitialLoading || resource.isRefreshing)
         return { state: 'loading', previous: result };

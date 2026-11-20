@@ -12,9 +12,11 @@ import {
 } from '@temporalio/worker';
 import {
   deploymentOperations,
+  readTaskQueueSection,
   wireRecordSchema,
   workerOperations,
   workflowControlOperations,
+  workflowOperations,
 } from 'temporal-gateway';
 import type { OperationTransport, WorkflowExecution } from 'temporal-gateway';
 import { operationErrorMatches, until } from './environment.ts';
@@ -268,20 +270,22 @@ export async function verifyWorkerDeployments(options: {
               deploymentOperations.describe,
               { namespace, deployment },
             );
-            assert.equal(typeof result.conflictToken, 'string');
-            return result.conflictToken as string;
+            return result.conflictToken;
           };
           await transport.execute(deploymentOperations.setCurrent, {
             namespace,
             deployment,
-            buildId: 'one',
+            target: { type: 'version', buildId: 'one' },
             conflictToken: await token(),
           });
           await assert.rejects(
             transport.execute(deploymentOperations.setCurrent, {
               namespace,
               deployment,
-              buildId: 'without-a-registered-worker',
+              target: {
+                type: 'version',
+                buildId: 'without-a-registered-worker',
+              },
               conflictToken: await token(),
             }),
             operationErrorMatches('NOT_FOUND', 'rejected'),
@@ -337,8 +341,36 @@ export async function verifyWorkerDeployments(options: {
           await transport.execute(deploymentOperations.setRamping, {
             namespace,
             deployment,
-            buildId: 'two',
+            target: { type: 'version', buildId: 'two' },
             conflictToken: await token(),
+            percentage: 100,
+          });
+          const routing = await until(
+            'versioned task queue ramp',
+            (signal) =>
+              readTaskQueueSection(
+                transport,
+                {
+                  kind: 'task-queue',
+                  connectionId: 'fixture',
+                  namespace,
+                  taskQueue,
+                  taskType: 'workflow',
+                },
+                'routing',
+                { signal },
+              ),
+            (section) =>
+              section.ramp.type === 'active' && section.ramp.percentage === 100,
+          );
+          assert.deepEqual(routing.current, {
+            type: 'version',
+            deployment,
+            buildId: 'one',
+          });
+          assert.deepEqual(routing.ramp, {
+            type: 'active',
+            target: { type: 'version', deployment, buildId: 'two' },
             percentage: 100,
           });
           const upgrading = await start('upgrading');
@@ -361,7 +393,7 @@ export async function verifyWorkerDeployments(options: {
           await transport.execute(deploymentOperations.setCurrent, {
             namespace,
             deployment,
-            buildId: 'two',
+            target: { type: 'version', buildId: 'two' },
             conflictToken: await token(),
           });
           assert.equal(
@@ -399,6 +431,20 @@ export async function verifyWorkerDeployments(options: {
             workflowId: migrating.workflowId,
             runId: migrating.firstExecutionRunId,
           };
+          const describe = () =>
+            transport.execute(workflowOperations.describe, {
+              selector: execution,
+            });
+          await transport.execute(workflowControlOperations.changeVersion, {
+            execution,
+            override: { type: 'pinned', deployment, buildId: 'one' },
+          });
+          const retained = await describe();
+          assert.deepEqual(retained.versioningOverride, {
+            type: 'pinned',
+            version: { deployment, buildId: 'one' },
+            behavior: 1,
+          });
           const change = await transport.execute(
             workflowControlOperations.changeVersion,
             {
@@ -407,16 +453,10 @@ export async function verifyWorkerDeployments(options: {
             },
           );
           assert.equal(change.outcome, 'accepted');
-          const beforeCompletion = await describeBuild(
-            execution.workflowId,
-            execution.runId,
-            AbortSignal.timeout(5000),
-          );
-          assert.equal(
-            beforeCompletion.workflowExecutionInfo?.versioningInfo
-              ?.versioningOverride?.oneTime?.targetDeploymentVersion?.buildId,
-            'two',
-          );
+          assert.deepEqual((await describe()).versioningOverride, {
+            type: 'one-time',
+            version: { deployment, buildId: 'two' },
+          });
           await migrating.signal('finishProbe', 'complete');
           assert.equal(await migrating.result(), 'complete');
           const completed = await describeBuild(
@@ -429,11 +469,9 @@ export async function verifyWorkerDeployments(options: {
               ?.buildId,
             'two',
           );
-          assert.equal(
-            completed.workflowExecutionInfo?.versioningInfo
-              ?.versioningOverride ?? undefined,
-            undefined,
-          );
+          assert.deepEqual((await describe()).versioningOverride, {
+            type: 'none',
+          });
 
           await Promise.all(
             [pinned, upgrading].map(async (handle) => {

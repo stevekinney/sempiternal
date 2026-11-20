@@ -41,8 +41,12 @@ export async function verifyBatchOperations({
     (signal) => describe(zeroJobId, signal),
     (job) => job.state === BatchOperationState.BATCH_OPERATION_STATE_COMPLETED,
   );
-  assert.equal(empty.totalOperationCount ?? '0', '0');
-  assert.equal(empty.completeOperationCount ?? '0', '0');
+  assert.equal(empty.totalOperationCount, '0');
+  assert.equal(empty.completeOperationCount, '0');
+  assert.deepEqual(empty.target, {
+    type: 'query',
+    query: `WorkflowId = "${prefix}-absent"`,
+  });
 
   const targets = await Promise.all(
     Array.from({ length: 8 }, async (_, index): Promise<WorkflowExecution> => {
@@ -106,6 +110,8 @@ export async function verifyBatchOperations({
     running.state,
     BatchOperationState.BATCH_OPERATION_STATE_RUNNING,
   );
+  assert.ok(running.target.type === 'exact');
+  assert.equal(running.target.executions.length, targets.length);
   const stop = await transport.execute(batchOperations.stop, {
     namespace,
     jobId,

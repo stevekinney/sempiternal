@@ -1,5 +1,10 @@
+import { inspectVisibilityCount } from '../visibility.js';
 import proto from '@temporalio/proto';
+import { inspectFailure } from '../failure.js';
+import { inspectPayloadsOutcome } from '../execution-outcome.js';
 import { activityOperations as activity } from '../operations/activities.js';
+import { wireRecordSchema } from '../wire.js';
+import type { WireRecord } from '../wire.js';
 import type { TemporalConnection } from './connection.js';
 import {
   createActivityControlOperations,
@@ -19,6 +24,17 @@ import {
 
 const { api } = proto.temporal;
 const service = api.workflowservice.v1;
+function observedActivityOutcome(outcome: WireRecord['outcome'] | undefined) {
+  const variant =
+    outcome === undefined ? undefined : wireRecordSchema.parse(outcome);
+  return {
+    outcome:
+      variant === undefined
+        ? undefined
+        : inspectPayloadsOutcome(variant, 'result'),
+    retryState: variant?.retryState,
+  };
+}
 export function createActivityOperations(
   { connection, workflowService: rpc }: TemporalConnection,
   options: ActivityAdapterOptions,
@@ -69,28 +85,69 @@ export function createActivityOperations(
           input.requestId,
         ),
         runId: response.runId,
+        disposition: response.started
+          ? ('started' as const)
+          : ('reused' as const),
       };
     }),
-    read(activity.describe, async (input) =>
-      normalizeMessage(
+    read(activity.describe, async ({ longPollToken, ...input }) => {
+      const raw = normalizeMessage(
         service.DescribeActivityExecutionResponse,
         await rpc.describeActivityExecution({
           ...input,
-          includeHeartbeatDetails: true,
-          includeLastFailure: true,
+          longPollToken: token(longPollToken),
         }),
-      ),
-    ),
-    read(activity.result, async (input) =>
-      normalizeMessage(
+      );
+      const { outcome, input: argumentsMessage, ...fields } = raw;
+      const { heartbeatDetails, lastFailure, ...info } = wireRecordSchema.parse(
+        raw.info,
+      );
+      if (raw.runId !== input.runId)
+        throw new Error('Activity describe returned a different execution');
+      const payloads = (value: WireRecord['payloads'] | undefined) =>
+        value === undefined
+          ? []
+          : (wireRecordSchema.parse(value).payloads ?? []);
+      return activity.describe.output.parse({
+        ...fields,
+        info,
+        ...(input.includeOutcome ? observedActivityOutcome(outcome) : {}),
+        input: input.includeInput ? payloads(argumentsMessage) : undefined,
+        heartbeatDetails:
+          input.includeHeartbeatDetails && heartbeatDetails !== undefined
+            ? payloads(heartbeatDetails)
+            : undefined,
+        lastFailure:
+          input.includeLastFailure && lastFailure !== undefined
+            ? inspectFailure(wireRecordSchema.parse(lastFailure))
+            : undefined,
+        callbacks: raw.callbacks ?? [],
+      });
+    }),
+    read(activity.result, async (input) => {
+      const raw = normalizeMessage(
         service.PollActivityExecutionResponse,
         await rpc.pollActivityExecution(input),
-      ),
-    ),
+      );
+      const { outcome, retryState } = observedActivityOutcome(raw.outcome);
+      if (raw.runId && raw.runId !== input.runId)
+        throw new Error('Activity poll returned a different execution');
+      return activity.result.output.parse({
+        runId: input.runId,
+        retryState,
+        propagatedNexusSerializationContext:
+          raw.propagatedNexusSerializationContext,
+        ...(outcome === undefined
+          ? { state: 'pending' }
+          : { state: 'completed', outcome }),
+      });
+    }),
     read(activity.count, async (input) =>
-      normalizeMessage(
-        service.CountActivityExecutionsResponse,
-        await rpc.countActivityExecutions(input),
+      inspectVisibilityCount(
+        normalizeMessage(
+          service.CountActivityExecutionsResponse,
+          await rpc.countActivityExecutions(input),
+        ),
       ),
     ),
     page(activity.list, async ({ cursor: continuation, ...input }) => {

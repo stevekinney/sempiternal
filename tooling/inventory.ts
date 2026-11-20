@@ -115,7 +115,7 @@ const historyScalarSchemas: Record<string, string> = {
   double: 'z.union([z.number(), z.enum(["NaN", "Infinity", "-Infinity"])])',
 };
 
-function historyAttributeSchema(field: InstanceType<typeof protobuf.Field>) {
+function wireFieldSchema(field: InstanceType<typeof protobuf.Field>) {
   const resolved = field.resolve().resolvedType;
   const scalar =
     resolved instanceof protobuf.Type
@@ -123,8 +123,7 @@ function historyAttributeSchema(field: InstanceType<typeof protobuf.Field>) {
       : resolved instanceof protobuf.Enum
         ? 'z.number().int()'
         : historyScalarSchemas[field.type];
-  if (!scalar)
-    throw new Error(`Unclassified History attribute field ${field.fullName}`);
+  if (!scalar) throw new Error(`Unclassified protobuf field ${field.fullName}`);
   const schema = field.map
     ? `z.record(z.string(), ${scalar})`
     : field.repeated
@@ -151,7 +150,7 @@ const eventVariants = Object.entries(eventType.values).flatMap(
       throw new Error(`Missing History attribute case for ${name}`);
     attributeFields.delete(key);
     const shape = message.fieldsArray.map(
-      (attribute) => `${attribute.name}: ${historyAttributeSchema(attribute)}`,
+      (attribute) => `${attribute.name}: ${wireFieldSchema(attribute)}`,
     );
     return [
       `  '${label.replaceAll('_', '-')}': [${number}, '${field.name}', z.strictObject({ ${shape.join(', ')} })],`,
@@ -178,14 +177,49 @@ const generatedHistoryDefinitions = [
   '} as const;',
   '',
 ].join('\n');
-if (process.argv.includes('--check')) {
-  if (readFileSync(historyDefinitions, 'utf8') !== generatedHistoryDefinitions)
-    throw new Error(
-      'History event definitions differ from the pinned SDK. Run pnpm inventory after reviewing the changes.',
-    );
-} else {
-  writeFileSync(historyDefinitions, generatedHistoryDefinitions);
+function writeGenerated(target: URL, expected: string) {
+  if (process.argv.includes('--check')) {
+    if (readFileSync(target, 'utf8') !== expected)
+      throw new Error(
+        `${target.pathname} differs from the pinned SDK. Review the changes and run pnpm inventory.`,
+      );
+  } else {
+    writeFileSync(target, expected);
+  }
 }
+writeGenerated(historyDefinitions, generatedHistoryDefinitions);
+
+const failure = root.lookupType('temporal.api.failure.v1.Failure');
+const failureInfo = failure.oneofs.failureInfo;
+if (!failureInfo) throw new Error('Missing Failure info variants');
+writeGenerated(
+  new URL(
+    '../packages/temporal-gateway/src/failure-definitions.ts',
+    import.meta.url,
+  ),
+  [
+    '// Generated from the pinned SDK by tooling/inventory.ts.',
+    "import { z } from 'zod';",
+    "import * as wire from './wire.js';",
+    '',
+    '// prettier-ignore',
+    'export const failureDefinitions = {',
+    ...failureInfo.fieldsArray.map((field) => {
+      const message = field.resolve().resolvedType;
+      if (!(message instanceof protobuf.Type))
+        throw new Error(`Expected a message for ${field.fullName}`);
+      const label = field.name
+        .replace(/FailureInfo$/, '')
+        .replace(/[A-Z]/g, (part) => `-${part.toLowerCase()}`);
+      const shape = message.fieldsArray.map(
+        (member) => `${member.name}: ${wireFieldSchema(member)}`,
+      );
+      return `  '${label}': ['${field.name}', z.strictObject({ ${shape.join(', ')} })],`;
+    }),
+    '} as const;',
+    '',
+  ].join('\n'),
+);
 
 function walk(
   namespace: typeof root | InstanceType<typeof protobuf.Namespace>,
@@ -200,6 +234,30 @@ if (!(api instanceof protobuf.Namespace))
   throw new Error('Temporal API reflection namespace unavailable');
 const types = walk(api);
 const messages = types.filter((item) => item instanceof protobuf.Type);
+const gatewayMessages = new Set<InstanceType<typeof protobuf.Type>>();
+function visitGatewayMessage(message: InstanceType<typeof protobuf.Type>) {
+  if (gatewayMessages.has(message)) return;
+  gatewayMessages.add(message);
+  for (const field of message.fieldsArray) {
+    const related = field.resolve().resolvedType;
+    if (related instanceof protobuf.Type) visitGatewayMessage(related);
+  }
+}
+for (const operation of operations) {
+  if (operation.implementation !== 'adapter-present') continue;
+  if (!operation.request || !operation.response)
+    throw new Error(`Missing protobuf input or output for ${operation.method}`);
+  visitGatewayMessage(root.lookupType(operation.request));
+  visitGatewayMessage(root.lookupType(operation.response));
+}
+const oneofs = messages.flatMap((message) =>
+  message.oneofsArray.map((group) => ({
+    message: message.fullName.slice(1),
+    group: group.name,
+    gatewayReachable: gatewayMessages.has(message),
+    members: group.fieldsArray.map((field) => field.name),
+  })),
+);
 const payloadTypes = new Set([
   '.temporal.api.common.v1.Payload',
   '.temporal.api.common.v1.Payloads',
@@ -231,6 +289,11 @@ const artifacts = {
     schemaVersion: 1,
     definitions,
     fingerprint,
+    messageCount: messages.length,
+    gatewayMessageCount: messages.filter((message) =>
+      gatewayMessages.has(message),
+    ).length,
+    oneofs,
     historyEventTypes: eventType.values,
     historyEventVariants: history.oneofsArray.flatMap((oneof) =>
       oneof.fieldsArray.map((field) => ({

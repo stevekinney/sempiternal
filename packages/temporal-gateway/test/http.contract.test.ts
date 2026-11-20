@@ -11,9 +11,13 @@ import {
 import {
   createHttpHandler,
   createOperationExecutor,
+  createWorkflowOperations,
   installOperation,
 } from '../src/server/index.js';
-import type { RequestContext } from '../src/server/index.js';
+import type {
+  RequestContext,
+  TemporalConnection,
+} from '../src/server/index.js';
 
 const scope = { connectionId: 'local', authorizationKey: 'opaque-scope' };
 const execution = {
@@ -30,6 +34,43 @@ const auth: RequestContext = {
 };
 const origin = 'https://fixture.example';
 const endpoint = `${origin}/operations`;
+
+test('a rejected Query returns its recorded Workflow status as an error instead of empty success', async () => {
+  const connection = {
+    withAbortSignal: (_signal: AbortSignal, call: () => unknown) => call(),
+    withDeadline: (_deadline: number, call: () => unknown) => call(),
+  } as TemporalConnection['connection'];
+  const workflowService = {
+    queryWorkflow: async () => ({ queryRejected: { status: 2 } }),
+  } as unknown as TemporalConnection['workflowService'];
+  const executor = createOperationExecutor(
+    createWorkflowOperations(
+      { connection, workflowService },
+      { identity: 'fixture' },
+    ),
+  );
+  const handler = createHttpHandler({
+    executor,
+    origin,
+    authenticate: () => auth,
+  });
+  const transport = createHttpTransport({
+    endpoint,
+    context: scope,
+    fetch: (input, init) => handler(new Request(input, init)),
+  });
+  await assert.rejects(
+    transport.execute(workflowOperations.query, {
+      execution,
+      name: 'probeState',
+      arguments: { encoding: 'application', values: [] },
+    }),
+    (error: unknown) =>
+      error instanceof TemporalOperationError &&
+      error.detail.code === 'CONFLICT' &&
+      error.detail.details?.status === 2,
+  );
+});
 
 function setup(context: RequestContext = auth) {
   let dispatches = 0;

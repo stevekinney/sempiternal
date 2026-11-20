@@ -1,4 +1,10 @@
-import type { WireRecord } from '../wire.js';
+import { countSchema } from '../visibility.js';
+import {
+  inspectDeploymentDescription,
+  inspectDeploymentVersionDescription,
+  inspectTaskQueuePartitions,
+  inspectTaskQueueSection,
+} from '../task-queue.js';
 import proto from '@temporalio/proto';
 import {
   deploymentOperations as deployment,
@@ -23,42 +29,20 @@ export function createWorkerOperations(
 ) {
   const { read, page, command } = createRpcAdapters(connection);
   return [
-    read(
-      worker.queueSection,
-      async ({ queue, section }): Promise<WireRecord> => {
-        const response = await rpc.describeTaskQueue({
-          namespace: queue.namespace,
-          taskQueue: { name: queue.taskQueue },
-          taskQueueType: taskTypes[queue.taskType],
-          reportStats: section === 'statistics',
-          reportConfig: section === 'configuration',
-        });
-        const wire = normalizeMessage(
-          service.DescribeTaskQueueResponse,
-          response,
-        );
-        if (section === 'pollers') return { pollers: wire.pollers ?? [] };
-        if (section === 'statistics')
-          return {
-            ...(wire.stats === undefined ? {} : { statistics: wire.stats }),
-            ...(wire.statsByPriorityKey === undefined
-              ? {}
-              : { byPriority: wire.statsByPriorityKey }),
-          };
-        if (section === 'configuration')
-          return {
-            ...(wire.config === undefined
-              ? {}
-              : { configuration: wire.config }),
-            ...(wire.effectiveRateLimit === undefined
-              ? {}
-              : { effectiveRateLimit: wire.effectiveRateLimit }),
-          };
-        return wire.versioningInfo === undefined
-          ? {}
-          : { versioningInfo: wire.versioningInfo };
-      },
-    ),
+    read(worker.queueSection, async ({ queue, section }) => {
+      const response = await rpc.describeTaskQueue({
+        namespace: queue.namespace,
+        taskQueue: { name: queue.taskQueue },
+        taskQueueType: taskTypes[queue.taskType],
+        reportStats: section === 'statistics',
+        reportConfig: section === 'configuration',
+      });
+      const wire = normalizeMessage(
+        service.DescribeTaskQueueResponse,
+        response,
+      );
+      return inspectTaskQueueSection(section, wire);
+    }),
     command(worker.changeQueueConfiguration, async (input, _, send) => {
       const rate = (change: typeof input.queueRateLimit) =>
         change && {
@@ -87,12 +71,14 @@ export function createWorkerOperations(
       );
     }),
     read(worker.partitions, async ({ queue }) =>
-      normalizeMessage(
-        service.ListTaskQueuePartitionsResponse,
-        await rpc.listTaskQueuePartitions({
-          namespace: queue.namespace,
-          taskQueue: { name: queue.taskQueue },
-        }),
+      inspectTaskQueuePartitions(
+        normalizeMessage(
+          service.ListTaskQueuePartitionsResponse,
+          await rpc.listTaskQueuePartitions({
+            namespace: queue.namespace,
+            taskQueue: { name: queue.taskQueue },
+          }),
+        ),
       ),
     ),
     page(
@@ -116,12 +102,16 @@ export function createWorkerOperations(
         };
       },
     ),
-    read(worker.count, async (input) =>
-      normalizeMessage(
+    read(worker.count, async (input) => {
+      const observation = normalizeMessage(
         service.CountWorkersResponse,
         await rpc.countWorkers(input),
-      ),
-    ),
+      );
+      return countSchema.parse({
+        count: observation.count ?? '0',
+        observation,
+      });
+    }),
     read(worker.describe, async (input) =>
       normalizeMessage(
         service.DescribeWorkerResponse,
@@ -175,24 +165,29 @@ export function createWorkerOperations(
       },
     ),
     read(deployment.describe, async ({ namespace, deployment }) =>
-      normalizeMessage(
-        service.DescribeWorkerDeploymentResponse,
-        await rpc.describeWorkerDeployment({
-          namespace,
-          deploymentName: deployment,
-        }),
+      inspectDeploymentDescription(
+        normalizeMessage(
+          service.DescribeWorkerDeploymentResponse,
+          await rpc.describeWorkerDeployment({
+            namespace,
+            deploymentName: deployment,
+          }),
+        ),
       ),
     ),
     read(
       deployment.describeVersion,
       async ({ namespace, deployment, buildId, reportTaskQueueStats }) =>
-        normalizeMessage(
-          service.DescribeWorkerDeploymentVersionResponse,
-          await rpc.describeWorkerDeploymentVersion({
-            namespace,
-            deploymentVersion: { deploymentName: deployment, buildId },
-            reportTaskQueueStats,
-          }),
+        inspectDeploymentVersionDescription(
+          normalizeMessage(
+            service.DescribeWorkerDeploymentVersionResponse,
+            await rpc.describeWorkerDeploymentVersion({
+              namespace,
+              deploymentVersion: { deploymentName: deployment, buildId },
+              reportTaskQueueStats,
+            }),
+          ),
+          reportTaskQueueStats === true,
         ),
     ),
     command(
@@ -290,7 +285,7 @@ export function createWorkerOperations(
     ),
     command(
       deployment.setCurrent,
-      async ({ deployment, conflictToken, ...input }, _, send) =>
+      async ({ deployment, conflictToken, target, ...input }, _, send) =>
         accepted(
           normalizeMessage(
             service.SetWorkerDeploymentCurrentVersionResponse,
@@ -299,6 +294,7 @@ export function createWorkerOperations(
                 ...input,
                 identity,
                 deploymentName: deployment,
+                buildId: target.type === 'version' ? target.buildId : '',
                 conflictToken: token(conflictToken),
               }),
             ),
@@ -307,7 +303,7 @@ export function createWorkerOperations(
     ),
     command(
       deployment.setRamping,
-      async ({ deployment, conflictToken, ...input }, _, send) =>
+      async ({ deployment, conflictToken, target, ...input }, _, send) =>
         accepted(
           normalizeMessage(
             service.SetWorkerDeploymentRampingVersionResponse,
@@ -316,6 +312,7 @@ export function createWorkerOperations(
                 ...input,
                 identity,
                 deploymentName: deployment,
+                buildId: target.type === 'version' ? target.buildId : '',
                 conflictToken: token(conflictToken),
               }),
             ),

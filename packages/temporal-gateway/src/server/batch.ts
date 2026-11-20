@@ -17,12 +17,31 @@ export function createBatchOperations(
   const { read, page, command } = createRpcAdapters(connection);
 
   return [
-    read(batch.describe, async (input) =>
-      normalizeMessage(
+    read(batch.describe, async (input) => {
+      const response = await rpc.describeBatchOperation(input);
+      const observation = normalizeMessage(
         service.DescribeBatchOperationResponse,
-        await rpc.describeBatchOperation(input),
-      ),
-    ),
+        response,
+      );
+      if (response.query && response.executions?.length)
+        throw new Error(
+          'DescribeBatchOperation returned both a query and exact executions',
+        );
+      const target = response.query
+        ? { type: 'query', query: response.query }
+        : response.executions?.length
+          ? { type: 'exact', executions: observation.executions }
+          : { type: 'unreported' };
+      return batch.describe.output.parse({
+        target,
+        observation,
+        jobId: response.jobId,
+        state: response.state ?? 0,
+        totalOperationCount: observation.totalOperationCount ?? '0',
+        completeOperationCount: observation.completeOperationCount ?? '0',
+        failureOperationCount: observation.failureOperationCount ?? '0',
+      });
+    }),
     page(batch.list, async ({ cursor: continuation, ...input }) => {
       const response = await rpc.listBatchOperations({
         ...input,

@@ -1,4 +1,19 @@
+import { countSchema } from '../visibility.js';
 import { z } from 'zod';
+import {
+  defineOperation,
+  type OperationTransport,
+  type RequestOptions,
+} from '../operation.js';
+import {
+  deploymentDescriptionSchema,
+  deploymentVersionDescriptionSchema,
+  taskQueuePartitionsSchema,
+  isTaskQueueSection,
+  queueSectionSchema,
+  taskQueueSectionSchema,
+  type TaskQueueSection,
+} from '../task-queue.js';
 import type {
   ConnectionContext,
   ResourceReference,
@@ -18,12 +33,6 @@ import {
   requestId,
 } from './shared.js';
 
-export const queueSectionSchema = z.enum([
-  'pollers',
-  'statistics',
-  'configuration',
-  'routing',
-]);
 const queue = { queue: taskQueueReferenceSchema };
 const queueReference = ({ queue }: { queue: TaskQueueReference }) => queue;
 const workerReference = (
@@ -65,8 +74,11 @@ const deployment = { ...namespaceInput, deployment: name };
 const version = { ...deployment, buildId: name };
 const routingChange = {
   ...deployment,
-  buildId: z.string().max(2048),
-  conflictToken: base64Schema,
+  target: z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('version'), buildId: name }),
+    z.strictObject({ type: z.literal('unversioned') }),
+  ]),
+  conflictToken: base64Schema.min(1),
   ignoreMissingTaskQueues: z.boolean().optional(),
   allowNoPollers: z.boolean().optional(),
 };
@@ -106,8 +118,11 @@ const queueConfiguration = z
     }
   });
 export const workerOperations = {
-  queueSection: rawRead({
+  queueSection: defineOperation({
     id: 'task-queue.section',
+    family: 'task-queue',
+    behavior: 'read',
+    output: taskQueueSectionSchema,
     input: z.strictObject({ ...queue, section: queueSectionSchema }),
     reference: queueReference,
   }),
@@ -119,8 +134,11 @@ export const workerOperations = {
     },
     ['task-queue.section'],
   ),
-  partitions: rawRead({
+  partitions: defineOperation({
     id: 'task-queue.partitions',
+    family: 'task-queue',
+    behavior: 'read',
+    output: taskQueuePartitionsSchema,
     input: z.strictObject(queue),
     reference: queueReference,
   }),
@@ -129,8 +147,11 @@ export const workerOperations = {
     input: z.strictObject(criteria),
     reference: namespaceReference,
   }),
-  count: rawRead({
+  count: defineOperation({
     id: 'worker.count',
+    family: 'worker',
+    behavior: 'read',
+    output: countSchema,
     input: z.strictObject({ ...namespaceInput, query: criteria.query }),
     reference: namespaceReference,
   }),
@@ -160,13 +181,19 @@ export const deploymentOperations = {
     input: z.strictObject({ ...namespaceInput, ...pageInput }),
     reference: namespaceReference,
   }),
-  describe: rawRead({
+  describe: defineOperation({
     id: 'deployment.describe',
+    family: 'deployment',
+    behavior: 'read',
+    output: deploymentDescriptionSchema,
     input: z.strictObject(deployment),
     reference: deploymentReference,
   }),
-  describeVersion: rawRead({
+  describeVersion: defineOperation({
     id: 'deployment.describe-version',
+    family: 'deployment',
+    behavior: 'read',
+    output: deploymentVersionDescriptionSchema,
     input: z.strictObject({
       ...version,
       reportTaskQueueStats: z.boolean().optional(),
@@ -260,3 +287,24 @@ export const deploymentOperations = {
     'operation-specific',
   ),
 };
+
+/** Read a queue section and infer its result from the requested section. */
+export async function readTaskQueueSection<
+  Section extends z.infer<typeof queueSectionSchema>,
+>(
+  transport: OperationTransport,
+  queue: TaskQueueReference,
+  section: Section,
+  options?: RequestOptions,
+): Promise<TaskQueueSection<Section>> {
+  const result = await transport.execute(
+    workerOperations.queueSection,
+    { queue, section },
+    options,
+  );
+  if (!isTaskQueueSection(result, section))
+    throw new Error(
+      `Expected task queue section ${section}, received ${result.section}`,
+    );
+  return result;
+}

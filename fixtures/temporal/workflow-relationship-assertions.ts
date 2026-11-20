@@ -151,6 +151,7 @@ export async function verifyWorkflowRelationships({
     reusePolicy: 'reject-duplicate',
   };
   const original = await transport.execute(workflowOperations.start, initial);
+  assert.equal(original.disposition, 'started');
   assert.deepEqual(
     (await transport.execute(workflowOperations.start, initial)).execution,
     original.execution,
@@ -162,17 +163,25 @@ export async function verifyWorkflowRelationships({
     }),
     operationErrorMatches('CONFLICT', 'rejected'),
   );
-  assert.deepEqual(
-    (
-      await transport.execute(workflowOperations.start, {
-        ...initial,
-        requestId: randomUUID(),
-        conflictPolicy: 'use-existing',
-      })
-    ).execution,
-    original.execution,
+  const existing = await transport.execute(workflowOperations.start, {
+    ...initial,
+    requestId: randomUUID(),
+    conflictPolicy: 'use-existing',
+  });
+  assert.deepEqual(existing.execution, original.execution);
+  assert.equal(existing.disposition, 'reused');
+  const existingSignal = await transport.execute(
+    workflowOperations.signalWithStart,
+    {
+      ...initial,
+      requestId: randomUUID(),
+      conflictPolicy: 'use-existing',
+      signalName: 'finishProbe',
+      signalArguments: { encoding: 'application', values: ['first'] },
+    },
   );
-  await close(original.execution, 'first');
+  assert.equal(existingSignal.disposition, 'signaled-existing');
+  assert.deepEqual(existingSignal.execution, original.execution);
   assert.equal(await result(original.execution), 'first');
   for (const reusePolicy of [
     'reject-duplicate',

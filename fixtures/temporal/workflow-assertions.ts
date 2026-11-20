@@ -133,6 +133,16 @@ export async function verifyWorkflowOperations(
     'wire',
   );
 
+  await assert.rejects(
+    transport.execute(operations.query, {
+      execution,
+      name: 'probeState',
+      arguments: { encoding: 'application', values: [] },
+      rejectWhen: 'closed',
+    }),
+    operationErrorMatches('CONFLICT', 'rejected'),
+  );
+
   const deniedExport = fixtureTransport(
     client,
     namespace,

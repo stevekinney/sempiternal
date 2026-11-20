@@ -3,12 +3,14 @@ import type {
   WorkflowSerializationContext,
 } from '@temporalio/common';
 import proto from '@temporalio/proto';
-import type { temporal } from '@temporalio/proto';
 import Long from 'long';
+import { inspectVisibilityCount } from '../visibility.js';
+import { inspectVersioningOverride } from '../versioning.js';
 import type { WorkflowExecution } from '../references.js';
 import type { ReplayMetadata } from '../history.js';
 import type { OperationInput } from '../operation.js';
-import { base64ToBytes } from '../wire.js';
+import { TemporalOperationError } from '../protocol.js';
+import { base64ToBytes, wireRecordSchema } from '../wire.js';
 import type { WireRecord } from '../wire.js';
 import { workflowOperations } from '../workflow.js';
 import { scopedCall } from './connection.js';
@@ -16,13 +18,20 @@ import type { TemporalConnection } from './connection.js';
 import { createPayloadEncoder, normalizePayload } from './data-converter.js';
 import { installOperation } from './execute.js';
 import type { CallContext } from './execute.js';
-import { normalizeMessage, time } from './protobuf.js';
+import { normalizeMessage } from './protobuf.js';
 import { createWorkflowHistoryOperations } from './workflow-history.js';
 import { cursor } from './rpc.js';
+import { information, updateResult } from './workflow-information.js';
 
 const { api } = proto.temporal;
 const service = api.workflowservice.v1;
 const { WorkflowExecutionInfo } = api.workflow.v1;
+const queryRejection = {
+  closed: api.enums.v1.QueryRejectCondition.QUERY_REJECT_CONDITION_NOT_OPEN,
+  'not-completed-cleanly':
+    api.enums.v1.QueryRejectCondition
+      .QUERY_REJECT_CONDITION_NOT_COMPLETED_CLEANLY,
+};
 const operations = workflowOperations;
 type StartInput = OperationInput<typeof operations.start>;
 type UpdateInput = OperationInput<typeof operations.update>;
@@ -50,32 +59,6 @@ function workflowContext(target: WorkflowTarget): WorkflowSerializationContext {
   };
 }
 
-function information(
-  namespace: string,
-  connectionId: string,
-  info: temporal.api.workflow.v1.IWorkflowExecutionInfo,
-  observation: WireRecord,
-) {
-  if (!info.execution?.workflowId || !info.execution.runId)
-    throw new Error('Temporal response lacked an exact execution');
-  const raw = normalizeMessage(
-    WorkflowExecutionInfo,
-    WorkflowExecutionInfo.create(info),
-  );
-  return {
-    execution: execution(
-      { namespace, workflowId: info.execution.workflowId },
-      connectionId,
-      info.execution.runId,
-    ),
-    status: info.status ?? undefined,
-    workflowType: info.type?.name ?? undefined,
-    startTime: time(raw.startTime),
-    closeTime: time(raw.closeTime),
-    observation,
-  };
-}
-
 function waitPolicy(waitFor?: 'accepted' | 'completed') {
   const stage = api.enums.v1.UpdateWorkflowExecutionLifecycleStage;
   return waitFor
@@ -86,33 +69,6 @@ function waitPolicy(waitFor?: 'accepted' | 'completed') {
             : stage.UPDATE_WORKFLOW_EXECUTION_LIFECYCLE_STAGE_COMPLETED,
       }
     : undefined;
-}
-
-function updateResult(
-  result: temporal.api.workflowservice.v1.IUpdateWorkflowExecutionResponse,
-  target: WorkflowExecution,
-  updateId: string,
-  observation: WireRecord,
-) {
-  const stage = { 1: 'admitted', 2: 'accepted', 3: 'completed' } as const;
-  if (
-    result.updateRef?.workflowExecution?.runId &&
-    result.updateRef.workflowExecution.runId !== target.runId
-  ) {
-    throw new Error(
-      'Update response referenced a different Workflow execution',
-    );
-  }
-  return {
-    stage: stage[result.stage as keyof typeof stage] ?? ('unknown' as const),
-    execution: target,
-    updateId,
-    result: result.outcome?.success?.payloads?.map(normalizePayload),
-    failure: result.outcome?.failure
-      ? normalizeMessage(api.failure.v1.Failure, result.outcome.failure)
-      : undefined,
-    observation,
-  };
 }
 
 const acknowledgement = (
@@ -228,12 +184,23 @@ export function createWorkflowOperations(
         throw new Error(
           'Temporal describe response lacked execution information',
         );
-      return information(
-        selector.namespace,
-        selector.connectionId,
-        result.workflowExecutionInfo,
-        normalizeMessage(service.DescribeWorkflowExecutionResponse, result),
+      const observation = normalizeMessage(
+        service.DescribeWorkflowExecutionResponse,
+        result,
       );
+      const info = wireRecordSchema.parse(observation.workflowExecutionInfo);
+      const versioning = wireRecordSchema.parse(info.versioningInfo ?? {});
+      return {
+        ...information(
+          selector.namespace,
+          selector.connectionId,
+          result.workflowExecutionInfo,
+          observation,
+        ),
+        versioningOverride: inspectVersioningOverride(
+          versioning.versioningOverride,
+        ),
+      };
     }),
     installOperation(
       operations.search,
@@ -269,13 +236,9 @@ export function createWorkflowOperations(
           query: criteria.query,
         }),
       );
-      return {
-        count: result.count?.toString() ?? '0',
-        observation: normalizeMessage(
-          service.CountWorkflowExecutionsResponse,
-          result,
-        ),
-      };
+      return inspectVisibilityCount(
+        normalizeMessage(service.CountWorkflowExecutionsResponse, result),
+      );
     }),
     installOperation(operations.start, async (input, context) => {
       const request = await startParameters(input);
@@ -287,6 +250,10 @@ export function createWorkflowOperations(
           normalizeMessage(service.StartWorkflowExecutionResponse, result),
           { requestId: input.requestId },
         ),
+        disposition: result.started
+          ? ('started' as const)
+          : ('reused' as const),
+        firstExecutionRunId: result.firstExecutionRunId || undefined,
         execution: execution(
           input,
           context.request.scope.connectionId,
@@ -314,6 +281,10 @@ export function createWorkflowOperations(
           ),
           { requestId: input.requestId },
         ),
+        disposition: result.started
+          ? ('started' as const)
+          : ('signaled-existing' as const),
+        firstExecutionRunId: result.firstExecutionRunId || undefined,
         execution: execution(
           input,
           context.request.scope.connectionId,
@@ -331,8 +302,25 @@ export function createWorkflowOperations(
           namespace: input.execution.namespace,
           execution: input.execution,
           query: { queryType: input.name, queryArgs },
+          queryRejectCondition:
+            input.rejectWhen && queryRejection[input.rejectWhen],
         }),
       );
+      if (result.queryRejected) {
+        if (result.queryResult)
+          throw new Error('Query response contains a result and rejection');
+        throw new TemporalOperationError({
+          code: 'CONFLICT',
+          operationId: operations.query.descriptor.id,
+          message: 'The Workflow status rejected the Query.',
+          details:
+            result.queryRejected.status == null
+              ? undefined
+              : { status: result.queryRejected.status },
+          retry: 'do-not-retry',
+          outcome: 'rejected',
+        });
+      }
       return {
         result: result.queryResult?.payloads?.map(normalizePayload) ?? [],
         observation: normalizeMessage(service.QueryWorkflowResponse, result),
@@ -389,14 +377,38 @@ export function createWorkflowOperations(
       );
       const start = response.responses?.[0]?.startWorkflow;
       const update = response.responses?.[1]?.updateWorkflow;
-      if (!start?.runId || !update)
-        throw new Error('Update-with-Start response was incomplete');
-      return updateResult(
-        update,
-        execution(input, context.request.scope.connectionId, start.runId),
-        input.update.updateId,
-        normalizeMessage(service.ExecuteMultiOperationResponse, response),
+      if (response.responses?.length !== 2 || !start?.runId || !update)
+        throw new Error(
+          'Update-with-Start requires a start response followed by an update response',
+        );
+      const target = execution(
+        input,
+        context.request.scope.connectionId,
+        start.runId,
       );
+      return {
+        start: {
+          ...acknowledgement(
+            normalizeMessage(service.StartWorkflowExecutionResponse, start),
+            { requestId: input.requestId },
+          ),
+          execution: target,
+          disposition: start.started
+            ? ('started' as const)
+            : ('reused' as const),
+          firstExecutionRunId: start.firstExecutionRunId || undefined,
+        },
+        update: updateResult(
+          update,
+          target,
+          input.update.updateId,
+          normalizeMessage(service.UpdateWorkflowExecutionResponse, update),
+        ),
+        observation: normalizeMessage(
+          service.ExecuteMultiOperationResponse,
+          response,
+        ),
+      };
     }),
     installOperation(operations.pollUpdate, async (input, context) => {
       const result = await call(context, () =>

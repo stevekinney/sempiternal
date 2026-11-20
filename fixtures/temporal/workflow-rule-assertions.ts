@@ -32,10 +32,10 @@ export async function verifyWorkflowRules(options: {
       );
     return { enabled: false };
   }
-  assert.deepEqual((await list()).rules ?? [], []);
+  assert.deepEqual((await list()).entries, []);
   const created = await create();
   assert.equal(created.outcome, 'accepted');
-  const persisted = wireRecordSchema.parse((await describe()).rule);
+  const persisted = (await describe()).rule;
   assert.deepEqual(created.observation.rule, persisted);
   const spec = wireRecordSchema.parse(persisted.spec);
   assert.equal(spec.id, target.ruleId);
@@ -43,7 +43,7 @@ export async function verifyWorkflowRules(options: {
     predicate: 'ActivityType = "deferredActivity"',
   });
   assert.deepEqual(spec.actions, [{ activityPause: {} }]);
-  assert.deepEqual((await list()).rules, [persisted]);
+  assert.deepEqual((await list()).entries, [persisted]);
   await assert.rejects(create(), operationErrorMatches('CONFLICT', 'rejected'));
   await assert.rejects(
     transport.execute(rules.triggerRule, { execution, ruleId: target.ruleId }),
@@ -54,6 +54,6 @@ export async function verifyWorkflowRules(options: {
     describe(),
     operationErrorMatches('NOT_FOUND', 'rejected'),
   );
-  assert.deepEqual((await list()).rules ?? [], []);
+  assert.deepEqual((await list()).entries, []);
   return { enabled: true, ruleId: target.ruleId, manualTrigger: 'unsupported' };
 }

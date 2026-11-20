@@ -5,7 +5,7 @@ import proto from '@temporalio/proto';
 import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import { Worker } from '@temporalio/worker';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
-import { wireRecordSchema, workflowOperations } from 'temporal-gateway';
+import { workflowOperations } from 'temporal-gateway';
 import type {
   OperationOutput,
   WirePayload,
@@ -35,11 +35,10 @@ function assertFailedUpdate(
   update: OperationOutput<typeof workflowOperations.update>,
   type: string,
 ) {
-  assert.equal(update.result, undefined);
-  assert.equal(
-    wireRecordSchema.parse(update.failure?.applicationFailureInfo).type,
-    type,
-  );
+  assert.ok(update.stage === 'completed' && update.outcome.type === 'failure');
+  const info = update.outcome.failure.info;
+  assert.ok(info.type === 'application');
+  assert.equal(info.attributes.type, type);
 }
 
 export async function verifyApproval(options: {
@@ -106,10 +105,19 @@ export async function verifyApproval(options: {
       operations.updateWithStart,
       decisionStart,
     );
-    assert.equal(response.stage, 'accepted');
-    assert.equal(response.result, undefined);
-    assert.equal(response.failure, undefined);
-    const execution = response.execution;
+    assert.equal(response.start.disposition, 'started');
+    assert.equal(response.update.stage, 'accepted');
+    assert.equal('outcome' in response.update, false);
+    const execution = response.update.execution;
+    assert.deepEqual(execution, response.start.execution);
+    const reused = await transport.execute(operations.updateWithStart, {
+      ...decisionStart,
+      requestId: randomUUID(),
+      conflictPolicy: 'use-existing',
+    });
+    assert.equal(reused.start.disposition, 'reused');
+    assert.deepEqual(reused.start.execution, execution);
+    assert.equal(reused.update.updateId, response.update.updateId);
     const observations = await inspectDecision(execution);
     assert.deepEqual(observations, {
       version: 1,
@@ -133,9 +141,9 @@ export async function verifyApproval(options: {
         messages.decide.input.parse([{ version: 1, decision: 'rejected' }]),
       ),
     });
-    assert.equal(duplicate.updateId, response.updateId);
+    assert.equal(duplicate.updateId, response.update.updateId);
     assert.equal(duplicate.stage, 'accepted');
-    assert.equal(duplicate.failure, undefined);
+    assert.equal('outcome' in duplicate, false);
 
     const conflict = await transport.execute(operations.update, {
       ...update,
@@ -150,7 +158,7 @@ export async function verifyApproval(options: {
       arguments: application([{ version: 0, decision: 'approved' }]),
     });
     assertFailedUpdate(malformed, 'InvalidDecision');
-    return response;
+    return response.update;
   });
   assert.equal(firstWorker.getStatus().runState, 'STOPPED');
 
@@ -161,7 +169,7 @@ export async function verifyApproval(options: {
   const target = { execution: accepted.execution, updateId: accepted.updateId };
   const stopped = await reconnect.execute(operations.pollUpdate, target);
   assert.equal(stopped.stage, 'accepted');
-  assert.equal(stopped.result, undefined);
+  assert.equal('outcome' in stopped, false);
   assert.equal(
     (
       await reconnect.execute(operations.signal, {
@@ -190,8 +198,11 @@ export async function verifyApproval(options: {
         ),
       (update) => update.stage === 'completed',
     );
+    assert.ok(
+      completed.stage === 'completed' && completed.outcome.type === 'success',
+    );
     assert.equal(
-      messages.decide.output.parse(value(completed.result)),
+      messages.decide.output.parse(value(completed.outcome.payloads)),
       'approved',
     );
     const workflow = client.workflow.getHandle(

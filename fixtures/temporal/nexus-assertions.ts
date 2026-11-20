@@ -6,9 +6,11 @@ import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import { Worker } from '@temporalio/worker';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import {
+  readTaskQueueSection,
+  inspectTemporalCallback,
+  inspectTemporalLink,
   nexusOperations,
   wireRecordSchema,
-  workerOperations,
   workflowOperations,
 } from 'temporal-gateway';
 import type { OperationTransport, WorkflowExecution } from 'temporal-gateway';
@@ -111,16 +113,17 @@ export async function verifyNexus(options: {
       (entry) => entry.id === endpointId && entry.version === endpoint.version,
     ),
   );
-  const pollers = await transport.execute(workerOperations.queueSection, {
-    queue: {
+  const pollers = await readTaskQueueSection(
+    transport,
+    {
       kind: 'task-queue',
       connectionId: 'fixture',
       namespace: handlerNamespace,
       taskQueue: offlineQueue,
       taskType: 'nexus',
     },
-    section: 'pollers',
-  });
+    'pollers',
+  );
   assert.deepEqual(pollers.pollers, []);
   const timeout = await call('unreachable', 'echo', 3500);
   await assert.rejects(timeout.handle.result());
@@ -250,18 +253,16 @@ export async function verifyNexus(options: {
       const links = startEvent?.metadata.links;
       assert.ok(Array.isArray(links));
       const handlerLink = links
-        .map((link) =>
-          wireRecordSchema.parse(
-            wireRecordSchema.parse(link).workflowEvent ?? {},
-          ),
-        )
+        .map((link) => inspectTemporalLink(wireRecordSchema.parse(link)))
         .find(
           (link) =>
+            link.type === 'workflow-event' &&
             link.namespace === handlerNamespace &&
             link.workflowId === `${prefix}-nexus-held-cancel-first`,
         );
       assert.ok(
-        handlerLink &&
+        handlerLink?.type === 'workflow-event' &&
+          handlerLink.reference.type === 'event' &&
           typeof handlerLink.workflowId === 'string' &&
           typeof handlerLink.runId === 'string',
       );
@@ -283,10 +284,7 @@ export async function verifyNexus(options: {
       );
       const [handlerStart] = handlerHistory.entries;
       assert.ok(handlerStart);
-      assert.equal(
-        handlerStart.eventId,
-        wireRecordSchema.parse(handlerLink.eventRef).eventId,
-      );
+      assert.equal(handlerStart.eventId, handlerLink.reference.eventId);
       assert.equal(
         handlerStart.eventType,
         EventType.EVENT_TYPE_WORKFLOW_EXECUTION_STARTED,
@@ -300,6 +298,13 @@ export async function verifyNexus(options: {
       assert.ok(
         Array.isArray(attributes.completionCallbacks) &&
           attributes.completionCallbacks.length > 0,
+      );
+      assert.ok(
+        attributes.completionCallbacks.some(
+          (callback) =>
+            inspectTemporalCallback(wireRecordSchema.parse(callback)).type !==
+            'unknown',
+        ),
       );
       await cancellation.handle.cancel();
       const beforeRelease = await until(
@@ -414,7 +419,7 @@ async function verifyOfflineStandaloneNexus(options: {
     wireRecordSchema.parse(terminatedResult.info).status,
     status.NEXUS_OPERATION_EXECUTION_STATUS_TERMINATED,
   );
-  assert.ok(terminatedResult.failure);
+  assert.equal(terminatedResult.outcome?.type, 'failure');
   const expiredResult = await until(
     'standalone Nexus reaches its schedule-to-start timeout',
     (signal) =>
@@ -427,7 +432,7 @@ async function verifyOfflineStandaloneNexus(options: {
       wireRecordSchema.parse(result.info).status ===
       status.NEXUS_OPERATION_EXECUTION_STATUS_TIMED_OUT,
   );
-  assert.ok(expiredResult.failure);
+  assert.equal(expiredResult.outcome?.type, 'failure');
   const expiredInfo = wireRecordSchema.parse(expiredResult.info);
   assert.equal(
     wireRecordSchema.parse(expiredInfo.scheduleToStartTimeout).seconds,

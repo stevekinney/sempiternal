@@ -71,7 +71,16 @@ export async function verifyVisibilitySearch(
   const emptyQuery = `WorkflowId = '${workflowPrefix}missing'`;
   assert.deepEqual((await search(emptyQuery, 2)).entries, []);
   assert.equal((await search(emptyQuery, 2)).cursor, undefined);
-  assert.equal((await count(emptyQuery)).count, '0');
+  const emptyCount = await count(emptyQuery);
+  assert.equal(emptyCount.count, '0');
+  assert.deepEqual(emptyCount.groups, []);
+  const grouped = await count(`${clause} GROUP BY ExecutionStatus`);
+  assert.equal(grouped.count, '3');
+  assert.equal(
+    grouped.groups.reduce((sum, group) => sum + BigInt(group.count), 0n),
+    3n,
+  );
+  assert.ok(grouped.groups.every((group) => group.groupValues.length === 1));
   await assert.rejects(
     search('WorkflowId = '),
     operationErrorMatches('INVALID_INPUT'),

@@ -7,17 +7,225 @@ import protobuf from 'protobufjs';
 import {
   base64ToBytes,
   bytesToBase64,
+  inspectFailure,
+  inspectTemporalCallback,
+  inspectTemporalLink,
+  observedPendingWork,
   parseQueryPreset,
   referenceKey,
   serializeQueryPreset,
   workflowExecutionSchema,
+  workflowUpdateSchema,
 } from '../src/index.js';
+import {
+  inspectPayloadsOutcome,
+  inspectSinglePayloadOutcome,
+} from '../src/execution-outcome.js';
 import type { ResolveResourceLink } from '../src/index.js';
 import { encodeHistoryEvent } from '../src/history-events.js';
 import {
   normalizeHistoryEvent,
   normalizeMessage,
 } from '../src/server/protobuf.js';
+
+test('protobuf normalization validates nested declared oneofs while keeping the wire layout', () => {
+  assert.ok(proto instanceof protobuf.Root);
+  const schema = proto.lookupType('temporal.api.workflow.v1.CallbackInfo');
+  const valid = {
+    callback: {
+      links: [
+        {
+          workflowEvent: {
+            workflowId: 'run',
+            requestIdRef: { requestId: 'request' },
+          },
+        },
+      ],
+    },
+  };
+  assert.deepEqual(normalizeMessage(schema, schema.create(valid)), valid);
+  const invalid = schema.create({
+    callback: {
+      links: [
+        {
+          workflowEvent: {
+            eventRef: { eventId: Long.ONE },
+            requestIdRef: { requestId: 'request' },
+          },
+        },
+      ],
+    },
+  });
+  assert.throws(
+    () => normalizeMessage(schema, invalid),
+    /Link\.WorkflowEvent\.reference/,
+  );
+});
+
+test('Describe pending collections default to arrays and malformed collections fail', () => {
+  const execution = workflowExecutionSchema.parse({
+    kind: 'workflow-execution',
+    connectionId: 'local',
+    namespace: 'default',
+    workflowId: 'workflow',
+    runId: 'b91ad70f-713d-4bee-ad3b-d2c746176f43',
+  });
+  const observed = observedPendingWork(
+    { pendingActivities: [{ activityId: 'activity' }] },
+    execution,
+    1,
+  );
+  assert.deepEqual(observed.activities, [{ activityId: 'activity' }]);
+  assert.deepEqual(observed.children, []);
+  assert.deepEqual(observed.nexus, []);
+  assert.equal(observed.workflowTask, undefined);
+  assert.throws(() =>
+    observedPendingWork({ pendingChildren: {} }, execution, 1),
+  );
+});
+
+test('Workflow Update completion requires one outcome and pending stages have none', () => {
+  const update = {
+    execution: {
+      kind: 'workflow-execution',
+      connectionId: 'local',
+      namespace: 'default',
+      workflowId: 'workflow',
+      runId: 'b91ad70f-713d-4bee-ad3b-d2c746176f43',
+    },
+    updateId: 'update',
+    observation: {},
+  };
+  const success = { type: 'success', payloads: [] };
+  const failure = {
+    type: 'failure',
+    failure: { message: 'rejected', info: { type: 'unspecified' } },
+  };
+  for (const outcome of [success, failure]) {
+    assert.equal(
+      workflowUpdateSchema.safeParse({ ...update, stage: 'completed', outcome })
+        .success,
+      true,
+    );
+    assert.equal(
+      workflowUpdateSchema.safeParse({ ...update, stage: 'accepted', outcome })
+        .success,
+      false,
+    );
+  }
+  assert.equal(
+    workflowUpdateSchema.safeParse({ ...update, stage: 'admitted' }).success,
+    true,
+  );
+  assert.equal(
+    workflowUpdateSchema.safeParse({ ...update, stage: 'completed' }).success,
+    false,
+  );
+  assert.equal(
+    workflowUpdateSchema.safeParse({
+      ...update,
+      stage: 'completed',
+      outcome: { ...failure, ...success },
+    }).success,
+    false,
+  );
+});
+
+test('a Failure exposes one typed info variant and preserves an independent cause', () => {
+  const raw = {
+    message: 'wrapper',
+    activityFailureInfo: { scheduledEventId: '9007199254740993' },
+    cause: { message: 'deadline', timeoutFailureInfo: { timeoutType: 1 } },
+  };
+  const failure = inspectFailure(raw);
+  assert.ok(failure.info.type === 'activity');
+  assert.equal(failure.info.attributes.scheduledEventId, '9007199254740993');
+  assert.ok(failure.cause?.info.type === 'timeout');
+  assert.equal(failure.cause.info.attributes.timeoutType, 1);
+  assert.equal(
+    inspectFailure({ message: 'no details' }).info.type,
+    'unspecified',
+  );
+  assert.throws(
+    () => inspectFailure({ ...raw, timeoutFailureInfo: {} }),
+    /multiple info/,
+  );
+  assert.equal(raw.cause.timeoutFailureInfo.timeoutType, 1);
+});
+
+test('links distinguish event, request, and unspecified references without inventing IDs', () => {
+  const byEvent = inspectTemporalLink({
+    workflowEvent: { eventRef: { eventId: '9007199254740993' } },
+  });
+  assert.ok(
+    byEvent.type === 'workflow-event' && byEvent.reference.type === 'event',
+  );
+  assert.equal(byEvent.reference.eventId, '9007199254740993');
+  const byRequest = inspectTemporalLink({
+    workflowEvent: { requestIdRef: { requestId: 'request' } },
+  });
+  assert.ok(
+    byRequest.type === 'workflow-event' &&
+      byRequest.reference.type === 'request',
+  );
+  assert.equal(byRequest.reference.requestId, 'request');
+  const withoutReference = inspectTemporalLink({
+    workflowEvent: { workflowId: 'workflow' },
+  });
+  assert.ok(withoutReference.type === 'workflow-event');
+  assert.equal(withoutReference.reference.type, 'unspecified');
+  assert.equal(inspectTemporalLink({ futureTarget: {} }).type, 'unknown');
+  assert.throws(
+    () => inspectTemporalLink({ workflow: {}, activity: {} }),
+    /multiple target/,
+  );
+  assert.throws(
+    () =>
+      inspectTemporalLink({
+        workflowEvent: { eventRef: {}, requestIdRef: {} },
+      }),
+    /multiple reference/,
+  );
+});
+
+test('a callback has one destination and projects its recorded links', () => {
+  const callback = inspectTemporalCallback({
+    nexusHandler: {
+      taskQueueName: 'queue',
+      service: 'delivery',
+      operation: 'complete',
+    },
+    links: [{ batchJob: { jobId: 'job' } }],
+  });
+  assert.ok(callback.type === 'nexus-handler');
+  assert.equal(callback.taskQueueName, 'queue');
+  assert.deepEqual(callback.links, [{ type: 'batch-job', jobId: 'job' }]);
+  assert.deepEqual(inspectTemporalCallback({ internal: { data: 'AA==' } }), {
+    type: 'internal',
+    data: 'AA==',
+    links: [],
+  });
+  assert.throws(
+    () => inspectTemporalCallback({ nexus: {}, internal: {} }),
+    /multiple destination/,
+  );
+});
+
+test('standalone Activity and Nexus outcomes preserve payload cardinality and reject conflicting variants', () => {
+  assert.deepEqual(inspectPayloadsOutcome({ result: {} }, 'result'), {
+    type: 'success',
+    payloads: [],
+  });
+  assert.deepEqual(inspectSinglePayloadOutcome({ result: { data: 'AA==' } }), {
+    type: 'success',
+    payloads: [{ data: 'AA==' }],
+  });
+  assert.throws(
+    () => inspectSinglePayloadOutcome({ result: {}, failure: {} }),
+    /exactly one/,
+  );
+  assert.throws(() => inspectPayloadsOutcome({}, 'result'), /exactly one/);
+});
 
 test('History inspection preserves the raw event and encoded payload for SDK replay', () => {
   const { HistoryEvent } = proto.temporal.api.history.v1;

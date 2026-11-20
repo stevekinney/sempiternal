@@ -4,7 +4,13 @@ import { namespaceOperations as rules } from '../operations/administration.js';
 import { TemporalOperationError } from '../protocol.js';
 import type { TemporalConnection } from './connection.js';
 import { normalizeMessage } from './protobuf.js';
-import { accepted, createRpcAdapters, toDuration } from './rpc.js';
+import {
+  accepted,
+  createRpcAdapters,
+  cursor,
+  token,
+  toDuration,
+} from './rpc.js';
 
 const service = proto.temporal.api.workflowservice.v1;
 
@@ -61,24 +67,40 @@ export function createWorkflowRuleOperations(
   { connection, workflowService: rpc }: TemporalConnection,
   identity: string,
 ) {
-  const { read, command } = createRpcAdapters(connection);
+  const { read, page, command } = createRpcAdapters(connection);
   return [
     read(rules.rule, async (input) =>
-      normalizeMessage(
-        service.DescribeWorkflowRuleResponse,
-        await dispatchRule(rules.rule.descriptor, 'Describe', () =>
-          rpc.describeWorkflowRule(input),
+      rules.rule.output.parse(
+        normalizeMessage(
+          service.DescribeWorkflowRuleResponse,
+          await dispatchRule(rules.rule.descriptor, 'Describe', () =>
+            rpc.describeWorkflowRule(input),
+          ),
         ),
       ),
     ),
-    read(rules.listRules, async (input) =>
-      normalizeMessage(
-        service.ListWorkflowRulesResponse,
-        await dispatchRule(rules.listRules.descriptor, 'List', () =>
-          rpc.listWorkflowRules(input),
+    page(rules.listRules, async ({ namespace, cursor: continuation }) => {
+      const response = await dispatchRule(
+        rules.listRules.descriptor,
+        'List',
+        () =>
+          rpc.listWorkflowRules({
+            namespace,
+            nextPageToken: token(continuation),
+          }),
+      );
+      const schema = proto.temporal.api.rules.v1.WorkflowRule;
+      return {
+        entries: response.rules.map((rule) =>
+          normalizeMessage(schema, schema.create(rule)),
         ),
-      ),
-    ),
+        cursor: cursor(response.nextPageToken),
+        observation: normalizeMessage(
+          service.ListWorkflowRulesResponse,
+          response,
+        ),
+      };
+    }),
     command(rules.createRule, async (input, _, send) => {
       const response = await dispatchRule(
         rules.createRule.descriptor,

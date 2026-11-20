@@ -1,8 +1,11 @@
+import { z } from 'zod';
 import { referenceKey, runIdSchema } from './references.js';
 import { encodeHistoryEvent, isHistoryClose } from './history-events.js';
+import { inspectFailure } from './failure.js';
+import type { TemporalFailure } from './failure.js';
 import type { WorkflowExecution } from './references.js';
 import type { HistoryEvent, HistoryPage } from './workflow.js';
-import { base64ToBytes } from './wire.js';
+import { base64ToBytes, wireRecordSchema } from './wire.js';
 import type { Decimal, WireRecord, WireValue } from './wire.js';
 
 type AttributeField<Event extends HistoryEvent> = Event extends {
@@ -249,15 +252,18 @@ export function observedFailures(index: HistoryIndex) {
   return index.events.flatMap((event) => {
     const details = attributes(event);
     if (!details || index.receiptTime === undefined) return [];
-    const failure = record(details.failure);
+    const raw = record(details.failure);
+    const failure = raw ? inspectFailure(raw) : undefined;
     const timeout =
-      record(failure?.timeoutFailureInfo)?.timeoutType ?? details.timeoutType;
+      failure?.info.type === 'timeout'
+        ? (failure.info.attributes.timeoutType ?? details.timeoutType)
+        : details.timeoutType;
     if (!failure && typeof timeout !== 'number') return [];
-    const chain: WireRecord[] = [];
+    const chain: TemporalFailure[] = [];
     let current = failure;
     while (current) {
       chain.push(current);
-      current = record(current.cause);
+      current = current.cause;
     }
     return [
       {
@@ -275,6 +281,8 @@ export function observedFailures(index: HistoryIndex) {
   });
 }
 
+const pendingCollection = z.array(wireRecordSchema).default([]);
+
 /** Read pending work from Describe, where Temporal reports the current attempt. */
 export function observedPendingWork(
   observation: WireRecord,
@@ -288,10 +296,12 @@ export function observedPendingWork(
   };
   return {
     evidence,
-    activities: observation.pendingActivities,
-    children: observation.pendingChildren,
-    workflowTask: observation.pendingWorkflowTask,
-    nexus: observation.pendingNexusOperations,
+    activities: pendingCollection.parse(observation.pendingActivities),
+    children: pendingCollection.parse(observation.pendingChildren),
+    workflowTask: wireRecordSchema
+      .optional()
+      .parse(observation.pendingWorkflowTask),
+    nexus: pendingCollection.parse(observation.pendingNexusOperations),
   };
 }
 

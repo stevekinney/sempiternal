@@ -19,12 +19,12 @@ export function createRpcAdapters(
   connection: TemporalConnection['connection'],
 ) {
   return {
-    read<Input extends z.ZodType>(
-      operation: Operation<Input, z.ZodType<WireRecord, WireRecord>>,
+    read<Input extends z.ZodType, Output extends z.ZodType>(
+      operation: Operation<Input, Output>,
       dispatch: (
         input: z.output<Input>,
         context: CallContext,
-      ) => Promise<WireRecord>,
+      ) => Promise<z.input<Output>>,
     ) {
       return installOperation(operation, (input, context) =>
         scopedCall(connection, context, () => dispatch(input, context)),

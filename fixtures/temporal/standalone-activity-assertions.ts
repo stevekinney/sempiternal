@@ -23,7 +23,6 @@ export async function verifyStandaloneActivities(options: {
 }) {
   const { environment, namespace, prefix, connectionId, transport } = options;
   const taskQueue = `${prefix}-standalone-offline`;
-  const service = environment.connection.workflowService;
   const input = (suffix: string): OperationInput<typeof activities.start> => ({
     namespace,
     taskQueue,
@@ -38,24 +37,17 @@ export async function verifyStandaloneActivities(options: {
     conflictPolicy: 'fail',
   });
   const start = async (startInput: OperationInput<typeof activities.start>) => {
-    const { runId } = await transport.execute(activities.start, startInput);
+    const { runId, disposition } = await transport.execute(
+      activities.start,
+      startInput,
+    );
+    assert.equal(disposition, 'started');
     return { namespace, activityId: startInput.activityId, runId };
   };
-  const read = (
+  const read = async (
     target: OperationInput<typeof activities.describe>,
     signal: AbortSignal,
-  ) =>
-    environment.connection.withAbortSignal(
-      signal,
-      async () =>
-        (
-          await service.describeActivityExecution({
-            ...target,
-            includeHeartbeatDetails: true,
-            includeLastFailure: true,
-          })
-        ).info,
-    );
+  ) => (await transport.execute(activities.describe, target, { signal })).info;
   const reason = 'fixture operator command';
   const requestId = () => ({ requestId: randomUUID() });
 
@@ -77,6 +69,7 @@ export async function verifyStandaloneActivities(options: {
     conflictPolicy: 'use-existing',
   });
   assert.equal(duplicate.runId, execution.runId);
+  assert.equal(duplicate.disposition, 'reused');
 
   await transport.execute(activities.pause, {
     ...execution,
@@ -238,22 +231,23 @@ export async function verifyStandaloneActivities(options: {
     try {
       const live = await until(
         'standalone retry with heartbeat',
-        (signal) => read(execution, signal),
-        (info) =>
-          info?.attempt === 2 &&
-          !!info.lastFailure &&
-          !!info.heartbeatDetails?.payloads?.length,
+        (signal) =>
+          transport.execute(activities.describe, execution, { signal }),
+        ({ info, lastFailure, heartbeatDetails }) =>
+          info.attempt === 2 && !!lastFailure && !!heartbeatDetails?.length,
       );
+      assert.ok(live.lastFailure?.info.type === 'application');
       assert.equal(
-        live?.lastFailure?.applicationFailureInfo?.type,
+        live.lastFailure.info.attributes.type,
         'FixtureStandaloneRetry',
       );
-      const observed = wireRecordSchema.parse(
-        (await transport.execute(activities.describe, execution)).info,
-      );
-      assert.equal(observed.attempt, 2);
-      assert.ok(observed.heartbeatDetails);
-      assert.ok(observed.lastFailure);
+      const lean = await transport.execute(activities.describe, {
+        ...execution,
+        includeHeartbeatDetails: false,
+        includeLastFailure: false,
+      });
+      assert.equal(lean.heartbeatDetails, undefined);
+      assert.equal(lean.lastFailure, undefined);
       release.resolve();
       assert.equal(
         await environment.client.activity
@@ -261,16 +255,18 @@ export async function verifyStandaloneActivities(options: {
           .result(),
         'standalone-success',
       );
-      assert.ok(
-        (await transport.execute(activities.result, execution)).outcome,
-      );
+      const succeeded = await transport.execute(activities.result, execution);
+      assert.ok(succeeded.state === 'completed');
+      assert.equal(succeeded.outcome.type, 'success');
       await assert.rejects(
         environment.client.activity
           .getHandle(failed.activityId, failed.runId)
           .result(),
       );
-      assert.ok((await transport.execute(activities.result, failed)).outcome);
-      return { attempt: observed.attempt };
+      const failure = await transport.execute(activities.result, failed);
+      assert.ok(failure.state === 'completed');
+      assert.equal(failure.outcome.type, 'failure');
+      return { attempt: live.info.attempt };
     } finally {
       release.resolve();
     }

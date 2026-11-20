@@ -73,16 +73,31 @@ const unknownEvent = eventBody.extend({
 });
 
 /** Validate the attribute shape and code for each concrete History event. */
-export const historyEventSchema = z.discriminatedUnion('type', [
-  unknownEvent,
-  ...variants.map(([type, [eventType, , attributes]]) =>
-    eventBody.extend({
-      type: z.literal(type),
-      eventType: z.literal(eventType),
-      attributes,
-    }),
-  ),
-]) as z.ZodType<HistoryEvent, HistoryEvent>;
+export const historyEventSchema = z
+  .discriminatedUnion('type', [
+    unknownEvent,
+    ...variants.map(([type, [eventType, , attributes]]) =>
+      eventBody.extend({
+        type: z.literal(type),
+        eventType: z.literal(eventType),
+        attributes,
+      }),
+    ),
+  ])
+  .superRefine((value, context) => {
+    const event = value as HistoryEvent;
+    if (
+      event.type === 'workflow-execution-started' &&
+      event.attributes.inheritedPinnedVersion !== undefined &&
+      event.attributes.inheritedAutoUpgradeInfo !== undefined
+    )
+      context.addIssue({
+        code: 'custom',
+        path: ['attributes'],
+        message:
+          'Pinned and auto-upgrade Workflow inheritance are mutually exclusive.',
+      });
+  }) as z.ZodType<HistoryEvent, HistoryEvent>;
 
 /** Lift a normalized protobuf event from its single matching oneof slot. */
 export function inspectHistoryEvent(observation: WireRecord): HistoryEvent {

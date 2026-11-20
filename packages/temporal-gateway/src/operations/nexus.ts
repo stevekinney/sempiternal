@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { temporalFailureSchema } from '../failure.js';
+import { visibilityCountSchema } from '../visibility.js';
+import { singlePayloadOutcomeSchema } from '../execution-outcome.js';
 import { defineOperation } from '../operation.js';
 import type { ConnectionContext, ResourceReference } from '../references.js';
 import { runIdSchema, workflowExecutionSchema } from '../references.js';
@@ -8,6 +11,7 @@ import {
   messageInputSchema,
   payloadSchema,
   wireRecordSchema,
+  base64Schema,
 } from '../wire.js';
 import {
   acknowledgementSchema,
@@ -57,6 +61,38 @@ const attachedReference = ({
   scheduledEventId,
 });
 const standalone = { ...namespaceInput, operationId: name, runId: runIdSchema };
+const observedExecution = z.strictObject({
+  runId: runIdSchema,
+  outcome: singlePayloadOutcomeSchema.optional(),
+  info: wireRecordSchema,
+  input: payloadSchema.optional(),
+  lastAttemptFailure: temporalFailureSchema.optional(),
+  longPollToken: base64Schema.optional(),
+  completionCallbacks: z.array(wireRecordSchema),
+  propagatedNexusSerializationContext: wireRecordSchema.optional(),
+});
+const pollIdentity = {
+  runId: runIdSchema,
+  waitStage: z.number().int(),
+  operationToken: z.string().min(1).optional(),
+  propagatedNexusSerializationContext: wireRecordSchema.optional(),
+};
+const polledResult = z.discriminatedUnion('state', [
+  z.strictObject({
+    ...pollIdentity,
+    state: z.literal('pending'),
+    waitStage: pollIdentity.waitStage.refine(
+      (stage) => stage !== 2,
+      'A closed Nexus operation requires an outcome.',
+    ),
+  }),
+  z.strictObject({
+    ...pollIdentity,
+    state: z.literal('completed'),
+    outcome: singlePayloadOutcomeSchema,
+  }),
+]);
+
 const standaloneReference = (
   {
     namespace,
@@ -145,7 +181,7 @@ export const nexusOperations = {
     }),
     output: acknowledgementSchema.extend({
       runId: runIdSchema,
-      started: z.boolean(),
+      disposition: z.enum(['started', 'reused']),
     }),
     reference: namespaceReference,
     invalidates,
@@ -156,18 +192,25 @@ export const nexusOperations = {
     input: z.strictObject(criteria),
     reference: namespaceReference,
   }),
-  count: rawRead({
+  count: defineOperation({
     id: 'standalone-nexus.count',
+    family: 'standalone-nexus',
+    behavior: 'read',
+    output: visibilityCountSchema,
     input: z.strictObject({ ...namespaceInput, query: criteria.query }),
     reference: namespaceReference,
   }),
-  describe: rawRead({
+  describe: defineOperation({
     id: 'standalone-nexus.describe',
+    family: 'standalone-nexus',
+    behavior: 'read',
     input: z.strictObject({
       ...standalone,
       includeInput: z.boolean().optional(),
       includeOutcome: z.boolean().optional(),
+      longPollToken: base64Schema.min(1).optional(),
     }),
+    output: observedExecution,
     reference: standaloneReference,
   }),
   result: defineOperation({
@@ -175,7 +218,7 @@ export const nexusOperations = {
     family: 'standalone-nexus',
     behavior: 'observation',
     input: z.strictObject(standalone),
-    output: wireRecordSchema,
+    output: polledResult,
     reference: standaloneReference,
   }),
   cancel: rawCommand(

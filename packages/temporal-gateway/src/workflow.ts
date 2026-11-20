@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { visibilityCountSchema } from './visibility.js';
+import { versioningOverrideSchema } from './versioning.js';
+import { payloadsOutcomeSchema } from './execution-outcome.js';
 import {
   historyEventHeaderSchema,
   historyEventSchema,
@@ -16,7 +19,6 @@ import {
 } from './references.js';
 import {
   base64Schema,
-  decimalSchema,
   eventIdSchema,
   messageInputSchema,
   payloadSchema,
@@ -42,6 +44,9 @@ const description = z.strictObject({
   startTime: preciseTimeSchema.optional(),
   closeTime: preciseTimeSchema.optional(),
   observation: wireRecordSchema,
+});
+const workflowDescription = description.extend({
+  versioningOverride: versioningOverrideSchema,
 });
 const workflowSummary = description
   .omit({ observation: true })
@@ -85,14 +90,31 @@ export const acknowledgementSchema = z.strictObject({
 export const workflowStartedSchema = acknowledgementSchema.extend({
   execution: workflowExecutionSchema,
 });
-export const workflowUpdateSchema = z.strictObject({
-  stage: z.enum(['admitted', 'accepted', 'completed', 'unknown']),
+const workflowStartResult = workflowStartedSchema.extend({
+  disposition: z.enum(['started', 'reused']),
+  firstExecutionRunId: runIdSchema.optional(),
+});
+const workflowUpdateIdentity = z.strictObject({
   execution: workflowExecutionSchema,
   updateId: identifierSchema,
-  result: z.array(payloadSchema).optional(),
-  failure: wireRecordSchema.optional(),
   observation: wireRecordSchema,
 });
+/** Validate Update identity, lifecycle, and the mutually exclusive completion outcomes. */
+export const workflowUpdateSchema = z.discriminatedUnion('stage', [
+  workflowUpdateIdentity.extend({ stage: z.enum(['admitted', 'accepted']) }),
+  workflowUpdateIdentity.extend({
+    stage: z.literal('completed'),
+    outcome: payloadsOutcomeSchema,
+  }),
+  workflowUpdateIdentity.extend({
+    stage: z.literal('unknown'),
+    stageCode: z
+      .number()
+      .int()
+      .refine((code) => ![1, 2, 3].includes(code)),
+    outcome: payloadsOutcomeSchema.optional(),
+  }),
+]);
 export const historyPageSchema = page(historyEventSchema).extend({
   execution: workflowExecutionSchema,
   source: z.enum(['history', 'archival']),
@@ -100,7 +122,7 @@ export const historyPageSchema = page(historyEventSchema).extend({
 export { historyEventSchema } from './history-events.js';
 export type { HistoryEvent } from './history-events.js';
 export type HistoryPage = z.infer<typeof historyPageSchema>;
-export type WorkflowDescription = z.infer<typeof description>;
+export type WorkflowDescription = z.infer<typeof workflowDescription>;
 
 const resetParameters = z.strictObject({
   ...target,
@@ -165,7 +187,7 @@ export const workflowOperations = {
     family: workflow,
     behavior: 'read',
     input: z.strictObject({ selector: workflowSelectorSchema }),
-    output: description,
+    output: workflowDescription,
     reference: (input) => input.selector,
   }),
   search: defineOperation({
@@ -181,10 +203,7 @@ export const workflowOperations = {
     family: workflow,
     behavior: 'read',
     input: z.strictObject({ criteria: visibilityCriteriaSchema }),
-    output: z.strictObject({
-      count: decimalSchema,
-      observation: wireRecordSchema,
-    }),
+    output: visibilityCountSchema,
     reference: byCriteria,
   }),
   history: defineOperation({
@@ -268,7 +287,7 @@ export const workflowOperations = {
     behavior: 'command',
     idempotency: 'request-id',
     input: start,
-    output: workflowStartedSchema,
+    output: workflowStartResult,
     reference: byNewWorkflow,
     correlation: requestCorrelation,
     invalidates: workflowInvalidations,
@@ -282,7 +301,10 @@ export const workflowOperations = {
       signalName: identifierSchema,
       signalArguments: messageInputSchema,
     }),
-    output: workflowStartedSchema,
+    output: workflowStartedSchema.extend({
+      disposition: z.enum(['started', 'signaled-existing']),
+      firstExecutionRunId: runIdSchema.optional(),
+    }),
     reference: byNewWorkflow,
     correlation: requestCorrelation,
     invalidates: workflowInvalidations,
@@ -295,6 +317,7 @@ export const workflowOperations = {
       ...target,
       name: identifierSchema,
       arguments: messageInputSchema,
+      rejectWhen: z.enum(['closed', 'not-completed-cleanly']).optional(),
     }),
     output: z.strictObject({
       result: z.array(payloadSchema),
@@ -335,7 +358,11 @@ export const workflowOperations = {
     behavior: 'command',
     idempotency: 'update-id',
     input: start.extend({ update: z.strictObject(updateRequest) }),
-    output: workflowUpdateSchema,
+    output: z.strictObject({
+      start: workflowStartResult,
+      update: workflowUpdateSchema,
+      observation: wireRecordSchema,
+    }),
     reference: byNewWorkflow,
     correlation: (input) => ({
       requestId: input.requestId,
