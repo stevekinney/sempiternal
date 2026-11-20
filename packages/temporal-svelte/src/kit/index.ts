@@ -1,4 +1,10 @@
 import { goto } from '$app/navigation';
+import {
+  failureSchema,
+  successSchema,
+  TemporalOperationError,
+  unwrapOperationEnvelope,
+} from 'temporal-integration';
 import type { VisibilityCriteria } from 'temporal-integration';
 import { createReadResource } from '../read-resource.svelte.js';
 import type { ResourceResult } from '../read-resource.svelte.js';
@@ -42,13 +48,26 @@ export type {
   KitLiveWindow,
 } from './live-query-resource.svelte.js';
 
-/** Delegate finite remote reads and refresh to the provided query owner. */
-export function createRemoteResource<Input, Data>(options: {
-  operationId: string;
+const remoteEnvelope = successSchema.or(failureSchema);
+
+/** Delegate finite reads to Kit, projecting a checked operation envelope into resource state. */
+export function createRemoteResource<
+  Input,
+  Data,
+  Query extends PromiseLike<unknown> & { refresh(): Promise<void> },
+>(options: {
+  operation: {
+    descriptor: { id: string };
+    output: {
+      safeParse(
+        value: unknown,
+      ): { success: true; data: Data } | { success: false };
+    };
+  };
   readInput: () => Input;
   key: (input: Input) => string;
   scopeKey: (input: Input) => string;
-  query: (input: Input) => PromiseLike<Data> & { refresh(): Promise<void> };
+  query: (input: Input) => Query;
   initial?: ResourceResult<Data>;
 }) {
   let current:
@@ -64,10 +83,24 @@ export function createRemoteResource<Input, Data>(options: {
   };
   const state = createReadResource({
     ...options,
+    operationId: options.operation.descriptor.id,
     read: async (input) => {
       const selected = query(input);
       await selected.refresh();
-      return await selected;
+      const envelope = remoteEnvelope.safeParse(await selected);
+      const result =
+        envelope.success &&
+        options.operation.output.safeParse(
+          unwrapOperationEnvelope(envelope.data),
+        );
+      if (result && result.success) return result.data;
+      throw new TemporalOperationError({
+        operationId: options.operation.descriptor.id,
+        code: 'INVALID_RESPONSE',
+        message: 'The remote query returned invalid operation data.',
+        outcome: 'not-dispatched',
+        retry: 'do-not-retry',
+      });
     },
   });
   return {

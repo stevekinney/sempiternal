@@ -34,7 +34,10 @@ export const actions: Actions = {
       await executor.execute(
         workflowOperations.search.descriptor.id,
         {
-          criteria: { namespace: input.get('namespace'), query: '' },
+          criteria: {
+            namespace: input.get('namespace'),
+            query: input.get('query') ?? '',
+          },
         },
         context.scope,
         context,

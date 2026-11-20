@@ -296,7 +296,7 @@ export function installOperation<
             ...explicit.detail,
             operationId,
             resource,
-            correlation,
+            correlation: correlation ?? explicit.detail.correlation,
           });
         }
         if (options.signal?.aborted)

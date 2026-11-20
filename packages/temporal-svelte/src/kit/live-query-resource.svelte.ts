@@ -1,8 +1,8 @@
 import type { RemoteLiveQuery } from '$app/server';
 import { isHttpError } from '@sveltejs/kit';
 import { untrack } from 'svelte';
-import { TemporalOperationError } from 'temporal-integration';
-import type { OperationError } from 'temporal-integration';
+import { failureSchema, TemporalOperationError } from 'temporal-integration';
+import type { OperationEnvelope, OperationError } from 'temporal-integration';
 import {
   isAuthorizationFailure,
   resourceError,
@@ -35,13 +35,15 @@ export type KitLiveQueryStatus =
   'idle' | 'connecting' | 'observing' | 'ended' | 'failed';
 
 type Selection = { key: string; scopeKey: string };
+type LiveEvent<Entry> =
+  KitLiveWindow<Entry> | Extract<OperationEnvelope<never>, { ok: false }>;
 
 function sameSelection(left: Selection, right: Selection) {
   return left.key === right.key && left.scopeKey === right.scopeKey;
 }
 
 type Connection<Entry> = Selection & {
-  iterator?: AsyncIterator<KitLiveWindow<Entry>>;
+  iterator?: AsyncIterator<LiveEvent<Entry>>;
   stopWatching?: () => void;
 };
 
@@ -64,7 +66,7 @@ export function createKitLiveQueryResource<Input, Entry>(options: {
   query: (
     input: Input,
     resume: KitLiveResume,
-  ) => RemoteLiveQuery<KitLiveWindow<Entry>>;
+  ) => RemoteLiveQuery<LiveEvent<Entry>>;
   initial?: ResourceResult<KitLiveWindow<Entry>> & { scopeKey: string };
   maxEntries?: number;
   windowMilliseconds?: number;
@@ -100,7 +102,7 @@ export function createKitLiveQueryResource<Input, Entry>(options: {
   );
   let status = $state<KitLiveQueryStatus>('idle');
   let problem = $state.raw<OperationError>();
-  let activeQuery = $state.raw<RemoteLiveQuery<KitLiveWindow<Entry>>>();
+  let activeQuery = $state.raw<RemoteLiveQuery<LiveEvent<Entry>>>();
   let connection: Connection<Entry> | undefined;
   let disposed = false;
 
@@ -186,16 +188,21 @@ export function createKitLiveQueryResource<Input, Entry>(options: {
             status = 'ended';
             return;
           }
+          const window = event.value;
+          if (window && typeof window === 'object' && 'ok' in window) {
+            const envelope = failureSchema.safeParse(window);
+            if (!envelope.success)
+              throw invalidWindow(
+                'The live query returned an invalid failure envelope.',
+              );
+            throw new TemporalOperationError(envelope.data.error);
+          }
           const previous = result?.data;
-          const data = applyWindow(
-            event.value,
-            previous,
-            previous?.nextOffset ?? 0,
-          );
+          const data = applyWindow(window, previous, previous?.nextOffset ?? 0);
           if (data !== previous)
             result = { key: current.key, data, receivedAt: Date.now() };
           status = 'observing';
-          if (event.value.rotate) break;
+          if (window.rotate) break;
         }
         closeIterator(current);
       }

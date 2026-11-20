@@ -23,9 +23,13 @@
   </button>
   <form method="POST" action="?/inspect">
     <input type="hidden" name="namespace" value="outside" />
+    <input type="hidden" name="query" value="" />
     <button>Inspect another namespace</button>
   </form>
-  {#if form && !form.ok}<p role="alert">
+  {#if form && !form.ok}<p
+      role="alert"
+      data-failure={JSON.stringify(form.error)}
+    >
       {form.error.code}: {form.error.message}
     </p>{/if}
   <ul>

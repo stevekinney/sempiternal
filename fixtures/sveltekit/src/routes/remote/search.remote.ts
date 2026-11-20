@@ -1,5 +1,4 @@
 import { getRequestEvent, query } from '$app/server';
-import { error } from '@sveltejs/kit';
 import {
   visibilityCriteriaSchema,
   workflowOperations,
@@ -15,12 +14,17 @@ export const searchWorkflows = query(
   async ({ criteria, scopeKey }) => {
     const { cookies } = getRequestEvent();
     const request = fixtureSession(cookies);
-    if (request.scope.authorizationKey !== scopeKey)
-      error(403, 'Remote query scope denied');
+    const fault = cookies.get('fixture-search-fault');
+    const effectiveCriteria =
+      fault === 'forbidden'
+        ? { ...criteria, namespace: 'outside' }
+        : fault
+          ? { ...criteria, query: fault }
+          : criteria;
     return executor.execute(
       workflowOperations.search.descriptor.id,
-      { criteria },
-      request.scope,
+      { criteria: effectiveCriteria },
+      { connectionId: request.scope.connectionId, authorizationKey: scopeKey },
       request,
     );
   },

@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { error } from '@sveltejs/kit';
+import { operationErrorStatus, workflowOperations } from 'temporal-integration';
 import type { PageServerLoad } from './$types';
 import { fixtureSession, liveFixtureRuns } from '#lib/fixture.server.js';
 import { observeFixture } from './live.remote.js';
@@ -24,6 +26,10 @@ export const load: PageServerLoad = async ({ cookies }) => {
       scopeKey: scope.authorizationKey,
     }),
   ]);
+  if (!finite.ok)
+    error(operationErrorStatus(finite.error), finite.error.message);
+  if ('ok' in window)
+    error(operationErrorStatus(window.error), window.error.message);
   return {
     liveInput: input,
     liveSeed: { data: window, receivedAt: Date.now() },
@@ -31,7 +37,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
     finiteScope: scope.authorizationKey,
     finiteSeed: {
       key: JSON.stringify(finiteCriteria),
-      data: finite,
+      data: workflowOperations.search.output.parse(finite.data),
       receivedAt: Date.now(),
     },
   };

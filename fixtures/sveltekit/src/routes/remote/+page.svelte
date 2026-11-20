@@ -4,17 +4,14 @@
     createKitLiveQueryResource,
     createRemoteResource,
   } from 'temporal-svelte/kit';
-  import {
-    workflowOperations,
-    unwrapOperationEnvelope,
-  } from 'temporal-integration';
+  import { workflowOperations } from 'temporal-integration';
   import type { PageProps } from './$types';
   import { observeFixture } from './live.remote.js';
   import { searchWorkflows } from './search.remote.js';
 
   let { data }: PageProps = $props();
   const remote = createRemoteResource({
-    operationId: workflowOperations.search.descriptor.id,
+    operation: workflowOperations.search,
     readInput: () => ({
       criteria: data.finiteCriteria,
       scopeKey: data.finiteScope,
@@ -24,7 +21,10 @@
     query: searchWorkflows,
     initial: untrack(() => data.finiteSeed),
   });
-  const envelope = $derived(remote.resource.result?.data);
+  const failure = $derived(
+    remote.resource.initialError ?? remote.resource.refreshError,
+  );
+  let refreshRejected = $state(false);
   onDestroy(remote.resource.dispose);
 
   let query = $state<string>();
@@ -66,25 +66,34 @@
     if (!response.ok) throw new Error('Fixture diagnostics unavailable');
     diagnostics = await response.json();
   }
+
+  async function refreshRemote() {
+    refreshRejected = false;
+    try {
+      await remote.resource.refresh();
+    } catch {
+      refreshRejected = true;
+    }
+  }
 </script>
 
 <main>
   <h1>Finite remote query fixture</h1>
-  {#if envelope?.ok}
-    {@const snapshot = workflowOperations.search.output.parse(
-      unwrapOperationEnvelope(envelope),
-    )}
-    <ul>
-      {#each snapshot.entries as { execution } (execution.runId)}
-        <li>{execution.workflowId}</li>
-      {/each}
-    </ul>
-  {:else}
-    <p role="alert">Remote query failed</p>
+  <ul>
+    {#each remote.resource.result?.data.entries ?? [] as { execution } (execution.runId)}
+      <li>{execution.workflowId}</li>
+    {/each}
+  </ul>
+  {#if failure}
+    <p
+      role="alert"
+      data-failure={JSON.stringify(failure)}
+      data-rejected={refreshRejected}
+    >
+      {failure.code}: {failure.message}
+    </p>
   {/if}
-  <button onclick={() => void remote.resource.refresh().catch(() => undefined)}>
-    Refresh remote
-  </button>
+  <button onclick={refreshRemote}>Refresh remote</button>
 </main>
 
 <section aria-label="Live remote query fixture">
@@ -99,7 +108,10 @@
   </output>
   <output aria-label="Next offset">{live.result?.data.nextOffset ?? ''}</output>
   {#if live.error}
-    <p role="alert">{live.error.code} {live.error.message}</p>
+    <p role="alert" data-failure={JSON.stringify(live.error)}>
+      {live.error.code}
+      {live.error.message}
+    </p>
   {/if}
   <button onclick={live.connect}>Connect live</button>
   <button onclick={live.reconnect}>Reconnect live</button>

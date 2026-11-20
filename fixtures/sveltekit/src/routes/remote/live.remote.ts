@@ -2,9 +2,17 @@ import { setTimeout } from 'node:timers/promises';
 import { getRequestEvent, query } from '$app/server';
 import { error } from '@sveltejs/kit';
 import type { KitLiveWindow } from 'temporal-svelte/kit';
-import { visibilityCriteriaSchema } from 'temporal-integration';
+import {
+  protocolVersion,
+  visibilityCriteriaSchema,
+} from 'temporal-integration';
+import type { OperationEnvelope } from 'temporal-integration';
 import { z } from 'zod';
-import { fixtureSession, liveFixtureRuns } from '#lib/fixture.server.js';
+import {
+  fixtureSearchFailure,
+  fixtureSession,
+  liveFixtureRuns,
+} from '#lib/fixture.server.js';
 
 export const observeFixture = query.live(
   z.strictObject({
@@ -17,14 +25,41 @@ export const observeFixture = query.live(
       expiresAt: z.int().positive(),
     }),
   }),
-  async function* ({ criteria, fixtureId, scopeKey, resume }) {
+  async function* ({
+    criteria,
+    fixtureId,
+    scopeKey,
+    resume,
+  }): AsyncGenerator<
+    KitLiveWindow<string> | Extract<OperationEnvelope<never>, { ok: false }>
+  > {
     const { cookies, request } = getRequestEvent();
     const context = fixtureSession(cookies);
+    const fault = cookies.get('fixture-search-fault');
+    const operationId = 'fixture.observe';
     if (
       criteria.namespace !== 'fixture' ||
-      context.scope.authorizationKey !== scopeKey
-    )
-      error(403, 'Live query scope denied');
+      context.scope.authorizationKey !== scopeKey ||
+      fault === 'forbidden'
+    ) {
+      yield {
+        version: protocolVersion,
+        ok: false,
+        error: {
+          operationId,
+          code: 'FORBIDDEN',
+          message: 'Live query scope denied.',
+          retry: 'do-not-retry',
+          outcome: 'not-dispatched',
+        },
+      };
+      return;
+    }
+    const failure = fixtureSearchFailure(fault, operationId);
+    if (failure) {
+      yield { version: protocolVersion, ok: false, error: failure };
+      return;
+    }
     const diagnostics = liveFixtureRuns.get(fixtureId);
     if (!diagnostics) error(404, 'Live query fixture not found');
 
