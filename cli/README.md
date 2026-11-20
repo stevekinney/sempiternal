@@ -1,10 +1,10 @@
 # Temporal CLI and MCP foundation
 
-This Go executable implements `workflow.describe` and `workflow.start`. The CLI and STDIO MCP use the same operation catalog, validation, namespace scope, and handlers. The TypeScript gateway has independent handlers and uses the same Workflow contracts for parity checks.
+This Go executable runs a local Temporal server and implements `workflow.describe` and `workflow.start`. The CLI and STDIO MCP use the same operation catalog, validation, namespace scope, and handlers. The TypeScript gateway has independent handlers and uses the same Workflow contracts for parity checks.
 
 ## Build and run
 
-Use Go 1.26.4. From the repository root, build into the ignored artifact directory to keep this executable separate from the upstream fixture server binary.
+Use Go 1.26.10 or later. From the repository root, build into the ignored artifact directory to keep this executable separate from the upstream fixture server binary.
 
 ```sh
 mkdir -p artifacts
@@ -31,6 +31,17 @@ Launch STDIO MCP as a subprocess of an MCP client.
 
 The client can discover and call `temporal_workflow_describe` and `temporal_workflow_start`. Results use MCP structured content. Both tools run inside the configured namespace and context. Help and schema discovery work without a Temporal connection.
 
+## Start a local server
+
+```sh
+./artifacts/temporal server start
+./artifacts/temporal server start --port 0 --namespace orders --database ./orders.sqlite
+```
+
+The command runs Temporal Server 1.32.2 in the foreground on loopback using SQLite. It uses port `7233` and namespace `default` unless you specify them. Use `--port 0` for an available port, repeat `--namespace` to provision multiple namespaces, and pass `--database` to keep state across restarts. Otherwise the command creates a temporary database and removes it at shutdown.
+
+For scripts, read the first line of stdout as JSON. It contains `address` and `namespaces` after the gRPC health check and namespace lookups pass. Server logs go to stderr. Send SIGINT or SIGTERM to stop the process.
+
 ## Start recovery
 
 Start writes a local receipt before the RPC. The receipt binds the endpoint, effective target, request ID, and input fingerprint. It stores no application payload bytes. Confirmed acceptance records the Run ID separately and can be read back by repeating the same request.
@@ -48,7 +59,7 @@ With the repository's pinned Node and pnpm versions and Go available, run:
 pnpm test:parity
 ```
 
-The parity test builds the Go executable, starts one disposable Temporal server, and exercises real HTTP, CLI, and STDIO MCP calls. It checks exact versus chain reads, application and encoded payloads, accepted starts, and lost-response recovery. The recovery test verifies that only the original Run exists. After changes to gateway schemas, review the contract diff and regenerate with:
+The parity test builds the Go executable, starts one disposable Temporal server with its own `server start` command, and exercises real HTTP, CLI, and STDIO MCP calls. It checks exact versus chain reads, application and encoded payloads, accepted starts, and lost-response recovery. The recovery test verifies that only the original Run exists. After changes to gateway schemas, review the contract diff and regenerate with:
 
 ```sh
 pnpm --filter temporal-gateway run build

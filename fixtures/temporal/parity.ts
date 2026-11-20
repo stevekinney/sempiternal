@@ -43,6 +43,8 @@ try {
   assert.deepEqual(JSON.parse(stdout), workflowContract);
   const offline = await execute(binary, ['workflow', 'start', '--help']);
   assert.match(offline.stdout, /request-id/);
+  const serverHelp = await execute(binary, ['server', 'start', '--help']);
+  assert.match(serverHelp.stdout, /Usage: temporal server start/);
   await withTemporalFixture(
     async ({ environment, namespace, prefix, taskQueue }) => {
       const { client, address } = environment;
@@ -331,6 +333,7 @@ try {
         proxy.close();
       }
     },
+    { serverExecutable: binary },
   );
 } finally {
   await rm(scratch, { recursive: true, force: true });

@@ -28,12 +28,16 @@ func usage(out io.Writer, shared catalog) {
 	for _, op := range shared.Operations {
 		fmt.Fprintf(out, "  %-23s %s\n", strings.Join(op.Path, " "), op.Description)
 	}
+	fmt.Fprintln(out, "  server start            Run a local Temporal server")
 	fmt.Fprintln(out, "  mcp                     Serve the operation catalog over STDIO")
 	fmt.Fprintln(out, "  schema                  Print the shared operation catalog as JSON")
 	fmt.Fprintln(out, "Use --help after an operation for options.")
 }
 
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "server" {
+		return runServer(ctx, args[1:], stdout, stderr)
+	}
 	shared, err := loadCatalog()
 	if err != nil {
 		fmt.Fprintln(stderr, err)

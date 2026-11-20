@@ -13,6 +13,8 @@ pnpm exec playwright install chromium
 pnpm verify
 ```
 
+The [toolkit CLI](cli/README.md) can start an embedded local Temporal server with `temporal server start`. `pnpm test:parity` builds that CLI and uses it to start the server for the HTTP, CLI, and STDIO MCP parity tests.
+
 `pnpm test:temporal` runs a disposable server on loopback and provisions an owned namespace. `pnpm test:preview` enables the version-pinned Workflow Rules setting. `pnpm test:stress` exercises paginated history with bounded retention. `pnpm dev:temporal` starts a persistent loopback server with a repository-owned SQLite database. Pass `--ui` to enable the bundled UI.
 
 Run `pnpm test:service-auth` with Docker running to verify authenticated Temporal Service requests and file archival. The profile boots a digest-pinned Server 1.32.2 image with the default JWT ClaimMapper and Authorizer, using only generated fixture credentials and a loopback port.

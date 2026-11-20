@@ -1,11 +1,16 @@
 import { TemporalOperationError } from 'temporal-gateway';
+import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { setTimeout } from 'node:timers/promises';
 import {
   defineSearchAttributeKey,
   SearchAttributeType,
 } from '@temporalio/common';
+import proto from '@temporalio/proto';
+import { z } from 'zod';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import {
   bundleWorkflowCode,
@@ -61,6 +66,109 @@ export const operationErrorMatches =
     error.detail.code === code &&
     (outcome === undefined || error.detail.outcome === outcome);
 
+/** Start the toolkit binary and wait for its confirmed gRPC endpoint. */
+async function startToolkitServer(executable: string, namespaces: string[]) {
+  const child = spawn(
+    executable,
+    [
+      'server',
+      'start',
+      '--port',
+      '0',
+      ...namespaces.flatMap((name) => ['--namespace', name]),
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  const output = createInterface({ input: child.stdout });
+  let diagnostics = '';
+  child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+    diagnostics = (diagnostics + chunk).slice(-8192);
+  });
+  const closed = new Promise<{
+    code: number | null;
+    signal: NodeJS.Signals | null;
+    error?: Error;
+  }>((resolve) => {
+    let error: Error | undefined;
+    child.once('error', (failure) => {
+      error = failure;
+    });
+    child.once('close', (code, signal) => resolve({ code, signal, error }));
+  });
+  const stop = async () => {
+    if (child.exitCode === null && child.signalCode === null)
+      child.kill('SIGTERM');
+    const { code, signal, error } = await closed;
+    if (code !== 0) {
+      throw new Error(
+        `Toolkit Temporal server exited (${code ?? signal}): ${diagnostics}`,
+        { cause: error },
+      );
+    }
+  };
+  try {
+    const line = once(output, 'line', { signal: AbortSignal.timeout(20_000) });
+    const readiness = await Promise.race([
+      line,
+      closed.then(({ error }) => {
+        throw new Error('Toolkit Temporal server exited before readiness', {
+          cause: error,
+        });
+      }),
+    ]);
+    const { address } = z
+      .object({
+        address: z.string().regex(/^127\.0\.0\.1:[1-9][0-9]*$/),
+        namespaces: z
+          .array(z.string())
+          .refine(
+            (names) =>
+              names.length === namespaces.length &&
+              names.every((name, index) => name === namespaces[index]),
+          ),
+      })
+      .parse(JSON.parse(readiness[0]));
+    return { address, [Symbol.asyncDispose]: stop };
+  } catch (error) {
+    if (child.exitCode === null && child.signalCode === null)
+      child.kill('SIGTERM');
+    await closed;
+    throw new Error(
+      `Toolkit Temporal server did not become ready: ${diagnostics}`,
+      { cause: error },
+    );
+  } finally {
+    output.close();
+  }
+}
+
+async function startPinnedFixtureServer(
+  namespace: string,
+  handlerNamespace: string,
+  options: { database?: string; flags?: readonly string[] },
+) {
+  return TestWorkflowEnvironment.createLocal({
+    server: {
+      executable: { type: 'existing-path', path: await temporalExecutable() },
+      ip: '127.0.0.1',
+      namespace,
+      ui: false,
+      dbFilename: options.database,
+      log: { format: 'pretty', level: 'error' },
+      searchAttributes,
+      extraArgs: [
+        ...(await isolateTemporalCli()),
+        '--namespace',
+        handlerNamespace,
+        ...(options.flags ?? []).flatMap((flag) => [
+          '--dynamic-config-value',
+          flag,
+        ]),
+      ],
+    },
+  });
+}
+
 export async function withTemporalFixture<T>(
   assertions: (context: {
     environment: TestWorkflowEnvironment;
@@ -71,10 +179,10 @@ export async function withTemporalFixture<T>(
     probe: { workflowId: string; runId: string };
     workflowBundle: WorkflowBundleWithSourceMap;
   }) => Promise<T>,
-  options: { database?: string; flags?: readonly string[] } = {},
+  options:
+    | { database?: string; flags?: readonly string[]; serverExecutable?: never }
+    | { serverExecutable: string; database?: never; flags?: never } = {},
 ) {
-  const executable = await temporalExecutable();
-  const configuration = await isolateTemporalCli();
   const prefix = `toolkit-${randomUUID()}`;
   const namespace = prefix;
   const handlerNamespace = `${prefix}-nexus`;
@@ -90,26 +198,18 @@ export async function withTemporalFixture<T>(
     }),
   });
 
-  const environment = await TestWorkflowEnvironment.createLocal({
-    server: {
-      executable: { type: 'existing-path', path: executable },
-      ip: '127.0.0.1',
-      namespace,
-      ui: false,
-      dbFilename: options.database,
-      log: { format: 'pretty', level: 'error' },
-      searchAttributes,
-      extraArgs: [
-        ...configuration,
-        '--namespace',
+  await using server = options.serverExecutable
+    ? await startToolkitServer(options.serverExecutable, [
+        namespace,
         handlerNamespace,
-        ...(options.flags ?? []).flatMap((flag) => [
-          '--dynamic-config-value',
-          flag,
-        ]),
-      ],
-    },
-  });
+      ])
+    : undefined;
+  const environment = server
+    ? await TestWorkflowEnvironment.createFromExistingServer({
+        address: server.address,
+        namespace,
+      })
+    : await startPinnedFixtureServer(namespace, handlerNamespace, options);
   try {
     const health = await environment.connection.healthService.check({
       service: '',
@@ -123,6 +223,19 @@ export async function withTemporalFixture<T>(
         }),
       ),
     );
+    if (server) {
+      await environment.connection.operatorService.addSearchAttributes({
+        namespace,
+        searchAttributes: Object.fromEntries(
+          searchAttributes.map(({ name, type }) => [
+            name,
+            proto.temporal.api.enums.v1.IndexedValueType[
+              `INDEXED_VALUE_TYPE_${type}`
+            ],
+          ]),
+        ),
+      });
+    }
     const schema =
       await environment.connection.operatorService.listSearchAttributes({
         namespace,

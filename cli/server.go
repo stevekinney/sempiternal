@@ -1,0 +1,287 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"go.temporal.io/api/workflowservice/v1"
+	"go.temporal.io/server/chasm"
+	"go.temporal.io/server/common/cluster"
+	"go.temporal.io/server/common/config"
+	"go.temporal.io/server/common/dynamicconfig"
+	"go.temporal.io/server/common/log"
+	"go.temporal.io/server/common/membership/static"
+	"go.temporal.io/server/common/persistence/serialization"
+	sqliteplugin "go.temporal.io/server/common/persistence/sql/sqlplugin/sqlite"
+	"go.temporal.io/server/common/pprof"
+	"go.temporal.io/server/common/primitives"
+	"go.temporal.io/server/common/resource"
+	"go.temporal.io/server/schema/sqlite"
+	"go.temporal.io/server/service/frontend"
+	"go.temporal.io/server/service/history"
+	"go.temporal.io/server/service/history/replication"
+	"go.temporal.io/server/service/matching"
+	"go.temporal.io/server/service/worker"
+	"go.temporal.io/server/temporal"
+	"go.uber.org/fx"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/health/grpc_health_v1"
+)
+
+const localServerHost = "127.0.0.1"
+
+func runServer(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("server start", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	port := flags.Int("port", 7233, "Loopback gRPC port (0 picks an available port)")
+	database := flags.String("database", "", "SQLite file (defaults to a temporary database)")
+	var namespaces []string
+	flags.Func("namespace", "Namespace to provision (repeatable, defaults to default)", func(name string) error {
+		if name == "" || strings.TrimSpace(name) != name {
+			return fmt.Errorf("namespace must be nonempty and have no surrounding whitespace")
+		}
+		if !slices.Contains(namespaces, name) {
+			namespaces = append(namespaces, name)
+		}
+		return nil
+	})
+	printUsage := func(out io.Writer) {
+		fmt.Fprintln(out, "Usage: temporal server start [options]")
+		flags.SetOutput(out)
+		flags.PrintDefaults()
+	}
+	flags.Usage = func() { printUsage(stderr) }
+	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
+		printUsage(stdout)
+		return 0
+	}
+	if args[0] != "start" {
+		printUsage(stderr)
+		return 2
+	}
+	if slices.Contains(args[1:], "--help") || slices.Contains(args[1:], "-h") {
+		flags.Usage = func() { printUsage(stdout) }
+	}
+	if err := flags.Parse(args[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if flags.NArg() != 0 || *port < 0 || *port > 65535 {
+		fmt.Fprintln(stderr, "Expected named options and a port between 0 and 65535.")
+		return 2
+	}
+	if len(namespaces) == 0 {
+		namespaces = []string{"default"}
+	}
+	if err := serveLocalTemporal(ctx, *port, *database, namespaces, stdout); err != nil {
+		if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
+			return 0
+		}
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return 0
+}
+
+func serveLocalTemporal(ctx context.Context, port int, database string, namespaces []string, stdout io.Writer) (failure error) {
+	if database == "" {
+		directory, err := os.MkdirTemp("", "temporal-local-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(directory)
+		database = filepath.Join(directory, "temporal.sqlite")
+	}
+	database, err := filepath.Abs(database)
+	if err != nil {
+		return err
+	}
+
+	configuredServices := make(map[string]config.Service, len(temporal.DefaultServices))
+	hosts := make(map[primitives.ServiceName]static.Hosts, len(temporal.DefaultServices))
+	listeners := make(map[primitives.ServiceName]net.Listener, len(temporal.DefaultServices))
+	defer func() {
+		for _, listener := range listeners {
+			_ = listener.Close()
+		}
+	}()
+	for _, service := range temporal.DefaultServices {
+		requestedPort := 0
+		if service == string(primitives.FrontendService) {
+			requestedPort = port
+		}
+		reservation, err := net.Listen("tcp4", net.JoinHostPort(localServerHost, strconv.Itoa(requestedPort)))
+		if err != nil {
+			return fmt.Errorf("reserve %s port: %w", service, err)
+		}
+		listeners[primitives.ServiceName(service)] = reservation
+		configuredServices[service] = config.Service{RPC: config.RPC{
+			BindOnIP: localServerHost,
+			GRPCPort: reservation.Addr().(*net.TCPAddr).Port,
+		}}
+		hosts[primitives.ServiceName(service)] = static.SingleLocalHost(reservation.Addr().String())
+	}
+	address := net.JoinHostPort(localServerHost, strconv.Itoa(configuredServices[string(primitives.FrontendService)].RPC.GRPCPort))
+	const clusterName = "active"
+	sqlConfiguration := &config.SQL{
+		PluginName:        sqliteplugin.PluginName,
+		DatabaseName:      (&url.URL{Path: filepath.ToSlash(database)}).EscapedPath(),
+		ConnectAttributes: map[string]string{"mode": "rwc", "journal_mode": "wal"},
+	}
+	if _, err := os.Stat(database); errors.Is(err, os.ErrNotExist) {
+		if err := sqlite.SetupSchema(sqlConfiguration); err != nil {
+			return fmt.Errorf("initialize SQLite database: %w", err)
+		}
+	} else if err != nil {
+		return err
+	}
+	var namespaceConfigurations []*sqlite.NamespaceConfig
+	for _, name := range namespaces {
+		namespace, err := sqlite.NewNamespaceConfig(clusterName, name, false, nil)
+		if err != nil {
+			return err
+		}
+		namespaceConfigurations = append(namespaceConfigurations, namespace)
+	}
+	if err := sqlite.CreateNamespaces(sqlConfiguration, namespaceConfigurations...); err != nil {
+		return err
+	}
+
+	const store = "sqlite"
+	configuration := &config.Config{
+		Persistence: config.Persistence{
+			DefaultStore: store, VisibilityStore: store, NumHistoryShards: 1,
+			DataStores: map[string]config.DataStore{store: {SQL: sqlConfiguration}},
+		},
+		Services: configuredServices,
+		ClusterMetadata: &cluster.Config{
+			FailoverVersionIncrement: 10,
+			MasterClusterName:        clusterName, CurrentClusterName: clusterName,
+			ClusterInformation: map[string]cluster.ClusterInformation{
+				clusterName: {Enabled: true, InitialFailoverVersion: 1, RPCAddress: address},
+			},
+		},
+	}
+	configuration.DCRedirectionPolicy.Policy = "noop"
+	configuration.Archival.History.State = "disabled"
+	configuration.Archival.Visibility.State = "disabled"
+	configuration.NamespaceDefaults.Archival.History.State = "disabled"
+	configuration.NamespaceDefaults.Archival.Visibility.State = "disabled"
+	configuration.PublicClient.HostPort = address
+	server, err := temporal.NewServerFx(
+		localServerModule(listeners),
+		temporal.WithConfig(configuration),
+		temporal.ForServices(temporal.DefaultServices),
+		temporal.WithStaticHosts(hosts),
+		temporal.WithLogger(log.NewZapLogger(log.BuildZapLogger(log.Config{Level: "warn"}))),
+	)
+	if err != nil {
+		return fmt.Errorf("configure local Temporal server: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := server.Start(); err != nil {
+		return fmt.Errorf("start local Temporal server: %w", err)
+	}
+	defer func() {
+		if err := server.Stop(); err != nil {
+			failure = errors.Join(failure, fmt.Errorf("stop local Temporal server: %w", err))
+		}
+	}()
+	if err := waitForLocalTemporal(ctx, address, namespaces); err != nil {
+		return err
+	}
+	ready := struct {
+		Address    string   `json:"address"`
+		Namespaces []string `json:"namespaces"`
+	}{Address: address, Namespaces: namespaces}
+	if err := json.NewEncoder(stdout).Encode(ready); err != nil {
+		return fmt.Errorf("report local Temporal address: %w", err)
+	}
+	<-ctx.Done()
+	return nil
+}
+
+// Supply each service its already-bound socket so ephemeral port allocation and
+// server startup use the same listener. The remaining providers are Temporal's.
+func localServerModule(listeners map[primitives.ServiceName]net.Listener) fx.Option {
+	service := func(name primitives.ServiceName, options ...fx.Option) any {
+		return func(parameters temporal.ServiceProviderParamsCommon) (temporal.ServicesGroupOut, error) {
+			app := fx.New(
+				parameters.GetCommonServiceOptions(name),
+				fx.Decorate(func() net.Listener { return listeners[name] }),
+				fx.Options(options...),
+			)
+			return temporal.NewService(app, name, parameters.Logger), app.Err()
+		}
+	}
+	return fx.Options(
+		fx.Provide(
+			temporal.NewServerFxImpl,
+			temporal.ServerOptionsProvider,
+			resource.ArchivalMetadataProvider,
+			temporal.TaskCategoryRegistryProvider,
+			temporal.ApplyClusterMetadataConfigProvider,
+			service(primitives.FrontendService, frontend.Module, fx.Supply([]grpc.UnaryServerInterceptor(nil))),
+			service(primitives.HistoryService, history.QueueModule, history.Module, replication.Module),
+			service(primitives.MatchingService, matching.Module),
+			service(primitives.WorkerService, worker.Module),
+		),
+		dynamicconfig.Module,
+		pprof.Module,
+		temporal.TraceExportModule,
+		chasm.Module,
+		serialization.Module,
+		temporal.FxLogAdapter,
+		fx.Invoke(temporal.ServerLifetimeHooks),
+	)
+}
+
+func waitForLocalTemporal(ctx context.Context, address string, namespaces []string) error {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	connection, err := grpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return err
+	}
+	defer connection.Close()
+	health := grpc_health_v1.NewHealthClient(connection)
+	workflows := workflowservice.NewWorkflowServiceClient(connection)
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		response, err := health.Check(ctx, &grpc_health_v1.HealthCheckRequest{})
+		if err == nil && response.GetStatus() == grpc_health_v1.HealthCheckResponse_SERVING {
+			for _, namespace := range namespaces {
+				_, err = workflows.DescribeNamespace(ctx, &workflowservice.DescribeNamespaceRequest{Namespace: namespace})
+				if err != nil {
+					break
+				}
+			}
+			if err == nil {
+				return nil
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("wait for Temporal frontend at %s: %w (last RPC error: %v)", address, ctx.Err(), err)
+		case <-ticker.C:
+		}
+	}
+}
