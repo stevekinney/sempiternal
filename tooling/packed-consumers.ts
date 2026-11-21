@@ -273,9 +273,12 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
       );
     }
     run('pnpm', ['install'], directory);
+    assert.equal(
+      existsSync(join(directory, 'node_modules', '.bin', 'temporal')),
+      false,
+      `${fixture} browser install should not provide a Temporal CLI binary`,
+    );
     if (fixture === 'svelte') {
-      const help = run('pnpm', ['exec', 'temporal', '--help'], directory);
-      assert.match(help, /Usage: temporal /);
       assert.ok(
         !existsSync(join(directory, 'node_modules', '@sveltejs', 'kit')),
       );

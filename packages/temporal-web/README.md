@@ -404,7 +404,7 @@ await using server = await startTemporalServer(['orders'], {
 
 `TemporalServerOptions` also accepts a specific port, cluster metadata, JWT and archival settings, dynamic configuration, and bundled Web UI settings. The optional `seed` receives a `TemporalServerSeedContext` with the address, provisioned namespaces, and an SDK client scoped to the first namespace for the duration of the callback. Pass SDK connection options such as an API key through `seedConnection` when seeding an authenticated server. The returned `TemporalServer` exposes `address`, `namespaces`, `close()`, and asynchronous disposal.
 
-`spawnNativeTemporalServer(configuration, executable?)` gives host adapters the native child process with pipes. It accepts `NativeTemporalServerConfiguration`, writes the configuration to stdin, and leaves the pipe open. Read the readiness line from stdout and close stdin to request graceful shutdown. The adapter owns pipe consumption and child process error handling.
+Call `spawnNativeTemporalServer` with a `NativeTemporalServerConfiguration` and an optional executable path to get the native child process with pipes. It writes the configuration to stdin and leaves the pipe open. Read the readiness line from stdout and close stdin to request graceful shutdown. The adapter owns pipe consumption and child process error handling.
 
 ## OIDC-backed hosts
 
