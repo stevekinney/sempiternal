@@ -28,6 +28,10 @@ const replayTarget = z.strictObject({
 /** Parse a batch replay report from a CLI or an application-owned replay service. */
 export const replayReportSchema = z.strictObject({
   version: z.literal(1),
+  corpusSha256: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
   results: z.array(
     z.discriminatedUnion('status', [
       replayTarget.extend({ status: z.literal('passed') }),

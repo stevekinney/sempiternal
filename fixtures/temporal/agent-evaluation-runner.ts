@@ -1,12 +1,15 @@
 import { z } from 'zod';
+import { operatorRecipes } from 'temporal-web';
+import type { OperationTransport } from 'temporal-web';
 import {
   deniedCall,
   evaluationToolName,
   evaluationTransport,
 } from './agent-evaluation-client.ts';
 import type { CallTool } from './agent-evaluation-client.ts';
-import { runReferenceRecipe } from './agent-evaluation-tasks.ts';
-import type { EvaluationCase } from './agent-evaluation-tasks.ts';
+import type { EvaluationCase, Task } from './agent-evaluation-tasks.ts';
+import { runApprovalUpdateRecipe } from './approval-update-evaluation.ts';
+import { runEncodedInputRecipe } from './encoded-input-evaluation.ts';
 
 export type Driver = {
   name: string;
@@ -148,4 +151,21 @@ export async function runAgentEvaluationCase(
     trace,
     ...(error && { error }),
   };
+}
+
+async function runReferenceRecipe(task: Task, transport: OperationTransport) {
+  switch (task.id) {
+    case 'diagnoseStuckRun':
+      return operatorRecipes.diagnoseStuckRun(transport, task.execution);
+    case 'recoverLostStart':
+      return operatorRecipes.recoverLostStart(transport, task);
+    case 'runTypedWorkflowUpdate':
+      return runApprovalUpdateRecipe(task, transport);
+    case 'inspectEncodedWorkflowInput':
+      return runEncodedInputRecipe(task, transport);
+    case 'compareReplayBundles':
+      return operatorRecipes.compareReplayBundles(transport, task.input);
+    case 'reviewResetPlan':
+      return operatorRecipes.reviewResetPlan(transport, task.input);
+  }
 }

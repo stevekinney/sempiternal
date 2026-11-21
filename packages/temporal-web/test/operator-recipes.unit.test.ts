@@ -1,3 +1,4 @@
+import { sealReplayCorpus } from '../src/replay-corpus.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { z } from 'zod';
@@ -264,5 +265,105 @@ test('encoded input inspection retains its locator and encoding when the codec f
   await assert.rejects(
     operatorRecipes.inspectEncodedWorkflowInput(transport, input),
     (error) => error === forbidden,
+  );
+});
+
+test('replay comparison distinguishes an exact Run divergence from a replay error', async () => {
+  const other = { ...execution, runId: 'db1e0454-7b66-43a6-ab59-b8e1295f9309' };
+  const metadata = {
+    workflowBundle: 'probe',
+    dataConverter: 'default',
+    sdkVersion: 'fixture',
+  };
+  const corpus = await sealReplayCorpus({
+    version: 1,
+    mode: 'replay-corpus',
+    selection: {
+      kind: 'exact',
+      source: 'history',
+      connectionId: execution.connectionId,
+      namespace: execution.namespace,
+    },
+    capturedAt: 0,
+    entries: [execution, other].map((execution) => ({
+      state: 'captured',
+      history: {
+        version: 1,
+        mode: 'encoded',
+        execution,
+        metadata,
+        history: { events: [{ eventId: '1' }] },
+      },
+    })),
+  });
+  const baseline = [execution, other].map((execution) => ({
+    name: `${execution.workflowId}/${execution.runId}`,
+    execution,
+    metadata,
+    status: 'passed',
+  }));
+  const candidate = [
+    {
+      ...baseline[0],
+      status: 'nondeterministic',
+      message: 'Unexpected timer command.',
+    },
+    {
+      ...baseline[1],
+      status: 'replay-error',
+      message: 'Worker failed to load.',
+    },
+  ];
+  const input = {
+    corpus,
+    baselinePreset: 'baseline',
+    candidatePreset: 'candidate',
+  };
+  const transport = createFakeTransport(context, ({ input }) => ({
+    version: 1,
+    corpusSha256: corpus.sha256,
+    results:
+      (input as { preset: string }).preset === 'baseline'
+        ? baseline
+        : candidate,
+  }));
+  const comparison = await operatorRecipes.compareReplayBundles(
+    transport,
+    input,
+  );
+  assert.deepEqual(comparison.runs, [
+    {
+      execution,
+      assessment: 'divergence',
+      baseline: { status: 'passed' },
+      candidate: {
+        status: 'nondeterministic',
+        message: 'Unexpected timer command.',
+      },
+    },
+    {
+      execution: other,
+      assessment: 'inconclusive',
+      baseline: { status: 'passed' },
+      candidate: { status: 'replay-error', message: 'Worker failed to load.' },
+    },
+  ]);
+  const wrongCorpus = createFakeTransport(context, () => ({
+    version: 1,
+    corpusSha256: '0'.repeat(64),
+    results: baseline,
+  }));
+  await assert.rejects(
+    operatorRecipes.compareReplayBundles(wrongCorpus, input),
+    /checksum/,
+  );
+  const wrongRun = createFakeTransport(context, () => ({
+    version: 1,
+    corpusSha256: corpus.sha256,
+    results: baseline.toReversed(),
+  }));
+  await assert.rejects(
+    operatorRecipes.compareReplayBundles(wrongRun, input),
+    /exact Run/,
   );
 });

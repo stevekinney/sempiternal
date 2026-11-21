@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { interpretPayload, payloadOperations } from './codecs.js';
+import { hostOperations } from './host-operations.js';
+import { verifyReplayCorpus } from './replay-corpus.js';
+import type { ReplayCorpus } from './replay-corpus.js';
+import type { ReplayReport } from './replay.js';
 import { workflowExplainOperation } from './workflow-explain.js';
 import { workflowOperations } from './workflow.js';
 import { resetPlanOperations, verifyResetPlan } from './reset-plans.js';
@@ -46,6 +50,11 @@ export const operatorRecipeCatalog = [
       workflowOperations.history.descriptor.id,
       payloadOperations.decode.descriptor.id,
     ],
+  },
+  {
+    id: 'compareReplayBundles',
+    title: 'Compare Worker bundles against a frozen replay corpus',
+    operations: [hostOperations.historyReplay.descriptor.id],
   },
   {
     id: 'reviewResetPlan',
@@ -311,6 +320,76 @@ export const operatorRecipes = {
     };
   },
 
+  /** Distinguish a candidate nondeterminism error from a replay that established no conclusion. */
+  async compareReplayBundles(
+    transport: OperationTransport,
+    {
+      corpus,
+      baselinePreset,
+      candidatePreset,
+    }: {
+      corpus: ReplayCorpus;
+      baselinePreset: string;
+      candidatePreset: string;
+    },
+    options?: RequestOptions,
+  ) {
+    if (baselinePreset === candidatePreset)
+      throw new Error('Choose distinct baseline and candidate replay presets.');
+    const verified = await verifyReplayCorpus(corpus);
+    const executions = verified.entries.map((entry) => {
+      if (entry.state !== 'captured')
+        throw new Error('Replay comparison requires a complete corpus.');
+      return entry.history.execution;
+    });
+    async function replay(preset: string) {
+      const report = await transport.execute(
+        hostOperations.historyReplay,
+        { preset },
+        options,
+      );
+      if (report.corpusSha256 !== verified.sha256)
+        throw new Error(
+          `Replay preset "${preset}" did not report the frozen corpus checksum.`,
+        );
+      if (report.results.length !== executions.length)
+        throw new Error(
+          `Replay preset "${preset}" did not report every Run in the corpus.`,
+        );
+      return executions.map((execution, index) => {
+        const result = report.results[index];
+        if (
+          !result ||
+          result.name !== `${execution.workflowId}/${execution.runId}` ||
+          ('execution' in result &&
+            referenceKey(result.execution) !== referenceKey(execution))
+        )
+          throw new Error(
+            `Replay preset "${preset}" did not report the expected exact Run at position ${index + 1}.`,
+          );
+        return replayEvidence(result);
+      });
+    }
+    const baseline = await replay(baselinePreset);
+    const candidate = await replay(candidatePreset);
+    return {
+      corpusSha256: verified.sha256,
+      runs: executions.map((execution, index) => {
+        const before = baseline[index]!;
+        const after = candidate[index]!;
+        const assessment =
+          before.status !== 'passed'
+            ? 'inconclusive'
+            : after.status === 'nondeterministic'
+              ? 'divergence'
+              : after.status === 'passed'
+                ? 'compatible'
+                : 'inconclusive';
+        return { execution, assessment, baseline: before, candidate: after };
+      }),
+    };
+  },
+
   async reviewResetPlan(transport: OperationTransport, input: Review) {
     let cursor: string | undefined;
     for (let count = 0; count < 4; count++) {
@@ -360,4 +439,11 @@ function interpretUpdateResult(payloads: readonly WirePayload[]) {
       return result.encoding === 'binary/null' ? undefined : result.value;
   }
   throw new Error('A decoder is required for this Update result.');
+}
+
+function replayEvidence(result: ReplayReport['results'][number]) {
+  return {
+    status: result.status,
+    ...('message' in result && { message: result.message }),
+  };
 }

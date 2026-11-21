@@ -88,5 +88,8 @@ export async function replayCorpus(
     const { workflowId, runId } = entry.history.execution;
     return { name: `${workflowId}/${runId}`, history: entry.history };
   });
-  return replayHistories(inputs, options);
+  return {
+    ...(await replayHistories(inputs, options)),
+    corpusSha256: verified.sha256,
+  };
 }

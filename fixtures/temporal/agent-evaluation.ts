@@ -16,6 +16,7 @@ import {
 } from './agent-evaluation-tasks.ts';
 import { approvalUpdateCase } from './approval-update-evaluation.ts';
 import { encodedInputCase } from './encoded-input-evaluation.ts';
+import { replayDivergenceCase } from './replay-divergence-evaluation.ts';
 
 const cases = {
   diagnoseStuckRun: stuckCase,
@@ -23,6 +24,7 @@ const cases = {
   reviewResetPlan: resetReviewCase,
   runTypedWorkflowUpdate: approvalUpdateCase,
   inspectEncodedWorkflowInput: encodedInputCase,
+  compareReplayBundles: replayDivergenceCase,
 };
 const { values: options } = parseArgs({
   options: {
@@ -40,6 +42,7 @@ if (options.list) {
     'reviewResetPlan',
     'runTypedWorkflowUpdate',
     'inspectEncodedWorkflowInput',
+    'compareReplayBundles',
   ]);
   const selected = options.task ? [type.parse(options.task)] : type.options;
   let driver: Driver | undefined;

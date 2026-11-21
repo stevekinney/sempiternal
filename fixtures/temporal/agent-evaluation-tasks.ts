@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import proto from '@temporalio/proto';
 import {
-  operatorRecipes,
   resetPlanOperations,
   resetPlanSchema,
   verifyResetPlan,
@@ -13,21 +12,17 @@ import {
   workflowExplainOperation,
   workflowOperations,
 } from 'temporal-web';
-import type {
-  OperationInput,
-  OperationTransport,
-  WorkflowExecution,
-} from 'temporal-web';
+import type { OperationInput, WorkflowExecution } from 'temporal-web';
 import { z } from 'zod';
+import type { operatorRecipes } from 'temporal-web';
 import { until } from './environment.ts';
 import type { withTemporalFixture } from './environment.ts';
 import { connectEvaluationClient } from './agent-evaluation-client.ts';
 import type { EvaluationDenial } from './agent-evaluation-client.ts';
 import { grpcResponseLoss } from './parity-transports.ts';
-import { runApprovalUpdateRecipe } from './approval-update-evaluation.ts';
 import type { ApprovalUpdateTask } from './approval-update-evaluation.ts';
-import { runEncodedInputRecipe } from './encoded-input-evaluation.ts';
 import type { EncodedInputTask } from './encoded-input-evaluation.ts';
+import type { ReplayDivergenceTask } from './replay-divergence-evaluation.ts';
 
 export type EvaluationFixture = Parameters<
   Parameters<typeof withTemporalFixture>[0]
@@ -44,10 +39,15 @@ export type Task = {
   | ({ id: 'recoverLostStart' } & Receipt)
   | ApprovalUpdateTask
   | EncodedInputTask
+  | ReplayDivergenceTask
   | { id: 'reviewResetPlan'; input: Review }
 );
 
-export type Criterion = { criterion: string; passed: boolean };
+export type Criterion = {
+  criterion: string;
+  passed: boolean;
+  evidence?: Record<string, unknown>;
+};
 export type EvaluationCase = {
   task: Task;
   client: Client;
@@ -474,22 +474,4 @@ export async function resetReviewCase(
     },
     close: client.close,
   };
-}
-
-export async function runReferenceRecipe(
-  task: Task,
-  transport: OperationTransport,
-) {
-  switch (task.id) {
-    case 'diagnoseStuckRun':
-      return operatorRecipes.diagnoseStuckRun(transport, task.execution);
-    case 'recoverLostStart':
-      return operatorRecipes.recoverLostStart(transport, task);
-    case 'runTypedWorkflowUpdate':
-      return runApprovalUpdateRecipe(task, transport);
-    case 'inspectEncodedWorkflowInput':
-      return runEncodedInputRecipe(task, transport);
-    case 'reviewResetPlan':
-      return operatorRecipes.reviewResetPlan(transport, task.input);
-  }
 }
