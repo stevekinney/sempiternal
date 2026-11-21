@@ -12,12 +12,35 @@ const runResult = z.object({
   result: z.string(),
 });
 
-const historyEvent = z.object({
-  id: z.string().regex(/^[1-9]\d*$/),
-  event: z.string().min(1),
-  time: z.iso.datetime(),
-  raw: z.string(),
+const eventFields = z.looseObject({
+  eventId: z.string().regex(/^[1-9]\d*$/),
+  eventType: z.string().regex(/^EVENT_TYPE_[A-Z0-9_]+$/),
+  eventTime: z.iso.datetime(),
 });
+
+const historyEvent = z
+  .string()
+  .transform((raw, context): unknown => {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      context.addIssue({
+        code: 'custom',
+        message: 'Invalid Protobuf History event JSON',
+      });
+      return z.NEVER;
+    }
+  })
+  .pipe(eventFields)
+  .transform((event) => ({
+    id: event.eventId,
+    event: event.eventType
+      .slice('EVENT_TYPE_'.length)
+      .toLowerCase()
+      .replace(/(?:^|_)([a-z])/g, (_, letter: string) => letter.toUpperCase()),
+    time: event.eventTime,
+    raw: JSON.stringify(event, null, 2),
+  }));
 
 export const browserResponse = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ready') }),

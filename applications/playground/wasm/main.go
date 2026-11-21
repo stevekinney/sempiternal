@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"strconv"
 	"syscall/js"
 	"time"
 
@@ -97,24 +96,18 @@ func inspectHistory(temporal client.Client, workflowID, runID string) {
 	defer cancel()
 	events := temporal.GetWorkflowHistory(ctx, workflowID, runID, false, 0)
 	rows := make([]any, 0)
-	format := protojson.MarshalOptions{Indent: "  "}
 	for events.HasNext() {
 		event, err := events.Next()
 		if err != nil {
 			post(map[string]any{"type": "error", "message": fmt.Sprintf("Read History: %v", err)})
 			return
 		}
-		raw, err := format.Marshal(event)
+		raw, err := protojson.Marshal(event)
 		if err != nil {
 			post(map[string]any{"type": "error", "message": fmt.Sprintf("Display History: %v", err)})
 			return
 		}
-		rows = append(rows, map[string]any{
-			"id":    strconv.FormatInt(event.GetEventId(), 10),
-			"event": event.GetEventType().String(),
-			"time":  event.GetEventTime().AsTime().Format(time.RFC3339Nano),
-			"raw":   string(raw),
-		})
+		rows = append(rows, string(raw))
 	}
 	post(map[string]any{"type": "history", "events": rows})
 }
