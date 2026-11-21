@@ -41,8 +41,13 @@ export async function verifyRecoveryParity(
   const { namespace } = execution;
   const direct: Invoke = (id, input) =>
     executor.execute(id, input, request.scope, request);
-  const read = (result: unknown) =>
-    z.object({ ok: z.literal(true), data: z.unknown() }).parse(result).data;
+  const read = (result: unknown) => {
+    const parsed = z
+      .object({ ok: z.literal(true), data: z.unknown() })
+      .safeParse(result);
+    assert.ok(parsed.success, JSON.stringify(result));
+    return parsed.data.data;
+  };
   const error = (result: unknown) =>
     z
       .object({ ok: z.literal(false), error: z.object({ code: z.string() }) })

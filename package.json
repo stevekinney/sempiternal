@@ -31,6 +31,7 @@
     "test:consumers": "pnpm run build && node tooling/packed-consumers.ts",
     "test:doctor": "pnpm --filter temporal-web run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx profile-doctor.ts",
     "test:parity": "pnpm --filter temporal-web run build && pnpm --filter temporal-svelte run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx parity.ts",
+    "test:compatibility": "pnpm --filter temporal-web run build && pnpm --filter temporal-svelte run build && node tooling/temporal-compatibility.ts",
     "test:agent-evaluation": "pnpm --filter temporal-web run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx agent-evaluation.ts",
     "test:preview": "pnpm --filter temporal-web run build && pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal --profile preview",
     "test:stress": "pnpm --filter temporal-web run build && pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal --profile stress",

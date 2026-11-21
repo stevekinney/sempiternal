@@ -140,21 +140,28 @@ export function createBatchOperations(
             ...(activityBatch
               ? activityFields[action]
               : workflowFields[action]),
-            visibilityQuery: 'query' in target ? target.query : undefined,
-            targetExecutions:
-              'executions' in target
-                ? target.executions.map((execution) => ({
-                    type:
-                      execution.kind === 'activity-execution'
-                        ? api.enums.v1.ExecutionType.EXECUTION_TYPE_ACTIVITY
-                        : api.enums.v1.ExecutionType.EXECUTION_TYPE_WORKFLOW,
-                    businessId:
-                      execution.kind === 'activity-execution'
-                        ? execution.activityId
-                        : execution.workflowId,
-                    runId: execution.runId,
-                  }))
-                : undefined,
+            ...('query' in target
+              ? { visibilityQuery: target.query }
+              : target.type === 'exact'
+                ? {
+                    // This field carries exact Workflow Run IDs on both supported releases.
+                    executions: target.executions.map(
+                      ({ workflowId, runId }) => ({
+                        workflowId,
+                        runId,
+                      }),
+                    ),
+                  }
+                : {
+                    targetExecutions: target.executions.map(
+                      ({ activityId, runId }) => ({
+                        type: api.enums.v1.ExecutionType
+                          .EXECUTION_TYPE_ACTIVITY,
+                        businessId: activityId,
+                        runId,
+                      }),
+                    ),
+                  }),
           };
           try {
             return await rpc.startBatchOperation(request);

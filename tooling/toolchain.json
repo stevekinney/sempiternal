@@ -10,6 +10,8 @@
   "temporalSdkCommit": "f649d56a70f7e7eae5a921897b3b229970cd0b27",
   "temporalCoreCommit": "c675c32469af707e1c979a7b808c70b4a0608b82",
   "temporalServer": "1.32.2",
+  "temporalServerMinimum": "1.31.5",
+  "temporalServerMinimumGoApi": "1.62.8",
   "cliGoApi": "1.63.5",
   "playwright": "1.65.1",
   "chromium": {

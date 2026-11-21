@@ -13,6 +13,12 @@ The checked-in [toolchain manifest](../tooling/toolchain.json) records fixture v
 | Go and the toolkit server | Go 1.26.10, Temporal Server 1.32.2, Web UI 2.56.1, Go API 1.63.5 | [Toolkit Go module](../cli/go.mod), [Server release](https://github.com/temporalio/temporal/releases/tag/v1.32.2) |
 | Playwright and Chromium | 1.65.1 and 159.0.815.4.6 (revision 1255) | [Playwright browser manifest](https://github.com/microsoft/playwright/blob/v1.65.1/packages/playwright-core/browsers.json) |
 
+## Self-hosted Temporal Server support
+
+Temporal Server 1.31.5 is the minimum supported self-hosted release. The packaged embedded server uses 1.32.2. The shared parity suite exercises both with the pinned TypeScript SDK. It verifies the running Server version, Workflow reads and mutations, lost-response recovery, and the shared HTTP, CLI, and STDIO MCP contracts. Use `pnpm test:compatibility` for the minimum and `pnpm test:parity` for the packaged server baseline. The minimum fixture builds the matching upstream Go server and API modules in a temporary directory. Both suites run without Docker, a Temporal Cloud account, or an official CLI installation. [Server 1.31.5 release](https://github.com/temporalio/temporal/releases/tag/v1.31.5) · [Server 1.32.2 release](https://github.com/temporalio/temporal/releases/tag/v1.32.2)
+
+The minimum applies to the shared operations exercised in parity. Use the feature prerequisites below for operation-specific flags and preview features. For example, batches of exact Workflow Runs work with both releases. Batches of standalone Activities use the newer typed execution field and require a server with that capability enabled.
+
 ## Feature prerequisites
 
 SDK definitions describe the wire surface. Runtime availability depends on the server release, cluster configuration, namespace configuration, and principal. An inventory disposition records the intended exposure. Passing implementation coverage is tracked separately.
