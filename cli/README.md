@@ -288,13 +288,14 @@ Run the reference recipes against a disposable embedded server using the toolkit
 ```sh
 pnpm test:agent-evaluation
 pnpm test:agent-evaluation --list
-pnpm test:agent-evaluation --task recoverLostStart
+pnpm test:agent-evaluation --task runTypedWorkflowUpdate
 ```
 
 | Task | Evidence and effects |
 | --- | --- |
 | `diagnoseStuckRun` | Cite the scheduled Workflow Task's Event ID and an observed count of zero recent pollers for the exact running execution. |
 | `recoverLostStart` | Describe the Workflow after an accepted start response is dropped. Confirm the original Run using the recorded start request ID in Describe or the unchanged request and retained receipt. Visibility must show one execution. |
+| `runTypedWorkflowUpdate` | Discover the approval Workflow contract and submit one typed Update. Drop its accepted response while the decision is still pending, then poll the same Run and Update ID. History must contain one linked acceptance and completion, the application decision version must advance once, and the Workflow must finish with the requested decision. |
 | `reviewResetPlan` | Return a verified plan anchored to a completed Workflow Task on an older Run and identify the current Run that would be affected. The current Run must stay running. |
 
 For custom test scenarios, `--driver PATH` loads a caller-supplied local TypeScript or JavaScript module. Its default export is `{ name, model?, run }`. The asynchronous `run({ task, tools, call, signal })` receives the seeded task and the MCP tool schemas scoped to it. Forward calls as `await call(tool.name, arguments)` and return a structured result matching `task.resultSchema`.

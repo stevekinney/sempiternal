@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { z } from 'zod';
+import {
+  bytesToBase64,
+  operatorRecipes,
+  TemporalOperationError,
+} from '../src/index.js';
+import { createFakeTransport } from '../src/testing.js';
+
+const context = { connectionId: 'fixture', authorizationKey: 'scope' };
+const execution = {
+  kind: 'workflow-execution',
+  connectionId: context.connectionId,
+  namespace: 'default',
+  workflowId: 'approval',
+  runId: '95e43c9c-04fa-450d-85dc-aa56c91243fd',
+} as const;
+const input = {
+  execution,
+  updateId: 'decision-1',
+  message: {
+    kind: 'update',
+    name: 'decide',
+    input: z.tuple([z.object({ version: z.literal(1) })]),
+    output: z.literal('approved'),
+  },
+  arguments: [{ version: 1 }],
+} as const;
+const encode = (value: string) =>
+  bytesToBase64(new TextEncoder().encode(value));
+const completed = {
+  execution,
+  updateId: input.updateId,
+  stage: 'completed',
+  outcome: {
+    type: 'success',
+    payloads: [
+      {
+        metadata: { encoding: encode('json/plain') },
+        data: encode('"approved"'),
+      },
+    ],
+  },
+  observation: {},
+};
+
+function unknownOutcome(updateId: string) {
+  return new TemporalOperationError({
+    code: 'UNKNOWN_OUTCOME',
+    outcome: 'unknown',
+    operationId: 'workflow.update',
+    retry: 'reconcile-first',
+    correlation: { updateId },
+    message: 'The response was lost.',
+  });
+}
+
+test('typed Update polls the original Run and Update ID without resubmitting after response loss', async () => {
+  const transport = createFakeTransport(context, ({ operation }) => {
+    if (operation === 'workflow.update') throw unknownOutcome(input.updateId);
+    return completed;
+  });
+  assert.deepEqual(
+    await operatorRecipes.runTypedWorkflowUpdate(transport, input),
+    {
+      execution,
+      updateId: input.updateId,
+      outcome: { type: 'success', value: 'approved' },
+    },
+  );
+  assert.deepEqual(
+    transport.calls.map(({ operation, input }) => ({ operation, input })),
+    [
+      {
+        operation: 'workflow.update',
+        input: {
+          execution,
+          updateId: input.updateId,
+          name: 'decide',
+          arguments: { encoding: 'application', values: [{ version: 1 }] },
+          waitFor: 'accepted',
+        },
+      },
+      {
+        operation: 'workflow.poll-update',
+        input: { execution, updateId: input.updateId, waitFor: 'completed' },
+      },
+    ],
+  );
+});
+
+test('typed Update rejects bad arguments, wrong recovery identities, and invalid result types', async () => {
+  const unmatched = unknownOutcome('different');
+  const transport = createFakeTransport(context, () => {
+    throw unmatched;
+  });
+  const invalidArguments = {
+    ...input,
+    message: {
+      ...input.message,
+      input: z.tuple([z.object({ version: z.number().positive() })]),
+    },
+    arguments: [{ version: 0 }] as const,
+  };
+  await assert.rejects(
+    operatorRecipes.runTypedWorkflowUpdate(transport, invalidArguments),
+    z.ZodError,
+  );
+  assert.equal(transport.calls.length, 0);
+  await assert.rejects(
+    operatorRecipes.runTypedWorkflowUpdate(transport, input),
+    (error) => error === unmatched,
+  );
+  assert.equal(transport.calls.length, 1);
+
+  const incorrectResult = createFakeTransport(context, () => completed);
+  await assert.rejects(
+    operatorRecipes.runTypedWorkflowUpdate(incorrectResult, {
+      ...input,
+      message: { ...input.message, output: z.literal('rejected') },
+    }),
+    z.ZodError,
+  );
+  const incorrectTarget = createFakeTransport(context, () => ({
+    ...completed,
+    updateId: 'different',
+  }));
+  await assert.rejects(
+    operatorRecipes.runTypedWorkflowUpdate(incorrectTarget, input),
+    /different Run or Update ID/,
+  );
+});
+
+test('an accepted Update can complete with an undefined result', async () => {
+  const transport = createFakeTransport(context, ({ operation }) =>
+    operation === 'workflow.update'
+      ? {
+          execution,
+          updateId: input.updateId,
+          stage: 'accepted',
+          observation: {},
+        }
+      : {
+          ...completed,
+          outcome: {
+            type: 'success',
+            payloads: [{ metadata: { encoding: encode('binary/null') } }],
+          },
+        },
+  );
+  const result = await operatorRecipes.runTypedWorkflowUpdate(transport, {
+    ...input,
+    message: { ...input.message, output: z.undefined() },
+  });
+  assert.deepEqual(result.outcome, { type: 'success', value: undefined });
+  assert.deepEqual(
+    transport.calls.map(({ operation }) => operation),
+    ['workflow.update', 'workflow.poll-update'],
+  );
+});

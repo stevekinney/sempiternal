@@ -1,10 +1,19 @@
+import type { z } from 'zod';
+import { interpretPayload } from './codecs.js';
 import { workflowExplainOperation } from './workflow-explain.js';
 import { workflowOperations } from './workflow.js';
 import { resetPlanOperations, verifyResetPlan } from './reset-plans.js';
 import { referenceKey } from './references.js';
 import type { WorkflowExecution } from './references.js';
-import type { OperationInput, OperationTransport } from './operation.js';
+import type { WorkflowMessageContract } from './message-contracts.js';
+import type {
+  OperationInput,
+  OperationTransport,
+  RequestOptions,
+} from './operation.js';
+import { TemporalOperationError } from './protocol.js';
 import type { OperationError } from './protocol.js';
+import type { WirePayload, WireValue } from './wire.js';
 
 /** Discover the operations used by each built-in, executable recipe. */
 export const operatorRecipeCatalog = [
@@ -19,6 +28,14 @@ export const operatorRecipeCatalog = [
     operations: [
       workflowOperations.describe.descriptor.id,
       workflowOperations.start.descriptor.id,
+    ],
+  },
+  {
+    id: 'runTypedWorkflowUpdate',
+    title: 'Run a typed Workflow Update and recover its outcome',
+    operations: [
+      workflowOperations.update.descriptor.id,
+      workflowOperations.pollUpdate.descriptor.id,
     ],
   },
   {
@@ -115,6 +132,84 @@ export const operatorRecipes = {
     return { execution: recovered.execution, requestId: receipt.requestId };
   },
 
+  /** Submit once and read completion on the same Run and Update ID. */
+  async runTypedWorkflowUpdate<
+    Input extends z.ZodType<readonly WireValue[], readonly unknown[]>,
+    Output extends z.ZodType,
+  >(
+    transport: OperationTransport,
+    input: {
+      execution: WorkflowExecution;
+      updateId: string;
+      message: WorkflowMessageContract<Input, Output> & { kind: 'update' };
+      arguments: NoInfer<Readonly<z.input<Input>>>;
+      decode?: (payloads: readonly WirePayload[]) => unknown | Promise<unknown>;
+    },
+    options?: RequestOptions,
+  ) {
+    const { execution, updateId, message } = input;
+    const identity = { execution, updateId };
+    const submitted = await transport
+      .execute(
+        workflowOperations.update,
+        {
+          ...identity,
+          name: message.name,
+          arguments: {
+            encoding: 'application',
+            values: [...message.input.parse(input.arguments)],
+          },
+          waitFor: 'accepted',
+        },
+        options,
+      )
+      .catch((error: unknown) => {
+        if (
+          error instanceof TemporalOperationError &&
+          error.detail.operationId ===
+            workflowOperations.update.descriptor.id &&
+          error.detail.code === 'UNKNOWN_OUTCOME' &&
+          error.detail.retry === 'reconcile-first' &&
+          error.detail.correlation?.updateId === updateId
+        )
+          return undefined;
+        throw error;
+      });
+    const checkIdentity = (update: typeof identity) => {
+      if (
+        referenceKey(update.execution) !== referenceKey(execution) ||
+        update.updateId !== updateId
+      )
+        throw new Error(
+          'Update response referenced a different Run or Update ID.',
+        );
+    };
+    if (submitted) checkIdentity(submitted);
+    const result =
+      submitted?.stage === 'completed'
+        ? submitted
+        : await transport.execute(
+            workflowOperations.pollUpdate,
+            { ...identity, waitFor: 'completed' },
+            options,
+          );
+    checkIdentity(result);
+    if (result.stage !== 'completed')
+      throw new Error(
+        'Update has not completed. Poll the same Run and Update ID for its outcome.',
+      );
+    if (result.outcome.type === 'failure')
+      return { ...identity, outcome: result.outcome };
+    const { payloads } = result.outcome;
+    const value = input.decode
+      ? await input.decode(payloads)
+      : interpretUpdateResult(payloads);
+    return {
+      ...identity,
+      outcome: { type: 'success' as const, value: message.output.parse(value) },
+    };
+  },
+
   async reviewResetPlan(transport: OperationTransport, input: Review) {
     let cursor: string | undefined;
     for (let count = 0; count < 4; count++) {
@@ -154,3 +249,14 @@ export const operatorRecipes = {
     );
   },
 };
+
+function interpretUpdateResult(payloads: readonly WirePayload[]) {
+  if (payloads.length === 0) return undefined;
+  const [payload] = payloads;
+  if (payloads.length === 1 && payload) {
+    const result = interpretPayload(payload);
+    if (result.state === 'interpreted')
+      return result.encoding === 'binary/null' ? undefined : result.value;
+  }
+  throw new Error('A decoder is required for this Update result.');
+}

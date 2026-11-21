@@ -17,7 +17,7 @@ pnpm verify
 
 The [toolkit CLI](cli/README.md) starts the local development and fixture servers with `temporal server start`. The TypeScript CLI supervises an embedded Temporal executable built with Go. `pnpm test:parity` uses the same server command for HTTP, CLI, and STDIO MCP parity tests.
 
-Run `pnpm test:agent-evaluation` to execute the operator recipes over STDIO MCP against a seeded Temporal server. The suite grades stuck-Run diagnosis, lost start recovery, and reset review against durable Workflow state. It runs locally with no model service or API key. Supply `--task` to isolate one case. [Operator recipes and agent evaluation](cli/README.md#operator-recipes-and-agent-evaluation)
+Run `pnpm test:agent-evaluation` to execute the operator recipes over STDIO MCP against a seeded Temporal server. The suite grades stuck-Run diagnosis, lost start recovery, typed Update recovery, and reset review against durable Workflow state. It runs locally with no model service or API key. Supply `--task` to isolate one case. [Operator recipes and agent evaluation](cli/README.md#operator-recipes-and-agent-evaluation)
 
 For a standalone installation, pack the JavaScript packages with `pnpm pack:local` and the platform binary with `pnpm pack:server`. Both commands write tarballs to `artifacts/`. `pnpm test:installed-server` installs those artifacts in a fresh Node container without Go and exercises server startup, SDK seeding, and shutdown through both the CLI and the public test harness. Pass `--host` to run the same check in an isolated install with Go removed from the test PATH, as the macOS CI jobs do. [Install and run the server](cli/README.md#start-a-local-server)
 

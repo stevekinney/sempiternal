@@ -15,10 +15,13 @@ import {
   stuckCase,
 } from './agent-evaluation-tasks.ts';
 
+import { approvalUpdateCase } from './approval-update-evaluation.ts';
+
 const cases = {
   diagnoseStuckRun: stuckCase,
   recoverLostStart: lostStartCase,
   reviewResetPlan: resetReviewCase,
+  runTypedWorkflowUpdate: approvalUpdateCase,
 };
 const { values: options } = parseArgs({
   options: {
@@ -34,6 +37,7 @@ if (options.list) {
     'diagnoseStuckRun',
     'recoverLostStart',
     'reviewResetPlan',
+    'runTypedWorkflowUpdate',
   ]);
   const selected = options.task ? [type.parse(options.task)] : type.options;
   let driver: Driver | undefined;

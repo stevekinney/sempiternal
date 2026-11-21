@@ -185,11 +185,11 @@ export async function mcpInvoker(connection: readonly string[]) {
   }
 }
 
-// Forward real protobuf bytes. The upstream Start response proves the server accepted
-// the recorded request before the downstream RPC returns an ambiguous transport error.
+// Record the real upstream acknowledgement before withholding it downstream.
 export async function grpcResponseLoss(
   address: string,
-  requestIDs: ReadonlySet<string>,
+  startRequestIds: ReadonlySet<string>,
+  updateIds: ReadonlySet<string> = new Set(),
 ) {
   const upstream = new GrpcClient(address, credentials.createInsecure());
   const server = new Server();
@@ -203,65 +203,96 @@ export async function grpcResponseLoss(
     responseSerialize: (value: Buffer) => value,
     responseDeserialize: (value: Buffer) => value,
   });
-  const { StartWorkflowExecutionRequest, StartWorkflowExecutionResponse } =
-    proto.temporal.api.workflowservice.v1;
+  const {
+    StartWorkflowExecutionRequest,
+    StartWorkflowExecutionResponse,
+    UpdateWorkflowExecutionRequest,
+    UpdateWorkflowExecutionResponse,
+  } = proto.temporal.api.workflowservice.v1;
   const accepted = new Map<string, string>();
+  const acceptedUpdates = new Map<
+    string,
+    ReturnType<typeof UpdateWorkflowExecutionResponse.decode>
+  >();
+  const submittedUpdates: string[] = [];
+  function forward(
+    method: string,
+    intercept?: (
+      request: Buffer,
+    ) => ((response: Buffer) => boolean) | undefined,
+  ) {
+    return (
+      call: ServerUnaryCall<Buffer, Buffer>,
+      callback: sendUnaryData<Buffer>,
+    ) => {
+      const discard = intercept?.(call.request);
+      upstream.makeUnaryRequest<Buffer, Buffer>(
+        serviceName + method,
+        (value) => value,
+        (value) => value,
+        call.request,
+        { deadline: call.getDeadline() },
+        (error, response) => {
+          if (error || !response) {
+            callback(
+              error ?? {
+                code: status.INTERNAL,
+                message: 'No upstream response',
+              },
+            );
+          } else if (discard?.(response)) {
+            callback({
+              code: status.UNKNOWN,
+              message: 'Parity fixture withheld the accepted response',
+            });
+          } else {
+            callback(null, response);
+          }
+        },
+      );
+    };
+  }
   server.addService(
     {
       startWorkflowExecution: unary('StartWorkflowExecution'),
       describeWorkflowExecution: unary('DescribeWorkflowExecution'),
+      updateWorkflowExecution: unary('UpdateWorkflowExecution'),
+      pollWorkflowExecutionUpdate: unary('PollWorkflowExecutionUpdate'),
     },
     {
-      startWorkflowExecution(
-        call: ServerUnaryCall<Buffer, Buffer>,
-        callback: sendUnaryData<Buffer>,
-      ) {
-        const input = StartWorkflowExecutionRequest.decode(call.request);
-        upstream.makeUnaryRequest<Buffer, Buffer>(
-          serviceName + 'StartWorkflowExecution',
-          (value) => value,
-          (value) => value,
-          call.request,
-          { deadline: call.getDeadline() },
-          (error, response) => {
-            if (error || !response) {
-              callback(
-                error ?? {
-                  code: status.INTERNAL,
-                  message: 'No upstream response',
-                },
-              );
-            } else if (
-              requestIDs.has(input.requestId) &&
-              !accepted.has(input.requestId)
-            ) {
-              accepted.set(
-                input.requestId,
-                StartWorkflowExecutionResponse.decode(response).runId,
-              );
-              callback({
-                code: status.UNKNOWN,
-                message: 'Parity fixture withheld the accepted response',
-              });
-            } else {
-              callback(null, response);
-            }
-          },
-        );
-      },
-      describeWorkflowExecution(
-        call: ServerUnaryCall<Buffer, Buffer>,
-        callback: sendUnaryData<Buffer>,
-      ) {
-        upstream.makeUnaryRequest<Buffer, Buffer>(
-          serviceName + 'DescribeWorkflowExecution',
-          (value) => value,
-          (value) => value,
-          call.request,
-          { deadline: call.getDeadline() },
-          callback,
-        );
-      },
+      startWorkflowExecution: forward('StartWorkflowExecution', (request) => {
+        const { requestId } = StartWorkflowExecutionRequest.decode(request);
+        if (!startRequestIds.has(requestId)) return;
+        return (response) => {
+          if (accepted.has(requestId)) return false;
+          accepted.set(
+            requestId,
+            StartWorkflowExecutionResponse.decode(response).runId,
+          );
+          return true;
+        };
+      }),
+      describeWorkflowExecution: forward('DescribeWorkflowExecution'),
+      updateWorkflowExecution: forward('UpdateWorkflowExecution', (request) => {
+        const id =
+          UpdateWorkflowExecutionRequest.decode(request).request?.meta
+            ?.updateId ?? '';
+        submittedUpdates.push(id);
+        if (!updateIds.has(id)) return;
+        return (response) => {
+          const update = UpdateWorkflowExecutionResponse.decode(response);
+          if (
+            update.stage !==
+              proto.temporal.api.enums.v1.UpdateWorkflowExecutionLifecycleStage
+                .UPDATE_WORKFLOW_EXECUTION_LIFECYCLE_STAGE_ACCEPTED ||
+            acceptedUpdates.has(id)
+          )
+            return false;
+          acceptedUpdates.set(id, update);
+          return true;
+        };
+      }),
+      pollWorkflowExecutionUpdate: forward('PollWorkflowExecutionUpdate'),
     },
   );
   const port = await new Promise<number>((resolve, reject) =>
@@ -274,6 +305,8 @@ export async function grpcResponseLoss(
   return {
     address: `127.0.0.1:${port}`,
     accepted,
+    acceptedUpdates,
+    submittedUpdates,
     close() {
       server.forceShutdown();
       upstream.close();

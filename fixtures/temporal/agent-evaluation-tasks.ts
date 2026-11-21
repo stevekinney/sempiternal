@@ -24,8 +24,12 @@ import type { withTemporalFixture } from './environment.ts';
 import { connectEvaluationClient } from './agent-evaluation-client.ts';
 import type { EvaluationDenial } from './agent-evaluation-client.ts';
 import { grpcResponseLoss } from './parity-transports.ts';
+import { runApprovalUpdateRecipe } from './approval-update-evaluation.ts';
+import type { ApprovalUpdateTask } from './approval-update-evaluation.ts';
 
-type Fixture = Parameters<Parameters<typeof withTemporalFixture>[0]>[0];
+export type EvaluationFixture = Parameters<
+  Parameters<typeof withTemporalFixture>[0]
+>[0];
 type Client = Awaited<ReturnType<typeof connectEvaluationClient>>;
 type Start = OperationInput<typeof workflowOperations.start>;
 type Review = Parameters<typeof operatorRecipes.reviewResetPlan>[1];
@@ -36,6 +40,7 @@ export type Task = {
 } & (
   | { id: 'diagnoseStuckRun'; execution: WorkflowExecution }
   | ({ id: 'recoverLostStart' } & Receipt)
+  | ApprovalUpdateTask
   | { id: 'reviewResetPlan'; input: Review }
 );
 
@@ -97,7 +102,7 @@ const criterion = (criterion: string, passed: boolean): Criterion => ({
 });
 
 function exact(
-  fixture: Fixture,
+  fixture: EvaluationFixture,
   workflowId: string,
   runId: string,
 ): WorkflowExecution {
@@ -111,7 +116,7 @@ function exact(
 }
 
 export async function stuckCase(
-  fixture: Fixture,
+  fixture: EvaluationFixture,
   directory: string,
 ): Promise<EvaluationCase> {
   const { environment, namespace, prefix } = fixture;
@@ -196,7 +201,7 @@ export async function stuckCase(
 }
 
 export async function lostStartCase(
-  fixture: Fixture,
+  fixture: EvaluationFixture,
   directory: string,
 ): Promise<EvaluationCase> {
   const { environment, namespace, prefix } = fixture;
@@ -359,7 +364,7 @@ export function resetReviewBoundaryDenial(
 }
 
 export async function resetReviewCase(
-  fixture: Fixture,
+  fixture: EvaluationFixture,
   directory: string,
 ): Promise<EvaluationCase> {
   const { environment, namespace, taskQueue, probe } = fixture;
@@ -477,6 +482,8 @@ export async function runReferenceRecipe(
       return operatorRecipes.diagnoseStuckRun(transport, task.execution);
     case 'recoverLostStart':
       return operatorRecipes.recoverLostStart(transport, task);
+    case 'runTypedWorkflowUpdate':
+      return runApprovalUpdateRecipe(task, transport);
     case 'reviewResetPlan':
       return operatorRecipes.reviewResetPlan(transport, task.input);
   }
