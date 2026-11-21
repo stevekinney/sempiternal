@@ -80,6 +80,12 @@ const plannedCommands = [
 const commandsById = new Map(
   plannedCommands.map((entry) => [entry.id, entry] as const),
 );
+export function canReviewOperation(operationId: string) {
+  return (
+    operationId === 'workflow.reset' ||
+    plannedCommands.some(({ id }) => id === operationId)
+  );
+}
 const [firstPlannedCommand, ...remainingPlannedCommands] = plannedCommands;
 const request = z.discriminatedUnion('operation', [
   firstPlannedCommand.schema,

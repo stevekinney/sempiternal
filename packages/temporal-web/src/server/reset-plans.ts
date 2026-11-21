@@ -20,7 +20,10 @@ const header = ({ eventId, eventType, eventTime, type }: HistoryEvent) => ({
   ...(eventTime && { eventTime }),
 });
 
-export function installResetPlans(execute: OperationExecutor['execute']) {
+export function installResetPlans(
+  execute: OperationExecutor['execute'],
+  executeReviewed: OperationExecutor['execute'] = execute,
+) {
   async function invoke<Input extends z.ZodType, Output extends z.ZodType>(
     operation: Operation<Input, Output>,
     input: z.input<Input>,
@@ -139,7 +142,18 @@ export function installResetPlans(execute: OperationExecutor['execute']) {
         );
       if (plan.expiresAt <= Date.now())
         fail('CONFLICT', 'The reset plan expired during validation.');
-      return invoke(workflowOperations.reset, input, context);
+      const result = await executeReviewed(
+        workflowOperations.reset.descriptor.id,
+        input,
+        context.request.scope,
+        context.request,
+        {
+          signal: context.signal,
+          timeoutMs: Math.max(1, context.deadline - Date.now()),
+        },
+      );
+      if (!result.ok) throw new TemporalOperationError(result.error);
+      return workflowOperations.reset.output.parse(result.data);
     }),
   ];
 }

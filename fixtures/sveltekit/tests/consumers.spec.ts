@@ -10,6 +10,7 @@ for (const scenario of [
   'taskQueueSections',
   'sharedOperatorContracts',
   'workflowResult',
+  'planEnforcement',
   'artifactTransfer',
 ]) {
   test(`plain Svelte resource lifecycle ${scenario}`, async ({ page }) => {

@@ -1,5 +1,6 @@
 import { installArtifactOperations } from './artifacts.js';
 import { installOperationPlans } from './operation-plans.js';
+import { canReviewOperation } from '../operation-plans.js';
 import type { ApplicationManifest } from '../application-manifest.js';
 import { installResetPlans } from './reset-plans.js';
 import { installSavedViews } from './saved-views.js';
@@ -17,7 +18,11 @@ import type { DataConverter } from '@temporalio/common';
 import { createActivityOperations } from './activities.js';
 import { createAdministrationOperations } from './administration.js';
 import { createClusterOperations } from './cluster.js';
-import { createOperationExecutor, installOperation } from './execute.js';
+import {
+  createOperationExecutor,
+  createOperationExecutorWithReviewedDispatch,
+  installOperation,
+} from './execute.js';
 import type { CallContext } from './execute.js';
 import { installIncidentCapture } from './incident.js';
 import { createNexusOperations } from './nexus.js';
@@ -58,6 +63,10 @@ export function createTemporalOperator(
   client: Client,
   options: TemporalOperatorOptions,
 ) {
+  for (const operationId of options.execution?.planOnly ?? []) {
+    if (!canReviewOperation(operationId))
+      throw new Error(`No registered review plan can dispatch ${operationId}`);
+  }
   const doctor = options.doctor;
   const operations = [
     ...(options.host ? installHostOperations(options.host.handlers) : []),
@@ -81,9 +90,13 @@ export function createTemporalOperator(
       : []),
   ];
   operations.push(
-    ...installResetPlans((...arguments_) => executor.execute(...arguments_)),
-    ...installOperationPlans((...arguments_) =>
-      executor.execute(...arguments_),
+    ...installResetPlans(
+      (...arguments_) => executor.execute(...arguments_),
+      (...arguments_) => executeReviewed(...arguments_),
+    ),
+    ...installOperationPlans(
+      (...arguments_) => executor.execute(...arguments_),
+      (...arguments_) => executeReviewed(...arguments_),
     ),
     ...(options.artifactStore
       ? installArtifactOperations(options.artifactStore, (...arguments_) =>
@@ -108,11 +121,19 @@ export function createTemporalOperator(
     ),
   );
   // Operations a worker must answer report, on timeout, whether any worker is polling.
-  const executor = createOperationExecutor(
-    installWorkerDiagnosis(operations, (...arguments_) =>
-      executor.execute(...arguments_),
-    ),
-    options.execution,
-  );
-  return { operations, executor };
+  const { executor, executeReviewed } =
+    createOperationExecutorWithReviewedDispatch(
+      installWorkerDiagnosis(operations, (...arguments_) =>
+        executor.execute(...arguments_),
+      ),
+      options.execution,
+    );
+  return {
+    operations: operations.map(({ descriptor, input, output }) => ({
+      descriptor,
+      input,
+      output,
+    })),
+    executor,
+  };
 }

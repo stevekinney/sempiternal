@@ -148,6 +148,8 @@ Save the prepare response's `data` field as the plan. To verify and display it, 
 
 Keep the plan in the same access boundary as the operation inputs. Plans can contain reasons and Visibility expressions. An exact Workflow termination plan accepts a reason and execution reference. Termination detail payloads require the direct command.
 
+A trusted `--module` can return `execution: { planOnly: ['schedule.delete', 'workflow.reset'] }` to require a plan before those commands run through either CLI or MCP. Use `plan apply` for Schedule deletion and `workflow apply-reset-plan` for Workflow reset. Direct calls return `FORBIDDEN` with `outcome: "not-dispatched"`.
+
 ## Save a diagnostic view
 
 Give CLI and MCP the same `--views-directory PATH` to share saved views. Save or import a definition with `temporal view save --request-file view.json`. Query and export a definition with `temporal view get --input '{"namespace":"default","name":"recent-failures"}'`. `view list`, `view run`, and `view delete` use the same directory flag. The built-in `recent-failures` and `task-issues` views are read-only. A definition contains `name`, a versioned query `preset`, and optional `sinceSeconds`. A relative window expects a Visibility predicate and applies it to Start Time. Pass the returned `asOf` with a continuation cursor.

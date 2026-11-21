@@ -44,6 +44,7 @@ import { verifyClusterPlanParity } from './cluster-plan-parity.ts';
 import { verifyReplayCorpusParity } from './replay-corpus-parity.ts';
 import { verifyWorkflowExplainParity } from './workflow-explain-parity.ts';
 import { verifyWorkflowResultParity } from './workflow-result-parity.ts';
+import { createSvelteParity } from './svelte-operator-parity.ts';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
 
 const exec = promisify(execFile);
@@ -128,6 +129,7 @@ export async function verifyOperatorParity(
     return response.json();
   };
   const mcp = new McpClient({ name: 'operator-parity', version: '1' });
+  const svelte = await createSvelteParity(scope, web);
   const toolName = (operation: string) =>
     `temporal_${operation.replaceAll(/[.-]/g, '_')}`;
   const tool = async (operation: string, input: Record<string, unknown>) => {
@@ -259,6 +261,7 @@ export async function verifyOperatorParity(
       cli,
       web,
       tool,
+      svelte,
     });
     assert.equal(completedExplanation.ok, true);
     const completed = workflowExplainOperation.output.parse(
@@ -432,6 +435,7 @@ export async function verifyOperatorParity(
       executor,
       request,
       client,
+      svelte,
     });
     const forbidden = {
       namespace: 'outside-operator-scope',

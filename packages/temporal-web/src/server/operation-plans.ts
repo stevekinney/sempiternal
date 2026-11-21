@@ -31,7 +31,10 @@ type Execution = Extract<
   ResourceReference,
   { kind: 'workflow-execution' | 'activity-execution' }
 >;
-export function installOperationPlans(execute: OperationExecutor['execute']) {
+export function installOperationPlans(
+  execute: OperationExecutor['execute'],
+  executeReviewed: OperationExecutor['execute'] = execute,
+) {
   async function invoke<Input extends z.ZodType, Output extends z.ZodType>(
     operation: Operation<Input, Output>,
     input: z.input<Input>,
@@ -466,7 +469,7 @@ export function installOperationPlans(execute: OperationExecutor['execute']) {
           'CONFLICT',
           'The plan expired during validation.',
         );
-      const result = await execute(
+      const result = await executeReviewed(
         action.operation,
         action.input,
         context.request.scope,

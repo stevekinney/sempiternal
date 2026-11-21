@@ -1,5 +1,14 @@
 export * from './authorization.js';
-export * from './execute.js';
+export {
+  createOperationExecutor,
+  installOperation,
+  operationTimeout,
+  type CallContext,
+  type HandlerOptions,
+  type InstalledOperation,
+  type OperationAudit,
+  type OperationExecutor,
+} from './execute.js';
 export { installWorkerDiagnosis } from './worker-presence.js';
 export * from './handler.js';
 export { normalizeMessage, time } from './protobuf.js';

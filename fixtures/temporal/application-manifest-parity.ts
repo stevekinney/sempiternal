@@ -294,17 +294,19 @@ export async function applicationParitySetup(
     sdkVersion: 'fixture',
   };
   const viewsDirectory = join(directory, 'views');
+  const execution = { planOnly: ['schedule.delete'] };
   const { executor } = createTemporalOperator(client, {
     identity: 'parity-web',
     applicationManifest: applicationManifestFixture(namespace, taskQueue),
     viewsDirectory,
+    execution,
     historyExportMetadata: () => replayMetadata,
   });
   const metadataModule = join(directory, 'replay-metadata.mjs');
   await writeFile(
     metadataModule,
     `import { applicationManifestFixture } from ${JSON.stringify(import.meta.resolve('./application-manifest-fixture.ts'))};
-export default ({ identity }) => ({ identity, historyExportMetadata: () => (${JSON.stringify(replayMetadata)}), applicationManifest: applicationManifestFixture(${JSON.stringify(namespace)}, ${JSON.stringify(taskQueue)}) });`,
+export default ({ identity }) => ({ identity, execution: ${JSON.stringify(execution)}, historyExportMetadata: () => (${JSON.stringify(replayMetadata)}), applicationManifest: applicationManifestFixture(${JSON.stringify(namespace)}, ${JSON.stringify(taskQueue)}) });`,
   );
   const moduleArgs = ['--module', metadataModule];
 

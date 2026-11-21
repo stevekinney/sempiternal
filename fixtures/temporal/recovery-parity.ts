@@ -15,6 +15,8 @@ import type { WorkflowExecution } from 'temporal-web';
 import type { OperationExecutor, RequestContext } from 'temporal-web/server';
 import { z } from 'zod';
 import { until } from './environment.ts';
+import type { createSvelteParity } from './svelte-operator-parity.ts';
+import { operationErrorMatches } from './environment.ts';
 
 type Invoke = (
   operation: string,
@@ -30,6 +32,7 @@ export async function verifyRecoveryParity(
     executor,
     request,
     client,
+    svelte,
   }: {
     web: Invoke;
     cli: Invoke;
@@ -37,6 +40,7 @@ export async function verifyRecoveryParity(
     executor: OperationExecutor;
     request: RequestContext;
     client: Client;
+    svelte: Awaited<ReturnType<typeof createSvelteParity>>;
   },
 ) {
   const { namespace } = execution;
@@ -408,11 +412,30 @@ export async function verifyRecoveryParity(
     },
   });
   read(created);
+  for (const invoke of [cli, web, tool, direct])
+    assert.equal(
+      error(await invoke(scheduleOperations.delete.descriptor.id, schedule)),
+      'FORBIDDEN',
+    );
+  await assert.rejects(
+    svelte.command(scheduleOperations.delete, schedule),
+    operationErrorMatches('FORBIDDEN'),
+  );
   const scheduleRequest = {
     request: { operation: 'schedule.delete', input: schedule },
   };
   const reviewedSchedule = await preparePlan(web, scheduleRequest);
   assert.ok(reviewedSchedule.preconditions.at(-1)?.revision);
+  assert.equal(
+    error(
+      await web(apply.descriptor.id, {
+        plan: reviewedSchedule,
+        confirm: '0'.repeat(64),
+      }),
+    ),
+    'INVALID_INPUT',
+  );
+  read(await direct(scheduleOperations.describe.descriptor.id, schedule));
   assert.deepEqual(
     read(
       await cli(operationPlanOperations.show.descriptor.id, {
@@ -434,6 +457,14 @@ export async function verifyRecoveryParity(
     assert.deepEqual(observed.request, reviewedSchedule.request);
     assert.deepEqual(observed.preconditions, reviewedSchedule.preconditions);
   }
+  assert.deepEqual(
+    (
+      await svelte.read(operationPlanOperations.prepare, {
+        request: { operation: 'schedule.delete', input: schedule },
+      })
+    ).preconditions,
+    reviewedSchedule.preconditions,
+  );
   assert.equal(
     apply.output.parse(
       read(

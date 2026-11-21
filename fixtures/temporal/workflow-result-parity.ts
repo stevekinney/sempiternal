@@ -4,6 +4,7 @@ import { workflowOperations } from 'temporal-web';
 import type { OperationInput, WorkflowExecution } from 'temporal-web';
 import type { OperationExecutor, RequestContext } from 'temporal-web/server';
 import { z } from 'zod';
+import type { createSvelteParity } from './svelte-operator-parity.ts';
 
 const contract = workflowOperations.result;
 type Input = OperationInput<typeof contract>;
@@ -19,6 +20,7 @@ export async function verifyWorkflowResultParity(options: {
   cli: Invoke;
   web: Invoke;
   tool: Invoke;
+  svelte: Awaited<ReturnType<typeof createSvelteParity>>;
 }) {
   const { client, taskQueue, prefix, execution, executor, request } = options;
   const id = contract.descriptor.id;
@@ -35,6 +37,7 @@ export async function verifyWorkflowResultParity(options: {
     const wire = success.shape.data.parse(JSON.parse(JSON.stringify(data)));
     for (const observed of responses)
       assert.deepEqual(success.parse(observed).data, wire);
+    assert.deepEqual(await options.svelte.read(contract, input), wire);
     return data;
   };
 

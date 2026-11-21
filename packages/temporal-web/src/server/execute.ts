@@ -41,6 +41,8 @@ export type OperationAudit = {
 
 export type HandlerOptions = {
   timeoutMs?: number;
+  /** Operation IDs that may only dispatch through a verified review plan. */
+  planOnly?: readonly string[];
   audit?: (event: OperationAudit) => void;
   unexpected?: (details: { operationId: string; name: string }) => void;
 };
@@ -352,58 +354,120 @@ export function installOperation<
   };
 }
 
-export function createOperationExecutor(
+export type OperationExecutor = {
+  descriptor(id: string): OperationDescriptor | undefined;
+  execute(
+    id: string,
+    input: unknown,
+    claimedScope: ConnectionContext,
+    request: RequestContext,
+    call?: RequestOptions,
+  ): Promise<OperationEnvelope<unknown>>;
+};
+
+type ReviewedExecutor = OperationExecutor['execute'];
+
+export function createOperationExecutorWithReviewedDispatch(
   operations: readonly InstalledOperation[],
   options: HandlerOptions = {},
-) {
+): { executor: OperationExecutor; executeReviewed: ReviewedExecutor } {
   const allowed = new Map(
     operations.map((operation) => [operation.descriptor.id, operation]),
   );
   if (allowed.size !== operations.length)
     throw new Error('Duplicate operation ID in the installed registry');
+  const planOnly = new Set(options.planOnly ?? []);
+  for (const operationId of planOnly) {
+    const operation = allowed.get(operationId);
+    if (!operation)
+      throw new Error(`Unknown plan-only operation ID: ${operationId}`);
+    if (operation.descriptor.behavior !== 'command')
+      throw new Error(`Plan-only operation must be a command: ${operationId}`);
+  }
+
+  async function execute(
+    id: string,
+    input: unknown,
+    claimedScope: ConnectionContext,
+    request: RequestContext,
+    call?: RequestOptions,
+    reviewed = false,
+  ): Promise<OperationEnvelope<unknown>> {
+    if (
+      claimedScope.connectionId !== request.scope.connectionId ||
+      claimedScope.authorizationKey !== request.scope.authorizationKey
+    ) {
+      return {
+        version: protocolVersion,
+        ok: false,
+        error: {
+          ...accessError('unauthenticated', id, {
+            kind: 'connection',
+            connectionId: request.scope.connectionId,
+          }).detail,
+          resource: undefined,
+        },
+      };
+    }
+    const operation = allowed.get(id);
+    if (!operation)
+      return {
+        version: protocolVersion,
+        ok: false,
+        error: {
+          code: 'INVALID_INPUT',
+          operationId: id,
+          message: 'Unknown operation.',
+          retry: 'do-not-retry',
+          outcome: 'not-dispatched',
+        },
+      };
+    if (planOnly.has(id) && !reviewed)
+      return {
+        version: protocolVersion,
+        ok: false,
+        error: {
+          code: 'FORBIDDEN',
+          operationId: id,
+          message: 'This host requires a verified operation plan.',
+          retry: 'do-not-retry',
+          outcome: 'not-dispatched',
+        },
+      };
+    return operation.invoke(input, request, call, options);
+  }
+
   return {
-    descriptor(id: string) {
-      return allowed.get(id)?.descriptor;
+    executor: {
+      descriptor(id: string) {
+        return allowed.get(id)?.descriptor;
+      },
+      execute(
+        id: string,
+        input: unknown,
+        claimedScope: ConnectionContext,
+        request: RequestContext,
+        call?: RequestOptions,
+      ): Promise<OperationEnvelope<unknown>> {
+        return execute(id, input, claimedScope, request, call);
+      },
     },
-    async execute(
+    executeReviewed(
       id: string,
       input: unknown,
       claimedScope: ConnectionContext,
       request: RequestContext,
       call?: RequestOptions,
-    ): Promise<OperationEnvelope<unknown>> {
-      if (
-        claimedScope.connectionId !== request.scope.connectionId ||
-        claimedScope.authorizationKey !== request.scope.authorizationKey
-      ) {
-        return {
-          version: protocolVersion,
-          ok: false,
-          error: {
-            ...accessError('unauthenticated', id, {
-              kind: 'connection',
-              connectionId: request.scope.connectionId,
-            }).detail,
-            resource: undefined,
-          },
-        };
-      }
-      const operation = allowed.get(id);
-      if (!operation)
-        return {
-          version: protocolVersion,
-          ok: false,
-          error: {
-            code: 'INVALID_INPUT',
-            operationId: id,
-            message: 'Unknown operation.',
-            retry: 'do-not-retry',
-            outcome: 'not-dispatched',
-          },
-        };
-      return operation.invoke(input, request, call, options);
+    ) {
+      return execute(id, input, claimedScope, request, call, true);
     },
   };
 }
 
-export type OperationExecutor = ReturnType<typeof createOperationExecutor>;
+export function createOperationExecutor(
+  operations: readonly InstalledOperation[],
+  options: HandlerOptions = {},
+) {
+  return createOperationExecutorWithReviewedDispatch(operations, options)
+    .executor;
+}
