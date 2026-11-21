@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { isIP } from 'node:net';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
@@ -49,6 +50,30 @@ const codecEndpoint = z.url().refine((raw) => {
           url.hostname === '[::1]')))
   );
 });
+
+function serverExecutable(explicitPath?: string) {
+  const override = explicitPath ?? process.env.TEMPORAL_NATIVE_EXECUTABLE;
+  if (override !== undefined) return override;
+  const { platform, arch } = process;
+  if (
+    (platform === 'darwin' || platform === 'linux') &&
+    (arch === 'arm64' || arch === 'x64')
+  ) {
+    try {
+      return createRequire(import.meta.url).resolve(
+        `temporal-server-${platform}-${arch}/bin/temporal-server`,
+      );
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        !('code' in error) ||
+        error.code !== 'MODULE_NOT_FOUND'
+      )
+        throw error;
+    }
+  }
+  return 'temporal-server';
+}
 
 export async function runOperatorHost(arguments_: readonly string[]) {
   if (
@@ -137,10 +162,7 @@ export async function runOperatorHost(arguments_: readonly string[]) {
       '--codec-port requires --codec-key-file or --codec-module.',
     );
 
-  const executable =
-    values['native-executable'] ??
-    process.env.TEMPORAL_NATIVE_EXECUTABLE ??
-    'temporal-server';
+  const executable = serverExecutable(values['native-executable']);
   let codec: Awaited<ReturnType<typeof startConfiguredCodecServer>> | undefined;
   let stopped = false;
   let stopNative: (() => void) | undefined;
@@ -173,7 +195,18 @@ export async function runOperatorHost(arguments_: readonly string[]) {
     stopNative = () => child.stdin?.end();
     child.stdin?.on('error', stop);
     const exited = new Promise<number>((resolve, reject) => {
-      child.once('error', reject);
+      child.once('error', (error) => {
+        if ('code' in error && error.code === 'ENOENT') {
+          reject(
+            new Error(
+              'Temporal Server executable is missing. Install temporal-web with optional dependencies or set TEMPORAL_NATIVE_EXECUTABLE to a built server.',
+              { cause: error },
+            ),
+          );
+          return;
+        }
+        reject(error);
+      });
       child.once('close', (code) => resolve(code ?? 1));
     });
     child.stdin?.write(JSON.stringify(configuration) + '\n');

@@ -1,0 +1,15 @@
+{
+  "name": "temporal-server-linux-x64",
+  "version": "0.1.0",
+  "description": "Native Temporal server for Linux x64",
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "files": [
+    "bin/temporal-server",
+    "THIRD_PARTY_NOTICES.txt"
+  ]
+}

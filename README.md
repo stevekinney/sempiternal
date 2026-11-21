@@ -17,6 +17,8 @@ pnpm verify
 
 The [toolkit CLI](cli/README.md) starts the local development and fixture servers with `temporal server start`. The TypeScript CLI supervises an embedded Temporal executable built with Go. `pnpm test:parity` uses the same server command for HTTP, CLI, and STDIO MCP parity tests.
 
+For a standalone installation, pack the JavaScript packages with `pnpm pack:local` and the platform binary with `pnpm pack:server`. Both commands write tarballs to `artifacts/`. `pnpm test:installed-server` installs those artifacts in a fresh Node container without Go and exercises server startup, SDK seeding, and shutdown through both the CLI and the public test harness. Pass `--host` to run the same check in an isolated install with Go removed from the test PATH, as the macOS CI jobs do. [Install and run the server](cli/README.md#start-a-local-server)
+
 `pnpm test:temporal` runs a disposable server on loopback and provisions an owned namespace. `pnpm test:preview` enables the version-pinned Workflow Rules setting. `pnpm test:stress` exercises paginated history with bounded retention. `pnpm dev:temporal` starts a persistent loopback server with a repository-owned SQLite database. Run `pnpm dev:temporal --ui` to enable the bundled Web UI at `http://127.0.0.1:8233`. Add `--codec-key-file PATH` or `--codec-module PATH` to run the local Codec Server concurrently, or run `temporal codec start` on its own. See the [Codec Server commands](cli/README.md#run-a-codec-server).
 
 Use `pnpm dev:temporal --persistence-config PATH` to run against existing Temporal databases. See the [external persistence configuration](cli/README.md#use-an-external-persistence-store).

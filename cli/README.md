@@ -54,15 +54,16 @@ Open the displayed URL in your browser. Login uses PKCE and verifies the ID toke
 
 ## Start a local server
 
-Run `pnpm dev:temporal` from the source checkout to build and start the server. To build the embedded executable for an installed CLI, use the Go version pinned in `cli/go.mod` and run these commands from the repository root:
+On macOS or Linux with an arm64 or x64 CPU, `temporal` resolves the matching native npm dependency automatically. Install the release tarballs in your project, substituting the package for your operating system and CPU:
 
 ```sh
-mkdir -p artifacts
-(cd cli && go build -o ../artifacts/temporal-server .)
-export TEMPORAL_NATIVE_EXECUTABLE="$PWD/artifacts/temporal-server"
+npm install ./temporal-web-0.1.0.tgz ./temporal-server-linux-arm64-0.1.0.tgz
+npx temporal server start
 ```
 
-You can also pass `--native-executable PATH` or put `temporal-server` on your PATH.
+The install needs Node. The platform package already contains the executable. From a source checkout, use `pnpm dev:temporal` to build and start the server or `pnpm pack:server` to produce a native tarball. Pass `--platform` and `--architecture` to build for a different supported target.
+
+To select a custom build, pass `--native-executable PATH` or set `TEMPORAL_NATIVE_EXECUTABLE`. The launcher also accepts a standalone `temporal-server` on your PATH.
 
 ```sh
 temporal server start

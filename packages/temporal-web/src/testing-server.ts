@@ -42,14 +42,6 @@ const readySchema = z.object({
   namespaces: z.array(z.string()),
 });
 
-function executablePath(options: TemporalServerOptions): string {
-  return (
-    options.serverExecutable ??
-    process.env.TEMPORAL_NATIVE_EXECUTABLE ??
-    'temporal-server'
-  );
-}
-
 /** Start a disposable loopback Temporal server for Node-based tests. */
 export async function startTemporalServer(
   namespaces: readonly string[],
@@ -67,8 +59,9 @@ export async function startTemporalServer(
       fileURLToPath(new URL('./operator-cli.js', import.meta.url)),
       'server',
       'start',
-      '--native-executable',
-      executablePath(options),
+      ...(options.serverExecutable === undefined
+        ? []
+        : ['--native-executable', options.serverExecutable]),
       '--shutdown-on-stdin-close',
       '--port',
       String(options.port ?? 0),

@@ -183,7 +183,7 @@ Call `replayHistories` with inputs and SDK options. It accepts an iterable or as
 
 ## `temporal-web/testing/server`
 
-Call `startTemporalServer` with namespaces and optional settings. It launches a real, disposable Temporal Server from a Node test and waits for namespace readiness. Use an available port and temporary SQLite database by default. Supply `database` to reuse a SQLite file across starts, or `persistenceConfig` for external persistence. Resolve the embedded binary through `serverExecutable`, `TEMPORAL_NATIVE_EXECUTABLE`, or your PATH.
+Call `startTemporalServer` with namespaces and optional settings. It launches a real, disposable Temporal Server from a Node test and waits for namespace readiness. Use an available port and temporary SQLite database by default. Supply `database` to reuse a SQLite file across starts, or `persistenceConfig` for external persistence. The launcher picks up the installed native package for macOS or Linux on arm64 or x64. Select a custom build through `serverExecutable` or `TEMPORAL_NATIVE_EXECUTABLE`, or put `temporal-server` on your PATH.
 
 ```ts
 import { startTemporalServer } from 'temporal-web/testing/server';
