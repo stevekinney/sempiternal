@@ -4,7 +4,7 @@ import { Client, Connection } from '@temporalio/client';
 import { Console } from 'node:console';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { runOfflineDiscovery } from './operator-discovery.js';
 import { serveOperator } from './operator-mcp.js';
@@ -196,6 +196,10 @@ async function main() {
   if (positionals.length === 0)
     throw new Error('Specify a command. Run temporal help for usage.');
   const command = positionals.join('.');
+  if (values['include-credential-paths'] && command !== 'mcp.configuration')
+    throw new Error(
+      '--include-credential-paths only applies to mcp configuration.',
+    );
   if (command === 'mcp' || command === 'doctor')
     globalThis.console = new Console(process.stderr);
   if (values.input !== undefined && values['request-file'] !== undefined)
@@ -217,6 +221,41 @@ async function main() {
   });
   const timeout =
     values.timeout === undefined ? undefined : parseDuration(values.timeout);
+  if (command === 'mcp.configuration' || command === 'mcp.check') {
+    const { createMcpLaunchConfiguration, probeMcpReadiness } =
+      await import('./mcp-bootstrap.js');
+    const configuration = createMcpLaunchConfiguration(settings, 'temporal', {
+      includeCredentialPaths:
+        command === 'mcp.check' || values['include-credential-paths'],
+      profilesFile: values['profiles-file'] && resolve(values['profiles-file']),
+    });
+    const args = [
+      ...configuration.args,
+      ...(values.timeout ? ['--timeout', values.timeout] : []),
+      ...(values.module ? ['--module', resolve(values.module)] : []),
+      ...(values['receipt-directory']
+        ? ['--receipt-directory', resolve(values['receipt-directory'])]
+        : []),
+      ...(values['views-directory']
+        ? ['--views-directory', resolve(values['views-directory'])]
+        : []),
+      ...(values['artifacts-directory']
+        ? ['--artifacts-directory', resolve(values['artifacts-directory'])]
+        : []),
+    ];
+    if (command === 'mcp.configuration') output({ ...configuration, args });
+    else {
+      const readiness = await probeMcpReadiness({
+        command: process.execPath,
+        args: [fileURLToPath(import.meta.url), ...args],
+        namespace: settings.namespace,
+        timeoutMs: timeout,
+      });
+      output(readiness);
+      if (!readiness.ok) process.exitCode = 1;
+    }
+    return;
+  }
   const { namespace } = settings;
   const scope = connectionContextSchema.parse({
     connectionId: settings.context,

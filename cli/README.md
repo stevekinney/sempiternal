@@ -31,6 +31,12 @@ Help, schema retrieval, and the MCP catalog work offline. They describe built-in
 
 Generate completions for Bash, Zsh, or Fish with `temporal completion <shell>`. Save the output to your shell's completions directory or source it from your shell configuration. For example, in Bash or Zsh use `source <(temporal completion bash)` or `source <(temporal completion zsh)` after enabling completion.
 
+## Configure and check STDIO MCP
+
+`temporal mcp configuration --profile NAME` prints the `command` and `args` for an MCP client. Credential file paths are redacted by default and listed under `requiredInputs` when the client needs them. Pass `--include-credential-paths` to include those paths explicitly. The output never reads or prints credential contents.
+
+`temporal mcp check --profile NAME` starts the same STDIO server in a subprocess, completes MCP initialization, validates tool discovery, then runs `connection.doctor` over MCP. It reports protocol readiness separately from the Temporal and Codec Server checks. The CLI exits nonzero when any required check fails.
+
 ## Discover application contracts
 
 Set `applicationManifest` in your trusted operator module to publish your project's Workflow types, Task Queues, and message schemas.

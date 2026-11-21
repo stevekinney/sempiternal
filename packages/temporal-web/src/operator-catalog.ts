@@ -155,6 +155,31 @@ const nativeCommands: CommandEntry[] = [
     flags: [],
   },
   {
+    path: 'mcp configuration',
+    purpose:
+      'Print STDIO client launch configuration with credential paths redacted by default.',
+    flags: [
+      ...connectionFlags,
+      '--include-credential-paths',
+      '--receipt-directory',
+      '--views-directory',
+      '--artifacts-directory',
+    ],
+    example: 'temporal mcp configuration --profile local',
+  },
+  {
+    path: 'mcp check',
+    purpose:
+      'Start a STDIO MCP subprocess, validate tool discovery, and run Temporal doctor through it.',
+    flags: [
+      ...connectionFlags,
+      '--receipt-directory',
+      '--views-directory',
+      '--artifacts-directory',
+    ],
+    example: 'temporal mcp check --profile local',
+  },
+  {
     path: 'schema',
     purpose:
       'Print the schemas installed by the selected operator configuration.',

@@ -8,7 +8,9 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
   CallToolRequestSchema,
+  ErrorCode,
   ListToolsRequestSchema,
+  McpError,
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import type { createTemporalOperator } from './server/operator.js';
@@ -80,38 +82,46 @@ export async function serveOperator(
   namespace: string,
 ) {
   const tools = new Map(
-    operations.map(({ descriptor, input, output }) => {
-      const name = operatorToolName(descriptor.id);
-      const inputSchema = operationJsonSchema(input, 'input');
-      const success = successSchema.extend({ data: output });
-      const outputSchema = operationJsonSchema(
-        descriptor.id === 'workflow.start'
-          ? z.union([
-              success.extend({ receipt: startReceiptSchema.optional() }),
-              failureSchema.extend({ receipt: startReceiptSchema.optional() }),
-            ])
-          : z.union([success, failureSchema]),
-        'output',
-      );
-      return [
-        name,
-        {
-          descriptor,
-          tool: {
-            name,
-            description: operatorToolDescription(descriptor),
-            inputSchema: { ...inputSchema, type: 'object' as const },
-            outputSchema: { ...outputSchema, type: 'object' as const },
-            annotations: {
-              readOnlyHint: descriptor.behavior !== 'command',
-              destructiveHint: descriptor.behavior === 'command',
-              openWorldHint: true,
-            },
-          },
-        },
-      ] as const;
-    }),
+    operations.map(
+      (operation) =>
+        [operatorToolName(operation.descriptor.id), operation] as const,
+    ),
   );
+  const schemas = new Map<string, ReturnType<typeof describeTool>>();
+  function describeTool(
+    name: string,
+    { descriptor, input, output }: Operations[number],
+  ) {
+    const inputSchema = operationJsonSchema(input, 'input');
+    const success = successSchema.extend({ data: output });
+    const outputSchema = operationJsonSchema(
+      descriptor.id === 'workflow.start'
+        ? z.union([
+            success.extend({ receipt: startReceiptSchema.optional() }),
+            failureSchema.extend({ receipt: startReceiptSchema.optional() }),
+          ])
+        : z.union([success, failureSchema]),
+      'output',
+    );
+    return {
+      name,
+      description: operatorToolDescription(descriptor),
+      inputSchema: { ...inputSchema, type: 'object' as const },
+      outputSchema: { ...outputSchema, type: 'object' as const },
+      annotations: {
+        readOnlyHint: descriptor.behavior !== 'command',
+        destructiveHint: descriptor.behavior === 'command',
+        openWorldHint: true,
+      },
+    };
+  }
+  function toolSchema(name: string, operation: Operations[number]) {
+    const cached = schemas.get(name);
+    if (cached) return cached;
+    const tool = describeTool(name, operation);
+    schemas.set(name, tool);
+    return tool;
+  }
   if (tools.size !== operations.length)
     throw new Error('Duplicate Temporal MCP tool name');
   const exposesArtifacts = operations.some(
@@ -127,9 +137,31 @@ export async function serveOperator(
     },
   );
   if (exposesArtifacts) installArtifactResources(server, execute, namespace);
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: Array.from(tools.values(), ({ tool }) => tool),
-  }));
+  server.setRequestHandler(ListToolsRequestSchema, async ({ params }) => {
+    const requested = params?._meta?.['temporal.tools'];
+    if (requested === undefined)
+      return {
+        tools: Array.from(tools, ([name, operation]) =>
+          toolSchema(name, operation),
+        ),
+      };
+    const names = z
+      .array(z.string().min(1))
+      .min(1)
+      .max(20)
+      .safeParse(requested);
+    if (!names.success)
+      throw new McpError(
+        ErrorCode.InvalidParams,
+        'An explicit tool selection must contain one to twenty names.',
+      );
+    return {
+      tools: [...new Set(names.data)].flatMap((name) => {
+        const entry = tools.get(name);
+        return entry ? [toolSchema(name, entry)] : [];
+      }),
+    };
+  });
   server.setRequestHandler(
     CallToolRequestSchema,
     async ({ params }, { signal }) => {

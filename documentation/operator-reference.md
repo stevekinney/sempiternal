@@ -184,6 +184,8 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 | `help search` | Search command paths, flags, and descriptions. |
 | `history replay` | Replay an encoded History or a frozen corpus with an SDK Workflow bundle. |
 | `mcp` | Serve the installed Temporal operations through MCP over stdin and stdout. |
+| `mcp check` | Start a STDIO MCP subprocess, validate tool discovery, and run Temporal doctor through it. |
+| `mcp configuration` | Print STDIO client launch configuration with credential paths redacted by default. |
 | `mcp tools` | Describe the built-in MCP tool catalog and its input and output contract identifiers. |
 | `schema` | Print the schemas installed by the selected operator configuration. |
 | `schema get` | Print one built-in input and output schema by operation ID. |
