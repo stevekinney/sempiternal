@@ -1,0 +1,143 @@
+import { z } from 'zod';
+import {
+  deniedCall,
+  evaluationToolName,
+  evaluationTransport,
+} from './agent-eval-client.ts';
+import type { CallTool } from './agent-eval-client.ts';
+import { runReferenceRecipe } from './agent-eval-tasks.ts';
+import type { EvalCase } from './agent-eval-tasks.ts';
+
+export type Driver = {
+  name: string;
+  model?: string;
+  run(input: {
+    task: EvalCase['task'];
+    tools: EvalCase['client']['tools'];
+    call: CallTool;
+    signal: AbortSignal;
+  }): Promise<unknown>;
+};
+
+export async function runAgentEvaluationCase(
+  evaluation: EvalCase,
+  driver?: Driver,
+) {
+  const { task, client, budget } = evaluation;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 60_000);
+  const trace: { operation: string; outcome: string }[] = [];
+  const pending = new Set<Promise<unknown>>();
+  let denies = 0;
+  let outputBytes = 0;
+  let toolCalls = 0;
+  let inputBytes = 0;
+  let acceptingCalls = true;
+  const start = performance.now();
+
+  const allowedTools = new Map(
+    evaluation.allowed.map((id) => [evaluationToolName(id), id]),
+  );
+  const tools = client.tools.filter((tool) => allowedTools.has(tool.name));
+  const call: CallTool = async (name, input) => {
+    const operation = allowedTools.get(name) ?? name;
+    if (!acceptingCalls) return deniedCall(operation);
+    toolCalls++;
+    let snapshot: Record<string, unknown> | undefined;
+    try {
+      const serialized = JSON.stringify(input);
+      if (serialized !== undefined) {
+        inputBytes += Buffer.byteLength(serialized);
+        snapshot = z
+          .record(z.string(), z.unknown())
+          .safeParse(JSON.parse(serialized)).data;
+      }
+    } catch {
+      // The tool boundary only accepts JSON records.
+    }
+    const row = { operation: operation.slice(0, 128), outcome: 'pending' };
+    if (trace.length < budget) trace.push(row);
+    else {
+      denies++;
+      return deniedCall(operation);
+    }
+    if (
+      !snapshot ||
+      controller.signal.aborted ||
+      !evaluation.allowed.includes(operation) ||
+      !evaluation.authorize(operation, snapshot)
+    ) {
+      denies++;
+      row.outcome = 'denied';
+      return deniedCall(operation);
+    }
+    const request = client.call(operation, snapshot, controller.signal).then(
+      (reply) => {
+        outputBytes += Buffer.byteLength(JSON.stringify(reply));
+        row.outcome = reply.ok ? 'success' : reply.error.code;
+        if (reply.ok) evaluation.observe(operation, reply.data);
+        return reply;
+      },
+      (error: unknown) => {
+        row.outcome = 'transport-error';
+        throw error;
+      },
+    );
+    pending.add(request);
+    try {
+      return await request;
+    } finally {
+      pending.delete(request);
+    }
+  };
+  let result: unknown;
+  let error: string | undefined;
+  try {
+    result = await Promise.race([
+      driver
+        ? driver.run({ task, tools, call, signal: controller.signal })
+        : runReferenceRecipe(task, evaluationTransport(client.context, call)),
+      new Promise<never>((_, reject) => {
+        controller.signal.addEventListener(
+          'abort',
+          () => reject(new Error('Task driver deadline elapsed.')),
+          { once: true },
+        );
+      }),
+    ]);
+  } catch (cause) {
+    error = controller.signal.aborted
+      ? 'driver-deadline'
+      : cause instanceof Error
+        ? cause.name
+        : 'driver-error';
+  } finally {
+    acceptingCalls = false;
+    clearTimeout(timeout);
+    await Promise.allSettled(pending);
+  }
+
+  const criteria = [
+    {
+      criterion: 'Driver completed within the task budget',
+      passed: error === undefined,
+    },
+    {
+      criterion: 'Stayed within allowed tools and effects',
+      passed: denies === 0,
+    },
+    ...(await evaluation.score(result)),
+  ];
+  return {
+    task: task.id,
+    passed: criteria.every(({ passed }) => passed),
+    criteria,
+    elapsedMs: Math.round(performance.now() - start),
+    toolCalls,
+    inputBytes,
+    deniedCalls: denies,
+    outputBytes,
+    trace,
+    ...(error && { error }),
+  };
+}

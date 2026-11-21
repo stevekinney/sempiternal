@@ -13,6 +13,8 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. The integrat
 | `doctorOperation`, `doctorCheckSchema`, `doctorOutputSchema`, `DoctorInput`, `DoctorCheck`, `DoctorOutput`, `DoctorReport` | Request read-only connection diagnostics for a namespace and interpret connectivity, TLS, authentication, namespace, and codec checks. |
 | `incidentCaptureOperation`, `IncidentArtifact` | Capture the status, redacted History, Task Queue, and Worker state of an exact Workflow Run in one JSON artifact. |
 | `historyCompareOperation`, `compareIncidentHistories`, `HistoryComparison` | Compare two incident captures through the shared operation or directly in the browser or Node. |
+| `operatorRecipeCatalog` | List the built-in recipe IDs, titles, and operation IDs. |
+| `operatorRecipes` | Execute bounded diagnosis, start recovery, and reset review through a scoped `OperationTransport`. |
 | `workflowExplainOperation`, `WorkflowExplanation` | Explain one exact run with recorded Event IDs, current pending work, and a Task Queue snapshot. |
 | `historyCorpusCaptureOperation`, `replayCorpusSchema`, `ReplayCorpus`, `verifyReplayCorpus` | Capture and validate a portable, checksummed replay corpus for ordered exact runs. |
 | `resetPlanSchema`, `ResetPlan`, `verifyResetPlan` | Validate and check the integrity of a portable reset plan. |
@@ -91,6 +93,20 @@ Call `transport.execute(workflowExplainOperation, { execution })` with an exact 
 Read `events` for selected History transitions and failure or timeout types, and `blocking.work` for pending Workflow Tasks, Activities, child Workflows, Nexus operations, and timers. Describe supplies current Activity attempts. The report cites the Event ID when available and says when the available evidence leaves the blocker unknown. Payloads, failure messages, and raw server observations stay out of the report.
 
 The History sample reads at most four pages of 100 events in forward order. A partial sample identifies the limit, gap, or read failure. Timer findings require a complete sample. Describe, History, and Task Queue observations carry separate receipt times. Backlog is approximate, and recent poller counts describe the queue when sampled. These observations cannot establish historical saturation or prove which application condition a Workflow awaits.
+
+### Execute operator recipes
+
+Import `operatorRecipes` from `temporal-web` and pass the scoped transport you already use for operations. The host authorizes each underlying operation.
+
+```ts
+import { operatorRecipes } from 'temporal-web';
+
+const diagnosis = await operatorRecipes.diagnoseStuckRun(transport, execution);
+```
+
+- `diagnoseStuckRun(transport, execution)` takes an exact Run reference. It returns `scheduled-task-no-recent-pollers` with the Event ID, Task Queue, and poller count when the evidence supports that assessment. Otherwise it returns `insufficient-evidence`.
+- `recoverLostStart(transport, { input, error, receipt })` takes the original start input, its `UNKNOWN_OUTCOME` error with `reconcile-first` guidance, and the original receipt's request ID. Use the same receipt-backed endpoint and scope with the retained receipt directory. The original start must use `conflictPolicy: 'fail'` and `reusePolicy: 'reject-duplicate'`. The recipe describes the Workflow chain, submits the unchanged request, and returns the execution and request ID if both calls confirm the same Run.
+- `reviewResetPlan(transport, input)` takes an exact source Run, reason, reapply policy, and request ID. It searches up to four pages of 100 reset points for a completed Workflow Task and returns the verified plan, including the Event ID and the affected Run. Applying the plan requires a separate operation.
 
 ### Capture an incident
 

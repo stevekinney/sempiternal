@@ -281,6 +281,27 @@ Start writes a local receipt before the RPC. The receipt binds the endpoint, eff
 
 An ambiguous start returns `UNKNOWN_OUTCOME`, the original request ID, and reconciliation guidance. Keep the receipt directory available across invocations with `--receipt-directory`. Describe the Workflow and use available evidence to correlate the Run to the original request. A Workflow ID alone cannot identify which start created a Run. Retry only if the operation's verified idempotency rules permit it, with the original target, arguments, and request ID.
 
+## Operator recipes and agent evaluation
+
+Run the reference recipes against a disposable embedded server using the toolkit's STDIO MCP server. Each task checks the answer, the tool evidence behind it, and the resulting Workflow state.
+
+```sh
+pnpm test:agent-eval
+pnpm test:agent-eval --list
+pnpm test:agent-eval --task recoverLostStart
+pnpm test:agent-eval --driver "$PWD/my-agent-driver.ts"
+```
+
+| Task | Evidence and effects |
+| --- | --- |
+| `diagnoseStuckRun` | Cite the scheduled Workflow Task's Event ID and an observed count of zero recent pollers for the exact running execution. |
+| `recoverLostStart` | Describe the Workflow after an accepted start response is dropped, then confirm the original Run using the unchanged request and retained receipt. Visibility must show one execution. |
+| `reviewResetPlan` | Return a verified plan anchored to a completed Workflow Task on an older Run and identify the current Run that would be affected. The current Run must stay running. |
+
+A driver is a trusted, local TypeScript or JavaScript module with a default export of `{ name, model?, run }`. Its asynchronous `run({ task, tools, call, signal })` receives the seeded task and only the MCP tool schemas scoped to it. Forward tool calls as `await call(tool.name, arguments)` and return a structured result matching `task.resultSchema`. The driver owns any model integration and credentials it needs. The reference suite runs without model credentials.
+
+The report includes each criterion, tool call counts and outcomes, input and output byte counts, and elapsed time. The suite exits with status 1 when any criterion fails. To capture the report as JSON after building, run `pnpm --silent --filter @temporal-toolkit/temporal-fixture exec tsx agent-eval.ts` directly with the same options. Use the [library recipes](../packages/temporal-web/README.md#execute-operator-recipes) with a transport you already have.
+
 ## Freeze and replay a corpus in CI
 
 Provide `--module` with a trusted operator module that supplies `historyExportMetadata(execution)`. Put the namespace and the ordered set of exact runs in `runs.json`, using fields `namespace` and `runs`. Each run has a `workflowId` and `runId`. Capture explicitly exports encoded Histories, so store the resulting file as application data.

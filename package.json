@@ -31,6 +31,7 @@
     "test:consumers": "pnpm run build && node tooling/packed-consumers.ts",
     "test:doctor": "pnpm --filter temporal-web run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx profile-doctor.ts",
     "test:parity": "pnpm --filter temporal-web run build && pnpm --filter temporal-svelte run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx parity.ts",
+    "test:agent-eval": "pnpm --filter temporal-web run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx agent-eval.ts",
     "test:preview": "pnpm --filter temporal-web run build && pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal --profile preview",
     "test:stress": "pnpm --filter temporal-web run build && pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal --profile stress",
     "verify": "pnpm inventory:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:unit && pnpm -r --if-present run test:contracts && pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal && pnpm --filter @temporal-toolkit/temporal-fixture run test:saved && env -u NO_COLOR -u FORCE_COLOR playwright test --config tooling/playwright.config.ts && node tooling/packed-consumers.ts",

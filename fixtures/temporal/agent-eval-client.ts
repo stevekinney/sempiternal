@@ -1,0 +1,121 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { z } from 'zod';
+import { protocolVersion, TemporalOperationError } from 'temporal-web';
+import { failureSchema, successSchema } from 'temporal-web';
+import type { OperationTransport } from 'temporal-web';
+import { operatorEntry } from '../../tooling/temporal-server.ts';
+
+const envelope = z.union([
+  successSchema.extend({
+    receipt: z
+      .object({
+        operationId: z.string().regex(/^[0-9a-f]{64}$/),
+        requestId: z.string(),
+        runId: z.string().optional(),
+      })
+      .optional(),
+  }),
+  failureSchema.extend({
+    receipt: z
+      .object({
+        operationId: z.string().regex(/^[0-9a-f]{64}$/),
+        requestId: z.string(),
+        runId: z.string().optional(),
+      })
+      .optional(),
+  }),
+]);
+type Reply = z.output<typeof envelope>;
+export type CallTool = (
+  operation: string,
+  input: unknown,
+  signal?: AbortSignal,
+) => Promise<Reply>;
+
+export function evaluationToolName(operation: string) {
+  return 'temporal_' + operation.replaceAll(/[.-]/g, '_');
+}
+
+export async function connectEvaluationClient(
+  address: string,
+  namespace: string,
+  directory: string,
+) {
+  const context = {
+    connectionId: 'agent-eval',
+    authorizationKey: 'agent-eval',
+  };
+  const client = new Client({
+    name: 'temporal-toolkit-agent-eval',
+    version: '1',
+  });
+  try {
+    await client.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [
+          operatorEntry,
+          'mcp',
+          '--address',
+          address,
+          '--namespace',
+          namespace,
+          '--context',
+          context.connectionId,
+          '--receipt-directory',
+          directory,
+        ],
+        stderr: 'pipe',
+      }),
+    );
+    const { tools } = await client.listTools();
+    const call: CallTool = async (operation, input, signal) => {
+      const reply = await client.callTool(
+        {
+          name: evaluationToolName(operation),
+          arguments: z.record(z.string(), z.unknown()).parse(input),
+        },
+        undefined,
+        { signal },
+      );
+      return envelope.parse(reply.structuredContent);
+    };
+    return { context, tools, call, close: () => client.close() };
+  } catch (error) {
+    await client.close();
+    throw error;
+  }
+}
+
+export function evaluationTransport(
+  context: OperationTransport['context'],
+  call: CallTool,
+): OperationTransport {
+  return {
+    context,
+    async execute(operation, input) {
+      const reply = await call(
+        operation.descriptor.id,
+        operation.input.parse(input),
+      );
+      if (!reply.ok) throw new TemporalOperationError(reply.error);
+      return operation.output.parse(reply.data);
+    },
+  };
+}
+
+export function deniedCall(operation: string): Reply {
+  return {
+    version: protocolVersion,
+    ok: false,
+    error: {
+      operationId: operation,
+      code: 'FORBIDDEN',
+      message:
+        'This operation, input, or call count is outside the task scope.',
+      outcome: 'not-dispatched',
+      retry: 'do-not-retry',
+    },
+  };
+}
