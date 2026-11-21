@@ -151,7 +151,7 @@ Use `discover` to page through recorded Workflow Task boundaries with nearby Eve
 
 ### `operationPlanOperations`
 
-Use `prepare` with `{ request: { operation, input }, queryMode? }` for Workflow termination or deletion and batch start or stop. It returns an `OperationPlan` with the exact request, reviewed state, selection semantics, expiry, and digest. Use `operationPlanSchema` to parse a saved plan and `verifyOperationPlan(value)` to verify its digest locally.
+Use `prepare` with `{ request: { operation, input }, queryMode? }` for Workflow termination or deletion and batch start or stop. It returns an `OperationPlan` with the exact request, reviewed state, selection semantics, expiry, and digest. Use `operationPlanSchema` to parse a saved plan and call `verifyOperationPlan` with the saved value to verify its digest locally.
 
 Use `apply` with `{ plan, confirm: plan.digest }` after review. The gateway authorizes both operations and the underlying reads and command, rechecks the Temporal namespace ID and available target state, and dispatches through the ordinary command adapter. An exact batch checks its target policies individually. A live query requires a host policy granting the selector at the batch level. Use `batchOperations.describe` to read the job's progress and partial failures after acceptance. The digest binds the plan contents for review. Temporal can change the target between the recheck and dispatch.
 
