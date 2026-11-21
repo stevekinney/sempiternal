@@ -1,3 +1,4 @@
+import { isResetBoundary } from '../reset-plans.js';
 import { inspectWorkflowStatus } from '../execution-information.js';
 import proto from '@temporalio/proto';
 import Long from 'long';
@@ -25,12 +26,6 @@ const { api } = proto.temporal;
 const service = api.workflowservice.v1;
 type ResetInput = OperationInput<typeof operations.reset>;
 type ExportInput = Required<OperationInput<typeof operations.exportHistory>>;
-const resetKinds = new Set<number>([
-  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_TASK_STARTED,
-  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_TASK_COMPLETED,
-  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_TASK_FAILED,
-  api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_TASK_TIMED_OUT,
-]);
 
 function exportError(
   operationId: string,
@@ -110,7 +105,7 @@ export function createWorkflowHistoryOperations(
       pageCursor = page.cursor;
     }
     const eventType = found?.eventType;
-    if (!found || eventType === undefined || !resetKinds.has(eventType)) {
+    if (!found || eventType === undefined || !isResetBoundary(eventType)) {
       throw new TemporalOperationError({
         operationId: operations.reset.descriptor.id,
         code: 'INVALID_INPUT',

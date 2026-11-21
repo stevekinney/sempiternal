@@ -80,6 +80,48 @@ Pass two incident artifact files, or supply `{ "left": ..., "right": ... }` with
 
 By default the comparison uses event types from the redacted timelines. It compares event details only when both artifacts include replayable History, then reports changed field names without returning payload values. Use the CLI or the browser library directly if you want to keep replay attachments on the machine that holds them.
 
+## Review a Workflow reset
+
+Use `temporal workflow reset-points --request-file execution.json` to page through eligible Workflow Task events for an exact `execution` reference. Surrounding events are included when they are on the same page.
+
+Prepare an artifact with `temporal workflow reset-plan --request-file reset.json | jq -e '.data // empty' > reset-plan.json`. The reset request supplies `execution`, `workflowTaskFinishEventId`, `reason`, `requestId`, and optional `reapply`. Review the source Run, the current Run the reset would affect, and the digest before apply. Plans expire after five minutes. Apply rechecks state and authorization. Temporal can change the current Run between the final check and dispatch.
+
+```sh
+jq --arg confirm "$REVIEWED_DIGEST" '{plan: ., confirm: $confirm}' reset-plan.json \
+  | temporal workflow apply-reset-plan --request-file -
+```
+
+## Save a diagnostic view
+
+Give CLI and MCP the same `--views-directory PATH` to share saved views. Save or import a definition with `temporal view save --request-file view.json`. Query and export a definition with `temporal view get --input '{"namespace":"default","name":"recent-failures"}'`. `view list`, `view run`, and `view delete` use the same directory flag. The built-in `recent-failures` and `task-issues` views are read-only. A definition contains `name`, a versioned query `preset`, and optional `sinceSeconds`. A relative window expects a Visibility predicate and applies it to Start Time. Pass the returned `asOf` with a continuation cursor.
+
+## Run a worktree development environment
+
+```sh
+temporal dev up --module ./development.mjs
+temporal dev status
+temporal dev down
+```
+
+Run `up` in a terminal or supervisor and use `status` and `down` from another process. Use `--worktree PATH` to target a different checkout. The module default-exports an SDK `worker` configuration and an async `seed({ client, taskQueue, namespace, signal })` callback returning the exact seeded Workflow and Run IDs. The default is an isolated loopback server on an assigned port with temporary storage. Use the module's `server` configuration to supply a database if you need persistence.
+
+```js
+export default {
+  worker: { workflowBundle: { codePath: './workflow-bundle.js' } },
+  async seed({ client, taskQueue }) {
+    const handle = await client.workflow.start('exampleWorkflow', {
+      workflowId: 'development-example',
+      taskQueue,
+    });
+    return [
+      { workflowId: handle.workflowId, runId: handle.firstExecutionRunId },
+    ];
+  },
+};
+```
+
+The worktree's private control socket directs shutdown to its owner. The owner stops its Worker and server before acknowledging `down`. Hosts can opt in to `host.dev.up`, `host.dev.status`, and `host.dev.down` using preconfigured presets. [Development host API](../packages/temporal-web/README.md#temporal-webserver)
+
 ## Host-managed commands
 
 A trusted `--module` can explicitly install the operations in `hostOperations`. Use `createLocalOperatorHost` for named embedded servers, Codec Servers, local OIDC sessions, and replay jobs, or provide your own handlers with the same contract. Each invocation accepts a preset name. The host supplies the executable, settings, session paths, workflow bundle, and History sources.

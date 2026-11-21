@@ -33,7 +33,8 @@ import {
 import type { OperatorEnvelope } from './operator-receipts.js';
 import type { RequestContext } from './server/authorization.js';
 
-const usage = `Usage: temporal <operation-id | schema | mcp | doctor | server | codec | auth | history replay> [options]
+const usage = `Usage: temporal <operation-id | schema | mcp | doctor | server | codec | auth | dev | history replay> [options]
+  --views-directory PATH     Enable saved views in this host directory
   --left PATH                Left incident artifact for history compare
   --right PATH               Right incident artifact for history compare
   --workflow-id ID          Workflow identifier for workflow start, describe, explain, or incident capture
@@ -204,6 +205,12 @@ async function main() {
     );
   }
 
+  if (entry === 'dev') {
+    globalThis.console = new Console(process.stderr);
+    const { runOperatorDevelopment } =
+      await import('./operator-development.js');
+    return runOperatorDevelopment(arguments_);
+  }
   if (entry === 'auth') return runOperatorAuth(arguments_);
   if (entry === 'codec') {
     const { runCodecCommand } = await import('./operator-codec.js');
@@ -232,6 +239,7 @@ async function main() {
       'bearer-token-file': { type: 'string' },
       'oidc-session-file': { type: 'string' },
       'receipt-directory': { type: 'string' },
+      'views-directory': { type: 'string' },
       left: { type: 'string' },
       right: { type: 'string' },
       'workflow-id': { type: 'string' },
@@ -311,6 +319,7 @@ async function main() {
       );
     const { operations, executor } = createTemporalOperator(client, {
       ...options,
+      viewsDirectory: values['views-directory'] ?? options.viewsDirectory,
       dataConverter: options.dataConverter ?? dataConverter,
       doctor:
         options.doctor ??
@@ -353,6 +362,7 @@ async function main() {
         id === doctorOperation.descriptor.id ||
         id === historyCompareOperation.descriptor.id ||
         id === schemaOperation.descriptor.id ||
+        (id.startsWith('view.') && id !== 'view.run') ||
         id.startsWith('host.')
       )
         return executor.execute(id, input, scope, request, { signal });
@@ -413,7 +423,9 @@ async function main() {
       if (!result.ok) process.exitCode = 1;
       else if (
         host?.close &&
-        (command === 'host.server.start' || command === 'host.codec.start')
+        (command === 'host.server.start' ||
+          command === 'host.codec.start' ||
+          command === 'host.dev.up')
       )
         await waitForHostShutdown(values['shutdown-on-stdin-close'] === true);
       else if (

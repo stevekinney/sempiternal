@@ -40,3 +40,4 @@ export {
   type OperatorOIDCLoginOptions,
   type OperatorOIDCSessionStatus,
 } from '../operator-auth.js';
+export * from './worktree-development.js';

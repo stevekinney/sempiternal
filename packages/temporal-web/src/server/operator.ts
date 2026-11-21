@@ -1,3 +1,5 @@
+import { installResetPlans } from './reset-plans.js';
+import { installSavedViews } from './saved-views.js';
 import {
   compareIncidentHistories,
   historyCompareOperation,
@@ -26,6 +28,7 @@ import { createWorkflowOperations } from './workflow.js';
 
 export type TemporalOperatorOptions = {
   identity: string;
+  viewsDirectory?: string;
   host?: {
     handlers: HostOperationHandlers;
     close?(): Promise<void>;
@@ -72,6 +75,12 @@ export function createTemporalOperator(
       : []),
   ];
   operations.push(
+    ...installResetPlans((...arguments_) => executor.execute(...arguments_)),
+    ...(options.viewsDirectory
+      ? installSavedViews(options.viewsDirectory, (...arguments_) =>
+          executor.execute(...arguments_),
+        )
+      : []),
     installOperation(historyCompareOperation, async (input) =>
       compareIncidentHistories(input),
     ),

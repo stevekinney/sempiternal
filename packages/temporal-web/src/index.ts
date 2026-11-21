@@ -43,3 +43,11 @@ export {
   verifyReplayCorpus,
   type ReplayCorpus,
 } from './replay-corpus.js';
+export {
+  resetPlanOperations,
+  resetPlanSchema,
+  verifyResetPlan,
+  type ResetPlan,
+} from './reset-plans.js';
+export * from './saved-views.js';
+export * from './worktree-development.js';

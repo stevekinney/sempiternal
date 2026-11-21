@@ -20,6 +20,11 @@ export function installHostOperations(
   handlers: HostOperationHandlers,
 ): InstalledOperation[] {
   return [
+    handlers.devUp && installOperation(hostOperations.devUp, handlers.devUp),
+    handlers.devStatus &&
+      installOperation(hostOperations.devStatus, handlers.devStatus),
+    handlers.devDown &&
+      installOperation(hostOperations.devDown, handlers.devDown),
     handlers.serverStart &&
       installOperation(hostOperations.serverStart, handlers.serverStart),
     handlers.serverStatus &&
@@ -59,6 +64,15 @@ export function forwardHostOperations(
     };
   }
   return {
+    devUp: enabled.includes('devUp')
+      ? forward(hostOperations.devUp)
+      : undefined,
+    devStatus: enabled.includes('devStatus')
+      ? forward(hostOperations.devStatus)
+      : undefined,
+    devDown: enabled.includes('devDown')
+      ? forward(hostOperations.devDown)
+      : undefined,
     serverStart: enabled.includes('serverStart')
       ? forward(hostOperations.serverStart)
       : undefined,

@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import {
+  resetPlanOperations,
+  savedViewOperations,
+  verifyResetPlan,
+  workflowOperations,
+} from 'temporal-web';
+import type { WorkflowExecution } from 'temporal-web';
+import type { OperationExecutor, RequestContext } from 'temporal-web/server';
+import { z } from 'zod';
+import { until } from './environment.ts';
+
+type Invoke = (
+  operation: string,
+  input: Record<string, unknown>,
+) => Promise<unknown>;
+
+export async function verifyRecoveryParity(
+  execution: WorkflowExecution,
+  {
+    web,
+    cli,
+    tool,
+    executor,
+    request,
+  }: {
+    web: Invoke;
+    cli: Invoke;
+    tool: Invoke;
+    executor: OperationExecutor;
+    request: RequestContext;
+  },
+) {
+  const { namespace } = execution;
+  const direct: Invoke = (id, input) =>
+    executor.execute(id, input, request.scope, request);
+  const read = (result: unknown) =>
+    z.object({ ok: z.literal(true), data: z.unknown() }).parse(result).data;
+  const error = (result: unknown) =>
+    z
+      .object({ ok: z.literal(false), error: z.object({ code: z.string() }) })
+      .parse(result).error.code;
+  const reset = resetPlanOperations;
+  const source = { execution };
+  const points = read(await web(reset.discover.descriptor.id, source));
+  for (const invoke of [cli, tool, direct])
+    assert.deepEqual(
+      read(await invoke(reset.discover.descriptor.id, source)),
+      points,
+    );
+  const boundary = reset.discover.output
+    .parse(points)
+    .points.find(({ boundary }) => boundary.eventType === 7)?.boundary;
+  assert.ok(boundary);
+  const input = {
+    execution,
+    requestId: randomUUID(),
+    reason: 'Parity reset plan',
+    reapply: 'none',
+    workflowTaskFinishEventId: boundary.eventId,
+  };
+  const plan = await verifyResetPlan(
+    read(await web(reset.prepare.descriptor.id, input)),
+  );
+  for (const invoke of [cli, tool, direct]) {
+    const observed = await verifyResetPlan(
+      read(await invoke(reset.prepare.descriptor.id, input)),
+    );
+    assert.deepEqual(observed.prepared.input, plan.prepared.input);
+    assert.deepEqual(observed.prepared.boundary, plan.prepared.boundary);
+  }
+  assert.equal(
+    error(
+      await cli(reset.apply.descriptor.id, { plan, confirm: '0'.repeat(64) }),
+    ),
+    'INVALID_INPUT',
+  );
+  assert.equal(
+    error(
+      await direct(reset.apply.descriptor.id, {
+        plan: { ...plan, expiresAt: plan.expiresAt + 1 },
+        confirm: plan.digest,
+      }),
+    ),
+    'INVALID_INPUT',
+  );
+  const applied = reset.apply.output.parse(
+    read(await tool(reset.apply.descriptor.id, { plan, confirm: plan.digest })),
+  );
+  assert.notEqual(applied.execution.runId, execution.runId);
+  assert.equal(
+    error(await web(reset.apply.descriptor.id, { plan, confirm: plan.digest })),
+    'CONFLICT',
+  );
+  const current = workflowOperations.describe.output.parse(
+    read(
+      await direct(workflowOperations.describe.descriptor.id, {
+        selector: {
+          kind: 'workflow-chain',
+          connectionId: execution.connectionId,
+          namespace,
+          workflowId: execution.workflowId,
+        },
+      }),
+    ),
+  );
+  assert.equal(current.execution.runId, applied.execution.runId);
+
+  const views = savedViewOperations;
+  const name = 'parity-workflow';
+  const view = {
+    name,
+    sinceSeconds: 3600,
+    preset: {
+      version: 1,
+      criteria: { namespace, query: `WorkflowId = "${execution.workflowId}"` },
+    },
+  };
+  assert.deepEqual(read(await cli(views.save.descriptor.id, view)), view);
+  const target = { namespace, name };
+  assert.deepEqual(read(await tool(views.get.descriptor.id, target)), view);
+  assert.deepEqual(read(await direct(views.get.descriptor.id, target)), view);
+  assert.ok(
+    views.list.output
+      .parse(read(await web(views.list.descriptor.id, { namespace })))
+      .names.includes(name),
+  );
+  const query = { ...target, asOf: Date.now() };
+  const expected = await until(
+    'the saved view returns the seeded run',
+    async () =>
+      views.run.output.parse(read(await web(views.run.descriptor.id, query))),
+    ({ entries }) =>
+      [execution.runId, applied.execution.runId].every((runId) =>
+        entries.some(({ execution }) => execution.runId === runId),
+      ),
+  );
+  const compare = (result: unknown) => {
+    const { effectiveQuery, entries } = views.run.output.parse(read(result));
+    return [
+      effectiveQuery,
+      entries.map((entry) => entry.execution.runId).sort(),
+    ];
+  };
+  assert.match(expected.effectiveQuery, /StartTime >=/);
+  for (const invoke of [cli, tool, direct])
+    assert.deepEqual(compare(await invoke(views.run.descriptor.id, query)), [
+      expected.effectiveQuery,
+      expected.entries.map((entry) => entry.execution.runId).sort(),
+    ]);
+  const firstPage = views.run.output.parse(
+    read(await direct(views.run.descriptor.id, { ...query, pageSize: 1 })),
+  );
+  assert.ok(firstPage.cursor);
+  const continuation = views.run.output.parse(
+    read(
+      await direct(views.run.descriptor.id, {
+        ...query,
+        pageSize: 1,
+        cursor: firstPage.cursor,
+      }),
+    ),
+  );
+  assert.equal(continuation.entries.length, 1);
+  assert.notEqual(
+    firstPage.entries[0]?.execution.runId,
+    continuation.entries[0]?.execution.runId,
+  );
+  assert.equal(
+    error(
+      await direct(views.run.descriptor.id, {
+        ...query,
+        asOf: query.asOf + 1,
+        cursor: firstPage.cursor,
+      }),
+    ),
+    'INVALID_INPUT',
+  );
+  assert.deepEqual(read(await tool(views.delete.descriptor.id, target)), {
+    deleted: true,
+  });
+  assert.equal(error(await cli(views.get.descriptor.id, target)), 'NOT_FOUND');
+}

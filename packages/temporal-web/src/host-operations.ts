@@ -1,3 +1,4 @@
+import { worktreeDevelopmentOperations } from './worktree-development.js';
 import { z } from 'zod';
 import { defineOperation, type Operation } from './operation.js';
 import {
@@ -58,6 +59,9 @@ function hostCommand<Output extends z.ZodType>(
 }
 
 export const hostOperations = {
+  devUp: worktreeDevelopmentOperations.up,
+  devStatus: worktreeDevelopmentOperations.status,
+  devDown: worktreeDevelopmentOperations.down,
   serverStart: hostCommand('host.server.start', serverStateSchema),
   serverStatus: hostCommand('host.server.status', serverStateSchema, 'read'),
   serverStop: hostCommand('host.server.stop', serverStateSchema),

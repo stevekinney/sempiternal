@@ -15,6 +15,9 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. The integrat
 | `historyCompareOperation`, `compareIncidentHistories`, `HistoryComparison` | Compare two incident captures through the shared operation or directly in the browser or Node. |
 | `workflowExplainOperation`, `WorkflowExplanation` | Explain one exact run with recorded Event IDs, current pending work, and a Task Queue snapshot. |
 | `historyCorpusCaptureOperation`, `replayCorpusSchema`, `ReplayCorpus`, `verifyReplayCorpus` | Capture and validate a portable, checksummed replay corpus for ordered exact runs. |
+| `resetPlanSchema`, `ResetPlan`, `verifyResetPlan` | Validate and check the integrity of a portable reset plan. |
+| `savedViewSchema`, `SavedView` | Validate a portable saved Workflow diagnostic view. |
+| `worktreeDevelopmentStateSchema`, `WorktreeDevelopmentState` | Validate the owner state of a worktree server, Worker, and exact seeded runs. |
 | `schemaOperation`, `describeOperationSchemas` | Discover installed operation descriptors and their input and output JSON Schemas through a scoped read, or generate the catalog from installed contracts locally. |
 | `HostOperation`, `serverStateSchema`, `codecStateSchema`, `authStatusSchema` | Validate requests and results for the host's explicitly installed management operations. |
 | `OperationTransport`, `RequestOptions`, `ResumableSubscription` | Execute an operation in a scoped transport with an optional abort signal and timeout. A subscription iterates batches from an explicit cursor. |
@@ -87,6 +90,18 @@ Use `compareIncidentHistories({ left, right })` for an in-process comparison. Pa
 The comparison aligns up to 25,000 consecutive events by recorded position and ignores event timestamps and envelope metadata. `status` is `match`, `different`, or `unavailable`. A match applies to the captured data in the reported `mode`. Any remaining event after the common prefix is unmatched. Both original execution references appear in the result, and each side of a divergence includes its original Event ID when available.
 
 The `timeline` mode compares event types. The `encoded` mode requires replay History from both captures and also compares their recorded event attributes. It compares wire values and payload bytes, ignoring object key order. It excludes top-level identity, request ID, observed History size, and execution expiration timestamp. A Workflow Start's own Workflow ID and own Run ID fields do not cause a difference between runs. The report includes changed field names and leaves original values in the supplied artifacts.
+
+### `resetPlanOperations`
+
+Use `discover` to page through recorded Workflow Task boundaries with nearby Event IDs. Use `prepare` to capture a reviewable five-minute plan. Use `apply` with the reviewed digest. Prepare and apply check existing reset and evidence permissions. Apply revalidates the current Run, status, and selected boundary before invoking reset with the original request ID. The recheck cannot eliminate the server-side race. The digest confirms which artifact was reviewed and confers no authority.
+
+### `savedViewOperations`
+
+Enable saved views with the host's `viewsDirectory`. Use `save` to import or replace a definition, `get` to read or export one, `list` to page names, `delete` to remove a custom definition, and `run` to query a bounded Visibility page. Views are scoped to the connection and namespace. `run` returns the effective query and absolute `asOf` for a relative Start Time filter. Pass that `asOf` with the next cursor. Continuations are bound to the saved definition and resolved time window.
+
+### `worktreeDevelopmentOperations`
+
+Use `up`, `status`, and `down` with a preset explicitly configured on the host. Starting a preset starts an embedded server, SDK Worker, and seed callback for that worktree. The result carries the scoped address, task queue, namespace, and exact seeded runs.
 
 ### `workflowOperations`
 
@@ -169,6 +184,7 @@ Temporal Server 1.32.2 can return a repeating cluster cursor with SQLite persist
 | `serverStart`, `serverStatus`, `serverStop` | Manage the embedded Temporal server attached to a host-owned preset. |
 | `codecStart`, `codecStatus`, `codecStop` | Manage a Codec Server configured by a host-owned preset. |
 | `authLogin`, `authStatus`, `authLogout` | Begin an authorized OIDC sign-in, inspect session status, or clear the session associated with a preset. |
+| `devUp`, `devStatus`, `devDown` | Start, inspect, or stop an approved worktree development preset. |
 | `historyReplay` | Run a named replay job and return the shared replay report. |
 
 ## `temporal-web/http`
@@ -223,7 +239,8 @@ export function readWorkflowPage(
 | `resolveOperatorConnection`, `OperatorConnectionOverrides`, `OperatorConnectionConfiguration` | Resolve a trusted named connection profile and explicit overrides using the same precedence and credential checks as CLI and MCP. |
 | `diagnoseTemporalConnection`, `DoctorConnectionOptions` | Run Node diagnostics against a trusted endpoint, optionally using a host-supplied credential callback and Codec Server. |
 | `installHostOperations`, `forwardHostOperations`, `HostOperationHandlers` | Install only explicitly supplied host operation handlers. Forward an allowlist through an authenticated transport when a separate process owns the resources. Authorize connection-scoped calls before dispatch. |
-| `createLocalOperatorHost`, `LocalOperatorHostOptions` | Own named embedded servers, Codec Servers, local OIDC sessions, and replay jobs. Pass the returned host to `createTemporalOperator` and close or asynchronously dispose it at shutdown. |
+| `startWorktreeDevelopment`, `controlWorktreeDevelopment`, `WorktreeDevelopmentOptions` | Own a worktree-scoped server and Worker, seed real executions, and manage the owner through a private local socket. |
+| `createLocalOperatorHost`, `LocalOperatorHostOptions` | Own named embedded servers, Codec Servers, local OIDC sessions, replay jobs, and development worktrees. Pass the returned host to `createTemporalOperator` and close or asynchronously dispose it at shutdown. |
 | `beginOperatorOIDCLogin`, `inspectOperatorOIDCSession`, `clearOperatorOIDCSession`, `OperatorOIDCLoginOptions`, `OperatorOIDCSessionStatus` | Start a configured loopback OIDC flow, inspect a session's public identity and expiry, and clear a local session under its lock. The login call returns the authorization URL and a completion promise. |
 | `createTemporalOperator`, `TemporalOperatorOptions` | Build `{ operations, executor }` from a configured SDK `Client`. Pass an operator identity and optional Data Converter, replay metadata, Activity token authorization, payload resolver and decoder, exact-run Workflow Stream registration, execution hooks, a trusted `doctor` callback, and optional host management. Each installation exposes its descriptor and Zod input and output schemas. |
 | `createWorkflowOperations`, `createWorkflowControlOperations` | Install Workflow read, message, history, reset, and control adapters for a configured SDK connection. Supply the operator identity and converter or export metadata where the adapter accepts them. |

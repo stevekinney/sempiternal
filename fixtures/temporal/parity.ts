@@ -21,6 +21,7 @@ import {
   type ParityResult,
 } from './parity-transports.ts';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
+import { verifyWorktreeDevelopment } from './worktree-development-assertions.ts';
 import { verifyOperatorParity } from './operator-parity.ts';
 
 const moduleDirectory = fileURLToPath(new URL('../../cli', import.meta.url));
@@ -190,7 +191,14 @@ try {
   await verifyShutdownAfterParentDeath();
   console.log('Verified clean stdin shutdown after abrupt parent exit.');
   await withTemporalFixture(
-    async ({ environment, namespace, prefix, taskQueue, probe }) => {
+    async ({
+      environment,
+      namespace,
+      prefix,
+      taskQueue,
+      probe,
+      workflowBundle,
+    }) => {
       const { client, address } = environment;
       await verifyOperatorParity(
         client,
@@ -201,6 +209,7 @@ try {
         probe,
         binary,
       );
+      await verifyWorktreeDevelopment(scratch, binary, workflowBundle.code);
       console.log('Passed shared gateway CLI, MCP, and HTTP operator parity.');
       const describe = (workflowId: string, runId?: string) => ({
         selector:

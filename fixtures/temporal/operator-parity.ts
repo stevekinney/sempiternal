@@ -15,6 +15,8 @@ import {
   historyCorpusCaptureOperation,
   incidentCaptureOperation,
   schemaOperation,
+  resetPlanOperations,
+  savedViewOperations,
   type WorkflowExecution,
   batchOperations,
   clusterOperations,
@@ -31,6 +33,7 @@ import { createHttpHandler, createTemporalOperator } from 'temporal-web/server';
 import type { RequestContext } from 'temporal-web/server';
 import { z } from 'zod';
 import { probeDefinition, startTemporalServer, until } from './environment.ts';
+import { verifyRecoveryParity } from './recovery-parity.ts';
 import { verifyReplayCorpusParity } from './replay-corpus-parity.ts';
 import { verifyWorkflowExplainParity } from './workflow-explain-parity.ts';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
@@ -60,8 +63,10 @@ export async function verifyOperatorParity(
     dataConverter: 'temporal-sdk-default',
     sdkVersion: 'fixture',
   };
+  const viewsDirectory = join(dirname(serverExecutable), 'views');
   const { executor } = createTemporalOperator(client, {
     identity: 'parity-web',
+    viewsDirectory,
     historyExportMetadata: () => replayMetadata,
   });
   const request: RequestContext = {
@@ -82,6 +87,8 @@ export async function verifyOperatorParity(
     address,
     '--namespace',
     namespace,
+    '--views-directory',
+    viewsDirectory,
     '--receipt-directory',
     join(dirname(serverExecutable), 'operator-receipts'),
   ];
@@ -145,7 +152,12 @@ export async function verifyOperatorParity(
         args: [operatorEntry, 'mcp', ...args, ...moduleArgs, '--cluster'],
       }),
     );
-    const { stdout } = await exec(process.execPath, [operatorEntry, 'schema']);
+    const { stdout } = await exec(process.execPath, [
+      operatorEntry,
+      'schema',
+      '--views-directory',
+      viewsDirectory,
+    ]);
     const available = contract.parse(JSON.parse(stdout));
     const operations = [
       {
@@ -156,6 +168,8 @@ export async function verifyOperatorParity(
         explain: workflowExplainOperation,
         schema: schemaOperation,
       },
+      resetPlanOperations,
+      savedViewOperations,
       workflowOperations,
       workflowControlOperations,
       workerOperations,
@@ -396,6 +410,13 @@ export async function verifyOperatorParity(
     assert.equal(compared.left.runId, expected.execution.runId);
     assert.equal(compared.right.runId, rightExecution.runId);
 
+    await verifyRecoveryParity(expected.execution, {
+      web,
+      cli,
+      tool,
+      executor,
+      request,
+    });
     const forbidden = {
       namespace: 'outside-operator-scope',
       workflowId: prefix,

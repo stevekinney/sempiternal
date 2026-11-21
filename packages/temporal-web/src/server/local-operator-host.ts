@@ -1,3 +1,8 @@
+import {
+  controlWorktreeDevelopment,
+  startWorktreeDevelopment,
+} from './worktree-development.js';
+import type { WorktreeDevelopmentOptions } from './worktree-development.js';
 import type { ReplayReport } from '../replay.js';
 import { TemporalOperationError } from '../protocol.js';
 import {
@@ -27,6 +32,9 @@ export type LocalOperatorHostOptions = {
         options?: TemporalServerOptions;
       }
     >
+  >;
+  development?: Readonly<
+    Record<string, Omit<WorktreeDevelopmentOptions, 'signal'>>
   >;
   codecs?: Readonly<Record<string, ConfiguredCodecServerOptions>>;
   oidc?: Readonly<Record<string, OperatorOIDCLoginOptions>>;
@@ -228,6 +236,71 @@ function manageAuthentication(
   };
 }
 
+function manageDevelopment(
+  presets: NonNullable<LocalOperatorHostOptions['development']>,
+) {
+  const serial = serialOperations();
+  const worktrees = new Map<
+    string,
+    Awaited<ReturnType<typeof startWorktreeDevelopment>>
+  >();
+  let closing = false;
+  const handlers: Pick<
+    HostOperationHandlers,
+    'devUp' | 'devStatus' | 'devDown'
+  > = {
+    devUp: ({ preset }, context) =>
+      serial.run(preset, async () => {
+        if (closing) throw new Error('The operator host is closing.');
+        const options = lookup(presets, preset, 'host.dev.up');
+        const current = worktrees.get(preset);
+        if (current) return current.state;
+        context.markDispatched();
+        const development = await startWorktreeDevelopment({
+          ...options,
+          signal: context.signal,
+        });
+        worktrees.set(preset, development);
+        const forget = () => {
+          if (worktrees.get(preset) === development) worktrees.delete(preset);
+        };
+        void development.finished.then(forget, forget);
+        return development.state;
+      }),
+    devStatus: ({ preset }) =>
+      serial.run(preset, () =>
+        controlWorktreeDevelopment(
+          'status',
+          lookup(presets, preset, 'host.dev.status').worktree,
+        ),
+      ),
+    devDown: ({ preset }, context) =>
+      serial.run(preset, () => {
+        const options = lookup(presets, preset, 'host.dev.down');
+        context.markDispatched();
+        return controlWorktreeDevelopment('down', options.worktree);
+      }),
+  };
+  return {
+    handlers,
+    async close() {
+      closing = true;
+      await serial.settle();
+      const results = await Promise.allSettled(
+        [...worktrees.values()].map((development) => development.close()),
+      );
+      const failures = results.flatMap((result) =>
+        result.status === 'rejected' ? [result.reason] : [],
+      );
+      if (failures.length)
+        throw new AggregateError(
+          failures,
+          'Could not close the owned development worktrees.',
+        );
+    },
+  };
+}
+
 /** Own local subprocesses, codecs, and preconfigured OIDC/replay jobs for the lifetime of a trusted operator host. */
 export function createLocalOperatorHost(options: LocalOperatorHostOptions) {
   const servers =
@@ -238,9 +311,12 @@ export function createLocalOperatorHost(options: LocalOperatorHostOptions) {
   const codecs =
     options.codecs &&
     manage(options.codecs, 'codec', startConfiguredCodecServer);
+  const development =
+    options.development && manageDevelopment(options.development);
   const auth = options.oidc && manageAuthentication(options.oidc);
   const replays = options.replays;
   const handlers: HostOperationHandlers = {
+    ...development?.handlers,
     ...(servers
       ? {
           serverStart: servers.start,
@@ -278,6 +354,7 @@ export function createLocalOperatorHost(options: LocalOperatorHostOptions) {
         servers?.close(),
         codecs?.close(),
         auth?.close(),
+        development?.close(),
       ]);
       const failures = results.flatMap((result) =>
         result.status === 'rejected' ? [result.reason] : [],

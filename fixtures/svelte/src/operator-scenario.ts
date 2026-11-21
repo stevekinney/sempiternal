@@ -7,6 +7,8 @@ import {
   hostOperations,
   incidentCaptureOperation,
   operationRequestSchema,
+  resetPlanOperations,
+  savedViewOperations,
   workflowOperations,
   workflowExplainOperation,
 } from 'temporal-web';
@@ -72,6 +74,41 @@ export async function sharedOperatorContracts(
               codec: pass,
             },
           },
+        });
+      }
+      if (request.operation === resetPlanOperations.discover.descriptor.id) {
+        resetPlanOperations.discover.input.parse(request.input);
+        return Response.json({
+          version: 1,
+          ok: true,
+          data: {
+            execution,
+            points: [{ boundary: { eventId: '4', eventType: 7 } }],
+          },
+        });
+      }
+      if (request.operation === savedViewOperations.get.descriptor.id) {
+        const { name, namespace } = savedViewOperations.get.input.parse(
+          request.input,
+        );
+        return Response.json({
+          version: 1,
+          ok: true,
+          data: {
+            name,
+            preset: {
+              version: 1,
+              criteria: { namespace, query: 'ExecutionStatus = "Failed"' },
+            },
+          },
+        });
+      }
+      if (request.operation === hostOperations.devStatus.descriptor.id) {
+        hostOperations.devStatus.input.parse(request.input);
+        return Response.json({
+          version: 1,
+          ok: true,
+          data: { state: 'closed' },
         });
       }
       if (request.operation === historyCorpusCaptureOperation.descriptor.id) {
@@ -400,6 +437,35 @@ export async function sharedOperatorContracts(
     } finally {
       corpusResource.dispose();
     }
+    const recovery = createReadResource({
+      operationId: resetPlanOperations.discover.descriptor.id,
+      readInput: () => ({ execution }),
+      key: () => execution.runId,
+      scopeKey,
+      read: (input, signal) =>
+        transport.execute(resetPlanOperations.discover, input, { signal }),
+    });
+    try {
+      await recovery.refresh();
+      check(
+        recovery.result?.data.points[0]?.boundary.eventId === '4',
+        'Reset point did not preserve its Event ID',
+      );
+      const view = await transport.execute(savedViewOperations.get, {
+        namespace: execution.namespace,
+        name: 'recent-failures',
+      });
+      check(view.name === 'recent-failures', 'Saved view was not available');
+      const development = await transport.execute(hostOperations.devStatus, {
+        preset: 'example',
+      });
+      check(
+        development.state === 'closed',
+        'Development status was not available',
+      );
+    } finally {
+      recovery.dispose();
+    }
     const preset = { preset: 'example' };
     const codec = await commands.run(
       hostOperations.codecStart.descriptor,
@@ -409,7 +475,7 @@ export async function sharedOperatorContracts(
     check(codec.state === 'running', 'Codec start did not publish its state');
     check(
       requests.join(',') ===
-        'workflow.start,workflow.describe,connection.doctor,incident.capture,history.compare,workflow.explain,history.corpus.capture,host.history.replay,host.codec.start',
+        'workflow.start,workflow.describe,connection.doctor,incident.capture,history.compare,workflow.explain,history.corpus.capture,host.history.replay,workflow.reset-points,view.get,host.dev.status,host.codec.start',
       'Unexpected gateway operation',
     );
   } finally {

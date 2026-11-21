@@ -1,3 +1,4 @@
+import { checksumArtifact } from './artifact-checksum.js';
 import { z } from 'zod';
 import { defineOperation } from './operation.js';
 import { errorCodeSchema } from './protocol.js';
@@ -78,31 +79,11 @@ export const historyCorpusCaptureOperation = defineOperation({
   }),
 });
 
-async function checksum(body: z.output<typeof corpusBody>) {
-  // Canonicalize object keys while preserving array order and JSON values.
-  const canonical = JSON.stringify(body, (_, value: unknown) =>
-    value && typeof value === 'object' && !Array.isArray(value)
-      ? Object.fromEntries(
-          Object.entries(value).sort(([left], [right]) =>
-            left < right ? -1 : left > right ? 1 : 0,
-          ),
-        )
-      : value,
-  );
-  const hash = await globalThis.crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(canonical),
-  );
-  return Array.from(new Uint8Array(hash), (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('');
-}
-
 export async function sealReplayCorpus(
   body: z.input<typeof corpusBody>,
 ): Promise<ReplayCorpus> {
   const parsed = corpusBody.parse(body);
-  return { ...parsed, sha256: await checksum(parsed) };
+  return { ...parsed, sha256: await checksumArtifact(parsed) };
 }
 
 /** Check corpus identity, uniqueness, and integrity before using a stored artifact. */
@@ -126,7 +107,7 @@ export async function verifyReplayCorpus(
       );
     seen.add(key);
   }
-  if (sha256 !== (await checksum(body)))
+  if (sha256 !== (await checksumArtifact(body)))
     throw new Error('Replay corpus checksum does not match its contents.');
   return corpus;
 }
