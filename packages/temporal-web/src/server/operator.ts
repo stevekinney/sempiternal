@@ -1,3 +1,4 @@
+import { installArtifactOperations } from './artifacts.js';
 import { installOperationPlans } from './operation-plans.js';
 import type { ApplicationManifest } from '../application-manifest.js';
 import { installResetPlans } from './reset-plans.js';
@@ -33,6 +34,7 @@ export type TemporalOperatorOptions = {
   identity: string;
   applicationManifest?: ApplicationManifest;
   viewsDirectory?: string;
+  artifactStore?: Parameters<typeof installArtifactOperations>[0];
   host?: {
     handlers: HostOperationHandlers;
     close?(): Promise<void>;
@@ -83,6 +85,11 @@ export function createTemporalOperator(
     ...installOperationPlans((...arguments_) =>
       executor.execute(...arguments_),
     ),
+    ...(options.artifactStore
+      ? installArtifactOperations(options.artifactStore, (...arguments_) =>
+          executor.execute(...arguments_),
+        )
+      : []),
     ...(options.viewsDirectory
       ? installSavedViews(options.viewsDirectory, (...arguments_) =>
           executor.execute(...arguments_),

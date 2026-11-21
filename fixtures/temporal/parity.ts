@@ -27,6 +27,7 @@ import {
 import { operatorEntry } from '../../tooling/temporal-server.ts';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
 import { verifyWorktreeDevelopment } from './worktree-development-assertions.ts';
+import { verifyArtifactTransferParity } from './artifact-transfer-parity.ts';
 import { verifyOperatorParity } from './operator-parity.ts';
 import { verifyShutdownAfterParentDeath } from './parity-server-lifetime.ts';
 
@@ -132,6 +133,13 @@ try {
         taskQueue,
         probe,
         binary,
+      );
+      await verifyArtifactTransferParity(
+        client,
+        address,
+        namespace,
+        probe,
+        scratch,
       );
       await verifyWorktreeDevelopment(scratch, binary, workflowBundle.code);
       console.log('Passed shared gateway CLI, MCP, and HTTP operator parity.');

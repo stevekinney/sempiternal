@@ -11,6 +11,13 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 | CLI command | MCP tool | Effect | Required JSON fields |
 | --- | --- | --- | --- |
 | `archival workflow-search` | `temporal_archival_workflow_search` | read | `namespace` |
+| `artifact append` | `temporal_artifact_append` | command | `namespace`, `artifactId`, `offset`, `data` |
+| `artifact begin` | `temporal_artifact_begin` | command | `namespace`, `kind`, `sizeBytes`, `sha256` |
+| `artifact compare-incidents` | `temporal_artifact_compare_incidents` | read | `namespace`, `leftArtifactId`, `rightArtifactId` |
+| `artifact discard` | `temporal_artifact_discard` | command | `namespace`, `artifactId` |
+| `artifact finalize` | `temporal_artifact_finalize` | command | `namespace`, `artifactId` |
+| `artifact list` | `temporal_artifact_list` | read | `namespace` |
+| `artifact read` | `temporal_artifact_read` | read | `namespace`, `artifactId` |
 | `attached-activity complete` | `temporal_attached_activity_complete` | command | `target`, `result` |
 | `attached-activity fail` | `temporal_attached_activity_fail` | command | `target`, `failure` |
 | `attached-activity heartbeat` | `temporal_attached_activity_heartbeat` | command | `target`, `details` |

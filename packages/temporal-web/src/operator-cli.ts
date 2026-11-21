@@ -254,6 +254,15 @@ async function main() {
     const { operations, executor } = createTemporalOperator(client, {
       ...options,
       viewsDirectory: values['views-directory'] ?? options.viewsDirectory,
+      artifactStore: values['artifacts-directory']
+        ? {
+            ...options.artifactStore,
+            directory: values['artifacts-directory'],
+            partition:
+              options.artifactStore?.partition ??
+              JSON.stringify([settings.address, settings.tls]),
+          }
+        : options.artifactStore,
       dataConverter: options.dataConverter ?? dataConverter,
       doctor:
         options.doctor ??
@@ -297,7 +306,8 @@ async function main() {
         id === schemaOperation.descriptor.id ||
         id === applicationManifestOperation.descriptor.id ||
         (id.startsWith('view.') && id !== 'view.run') ||
-        id.startsWith('host.')
+        id.startsWith('host.') ||
+        id.startsWith('artifact.')
       )
         return executor.execute(id, input, scope, request, call);
       let token: string | undefined;
@@ -355,7 +365,7 @@ async function main() {
         if (!report.ok) process.exitCode = 1;
       }
     } else if (command === 'mcp') {
-      await serveOperator(operations, execute);
+      await serveOperator(operations, execute, namespace);
     } else {
       const input = await readOperatorInput(command, values, scope, namespace);
       const result = await execute(command, input);

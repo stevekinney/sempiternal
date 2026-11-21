@@ -61,3 +61,6 @@ export {
   verifyOperationPlan,
   type OperationPlan,
 } from './operation-plans.js';
+
+export { artifactOperations, artifactDescriptorSchema } from './artifacts.js';
+export type { ArtifactDescriptor } from './artifacts.js';

@@ -96,6 +96,14 @@ The JSON artifact contains the exact run's status, a redacted History timeline, 
 
 Pass `--include-replay-history` in the CLI or `includeReplayHistory: true` in MCP to request encoded History for a closed run. The host must supply replay metadata and authorize the export. If the section was captured, extract `.replayHistory.data` from the artifact for `temporal history replay`. Captures with replay History can contain application payloads.
 
+## Transfer incident captures and replay corpora
+
+Pass `--artifacts-directory` to CLI commands or to the MCP launch command to enable the same private host directory. CLI and STDIO MCP invocations share uploads when they use the same endpoint, TLS setting, context, and namespace. The directory can be created on first upload. An existing directory must be private to the host user.
+
+Use the JSON input contracts for `temporal artifact begin`, `artifact append`, `artifact finalize`, `artifact list`, `artifact read`, and `artifact discard`. For example, run `temporal schema get artifact.begin` for the declaration fields. Append base64 chunks of at most 64 KiB, then finalize once the received byte length matches the declaration. Read a finalized artifact from offset zero and follow each `nextOffset` until it is absent. To replay a corpus locally, verify and save the reconstructed bytes and pass the file to `temporal history replay --corpus`.
+
+MCP finalization returns a resource link for the first range. MCP resource reads use the same scope and authorization as `artifact.read`. Clients can use the typed tool to get the descriptor and the next byte offset. Use `artifact compare-incidents` to compare two finalized incident IDs directly in the host.
+
 ## Compare incident Histories
 
 ```sh

@@ -24,6 +24,7 @@ export const operatorFlags = {
   'bearer-token-file': { type: 'string' },
   'oidc-session-file': { type: 'string' },
   'receipt-directory': { type: 'string' },
+  'artifacts-directory': { type: 'string' },
   'views-directory': { type: 'string' },
   left: { type: 'string' },
   right: { type: 'string' },

@@ -1,3 +1,4 @@
+import { artifactOperations } from './artifacts.js';
 import { Client, Connection } from '@temporalio/client';
 import { payloadOperations } from './codecs.js';
 import { describeOperationSchemas } from './discovery.js';
@@ -138,7 +139,12 @@ const nativeCommands: CommandEntry[] = [
     path: 'mcp',
     purpose:
       'Serve the installed Temporal operations through MCP over stdin and stdout.',
-    flags: [...connectionFlags, '--views-directory', '--receipt-directory'],
+    flags: [
+      ...connectionFlags,
+      '--views-directory',
+      '--artifacts-directory',
+      '--receipt-directory',
+    ],
   },
   {
     path: 'mcp tools',
@@ -150,7 +156,7 @@ const nativeCommands: CommandEntry[] = [
     path: 'schema',
     purpose:
       'Print the schemas installed by the selected operator configuration.',
-    flags: [...connectionFlags, '--views-directory'],
+    flags: [...connectionFlags, '--views-directory', '--artifacts-directory'],
   },
   {
     path: 'schema list',
@@ -203,6 +209,7 @@ export async function operatorCatalog(): Promise<CommandEntry[]> {
       ...operations,
       doctorOperation,
       ...Object.values(hostOperations),
+      ...Object.values(artifactOperations),
       ...Object.values(payloadOperations),
       ...Object.values(savedViewOperations),
       ...Object.values(workflowStreamOperations),
@@ -219,13 +226,15 @@ export async function operatorCatalog(): Promise<CommandEntry[]> {
           : descriptor.id.replaceAll('.', ' ');
       const requirement = descriptor.id.startsWith('host.')
         ? 'Requires an explicitly configured host preset.'
-        : descriptor.id.startsWith('view.')
-          ? 'Requires --views-directory or a configured saved-view directory.'
-          : descriptor.id.startsWith('payload.')
-            ? 'Requires a host-configured payload provider.'
-            : descriptor.family === 'workflow-stream'
-              ? 'Requires a host-configured Workflow Streams provider.'
-              : undefined;
+        : descriptor.id.startsWith('artifact.')
+          ? 'Requires --artifacts-directory or a configured artifact store.'
+          : descriptor.id.startsWith('view.')
+            ? 'Requires --views-directory or a configured saved-view directory.'
+            : descriptor.id.startsWith('payload.')
+              ? 'Requires a host-configured payload provider.'
+              : descriptor.family === 'workflow-stream'
+                ? 'Requires a host-configured Workflow Streams provider.'
+                : undefined;
       return {
         path,
         purpose: operatorToolDescription(descriptor),
@@ -237,6 +246,9 @@ export async function operatorCatalog(): Promise<CommandEntry[]> {
                 '--input',
                 '--request-file',
                 ...(operationFlags[descriptor.id] ?? []),
+                ...(descriptor.id.startsWith('artifact.')
+                  ? ['--artifacts-directory']
+                  : []),
                 ...(descriptor.id.startsWith('view.')
                   ? ['--views-directory']
                   : []),

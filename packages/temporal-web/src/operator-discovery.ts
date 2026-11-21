@@ -42,6 +42,7 @@ const flagDescriptions: Record<string, string> = {
   'workflow-type': 'Registered Workflow type for Workflow Start.',
   'shutdown-on-stdin-close': 'Stop when the parent closes stdin.',
   'allow-origin': 'Allow this browser origin. Repeat for additional origins.',
+  'artifacts-directory': 'Private directory for verified artifact transfers.',
   'archive-directory':
     'Enable local History and Visibility archival in this directory.',
   'callback-port':

@@ -145,6 +145,19 @@ The comparison aligns up to 25,000 consecutive events by recorded position and i
 
 The `timeline` mode compares event types. The `encoded` mode requires replay History from both captures and also compares their recorded event attributes. It compares wire values and payload bytes, ignoring object key order. It excludes top-level identity, request ID, observed History size, and execution expiration timestamp. A Workflow Start's own Workflow ID and own Run ID fields do not cause a difference between runs. The report includes changed field names and leaves original values in the supplied artifacts.
 
+### `artifactOperations`
+
+Set `artifactStore: { directory }` on `createTemporalOperator` to make artifact transfer available through the shared transport. Use a private directory dedicated to artifact storage. The optional `maximumBytes`, `capacityBytes`, and `retentionMs` settings govern size, storage budget, and expiry. Use a stable host-selected `partition` to separate stores for different endpoints that share a directory. Owners are bound to the authenticated principal, connection, namespace, and partition.
+
+- `begin` reserves the declared UTF-8 JSON byte length for an incident capture or replay corpus and records its SHA-256. It returns an ID for the staged upload.
+- `append` takes the next byte offset and up to 64 KiB of canonical base64. An identical repeated range returns the current progress, so a lost response can be retried.
+- `finalize` verifies length, SHA-256, artifact schema, and scope before returning an `ArtifactDescriptor`. Use `artifactDescriptorSchema` to validate a descriptor received over a transport.
+- `list` returns the caller's finalized descriptors in the namespace. `read` returns one base64 range and a `nextOffset` when more bytes remain. Check the downloaded byte length and SHA-256 before using the artifact.
+- `compareIncidents` takes two finalized incident IDs and returns the same report as `history.compare`. The host verifies read permission across both artifacts and authorizes comparison separately.
+- `discard` releases storage for an owned draft or finalized artifact.
+
+The default maximum is 32 MiB per artifact, with a 128 MiB store budget and up to 64 entries. Artifacts expire after 24 hours by default. A new upload sweeps expired entries. An upload's ID carries no authority. Encoded History and corpora retain their original payload bytes and should be stored in a directory with the same access restrictions as the underlying History.
+
 ### `resetPlanOperations`
 
 Use `discover` to page through recorded Workflow Task boundaries with nearby Event IDs. Use `prepare` to capture a reviewable five-minute plan. Use `apply` with the reviewed digest. Prepare and apply check existing reset and evidence permissions. Apply revalidates the current Run, status, and selected boundary before invoking reset with the original request ID. The recheck cannot eliminate the server-side race. The digest confirms which artifact was reviewed and confers no authority. Reset-point discovery includes a readable `type`, such as `workflow-task-completed`, on the boundary and any neighboring events. An invalid plan input identifies the missing or ineligible Event ID.

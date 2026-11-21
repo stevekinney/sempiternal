@@ -6,6 +6,7 @@ import {
   createWorkflowSearchResource,
 } from 'temporal-svelte';
 import { TemporalOperationError } from 'temporal-web';
+import { artifactTransferScenario } from './artifact-transfer-scenario.js';
 import { sharedOperatorContracts } from './operator-scenario.js';
 import type {
   HistoryPage,
@@ -422,6 +423,7 @@ export const resourceScenarios = {
     nexusIdentitiesAndScope(execution, context, check, failure, reject),
   intersectionAttachmentCleanup,
   taskQueueSections,
+  artifactTransfer: () => artifactTransferScenario(execution, context, check),
   sharedOperatorContracts: () =>
     sharedOperatorContracts(execution, context, check),
 };

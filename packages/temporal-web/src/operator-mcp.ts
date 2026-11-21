@@ -1,3 +1,8 @@
+import { artifactOperations } from './artifacts.js';
+import {
+  artifactResourceLink,
+  installArtifactResources,
+} from './operator-artifact-resources.js';
 import { operationJsonSchema } from './discovery.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -64,6 +69,7 @@ export async function serveOperator(
     input: unknown,
     signal: AbortSignal,
   ) => Promise<OperationEnvelope<unknown>>,
+  namespace: string,
 ) {
   const tools = new Map(
     operations.map(({ descriptor, input, output }) => {
@@ -100,10 +106,19 @@ export async function serveOperator(
   );
   if (tools.size !== operations.length)
     throw new Error('Duplicate Temporal MCP tool name');
+  const exposesArtifacts = operations.some(
+    ({ descriptor }) => descriptor.id === artifactOperations.read.descriptor.id,
+  );
   const server = new Server(
     { name: 'temporal-operator', version: '0.1.0' },
-    { capabilities: { tools: {} } },
+    {
+      capabilities: {
+        tools: {},
+        ...(exposesArtifacts ? { resources: {} } : {}),
+      },
+    },
   );
+  if (exposesArtifacts) installArtifactResources(server, execute, namespace);
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: Array.from(tools.values(), ({ tool }) => tool),
   }));
@@ -121,10 +136,18 @@ export async function serveOperator(
         params.arguments ?? {},
         signal,
       );
+      const artifact =
+        result.ok &&
+        operation.descriptor.id === artifactOperations.finalize.descriptor.id
+          ? artifactResourceLink(result.data)
+          : undefined;
       return {
         isError: !result.ok,
         structuredContent: result,
-        content: [{ type: 'text', text: JSON.stringify(result) }],
+        content: [
+          { type: 'text', text: JSON.stringify(result) },
+          ...(artifact ? [artifact] : []),
+        ],
       };
     },
   );
