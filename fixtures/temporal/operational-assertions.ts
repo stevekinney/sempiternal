@@ -78,7 +78,7 @@ async function verifyNamespaceAdministration(
       target,
       { signal },
     );
-    return wireRecordSchema.parse(result.customAttributes ?? {});
+    return result.customAttributes;
   };
   const added = await transport.execute(namespaces.addSearchAttributes, {
     ...target,
@@ -88,9 +88,7 @@ async function verifyNamespaceAdministration(
   await until(
     'added namespace Search Attribute',
     customAttributes,
-    (schema) =>
-      schema.FixtureAddedKeyword ===
-      proto.temporal.api.enums.v1.IndexedValueType.INDEXED_VALUE_TYPE_KEYWORD,
+    (schema) => schema.FixtureAddedKeyword === 'keyword',
   );
   const removal = await transport.execute(operationPlanOperations.prepare, {
     request: {
@@ -379,9 +377,10 @@ export async function verifyOperationalDomains(options: {
       namespaceOperations.indexSearchAttributeSchema,
       {},
     );
+    assert.equal(indexSchema.keys.WorkflowId, 'keyword');
     assert.equal(
-      typeof wireRecordSchema.parse(indexSchema.keys).WorkflowId,
-      'number',
+      wireRecordSchema.parse(indexSchema.observation.keys).WorkflowId,
+      proto.temporal.api.enums.v1.IndexedValueType.INDEXED_VALUE_TYPE_KEYWORD,
     );
 
     const activityId = `${prefix}-activity`;

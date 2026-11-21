@@ -131,9 +131,17 @@ export function cliInvoker(connection: readonly string[]): Invoke {
     } catch (error) {
       const failure = z
         .object({ code: z.number(), stdout: z.string() })
-        .parse(error);
-      exit = failure.code;
-      stdout = failure.stdout;
+        .safeParse(error);
+      if (!failure.success) {
+        throw new Error(
+          `CLI subprocess did not return an exit code for ${operation}`,
+          {
+            cause: error,
+          },
+        );
+      }
+      exit = failure.data.code;
+      stdout = failure.data.stdout;
     }
     const result = readOperatorResult(
       operation,
