@@ -183,7 +183,7 @@ function completionEntries(commands: CommandEntry[]) {
       add('schema get', [command.contract.descriptor.id]);
     }
   }
-  add('completion', ['bash', 'zsh', 'fish']);
+  add('completion', ['bash', 'zsh', 'fish', 'powershell']);
   return entries;
 }
 
@@ -203,6 +203,16 @@ function shellCompletions(shell: string, commands: CommandEntry[]) {
         `    '${path}') candidates='${[...matches].join(' ')}' ;;`,
     )
     .join('\n');
+  const powershellQuote = (value: string) => `'${value.replaceAll("'", "''")}'`;
+  const powershellCases = [...entries]
+    .map(
+      ([path, matches]) =>
+        `    ${powershellQuote(path)} { @(${[...matches]
+          .map(powershellQuote)
+          .join(', ')}) }`,
+    )
+    .join('\n');
+  const powershellValueFlags = valueFlags.map(powershellQuote).join(', ');
   switch (shell) {
     case 'bash':
       return `_temporal_complete() {
@@ -259,8 +269,40 @@ ${[...entries].map(([path, matches]) => `        case '${path}'\n            pri
 end
 complete -c temporal -f -a '(__temporal_candidates)'
 `;
+    case 'powershell':
+      return `$valueFlags = @(${powershellValueFlags})
+Register-ArgumentCompleter -Native -CommandName temporal -ScriptBlock {
+    param($wordToComplete, $commandAst, $cursorPosition)
+    $elements = @($commandAst.CommandElements | Select-Object -Skip 1)
+    $key = [System.Collections.Generic.List[string]]::new()
+    for ($index = 0; $index -lt $elements.Count - 1; $index++) {
+        $word = $elements[$index].Extent.Text
+        if ($word -match '^--[^=]+=') { continue }
+        if ($valueFlags -contains $word) { $index++; continue }
+        if ($word.StartsWith('-')) { continue }
+        $key.Add($word)
+    }
+    $lookup = $key -join ' '
+    $candidates = switch ($lookup) {
+${powershellCases}
+        default { @() }
+    }
+    foreach ($candidate in $candidates) {
+        if ($candidate -like "$wordToComplete*") {
+            [System.Management.Automation.CompletionResult]::new(
+                $candidate,
+                $candidate,
+                [System.Management.Automation.CompletionResultType]::ParameterName,
+                $candidate
+            )
+        }
+    }
+}
+`;
     default:
-      throw new Error('Specify bash, zsh, or fish for shell completion.');
+      throw new Error(
+        'Specify bash, zsh, fish, or powershell for shell completion.',
+      );
   }
 }
 
@@ -353,7 +395,9 @@ export async function runOfflineDiscovery(args: string[]) {
   }
   if (group === 'completion') {
     if (!action || target.length)
-      throw new Error('Specify bash, zsh, or fish for shell completion.');
+      throw new Error(
+        'Specify bash, zsh, fish, or powershell for shell completion.',
+      );
     process.stdout.write(shellCompletions(action, commands));
   } else if (group === 'mcp') {
     if (target.length) throw new Error('Usage: temporal mcp tools');

@@ -210,11 +210,11 @@ const nativeCommands: CommandEntry[] = [
   },
   {
     path: 'completion',
-    purpose: 'Print Bash, Zsh, or Fish command and flag completions.',
+    purpose: 'Print Bash, Zsh, Fish, or PowerShell command and flag completions.',
     flags: [],
     example: 'temporal completion zsh',
   },
-  ...(['bash', 'zsh', 'fish'] as const).map((shell) => ({
+  ...(['bash', 'zsh', 'fish', 'powershell'] as const).map((shell) => ({
     path: `completion ${shell}`,
     purpose: `Print command and flag completions for ${shell}.`,
     flags: [],

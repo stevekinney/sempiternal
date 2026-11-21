@@ -2188,11 +2188,11 @@
       }
     },
     "completion powershell": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "PowerShell completions are unavailable.",
+      "targets": ["completion powershell"],
+      "disposition": "direct",
+      "note": "Registers a native PowerShell completer for the toolkit command catalog.",
       "flags": {
-        "--no-descriptions": "unavailable"
+        "--no-descriptions": "not-applicable"
       }
     }
   },

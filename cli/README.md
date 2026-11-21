@@ -29,7 +29,7 @@ temporal mcp tools
 
 Help, schema retrieval, and the MCP catalog work offline. They describe built-in contracts, including operations that require host configuration. Use `temporal schema` or MCP `tools/list` to see what the current operator actually installed. The [generated CLI and MCP reference](../documentation/operator-reference.md) shows the CLI command and MCP tool for each shared operation. The [migration map](../documentation/cli-migration.json) records commands and flags from Temporal CLI v1.10.1, including unavailable behaviors and replacements that take JSON input.
 
-Generate completions for Bash, Zsh, or Fish with `temporal completion <shell>`. Save the output to your shell's completions directory or source it from your shell configuration. For example, in Bash or Zsh use `source <(temporal completion bash)` or `source <(temporal completion zsh)` after enabling completion.
+Generate completions for Bash, Zsh, Fish, or PowerShell with `temporal completion <shell>`. Save the output to your shell's completions directory or source it from your shell configuration. For example, in Bash or Zsh use `source <(temporal completion bash)` or `source <(temporal completion zsh)` after enabling completion. In PowerShell, save `temporal completion powershell` to a `.ps1` file and dot-source it from your profile.
 
 ## Configure and check STDIO MCP
 

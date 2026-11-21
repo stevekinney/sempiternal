@@ -173,9 +173,10 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 | `auth logout` | Remove the local OIDC session. |
 | `auth status` | Inspect the state of a saved OIDC session. |
 | `codec start` | Serve Temporal Payload Codec requests on loopback. |
-| `completion` | Print Bash, Zsh, or Fish command and flag completions. |
+| `completion` | Print Bash, Zsh, Fish, or PowerShell command and flag completions. |
 | `completion bash` | Print command and flag completions for bash. |
 | `completion fish` | Print command and flag completions for fish. |
+| `completion powershell` | Print command and flag completions for powershell. |
 | `completion zsh` | Print command and flag completions for zsh. |
 | `dev down` | Stop the worktree development environment. |
 | `dev status` | Inspect the worktree development environment. |
