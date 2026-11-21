@@ -86,7 +86,10 @@ export async function withTemporalFixture<T>(
     probe: { workflowId: string; runId: string };
     workflowBundle: WorkflowBundleWithSourceMap;
   }) => Promise<T>,
-  options: FixtureServerOptions = {},
+  {
+    workerWarningsToStderr,
+    ...options
+  }: FixtureServerOptions & { workerWarningsToStderr?: boolean } = {},
 ) {
   const prefix = `toolkit-${randomUUID()}`;
   const namespace = prefix;
@@ -96,9 +99,17 @@ export async function withTemporalFixture<T>(
   const workerLogs: string[] = [];
   Runtime.install({
     workerHeartbeatInterval: '1s',
+    ...(workerWarningsToStderr && {
+      telemetryOptions: { logging: { forward: {} } },
+    }),
     logger: new DefaultLogger('WARN', ({ level, message }) => {
       // SDK metadata can include application identifiers and payload context.
-      workerLogs.push(`${level} ${message.split('\n')[0]?.slice(0, 320)}`);
+      const line = `${level} ${message.split('\n')[0]?.slice(0, 320)}`;
+      if (workerWarningsToStderr) {
+        process.stderr.write(line + '\n');
+        return;
+      }
+      workerLogs.push(line);
       if (workerLogs.length > 40) workerLogs.shift();
     }),
   });

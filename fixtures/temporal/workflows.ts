@@ -221,3 +221,18 @@ export async function deferredActivityWorkflow(
   });
   return deferredActivity();
 }
+
+export async function activityTimeoutWorkflow(
+  taskQueue: string,
+  queued: boolean,
+) {
+  const { waitPastDeadline } = proxyActivities<{
+    waitPastDeadline(): Promise<void>;
+  }>({
+    taskQueue,
+    startToCloseTimeout: '1s',
+    ...(queued && { scheduleToStartTimeout: '1s' }),
+    retry: { maximumAttempts: 1 },
+  });
+  await waitPastDeadline();
+}

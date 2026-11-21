@@ -1,3 +1,7 @@
+import {
+  diagnosticRecipeCatalog,
+  diagnosticRecipes,
+} from './diagnostic-recipes.js';
 import { z } from 'zod';
 import { interpretPayload, payloadOperations } from './codecs.js';
 import { hostOperations } from './host-operations.js';
@@ -22,6 +26,7 @@ import type { WirePayload, WireValue } from './wire.js';
 
 /** Discover the operations used by each built-in, executable recipe. */
 export const operatorRecipeCatalog = [
+  ...diagnosticRecipeCatalog,
   {
     id: 'diagnoseStuckRun',
     title: 'Diagnose a stuck Workflow run',
@@ -84,6 +89,7 @@ const unavailableCodec = z.enum([
 
 /** Execute bounded operator recipes using the caller's scoped transport. */
 export const operatorRecipes = {
+  ...diagnosticRecipes,
   async diagnoseStuckRun(
     transport: OperationTransport,
     execution: WorkflowExecution,

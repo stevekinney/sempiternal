@@ -28,7 +28,12 @@ jobs:
           sudo apt-get install --yes postgresql libpq-dev
           pnpm test:postgresql
       - run: pnpm test:parity
-      - run: pnpm test:agent-evaluation
+      - name: Verify Temporal operator evaluation and report
+        shell: bash
+        run: |
+          pnpm --filter temporal-web run build
+          pnpm --silent --filter @temporal-toolkit/temporal-fixture exec tsx agent-evaluation.ts \
+            | node -e 'const report = require("node:fs").readFileSync(0, "utf8"); JSON.parse(report); process.stdout.write(report);'
       - run: pnpm test:doctor
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm verify

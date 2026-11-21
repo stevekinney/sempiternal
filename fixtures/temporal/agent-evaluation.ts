@@ -17,6 +17,14 @@ import {
 import { approvalUpdateCase } from './approval-update-evaluation.ts';
 import { encodedInputCase } from './encoded-input-evaluation.ts';
 import { replayDivergenceCase } from './replay-divergence-evaluation.ts';
+import {
+  activityTimeoutCase,
+  repeatedTaskFailuresCase,
+} from './diagnostic-evaluations.ts';
+import {
+  freshProfileCase,
+  workflowRuleAvailabilityCase,
+} from './connection-evaluations.ts';
 
 const cases = {
   diagnoseStuckRun: stuckCase,
@@ -25,6 +33,10 @@ const cases = {
   runTypedWorkflowUpdate: approvalUpdateCase,
   inspectEncodedWorkflowInput: encodedInputCase,
   compareReplayBundles: replayDivergenceCase,
+  diagnoseActivityTimeout: activityTimeoutCase,
+  diagnoseRepeatedWorkflowTaskFailures: repeatedTaskFailuresCase,
+  verifyTemporalConnection: freshProfileCase,
+  explainWorkflowRuleAvailability: workflowRuleAvailabilityCase,
 };
 const { values: options } = parseArgs({
   options: {
@@ -43,6 +55,10 @@ if (options.list) {
     'runTypedWorkflowUpdate',
     'inspectEncodedWorkflowInput',
     'compareReplayBundles',
+    'diagnoseActivityTimeout',
+    'diagnoseRepeatedWorkflowTaskFailures',
+    'verifyTemporalConnection',
+    'explainWorkflowRuleAvailability',
   ]);
   const selected = options.task ? [type.parse(options.task)] : type.options;
   let driver: Driver | undefined;
@@ -60,18 +76,24 @@ if (options.list) {
   }
   const directory = await mkdtemp(join(tmpdir(), 'temporal-agent-evaluation-'));
   try {
-    const results = await withTemporalFixture(async (fixture) => {
-      const results = [];
-      for (const kind of selected) {
-        const evaluation = await cases[kind](fixture, join(directory, kind));
-        try {
-          results.push(await runAgentEvaluationCase(evaluation, driver));
-        } finally {
-          await evaluation.close();
+    const results = await withTemporalFixture(
+      async (fixture) => {
+        const results = [];
+        for (const kind of selected) {
+          const evaluation = await cases[kind](fixture, join(directory, kind));
+          try {
+            results.push(await runAgentEvaluationCase(evaluation, driver));
+          } finally {
+            await evaluation.close();
+          }
         }
-      }
-      return results;
-    });
+        return results;
+      },
+      {
+        flags: ['frontend.workflowRulesAPIsEnabled=false'],
+        workerWarningsToStderr: true,
+      },
+    );
     process.stdout.write(
       JSON.stringify(
         {

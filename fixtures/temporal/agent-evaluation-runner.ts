@@ -155,6 +155,29 @@ export async function runAgentEvaluationCase(
 
 async function runReferenceRecipe(task: Task, transport: OperationTransport) {
   switch (task.id) {
+    case 'diagnoseActivityTimeout': {
+      const reports = [];
+      for (const input of task.inputs)
+        reports.push(
+          await operatorRecipes.diagnoseActivityTimeout(transport, input),
+        );
+      return reports;
+    }
+    case 'diagnoseRepeatedWorkflowTaskFailures':
+      return operatorRecipes.diagnoseRepeatedWorkflowTaskFailures(
+        transport,
+        task.execution,
+      );
+    case 'verifyTemporalConnection':
+      return operatorRecipes.verifyTemporalConnection(
+        transport,
+        task.namespace,
+      );
+    case 'explainWorkflowRuleAvailability':
+      return operatorRecipes.explainWorkflowRuleAvailability(transport, {
+        namespace: task.namespace,
+        triggerError: task.triggerError,
+      });
     case 'diagnoseStuckRun':
       return operatorRecipes.diagnoseStuckRun(transport, task.execution);
     case 'recoverLostStart':

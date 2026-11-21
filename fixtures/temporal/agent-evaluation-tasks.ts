@@ -22,6 +22,8 @@ import type { EvaluationDenial } from './agent-evaluation-client.ts';
 import { grpcResponseLoss } from './parity-transports.ts';
 import type { ApprovalUpdateTask } from './approval-update-evaluation.ts';
 import type { EncodedInputTask } from './encoded-input-evaluation.ts';
+import type { DiagnosticTask } from './diagnostic-evaluations.ts';
+import type { ConnectionDiagnosticTask } from './connection-evaluations.ts';
 import type { ReplayDivergenceTask } from './replay-divergence-evaluation.ts';
 
 export type EvaluationFixture = Parameters<
@@ -40,6 +42,8 @@ export type Task = {
   | ApprovalUpdateTask
   | EncodedInputTask
   | ReplayDivergenceTask
+  | DiagnosticTask
+  | ConnectionDiagnosticTask
   | { id: 'reviewResetPlan'; input: Review }
 );
 

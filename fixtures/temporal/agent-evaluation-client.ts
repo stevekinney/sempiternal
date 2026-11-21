@@ -38,7 +38,7 @@ export function evaluationToolName(operation: string) {
 }
 
 export async function connectEvaluationClient(
-  address: string,
+  address: string | { profile: string; profilesFile: string },
   namespace: string,
   directory: string,
   operatorArguments: readonly string[] = [],
@@ -58,12 +58,21 @@ export async function connectEvaluationClient(
         args: [
           operatorEntry,
           'mcp',
-          '--address',
-          address,
-          '--namespace',
-          namespace,
-          '--context',
-          context.connectionId,
+          ...(typeof address === 'string'
+            ? [
+                '--address',
+                address,
+                '--namespace',
+                namespace,
+                '--context',
+                context.connectionId,
+              ]
+            : [
+                '--profile',
+                address.profile,
+                '--profiles-file',
+                address.profilesFile,
+              ]),
           '--receipt-directory',
           directory,
           ...operatorArguments,
