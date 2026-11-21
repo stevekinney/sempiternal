@@ -1,3 +1,4 @@
+import { codecFlags } from './operator-flags.js';
 import {
   createCipheriv,
   createDecipheriv,
@@ -166,13 +167,7 @@ export async function runCodecCommand(
       args: arguments_.slice(1),
       strict: true,
       allowPositionals: true,
-      options: {
-        port: { type: 'string', default: '8081' },
-        'key-file': { type: 'string' },
-        module: { type: 'string' },
-        'allow-origin': { type: 'string', multiple: true },
-        'shutdown-on-stdin-close': { type: 'boolean' },
-      },
+      options: codecFlags,
     });
     if (
       positionals.length ||

@@ -1,0 +1,2203 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "version": "1.10.1",
+    "commit": "915a6e982d587c8b40feb3d82c3d8947c8e9e742",
+    "commandsSource": "https://github.com/temporalio/cli/blob/915a6e982d587c8b40feb3d82c3d8947c8e9e742/internal/temporalcli/commands.yaml",
+    "sharedFlagsSource": "https://github.com/temporalio/cli/blob/915a6e982d587c8b40feb3d82c3d8947c8e9e742/cliext/flags.gen.go",
+    "commandCount": 164,
+    "commandsSha256": "b7ec1106612d33a60c3228a8c304c3945a2f0752c636a16ee5d8a65453b3ab6c",
+    "sharedFlagsSha256": "3e30012ea581af194ddb30fc902636db628c7fcb198fa18a947ee2538d0dd580",
+    "runtimeCommandCount": 7,
+    "runtimeCommandsSource": "https://github.com/temporalio/cli/blob/915a6e982d587c8b40feb3d82c3d8947c8e9e742/internal/temporalcli/commands.go"
+  },
+  "flagMapSyntax": {
+    "--flag": "CLI flag. Review profile, format, and credential-file changes before migrating.",
+    "input:": "Property path in the request JSON for the selected destination.",
+    "lookup:": "Resolve a resource with the listed operation before submitting.",
+    "select:": "Choose the named operation or explicit request variant.",
+    "unavailable": "No corresponding flag behavior is available.",
+    "not-applicable": "No equivalent flag is required for the replacement."
+  },
+  "commands": {
+    "temporal": {
+      "targets": ["help"],
+      "disposition": "group",
+      "flags": {
+        "--version": "unavailable",
+        "-v": "unavailable",
+        "--help": "--help",
+        "-h": "--help"
+      }
+    },
+    "activity": {
+      "targets": ["standalone-activity"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "activity cancel": {
+      "targets": ["standalone-activity.cancel", "batch.start"],
+      "disposition": "structured",
+      "note": "Use the exact Run or request action cancel with an Activity selector.",
+      "flags": {
+        "--activity-id": "input:activityId",
+        "--query": "input:target.query",
+        "--reason": "input:reason",
+        "--rps": "input:maxOperationsPerSecond",
+        "--run-id": "input:runId",
+        "--yes": "unavailable",
+        "-a": "input:activityId",
+        "-q": "input:target.query",
+        "-r": "input:runId",
+        "-y": "unavailable"
+      }
+    },
+    "activity complete": {
+      "targets": ["attached-activity.complete"],
+      "disposition": "structured",
+      "note": "Uses an attached Activity target with an exact attempt or authorized token.",
+      "flags": {
+        "--activity-id": "unavailable",
+        "--result": "input:result",
+        "--run-id": "unavailable",
+        "--workflow-id": "unavailable",
+        "-a": "unavailable",
+        "-r": "unavailable",
+        "-w": "unavailable"
+      }
+    },
+    "activity count": {
+      "targets": ["standalone-activity.count"],
+      "disposition": "structured",
+      "flags": {
+        "--query": "input:query",
+        "-q": "input:query"
+      }
+    },
+    "activity describe": {
+      "targets": ["standalone-activity.describe"],
+      "disposition": "structured",
+      "flags": {
+        "--activity-id": "input:activityId",
+        "--raw": "unavailable",
+        "--run-id": "input:runId",
+        "-a": "input:activityId",
+        "-r": "input:runId"
+      }
+    },
+    "activity execute": {
+      "targets": ["standalone-activity.start", "standalone-activity.result"],
+      "disposition": "composed",
+      "note": "Pass the returned Run ID to result.",
+      "flags": {
+        "--activity-id": "input:activityId",
+        "--fairness-key": "unavailable",
+        "--fairness-weight": "unavailable",
+        "--headers": "unavailable",
+        "--heartbeat-timeout": "input:heartbeatTimeout",
+        "--id-conflict-policy": "unavailable",
+        "--id-reuse-policy": "unavailable",
+        "--input": "unavailable",
+        "--input-base64": "unavailable",
+        "--input-file": "unavailable",
+        "--input-meta": "unavailable",
+        "--priority-key": "unavailable",
+        "--retry-backoff-coefficient": "unavailable",
+        "--retry-initial-interval": "unavailable",
+        "--retry-maximum-attempts": "unavailable",
+        "--retry-maximum-interval": "unavailable",
+        "--schedule-to-close-timeout": "input:scheduleToCloseTimeout",
+        "--schedule-to-start-timeout": "input:scheduleToStartTimeout",
+        "--search-attribute": "unavailable",
+        "--start-delay": "input:startDelay",
+        "--start-to-close-timeout": "input:startToCloseTimeout",
+        "--static-details": "unavailable",
+        "--static-summary": "unavailable",
+        "--task-queue": "input:taskQueue",
+        "--type": "unavailable",
+        "-a": "input:activityId",
+        "-i": "unavailable",
+        "-t": "input:taskQueue"
+      }
+    },
+    "activity fail": {
+      "targets": ["attached-activity.fail"],
+      "disposition": "structured",
+      "note": "Uses an attached Activity target with an exact attempt or authorized token.",
+      "flags": {
+        "--activity-id": "unavailable",
+        "--detail": "unavailable",
+        "--reason": "unavailable",
+        "--run-id": "unavailable",
+        "--workflow-id": "unavailable",
+        "-a": "unavailable",
+        "-r": "unavailable",
+        "-w": "unavailable"
+      }
+    },
+    "activity list": {
+      "targets": ["standalone-activity.list"],
+      "disposition": "structured",
+      "flags": {
+        "--limit": "unavailable",
+        "--page-size": "input:pageSize",
+        "--query": "input:query",
+        "-q": "input:query"
+      }
+    },
+    "activity update-options": {
+      "targets": [
+        "standalone-activity.update-options",
+        "attached-activity.update-options"
+      ],
+      "disposition": "structured",
+      "note": "Workflow-owned Activity commands take an exact Workflow Run and Activity ID. The batch forms of this command have no equivalent here.",
+      "flags": {
+        "--activity-id": "input:activityId",
+        "--headers": "unavailable",
+        "--heartbeat-timeout": "unavailable",
+        "--query": "unavailable",
+        "--reason": "unavailable",
+        "--restore-original-options": "unavailable",
+        "--retry-backoff-coefficient": "unavailable",
+        "--retry-initial-interval": "unavailable",
+        "--retry-maximum-attempts": "unavailable",
+        "--retry-maximum-interval": "unavailable",
+        "--rps": "unavailable",
+        "--run-id": "input:runId",
+        "--schedule-to-close-timeout": "unavailable",
+        "--schedule-to-start-timeout": "unavailable",
+        "--start-delay": "unavailable",
+        "--start-to-close-timeout": "unavailable",
+        "--task-queue": "unavailable",
+        "--workflow-id": "unavailable",
+        "--yes": "unavailable",
+        "-a": "input:activityId",
+        "-q": "unavailable",
+        "-r": "input:runId",
+        "-w": "unavailable",
+        "-y": "unavailable"
+      }
+    },
+    "activity pause": {
+      "targets": ["standalone-activity.pause", "attached-activity.pause"],
+      "disposition": "structured",
+      "note": "Workflow-owned Activity commands take an exact Workflow Run and Activity ID. The batch forms of this command have no equivalent here.",
+      "flags": {
+        "--activity-id": "input:activityId",
+        "--identity": "unavailable",
+        "--reason": "input:reason",
+        "--run-id": "input:runId",
+        "--workflow-id": "unavailable",
+        "-a": "input:activityId",
+        "-r": "input:runId",
+        "-w": "unavailable"
+      }
+    },
+    "activity unpause": {
+      "targets": ["standalone-activity.resume", "attached-activity.resume"],
+      "disposition": "structured",
+      "note": "Choose a standalone or Workflow-owned Activity using the corresponding operation.",
+      "flags": {
+        "--activity-id": "input:activityId",
+        "--headers": "unavailable",
+        "--jitter": "input:jitter",
+        "--query": "unavailable",
+        "--reason": "input:reason",
+        "--rps": "unavailable",
+        "--run-id": "input:runId",
+        "--workflow-id": "unavailable",
+        "--yes": "unavailable",
+        "-a": "input:activityId",
+        "-q": "unavailable",
+        "-r": "input:runId",
+        "-w": "unavailable",
+        "-y": "unavailable"
+      }
+    },
+    "activity reset": {
+      "targets": ["standalone-activity.reset", "attached-activity.reset"],
+      "disposition": "structured",
+      "note": "Workflow-owned Activity commands take an exact Workflow Run and Activity ID. The batch forms of this command have no equivalent here.",
+      "flags": {
+        "--activity-id": "input:activityId",
+        "--clear-heartbeat-details": "unavailable",
+        "--headers": "unavailable",
+        "--jitter": "input:jitter",
+        "--keep-paused": "input:keepPaused",
+        "--query": "unavailable",
+        "--reason": "unavailable",
+        "--restore-original-options": "input:restoreOriginalOptions",
+        "--rps": "unavailable",
+        "--run-id": "input:runId",
+        "--workflow-id": "unavailable",
+        "--yes": "unavailable",
+        "-a": "input:activityId",
+        "-q": "unavailable",
+        "-r": "input:runId",
+        "-w": "unavailable",
+        "-y": "unavailable"
+      }
+    },
+    "activity result": {
+      "targets": ["standalone-activity.result"],
+      "disposition": "structured",
+      "flags": {
+        "--activity-id": "input:activityId",
+        "--run-id": "input:runId",
+        "-a": "input:activityId",
+        "-r": "input:runId"
+      }
+    },
+    "activity start": {
+      "targets": ["standalone-activity.start"],
+      "disposition": "structured",
+      "flags": {
+        "--activity-id": "input:activityId",
+        "--fairness-key": "unavailable",
+        "--fairness-weight": "unavailable",
+        "--headers": "unavailable",
+        "--heartbeat-timeout": "input:heartbeatTimeout",
+        "--id-conflict-policy": "input:conflictPolicy",
+        "--id-reuse-policy": "input:reusePolicy",
+        "--input": "input:arguments",
+        "--input-base64": "unavailable",
+        "--input-file": "input:arguments",
+        "--input-meta": "unavailable",
+        "--priority-key": "unavailable",
+        "--retry-backoff-coefficient": "unavailable",
+        "--retry-initial-interval": "unavailable",
+        "--retry-maximum-attempts": "unavailable",
+        "--retry-maximum-interval": "unavailable",
+        "--schedule-to-close-timeout": "input:scheduleToCloseTimeout",
+        "--schedule-to-start-timeout": "input:scheduleToStartTimeout",
+        "--search-attribute": "unavailable",
+        "--start-delay": "input:startDelay",
+        "--start-to-close-timeout": "input:startToCloseTimeout",
+        "--static-details": "unavailable",
+        "--static-summary": "unavailable",
+        "--task-queue": "input:taskQueue",
+        "--type": "input:activityType",
+        "-a": "input:activityId",
+        "-i": "input:arguments",
+        "-t": "input:taskQueue"
+      }
+    },
+    "activity terminate": {
+      "targets": ["standalone-activity.terminate", "batch.start"],
+      "disposition": "structured",
+      "note": "Use action terminate with an Activity selector for a batch.",
+      "flags": {
+        "--activity-id": "input:activityId",
+        "--query": "input:target.query",
+        "--reason": "input:reason",
+        "--rps": "input:maxOperationsPerSecond",
+        "--run-id": "input:runId",
+        "--yes": "unavailable",
+        "-a": "input:activityId",
+        "-q": "input:target.query",
+        "-r": "input:runId",
+        "-y": "unavailable"
+      }
+    },
+    "activity delete": {
+      "targets": ["standalone-activity.delete", "batch.start"],
+      "disposition": "structured",
+      "note": "Use action delete with an Activity selector for a batch.",
+      "flags": {
+        "--activity-id": "input:activityId",
+        "--query": "input:target.query",
+        "--reason": "input:reason",
+        "--rps": "input:maxOperationsPerSecond",
+        "--run-id": "input:runId",
+        "--yes": "unavailable",
+        "-a": "input:activityId",
+        "-q": "input:target.query",
+        "-r": "input:runId",
+        "-y": "unavailable"
+      }
+    },
+    "batch": {
+      "targets": ["batch"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "batch describe": {
+      "targets": ["batch.describe"],
+      "disposition": "structured",
+      "flags": {
+        "--job-id": "input:jobId"
+      }
+    },
+    "batch list": {
+      "targets": ["batch.list"],
+      "disposition": "structured",
+      "note": "Use cursor and pageSize for explicit pages.",
+      "flags": {
+        "--limit": "unavailable"
+      }
+    },
+    "batch terminate": {
+      "targets": ["batch.stop"],
+      "disposition": "structured",
+      "flags": {
+        "--job-id": "input:jobId",
+        "--reason": "input:reason"
+      }
+    },
+    "config": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Named JSON profiles replace the legacy TOML configuration editor. Profiles are edited as files.",
+      "flags": {}
+    },
+    "config delete": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Edit the named JSON profile file directly. The legacy environment and TOML configuration editor have no executable equivalent.",
+      "flags": {
+        "--prop": "unavailable",
+        "-p": "unavailable"
+      }
+    },
+    "config delete-profile": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Edit the named JSON profile file directly. The legacy environment and TOML configuration editor have no executable equivalent.",
+      "flags": {}
+    },
+    "config get": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Edit the named JSON profile file directly. The legacy environment and TOML configuration editor have no executable equivalent.",
+      "flags": {
+        "--prop": "unavailable",
+        "-p": "unavailable"
+      }
+    },
+    "config list": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Edit the named JSON profile file directly. The legacy environment and TOML configuration editor have no executable equivalent.",
+      "flags": {}
+    },
+    "config set": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Edit the named JSON profile file directly. The legacy environment and TOML configuration editor have no executable equivalent.",
+      "flags": {
+        "--prop": "unavailable",
+        "--value": "unavailable",
+        "-p": "unavailable",
+        "-v": "unavailable"
+      }
+    },
+    "worker": {
+      "targets": ["worker"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "worker deployment": {
+      "targets": ["deployment"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "worker deployment create": {
+      "targets": ["deployment.create"],
+      "disposition": "structured",
+      "flags": {
+        "--name": "input:deployment",
+        "-d": "input:deployment"
+      }
+    },
+    "worker deployment describe": {
+      "targets": ["deployment.describe"],
+      "disposition": "structured",
+      "flags": {
+        "--name": "input:deployment",
+        "-d": "input:deployment"
+      }
+    },
+    "worker deployment delete": {
+      "targets": ["deployment.delete"],
+      "disposition": "structured",
+      "flags": {
+        "--name": "input:deployment",
+        "-d": "input:deployment"
+      }
+    },
+    "worker deployment list": {
+      "targets": ["deployment.list"],
+      "disposition": "structured",
+      "flags": {}
+    },
+    "worker deployment create-version": {
+      "targets": ["deployment.create-version"],
+      "disposition": "structured",
+      "note": "Compute provider settings are outside the shared OSS operator surface.",
+      "flags": {
+        "--aws-agentcore-assume-role-arn": "unavailable",
+        "--aws-agentcore-assume-role-external-id": "unavailable",
+        "--aws-agentcore-endpoint-arn": "unavailable",
+        "--aws-agentcore-skip-role-and-external-id": "unavailable",
+        "--aws-lambda-assume-role-arn": "unavailable",
+        "--aws-lambda-assume-role-external-id": "unavailable",
+        "--aws-lambda-function-arn": "unavailable",
+        "--aws-lambda-skip-role-and-external-id": "unavailable",
+        "--build-id": "input:buildId",
+        "--deployment-name": "input:deployment",
+        "--gcp-cloud-run-initial-instances": "unavailable",
+        "--gcp-cloud-run-max-instances": "unavailable",
+        "--gcp-cloud-run-min-instances": "unavailable",
+        "--gcp-cloud-run-project": "unavailable",
+        "--gcp-cloud-run-region": "unavailable",
+        "--gcp-cloud-run-scale-down-stabilization-duration": "unavailable",
+        "--gcp-cloud-run-service-account": "unavailable",
+        "--gcp-cloud-run-utilization-target": "unavailable",
+        "--gcp-cloud-run-worker-pool": "unavailable"
+      }
+    },
+    "worker deployment describe-version": {
+      "targets": ["deployment.describe-version"],
+      "disposition": "structured",
+      "flags": {
+        "--build-id": "input:buildId",
+        "--deployment-name": "input:deployment",
+        "--report-task-queue-stats": "input:reportTaskQueueStats"
+      }
+    },
+    "worker deployment delete-version": {
+      "targets": ["deployment.delete-version"],
+      "disposition": "structured",
+      "flags": {
+        "--build-id": "input:buildId",
+        "--deployment-name": "input:deployment",
+        "--skip-drainage": "input:skipDrainage"
+      }
+    },
+    "worker deployment set-current-version": {
+      "targets": ["deployment.set-current"],
+      "disposition": "structured",
+      "note": "Read the deployment conflict token first and explicitly select the routing target.",
+      "flags": {
+        "--allow-no-pollers": "input:allowNoPollers",
+        "--build-id": "input:target.buildId",
+        "--deployment-name": "input:deployment",
+        "--ignore-missing-task-queues": "input:ignoreMissingTaskQueues",
+        "--unversioned": "input:target",
+        "--yes": "not-applicable",
+        "-y": "not-applicable"
+      }
+    },
+    "worker deployment set-ramping-version": {
+      "targets": ["deployment.set-ramping"],
+      "disposition": "structured",
+      "note": "Read the deployment conflict token first and explicitly select the routing target.",
+      "flags": {
+        "--allow-no-pollers": "input:allowNoPollers",
+        "--build-id": "input:target.buildId",
+        "--delete": "unavailable",
+        "--deployment-name": "input:deployment",
+        "--ignore-missing-task-queues": "input:ignoreMissingTaskQueues",
+        "--percentage": "input:percentage",
+        "--unversioned": "input:target",
+        "--yes": "not-applicable",
+        "-y": "not-applicable"
+      }
+    },
+    "worker deployment update-version-metadata": {
+      "targets": ["deployment.update-version-metadata"],
+      "disposition": "structured",
+      "flags": {
+        "--build-id": "input:buildId",
+        "--deployment-name": "input:deployment",
+        "--metadata": "input:upsert",
+        "--remove-entries": "input:remove"
+      }
+    },
+    "worker deployment update-version-compute-config": {
+      "targets": [],
+      "disposition": "out-of-scope",
+      "note": "Managed Worker compute provider provisioning is outside the pure Temporal operator surface.",
+      "flags": {
+        "--aws-agentcore-assume-role-arn": "unavailable",
+        "--aws-agentcore-assume-role-external-id": "unavailable",
+        "--aws-agentcore-endpoint-arn": "unavailable",
+        "--aws-agentcore-skip-role-and-external-id": "unavailable",
+        "--aws-lambda-assume-role-arn": "unavailable",
+        "--aws-lambda-assume-role-external-id": "unavailable",
+        "--aws-lambda-function-arn": "unavailable",
+        "--aws-lambda-skip-role-and-external-id": "unavailable",
+        "--build-id": "unavailable",
+        "--deployment-name": "unavailable",
+        "--gcp-cloud-run-initial-instances": "unavailable",
+        "--gcp-cloud-run-max-instances": "unavailable",
+        "--gcp-cloud-run-min-instances": "unavailable",
+        "--gcp-cloud-run-project": "unavailable",
+        "--gcp-cloud-run-region": "unavailable",
+        "--gcp-cloud-run-scale-down-stabilization-duration": "unavailable",
+        "--gcp-cloud-run-service-account": "unavailable",
+        "--gcp-cloud-run-utilization-target": "unavailable",
+        "--gcp-cloud-run-worker-pool": "unavailable",
+        "--remove": "unavailable"
+      }
+    },
+    "worker deployment version": {
+      "targets": ["deployment"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "worker deployment version create": {
+      "targets": ["deployment.create-version"],
+      "disposition": "structured",
+      "flags": {
+        "--build-id": "input:buildId",
+        "--deployment-name": "input:deployment"
+      }
+    },
+    "worker deployment version describe": {
+      "targets": ["deployment.describe-version"],
+      "disposition": "structured",
+      "flags": {
+        "--build-id": "input:buildId",
+        "--deployment-name": "input:deployment",
+        "--report-task-queue-stats": "input:reportTaskQueueStats"
+      }
+    },
+    "worker deployment version delete": {
+      "targets": ["deployment.delete-version"],
+      "disposition": "structured",
+      "flags": {
+        "--build-id": "input:buildId",
+        "--deployment-name": "input:deployment",
+        "--skip-drainage": "input:skipDrainage"
+      }
+    },
+    "worker deployment version compute-config": {
+      "targets": [],
+      "disposition": "out-of-scope",
+      "note": "Managed Worker compute provider provisioning is outside the pure Temporal operator surface.",
+      "flags": {}
+    },
+    "worker deployment version compute-config describe": {
+      "targets": [],
+      "disposition": "out-of-scope",
+      "note": "Managed Worker compute provider provisioning is outside the pure Temporal operator surface.",
+      "flags": {
+        "--build-id": "unavailable",
+        "--deployment-name": "unavailable"
+      }
+    },
+    "worker deployment version compute-config aws-lambda": {
+      "targets": [],
+      "disposition": "out-of-scope",
+      "note": "Managed Worker compute provider provisioning is outside the pure Temporal operator surface.",
+      "flags": {}
+    },
+    "worker deployment version compute-config aws-lambda create": {
+      "targets": [],
+      "disposition": "out-of-scope",
+      "note": "Managed Worker compute provider provisioning is outside the pure Temporal operator surface.",
+      "flags": {
+        "--assume-role-arn": "unavailable",
+        "--assume-role-external-id": "unavailable",
+        "--build-id": "unavailable",
+        "--deployment-name": "unavailable",
+        "--function-arn": "unavailable",
+        "--max-worker-lifetime-ms": "unavailable",
+        "--metrics-poll-interval-ms": "unavailable",
+        "--scale-up-backlog-threshold": "unavailable",
+        "--scale-up-cooloff-ms": "unavailable",
+        "--scale-up-dispatch-rate-epsilon": "unavailable",
+        "--scale-up-dispatch-rate-epsilon-confirm-ms": "unavailable",
+        "--scaling-group": "unavailable",
+        "--skip-role-and-external-id": "unavailable",
+        "--suppress-poll-interval-ms": "unavailable",
+        "--suppress-scale-up-ms": "unavailable"
+      }
+    },
+    "worker deployment version compute-config aws-lambda update": {
+      "targets": [],
+      "disposition": "out-of-scope",
+      "note": "Managed Worker compute provider provisioning is outside the pure Temporal operator surface.",
+      "flags": {
+        "--assume-role-arn": "unavailable",
+        "--assume-role-external-id": "unavailable",
+        "--build-id": "unavailable",
+        "--deployment-name": "unavailable",
+        "--function-arn": "unavailable",
+        "--max-worker-lifetime-ms": "unavailable",
+        "--metrics-poll-interval-ms": "unavailable",
+        "--scale-up-backlog-threshold": "unavailable",
+        "--scale-up-cooloff-ms": "unavailable",
+        "--scale-up-dispatch-rate-epsilon": "unavailable",
+        "--scale-up-dispatch-rate-epsilon-confirm-ms": "unavailable",
+        "--scaling-group": "unavailable",
+        "--skip-role-and-external-id": "unavailable",
+        "--suppress-poll-interval-ms": "unavailable",
+        "--suppress-scale-up-ms": "unavailable"
+      }
+    },
+    "worker deployment version compute-config modal-function": {
+      "targets": [],
+      "disposition": "out-of-scope",
+      "note": "Managed Worker compute provider provisioning is outside the pure Temporal operator surface.",
+      "flags": {}
+    },
+    "worker deployment version compute-config modal-function create": {
+      "targets": [],
+      "disposition": "out-of-scope",
+      "note": "Managed Worker compute provider provisioning is outside the pure Temporal operator surface.",
+      "flags": {
+        "--app-name": "unavailable",
+        "--app-version": "unavailable",
+        "--build-id": "unavailable",
+        "--deployment-name": "unavailable",
+        "--environment": "unavailable",
+        "--function-name": "unavailable",
+        "--max-worker-lifetime-ms": "unavailable",
+        "--metrics-poll-interval-ms": "unavailable",
+        "--scale-up-backlog-threshold": "unavailable",
+        "--scale-up-cooloff-ms": "unavailable",
+        "--scale-up-dispatch-rate-epsilon": "unavailable",
+        "--scale-up-dispatch-rate-epsilon-confirm-ms": "unavailable",
+        "--scaling-group": "unavailable",
+        "--suppress-poll-interval-ms": "unavailable",
+        "--suppress-scale-up-ms": "unavailable",
+        "--workspace-id": "unavailable"
+      }
+    },
+    "worker deployment version compute-config modal-function update": {
+      "targets": [],
+      "disposition": "out-of-scope",
+      "note": "Managed Worker compute provider provisioning is outside the pure Temporal operator surface.",
+      "flags": {
+        "--app-name": "unavailable",
+        "--app-version": "unavailable",
+        "--build-id": "unavailable",
+        "--deployment-name": "unavailable",
+        "--environment": "unavailable",
+        "--function-name": "unavailable",
+        "--max-worker-lifetime-ms": "unavailable",
+        "--metrics-poll-interval-ms": "unavailable",
+        "--scale-up-backlog-threshold": "unavailable",
+        "--scale-up-cooloff-ms": "unavailable",
+        "--scale-up-dispatch-rate-epsilon": "unavailable",
+        "--scale-up-dispatch-rate-epsilon-confirm-ms": "unavailable",
+        "--scaling-group": "unavailable",
+        "--suppress-poll-interval-ms": "unavailable",
+        "--suppress-scale-up-ms": "unavailable",
+        "--workspace-id": "unavailable"
+      }
+    },
+    "worker deployment version compute-config remove": {
+      "targets": [],
+      "disposition": "out-of-scope",
+      "note": "Managed Worker compute provider provisioning is outside the pure Temporal operator surface.",
+      "flags": {
+        "--build-id": "unavailable",
+        "--deployment-name": "unavailable",
+        "--scaling-group": "unavailable",
+        "--yes": "unavailable",
+        "-y": "unavailable"
+      }
+    },
+    "worker deployment manager-identity": {
+      "targets": ["deployment"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "worker deployment manager-identity set": {
+      "targets": ["deployment.set-manager"],
+      "disposition": "structured",
+      "note": "Read the deployment conflict token first.",
+      "flags": {
+        "--deployment-name": "input:deployment",
+        "--manager-identity": "input:change",
+        "--self": "input:change",
+        "--yes": "not-applicable",
+        "-y": "not-applicable"
+      }
+    },
+    "worker deployment manager-identity unset": {
+      "targets": ["deployment.set-manager"],
+      "disposition": "structured",
+      "note": "Read the deployment conflict token first.",
+      "flags": {
+        "--deployment-name": "input:deployment",
+        "--yes": "not-applicable",
+        "-y": "not-applicable"
+      }
+    },
+    "worker list": {
+      "targets": ["worker.list"],
+      "disposition": "structured",
+      "flags": {
+        "--include-system-workers": "unavailable",
+        "--limit": "unavailable",
+        "--query": "input:query",
+        "-q": "input:query"
+      }
+    },
+    "worker count": {
+      "targets": ["worker.count"],
+      "disposition": "structured",
+      "flags": {
+        "--include-system-workers": "unavailable",
+        "--query": "input:query",
+        "-q": "input:query"
+      }
+    },
+    "worker describe": {
+      "targets": ["worker.describe"],
+      "disposition": "structured",
+      "flags": {
+        "--worker-instance-key": "input:workerInstanceKey"
+      }
+    },
+    "env": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Named JSON profiles replace the legacy environment manager. Profiles are edited as files.",
+      "flags": {}
+    },
+    "env delete": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Edit the named JSON profile file directly. The legacy environment and TOML configuration editor have no executable equivalent.",
+      "flags": {
+        "--key": "unavailable",
+        "-k": "unavailable"
+      }
+    },
+    "env get": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Edit the named JSON profile file directly. The legacy environment and TOML configuration editor have no executable equivalent.",
+      "flags": {
+        "--key": "unavailable",
+        "-k": "unavailable"
+      }
+    },
+    "env list": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Edit the named JSON profile file directly. The legacy environment and TOML configuration editor have no executable equivalent.",
+      "flags": {}
+    },
+    "env set": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Edit the named JSON profile file directly. The legacy environment and TOML configuration editor have no executable equivalent.",
+      "flags": {
+        "--key": "unavailable",
+        "--value": "unavailable",
+        "-k": "unavailable",
+        "-v": "unavailable"
+      }
+    },
+    "nexus": {
+      "targets": ["standalone-nexus", "nexus-endpoint"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "nexus operation": {
+      "targets": ["standalone-nexus"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "nexus operation start": {
+      "targets": ["standalone-nexus.start"],
+      "disposition": "structured",
+      "flags": {
+        "--endpoint": "input:endpoint",
+        "--id-conflict-policy": "unavailable",
+        "--id-reuse-policy": "unavailable",
+        "--input": "input:input",
+        "--input-base64": "unavailable",
+        "--input-file": "input:input",
+        "--input-meta": "unavailable",
+        "--operation": "input:operation",
+        "--operation-id": "input:operationId",
+        "--schedule-to-close-timeout": "input:scheduleToCloseTimeout",
+        "--schedule-to-start-timeout": "input:scheduleToStartTimeout",
+        "--search-attribute": "unavailable",
+        "--service": "input:service",
+        "--start-to-close-timeout": "input:startToCloseTimeout",
+        "--static-summary": "unavailable",
+        "-i": "input:input"
+      }
+    },
+    "nexus operation execute": {
+      "targets": ["standalone-nexus.start", "standalone-nexus.result"],
+      "disposition": "composed",
+      "note": "Pass the returned Run ID to result.",
+      "flags": {
+        "--endpoint": "input:endpoint",
+        "--id-conflict-policy": "unavailable",
+        "--id-reuse-policy": "unavailable",
+        "--input": "input:input",
+        "--input-base64": "unavailable",
+        "--input-file": "unavailable",
+        "--input-meta": "unavailable",
+        "--operation": "input:operation",
+        "--operation-id": "input:operationId",
+        "--schedule-to-close-timeout": "input:scheduleToCloseTimeout",
+        "--schedule-to-start-timeout": "input:scheduleToStartTimeout",
+        "--search-attribute": "unavailable",
+        "--service": "input:service",
+        "--start-to-close-timeout": "input:startToCloseTimeout",
+        "--static-summary": "unavailable",
+        "-i": "input:input"
+      }
+    },
+    "nexus operation describe": {
+      "targets": ["standalone-nexus.describe"],
+      "disposition": "structured",
+      "flags": {
+        "--operation-id": "input:operationId",
+        "--raw": "unavailable",
+        "--run-id": "input:runId",
+        "-r": "input:runId"
+      }
+    },
+    "nexus operation cancel": {
+      "targets": ["standalone-nexus.cancel"],
+      "disposition": "structured",
+      "flags": {
+        "--operation-id": "input:operationId",
+        "--reason": "input:reason",
+        "--run-id": "input:runId",
+        "-r": "input:runId"
+      }
+    },
+    "nexus operation terminate": {
+      "targets": ["standalone-nexus.terminate"],
+      "disposition": "structured",
+      "flags": {
+        "--operation-id": "input:operationId",
+        "--reason": "input:reason",
+        "--run-id": "input:runId",
+        "-r": "input:runId"
+      }
+    },
+    "nexus operation delete": {
+      "targets": ["standalone-nexus.delete"],
+      "disposition": "structured",
+      "flags": {
+        "--operation-id": "input:operationId",
+        "--run-id": "input:runId",
+        "--yes": "unavailable",
+        "-r": "input:runId",
+        "-y": "unavailable"
+      }
+    },
+    "nexus operation list": {
+      "targets": ["standalone-nexus.list"],
+      "disposition": "structured",
+      "flags": {
+        "--limit": "unavailable",
+        "--page-size": "input:pageSize",
+        "--query": "input:query",
+        "-q": "input:query"
+      }
+    },
+    "nexus operation count": {
+      "targets": ["standalone-nexus.count"],
+      "disposition": "structured",
+      "flags": {
+        "--query": "input:query",
+        "-q": "input:query"
+      }
+    },
+    "nexus operation result": {
+      "targets": ["standalone-nexus.result"],
+      "disposition": "structured",
+      "flags": {
+        "--operation-id": "input:operationId",
+        "--run-id": "input:runId",
+        "-r": "input:runId"
+      }
+    },
+    "operator": {
+      "targets": ["server", "cluster", "namespace", "nexus-endpoint"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "operator cluster": {
+      "targets": ["cluster"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "operator cluster describe": {
+      "targets": ["server.cluster-info"],
+      "disposition": "structured",
+      "note": "Grant connection scope using --cluster.",
+      "flags": {
+        "--detail": "unavailable"
+      }
+    },
+    "operator cluster health": {
+      "targets": ["server.health"],
+      "disposition": "structured",
+      "note": "Grant connection scope using --cluster.",
+      "flags": {}
+    },
+    "operator cluster list": {
+      "targets": ["cluster.list"],
+      "disposition": "structured",
+      "note": "Grant connection scope using --cluster.",
+      "flags": {
+        "--limit": "unavailable"
+      }
+    },
+    "operator cluster remove": {
+      "targets": ["cluster.remove"],
+      "disposition": "structured",
+      "note": "Grant connection scope using --cluster.",
+      "flags": {
+        "--name": "input:clusterName"
+      }
+    },
+    "operator cluster system": {
+      "targets": ["server.system-info"],
+      "disposition": "structured",
+      "note": "Grant connection scope using --cluster.",
+      "flags": {}
+    },
+    "operator cluster upsert": {
+      "targets": ["cluster.connect"],
+      "disposition": "structured",
+      "note": "Grant connection scope using --cluster.",
+      "flags": {
+        "--enable-connection": "input:connectionEnabled",
+        "--enable-replication": "input:replicationEnabled",
+        "--frontend-address": "input:address"
+      }
+    },
+    "operator namespace": {
+      "targets": ["namespace"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "operator namespace create": {
+      "targets": ["namespace.register"],
+      "disposition": "structured",
+      "flags": {
+        "--active-cluster": "unavailable",
+        "--cluster": "unavailable",
+        "--data": "unavailable",
+        "--description": "input:description",
+        "--email": "input:ownerEmail",
+        "--global": "unavailable",
+        "--history-archival-state": "unavailable",
+        "--history-uri": "unavailable",
+        "--retention": "input:retention",
+        "--visibility-archival-state": "unavailable",
+        "--visibility-uri": "unavailable"
+      }
+    },
+    "operator namespace delete": {
+      "targets": ["namespace.delete"],
+      "disposition": "structured",
+      "flags": {
+        "--yes": "not-applicable",
+        "-y": "not-applicable"
+      }
+    },
+    "operator namespace describe": {
+      "targets": ["namespace.describe"],
+      "disposition": "structured",
+      "flags": {
+        "--namespace-id": "unavailable"
+      }
+    },
+    "operator namespace list": {
+      "targets": ["namespace.list"],
+      "disposition": "structured",
+      "flags": {}
+    },
+    "operator namespace update": {
+      "targets": ["namespace.update"],
+      "disposition": "structured",
+      "flags": {
+        "--active-cluster": "unavailable",
+        "--cluster": "unavailable",
+        "--data": "unavailable",
+        "--description": "input:description",
+        "--email": "input:ownerEmail",
+        "--history-archival-state": "unavailable",
+        "--history-uri": "unavailable",
+        "--promote-global": "unavailable",
+        "--replication-state": "unavailable",
+        "--retention": "unavailable",
+        "--visibility-archival-state": "unavailable",
+        "--visibility-uri": "unavailable"
+      }
+    },
+    "operator nexus": {
+      "targets": ["nexus-endpoint"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "operator nexus endpoint": {
+      "targets": ["nexus-endpoint"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "operator nexus endpoint create": {
+      "targets": ["nexus-endpoint.create"],
+      "disposition": "structured",
+      "flags": {
+        "--description": "input:description",
+        "--description-file": "unavailable",
+        "--name": "input:name",
+        "--target-namespace": "input:targetNamespace",
+        "--target-task-queue": "input:taskQueue",
+        "--target-url": "unavailable"
+      }
+    },
+    "operator nexus endpoint delete": {
+      "targets": ["nexus-endpoint.delete"],
+      "disposition": "structured",
+      "note": "Resolve the endpoint ID from the endpoint list and use its current version for mutations.",
+      "flags": {
+        "--name": "lookup:nexus-endpoint.list:name"
+      }
+    },
+    "operator nexus endpoint get": {
+      "targets": ["nexus-endpoint.describe"],
+      "disposition": "structured",
+      "note": "Resolve the endpoint ID from the endpoint list and use its current version for mutations.",
+      "flags": {
+        "--name": "lookup:nexus-endpoint.list:name"
+      }
+    },
+    "operator nexus endpoint list": {
+      "targets": ["nexus-endpoint.list"],
+      "disposition": "structured",
+      "flags": {}
+    },
+    "operator nexus endpoint update": {
+      "targets": ["nexus-endpoint.update"],
+      "disposition": "structured",
+      "note": "Resolve the endpoint ID from the endpoint list and use its current version for mutations.",
+      "flags": {
+        "--description": "input:description",
+        "--description-file": "unavailable",
+        "--name": "lookup:nexus-endpoint.list:name",
+        "--target-namespace": "input:targetNamespace",
+        "--target-task-queue": "input:taskQueue",
+        "--target-url": "unavailable",
+        "--unset-description": "unavailable"
+      }
+    },
+    "operator search-attribute": {
+      "targets": ["namespace"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "operator search-attribute create": {
+      "targets": ["namespace.add-search-attributes"],
+      "disposition": "structured",
+      "flags": {
+        "--name": "input:attributes",
+        "--type": "input:attributes"
+      }
+    },
+    "operator search-attribute list": {
+      "targets": ["namespace.search-attributes"],
+      "disposition": "structured",
+      "flags": {}
+    },
+    "operator search-attribute remove": {
+      "targets": ["namespace.remove-search-attributes"],
+      "disposition": "structured",
+      "flags": {
+        "--name": "input:attributes",
+        "--yes": "unavailable",
+        "-y": "unavailable"
+      }
+    },
+    "schedule": {
+      "targets": ["schedule"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "schedule backfill": {
+      "targets": ["schedule.patch"],
+      "disposition": "structured",
+      "note": "Use an explicit change variant for backfill.",
+      "flags": {
+        "--end-time": "input:change.windows[].end",
+        "--overlap-policy": "unavailable",
+        "--schedule-id": "input:scheduleId",
+        "--start-time": "input:change.windows[].start",
+        "-s": "input:scheduleId"
+      }
+    },
+    "schedule list-matching-times": {
+      "targets": ["schedule.matching-times"],
+      "disposition": "structured",
+      "flags": {
+        "--end-time": "input:end",
+        "--schedule-id": "input:scheduleId",
+        "--start-time": "input:start",
+        "-s": "input:scheduleId"
+      }
+    },
+    "schedule create": {
+      "targets": ["schedule.create"],
+      "disposition": "structured",
+      "note": "Provide a typed Schedule definition and the update conflict token when applicable.",
+      "flags": {
+        "--calendar": "unavailable",
+        "--catchup-window": "unavailable",
+        "--cron": "unavailable",
+        "--end-time": "unavailable",
+        "--execution-timeout": "unavailable",
+        "--fairness-key": "unavailable",
+        "--fairness-weight": "unavailable",
+        "--headers": "unavailable",
+        "--input": "unavailable",
+        "--input-base64": "unavailable",
+        "--input-file": "unavailable",
+        "--input-meta": "unavailable",
+        "--interval": "unavailable",
+        "--jitter": "unavailable",
+        "--memo": "unavailable",
+        "--name": "unavailable",
+        "--notes": "unavailable",
+        "--overlap-policy": "unavailable",
+        "--pause-on-failure": "unavailable",
+        "--paused": "unavailable",
+        "--priority-key": "unavailable",
+        "--remaining-actions": "unavailable",
+        "--run-timeout": "unavailable",
+        "--schedule-id": "input:scheduleId",
+        "--schedule-memo": "unavailable",
+        "--schedule-search-attribute": "unavailable",
+        "--search-attribute": "unavailable",
+        "--start-time": "unavailable",
+        "--static-details": "unavailable",
+        "--static-summary": "unavailable",
+        "--task-queue": "unavailable",
+        "--task-timeout": "unavailable",
+        "--time-zone": "unavailable",
+        "--type": "unavailable",
+        "--workflow-id": "unavailable",
+        "-i": "unavailable",
+        "-s": "input:scheduleId",
+        "-t": "unavailable",
+        "-w": "unavailable"
+      }
+    },
+    "schedule delete": {
+      "targets": ["schedule.delete"],
+      "disposition": "structured",
+      "flags": {
+        "--schedule-id": "input:scheduleId",
+        "-s": "input:scheduleId"
+      }
+    },
+    "schedule describe": {
+      "targets": ["schedule.describe"],
+      "disposition": "structured",
+      "flags": {
+        "--schedule-id": "input:scheduleId",
+        "-s": "input:scheduleId"
+      }
+    },
+    "schedule list": {
+      "targets": ["schedule.list"],
+      "disposition": "structured",
+      "flags": {
+        "--long": "unavailable",
+        "--query": "input:query",
+        "--really-long": "unavailable",
+        "-l": "unavailable",
+        "-q": "input:query"
+      }
+    },
+    "schedule toggle": {
+      "targets": ["schedule.patch"],
+      "disposition": "structured",
+      "note": "Use an explicit change variant for toggle.",
+      "flags": {
+        "--pause": "input:change.type",
+        "--reason": "input:change.note",
+        "--schedule-id": "input:scheduleId",
+        "--unpause": "input:change.type",
+        "-s": "input:scheduleId"
+      }
+    },
+    "schedule trigger": {
+      "targets": ["schedule.patch"],
+      "disposition": "structured",
+      "note": "Use an explicit change variant for trigger.",
+      "flags": {
+        "--overlap-policy": "input:change.overlap",
+        "--schedule-id": "input:scheduleId",
+        "-s": "input:scheduleId"
+      }
+    },
+    "schedule update": {
+      "targets": ["schedule.update"],
+      "disposition": "structured",
+      "note": "Provide a typed Schedule definition and the update conflict token when applicable.",
+      "flags": {
+        "--calendar": "unavailable",
+        "--catchup-window": "unavailable",
+        "--cron": "unavailable",
+        "--end-time": "unavailable",
+        "--execution-timeout": "unavailable",
+        "--fairness-key": "unavailable",
+        "--fairness-weight": "unavailable",
+        "--headers": "unavailable",
+        "--input": "unavailable",
+        "--input-base64": "unavailable",
+        "--input-file": "unavailable",
+        "--input-meta": "unavailable",
+        "--interval": "unavailable",
+        "--jitter": "unavailable",
+        "--memo": "unavailable",
+        "--name": "unavailable",
+        "--notes": "unavailable",
+        "--overlap-policy": "unavailable",
+        "--pause-on-failure": "unavailable",
+        "--paused": "unavailable",
+        "--priority-key": "unavailable",
+        "--remaining-actions": "unavailable",
+        "--run-timeout": "unavailable",
+        "--schedule-id": "input:scheduleId",
+        "--search-attribute": "unavailable",
+        "--start-time": "unavailable",
+        "--static-details": "unavailable",
+        "--static-summary": "unavailable",
+        "--task-queue": "unavailable",
+        "--task-timeout": "unavailable",
+        "--time-zone": "unavailable",
+        "--type": "unavailable",
+        "--workflow-id": "unavailable",
+        "-i": "unavailable",
+        "-s": "input:scheduleId",
+        "-t": "unavailable",
+        "-w": "unavailable"
+      }
+    },
+    "server": {
+      "targets": ["server"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "server start-dev": {
+      "targets": ["server start"],
+      "disposition": "direct",
+      "note": "The embedded server listens on loopback. Use --ui-port to enable the bundled UI.",
+      "flags": {
+        "--db-filename": "--database",
+        "--dynamic-config-value": "--dynamic-config-value",
+        "--headless": "--ui-port=0",
+        "--http-port": "unavailable",
+        "--ip": "unavailable",
+        "--log-config": "unavailable",
+        "--metrics-port": "unavailable",
+        "--namespace": "--namespace",
+        "--port": "--port",
+        "--search-attribute": "unavailable",
+        "--sqlite-pragma": "unavailable",
+        "--ui-asset-path": "unavailable",
+        "--ui-codec-endpoint": "unavailable",
+        "--ui-disable-news-fetch": "unavailable",
+        "--ui-ip": "unavailable",
+        "--ui-port": "--ui-port",
+        "--ui-public-path": "unavailable",
+        "-f": "--database",
+        "-n": "--namespace",
+        "-p": "--port"
+      }
+    },
+    "task-queue": {
+      "targets": ["task-queue"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "task-queue describe": {
+      "targets": ["task-queue.section"],
+      "disposition": "structured",
+      "flags": {
+        "--disable-stats": "unavailable",
+        "--legacy-mode": "unavailable",
+        "--partitions-legacy": "unavailable",
+        "--report-config": "unavailable",
+        "--report-priority-stats": "unavailable",
+        "--report-reachability": "unavailable",
+        "--select-all-active": "unavailable",
+        "--select-build-id": "unavailable",
+        "--select-unversioned": "unavailable",
+        "--task-queue": "input:queue.taskQueue",
+        "--task-queue-type": "input:queue.taskType",
+        "--task-queue-type-legacy": "unavailable",
+        "-t": "input:queue.taskQueue"
+      }
+    },
+    "task-queue get-build-id-reachability": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "flags": {
+        "--build-id": "unavailable",
+        "--reachability-type": "unavailable",
+        "--task-queue": "unavailable",
+        "-t": "unavailable"
+      }
+    },
+    "task-queue get-build-ids": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "flags": {
+        "--max-sets": "unavailable",
+        "--task-queue": "unavailable",
+        "-t": "unavailable"
+      }
+    },
+    "task-queue list-partition": {
+      "targets": ["task-queue.partitions"],
+      "disposition": "structured",
+      "flags": {
+        "--task-queue": "input:queue.taskQueue",
+        "-t": "input:queue.taskQueue"
+      }
+    },
+    "task-queue update-build-ids": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "flags": {}
+    },
+    "task-queue update-build-ids add-new-compatible": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "flags": {
+        "--build-id": "unavailable",
+        "--existing-compatible-build-id": "unavailable",
+        "--set-as-default": "unavailable",
+        "--task-queue": "unavailable",
+        "-t": "unavailable"
+      }
+    },
+    "task-queue update-build-ids add-new-default": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "flags": {
+        "--build-id": "unavailable",
+        "--task-queue": "unavailable",
+        "-t": "unavailable"
+      }
+    },
+    "task-queue update-build-ids promote-id-in-set": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "flags": {
+        "--build-id": "unavailable",
+        "--task-queue": "unavailable",
+        "-t": "unavailable"
+      }
+    },
+    "task-queue update-build-ids promote-set": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "flags": {
+        "--build-id": "unavailable",
+        "--task-queue": "unavailable",
+        "-t": "unavailable"
+      }
+    },
+    "task-queue versioning": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "flags": {
+        "--task-queue": "unavailable",
+        "-t": "unavailable"
+      }
+    },
+    "task-queue versioning add-redirect-rule": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "flags": {
+        "--source-build-id": "unavailable",
+        "--target-build-id": "unavailable",
+        "--yes": "unavailable",
+        "-y": "unavailable"
+      }
+    },
+    "task-queue versioning commit-build-id": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "flags": {
+        "--build-id": "unavailable",
+        "--force": "unavailable",
+        "--yes": "unavailable",
+        "-y": "unavailable"
+      }
+    },
+    "task-queue versioning delete-assignment-rule": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "flags": {
+        "--force": "unavailable",
+        "--rule-index": "unavailable",
+        "--yes": "unavailable",
+        "-i": "unavailable",
+        "-y": "unavailable"
+      }
+    },
+    "task-queue versioning delete-redirect-rule": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "flags": {
+        "--source-build-id": "unavailable",
+        "--yes": "unavailable",
+        "-y": "unavailable"
+      }
+    },
+    "task-queue versioning get-rules": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "flags": {}
+    },
+    "task-queue versioning insert-assignment-rule": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "flags": {
+        "--build-id": "unavailable",
+        "--percentage": "unavailable",
+        "--rule-index": "unavailable",
+        "--yes": "unavailable",
+        "-i": "unavailable",
+        "-y": "unavailable"
+      }
+    },
+    "task-queue versioning replace-assignment-rule": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "flags": {
+        "--build-id": "unavailable",
+        "--force": "unavailable",
+        "--percentage": "unavailable",
+        "--rule-index": "unavailable",
+        "--yes": "unavailable",
+        "-i": "unavailable",
+        "-y": "unavailable"
+      }
+    },
+    "task-queue versioning replace-redirect-rule": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "flags": {
+        "--source-build-id": "unavailable",
+        "--target-build-id": "unavailable",
+        "--yes": "unavailable",
+        "-y": "unavailable"
+      }
+    },
+    "task-queue config": {
+      "targets": ["task-queue"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "task-queue config get": {
+      "targets": ["task-queue.section"],
+      "disposition": "structured",
+      "note": "Select the configuration section.",
+      "flags": {
+        "--task-queue": "input:queue.taskQueue",
+        "--task-queue-type": "input:queue.taskType",
+        "-t": "input:queue.taskQueue"
+      }
+    },
+    "task-queue config set": {
+      "targets": ["task-queue.change-configuration"],
+      "disposition": "structured",
+      "flags": {
+        "--fairness-key-rps-limit-default": "input:defaultFairnessRateLimit",
+        "--fairness-key-rps-limit-reason": "unavailable",
+        "--fairness-key-weight": "unavailable",
+        "--fairness-key-weight-clear-all": "unavailable",
+        "--queue-rps-limit": "input:queueRateLimit",
+        "--queue-rps-limit-reason": "unavailable",
+        "--task-queue": "input:queue.taskQueue",
+        "--task-queue-type": "input:queue.taskType",
+        "-t": "input:queue.taskQueue"
+      }
+    },
+    "workflow": {
+      "targets": ["workflow"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "workflow cancel": {
+      "targets": ["workflow.request-cancellation", "batch.start"],
+      "disposition": "structured",
+      "note": "Choose an explicit batch action and exact or Visibility targets for a bulk request.",
+      "flags": {
+        "--headers": "unavailable",
+        "--query": "input:target.query",
+        "--reason": "input:reason",
+        "--rps": "input:maxOperationsPerSecond",
+        "--run-id": "input:execution.runId",
+        "--workflow-id": "input:execution.workflowId",
+        "--yes": "unavailable",
+        "-q": "input:target.query",
+        "-r": "input:execution.runId",
+        "-w": "input:execution.workflowId",
+        "-y": "unavailable"
+      }
+    },
+    "workflow count": {
+      "targets": ["workflow.count"],
+      "disposition": "structured",
+      "flags": {
+        "--query": "input:criteria.query",
+        "-q": "input:criteria.query"
+      }
+    },
+    "workflow delete": {
+      "targets": ["workflow.delete", "batch.start"],
+      "disposition": "structured",
+      "note": "Choose an explicit batch action and exact or Visibility targets for a bulk request.",
+      "flags": {
+        "--headers": "unavailable",
+        "--query": "input:target.query",
+        "--reason": "input:reason",
+        "--rps": "input:maxOperationsPerSecond",
+        "--run-id": "input:execution.runId",
+        "--workflow-id": "input:execution.workflowId",
+        "--yes": "unavailable",
+        "-q": "input:target.query",
+        "-r": "input:execution.runId",
+        "-w": "input:execution.workflowId",
+        "-y": "unavailable"
+      }
+    },
+    "workflow describe": {
+      "targets": ["workflow.describe", "workflow.reset-points"],
+      "disposition": "structured",
+      "flags": {
+        "--raw": "unavailable",
+        "--reset-points": "select:workflow.reset-points",
+        "--run-id": "--run-id",
+        "--workflow-id": "--workflow-id",
+        "-r": "--run-id",
+        "-w": "--workflow-id"
+      }
+    },
+    "workflow execute": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Workflow Start is supported, but the CLI has no equivalent start-and-wait command for the Workflow result.",
+      "flags": {
+        "--cron": "unavailable",
+        "--detailed": "unavailable",
+        "--execution-timeout": "unavailable",
+        "--fail-existing": "unavailable",
+        "--fairness-key": "unavailable",
+        "--fairness-weight": "unavailable",
+        "--headers": "unavailable",
+        "--id-conflict-policy": "unavailable",
+        "--id-reuse-policy": "unavailable",
+        "--input": "unavailable",
+        "--input-base64": "unavailable",
+        "--input-file": "unavailable",
+        "--input-meta": "unavailable",
+        "--memo": "unavailable",
+        "--name": "unavailable",
+        "--priority-key": "unavailable",
+        "--run-timeout": "unavailable",
+        "--search-attribute": "unavailable",
+        "--start-delay": "unavailable",
+        "--static-details": "unavailable",
+        "--static-summary": "unavailable",
+        "--task-queue": "unavailable",
+        "--task-timeout": "unavailable",
+        "--type": "unavailable",
+        "--workflow-id": "unavailable",
+        "-i": "unavailable",
+        "-t": "unavailable",
+        "-w": "unavailable"
+      }
+    },
+    "workflow fix-history-json": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Native encoded History export and SDK replay are supported. Arbitrary repair of legacy History JSON has no equivalent.",
+      "flags": {
+        "--source": "unavailable",
+        "--target": "unavailable",
+        "-s": "unavailable",
+        "-t": "unavailable"
+      }
+    },
+    "workflow list": {
+      "targets": ["workflow.search", "archival.workflow-search"],
+      "disposition": "structured",
+      "note": "Use the archival operation explicitly for archived runs.",
+      "flags": {
+        "--archived": "select:archival.workflow-search",
+        "--limit": "unavailable",
+        "--page-size": "input:pageSize",
+        "--query": "input:criteria.query",
+        "-q": "input:criteria.query"
+      }
+    },
+    "workflow metadata": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "Workflow metadata is an SDK Worker query contract. The operator has no dedicated metadata command.",
+      "flags": {
+        "--headers": "unavailable",
+        "--reject-condition": "unavailable",
+        "--run-id": "unavailable",
+        "--workflow-id": "unavailable",
+        "-r": "unavailable",
+        "-w": "unavailable"
+      }
+    },
+    "workflow update-options": {
+      "targets": ["workflow.change-version", "workflow.change-priority"],
+      "disposition": "structured",
+      "note": "Choose the typed operation for the property being changed. Bulk execution option changes have no equivalent here.",
+      "flags": {
+        "--headers": "unavailable",
+        "--query": "unavailable",
+        "--reason": "unavailable",
+        "--rps": "unavailable",
+        "--run-id": "input:execution.runId",
+        "--versioning-override-behavior": "input:override",
+        "--versioning-override-build-id": "input:override",
+        "--versioning-override-deployment-name": "input:override",
+        "--workflow-id": "input:execution.workflowId",
+        "--yes": "unavailable",
+        "-q": "unavailable",
+        "-r": "input:execution.runId",
+        "-w": "input:execution.workflowId",
+        "-y": "unavailable"
+      }
+    },
+    "workflow query": {
+      "targets": ["workflow.query"],
+      "disposition": "structured",
+      "flags": {
+        "--headers": "unavailable",
+        "--input": "input:arguments",
+        "--input-base64": "unavailable",
+        "--input-file": "input:arguments",
+        "--input-meta": "unavailable",
+        "--name": "input:name",
+        "--reject-condition": "input:rejectWhen",
+        "--run-id": "input:execution.runId",
+        "--type": "input:name",
+        "--workflow-id": "input:execution.workflowId",
+        "-i": "input:arguments",
+        "-r": "input:execution.runId",
+        "-w": "input:execution.workflowId"
+      }
+    },
+    "workflow reset": {
+      "targets": [
+        "workflow.reset-points",
+        "workflow.reset-plan",
+        "workflow.apply-reset-plan"
+      ],
+      "disposition": "composed",
+      "note": "Discover eligible boundaries, review and apply a digest-bound plan for the exact Workflow Run.",
+      "flags": {
+        "--build-id": "unavailable",
+        "--event-id": "input:workflowTaskFinishEventId",
+        "--query": "unavailable",
+        "--reapply-exclude": "unavailable",
+        "--reapply-type": "input:reapply",
+        "--reason": "input:reason",
+        "--run-id": "input:execution.runId",
+        "--type": "unavailable",
+        "--workflow-id": "input:execution.workflowId",
+        "--yes": "unavailable",
+        "-e": "input:workflowTaskFinishEventId",
+        "-q": "unavailable",
+        "-r": "input:execution.runId",
+        "-t": "unavailable",
+        "-w": "input:execution.workflowId",
+        "-y": "unavailable"
+      }
+    },
+    "workflow reset with-workflow-update-options": {
+      "targets": [
+        "workflow.reset-plan",
+        "workflow.apply-reset-plan",
+        "workflow.change-version"
+      ],
+      "disposition": "composed",
+      "note": "Apply a reviewed reset, then update the resulting Run separately. Temporal executes them as separate operations.",
+      "flags": {
+        "--versioning-override-behavior": "unavailable",
+        "--versioning-override-build-id": "unavailable",
+        "--versioning-override-deployment-name": "unavailable"
+      }
+    },
+    "workflow result": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "There is no equivalent typed terminal Workflow result wait through the operator surface.",
+      "flags": {
+        "--run-id": "unavailable",
+        "--workflow-id": "unavailable",
+        "-r": "unavailable",
+        "-w": "unavailable"
+      }
+    },
+    "workflow show": {
+      "targets": ["history.page", "history.follow", "history.reverse-page"],
+      "disposition": "structured",
+      "flags": {
+        "--detailed": "unavailable",
+        "--follow": "select:history.follow",
+        "--reverse": "select:history.reverse-page",
+        "--run-id": "input:execution.runId",
+        "--workflow-id": "input:execution.workflowId",
+        "-f": "select:history.follow",
+        "-r": "input:execution.runId",
+        "-w": "input:execution.workflowId"
+      }
+    },
+    "workflow signal": {
+      "targets": ["workflow.signal"],
+      "disposition": "structured",
+      "flags": {
+        "--headers": "unavailable",
+        "--input": "input:arguments",
+        "--input-base64": "unavailable",
+        "--input-file": "input:arguments",
+        "--input-meta": "unavailable",
+        "--name": "input:name",
+        "--query": "unavailable",
+        "--reason": "unavailable",
+        "--rps": "unavailable",
+        "--run-id": "input:execution.runId",
+        "--type": "input:name",
+        "--workflow-id": "input:execution.workflowId",
+        "--yes": "unavailable",
+        "-i": "input:arguments",
+        "-q": "unavailable",
+        "-r": "input:execution.runId",
+        "-w": "input:execution.workflowId",
+        "-y": "unavailable"
+      }
+    },
+    "workflow signal-with-start": {
+      "targets": ["workflow.signal-with-start"],
+      "disposition": "structured",
+      "flags": {
+        "--cron": "input:cronSchedule",
+        "--execution-timeout": "input:executionTimeout",
+        "--fail-existing": "unavailable",
+        "--fairness-key": "unavailable",
+        "--fairness-weight": "unavailable",
+        "--headers": "unavailable",
+        "--id-conflict-policy": "input:conflictPolicy",
+        "--id-reuse-policy": "input:reusePolicy",
+        "--input": "input:arguments",
+        "--input-base64": "input:arguments",
+        "--input-file": "input:arguments",
+        "--input-meta": "unavailable",
+        "--memo": "unavailable",
+        "--name": "input:workflowType",
+        "--priority-key": "unavailable",
+        "--run-timeout": "input:runTimeout",
+        "--search-attribute": "input:searchAttributes",
+        "--signal-input": "input:signalArguments",
+        "--signal-input-base64": "unavailable",
+        "--signal-input-file": "unavailable",
+        "--signal-input-meta": "unavailable",
+        "--signal-name": "input:signalName",
+        "--signal-type": "input:signalName",
+        "--start-delay": "unavailable",
+        "--static-details": "unavailable",
+        "--static-summary": "unavailable",
+        "--task-queue": "input:taskQueue",
+        "--task-timeout": "input:taskTimeout",
+        "--type": "input:workflowType",
+        "--workflow-id": "input:workflowId",
+        "-i": "input:arguments",
+        "-t": "input:taskQueue",
+        "-w": "input:workflowId"
+      }
+    },
+    "workflow stack": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "The operator has no dedicated Worker stack query command.",
+      "flags": {
+        "--reject-condition": "unavailable",
+        "--run-id": "unavailable",
+        "--workflow-id": "unavailable",
+        "-r": "unavailable",
+        "-w": "unavailable"
+      }
+    },
+    "workflow start": {
+      "targets": ["workflow.start"],
+      "disposition": "structured",
+      "flags": {
+        "--cron": "input:cronSchedule",
+        "--execution-timeout": "input:executionTimeout",
+        "--fail-existing": "unavailable",
+        "--fairness-key": "unavailable",
+        "--fairness-weight": "unavailable",
+        "--headers": "unavailable",
+        "--id-conflict-policy": "input:conflictPolicy",
+        "--id-reuse-policy": "input:reusePolicy",
+        "--input": "input:arguments",
+        "--input-base64": "input:arguments",
+        "--input-file": "input:arguments",
+        "--input-meta": "unavailable",
+        "--memo": "unavailable",
+        "--name": "input:workflowType",
+        "--priority-key": "unavailable",
+        "--run-timeout": "input:runTimeout",
+        "--search-attribute": "input:searchAttributes",
+        "--start-delay": "unavailable",
+        "--static-details": "unavailable",
+        "--static-summary": "unavailable",
+        "--task-queue": "input:taskQueue",
+        "--task-timeout": "input:taskTimeout",
+        "--type": "input:workflowType",
+        "--workflow-id": "input:workflowId",
+        "-i": "input:arguments",
+        "-t": "input:taskQueue",
+        "-w": "input:workflowId"
+      }
+    },
+    "workflow terminate": {
+      "targets": ["workflow.terminate", "batch.start"],
+      "disposition": "structured",
+      "note": "Choose an explicit batch action and exact or Visibility targets for a bulk request.",
+      "flags": {
+        "--query": "input:target.query",
+        "--reason": "input:reason",
+        "--rps": "input:maxOperationsPerSecond",
+        "--run-id": "input:execution.runId",
+        "--workflow-id": "input:execution.workflowId",
+        "--yes": "unavailable",
+        "-q": "input:target.query",
+        "-r": "input:execution.runId",
+        "-w": "input:execution.workflowId",
+        "-y": "unavailable"
+      }
+    },
+    "workflow trace": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "The operator can explain an exact run and inspect its History. It has no equivalent cross-run trace renderer.",
+      "flags": {
+        "--concurrency": "unavailable",
+        "--depth": "unavailable",
+        "--fold": "unavailable",
+        "--no-fold": "unavailable",
+        "--run-id": "unavailable",
+        "--workflow-id": "unavailable",
+        "-r": "unavailable",
+        "-w": "unavailable"
+      }
+    },
+    "workflow update": {
+      "targets": ["workflow"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "workflow update describe": {
+      "targets": ["workflow.poll-update"],
+      "disposition": "structured",
+      "note": "Poll the exact Workflow Run and Update ID.",
+      "flags": {
+        "--run-id": "input:execution.runId",
+        "--update-id": "input:updateId",
+        "--workflow-id": "input:execution.workflowId",
+        "-r": "input:execution.runId",
+        "-w": "input:execution.workflowId"
+      }
+    },
+    "workflow update execute": {
+      "targets": ["workflow.update"],
+      "disposition": "structured",
+      "note": "Select an explicit accepted or completed stage.",
+      "flags": {
+        "--first-execution-run-id": "unavailable",
+        "--headers": "unavailable",
+        "--input": "input:arguments",
+        "--input-base64": "unavailable",
+        "--input-file": "input:arguments",
+        "--input-meta": "unavailable",
+        "--name": "input:name",
+        "--run-id": "input:execution.runId",
+        "--type": "input:name",
+        "--update-id": "input:updateId",
+        "--workflow-id": "input:execution.workflowId",
+        "-i": "input:arguments",
+        "-r": "input:execution.runId",
+        "-w": "input:execution.workflowId"
+      }
+    },
+    "workflow update result": {
+      "targets": ["workflow.poll-update"],
+      "disposition": "structured",
+      "note": "Poll the exact Workflow Run and Update ID.",
+      "flags": {
+        "--run-id": "input:execution.runId",
+        "--update-id": "input:updateId",
+        "--workflow-id": "input:execution.workflowId",
+        "-r": "input:execution.runId",
+        "-w": "input:execution.workflowId"
+      }
+    },
+    "workflow update start": {
+      "targets": ["workflow.update"],
+      "disposition": "structured",
+      "note": "Select an explicit accepted or completed stage.",
+      "flags": {
+        "--first-execution-run-id": "unavailable",
+        "--headers": "unavailable",
+        "--input": "input:arguments",
+        "--input-base64": "unavailable",
+        "--input-file": "input:arguments",
+        "--input-meta": "unavailable",
+        "--name": "input:name",
+        "--run-id": "input:execution.runId",
+        "--type": "input:name",
+        "--update-id": "input:updateId",
+        "--wait-for-stage": "input:waitFor",
+        "--workflow-id": "input:execution.workflowId",
+        "-i": "input:arguments",
+        "-r": "input:execution.runId",
+        "-w": "input:execution.workflowId"
+      }
+    },
+    "workflow start-update-with-start": {
+      "targets": ["workflow.update-with-start"],
+      "disposition": "structured",
+      "note": "Select the requested Update completion stage explicitly.",
+      "flags": {
+        "--cron": "input:cronSchedule",
+        "--execution-timeout": "input:executionTimeout",
+        "--fail-existing": "unavailable",
+        "--fairness-key": "unavailable",
+        "--fairness-weight": "unavailable",
+        "--headers": "unavailable",
+        "--id-conflict-policy": "input:conflictPolicy",
+        "--id-reuse-policy": "input:reusePolicy",
+        "--input": "input:arguments",
+        "--input-base64": "input:arguments",
+        "--input-file": "input:arguments",
+        "--input-meta": "unavailable",
+        "--memo": "unavailable",
+        "--name": "input:workflowType",
+        "--priority-key": "unavailable",
+        "--run-id": "unavailable",
+        "--run-timeout": "input:runTimeout",
+        "--search-attribute": "input:searchAttributes",
+        "--start-delay": "unavailable",
+        "--static-details": "unavailable",
+        "--static-summary": "unavailable",
+        "--task-queue": "input:taskQueue",
+        "--task-timeout": "input:taskTimeout",
+        "--type": "input:workflowType",
+        "--update-first-execution-run-id": "unavailable",
+        "--update-id": "input:update.updateId",
+        "--update-input": "input:update.arguments",
+        "--update-input-base64": "unavailable",
+        "--update-input-file": "unavailable",
+        "--update-input-meta": "unavailable",
+        "--update-name": "input:update.name",
+        "--update-type": "input:update.name",
+        "--update-wait-for-stage": "input:update.waitFor",
+        "--workflow-id": "input:workflowId",
+        "-i": "input:arguments",
+        "-r": "unavailable",
+        "-t": "input:taskQueue",
+        "-w": "input:workflowId"
+      }
+    },
+    "workflow execute-update-with-start": {
+      "targets": ["workflow.update-with-start"],
+      "disposition": "structured",
+      "note": "Select the requested Update completion stage explicitly.",
+      "flags": {
+        "--cron": "input:cronSchedule",
+        "--execution-timeout": "input:executionTimeout",
+        "--fail-existing": "unavailable",
+        "--fairness-key": "unavailable",
+        "--fairness-weight": "unavailable",
+        "--headers": "unavailable",
+        "--id-conflict-policy": "input:conflictPolicy",
+        "--id-reuse-policy": "input:reusePolicy",
+        "--input": "input:arguments",
+        "--input-base64": "input:arguments",
+        "--input-file": "input:arguments",
+        "--input-meta": "unavailable",
+        "--memo": "unavailable",
+        "--name": "input:workflowType",
+        "--priority-key": "unavailable",
+        "--run-id": "unavailable",
+        "--run-timeout": "input:runTimeout",
+        "--search-attribute": "input:searchAttributes",
+        "--start-delay": "unavailable",
+        "--static-details": "unavailable",
+        "--static-summary": "unavailable",
+        "--task-queue": "input:taskQueue",
+        "--task-timeout": "input:taskTimeout",
+        "--type": "input:workflowType",
+        "--update-first-execution-run-id": "unavailable",
+        "--update-id": "input:update.updateId",
+        "--update-input": "input:update.arguments",
+        "--update-input-base64": "unavailable",
+        "--update-input-file": "unavailable",
+        "--update-input-meta": "unavailable",
+        "--update-name": "input:update.name",
+        "--update-type": "input:update.name",
+        "--workflow-id": "input:workflowId",
+        "-i": "input:arguments",
+        "-r": "unavailable",
+        "-t": "input:taskQueue",
+        "-w": "input:workflowId"
+      }
+    },
+    "workflow pause": {
+      "targets": ["workflow.pause"],
+      "disposition": "structured",
+      "flags": {
+        "--reason": "input:reason",
+        "--run-id": "input:execution.runId",
+        "--workflow-id": "input:execution.workflowId",
+        "-r": "input:execution.runId",
+        "-w": "input:execution.workflowId"
+      }
+    },
+    "workflow unpause": {
+      "targets": ["workflow.resume"],
+      "disposition": "structured",
+      "flags": {
+        "--reason": "input:reason",
+        "--run-id": "input:execution.runId",
+        "--workflow-id": "input:execution.workflowId",
+        "-r": "input:execution.runId",
+        "-w": "input:execution.workflowId"
+      }
+    }
+  },
+  "sharedFlags": {
+    "common": {
+      "--client-connect-timeout": "unavailable",
+      "--color": "unavailable",
+      "--command-timeout": "--timeout",
+      "--config-file": "--profiles-file",
+      "--disable-config-env": "unavailable",
+      "--disable-config-file": "unavailable",
+      "--env": "--profile",
+      "--env-file": "--profiles-file",
+      "--log-format": "unavailable",
+      "--log-level": "unavailable",
+      "--no-json-shorthand-payloads": "unavailable",
+      "--output": "--output=json",
+      "--profile": "--profile",
+      "--time-format": "unavailable",
+      "-o": "--output=json"
+    },
+    "client": {
+      "--address": "--address",
+      "--api-key": "--bearer-token-file",
+      "--client-authority": "unavailable",
+      "--codec-auth": "--codec-bearer-token-file",
+      "--codec-endpoint": "--codec-endpoint",
+      "--codec-header": "unavailable",
+      "--grpc-meta": "unavailable",
+      "--identity": "unavailable",
+      "--namespace": "--namespace",
+      "--tls": "--tls",
+      "--tls-ca-data": "unavailable",
+      "--tls-ca-path": "unavailable",
+      "--tls-cert-data": "unavailable",
+      "--tls-cert-path": "unavailable",
+      "--tls-disable-host-verification": "unavailable",
+      "--tls-key-data": "unavailable",
+      "--tls-key-path": "unavailable",
+      "--tls-server-name": "unavailable",
+      "-n": "--namespace"
+    }
+  },
+  "runtimeCommands": {
+    "help": {
+      "targets": ["help"],
+      "disposition": "direct",
+      "flags": {
+        "--all": "unavailable",
+        "-a": "unavailable"
+      }
+    },
+    "options": {
+      "targets": ["help"],
+      "disposition": "direct",
+      "flags": {}
+    },
+    "completion": {
+      "targets": ["completion"],
+      "disposition": "group",
+      "flags": {}
+    },
+    "completion bash": {
+      "targets": ["completion bash"],
+      "disposition": "direct",
+      "flags": {
+        "--no-descriptions": "not-applicable"
+      }
+    },
+    "completion zsh": {
+      "targets": ["completion zsh"],
+      "disposition": "direct",
+      "flags": {
+        "--no-descriptions": "not-applicable"
+      }
+    },
+    "completion fish": {
+      "targets": ["completion fish"],
+      "disposition": "direct",
+      "flags": {
+        "--no-descriptions": "not-applicable"
+      }
+    },
+    "completion powershell": {
+      "targets": [],
+      "disposition": "unavailable",
+      "note": "PowerShell completions are unavailable.",
+      "flags": {
+        "--no-descriptions": "unavailable"
+      }
+    }
+  },
+  "extensionCommands": {
+    "disposition": "unavailable",
+    "note": "Use explicit trusted configuration modules. Automatic discovery of legacy extension binaries is unavailable."
+  }
+}

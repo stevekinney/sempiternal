@@ -1,3 +1,4 @@
+import { serverFlags } from './operator-flags.js';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { isIP } from 'node:net';
@@ -87,27 +88,7 @@ export async function runOperatorHost(arguments_: readonly string[]) {
   if (arguments_[0] !== 'start') throw new Error(usage);
   const { values } = parseArgs({
     args: arguments_.slice(1),
-    options: {
-      'native-executable': { type: 'string' },
-      'codec-key-file': { type: 'string' },
-      'codec-module': { type: 'string' },
-      'codec-port': { type: 'string' },
-      'ui-port': { type: 'string' },
-      'ui-codec-endpoint': { type: 'string' },
-      'ui-oidc-config': { type: 'string' },
-      'shutdown-on-stdin-close': { type: 'boolean' },
-      port: { type: 'string' },
-      namespace: { type: 'string', multiple: true },
-      database: { type: 'string' },
-      'persistence-config': { type: 'string' },
-      'jwks-file': { type: 'string' },
-      'archive-directory': { type: 'string' },
-      'cluster-name': { type: 'string' },
-      'initial-failover-version': { type: 'string' },
-      'global-namespaces': { type: 'boolean' },
-      'dynamic-config-file': { type: 'string' },
-      'dynamic-config-value': { type: 'string', multiple: true },
-    },
+    options: serverFlags,
   });
   const configuration = {
     port: port.parse(values.port ?? '7233'),

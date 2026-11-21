@@ -12,6 +12,8 @@
     "lint": "oxlint packages fixtures tooling",
     "format:check": "prettier --check .",
     "inventory": "node tooling/inventory.ts",
+    "reference:generate": "pnpm --filter temporal-web run build && node tooling/generate-operator-reference.ts",
+    "reference:check": "node tooling/generate-operator-reference.ts --check",
     "inventory:check": "node tooling/inventory.ts --check",
     "dev:temporal": "pnpm --filter temporal-web run build && node tooling/temporal-server.ts",
     "fixtures:seed": "pnpm --filter temporal-web run build && pnpm --filter @temporal-toolkit/temporal-fixture run seed",
@@ -35,7 +37,7 @@
     "test:agent-evaluation": "pnpm --filter temporal-web run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx agent-evaluation.ts",
     "test:preview": "pnpm --filter temporal-web run build && pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal --profile preview",
     "test:stress": "pnpm --filter temporal-web run build && pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal --profile stress",
-    "verify": "pnpm inventory:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:unit && pnpm -r --if-present run test:contracts && pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal && pnpm --filter @temporal-toolkit/temporal-fixture run test:saved && env -u NO_COLOR -u FORCE_COLOR playwright test --config tooling/playwright.config.ts && node tooling/packed-consumers.ts",
+    "verify": "pnpm inventory:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm reference:check && pnpm test:unit && pnpm -r --if-present run test:contracts && pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal && pnpm --filter @temporal-toolkit/temporal-fixture run test:saved && env -u NO_COLOR -u FORCE_COLOR playwright test --config tooling/playwright.config.ts && node tooling/packed-consumers.ts",
     "documentation:examples": "pnpm run typecheck",
     "check:types": "pnpm -r --if-present run typecheck && tsc --noEmit"
   },

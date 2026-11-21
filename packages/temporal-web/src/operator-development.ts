@@ -1,3 +1,4 @@
+import { developmentFlags } from './operator-flags.js';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -13,11 +14,7 @@ export async function runOperatorDevelopment(args: readonly string[]) {
   const { values, positionals } = parseArgs({
     args: [...args],
     allowPositionals: true,
-    options: {
-      module: { type: 'string' },
-      worktree: { type: 'string' },
-      help: { type: 'boolean', short: 'h' },
-    },
+    options: developmentFlags,
   });
   const [action] = positionals;
   const output = (value: unknown) =>

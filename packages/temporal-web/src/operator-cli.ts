@@ -1,10 +1,12 @@
 #!/usr/bin/env node
+import { authorizationFlags, operatorFlags } from './operator-flags.js';
 import { Client, Connection } from '@temporalio/client';
 import { Console } from 'node:console';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { runOfflineDiscovery } from './operator-discovery.js';
 import { serveOperator } from './operator-mcp.js';
 import { describeOperationSchemas, schemaOperation } from './discovery.js';
 import { protocolVersion } from './protocol.js';
@@ -33,35 +35,6 @@ import {
 } from './operator-receipts.js';
 import type { OperatorEnvelope } from './operator-receipts.js';
 import type { RequestContext } from './server/authorization.js';
-
-const usage = `Usage: temporal <operation-id | schema | mcp | doctor | server | codec | auth | dev | history replay> [options]
-  --views-directory PATH     Enable saved views in this host directory
-  --left PATH                Left incident artifact for history compare
-  --right PATH               Right incident artifact for history compare
-  --workflow-id ID          Workflow identifier for workflow start, describe, explain, or incident capture
-  --run-id ID               Exact run for workflow describe, explain, or incident capture
-  --include-replay-history  Attach encoded History to an incident capture
-  --workflow-type NAME      Workflow type for workflow start
-  --task-queue NAME          Task queue for workflow start
-  --request-id ID            Request identifier for workflow start
-  --arguments JSON           JSON array of arguments for workflow start
-  --input JSON               Operation input (default {})
-  --request-file PATH        Operation input file, or - for stdin
-  --profile NAME             Select a named connection profile
-  --profiles-file PATH       Read connection profiles from this JSON file
-  --codec-endpoint URL       HTTP Codec Server base URL
-  --codec-bearer-token-file PATH  Read a credential for the configured Codec Server
-  --address HOST:PORT        Temporal endpoint (default 127.0.0.1:7233)
-  --tls / --no-tls          Set TLS with system trust
-  --bearer-token-file PATH   Read a Temporal access token for each call
-  --oidc-session-file PATH  Use an OIDC session created by temporal auth login
-  --receipt-directory PATH  Persist workflow start receipts here
-  --namespace NAME           Scope requests to a namespace (default default)
-  --context NAME             Connection identifier (default local)
-  --cluster                  Include connection-scoped operations
-  --module PATH              Default-export a function returning gateway options
-  --timeout DURATION         Set an operation deadline (for example 15s)
-  --help                     Print usage`;
 
 const output = (value: unknown) =>
   process.stdout.write(`${JSON.stringify(value)}\n`);
@@ -112,17 +85,7 @@ async function runOperatorAuth(args: readonly string[]): Promise<void> {
   const { values } = parseArgs({
     args: args.slice(1),
     allowNegative: true,
-    options: {
-      'session-file': { type: 'string' },
-      profile: { type: 'string' },
-      'profiles-file': { type: 'string' },
-      issuer: { type: 'string' },
-      'client-id': { type: 'string' },
-      address: { type: 'string' },
-      tls: { type: 'boolean' },
-      scopes: { type: 'string' },
-      'callback-port': { type: 'string' },
-    },
+    options: authorizationFlags,
   });
   const {
     oidcSessionFile: sessionFile,
@@ -194,7 +157,9 @@ async function waitForHostShutdown(watchStdin: boolean) {
 }
 
 async function main() {
-  const [entry, ...arguments_] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  if (await runOfflineDiscovery(args)) return;
+  const [entry, ...arguments_] = args;
   if (
     entry === 'history.replay' ||
     (entry === 'history' && arguments_[0] === 'replay')
@@ -218,7 +183,7 @@ async function main() {
     process.exitCode = await runCodecCommand(arguments_);
     return;
   }
-  if (entry === 'server') {
+  if (entry === 'server' && arguments_[0] === 'start') {
     const { runOperatorHost } = await import('./operator-host.js');
     process.exitCode = await runOperatorHost(arguments_);
     return;
@@ -226,42 +191,10 @@ async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     allowNegative: true,
-    options: {
-      profile: { type: 'string' },
-      'shutdown-on-stdin-close': { type: 'boolean' },
-      'profiles-file': { type: 'string' },
-      'codec-endpoint': { type: 'string' },
-      'codec-bearer-token-file': { type: 'string' },
-      address: { type: 'string' },
-      namespace: { type: 'string' },
-      context: { type: 'string' },
-      input: { type: 'string' },
-      'request-file': { type: 'string' },
-      'bearer-token-file': { type: 'string' },
-      'oidc-session-file': { type: 'string' },
-      'receipt-directory': { type: 'string' },
-      'views-directory': { type: 'string' },
-      left: { type: 'string' },
-      right: { type: 'string' },
-      'workflow-id': { type: 'string' },
-      'run-id': { type: 'string' },
-      'include-replay-history': { type: 'boolean' },
-      'workflow-type': { type: 'string' },
-      'task-queue': { type: 'string' },
-      'request-id': { type: 'string' },
-      arguments: { type: 'string' },
-      output: { type: 'string' },
-      timeout: { type: 'string' },
-      tls: { type: 'boolean' },
-      cluster: { type: 'boolean' },
-      module: { type: 'string' },
-      help: { type: 'boolean', short: 'h' },
-    },
+    options: operatorFlags,
   });
-  if (values.help || positionals.length === 0) {
-    process.stdout.write(`${usage}\n`);
-    return;
-  }
+  if (positionals.length === 0)
+    throw new Error('Specify a command. Run temporal help for usage.');
   const command = positionals.join('.');
   if (command === 'mcp' || command === 'doctor')
     globalThis.console = new Console(process.stderr);

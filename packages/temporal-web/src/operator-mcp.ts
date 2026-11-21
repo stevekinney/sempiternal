@@ -15,12 +15,46 @@ import { startReceiptSchema } from './operator-receipts.js';
 
 type Operations = ReturnType<typeof createTemporalOperator>['operations'];
 
+const operationPurposes: Record<string, string> = {
+  'batch.start':
+    'Submit a bulk job for exact Runs or a Visibility query. Observe progress with batch.describe.',
+  'batch.stop':
+    'Stop processing the remaining targets of a batch job. Completed actions remain in effect.',
+  'connection.doctor':
+    'Check Temporal connectivity, TLS, authentication, namespace access, and the configured Codec Server.',
+  'history.compare':
+    'Compare two incident captures and report the first divergent History event.',
+  'history.corpus.capture':
+    'Freeze the encoded Histories for exact Workflow Runs for reproducible replay.',
+  'incident.capture':
+    'Collect status, redacted History, Task Queue, and Worker evidence for an exact Run.',
+  'plan.apply':
+    'Recheck a reviewed plan and submit its destructive or bulk action.',
+  'plan.prepare':
+    'Collect current evidence and prepare a reviewable destructive or bulk action.',
+  'workflow.describe':
+    'Describe an exact Workflow Run or the latest Run in a Workflow chain.',
+  'workflow.explain':
+    'Explain the recorded state of an exact Workflow Run with Event IDs.',
+  'workflow.start':
+    'Start a Workflow and return the Run ID and request receipt.',
+  'workflow.terminate': 'Terminate an exact Workflow Run.',
+  'workflow.update':
+    'Send a Workflow Update and wait for its requested lifecycle stage.',
+};
+
 /** The MCP tool description for an operation, including when it needs a running worker. */
 export function operatorToolDescription(descriptor: OperationDescriptor) {
-  const base = `Temporal ${descriptor.id} (${descriptor.behavior}). Uses the configured server and scope.`;
+  const base =
+    operationPurposes[descriptor.id] ??
+    `Temporal ${descriptor.id} (${descriptor.behavior}). Uses the configured operator scope.`;
   return descriptor.requiresWorker
     ? `${base} A worker polling the Workflow's task queue must answer it; with none polling it waits out its deadline and the error reports how many workers were seen polling.`
     : base;
+}
+
+export function operatorToolName(operationId: string) {
+  return `temporal_${operationId.replaceAll(/[.-]/g, '_')}`;
 }
 
 export async function serveOperator(
@@ -33,7 +67,7 @@ export async function serveOperator(
 ) {
   const tools = new Map(
     operations.map(({ descriptor, input, output }) => {
-      const name = `temporal_${descriptor.id.replaceAll(/[.-]/g, '_')}`;
+      const name = operatorToolName(descriptor.id);
       const inputSchema = operationJsonSchema(input, 'input');
       const success = successSchema.extend({ data: output });
       const outputSchema = operationJsonSchema(

@@ -1,3 +1,4 @@
+import { replayFlags } from './operator-flags.js';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -43,13 +44,7 @@ async function* readHistories(paths: readonly string[]) {
 export async function runOperatorReplay(arguments_: readonly string[]) {
   const { values } = parseArgs({
     args: [...arguments_],
-    options: {
-      bundle: { type: 'string' },
-      history: { type: 'string', multiple: true },
-      corpus: { type: 'string' },
-      module: { type: 'string' },
-      help: { type: 'boolean', short: 'h' },
-    },
+    options: replayFlags,
   });
   if (values.help) {
     process.stdout.write(usage + '\n');
