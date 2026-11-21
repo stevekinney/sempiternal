@@ -1,3 +1,4 @@
+import { waitForNetworkAbort } from './pending-network.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { z } from 'zod';
@@ -38,12 +39,9 @@ const noArguments = { encoding: 'application' as const, values: [] };
 function waitForDeadline(dispatch: boolean) {
   return async (_input: unknown, context: CallContext): Promise<never> => {
     if (dispatch) context.markDispatched();
-    await new Promise((_, reject) =>
-      context.signal.addEventListener('abort', () =>
-        reject(Object.assign(new Error('CANCELLED'), { code: 1 })),
-      ),
-    );
-    throw new Error('unreachable');
+    return waitForNetworkAbort(context.signal).catch(() => {
+      throw Object.assign(new Error('CANCELLED'), { code: 1 });
+    });
   };
 }
 

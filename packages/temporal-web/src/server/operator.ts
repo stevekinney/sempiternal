@@ -1,3 +1,4 @@
+import type { ApplicationManifest } from '../application-manifest.js';
 import { installResetPlans } from './reset-plans.js';
 import { installSavedViews } from './saved-views.js';
 import {
@@ -29,6 +30,7 @@ import { createWorkflowOperations } from './workflow.js';
 
 export type TemporalOperatorOptions = {
   identity: string;
+  applicationManifest?: ApplicationManifest;
   viewsDirectory?: string;
   host?: {
     handlers: HostOperationHandlers;

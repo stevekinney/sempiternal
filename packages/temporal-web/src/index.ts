@@ -52,3 +52,4 @@ export {
 } from './reset-plans.js';
 export * from './saved-views.js';
 export * from './worktree-development.js';
+export * from './application-manifest.js';

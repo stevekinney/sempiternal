@@ -18,6 +18,8 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. The integrat
 | `resetPlanSchema`, `ResetPlan`, `verifyResetPlan` | Validate and check the integrity of a portable reset plan. |
 | `savedViewSchema`, `SavedView` | Validate a portable saved Workflow diagnostic view. |
 | `worktreeDevelopmentStateSchema`, `WorktreeDevelopmentState` | Validate the owner state of a worktree server, Worker, and exact seeded runs. |
+| `ApplicationManifest`, `ApplicationManifestDescription`, `defineApplicationManifest`, `applicationManifestOperation` | Declare, discover, and validate optional application contracts using the existing typed Workflow messages. |
+| `workerPresence`, `workerPresenceSchema`, `WorkerPresence` | Read or validate the recent poller observation attached to a worker-dependent operation error. |
 | `schemaOperation`, `describeOperationSchemas` | Discover installed operation descriptors and their input and output JSON Schemas through a scoped read, or generate the catalog from installed contracts locally. |
 | `HostOperation`, `serverStateSchema`, `codecStateSchema`, `authStatusSchema` | Validate requests and results for the host's explicitly installed management operations. |
 | `OperationTransport`, `RequestOptions`, `ResumableSubscription` | Execute an operation in a scoped transport with an optional abort signal and timeout. A subscription iterates batches from an explicit cursor. |
@@ -46,6 +48,35 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. The integrat
 | `suggestWorkflowReads` | Turn missing, stale, or incomplete exact-run Describe and History observations into finite read suggestions. A fresh, gap-free partial History may carry a cursor. |
 | `ReplayMetadata`, `exportEncodedHistory` | Restore a complete, gap-free index to the SDK replay layout, with original protobuf field names and encoded payloads. Include bundle, SDK, and converter metadata. |
 | `WorkflowStreamCursor`, `WorkflowStreamFrame`, `createWorkflowStreamSubscription` | Observe an explicitly registered exact run with topic filtering and bounded batches. Persist a cursor after processing its batch. Truncation, drain, and a Continue-as-New successor are explicit frames. |
+
+### Declare application contracts
+
+Use the same `defineWorkflowMessages` contract your application uses for the Worker and client. Supply that contract, the Workflow Start argument tuple schema, and its declared Task Queues and namespace to `defineApplicationManifest`. An optional result schema describes the Workflow return value.
+
+```ts
+import { defineApplicationManifest } from 'temporal-web';
+import { z } from 'zod';
+import { approvalContract } from './approval-contract.js';
+
+export const applicationManifest = defineApplicationManifest({
+  version: 1,
+  revision: 'approval-v1',
+  source: 'my-project',
+  workflows: [
+    {
+      namespace: 'default',
+      taskQueues: ['approvals'],
+      start: z.tuple([z.number().int().positive()]),
+      result: z.enum(['approved', 'rejected', 'withdrawn']),
+      contract: approvalContract,
+    },
+  ],
+});
+```
+
+Pass `applicationManifest` to `createTemporalOperator`, or include it in the options returned by a trusted CLI or MCP module. Use `transport.execute(applicationManifestOperation, { namespace })` to discover that namespace's declarations. Discovery returns project provenance and JSON Schemas. A manifest describes your project's intended API. It cannot verify what every running Worker has registered.
+
+Declared application arguments are checked against the original Zod schemas before encoding or dispatch. Start checks the requested queue. Exact-run message calls authorize Describe to resolve the Workflow type and validate the named handler. Combined calls validate both argument groups against the requested type. Undeclared Workflow types continue to use the ordinary operation contracts. Explicit wire encoding bypasses manifest validation for that argument group. Result schemas describe application values for consumers, and operation results retain the existing payload format.
 
 ### Freeze a replay corpus
 
@@ -119,7 +150,7 @@ Use `up`, `status`, and `down` with a preset explicitly configured on the host. 
 
 `query`, `update`, `updateWithStart`, `pollUpdate`, and the `workflowStreamOperations` set `descriptor.requiresWorker`. A worker polling the Workflow's task queue must answer them during the request. Every other operation, including start, Signal, cancellation, termination, reset, versioning overrides, and reads, needs only the Temporal server.
 
-When one of these times out, a host built with `createTemporalOperator` reads the task queue's pollers within the same deadline and attaches what it saw. Read it with `workerPresence(error)`, which returns `{ taskQueue, recentPollers, observedAt }` or `undefined`. The count covers workers Temporal reported polling recently. A run pinned to a build needs a worker on that build. With no pollers, a timed-out Query carries `retry: 'do-not-retry'`. A timed-out Update stays `UNKNOWN_OUTCOME` with `retry: 'reconcile-first'`, because Temporal can still deliver it if a worker starts. Check it with `pollUpdate` before sending it again. The diagnosis reads use the caller's own authorization for `describe` and `task-queue.section`. When they are denied, the error stays as it was.
+When one of these times out, a host built with `createTemporalOperator` reads the task queue's pollers within the same deadline and attaches what it saw. Pass the operation error to `workerPresence`, which returns `{ taskQueue, recentPollers, observedAt }` or `undefined`. The count covers workers Temporal reported polling recently. A run pinned to a build needs a worker on that build. With no pollers, a timed-out Query carries `retry: 'do-not-retry'`. A timed-out Update stays `UNKNOWN_OUTCOME` with `retry: 'reconcile-first'`, because Temporal can still deliver it if a worker starts. Check it with `pollUpdate` before sending it again. The diagnosis reads use the caller's own authorization for `describe` and `task-queue.section`. When they are denied, the error stays as it was.
 
 ### `workflowControlOperations`
 
@@ -242,6 +273,7 @@ export function readWorkflowPage(
 | `createSessionRefresh` | Coalesce a host-supplied refresh callback per session. Use `current`, `replace`, `refresh`, and `logout` to own the state and invalidate previous sessions with `onReplace`. |
 | `installWorkerDiagnosis` | Wrap installed operations so that each one with `requiresWorker` reports the task queue's recent pollers when it times out. It holds back up to a quarter of the deadline, at most 2 seconds, for the diagnosis. `createTemporalOperator` applies it. |
 | `installOperation`, `InstalledOperation`, `CallContext`, `OperationAudit` | Install one explicit handler with access to request context, deadline, cancellation, and dispatch tracking. Emit structured host audit events. |
+| `HandlerOptions`, `operationTimeout` | Configure executor audit hooks and timeouts, and compute the effective deadline budget under caller and host limits. |
 | `OperationExecutor`, `createOperationExecutor`, `createHttpHandler` | Create an allowlist and authenticate each Fetch request before authorization and schema-validated dispatch. Supply a trusted origin and optional body limit and error callback. |
 | `resolveOperatorConnection`, `OperatorConnectionOverrides`, `OperatorConnectionConfiguration` | Resolve a trusted named connection profile and explicit overrides using the same precedence and credential checks as CLI and MCP. |
 | `diagnoseTemporalConnection`, `DoctorConnectionOptions` | Run Node diagnostics against a trusted endpoint, optionally using a host-supplied credential callback and Codec Server. |
@@ -249,7 +281,7 @@ export function readWorkflowPage(
 | `startWorktreeDevelopment`, `controlWorktreeDevelopment`, `WorktreeDevelopmentOptions` | Own a worktree-scoped server and Worker, seed real executions, and manage the owner through a private local socket. |
 | `createLocalOperatorHost`, `LocalOperatorHostOptions` | Own named embedded servers, Codec Servers, local OIDC sessions, replay jobs, and development worktrees. Pass the returned host to `createTemporalOperator` and close or asynchronously dispose it at shutdown. |
 | `beginOperatorOIDCLogin`, `inspectOperatorOIDCSession`, `clearOperatorOIDCSession`, `OperatorOIDCLoginOptions`, `OperatorOIDCSessionStatus` | Start a configured loopback OIDC flow, inspect a session's public identity and expiry, and clear a local session under its lock. The login call returns the authorization URL and a completion promise. |
-| `createTemporalOperator`, `TemporalOperatorOptions` | Build `{ operations, executor }` from a configured SDK `Client`. Pass an operator identity and optional Data Converter, replay metadata, Activity token authorization, payload resolver and decoder, exact-run Workflow Stream registration, execution hooks, a trusted `doctor` callback, and optional host management. Each installation exposes its descriptor and Zod input and output schemas. |
+| `createTemporalOperator`, `TemporalOperatorOptions` | Build `{ operations, executor }` from a configured SDK `Client`. Pass an operator identity and optional application manifest, Data Converter, replay metadata, Activity token authorization, payload resolver and decoder, exact-run Workflow Stream registration, execution hooks, a trusted `doctor` callback, and optional host management. Each installation exposes its descriptor and Zod input and output schemas. |
 | `createWorkflowOperations`, `createWorkflowControlOperations` | Install Workflow read, message, history, reset, and control adapters for a configured SDK connection. Supply the operator identity and converter or export metadata where the adapter accepts them. |
 | `createWorkerOperations`, `createActivityOperations`, `ActivityAdapterOptions` | Install Worker, queue, deployment, and Activity adapters. Supply a trusted Activity token authorization callback when enabling token commands. |
 | `createNexusOperations`, `createAdministrationOperations` | Install Nexus endpoint and execution operations or the namespace, rule, Schedule, and batch operations. |

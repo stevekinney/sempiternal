@@ -1,3 +1,4 @@
+import { waitForNetworkAbort } from './pending-network.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
@@ -286,11 +287,9 @@ test("a Query nobody polls for reaches the client with the server's worker diagn
     withAbortSignal: (signal: AbortSignal, call: () => Promise<unknown>) =>
       Promise.race([
         call(),
-        new Promise((_, reject) =>
-          signal.addEventListener('abort', () =>
-            reject(Object.assign(new Error('CANCELLED'), { code: 1 })),
-          ),
-        ),
+        waitForNetworkAbort(signal).catch(() => {
+          throw Object.assign(new Error('CANCELLED'), { code: 1 });
+        }),
       ]),
     withDeadline: (_deadline: number, call: () => unknown) => call(),
   } as unknown as TemporalConnection['connection'];
@@ -345,12 +344,10 @@ test("a Query nobody polls for reaches the client with the server's worker diagn
 });
 
 test('a client deadline on a worker-dependent read does not claim a retry is safe', async () => {
-  const hang: typeof globalThis.fetch = (_input, init) =>
-    new Promise((_, reject) =>
-      init?.signal?.addEventListener('abort', () =>
-        reject(init.signal?.reason),
-      ),
-    );
+  const hang: typeof globalThis.fetch = (_input, init) => {
+    if (!init?.signal) throw new Error('Expected a request signal.');
+    return waitForNetworkAbort(init.signal);
+  };
   const transport = createHttpTransport({
     endpoint,
     context: scope,

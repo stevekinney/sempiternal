@@ -8,6 +8,7 @@ import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import type { Client } from '@temporalio/client';
 import {
+  applicationManifestOperation,
   activityOperations,
   doctorOperation,
   compareIncidentHistories,
@@ -29,10 +30,14 @@ import {
   workflowOperations,
   workflowExplainOperation,
 } from 'temporal-web';
-import { createHttpHandler, createTemporalOperator } from 'temporal-web/server';
+import { createHttpHandler } from 'temporal-web/server';
 import type { RequestContext } from 'temporal-web/server';
 import { z } from 'zod';
 import { probeDefinition, startTemporalServer, until } from './environment.ts';
+import {
+  applicationParitySetup,
+  verifyApplicationManifestParity,
+} from './application-manifest-parity.ts';
 import { verifyRecoveryParity } from './recovery-parity.ts';
 import { verifyReplayCorpusParity } from './replay-corpus-parity.ts';
 import { verifyWorkflowExplainParity } from './workflow-explain-parity.ts';
@@ -58,17 +63,12 @@ export async function verifyOperatorParity(
 ) {
   const scope = { connectionId: 'local', authorizationKey: randomUUID() };
   const origin = 'http://localhost';
-  const replayMetadata = {
-    workflowBundle: 'operator-parity',
-    dataConverter: 'temporal-sdk-default',
-    sdkVersion: 'fixture',
-  };
-  const viewsDirectory = join(dirname(serverExecutable), 'views');
-  const { executor } = createTemporalOperator(client, {
-    identity: 'parity-web',
-    viewsDirectory,
-    historyExportMetadata: () => replayMetadata,
-  });
+  const { executor, moduleArgs, viewsDirectory } = await applicationParitySetup(
+    client,
+    namespace,
+    taskQueue,
+    dirname(serverExecutable),
+  );
   const request: RequestContext = {
     principal: 'parity-web',
     scope,
@@ -92,12 +92,6 @@ export async function verifyOperatorParity(
     '--receipt-directory',
     join(dirname(serverExecutable), 'operator-receipts'),
   ];
-  const metadataModule = join(dirname(serverExecutable), 'replay-metadata.mjs');
-  await writeFile(
-    metadataModule,
-    `export default ({ identity }) => ({ identity, historyExportMetadata: () => (${JSON.stringify(replayMetadata)}) });`,
-  );
-  const moduleArgs = ['--module', metadataModule];
   const cli = async (operation: string, input: unknown, cluster = true) => {
     let stdout: string;
     let exitCode = 0;
@@ -155,12 +149,14 @@ export async function verifyOperatorParity(
     const { stdout } = await exec(process.execPath, [
       operatorEntry,
       'schema',
+      ...moduleArgs,
       '--views-directory',
       viewsDirectory,
     ]);
     const available = contract.parse(JSON.parse(stdout));
     const operations = [
       {
+        application: applicationManifestOperation,
         doctor: doctorOperation,
         incident: incidentCaptureOperation,
         compare: historyCompareOperation,
@@ -197,6 +193,10 @@ export async function verifyOperatorParity(
       assert.deepEqual(found?.inputSchema, inputSchema);
       assert.ok(found?.outputSchema);
     }
+    await verifyApplicationManifestParity(
+      { namespace, taskQueue, prefix, client },
+      { cli, tool, web, executor, request },
+    );
     const explain = workflowExplainOperation.descriptor.id;
     for (const [name, invoke] of [
       ['http', web],

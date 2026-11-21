@@ -16,6 +16,17 @@ From a source checkout, run `pnpm --filter temporal-web run build` and use `node
 
 Both commands default to the `local` context and `default` namespace. Supply `--cluster` to authorize connection-scoped actions such as namespace listing or Nexus endpoint administration. Namespace-scoped calls still have to match `--namespace`. For authenticated servers, use `--bearer-token-file` and `--tls`. The token is read on each invocation. The trusted `--module` option can configure a Data Converter, resolve protected payloads, or register Workflow Streams. See the [gateway server exports](../packages/temporal-web/README.md#temporal-webserver).
 
+## Discover application contracts
+
+Set `applicationManifest` in your trusted operator module to publish your project's Workflow types, Task Queues, and message schemas.
+
+```sh
+temporal application describe --module ./operator.mjs --input '{"namespace":"default"}'
+temporal mcp --namespace default --module ./operator.mjs
+```
+
+In MCP, use `temporal_application_describe`. The report identifies its project source and revision. The gateway checks declared start arguments and Task Queues and validates declared Signal, Query, and Update arguments before dispatch. Existing-run validation needs permission to Describe the exact Run. For atomic with-start calls, validation uses the requested Workflow type, including when Temporal may reuse a run. Calls with `encoding: "wire"` bypass validation for that argument group. Without an operator module declaring a manifest, the standard Temporal commands work as before.
+
 ## Connection profiles and doctor
 
 Put named profiles in `profiles.json` in the toolkit configuration directory. On macOS the directory is `~/Library/Application Support/temporal-toolkit`. On Linux it is `$XDG_CONFIG_HOME/temporal-toolkit` or `~/.config/temporal-toolkit`. On Windows it is `%APPDATA%/temporal-toolkit`. Use `--profiles-file PATH` or `TEMPORAL_PROFILES_FILE` to select another file.

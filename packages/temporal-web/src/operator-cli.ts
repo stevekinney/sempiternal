@@ -22,6 +22,7 @@ import {
   resolveOperatorConnection,
 } from './operator-configuration.js';
 import { readOperatorInput } from './operator-input.js';
+import { applicationManifestOperation } from './application-manifest.js';
 import { historyCompareOperation } from './history-comparison.js';
 import { doctorOperation } from './doctor.js';
 import { diagnoseTemporalConnection } from './server/doctor.js';
@@ -361,6 +362,7 @@ async function main() {
         id === doctorOperation.descriptor.id ||
         id === historyCompareOperation.descriptor.id ||
         id === schemaOperation.descriptor.id ||
+        id === applicationManifestOperation.descriptor.id ||
         (id.startsWith('view.') && id !== 'view.run') ||
         id.startsWith('host.')
       )

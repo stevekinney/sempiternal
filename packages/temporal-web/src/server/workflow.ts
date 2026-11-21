@@ -1,3 +1,5 @@
+import { createApplicationInputValidation } from './application-manifest.js';
+import type { ApplicationManifest } from '../application-manifest.js';
 import { inspectWorkflowStatus } from '../execution-information.js';
 import type {
   DataConverter,
@@ -79,16 +81,21 @@ const acknowledgement = (
 
 /** Install the explicit workflow RPC adapters for an already scoped SDK connection. */
 export function createWorkflowOperations(
-  { connection, workflowService: rpc }: TemporalConnection,
+  temporal: TemporalConnection,
   options: {
     identity: string;
+    applicationManifest?: ApplicationManifest;
     dataConverter?: DataConverter;
     historyExportMetadata?: (
       execution: WorkflowExecution,
     ) => ReplayMetadata | undefined | Promise<ReplayMetadata | undefined>;
   },
 ) {
-  const { identity } = options;
+  const { connection, workflowService: rpc } = temporal;
+  const { identity, applicationManifest } = options;
+  const validate = applicationManifest
+    ? createApplicationInputValidation(temporal, applicationManifest)
+    : undefined;
   const encode = createPayloadEncoder(options.dataConverter);
   const call = <T>(context: CallContext, operation: () => Promise<T>) =>
     scopedCall(connection, context, operation);
@@ -168,6 +175,7 @@ export function createWorkflowOperations(
   }
 
   return [
+    ...(validate ? [validate.discovery] : []),
     installOperation(operations.describe, async ({ selector }, context) => {
       const result = await call(context, () =>
         rpc.describeWorkflowExecution({
@@ -242,6 +250,7 @@ export function createWorkflowOperations(
       );
     }),
     installOperation(operations.start, async (input, context) => {
+      await validate?.start(input);
       const request = await startParameters(input);
       const result = await mutate(context, () =>
         rpc.startWorkflowExecution(request),
@@ -263,6 +272,7 @@ export function createWorkflowOperations(
       };
     }),
     installOperation(operations.signalWithStart, async (input, context) => {
+      await validate?.signalWithStart(input);
       const request = {
         ...(await startParameters(input)),
         signalName: input.signalName,
@@ -294,6 +304,7 @@ export function createWorkflowOperations(
       };
     }),
     installOperation(operations.query, async (input, context) => {
+      await validate?.existing('query', input, context);
       const queryArgs = await encode(
         input.arguments,
         workflowContext(input.execution),
@@ -328,6 +339,7 @@ export function createWorkflowOperations(
       };
     }),
     installOperation(operations.signal, async (input, context) => {
+      await validate?.existing('signal', input, context);
       const payloads = await encode(
         input.arguments,
         workflowContext(input.execution),
@@ -348,6 +360,7 @@ export function createWorkflowOperations(
       );
     }),
     installOperation(operations.update, async (input, context) => {
+      await validate?.existing('update', input, context);
       const request = await updateParameters(
         input.execution,
         input.execution.runId,
@@ -364,6 +377,7 @@ export function createWorkflowOperations(
       );
     }),
     installOperation(operations.updateWithStart, async (input, context) => {
+      await validate?.updateWithStart(input);
       const startWorkflow = await startParameters(input);
       const updateWorkflow = await updateParameters(
         input,
