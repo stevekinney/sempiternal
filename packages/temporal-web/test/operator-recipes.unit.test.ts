@@ -159,3 +159,110 @@ test('an accepted Update can complete with an undefined result', async () => {
     ['workflow.update', 'workflow.poll-update'],
   );
 });
+
+test('encoded input inspection retains its locator and encoding when the codec fails', async () => {
+  const payload = {
+    metadata: { encoding: encode('binary/fixture') },
+    data: encode('ciphertext'),
+  };
+  const history = {
+    execution,
+    source: 'history',
+    entries: [
+      {
+        eventId: '1',
+        type: 'workflow-execution-started',
+        eventType: 1,
+        metadata: {},
+        attributes: { input: { payloads: [payload] } },
+      },
+    ],
+  };
+  const fieldPath = [
+    'workflowExecutionStartedEventAttributes',
+    'input',
+    'payloads',
+    0,
+  ];
+  let online = true;
+  let denied = false;
+  const forbidden = new TemporalOperationError({
+    code: 'FORBIDDEN',
+    outcome: 'not-dispatched',
+    operationId: 'payload.decode',
+    retry: 'do-not-retry',
+    message: 'The payload is outside scope.',
+  });
+  const transport = createFakeTransport(context, ({ operation, input }) => {
+    if (operation === 'history.page') return history;
+    assert.equal(operation, 'payload.decode');
+    assert.deepEqual(input, { resource: execution, fieldPath });
+    if (denied) throw forbidden;
+    if (!online)
+      throw new TemporalOperationError({
+        code: 'CODEC',
+        outcome: 'not-dispatched',
+        operationId: 'payload.decode',
+        retry: 'do-not-retry',
+        message: 'The codec response could not be read.',
+      });
+    return {
+      original: { resource: execution, fieldPath, payload },
+      decoded: {
+        metadata: { encoding: encode('json/plain') },
+        data: encode('"decoded"'),
+      },
+      provenance: {
+        configurationId: 'test',
+        mode: 'server-http',
+        context: { ...context, namespace: 'default' },
+      },
+    };
+  });
+  const input = { execution, inputIndex: 0 };
+  const locator = {
+    execution,
+    eventId: '1',
+    inputIndex: 0,
+    recordedEncoding: 'binary/fixture',
+  };
+  assert.deepEqual(
+    await operatorRecipes.inspectEncodedWorkflowInput(transport, input),
+    {
+      ...locator,
+      state: 'inspected',
+      source: 'codec',
+      value: 'decoded',
+    },
+  );
+  online = false;
+  assert.deepEqual(
+    await operatorRecipes.inspectEncodedWorkflowInput(transport, input),
+    {
+      ...locator,
+      state: 'unavailable',
+      code: 'CODEC',
+    },
+  );
+  assert.deepEqual(
+    transport.calls.map(({ operation }) => operation),
+    ['history.page', 'payload.decode', 'history.page', 'payload.decode'],
+  );
+  assert.deepEqual(
+    await operatorRecipes.inspectEncodedWorkflowInput(transport, {
+      ...input,
+      inputIndex: 1,
+    }),
+    {
+      execution,
+      eventId: '1',
+      inputIndex: 1,
+      state: 'input-not-recorded',
+    },
+  );
+  denied = true;
+  await assert.rejects(
+    operatorRecipes.inspectEncodedWorkflowInput(transport, input),
+    (error) => error === forbidden,
+  );
+});

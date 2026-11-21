@@ -110,7 +110,7 @@ export default ({ identity, namespace }) => ({ identity, applicationManifest: ap
       proxy.address,
       namespace,
       directory,
-      module,
+      ['--module', module],
     );
     closeClient = client.close;
     const execution: WorkflowExecution = {

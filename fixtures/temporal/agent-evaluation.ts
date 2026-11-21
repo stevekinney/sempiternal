@@ -14,14 +14,15 @@ import {
   resetReviewCase,
   stuckCase,
 } from './agent-evaluation-tasks.ts';
-
 import { approvalUpdateCase } from './approval-update-evaluation.ts';
+import { encodedInputCase } from './encoded-input-evaluation.ts';
 
 const cases = {
   diagnoseStuckRun: stuckCase,
   recoverLostStart: lostStartCase,
   reviewResetPlan: resetReviewCase,
   runTypedWorkflowUpdate: approvalUpdateCase,
+  inspectEncodedWorkflowInput: encodedInputCase,
 };
 const { values: options } = parseArgs({
   options: {
@@ -38,6 +39,7 @@ if (options.list) {
     'recoverLostStart',
     'reviewResetPlan',
     'runTypedWorkflowUpdate',
+    'inspectEncodedWorkflowInput',
   ]);
   const selected = options.task ? [type.parse(options.task)] : type.options;
   let driver: Driver | undefined;

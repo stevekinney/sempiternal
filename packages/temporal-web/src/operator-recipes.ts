@@ -1,5 +1,5 @@
-import type { z } from 'zod';
-import { interpretPayload } from './codecs.js';
+import { z } from 'zod';
+import { interpretPayload, payloadOperations } from './codecs.js';
 import { workflowExplainOperation } from './workflow-explain.js';
 import { workflowOperations } from './workflow.js';
 import { resetPlanOperations, verifyResetPlan } from './reset-plans.js';
@@ -13,6 +13,7 @@ import type {
 } from './operation.js';
 import { TemporalOperationError } from './protocol.js';
 import type { OperationError } from './protocol.js';
+import { payloadSchema } from './wire.js';
 import type { WirePayload, WireValue } from './wire.js';
 
 /** Discover the operations used by each built-in, executable recipe. */
@@ -39,6 +40,14 @@ export const operatorRecipeCatalog = [
     ],
   },
   {
+    id: 'inspectEncodedWorkflowInput',
+    title: 'Inspect a recorded Workflow input through its Codec Server',
+    operations: [
+      workflowOperations.history.descriptor.id,
+      payloadOperations.decode.descriptor.id,
+    ],
+  },
+  {
     id: 'reviewResetPlan',
     title: 'Review a Workflow reset plan',
     operations: [
@@ -53,6 +62,16 @@ type Review = Omit<
   OperationInput<typeof resetPlanOperations.prepare>,
   'workflowTaskFinishEventId' | 'observedCurrentRunId'
 >;
+
+const startedInput = z.object({
+  input: z.object({ payloads: z.array(payloadSchema).optional() }).optional(),
+});
+const unavailableCodec = z.enum([
+  'CODEC',
+  'UNAVAILABLE',
+  'UNSUPPORTED',
+  'DEADLINE_EXCEEDED',
+]);
 
 /** Execute bounded operator recipes using the caller's scoped transport. */
 export const operatorRecipes = {
@@ -207,6 +226,88 @@ export const operatorRecipes = {
     return {
       ...identity,
       outcome: { type: 'success' as const, value: message.output.parse(value) },
+    };
+  },
+
+  /** Inspect a single recorded start input, preserving its locator when decoding fails. */
+  async inspectEncodedWorkflowInput(
+    transport: OperationTransport,
+    {
+      execution,
+      inputIndex,
+    }: { execution: WorkflowExecution; inputIndex: number },
+    options?: RequestOptions,
+  ) {
+    const index = z.number().int().nonnegative().parse(inputIndex);
+    const page = await transport.execute(
+      workflowOperations.history,
+      { execution, pageSize: 1 },
+      options,
+    );
+    if (referenceKey(page.execution) !== referenceKey(execution))
+      throw new Error('History resolved a different Workflow execution.');
+    const started = page.entries[0];
+    if (started?.type !== 'workflow-execution-started')
+      throw new Error('The Workflow start Event is unavailable on this Run.');
+    const locator = { execution, eventId: started.eventId, inputIndex: index };
+    const payload = startedInput.parse(started.attributes).input?.payloads?.[
+      index
+    ];
+    if (!payload) return { ...locator, state: 'input-not-recorded' as const };
+    const raw = interpretPayload(payload);
+    const evidence = {
+      ...locator,
+      ...('encoding' in raw &&
+        raw.encoding !== undefined && { recordedEncoding: raw.encoding }),
+    };
+    if (raw.state === 'interpreted')
+      return {
+        ...evidence,
+        state: 'inspected' as const,
+        source: 'history' as const,
+        value: raw.value,
+      };
+
+    const fieldPath = [
+      'workflowExecutionStartedEventAttributes',
+      'input',
+      'payloads',
+      index,
+    ];
+    const decoded = await transport
+      .execute(
+        payloadOperations.decode,
+        { resource: execution, fieldPath },
+        options,
+      )
+      .catch((error: unknown) => {
+        const failure =
+          error instanceof TemporalOperationError &&
+          unavailableCodec.safeParse(error.detail.code);
+        if (options?.signal?.aborted || !failure || !failure.success)
+          throw error;
+        return { code: failure.data };
+      });
+    if ('code' in decoded)
+      return { ...evidence, state: 'unavailable' as const, code: decoded.code };
+    if (
+      referenceKey(decoded.original.resource) !== referenceKey(execution) ||
+      decoded.original.fieldPath.length !== fieldPath.length ||
+      fieldPath.some(
+        (part, position) => decoded.original.fieldPath[position] !== part,
+      )
+    )
+      throw new Error(
+        'The decoder returned a different recorded payload location.',
+      );
+    const result = interpretPayload(decoded.decoded);
+    if (result.state !== 'interpreted')
+      return { ...evidence, state: 'uninterpretable' as const };
+    return {
+      ...evidence,
+      state: 'inspected' as const,
+      source: 'codec' as const,
+      value: result.value,
     };
   },
 

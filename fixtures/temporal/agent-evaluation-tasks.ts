@@ -26,6 +26,8 @@ import type { EvaluationDenial } from './agent-evaluation-client.ts';
 import { grpcResponseLoss } from './parity-transports.ts';
 import { runApprovalUpdateRecipe } from './approval-update-evaluation.ts';
 import type { ApprovalUpdateTask } from './approval-update-evaluation.ts';
+import { runEncodedInputRecipe } from './encoded-input-evaluation.ts';
+import type { EncodedInputTask } from './encoded-input-evaluation.ts';
 
 export type EvaluationFixture = Parameters<
   Parameters<typeof withTemporalFixture>[0]
@@ -41,6 +43,7 @@ export type Task = {
   | { id: 'diagnoseStuckRun'; execution: WorkflowExecution }
   | ({ id: 'recoverLostStart' } & Receipt)
   | ApprovalUpdateTask
+  | EncodedInputTask
   | { id: 'reviewResetPlan'; input: Review }
 );
 
@@ -484,6 +487,8 @@ export async function runReferenceRecipe(
       return operatorRecipes.recoverLostStart(transport, task);
     case 'runTypedWorkflowUpdate':
       return runApprovalUpdateRecipe(task, transport);
+    case 'inspectEncodedWorkflowInput':
+      return runEncodedInputRecipe(task, transport);
     case 'reviewResetPlan':
       return operatorRecipes.reviewResetPlan(transport, task.input);
   }

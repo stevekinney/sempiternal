@@ -41,7 +41,7 @@ export async function connectEvaluationClient(
   address: string,
   namespace: string,
   directory: string,
-  module?: string,
+  operatorArguments: readonly string[] = [],
 ) {
   const context = {
     connectionId: 'agent-evaluation',
@@ -66,7 +66,7 @@ export async function connectEvaluationClient(
           context.connectionId,
           '--receipt-directory',
           directory,
-          ...(module ? ['--module', module] : []),
+          ...operatorArguments,
         ],
         stderr: 'pipe',
       }),

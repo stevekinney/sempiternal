@@ -214,6 +214,7 @@ export async function grpcResponseLoss(
     string,
     ReturnType<typeof UpdateWorkflowExecutionResponse.decode>
   >();
+  const submittedStarts: string[] = [];
   const submittedUpdates: string[] = [];
   function forward(
     method: string,
@@ -256,12 +257,14 @@ export async function grpcResponseLoss(
     {
       startWorkflowExecution: unary('StartWorkflowExecution'),
       describeWorkflowExecution: unary('DescribeWorkflowExecution'),
+      getWorkflowExecutionHistory: unary('GetWorkflowExecutionHistory'),
       updateWorkflowExecution: unary('UpdateWorkflowExecution'),
       pollWorkflowExecutionUpdate: unary('PollWorkflowExecutionUpdate'),
     },
     {
       startWorkflowExecution: forward('StartWorkflowExecution', (request) => {
         const { requestId } = StartWorkflowExecutionRequest.decode(request);
+        submittedStarts.push(requestId);
         if (!startRequestIds.has(requestId)) return;
         return (response) => {
           if (accepted.has(requestId)) return false;
@@ -273,6 +276,7 @@ export async function grpcResponseLoss(
         };
       }),
       describeWorkflowExecution: forward('DescribeWorkflowExecution'),
+      getWorkflowExecutionHistory: forward('GetWorkflowExecutionHistory'),
       updateWorkflowExecution: forward('UpdateWorkflowExecution', (request) => {
         const id =
           UpdateWorkflowExecutionRequest.decode(request).request?.meta
@@ -306,6 +310,7 @@ export async function grpcResponseLoss(
     address: `127.0.0.1:${port}`,
     accepted,
     acceptedUpdates,
+    submittedStarts,
     submittedUpdates,
     close() {
       server.forceShutdown();
