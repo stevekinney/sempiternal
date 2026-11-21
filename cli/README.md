@@ -162,6 +162,10 @@ Keep the plan in the same access boundary as the operation inputs. Plans can con
 
 A trusted `--module` can return `execution: { planOnly: ['schedule.delete', 'workflow.reset'] }` to require a plan before those commands run through either CLI or MCP. Use `plan apply` for Schedule deletion and `workflow apply-reset-plan` for Workflow reset. Direct calls return `FORBIDDEN` with `outcome: "not-dispatched"`.
 
+## Reconcile existing Temporal configuration
+
+Pass one `desired` entry to `temporal reconciliation prepare --request-file desired.json`. For example, use `{"desired":[{"type":"schedule","namespace":"default","scheduleId":"hourly","set":{"paused":true,"notes":"Maintenance"},"clear":[]}]}`. Inspect the returned diff and submit its plan and digest to `temporal reconciliation apply`. Apply checks live state again, and unchanged settings cause zero writes. The supported fields are Schedule pause state, namespace description, custom Search Attributes, Worker-targeted Nexus endpoint routing and description, and Worker Deployment manager identity. Search Attribute additions and removals use separate plans. Schedule patch and namespace update have a race between the final read and write. Nexus and deployment updates also use native conflict tokens.
+
 ## Save a diagnostic view
 
 Give CLI and MCP the same `--views-directory PATH` to share saved views. Save or import a definition with `temporal view save --request-file view.json`. Query and export a definition with `temporal view get --input '{"namespace":"default","name":"recent-failures"}'`. `view list`, `view run`, and `view delete` use the same directory flag. The built-in `recent-failures` and `task-issues` views are read-only. A definition contains `name`, a versioned query `preset`, and optional `sinceSeconds`. A relative window expects a Visibility predicate and applies it to Start Time. Pass the returned `asOf` with a continuation cursor.

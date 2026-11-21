@@ -21,6 +21,7 @@ import { createBatchOperations } from './batch.js';
 import { createPayloadEncoder } from './data-converter.js';
 import { normalizeMessage } from './protobuf.js';
 import { createWorkflowRuleOperations } from './workflow-rules.js';
+import { searchAttributeTypeCodes } from './search-attribute-types.js';
 import {
   accepted,
   createRpcAdapters,
@@ -264,23 +265,13 @@ export function createAdministrationOperations(
     command(
       namespace.addSearchAttributes,
       async ({ namespace, attributes }, _, send) => {
-        const searchType = api.enums.v1.IndexedValueType;
-        const types = {
-          text: searchType.INDEXED_VALUE_TYPE_TEXT,
-          keyword: searchType.INDEXED_VALUE_TYPE_KEYWORD,
-          integer: searchType.INDEXED_VALUE_TYPE_INT,
-          double: searchType.INDEXED_VALUE_TYPE_DOUBLE,
-          boolean: searchType.INDEXED_VALUE_TYPE_BOOL,
-          datetime: searchType.INDEXED_VALUE_TYPE_DATETIME,
-          'keyword-list': searchType.INDEXED_VALUE_TYPE_KEYWORD_LIST,
-        };
         const response = await send(() =>
           connection.operatorService.addSearchAttributes({
             namespace,
             searchAttributes: Object.fromEntries(
               Object.entries(attributes).map(([key, value]) => [
                 key,
-                types[value],
+                searchAttributeTypeCodes[value],
               ]),
             ),
           }),

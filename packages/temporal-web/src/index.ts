@@ -55,6 +55,14 @@ export * from './worktree-development.js';
 export * from './application-manifest.js';
 export * from './operator-recipes.js';
 export * from './operation-recovery.js';
+export {
+  reconciliationDesiredSchema,
+  reconciliationOperations,
+  reconciliationPlanSchema,
+  verifyReconciliationPlan,
+  type ReconciliationDesired,
+  type ReconciliationPlan,
+} from './reconciliation.js';
 
 export {
   operationPlanOperations,

@@ -46,8 +46,10 @@ import { verifyWorkflowExplainParity } from './workflow-explain-parity.ts';
 import { verifyWorkflowResultParity } from './workflow-result-parity.ts';
 import { createSvelteParity } from './svelte-operator-parity.ts';
 import { verifyReceiptParity } from './receipt-parity.ts';
+import { verifyReconciliationParity } from './reconciliation-parity.ts';
 import {
   reconcileReceiptOperation,
+  reconciliationOperations,
   storedReceiptOperations,
 } from 'temporal-web';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
@@ -179,6 +181,7 @@ export async function verifyOperatorParity(
       operationPlanOperations,
       resetPlanOperations,
       storedReceiptOperations,
+      reconciliationOperations,
       savedViewOperations,
       workflowOperations,
       workflowControlOperations,
@@ -259,6 +262,16 @@ export async function verifyOperatorParity(
       ...probe,
     };
     const completedExplanation = await web(explain, { execution });
+    await verifyReconciliationParity({
+      namespace,
+      prefix,
+      executor,
+      request,
+      cli,
+      web,
+      tool,
+      svelte,
+    });
     await verifyReceiptParity({
       execution,
       taskQueue,

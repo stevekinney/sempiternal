@@ -88,7 +88,11 @@ Save the whole JSON artifact and use `verifyReplayCorpus` to check the scope, ex
 
 ### Recover operation receipts
 
-Use `reconcileReceiptOperation` with `recoveryReceiptSchema` to inspect an exact Workflow Run, an Update by Run and Update ID, or a batch by namespace and job ID. `RecoveryReceipt` carries only Temporal identities. These reads never resubmit the original mutation. `storedReceiptOperations.get` and `.list` use `storedStartReceiptSchema` and return a `StoredStartReceipt` summary for hosts that supply `receiptStore` to `createTemporalOperator`. Set the directory, exact endpoint partition, and owning principal. Only the matching principal, namespace, and connection scope can read the store.
+Use `reconcileReceiptOperation` with `recoveryReceiptSchema` to inspect an exact Workflow Run, an Update by Run and Update ID, or a batch by namespace and job ID. `RecoveryReceipt` carries only Temporal identities. These reads never resubmit the original mutation.
+
+### `storedReceiptOperations`
+
+Use `get` to read an exact stored receipt or `list` to page through receipts for the selected namespace. Both use `storedStartReceiptSchema` and return `StoredStartReceipt` summaries when the host supplies `receiptStore` to `createTemporalOperator`. Set a private directory, exact endpoint partition, and owning principal. Only the matching principal, namespace, and connection scope can read the store.
 
 ### Explain a Workflow run
 
@@ -97,6 +101,10 @@ Call `transport.execute(workflowExplainOperation, { execution })` with an exact 
 Read `events` for selected History transitions and failure or timeout types, and `blocking.work` for pending Workflow Tasks, Activities, child Workflows, Nexus operations, and timers. Describe supplies current Activity attempts. The report cites the Event ID when available and says when the available evidence leaves the blocker unknown. Payloads, failure messages, and raw server observations stay out of the report.
 
 The History sample reads at most four pages of 100 events in forward order. A partial sample identifies the limit, gap, or read failure. Timer findings require a complete sample. Describe, History, and Task Queue observations carry separate receipt times. Backlog is approximate, and recent poller counts describe the queue when sampled. These observations cannot establish historical saturation or prove which application condition a Workflow awaits.
+
+### `reconciliationOperations`
+
+`prepare` reads an existing resource for one requested diff, and `apply` rechecks the digest and live state before changing it. Both use `reconciliationDesiredSchema`, `reconciliationPlanSchema`, `ReconciliationDesired`, `ReconciliationPlan`, and `verifyReconciliationPlan`. Omitted fields are retained. Search Attribute removal, Nexus description removal, and manager clearing use `clear` explicitly.
 
 ### Execute operator recipes
 

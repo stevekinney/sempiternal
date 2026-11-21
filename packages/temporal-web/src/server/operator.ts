@@ -33,6 +33,8 @@ import { createWorkflowControlOperations } from './workflow-controls.js';
 import { createWorkflowStreamOperations } from './workflow-streams.js';
 import { installWorkflowExplain } from './workflow-explain.js';
 import { installReceiptRecovery } from './operation-recovery.js';
+import { installReconciliation } from './reconciliation.js';
+import { createTemporalReconciliationAdapter } from './reconciliation-adapters.js';
 import { installStoredReceipts } from '../operator-receipts.js';
 import { installWorkerDiagnosis } from './worker-presence.js';
 import { createWorkflowOperations } from './workflow.js';
@@ -102,6 +104,11 @@ export function createTemporalOperator(
       (...arguments_) => executeReviewed(...arguments_),
     ),
     installReceiptRecovery((...arguments_) => executor.execute(...arguments_)),
+    ...installReconciliation(
+      createTemporalReconciliationAdapter((...arguments_) =>
+        executor.execute(...arguments_),
+      ),
+    ),
     ...(options.receiptStore
       ? installStoredReceipts(options.receiptStore)
       : []),
