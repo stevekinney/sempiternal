@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types';
-import { createHttpHandler } from 'temporal-gateway/server';
+import { createHttpHandler } from 'temporal-web/server';
 import { executor, fixtureSession } from '#lib/fixture.server.js';
 
 export const POST: RequestHandler = (event) =>

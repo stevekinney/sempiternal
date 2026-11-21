@@ -1,21 +1,20 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Client } from '@temporalio/client';
-import { Worker } from '@temporalio/worker';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
-import proto from '@temporalio/proto';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
-import type { Capability, ReplayMetadata } from 'temporal-gateway';
-import { createHttpTransport } from 'temporal-gateway/http';
-import { bytesToBase64, workflowOperations } from 'temporal-gateway';
-import type { OperationTransport } from 'temporal-gateway';
+import type { Capability, ReplayMetadata } from 'temporal-web';
+import { createHttpTransport } from 'temporal-web/http';
+import { bytesToBase64, workflowOperations } from 'temporal-web';
+import type { OperationTransport } from 'temporal-web';
 import {
   createHttpHandler,
   createOperationExecutor,
   createWorkflowControlOperations,
   createWorkflowOperations,
-} from 'temporal-gateway/server';
+} from 'temporal-web/server';
 import { operationErrorMatches, until } from './environment.ts';
+import { verifyReplayRunner } from './replay-assertions.ts';
 
 export function fixtureTransport(
   client: Client,
@@ -157,11 +156,7 @@ export async function verifyWorkflowOperations(
     execution,
   });
   assert.deepEqual(exported.metadata, replay);
-  await Worker.runReplayHistory(
-    { workflowBundle },
-    proto.temporal.api.history.v1.History.fromObject(exported.history),
-    execution.workflowId,
-  );
+  await verifyReplayRunner(exported, workflowBundle);
 
   const events = [];
   let cursor: string | undefined;

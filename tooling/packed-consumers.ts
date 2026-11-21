@@ -52,6 +52,7 @@ function manifest(directory: string) {
     name: string;
     version: string;
     packageManager?: string;
+    bin?: Record<string, string>;
     scripts?: Record<string, string>;
     dependencies?: Record<string, string>;
     devDependencies?: Record<string, string>;
@@ -132,7 +133,7 @@ function checkPublicApiReadme(
   }
 }
 
-const packageNames = ['temporal-gateway', 'temporal-svelte'];
+const packageNames = ['temporal-web', 'temporal-svelte'];
 const tarballs = new Map<string, string>();
 mkdirSync(artifacts, { recursive: true });
 for (const name of packageNames) {
@@ -170,10 +171,15 @@ for (const name of packageNames) {
       );
     }
   }
+  if (name === 'temporal-web') {
+    const operator = packed.bin?.temporal;
+    assert.ok(operator && operator.startsWith('./'));
+    assert.ok(contents.includes(`package/${operator.slice(2)}`));
+  }
   if (name === 'temporal-svelte') {
     assert.equal(
-      packed.dependencies?.['temporal-gateway'],
-      manifest(join(root, 'packages', 'temporal-gateway')).version,
+      packed.dependencies?.['temporal-web'],
+      manifest(join(root, 'packages', 'temporal-web')).version,
     );
     assert.equal(
       packed.peerDependenciesMeta?.['@sveltejs/kit']?.optional,
@@ -236,7 +242,7 @@ try {
     writeFileSync(
       join(directory, 'pnpm-workspace.yaml'),
       `overrides:
-  temporal-gateway: 'file:${tarballs.get('temporal-gateway')}'
+  temporal-web: 'file:${tarballs.get('temporal-web')}'
 ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
     );
     if (fixture === 'svelte') {
@@ -255,6 +261,8 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
     }
     run('pnpm', ['install'], directory);
     if (fixture === 'svelte') {
+      const help = run('pnpm', ['exec', 'temporal', '--help'], directory);
+      assert.match(help, /Usage: temporal /);
       assert.ok(
         !existsSync(join(directory, 'node_modules', '@sveltejs', 'kit')),
       );
@@ -283,7 +291,7 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
         ) as { sources: string[] };
         assert.ok(
           !sources.some((source) =>
-            /@temporalio\/|grpc-js|fixture\.server|temporal-gateway[^\n]*\/server\//.test(
+            /@temporalio\/|grpc-js|fixture\.server|temporal-web[^\n]*\/server\//.test(
               source,
             ),
           ),

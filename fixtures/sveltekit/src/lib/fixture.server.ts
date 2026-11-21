@@ -1,10 +1,7 @@
-import { TemporalOperationError, workflowOperations } from 'temporal-gateway';
-import type { OperationError } from 'temporal-gateway';
-import {
-  createOperationExecutor,
-  installOperation,
-} from 'temporal-gateway/server';
-import type { RequestContext } from 'temporal-gateway/server';
+import { TemporalOperationError, workflowOperations } from 'temporal-web';
+import type { OperationError } from 'temporal-web';
+import { createOperationExecutor, installOperation } from 'temporal-web/server';
+import type { RequestContext } from 'temporal-web/server';
 import type { Cookies } from '@sveltejs/kit';
 
 export const liveFixtureRuns = new Map<

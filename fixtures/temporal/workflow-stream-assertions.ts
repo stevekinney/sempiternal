@@ -15,17 +15,17 @@ import {
   createWorkflowStreamSubscription,
   payloadSchema,
   workflowStreamOperations,
-} from 'temporal-gateway';
-import type { WorkflowExecution, WorkflowStreamCursor } from 'temporal-gateway';
-import { interpretPayload } from 'temporal-gateway/codecs';
-import { createHttpTransport } from 'temporal-gateway/http';
+} from 'temporal-web';
+import type { WorkflowExecution, WorkflowStreamCursor } from 'temporal-web';
+import { interpretPayload } from 'temporal-web/codecs';
+import { createHttpTransport } from 'temporal-web/http';
 import {
   createHttpHandler,
   createOperationExecutor,
   createServerPayloadDecoder,
   createWorkflowStreamOperations,
   normalizeMessage,
-} from 'temporal-gateway/server';
+} from 'temporal-web/server';
 import { operationErrorMatches, until } from './environment.ts';
 import { encryptedEncoding, fixtureCodec } from './fixture-envelope-codec.ts';
 import type { workflowStreamFixture } from './workflow-stream-fixture.ts';

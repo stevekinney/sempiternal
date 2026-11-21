@@ -2,18 +2,29 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { Client, Connection } from '@temporalio/client';
-import { workflowOperations } from 'temporal-gateway';
+import { workflowOperations } from 'temporal-web';
 import { z } from 'zod';
 import { authorizationRedirect, startOidcFixture } from '../oidc/provider.ts';
-import { toolkitExecutable } from '../../tooling/temporal-server.ts';
-import { startToolkitServer } from './environment.ts';
+import {
+  operatorEntry,
+  toolkitExecutable,
+} from '../../tooling/temporal-server.ts';
+import { startTemporalServer } from './environment.ts';
 import { cliInvoker, mcpInvoker } from './parity-transports.ts';
 import { fixtureTransport } from './workflow-assertions.ts';
 
@@ -121,15 +132,16 @@ async function verifyOIDC() {
         { mode: 0o600 },
       ),
     ]);
-    await using server = await startToolkitServer([namespace], {
+    await using server = await startTemporalServer([namespace], {
       serverExecutable: binary,
       jwksFile,
       uiPort,
       uiOIDCConfig,
     });
     const login = execute(
-      binary,
+      process.execPath,
       [
+        operatorEntry,
         'auth',
         'login',
         '--issuer',
@@ -178,7 +190,8 @@ async function verifyOIDC() {
     } finally {
       lines.close();
     }
-    const { stdout: status } = await execute(binary, [
+    const { stdout: status } = await execute(process.execPath, [
+      operatorEntry,
       'auth',
       'status',
       '--session-file',
@@ -189,6 +202,32 @@ async function verifyOIDC() {
       'fixture-user',
     );
     assert.doesNotMatch(status, /access_token|refresh_token/);
+
+    if (process.platform !== 'win32') {
+      const linkedSession = join(directory, 'linked-session.json');
+      await symlink(sessionFile, linkedSession);
+      const statusFor = (path: string) =>
+        execute(process.execPath, [
+          operatorEntry,
+          'auth',
+          'status',
+          '--session-file',
+          path,
+        ]);
+      await assert.rejects(
+        statusFor(linkedSession),
+        /could not use the configured OIDC session/,
+      );
+      await chmod(sessionFile, 0o644);
+      try {
+        await assert.rejects(
+          statusFor(sessionFile),
+          /could not use the configured OIDC session/,
+        );
+      } finally {
+        await chmod(sessionFile, 0o600);
+      }
+    }
 
     const flags = [
       '--address',
@@ -202,8 +241,8 @@ async function verifyOIDC() {
       '--oidc-session-file',
       sessionFile,
     ];
-    const cli = cliInvoker(binary, flags);
-    const mcp = await mcpInvoker(binary, flags);
+    const cli = cliInvoker(flags);
+    const mcp = await mcpInvoker(flags);
     try {
       const workflowId = `${namespace}-workflow`;
       const started = await cli('workflow.start', {
@@ -310,7 +349,13 @@ async function verifyOIDC() {
         (await mcp.invoke('workflow.describe', describe)).error?.code,
         'UNAUTHENTICATED',
       );
-      await execute(binary, ['auth', 'logout', '--session-file', sessionFile]);
+      await execute(process.execPath, [
+        operatorEntry,
+        'auth',
+        'logout',
+        '--session-file',
+        sessionFile,
+      ]);
       assert.equal(
         (await mcp.invoke('workflow.describe', describe)).error?.code,
         'UNAUTHENTICATED',

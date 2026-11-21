@@ -1,15 +1,20 @@
+import { environmentalist } from '@lostgradient/environmentalist';
+import { z } from 'zod';
 import { execFile, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
+import { parseArgs, promisify } from 'node:util';
 
 const workspace = fileURLToPath(new URL('../', import.meta.url));
+export const operatorEntry = fileURLToPath(
+  new URL('../packages/temporal-web/dist/operator-cli.js', import.meta.url),
+);
 const ownedDirectory = join(workspace, '.toolkit');
 const execute = promisify(execFile);
 let build: Promise<string> | undefined;
 
-/** Build the toolkit CLI once for the current launcher process. */
+/** Build the embedded Temporal server once for the current launcher process. */
 export function toolkitExecutable() {
   return (build ??= (async () => {
     mkdirSync(ownedDirectory, { recursive: true });
@@ -19,7 +24,7 @@ export function toolkitExecutable() {
     );
     const executable = join(
       directory,
-      process.platform === 'win32' ? 'temporal.exe' : 'temporal',
+      process.platform === 'win32' ? 'temporal-server.exe' : 'temporal-server',
     );
     try {
       await execute('go', ['build', '-buildvcs=false', '-o', executable, '.'], {
@@ -37,36 +42,84 @@ export function toolkitExecutable() {
   })());
 }
 
+/** Resolve the developer-facing launcher options before starting the native host. */
+export function resolveDevelopmentConfiguration(
+  argv = process.argv.slice(2),
+  env?: Record<string, string>,
+  cwd = process.cwd(),
+) {
+  // Keep the launcher's existing CLI syntax checks. Environmentalist resolves values across sources.
+  parseArgs({
+    args: argv,
+    options: {
+      port: { type: 'string' },
+      ui: { type: 'boolean' },
+      'persistence-config': { type: 'string' },
+      'codec-key-file': { type: 'string' },
+      'codec-module': { type: 'string' },
+      'codec-port': { type: 'string' },
+      'ui-codec-endpoint': { type: 'string' },
+    },
+  });
+  return environmentalist({
+    name: 'temporal-toolkit',
+    envPrefix: 'TOOLKIT_TEMPORAL',
+    argv,
+    env,
+    cwd,
+    schema: z.object({
+      port: z.number().int().min(0).max(65535).default(7233),
+      ui: z.boolean().default(false),
+      persistenceConfig: z.string().min(1).optional(),
+      codecKeyFile: z.string().min(1).optional(),
+      codecModule: z.string().min(1).optional(),
+      codecPort: z.number().int().min(0).max(65535).optional(),
+      uiCodecEndpoint: z.string().min(1).optional(),
+    }),
+  });
+}
+
 async function startDevelopmentServer() {
-  const args = process.argv.slice(2);
-  if (args.some((argument) => argument !== '--ui')) {
-    throw new Error('Usage: pnpm dev:temporal [--ui]');
-  }
-  const port = process.env.TOOLKIT_TEMPORAL_PORT ?? '7233';
-  const ui = args.includes('--ui');
-  const uiPort = Number(port) + 1000;
+  const options = await resolveDevelopmentConfiguration();
+  const uiPort = options.port + 1000;
   const dataDirectory = join(ownedDirectory, 'development');
-  mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
+  if (!options.persistenceConfig)
+    mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
+
   const executable = await toolkitExecutable();
   const child = spawn(
-    executable,
+    process.execPath,
     [
+      operatorEntry,
       'server',
       'start',
+      '--native-executable',
+      executable,
       '--shutdown-on-stdin-close',
       '--port',
-      port,
+      String(options.port),
       '--namespace',
       'default',
       '--namespace',
       'toolkit-development',
-      '--database',
-      join(dataDirectory, 'temporal.sqlite'),
-      ...(ui
-        ? ['--ui-port', String(uiPort > 65535 ? Number(port) - 1000 : uiPort)]
+      ...(options.persistenceConfig
+        ? ['--persistence-config', options.persistenceConfig]
+        : ['--database', join(dataDirectory, 'temporal.sqlite')]),
+      ...(options.ui
+        ? ['--ui-port', String(uiPort > 65535 ? options.port - 1000 : uiPort)]
+        : []),
+      ...(options.codecKeyFile
+        ? ['--codec-key-file', options.codecKeyFile]
+        : []),
+      ...(options.codecModule ? ['--codec-module', options.codecModule] : []),
+      ...(options.codecPort === undefined
+        ? []
+        : ['--codec-port', String(options.codecPort)]),
+      ...(options.uiCodecEndpoint
+        ? ['--ui-codec-endpoint', options.uiCodecEndpoint]
         : []),
     ],
-    { cwd: workspace, stdio: ['pipe', 'inherit', 'inherit'] },
+    { stdio: ['pipe', 'inherit', 'inherit'] },
   );
   const stop = () => child.stdin.end();
   process.on('SIGINT', stop);

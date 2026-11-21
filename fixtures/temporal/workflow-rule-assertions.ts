@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { namespaceOperations } from 'temporal-gateway';
-import type { OperationTransport, WorkflowExecution } from 'temporal-gateway';
+import { namespaceOperations } from 'temporal-web';
+import type { OperationTransport, WorkflowExecution } from 'temporal-web';
 import { operationErrorMatches } from './environment.ts';
 
 export async function verifyWorkflowRules(options: {

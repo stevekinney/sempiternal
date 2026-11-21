@@ -3,17 +3,24 @@ import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { Client, Connection } from '@temporalio/client';
 import Long from 'long';
-import { recordedAttribution, workflowOperations } from 'temporal-gateway';
-import type { WorkflowExecution } from 'temporal-gateway';
+import {
+  failureSchema,
+  recordedAttribution,
+  successSchema,
+  workflowOperations,
+} from 'temporal-web';
+import type { WorkflowExecution } from 'temporal-web';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
-import { toolkitExecutable } from '../../tooling/temporal-server.ts';
+import { operatorEntry } from '../../tooling/temporal-server.ts';
 import { cliInvoker, mcpInvoker } from './parity-transports.ts';
 import { verifyArchival } from './archival-assertions.ts';
 import {
   operationErrorMatches,
-  startToolkitServer,
+  startTemporalServer,
   until,
 } from './environment.ts';
 import { fixtureTransport } from './workflow-assertions.ts';
@@ -27,7 +34,7 @@ async function verifyServiceAuthentication() {
   const directory = await mkdtemp(join(output, 'service-auth-'));
   const connections: Connection[] = [];
   const failures: unknown[] = [];
-  let server: Awaited<ReturnType<typeof startToolkitServer>> | undefined;
+  let server: Awaited<ReturnType<typeof startTemporalServer>> | undefined;
   try {
     const { publicKey, privateKey } = generateKeyPairSync('rsa', {
       modulusLength: 2048,
@@ -90,7 +97,7 @@ history.retentionTimerJitterDuration:
 `,
       ),
     ]);
-    server = await startToolkitServer(['default'], {
+    server = await startTemporalServer(['default'], {
       jwksFile,
       archiveDirectory,
       dynamicConfigFile,
@@ -229,13 +236,45 @@ history.retentionTimerJitterDuration:
       '--bearer-token-file',
       bearerFile,
     ];
-    const binary = await toolkitExecutable();
-    const cli = cliInvoker(binary, flags);
-    const mcp = await mcpInvoker(binary, flags);
+    const cli = cliInvoker(flags);
+    const mcp = await mcpInvoker(flags);
+    const operator = new McpClient({
+      name: 'operator-bearer-parity',
+      version: '1',
+    });
     try {
+      await operator.connect(
+        new StdioClientTransport({
+          command: process.execPath,
+          args: [
+            operatorEntry,
+            'mcp',
+            '--address',
+            address,
+            '--namespace',
+            enabled,
+            '--context',
+            'auth-fixture',
+            '--bearer-token-file',
+            bearerFile,
+          ],
+        }),
+      );
       const describe = {
         selector: { ...protectedRun.execution, connectionId: 'auth-fixture' },
       };
+      const operatorDescribe = () =>
+        operator.callTool({
+          name: 'temporal_workflow_describe',
+          arguments: describe,
+        });
+      const read = successSchema.parse(
+        (await operatorDescribe()).structuredContent,
+      );
+      assert.equal(
+        workflowOperations.describe.output.parse(read.data).execution.runId,
+        protectedRun.execution.runId,
+      );
       assert.equal((await cli('workflow.describe', describe)).error, null);
       assert.equal(
         (await mcp.invoke('workflow.describe', describe)).error,
@@ -259,15 +298,24 @@ history.retentionTimerJitterDuration:
       await writeFile(bearerFile, token(principal, [`${enabled}:read`], -60));
       const denied = await mcp.invoke('workflow.describe', describe);
       assert.equal(denied.error?.code, 'FORBIDDEN');
+      assert.equal(
+        failureSchema.parse((await operatorDescribe()).structuredContent).error
+          .code,
+        'FORBIDDEN',
+      );
       const deniedReplay = await cli('workflow.start', start);
       assert.equal(deniedReplay.error?.code, 'FORBIDDEN');
       await writeFile(bearerFile, successfulBearer);
+      assert.equal(
+        successSchema.parse((await operatorDescribe()).structuredContent).ok,
+        true,
+      );
       assert.equal(
         (await mcp.invoke('workflow.describe', describe)).error,
         null,
       );
     } finally {
-      await mcp.close();
+      await Promise.all([mcp.close(), operator.close()]);
     }
 
     const archival = await verifyArchival(

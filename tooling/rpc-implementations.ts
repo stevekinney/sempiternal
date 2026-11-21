@@ -6,6 +6,9 @@ export const rpcImplementations: Record<string, string> = {
   AddSearchAttributes: 'namespace.add-search-attributes',
   RemoveSearchAttributes: 'namespace.remove-search-attributes',
   DeleteNamespace: 'namespace.delete',
+  AddOrUpdateRemoteCluster: 'cluster.connect',
+  ListClusters: 'cluster.list',
+  RemoveRemoteCluster: 'cluster.remove',
   DescribeWorkflowExecution:
     'workflow.describe, workflow.prepare-reset, attached-nexus.describe',
   ListWorkflowExecutions: 'workflow.search',
@@ -109,6 +112,9 @@ export const rpcImplementations: Record<string, string> = {
 };
 
 const fixtureOperations: Record<string, string> = {
+  AddOrUpdateRemoteCluster: 'fixtures/temporal/operator-parity.ts',
+  ListClusters: 'fixtures/temporal/operator-parity.ts',
+  RemoveRemoteCluster: 'fixtures/temporal/operator-parity.ts',
   UpdateWorkerConfig: 'fixtures/temporal/versioning.ts (unsupported)',
   CreateWorkerDeployment: 'fixtures/temporal/versioning.ts',
   CreateWorkerDeploymentVersion: 'fixtures/temporal/versioning.ts',

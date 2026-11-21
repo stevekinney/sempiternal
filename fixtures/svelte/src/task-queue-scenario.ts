@@ -1,5 +1,5 @@
-import { TemporalOperationError } from 'temporal-gateway';
-import { createFakeTransport } from 'temporal-gateway/testing';
+import { TemporalOperationError } from 'temporal-web';
+import { createFakeTransport } from 'temporal-web/testing';
 import { createTaskQueueResource } from 'temporal-svelte';
 
 export async function taskQueueSections() {

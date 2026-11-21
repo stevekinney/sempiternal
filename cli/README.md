@@ -1,24 +1,29 @@
-# Temporal CLI and MCP foundation
+# Temporal CLI and MCP
 
-This Go executable runs a local Temporal server and implements `workflow.describe` and `workflow.start`. The CLI and STDIO MCP use the same operation catalog, validation, namespace scope, and handlers. The TypeScript gateway has independent handlers and uses the same Workflow contracts for parity checks.
+Install `temporal-web` for the `temporal` CLI and STDIO MCP. Both use the same TypeScript operation schemas and handlers as the web gateway. Local `server start` also needs the embedded Temporal executable.
 
-## Build and run
-
-Use the Go version in `cli/go.mod`. From the repository root, build into the ignored artifact directory.
+## Shared operator commands
 
 ```sh
-mkdir -p artifacts
-(cd cli && go build -o ../artifacts/temporal .)
-./artifacts/temporal --help
-./artifacts/temporal schema
+temporal schema
+temporal workflow count --input '{"criteria":{"namespace":"default","query":""}}'
+temporal mcp --address 127.0.0.1:7233 --namespace default
 ```
+
+From a source checkout, run `pnpm --filter temporal-web run build` and use `node packages/temporal-web/dist/operator-cli.js` with the same arguments.
+
+`schema` lists every installed operation with input and output JSON Schemas and works without a Temporal connection. Use the operation ID, such as `workflow.start`, or pass its two parts as separate words. Supply arguments with `--input` or `--request-file` (use `-` for stdin). The CLI writes a JSON operation envelope to stdout and exits with status 1 for failures. Read `data` when `ok` is true and `error` when it is false. Workflow starts also report a `receipt` once the request ID has been recorded. MCP tool discovery exposes the executable input and result schemas. Tool names prefix the operation ID with `temporal_` and replace periods and hyphens with underscores.
+
+Both commands default to the `local` context and `default` namespace. Supply `--cluster` to authorize connection-scoped actions such as namespace listing or Nexus endpoint administration. Namespace-scoped calls still have to match `--namespace`. For authenticated servers, use `--bearer-token-file` and `--tls`. The token is read on each invocation. The trusted `--module` option can configure a Data Converter, resolve protected payloads, or register Workflow Streams. See the [gateway server exports](../packages/temporal-web/README.md#temporal-webserver).
+
+## Run Workflow commands
 
 The default target is `127.0.0.1:7233` in namespace `default` with context ID `local`. Set `--address`, `--namespace`, and `--context` explicitly when using another target. Use `--tls` for TLS with the system trust store. This foundation uses explicit connection flags and Temporal's built-in JSON payload representation. It has been verified against the repository's Temporal OSS 1.32.2 fixture.
 
 ```sh
-./artifacts/temporal workflow describe --workflow-id order-42 --output json
-./artifacts/temporal workflow describe --workflow-id order-42 --run-id 936ff03b-fb45-4d0c-b3c8-97266db720c1 --output json
-./artifacts/temporal workflow start --workflow-id order-42 --workflow-type Order --task-queue orders --request-id order-42-start --arguments '["order-42"]' --output json
+temporal workflow describe --workflow-id order-42 --output json
+temporal workflow describe --workflow-id order-42 --run-id 936ff03b-fb45-4d0c-b3c8-97266db720c1 --output json
+temporal workflow start --workflow-id order-42 --workflow-type Order --task-queue orders --request-id order-42-start --arguments '["order-42"]' --output json
 ```
 
 A Describe selector without a Run ID resolves the current Run. Describing a failed Workflow succeeds and reports the failure as the execution's status. A successful start acknowledges submission and returns the accepted Run ID. For nested options or already encoded payloads, use `--request-file` or `--input` with the request shape from `temporal schema`.
@@ -26,7 +31,7 @@ A Describe selector without a Run ID resolves the current Run. Describing a fail
 Launch STDIO MCP as a subprocess of an MCP client.
 
 ```sh
-./artifacts/temporal mcp --address 127.0.0.1:7233 --namespace default --context local
+temporal mcp --address 127.0.0.1:7233 --namespace default --context local
 ```
 
 The client can discover and call `temporal_workflow_describe` and `temporal_workflow_start`. Results use MCP structured content. Both tools run inside the configured namespace and context. Help and schema discovery work without a Temporal connection.
@@ -38,20 +43,30 @@ Both the CLI and STDIO MCP accept `--bearer-token-file PATH` for a host-issued T
 Register a public authorization-code client with your issuer and allow the loopback callback `http://127.0.0.1:<port>/oidc/callback`. Use `--callback-port` if the issuer requires a specific port. Configure the issuer to issue a Temporal access token with the audience and permissions expected by your Temporal Service.
 
 ```sh
-./artifacts/temporal auth login --issuer https://identity.example.com --client-id temporal-cli --address temporal.example.com:7233 --tls --session-file ~/.config/temporal-toolkit/work.json
-./artifacts/temporal workflow describe --address temporal.example.com:7233 --tls --namespace orders --workflow-id order-42 --oidc-session-file ~/.config/temporal-toolkit/work.json
-./artifacts/temporal mcp --address temporal.example.com:7233 --tls --namespace orders --oidc-session-file ~/.config/temporal-toolkit/work.json
-./artifacts/temporal auth status --session-file ~/.config/temporal-toolkit/work.json
-./artifacts/temporal auth logout --session-file ~/.config/temporal-toolkit/work.json
+temporal auth login --issuer https://identity.example.com --client-id temporal-cli --address temporal.example.com:7233 --tls --session-file ~/.config/temporal-toolkit/work.json
+temporal workflow describe --address temporal.example.com:7233 --tls --namespace orders --workflow-id order-42 --oidc-session-file ~/.config/temporal-toolkit/work.json
+temporal mcp --address temporal.example.com:7233 --tls --namespace orders --oidc-session-file ~/.config/temporal-toolkit/work.json
+temporal auth status --session-file ~/.config/temporal-toolkit/work.json
+temporal auth logout --session-file ~/.config/temporal-toolkit/work.json
 ```
 
 Open the displayed URL in your browser. Login uses PKCE and verifies the ID token and callback nonce. The CLI stores the resulting credentials in the private session file. CLI and MCP refresh expired access tokens through the configured issuer and share the rotated session file. Use `--scopes` to request provider-specific Temporal scopes. `auth status` shows identity, target, and expiry. `auth logout` clears the local session and leaves the browser’s issuer session under the issuer’s control. Use the same address and TLS mode you chose at login.
 
 ## Start a local server
 
+Run `pnpm dev:temporal` from the source checkout to build and start the server. To build the embedded executable for an installed CLI, use the Go version pinned in `cli/go.mod` and run these commands from the repository root:
+
 ```sh
-./artifacts/temporal server start
-./artifacts/temporal server start --port 0 --namespace orders --database ./orders.sqlite
+mkdir -p artifacts
+(cd cli && go build -o ../artifacts/temporal-server .)
+export TEMPORAL_NATIVE_EXECUTABLE="$PWD/artifacts/temporal-server"
+```
+
+You can also pass `--native-executable PATH` or put `temporal-server` on your PATH.
+
+```sh
+temporal server start
+temporal server start --port 0 --namespace orders --database ./orders.sqlite
 ```
 
 The command runs Temporal Server 1.32.2 in the foreground on loopback using SQLite. It uses port `7233` and namespace `default` unless you specify them. Use `--port 0` for an available port, repeat `--namespace` to provision multiple namespaces, and pass `--database` to keep state across restarts. Otherwise the command creates a temporary database and removes it at shutdown. Use `--ui-port 8233` to serve the bundled Web UI on loopback. Repeat `--dynamic-config-value KEY=YAML_VALUE` for inline settings or use `--dynamic-config-file PATH` for a Temporal YAML file with namespace constraints.
@@ -59,6 +74,8 @@ The command runs Temporal Server 1.32.2 in the foreground on loopback using SQLi
 For scripts, read the first line of stdout as JSON. It contains `address` and `namespaces` after the gRPC health check and namespace lookups pass. When enabled, the ready Web UI URL appears as `uiUrl`. Server logs go to stderr. Send SIGINT or SIGTERM to stop the process. For a managed subprocess, pass `--shutdown-on-stdin-close` and keep a pipe to stdin open. Closing the write end requests graceful shutdown, including when the parent exits unexpectedly and the OS closes the pipe. The server discards any bytes sent to the pipe. Wait for the server process to exit before reopening its database.
 
 Pass `--jwks-file PATH` to enable Temporal’s default JWT ClaimMapper and Authorizer on the local API. This option reads public keys from a local JWKS file. The server generates a separate in-memory mutual TLS identity for its internal RPCs. Use `--archive-directory PATH` to enable file-backed History and Visibility archival. Namespaces opt in individually, with `history` and `visibility` subdirectories as the default archive locations.
+
+For a multi-cluster development fixture, start a peer with `--cluster-name remote --initial-failover-version 2 --global-namespaces --port 0`. Give each peer a distinct name and failover version from 1 through 9. Use `cluster.connect`, `cluster.list`, or `cluster.remove` on the operator CLI with `--cluster`.
 
 For Web UI sign-in, register a web client with callback `http://127.0.0.1:8233/auth/sso/callback`. Save the provider settings in a private file and start the server with `--ui-port 8233 --ui-oidc-config PATH`. The file accepts Temporal Web UI OIDC provider settings, such as:
 
@@ -70,26 +87,86 @@ scopes: [openid, profile, offline_access]
 
 Supply `clientSecret` in that private file if the provider requires it. The Web UI forwards the issuer's access token to Temporal by default. To validate signed JWTs on the Temporal API itself, also supply `--jwks-file PATH` with that issuer's public JWKS. For ordinary local development, launch `server start` with the default configuration and connect without credential options.
 
+## Use an external persistence store
+
+```sh
+temporal server start --persistence-config ./temporal-persistence.yaml --namespace orders
+```
+
+Supply a trusted YAML file with Temporal's [`persistence` section](https://docs.temporal.io/references/service-configuration#persistence). For example, configure separate databases for Workflow state and Visibility on the same PostgreSQL instance.
+
+```yaml
+persistence:
+  numHistoryShards: 1
+  defaultStore: main
+  visibilityStore: visibility
+  datastores:
+    main:
+      sql: &postgres
+        pluginName: postgres12_pgx
+        databaseName: temporal
+        connectAddr: 127.0.0.1:5432
+        connectProtocol: tcp
+        user: temporal
+    visibility:
+      sql:
+        <<: *postgres
+        databaseName: temporal_visibility
+```
+
+Create the databases and install a compatible Temporal schema before startup. The embedded server checks SQL and Cassandra schema versions before reporting readiness. After startup it registers any missing requested namespaces through the Temporal API with a one-day retention period. Use `--database PATH` to persist SQLite locally, or omit both flags for a temporary SQLite database.
+
+`pnpm dev:temporal` uses Environmentalist to resolve its launcher settings from flags, `TOOLKIT_TEMPORAL_*` environment variables, and `temporal-toolkit.config.yaml` and other supported configuration sources. Pass `--persistence-config PATH`, set `TOOLKIT_TEMPORAL_PERSISTENCE_CONFIG`, or configure `persistenceConfig` in the project file. The embedded server reads the selected Temporal YAML file. Relative paths use the launcher's working directory.
+
+Run `pnpm test:postgresql` to verify schema checks, namespace registration, Workflow History, and Visibility across a restart. The test starts a disposable loopback PostgreSQL cluster using the standard tools reported by `pg_config --bindir`.
+
+## Run a Codec Server
+
+Create a private file containing 32 random bytes for the local AES-256-GCM codec.
+
+```sh
+mkdir -p .toolkit
+(umask 077 && openssl rand -out .toolkit/codec.key 32)
+temporal codec start --key-file .toolkit/codec.key --port 8081 --allow-origin http://127.0.0.1:8233
+```
+
+To start the codec together with Temporal and point the bundled Web UI at it, run:
+
+```sh
+temporal server start --ui-port 8233 --codec-key-file .toolkit/codec.key --codec-port 8081
+```
+
+Both modes bind the codec to loopback and support `--shutdown-on-stdin-close`. Use port `0` to allocate a port and read the endpoint from the JSON readiness line. The combined command reports `codecUrl` and allows the bundled Web UI origin automatically. Use `server start --ui-port 8233 --ui-codec-endpoint URL` to connect the Web UI to a separately hosted codec.
+
+For an existing SDK Payload Codec, run `temporal codec start --module ./codec.mjs` or pass `--codec-module ./codec.mjs` to `server start` or `pnpm dev:temporal`. The module must default-export the [Codec Server options](../packages/temporal-web/README.md#host-a-codec-server), for example `export default { codec: applicationPayloadCodec }`. Use a module you trust.
+
+The built-in codec uses the `binary/toolkit-aes-gcm` format. Reuse the same key to read its payloads. The Codec Server serves `POST /encode` and `POST /decode` for inline Temporal payloads. Configure your SDK's `DataConverter` to use the matching codec, or supply already encoded wire payloads to the CLI. The Workflow commands accept raw application values by default. You can run Temporal and the Web UI with neither a codec nor OIDC.
+
 ## Start recovery
 
 Start writes a local receipt before the RPC. The receipt binds the endpoint, effective target, request ID, and input fingerprint. It stores no application payload bytes. Confirmed acceptance records the Run ID separately and can be read back by repeating the same request.
 
 An ambiguous start returns `UNKNOWN_OUTCOME`, the original request ID, and reconciliation guidance. Keep the receipt directory available across invocations with `--receipt-directory`. Describe the Workflow and use available evidence to correlate the Run to the original request. A Workflow ID alone cannot identify which start created a Run. Retry only if the operation's verified idempotency rules permit it, with the original target, arguments, and request ID.
 
+## Replay encoded Histories in CI
+
+Install the toolkit with the matching `@temporalio/worker` version and build a candidate Workflow bundle. Capture complete Histories for closed Runs with `temporal history export`. Supply an exact Run reference and a trusted operator module that provides `historyExportMetadata`, then save each result's `data` field.
+
+```sh
+temporal history replay --bundle ./workflow-bundle.js --history ./captured-histories
+```
+
+Repeat `--history` to include multiple files or directories. A directory contributes its top-level JSON files in filename order. Pass `--module PATH` for a trusted JavaScript module that default-exports SDK replay options such as the original Data Converter. The command prints one JSON report and exits with status 1 if any input is invalid, replay fails, or the candidate Workflow code is nondeterministic against a supplied History.
+
+For browser integrations, `temporal-web` exports the encoded History and replay report schemas. A trusted Node host can resolve an approved bundle, run `replayHistories` from `temporal-web/server/replay`, and return a report for the UI. Treat encoded Histories and SDK error details as application data when deciding what to expose.
+
 ## Contracts and verification
 
-[The versioned Workflow contract](contracts/workflow-v1.json) is generated from the gateway schemas and shared with the Go dispatcher and MCP discovery. The contract covers typed operation data. The web gateway includes protocol-specific observations, and CLI and MCP include their result and receipt envelope. The parity fixture compares shared facts and checks actual Temporal state independently.
-
-With the repository's pinned Node and pnpm versions and Go available, run:
+The CLI and MCP generate their operation schemas from the same registry the web gateway uses. The parity fixture compares typed results across all three surfaces and confirms the resulting Workflow state on a running Temporal instance.
 
 ```sh
 (cd cli && go test ./...)
 pnpm test:parity
 ```
 
-The parity test builds the Go executable, starts one disposable Temporal server with its own `server start` command, and exercises real HTTP, CLI, and STDIO MCP calls. It checks exact versus chain reads, application and encoded payloads, accepted starts, and lost-response recovery. The recovery test verifies that only the original Run exists. After changes to gateway schemas, review the contract diff and regenerate with:
-
-```sh
-pnpm --filter temporal-gateway run build
-pnpm --filter @temporal-toolkit/temporal-fixture exec tsx shared-contract.ts --write
-```
+The parity fixture checks exact Run and current Run reads, application and encoded arguments, lost start responses, and clean shutdown when a parent process dies.

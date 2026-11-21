@@ -8,6 +8,7 @@ for (const scenario of [
   'nexusIdentitiesAndScope',
   'intersectionAttachmentCleanup',
   'taskQueueSections',
+  'sharedOperatorContracts',
 ]) {
   test(`plain Svelte resource lifecycle ${scenario}`, async ({ page }) => {
     await page.goto(`http://127.0.0.1:4173/?resource=${scenario}`);

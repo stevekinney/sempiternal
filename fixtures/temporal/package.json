@@ -26,7 +26,7 @@
     "long": "catalog:",
     "nexus-rpc": "catalog:",
     "protobufjs": "catalog:",
-    "temporal-gateway": "workspace:*",
+    "temporal-web": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -10,8 +10,8 @@ import {
   inspectHistoryEventDetails,
   nexusOperations,
   workflowOperations,
-} from 'temporal-gateway';
-import type { OperationTransport, WorkflowExecution } from 'temporal-gateway';
+} from 'temporal-web';
+import type { OperationTransport, WorkflowExecution } from 'temporal-web';
 import { operationErrorMatches, until } from './environment.ts';
 import { echoHandler } from './nexus-handler.ts';
 import { verifyStandaloneNexus } from './standalone-nexus-assertions.ts';

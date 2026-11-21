@@ -45,7 +45,7 @@
     }
   },
   "dependencies": {
-    "temporal-gateway": "workspace:*"
+    "temporal-web": "workspace:*"
   },
   "devDependencies": {
     "@sveltejs/kit": "catalog:",

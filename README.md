@@ -1,6 +1,6 @@
 # Temporal Toolkit
 
-This workspace contains a framework-independent web integration for self-hosted Temporal and Svelte 5 resources for building an operator interface. The applications under `fixtures/` exercise the public package surface. The [CLI and STDIO MCP foundation](cli/README.md) shares Workflow contracts with the gateway and provides a separate live parity gate.
+This workspace contains a framework-independent web integration for self-hosted Temporal and Svelte 5 resources for building an operator interface. The applications under `fixtures/` exercise the public package surface. The [operator CLI and STDIO MCP](cli/README.md#shared-operator-commands) use the same TypeScript handlers as the web gateway.
 
 The [browser playground](applications/playground/README.md) runs a bundled Workflow on real Temporal Server in a regular browser tab.
 
@@ -15,9 +15,11 @@ pnpm exec playwright install chromium
 pnpm verify
 ```
 
-The [toolkit CLI](cli/README.md) starts the local development and fixture servers with `temporal server start`. The launchers build the toolkit binary with Go. `pnpm test:parity` uses the same server command for HTTP, CLI, and STDIO MCP parity tests.
+The [toolkit CLI](cli/README.md) starts the local development and fixture servers with `temporal server start`. The TypeScript CLI supervises an embedded Temporal executable built with Go. `pnpm test:parity` uses the same server command for HTTP, CLI, and STDIO MCP parity tests.
 
-`pnpm test:temporal` runs a disposable server on loopback and provisions an owned namespace. `pnpm test:preview` enables the version-pinned Workflow Rules setting. `pnpm test:stress` exercises paginated history with bounded retention. `pnpm dev:temporal` starts a persistent loopback server with a repository-owned SQLite database. Run `pnpm dev:temporal --ui` to enable the bundled Web UI at `http://127.0.0.1:8233`.
+`pnpm test:temporal` runs a disposable server on loopback and provisions an owned namespace. `pnpm test:preview` enables the version-pinned Workflow Rules setting. `pnpm test:stress` exercises paginated history with bounded retention. `pnpm dev:temporal` starts a persistent loopback server with a repository-owned SQLite database. Run `pnpm dev:temporal --ui` to enable the bundled Web UI at `http://127.0.0.1:8233`. Add `--codec-key-file PATH` or `--codec-module PATH` to run the local Codec Server concurrently, or run `temporal codec start` on its own. See the [Codec Server commands](cli/README.md#run-a-codec-server).
+
+Use `pnpm dev:temporal --persistence-config PATH` to run against existing Temporal databases. See the [external persistence configuration](cli/README.md#use-an-external-persistence-store).
 
 Run `pnpm test:service-auth` to verify JWT authentication, namespace-scoped principal attribution, and file-backed History and Visibility archival. The fixture starts the embedded Temporal server on loopback with generated signing keys and a temporary archive directory. Run `pnpm test:oidc` to verify issuer login and refresh with the CLI, STDIO MCP, gateway, and bundled Web UI. The default local server and toolkit clients can run without OIDC configuration.
 
@@ -86,16 +88,18 @@ This excerpt shows the probe record from a smoke seed. The full manifest include
 
 | Entry | Use |
 | --- | --- |
-| `temporal-gateway` | Operation descriptors, DTOs, references, history indexing, diagnostic evidence, and query presets |
-| `temporal-gateway/http` | Scope-bound browser Fetch transport |
-| `temporal-gateway/codecs` | Codec transport and explicit payload projections |
-| `temporal-gateway/server` | Official SDK connection, allowlisted operation adapters, and application authorization |
-| `temporal-gateway/testing` | Deterministic transport fixtures |
+| `temporal-web` | Operation descriptors, DTOs, references, history indexing, diagnostic evidence, and query presets |
+| `temporal-web/http` | Scope-bound browser Fetch transport |
+| `temporal-web/codecs` | Codec transport and explicit payload projections |
+| `temporal-web/server` | Official SDK connection, allowlisted operation adapters, and application authorization |
+| `temporal` | Node CLI included with `temporal-web` for operator commands, STDIO MCP, local server startup, and Codec Server hosting |
+| `temporal-web/testing` | Deterministic transport fixtures |
+| `temporal-web/testing/server` | Disposable embedded servers with per-test seeding, persistence, and async disposal |
 | `temporal-svelte` | Read resources, workflow search, history, command tracking, and component-tree context |
 | `temporal-svelte/attachments` | Resource leases and opt-in intersection paging |
 | `temporal-svelte/kit` | URL, loader, and optional finite and live remote-query adapters |
 | `temporal-svelte/kit/server` | Server-only conversion to SvelteKit action results |
 
-See the [Kit integration guide](docs/integration.md#resource-ownership) for seeded finite queries and opt-in live queries with cursor recovery.
+See the [Kit integration guide](documentation/integration.md#resource-ownership) for seeded finite queries and opt-in live queries with cursor recovery.
 
-The [core README](packages/temporal-gateway/README.md) and [Svelte README](packages/temporal-svelte/README.md) document the exports and ship with their tarballs. See the [integration API guide](docs/api-reference.md), [compatibility matrix](docs/compatibility.md), [RPC coverage](docs/api-coverage.json), and [product-update coverage](docs/release-coverage.md) for cross-package conventions.
+The [core README](packages/temporal-web/README.md) and [Svelte README](packages/temporal-svelte/README.md) document the exports and ship with their tarballs. See the [integration API guide](documentation/api-reference.md), [compatibility matrix](documentation/compatibility.md), [RPC coverage](documentation/api-coverage.json), and [product-update coverage](documentation/release-coverage.md) for cross-package conventions.

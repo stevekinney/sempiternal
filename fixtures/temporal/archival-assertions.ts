@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Client } from '@temporalio/client';
 import proto from '@temporalio/proto';
-import { namespaceOperations, workflowOperations } from 'temporal-gateway';
-import { createHttpTransport } from 'temporal-gateway/http';
+import { namespaceOperations, workflowOperations } from 'temporal-web';
+import { createHttpTransport } from 'temporal-web/http';
 import {
   createAdministrationOperations,
   createHttpHandler,
   createOperationExecutor,
   createWorkflowOperations,
-} from 'temporal-gateway/server';
+} from 'temporal-web/server';
 import { operationErrorMatches, until } from './environment.ts';
 
 export async function verifyArchival(

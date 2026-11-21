@@ -1,6 +1,6 @@
 pnpm-lock.yaml
-docs/api-coverage.json
-docs/protobuf-coverage.json
+documentation/api-coverage.json
+documentation/protobuf-coverage.json
 artifacts/
 applications/playground/public/engine/
 .toolkit/

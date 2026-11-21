@@ -7,7 +7,7 @@ import proto from '@temporalio/proto';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { z } from 'zod';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
-import { probeDefinition, startToolkitServer, until } from './environment.ts';
+import { probeDefinition, startTemporalServer, until } from './environment.ts';
 
 const ownedRoot = fileURLToPath(
   new URL('../../.toolkit/fixtures/', import.meta.url),
@@ -237,10 +237,13 @@ export async function verifySavedManifest(input: string) {
   assert.equal(handlerNamespace, `${prefix}-nexus`);
   assert.equal(taskQueue, `${prefix}-workflow`);
   assert.equal(manifest.probe.workflowId, `${prefix}-probe`);
-  await using server = await startToolkitServer([namespace, handlerNamespace], {
-    database,
-    flags: manifest.featureFlags,
-  });
+  await using server = await startTemporalServer(
+    [namespace, handlerNamespace],
+    {
+      database,
+      flags: manifest.featureFlags,
+    },
+  );
   const environment = await TestWorkflowEnvironment.createFromExistingServer({
     address: server.address,
     namespace,

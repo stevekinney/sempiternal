@@ -4,10 +4,11 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "test:native": "tsx --test native-codec.test.ts",
     "test:contracts": "tsx --test codec-server.contract.test.ts"
   },
   "dependencies": {
-    "temporal-gateway": "workspace:*",
+    "temporal-web": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

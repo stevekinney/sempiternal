@@ -9,7 +9,7 @@ import {
   TemporalOperationError,
   workerOperations,
   workflowOperations,
-} from 'temporal-gateway';
+} from 'temporal-web';
 import type {
   MessageInput,
   OperationError,
@@ -19,7 +19,7 @@ import type {
   TaskQueueReference,
   TaskQueueSection,
   WorkflowSelector,
-} from 'temporal-gateway';
+} from 'temporal-web';
 import { untrack } from 'svelte';
 import { createCommandTracker } from './commands.svelte.js';
 import { createReadResource } from './read-resource.svelte.js';

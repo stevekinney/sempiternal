@@ -163,7 +163,7 @@ if (attributeFields.size)
   );
 
 const historyDefinitions = new URL(
-  '../packages/temporal-gateway/src/history-event-definitions.ts',
+  '../packages/temporal-web/src/history-event-definitions.ts',
   import.meta.url,
 );
 const generatedHistoryDefinitions = [
@@ -194,7 +194,7 @@ const failureInfo = failure.oneofs.failureInfo;
 if (!failureInfo) throw new Error('Missing Failure info variants');
 writeGenerated(
   new URL(
-    '../packages/temporal-gateway/src/failure-definitions.ts',
+    '../packages/temporal-web/src/failure-definitions.ts',
     import.meta.url,
   ),
   [
@@ -307,7 +307,7 @@ const artifacts = {
 };
 
 for (const [filename, value] of Object.entries(artifacts)) {
-  const target = new URL(`../docs/${filename}`, import.meta.url);
+  const target = new URL(`../documentation/${filename}`, import.meta.url);
   const expected = JSON.stringify(value, null, 2) + '\n';
   if (process.argv.includes('--check')) {
     if (readFileSync(target, 'utf8') !== expected) {

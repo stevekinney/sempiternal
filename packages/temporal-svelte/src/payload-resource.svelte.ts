@@ -1,12 +1,12 @@
-import { referenceKey } from 'temporal-gateway';
-import type { ConnectionContext } from 'temporal-gateway';
-import { projectPayload } from 'temporal-gateway/codecs';
+import { referenceKey } from 'temporal-web';
+import type { ConnectionContext } from 'temporal-web';
+import { projectPayload } from 'temporal-web/codecs';
 import type {
   Interpreter,
   PayloadDecoder,
   PayloadProjection,
   PayloadSource,
-} from 'temporal-gateway/codecs';
+} from 'temporal-web/codecs';
 import { createReadResource } from './read-resource.svelte.js';
 import type { ResourceResult } from './read-resource.svelte.js';
 

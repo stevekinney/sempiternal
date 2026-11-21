@@ -9,7 +9,7 @@
   "dependencies": {
     "oidc-provider": "catalog:",
     "openid-client": "catalog:",
-    "temporal-gateway": "workspace:*"
+    "temporal-web": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

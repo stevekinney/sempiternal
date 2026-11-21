@@ -1,8 +1,8 @@
 # temporal-svelte
 
-`temporal-svelte` adds reactive resources to the scoped operation contracts from `temporal-gateway`. Give a resource one owner for its data. Pass an SSR result from a loader, or activate a transport-owned resource in the browser. The root and attachments work in plain Svelte 5. The Kit entry points require SvelteKit.
+`temporal-svelte` adds reactive resources to the scoped operation contracts from `temporal-web`. Give a resource one owner for its data. Pass an SSR result from a loader, or activate a transport-owned resource in the browser. The root and attachments work in plain Svelte 5. The Kit entry points require SvelteKit.
 
-The package declares a `~5.58.0` Svelte peer and an optional `~3.4.0` Kit peer. When you install the local tarball, resolve its `temporal-gateway` dependency to the matching local core archive with a package manager override. [Svelte documentation](https://svelte.dev/docs/svelte/overview) · [SvelteKit documentation](https://svelte.dev/docs/kit/introduction)
+The package declares a `~5.58.0` Svelte peer and an optional `~3.4.0` Kit peer. When you install the local tarball, resolve its `temporal-web` dependency to the matching local core archive with a package manager override. [Svelte documentation](https://svelte.dev/docs/svelte/overview) · [SvelteKit documentation](https://svelte.dev/docs/kit/introduction)
 
 ## `temporal-svelte`
 
@@ -34,7 +34,7 @@ The package declares a `~5.58.0` Svelte peer and an optional `~3.4.0` Kit peer. 
   import { onDestroy } from 'svelte';
   import { createWorkflowSearchResource } from 'temporal-svelte';
   import { activateResource } from 'temporal-svelte/attachments';
-  import type { OperationTransport } from 'temporal-gateway';
+  import type { OperationTransport } from 'temporal-web';
 
   let { transport }: { transport: OperationTransport } = $props();
   let criteria = $state({ namespace: 'default', query: '' });
@@ -58,6 +58,10 @@ The package declares a `~5.58.0` Svelte peer and an optional `~3.4.0` Kit peer. 
 ### Operational resources and commands
 
 The finite operational factories take a `transport` getter, `readTarget`, and optional `initial` and `freshness` options. Replace the scope or target when the user changes connection, namespace, or execution.
+
+For any operation installed by your gateway host, call `transport.execute(operation, input)` with the matching typed contract from `temporal-web`. Use that call as the read callback in `createReadResource` or the dispatch callback in `createCommandTracker.run`. The same contract drives command-line and MCP discovery when the host uses `createTemporalOperator`.
+
+For replay results in the browser, let your host select an approved Workflow bundle and run replay with `temporal-web/server/replay`. Use `replayReportSchema` from `temporal-web` to validate the response. Track the request with `createCommandTracker` if your host exposes an action, or load a stored report with `createReadResource`.
 
 | Export | Use |
 | --- | --- |
@@ -93,3 +97,7 @@ Use `toTemporalActionResult` in a Kit server action. It returns a successful `Op
 ## OIDC-backed sessions
 
 Sign in through your application host and pass its authorization scope to the resource or transport. Use the authorization scope as part of the resource’s `scopeKey`, and change that key on session replacement or logout so protected results from the prior session are retired. The same resources work with a local Temporal server through a host without OIDC.
+
+## Optional payload decoding
+
+Pass a scoped decoder from `createHttpCodec` to `createPayloadResource` when the host configures a Codec Server. Keep the original wire value in the view and display the decoded projection separately. Change the decoder configuration ID when changing endpoint or codec settings. Without a decoder, the resource still renders the raw payload and interprets built-in encodings. Codec credentials belong to the host and can be configured independently of OIDC.

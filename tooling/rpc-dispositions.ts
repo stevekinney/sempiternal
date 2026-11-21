@@ -333,10 +333,10 @@ export const groups = [
   operator(
     'cluster',
     'command',
-    'deferred',
+    'server-only',
     'AddOrUpdateRemoteCluster RemoveRemoteCluster',
   ),
-  operator('cluster', 'read', 'deferred', 'ListClusters'),
+  operator('cluster', 'read', 'server-only', 'ListClusters'),
   operator(
     'nexus-endpoint',
     'read',

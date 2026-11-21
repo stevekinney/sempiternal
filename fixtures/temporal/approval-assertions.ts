@@ -5,14 +5,14 @@ import proto from '@temporalio/proto';
 import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import { Worker } from '@temporalio/worker';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
-import { workflowOperations } from 'temporal-gateway';
+import { workflowOperations } from 'temporal-web';
 import type {
   OperationOutput,
   WirePayload,
   WireValue,
   WorkflowExecution,
-} from 'temporal-gateway';
-import { interpretPayload } from 'temporal-gateway/codecs';
+} from 'temporal-web';
+import { interpretPayload } from 'temporal-web/codecs';
 import { approvalContract, projectApproval } from './approval-contract.ts';
 import { operationErrorMatches, until } from './environment.ts';
 import { fixtureTransport } from './workflow-assertions.ts';

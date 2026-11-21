@@ -11,7 +11,7 @@
     "@sveltejs/kit": "catalog:",
     "svelte": "catalog:",
     "temporal-svelte": "workspace:*",
-    "temporal-gateway": "workspace:*",
+    "temporal-web": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

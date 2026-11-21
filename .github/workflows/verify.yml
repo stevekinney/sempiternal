@@ -21,6 +21,12 @@ jobs:
           cache-dependency-path: cli/go.sum
       - run: go test ./...
         working-directory: cli
+      - run: node --test tooling/temporal-server.test.ts
+      - name: Verify embedded server with PostgreSQL
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql libpq-dev
+          pnpm test:postgresql
       - run: pnpm test:parity
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm verify
@@ -29,3 +35,4 @@ jobs:
       - name: Verify embedded JWT authentication and file archival
         run: pnpm test:service-auth
       - run: pnpm test:oidc
+      - run: pnpm test:codec

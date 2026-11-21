@@ -9,8 +9,8 @@ import {
   readTaskQueueSection,
   activityOperations,
   workerOperations,
-} from 'temporal-gateway';
-import type { OperationTransport, TaskQueueReference } from 'temporal-gateway';
+} from 'temporal-web';
+import type { OperationTransport, TaskQueueReference } from 'temporal-web';
 import { until } from './environment.ts';
 
 export async function verifyWorkerLifecycle(options: {

@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { workflowOperations } from 'temporal-gateway';
+import { workflowOperations } from 'temporal-web';
 import { z } from 'zod';
 import { until, withTemporalFixture } from './environment.ts';
 import {
@@ -20,7 +20,8 @@ import {
   type Invoke,
   type ParityResult,
 } from './parity-transports.ts';
-import { workflowContract } from './shared-contract.ts';
+import { operatorEntry } from '../../tooling/temporal-server.ts';
+import { verifyOperatorParity } from './operator-parity.ts';
 
 const moduleDirectory = fileURLToPath(new URL('../../cli', import.meta.url));
 const scratch = await mkdtemp(join(tmpdir(), 'temporal-parity-'));
@@ -47,10 +48,11 @@ async function verifyShutdownAfterParentDeath() {
     [
       '-e',
       `const { spawn } = require('node:child_process');
-      const server = spawn(process.argv[1], ['server', 'start', '--port', '0', '--shutdown-on-stdin-close'], {
+      const server = spawn(process.execPath, [process.argv[1], 'server', 'start', '--native-executable', process.argv[2], '--port', '0', '--shutdown-on-stdin-close'], {
         stdio: ['pipe', process.stdout, process.stderr],
       });
       process.send(server.pid);`,
+      operatorEntry,
       binary,
     ],
     {
@@ -140,16 +142,47 @@ try {
   await execute('go', ['build', '-buildvcs=false', '-o', binary, '.'], {
     cwd: moduleDirectory,
   });
-  const { stdout } = await execute(binary, ['schema']);
-  assert.deepEqual(JSON.parse(stdout), workflowContract);
-  const offline = await execute(binary, ['workflow', 'start', '--help']);
+  const offline = await execute(process.execPath, [
+    operatorEntry,
+    'workflow',
+    'start',
+    '--help',
+  ]);
   assert.match(offline.stdout, /request-id/);
-  const serverHelp = await execute(binary, ['server', 'start', '--help']);
+  const serverHelp = await execute(process.execPath, [
+    operatorEntry,
+    'server',
+    'start',
+    '--native-executable',
+    binary,
+    '--help',
+  ]);
   assert.match(serverHelp.stdout, /Usage: temporal server start/);
   assert.match(serverHelp.stdout, /--?shutdown-on-stdin-close/);
+  await assert.rejects(
+    execute(process.execPath, [
+      operatorEntry,
+      'server',
+      'start',
+      '--database',
+      'local.sqlite',
+      '--persistence-config',
+      'external.yaml',
+    ]),
+    /Use either --database or --persistence-config/,
+  );
   const earlyClose = execute(
-    binary,
-    ['server', 'start', '--port', '0', '--shutdown-on-stdin-close'],
+    process.execPath,
+    [
+      operatorEntry,
+      'server',
+      'start',
+      '--native-executable',
+      binary,
+      '--port',
+      '0',
+      '--shutdown-on-stdin-close',
+    ],
     { timeout: 20_000 },
   );
   earlyClose.child.stdin?.end();
@@ -159,6 +192,15 @@ try {
   await withTemporalFixture(
     async ({ environment, namespace, prefix, taskQueue }) => {
       const { client, address } = environment;
+      await verifyOperatorParity(
+        client,
+        address,
+        namespace,
+        prefix,
+        taskQueue,
+        binary,
+      );
+      console.log('Passed shared gateway CLI, MCP, and HTTP operator parity.');
       const describe = (workflowId: string, runId?: string) => ({
         selector:
           runId === undefined
@@ -213,7 +255,7 @@ try {
       ];
       try {
         web = await webInvoker(client, namespace, requestIDs.web);
-        mcp = await mcpInvoker(binary, connection('mcp'));
+        mcp = await mcpInvoker(connection('mcp'));
         const surfaces: {
           name: keyof typeof requestIDs;
           invoke: Invoke;
@@ -222,7 +264,7 @@ try {
           { name: 'web', invoke: web.invoke, accepted: web.accepted },
           {
             name: 'cli',
-            invoke: cliInvoker(binary, connection('cli')),
+            invoke: cliInvoker(connection('cli')),
             accepted: proxy.accepted,
           },
           { name: 'mcp', invoke: mcp.invoke, accepted: proxy.accepted },
@@ -387,7 +429,7 @@ try {
 
             if (name === 'mcp') {
               await mcp?.close();
-              mcp = await mcpInvoker(binary, connection('mcp'));
+              mcp = await mcpInvoker(connection('mcp'));
               invoke = mcp.invoke;
             }
 
@@ -405,6 +447,18 @@ try {
               lost,
             );
             assert.equal(replay.execution.runId, runId);
+            if (name !== 'web') {
+              const cached = await assertStart(
+                await invoke('workflow.start', lost),
+                lost,
+              );
+              assert.equal(cached.execution.runId, runId);
+              const conflict = await invoke('workflow.start', {
+                ...lost,
+                taskQueue: 'different-queue',
+              });
+              assert.equal(conflict.error?.code, 'CONFLICT');
+            }
             const durableHistory = await client.workflow
               .getHandle(lost.workflowId, runId)
               .fetchHistory();
@@ -444,7 +498,10 @@ try {
         proxy.close();
       }
     },
-    { serverExecutable: binary },
+    {
+      serverExecutable: binary,
+      flags: ['system.clusterMetadataRefreshInterval=1s'],
+    },
   );
 } finally {
   await rm(scratch, { recursive: true, force: true });

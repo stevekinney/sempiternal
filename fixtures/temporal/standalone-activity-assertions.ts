@@ -7,8 +7,8 @@ import { Worker } from '@temporalio/worker';
 import {
   activityOperations as activities,
   batchOperations,
-} from 'temporal-gateway';
-import type { OperationInput, OperationTransport } from 'temporal-gateway';
+} from 'temporal-web';
+import type { OperationInput, OperationTransport } from 'temporal-web';
 import { operationErrorMatches, until } from './environment.ts';
 
 const duration = (seconds: number) => ({ seconds: String(seconds), nanos: 0 });

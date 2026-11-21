@@ -17,23 +17,23 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import type { Client as TemporalClient } from '@temporalio/client';
 import proto from '@temporalio/proto';
 import {
-  type OperationError,
   type OperationInput,
   TemporalOperationError,
   workflowOperations,
-} from 'temporal-gateway';
-import { createHttpTransport } from 'temporal-gateway/http';
+} from 'temporal-web';
+import { createHttpTransport } from 'temporal-web/http';
 import {
   createHttpHandler,
   createOperationExecutor,
   createWorkflowOperations,
-} from 'temporal-gateway/server';
+} from 'temporal-web/server';
 import { z } from 'zod';
+
+import { operatorEntry } from '../../tooling/temporal-server.ts';
 
 const exec = promisify(execFile);
 export type OperationName = 'workflow.describe' | 'workflow.start';
 export const resultSchema = z.object({
-  schemaVersion: z.literal('temporal.cli/v1'),
   operation: z.enum(['workflow.describe', 'workflow.start']),
   outcome: z.enum(['succeeded', 'failed', 'unknown']),
   submission: z.enum(['none', 'accepted', 'rejected', 'unknown']),
@@ -59,23 +59,75 @@ export type Invoke = (
   input: unknown,
 ) => Promise<ParityResult>;
 
-export function cliInvoker(
-  binary: string,
+function readOperatorResult(
+  operation: OperationName,
+  input: unknown,
   connection: readonly string[],
-): Invoke {
+  value: unknown,
+) {
+  const envelope = z
+    .object({
+      ok: z.boolean(),
+      data: z.unknown().optional(),
+      error: z
+        .object({ code: z.string(), retry: z.string(), outcome: z.string() })
+        .optional(),
+      receipt: resultSchema.shape.receipt.optional(),
+    })
+    .parse(value);
+  const raw = z
+    .object({
+      selector: z
+        .object({ workflowId: z.string(), runId: z.string().optional() })
+        .optional(),
+      workflowId: z.string().optional(),
+    })
+    .safeParse(input).data;
+  const option = (name: string, fallback: string) => {
+    const index = connection.indexOf(name);
+    return index === -1 ? fallback : connection[index + 1];
+  };
+  const parsed = envelope.ok
+    ? workflowOperations[
+        operation === 'workflow.start' ? 'start' : 'describe'
+      ].output.parse(envelope.data)
+    : undefined;
+  const { observation: _observation, ...data } = parsed ?? {
+    observation: undefined,
+  };
+  const workflowId = raw?.selector?.workflowId ?? raw?.workflowId;
+  const runId = parsed?.execution.runId ?? raw?.selector?.runId;
+  return resultSchema.parse({
+    operation,
+    ...webOutcome(envelope.error),
+    ...(envelope.ok && operation === 'workflow.start'
+      ? { submission: 'accepted' }
+      : {}),
+    target: {
+      context: option('--context', 'local'),
+      namespace: option('--namespace', 'default'),
+      ...(workflowId === undefined ? {} : { workflowId }),
+      ...(runId === undefined ? {} : { runId }),
+    },
+    data: parsed ? data : null,
+    error: envelope.error ?? null,
+    receipt: envelope.receipt ?? null,
+  });
+}
+
+export function cliInvoker(connection: readonly string[]): Invoke {
   return async (operation, input) => {
     const args = [
-      ...operation.split('.'),
+      operatorEntry,
+      operation,
       ...connection,
-      '--output',
-      'json',
       '--input',
       JSON.stringify(input),
     ];
     let exit = 0;
     let stdout: string;
     try {
-      ({ stdout } = await exec(binary, args, { timeout: 20_000 }));
+      ({ stdout } = await exec(process.execPath, args, { timeout: 20_000 }));
     } catch (error) {
       const failure = z
         .object({ code: z.number(), stdout: z.string() })
@@ -83,56 +135,54 @@ export function cliInvoker(
       exit = failure.code;
       stdout = failure.stdout;
     }
-    const result = resultSchema.parse(JSON.parse(stdout));
-    assert.equal(
-      exit,
-      result.error === null
-        ? 0
-        : ({
-            UNKNOWN_OUTCOME: 9,
-            INVALID_INPUT: 2,
-            NOT_FOUND: 3,
-            FORBIDDEN: 4,
-            UNAUTHENTICATED: 4,
-            CONFLICT: 5,
-          }[result.error.code] ?? 1),
+    const result = readOperatorResult(
+      operation,
+      input,
+      connection,
+      JSON.parse(stdout),
     );
+    assert.equal(exit, result.error === null ? 0 : 1);
     return result;
   };
 }
 
-export async function mcpInvoker(
-  binary: string,
-  connection: readonly string[],
-) {
+export async function mcpInvoker(connection: readonly string[]) {
   const client = new McpClient({
     name: 'temporal-toolkit-parity',
     version: '1',
   });
   const transport = new StdioClientTransport({
-    command: binary,
-    args: ['mcp', ...connection],
+    command: process.execPath,
+    args: [operatorEntry, 'mcp', ...connection],
     stderr: 'pipe',
   });
-  await client.connect(transport);
-  const { tools } = await client.listTools();
-  assert.deepEqual(tools.map(({ name }) => name).sort(), [
-    'temporal_workflow_describe',
-    'temporal_workflow_start',
-  ]);
-  assert.ok(tools.every((tool) => tool.outputSchema));
-  return {
-    close: () => client.close(),
-    invoke: (async (operation, input) => {
-      const reply = await client.callTool({
-        name: `temporal_${operation.replace('.', '_')}`,
-        arguments: z.record(z.string(), z.unknown()).parse(input),
-      });
-      const result = resultSchema.parse(reply.structuredContent);
-      assert.equal(reply.isError === true, result.error !== null);
-      return result;
-    }) satisfies Invoke,
-  };
+  try {
+    await client.connect(transport);
+    const { tools } = await client.listTools();
+    assert.ok(tools.some(({ name }) => name === 'temporal_workflow_describe'));
+    assert.ok(tools.some(({ name }) => name === 'temporal_workflow_start'));
+    assert.ok(tools.every((tool) => tool.outputSchema));
+    return {
+      close: () => client.close(),
+      invoke: (async (operation, input) => {
+        const reply = await client.callTool({
+          name: `temporal_${operation.replace('.', '_')}`,
+          arguments: z.record(z.string(), z.unknown()).parse(input),
+        });
+        const result = readOperatorResult(
+          operation,
+          input,
+          connection,
+          reply.structuredContent,
+        );
+        assert.equal(reply.isError === true, result.error !== null);
+        return result;
+      }) satisfies Invoke,
+    };
+  } catch (error) {
+    await client.close();
+    throw error;
+  }
 }
 
 // Forward real protobuf bytes. The upstream Start response proves the server accepted
@@ -231,7 +281,7 @@ export async function grpcResponseLoss(
   };
 }
 
-function webOutcome(error?: OperationError) {
+function webOutcome(error?: { outcome: string }) {
   return error
     ? {
         outcome: error.outcome === 'unknown' ? 'unknown' : 'failed',
@@ -329,7 +379,6 @@ export async function webInvoker(
       if (workflowId) resultTarget.workflowId = workflowId;
       if (raw.selector?.runId) resultTarget.runId = raw.selector.runId;
       const base = {
-        schemaVersion: 'temporal.cli/v1' as const,
         operation: id,
         target: resultTarget,
         receipt: null,

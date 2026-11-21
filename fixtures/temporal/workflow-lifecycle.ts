@@ -7,7 +7,7 @@ import {
   wireRecordSchema,
   workflowControlOperations,
   workflowOperations,
-} from 'temporal-gateway';
+} from 'temporal-web';
 import { operationErrorMatches, until } from './environment.ts';
 import { verifyWorkflowRelationships } from './workflow-relationship-assertions.ts';
 import { fixtureTransport } from './workflow-assertions.ts';

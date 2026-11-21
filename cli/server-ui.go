@@ -24,7 +24,7 @@ type localWebUI struct {
 	stop func()
 }
 
-func startLocalUI(ctx context.Context, temporalAddress string, port int, oidcConfig string) (localWebUI, error) {
+func startLocalUI(ctx context.Context, temporalAddress string, port int, oidcConfig, codecEndpoint string) (localWebUI, error) {
 	auth, err := webUIAuthentication(oidcConfig, port)
 	if err != nil {
 		return localWebUI{}, err
@@ -41,6 +41,7 @@ func startLocalUI(ctx context.Context, temporalAddress string, port int, oidcCon
 		TemporalGRPCAddress: temporalAddress,
 		EnableUI:            true,
 		Auth:                auth,
+		Codec:               uiconfig.Codec{Endpoint: codecEndpoint},
 		CORS:                uiconfig.CORS{CookieInsecure: true},
 		HideLogs:            true,
 		DisableNewsFetch:    true,
@@ -100,10 +101,10 @@ func webUIAuthentication(path string, port int) (uiconfig.Auth, error) {
 	if err != nil || len(config) > maximumConfigBytes || yaml.Unmarshal(config, &provider) != nil {
 		return uiconfig.Auth{}, fmt.Errorf("invalid Web UI OIDC configuration file")
 	}
-	if !secureOIDCURL(provider.ProviderURL, true) || provider.ClientID == "" {
+	if !secureHTTPURL(provider.ProviderURL, true) || provider.ClientID == "" {
 		return uiconfig.Auth{}, fmt.Errorf("Web UI OIDC requires a provider URL and client ID")
 	}
-	if provider.IssuerUrl != "" && !secureOIDCURL(provider.IssuerUrl, strings.HasPrefix(provider.ProviderURL, "http://")) {
+	if provider.IssuerUrl != "" && !secureHTTPURL(provider.IssuerUrl, strings.HasPrefix(provider.ProviderURL, "http://")) {
 		return uiconfig.Auth{}, fmt.Errorf("invalid Web UI OIDC issuer URL")
 	}
 	callback := (&url.URL{
@@ -114,8 +115,17 @@ func webUIAuthentication(path string, port int) (uiconfig.Auth, error) {
 	}
 	provider.CallbackURL = callback
 	provider.Type = "oidc"
-	if !slices.Contains(provider.Scopes, oidcOpenIDScope) {
-		provider.Scopes = append([]string{oidcOpenIDScope}, provider.Scopes...)
+	if !slices.Contains(provider.Scopes, "openid") {
+		provider.Scopes = append([]string{"openid"}, provider.Scopes...)
 	}
 	return uiconfig.Auth{Enabled: true, Providers: []uiconfig.AuthProvider{provider}}, nil
+}
+
+func secureHTTPURL(raw string, localIssuer bool) bool {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Hostname() == "" || parsed.User != nil || parsed.Fragment != "" {
+		return false
+	}
+	return parsed.Scheme == "https" ||
+		(localIssuer && parsed.Scheme == "http" && net.ParseIP(parsed.Hostname()).IsLoopback())
 }

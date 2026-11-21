@@ -4,12 +4,12 @@ import {
   scheduleOperations,
   workflowExecutionSchema,
   workflowOperations,
-} from 'temporal-gateway';
+} from 'temporal-web';
 import type {
   OperationInput,
   OperationOutput,
   OperationTransport,
-} from 'temporal-gateway';
+} from 'temporal-web';
 import { operationErrorMatches, until } from './environment.ts';
 
 const time = (date: string) => ({

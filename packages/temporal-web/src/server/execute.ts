@@ -1,0 +1,404 @@
+import type { z } from 'zod';
+import {
+  canceled,
+  protocolVersion,
+  TemporalOperationError,
+} from '../protocol.js';
+import type { OperationEnvelope, OperationError } from '../protocol.js';
+import type {
+  Operation,
+  OperationDescriptor,
+  RequestOptions,
+} from '../operation.js';
+import type { ConnectionContext, ResourceReference } from '../references.js';
+import type { WireRecord } from '../wire.js';
+import type {
+  Access,
+  AuthorizationCheck,
+  RequestContext,
+} from './authorization.js';
+
+export type CallContext = {
+  request: RequestContext;
+  signal: AbortSignal;
+  deadline: number;
+  markDispatched(): void;
+  checkAuthorization(
+    operation: OperationDescriptor,
+    resource: ResourceReference,
+    input: unknown,
+  ): Promise<void>;
+};
+
+export type OperationAudit = {
+  phase: 'start' | 'finish' | 'indeterminate';
+  operationId: string;
+  principal: string;
+  resource: ResourceReference;
+  correlation?: WireRecord;
+  status?: OperationError['code'] | 'success';
+};
+
+type HandlerOptions = {
+  timeoutMs?: number;
+  audit?: (event: OperationAudit) => void;
+  unexpected?: (details: { operationId: string; name: string }) => void;
+};
+
+export type InstalledOperation = {
+  descriptor: OperationDescriptor;
+  input: z.ZodType;
+  output: z.ZodType;
+  invoke(
+    input: unknown,
+    request: RequestContext,
+    options?: RequestOptions,
+    hooks?: HandlerOptions,
+  ): Promise<OperationEnvelope<unknown>>;
+};
+
+function accessError(
+  access: Exclude<Access, 'allowed'>,
+  operationId: string,
+  resource: ResourceReference,
+) {
+  return new TemporalOperationError({
+    code: access === 'forbidden' ? 'FORBIDDEN' : 'UNAUTHENTICATED',
+    operationId,
+    resource,
+    message:
+      access === 'forbidden'
+        ? 'Access to this operation was denied.'
+        : 'The authorization session expired.',
+    retry: 'do-not-retry',
+    outcome: 'not-dispatched',
+  });
+}
+
+function readGrpcCode(error: unknown) {
+  if (
+    error &&
+    typeof error === 'object' &&
+    'code' in error &&
+    typeof error.code === 'number'
+  )
+    return error.code;
+}
+
+const grpcCodes = new Map<number, [OperationError['code'], string]>([
+  [1, ['CANCELED', 'The operation was canceled.']],
+  [3, ['INVALID_INPUT', 'Temporal rejected the operation parameters.']],
+  [4, ['DEADLINE_EXCEEDED', 'The Temporal operation deadline elapsed.']],
+  [5, ['NOT_FOUND', 'The Temporal resource was not found.']],
+  [6, ['CONFLICT', 'The Temporal resource already exists.']],
+  [7, ['FORBIDDEN', 'The Temporal service denied access.']],
+  [8, ['UNAVAILABLE', 'The Temporal service is temporarily rate limited.']],
+  [9, ['CONFLICT', 'A Temporal operation precondition failed.']],
+  [10, ['CONFLICT', 'The Temporal service aborted a concurrent operation.']],
+  [
+    12,
+    ['UNSUPPORTED', 'The Temporal service does not implement this operation.'],
+  ],
+  [14, ['UNAVAILABLE', 'The Temporal service is unavailable.']],
+  [16, ['UNAUTHENTICATED', 'Temporal service authentication failed.']],
+]);
+
+export function installOperation<
+  Input extends z.ZodType,
+  Output extends z.ZodType,
+>(
+  operation: Operation<Input, Output>,
+  handler: (
+    input: z.output<Input>,
+    context: CallContext,
+  ) => Promise<z.input<Output>>,
+): InstalledOperation {
+  const { descriptor } = operation;
+  const operationId = descriptor.id;
+  return {
+    descriptor,
+    input: operation.input,
+    output: operation.output,
+    async invoke(input, request, options = {}, hooks = {}) {
+      const failure = (error: OperationError): OperationEnvelope<never> => ({
+        version: protocolVersion,
+        ok: false,
+        error,
+      });
+      const parsed = operation.input.safeParse(input);
+      if (!parsed.success) {
+        return failure({
+          code: 'INVALID_INPUT',
+          operationId,
+          message: 'Invalid operation parameters.',
+          retry: 'do-not-retry',
+          outcome: 'not-dispatched',
+        });
+      }
+      const resource = operation.reference(parsed.data, request.scope);
+      const correlation = operation.correlation?.(parsed.data);
+      const audit = (
+        phase: OperationAudit['phase'],
+        status?: OperationAudit['status'],
+      ) => {
+        try {
+          hooks.audit?.({
+            phase,
+            operationId,
+            principal: request.principal,
+            resource,
+            correlation,
+            status,
+          });
+        } catch {
+          hooks.unexpected?.({ operationId, name: 'AuditHookError' });
+        }
+      };
+      const command = descriptor.behavior === 'command';
+      let dispatched = false;
+      let authFailure: TemporalOperationError | undefined;
+      const authController = new AbortController();
+      const timeoutMs = Math.min(
+        hooks.timeoutMs ?? 30_000,
+        options.timeoutMs ?? 60_000,
+      );
+      const deadline = Date.now() + timeoutMs;
+      const timeout = AbortSignal.timeout(timeoutMs);
+      const signals = [timeout, authController.signal];
+      if (request.revocation) signals.push(request.revocation);
+      if (options.signal) signals.push(options.signal);
+      const signal = AbortSignal.any(signals);
+
+      const authorize = async (check: AuthorizationCheck) => {
+        if (
+          request.revocation?.aborted ||
+          (request.expiresAt !== undefined && request.expiresAt <= Date.now())
+        ) {
+          throw accessError('unauthenticated', operationId, check.resource);
+        }
+        signal.throwIfAborted();
+        const access = await request.authorize(check);
+        if (access !== 'allowed')
+          throw accessError(access, operationId, check.resource);
+        signal.throwIfAborted();
+      };
+      const check = {
+        operation: descriptor,
+        resource,
+        input: parsed.data,
+        signal,
+      };
+      let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+      let revalidateTimer: ReturnType<typeof setTimeout> | undefined;
+      const expire = () => {
+        authFailure = accessError('unauthenticated', operationId, resource);
+        authController.abort(authFailure);
+      };
+      const scheduleRevalidation = (interval: number) => {
+        revalidateTimer = setTimeout(async () => {
+          try {
+            await authorize(check);
+            if (!signal.aborted) scheduleRevalidation(interval);
+          } catch (error) {
+            authFailure =
+              error instanceof TemporalOperationError
+                ? error
+                : accessError('unauthenticated', operationId, resource);
+            authController.abort(authFailure);
+          }
+        }, interval);
+      };
+
+      try {
+        if (resource.connectionId !== request.scope.connectionId)
+          throw accessError('forbidden', operationId, resource);
+        await authorize(check);
+        const capability = await request.capability?.(descriptor.capability);
+        if (capability && capability.state !== 'supported') {
+          const codes = {
+            disabled: 'DISABLED',
+            unsupported: 'UNSUPPORTED',
+            forbidden: 'FORBIDDEN',
+            unknown: 'CAPABILITY_UNKNOWN',
+          } as const;
+          return failure({
+            code: codes[capability.state],
+            operationId,
+            resource,
+            message: 'The capability is unavailable in this security context.',
+            retry: 'do-not-retry',
+            outcome: 'not-dispatched',
+          });
+        }
+        if (request.expiresAt !== undefined) {
+          expiryTimer = setTimeout(
+            expire,
+            Math.max(
+              0,
+              Math.min(request.expiresAt - Date.now(), 2_147_483_647),
+            ),
+          );
+        }
+        if (descriptor.behavior === 'observation') {
+          scheduleRevalidation(
+            Math.max(10, Math.min(request.revalidateEveryMs ?? 5_000, 30_000)),
+          );
+        }
+        signal.throwIfAborted();
+        audit('start');
+        const value = await handler(parsed.data, {
+          request,
+          deadline,
+          signal,
+          markDispatched() {
+            signal.throwIfAborted();
+            dispatched = true;
+          },
+          checkAuthorization: (operation, resource, input) =>
+            authorize({ operation, resource, input, signal }),
+        });
+        await authorize(check);
+        const output = operation.output.safeParse(value);
+        if (!output.success) throw new Error('Operation returned invalid data');
+        audit('finish', 'success');
+        return { version: protocolVersion, ok: true, data: output.data };
+      } catch (cause) {
+        const grpcCode = readGrpcCode(cause);
+        const grpc =
+          grpcCode === undefined ? undefined : grpcCodes.get(grpcCode);
+        const unavailable =
+          grpcCode === undefined || [1, 2, 4, 13, 14].includes(grpcCode);
+        if (
+          command &&
+          dispatched &&
+          unavailable &&
+          !(cause instanceof TemporalOperationError)
+        ) {
+          audit('indeterminate', 'UNKNOWN_OUTCOME');
+          return failure({
+            code: 'UNKNOWN_OUTCOME',
+            operationId,
+            resource,
+            correlation,
+            grpcCode,
+            message: 'The Temporal operation outcome could not be confirmed.',
+            retry: 'reconcile-first',
+            outcome: 'unknown',
+          });
+        }
+        const access =
+          authFailure ??
+          (request.revocation?.aborted
+            ? accessError('unauthenticated', operationId, resource)
+            : undefined);
+        const explicit =
+          access ??
+          (cause instanceof TemporalOperationError ? cause : undefined);
+        if (explicit) {
+          audit('finish', explicit.detail.code);
+          return failure({
+            ...explicit.detail,
+            operationId,
+            resource,
+            correlation: correlation ?? explicit.detail.correlation,
+          });
+        }
+        if (options.signal?.aborted)
+          return failure({ ...canceled(operationId).detail, resource });
+        const status = timeout.aborted
+          ? (['DEADLINE_EXCEEDED', 'The operation deadline elapsed.'] as const)
+          : grpc;
+        if (status) {
+          audit('finish', status[0]);
+          return failure({
+            code: status[0],
+            message: status[1],
+            operationId,
+            resource,
+            correlation,
+            grpcCode,
+            retry:
+              !command &&
+              ['UNAVAILABLE', 'DEADLINE_EXCEEDED'].includes(status[0])
+                ? 'safe-to-retry'
+                : 'do-not-retry',
+            outcome: dispatched ? 'rejected' : 'not-dispatched',
+          });
+        }
+        hooks.unexpected?.({
+          operationId,
+          name: cause instanceof Error ? cause.name : 'Error',
+        });
+        audit('finish', 'INTERNAL');
+        return failure({
+          code: 'INTERNAL',
+          operationId,
+          resource,
+          message: 'The operation could not be completed.',
+          retry: 'unknown',
+          outcome: 'not-dispatched',
+        });
+      } finally {
+        authController.abort();
+        clearTimeout(expiryTimer);
+        clearTimeout(revalidateTimer);
+      }
+    },
+  };
+}
+
+export function createOperationExecutor(
+  operations: readonly InstalledOperation[],
+  options: HandlerOptions = {},
+) {
+  const allowed = new Map(
+    operations.map((operation) => [operation.descriptor.id, operation]),
+  );
+  if (allowed.size !== operations.length)
+    throw new Error('Duplicate operation ID in the installed registry');
+  return {
+    descriptor(id: string) {
+      return allowed.get(id)?.descriptor;
+    },
+    async execute(
+      id: string,
+      input: unknown,
+      claimedScope: ConnectionContext,
+      request: RequestContext,
+      call?: RequestOptions,
+    ): Promise<OperationEnvelope<unknown>> {
+      if (
+        claimedScope.connectionId !== request.scope.connectionId ||
+        claimedScope.authorizationKey !== request.scope.authorizationKey
+      ) {
+        return {
+          version: protocolVersion,
+          ok: false,
+          error: {
+            ...accessError('unauthenticated', id, {
+              kind: 'connection',
+              connectionId: request.scope.connectionId,
+            }).detail,
+            resource: undefined,
+          },
+        };
+      }
+      const operation = allowed.get(id);
+      if (!operation)
+        return {
+          version: protocolVersion,
+          ok: false,
+          error: {
+            code: 'INVALID_INPUT',
+            operationId: id,
+            message: 'Unknown operation.',
+            retry: 'do-not-retry',
+            outcome: 'not-dispatched',
+          },
+        };
+      return operation.invoke(input, request, call, options);
+    },
+  };
+}
+
+export type OperationExecutor = ReturnType<typeof createOperationExecutor>;

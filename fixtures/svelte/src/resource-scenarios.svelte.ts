@@ -5,13 +5,14 @@ import {
   createHistoryResource,
   createWorkflowSearchResource,
 } from 'temporal-svelte';
-import { TemporalOperationError } from 'temporal-gateway';
+import { TemporalOperationError } from 'temporal-web';
+import { sharedOperatorContracts } from './operator-scenario.js';
 import type {
   HistoryPage,
   OperationError,
   WorkflowExecution,
-} from 'temporal-gateway';
-import { createFakeTransport } from 'temporal-gateway/testing';
+} from 'temporal-web';
+import { createFakeTransport } from 'temporal-web/testing';
 import { loadMoreWhenVisible } from 'temporal-svelte/attachments';
 
 const execution: WorkflowExecution = {
@@ -421,4 +422,6 @@ export const resourceScenarios = {
     nexusIdentitiesAndScope(execution, context, check, failure, reject),
   intersectionAttachmentCleanup,
   taskQueueSections,
+  sharedOperatorContracts: () =>
+    sharedOperatorContracts(execution, context, check),
 };

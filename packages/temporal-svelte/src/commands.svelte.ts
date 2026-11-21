@@ -1,14 +1,10 @@
-import {
-  canceled,
-  referenceKey,
-  TemporalOperationError,
-} from 'temporal-gateway';
+import { canceled, referenceKey, TemporalOperationError } from 'temporal-web';
 import type {
   OperationDescriptor,
   OperationError,
   ResourceReference,
   WireRecord,
-} from 'temporal-gateway';
+} from 'temporal-web';
 import { resourceError } from './read-resource.svelte.js';
 
 type CommandState = {

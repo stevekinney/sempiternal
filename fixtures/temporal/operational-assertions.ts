@@ -12,20 +12,14 @@ import {
   wireRecordSchema,
   workflowControlOperations,
   workflowOperations,
-} from 'temporal-gateway';
-import type { OperationTransport } from 'temporal-gateway';
-import { createHttpTransport } from 'temporal-gateway/http';
+} from 'temporal-web';
+import type { OperationTransport } from 'temporal-web';
+import { createHttpTransport } from 'temporal-web/http';
 import {
   connectTemporal,
-  createActivityOperations,
-  createAdministrationOperations,
   createHttpHandler,
-  createNexusOperations,
-  createOperationExecutor,
-  createWorkerOperations,
-  createWorkflowControlOperations,
-  createWorkflowOperations,
-} from 'temporal-gateway/server';
+  createTemporalOperator,
+} from 'temporal-web/server';
 import { verifyNexus } from './nexus-assertions.ts';
 import { verifyWorkflowRules } from './workflow-rule-assertions.ts';
 import { verifyTaskQueueFairness } from './fairness-assertions.ts';
@@ -226,21 +220,7 @@ export async function verifyOperationalDomains(options: {
     address: environment.address,
   });
   const settings = { identity: 'toolkit-operations' };
-  const scoped = { connection, workflowService: client.workflowService };
-  const executor = createOperationExecutor([
-    ...createWorkflowOperations(scoped, settings),
-    ...createWorkflowControlOperations(scoped, settings.identity),
-    ...createWorkerOperations(scoped, settings.identity),
-    ...createActivityOperations(scoped, settings),
-    ...createAdministrationOperations(
-      { connection, workflowService: client.workflowService },
-      settings,
-    ),
-    ...createNexusOperations(
-      { connection, workflowService: client.workflowService },
-      settings,
-    ),
-  ]);
+  const { executor } = createTemporalOperator(client, settings);
   const origin = 'http://localhost';
   const connectionId = 'fixture';
   const administrationNamespace = `${prefix}-administration`;

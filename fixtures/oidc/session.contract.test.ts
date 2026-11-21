@@ -2,15 +2,15 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import * as oidc from 'openid-client';
-import { TemporalOperationError, workflowOperations } from 'temporal-gateway';
+import { TemporalOperationError, workflowOperations } from 'temporal-web';
 import {
   createAuthorizationScopes,
   createHttpHandler,
   createOperationExecutor,
   createSessionRefresh,
   installOperation,
-} from 'temporal-gateway/server';
-import { createHttpTransport } from 'temporal-gateway/http';
+} from 'temporal-web/server';
+import { createHttpTransport } from 'temporal-web/http';
 import { authorizationRedirect, startOidcFixture } from './provider.ts';
 
 test('OIDC expiry, coalesced refresh, logout, and failed refresh revoke the old authorization scope', async () => {

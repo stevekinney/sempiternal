@@ -1,8 +1,5 @@
-import { TemporalOperationError } from 'temporal-gateway';
-import { spawn } from 'node:child_process';
+import { TemporalOperationError } from 'temporal-web';
 import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
-import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { setTimeout } from 'node:timers/promises';
 import {
@@ -10,7 +7,6 @@ import {
   SearchAttributeType,
 } from '@temporalio/common';
 import proto from '@temporalio/proto';
-import { z } from 'zod';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import {
   bundleWorkflowCode,
@@ -18,6 +14,10 @@ import {
   Runtime,
   Worker,
 } from '@temporalio/worker';
+import {
+  startTemporalServer as startPublicTemporalServer,
+  type TemporalServerOptions,
+} from 'temporal-web/testing/server';
 import { toolkitExecutable } from '../../tooling/temporal-server.ts';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import type { probeWorkflow } from './workflows.ts';
@@ -63,111 +63,17 @@ export const operationErrorMatches =
     error.detail.code === code &&
     (outcome === undefined || error.detail.outcome === outcome);
 
-type FixtureServerOptions = {
-  database?: string;
-  flags?: readonly string[];
-  serverExecutable?: string;
-  jwksFile?: string;
-  archiveDirectory?: string;
-  dynamicConfigFile?: string;
-  uiPort?: number;
-  uiOIDCConfig?: string;
-};
+export type FixtureServerOptions = TemporalServerOptions;
 
-/** Start the toolkit binary and wait for its confirmed gRPC endpoint. */
-export async function startToolkitServer(
-  namespaces: string[],
-  {
-    database,
-    flags = [],
-    serverExecutable,
-    jwksFile,
-    archiveDirectory,
-    dynamicConfigFile,
-    uiPort,
-    uiOIDCConfig,
-  }: FixtureServerOptions = {},
+/** Keep the fixture's local build-and-launch behavior for existing callers. */
+export async function startTemporalServer(
+  namespaces: readonly string[],
+  options: FixtureServerOptions = {},
 ) {
-  const child = spawn(
-    serverExecutable ?? (await toolkitExecutable()),
-    [
-      'server',
-      'start',
-      '--shutdown-on-stdin-close',
-      '--port',
-      '0',
-      ...namespaces.flatMap((name) => ['--namespace', name]),
-      ...(database ? ['--database', database] : []),
-      ...(jwksFile ? ['--jwks-file', jwksFile] : []),
-      ...(uiPort ? ['--ui-port', String(uiPort)] : []),
-      ...(uiOIDCConfig ? ['--ui-oidc-config', uiOIDCConfig] : []),
-      ...(archiveDirectory ? ['--archive-directory', archiveDirectory] : []),
-      ...(dynamicConfigFile
-        ? ['--dynamic-config-file', dynamicConfigFile]
-        : []),
-      ...flags.flatMap((value) => ['--dynamic-config-value', value]),
-    ],
-    { stdio: ['pipe', 'pipe', 'pipe'] },
-  );
-  const output = createInterface({ input: child.stdout });
-  let diagnostics = '';
-  child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
-    diagnostics = (diagnostics + chunk).slice(-8192);
+  return startPublicTemporalServer(namespaces, {
+    ...options,
+    serverExecutable: options.serverExecutable ?? (await toolkitExecutable()),
   });
-  const closed = new Promise<{
-    code: number | null;
-    signal: NodeJS.Signals | null;
-    error?: Error;
-  }>((resolve) => {
-    let error: Error | undefined;
-    child.once('error', (failure) => {
-      error = failure;
-    });
-    child.once('close', (code, signal) => resolve({ code, signal, error }));
-  });
-  const stop = async () => {
-    child.stdin.end();
-    const { code, signal, error } = await closed;
-    if (code !== 0) {
-      throw new Error(
-        `Toolkit Temporal server exited (${code ?? signal}): ${diagnostics}`,
-        { cause: error },
-      );
-    }
-  };
-  try {
-    const line = once(output, 'line', { signal: AbortSignal.timeout(20_000) });
-    const readiness = await Promise.race([
-      line,
-      closed.then(({ error }) => {
-        throw new Error('Toolkit Temporal server exited before readiness', {
-          cause: error,
-        });
-      }),
-    ]);
-    const { address } = z
-      .object({
-        address: z.string().regex(/^127\.0\.0\.1:[1-9][0-9]*$/),
-        namespaces: z
-          .array(z.string())
-          .refine(
-            (names) =>
-              names.length === namespaces.length &&
-              names.every((name, index) => name === namespaces[index]),
-          ),
-      })
-      .parse(JSON.parse(readiness[0]));
-    return { address, [Symbol.asyncDispose]: stop };
-  } catch (error) {
-    child.stdin.destroy();
-    await closed;
-    throw new Error(
-      `Toolkit Temporal server did not become ready: ${diagnostics}`,
-      { cause: error },
-    );
-  } finally {
-    output.close();
-  }
 }
 
 export async function withTemporalFixture<T>(
@@ -197,7 +103,7 @@ export async function withTemporalFixture<T>(
     }),
   });
 
-  await using server = await startToolkitServer(
+  await using server = await startTemporalServer(
     [namespace, handlerNamespace],
     options,
   );
