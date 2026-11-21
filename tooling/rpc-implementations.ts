@@ -14,11 +14,11 @@ export const rpcImplementations: Record<string, string> = {
   ListWorkflowExecutions: 'workflow.search',
   CountWorkflowExecutions: 'workflow.count',
   GetWorkflowExecutionHistory:
-    'history.page, history.follow, history.export, history.export-diagnostic, workflow.prepare-reset, attached-nexus.describe',
+    'history.page, history.follow, history.export, history.export-diagnostic, workflow.prepare-reset, attached-nexus.describe, workflow.result, workflow.trace',
   GetWorkflowExecutionHistoryReverse: 'history.reverse-page',
   StartWorkflowExecution: 'workflow.start',
   SignalWithStartWorkflowExecution: 'workflow.signal-with-start',
-  QueryWorkflow: 'workflow.query',
+  QueryWorkflow: 'workflow.query, workflow.metadata, workflow.stack-trace',
   SignalWorkflowExecution: 'workflow.signal',
   UpdateWorkflowExecution: 'workflow.update',
   ExecuteMultiOperation: 'workflow.update-with-start',
@@ -133,7 +133,7 @@ const fixtureOperations: Record<string, string> = {
     'fixtures/temporal/visibility-assertions.ts, fixtures/temporal/workflow-assertions.ts, fixtures/temporal/task-issue-assertions.ts',
   CountWorkflowExecutions: 'fixtures/temporal/visibility-assertions.ts',
   GetWorkflowExecutionHistory:
-    'fixtures/temporal/workflow-assertions.ts, fixtures/temporal/workflow-relationship-assertions.ts, fixtures/temporal/stress.ts, fixtures/temporal/archival-assertions.ts',
+    'fixtures/temporal/workflow-assertions.ts, fixtures/temporal/workflow-relationship-assertions.ts, fixtures/temporal/stress.ts, fixtures/temporal/archival-assertions.ts, fixtures/temporal/workflow-result-parity.ts, fixtures/temporal/operator-diagnostics-parity.ts',
   ListArchivedWorkflowExecutions: 'fixtures/temporal/archival-assertions.ts',
   DescribeNamespace:
     'fixtures/temporal/operational-assertions.ts, fixtures/temporal/archival-assertions.ts',
@@ -156,7 +156,7 @@ const fixtureOperations: Record<string, string> = {
   UnpauseWorkflowExecution: 'fixtures/temporal/workflow-lifecycle.ts',
   SignalWithStartWorkflowExecution: 'fixtures/temporal/workflow-lifecycle.ts',
   QueryWorkflow:
-    'fixtures/temporal/approval-assertions.ts, fixtures/temporal/workflow-stream-assertions.ts',
+    'fixtures/temporal/approval-assertions.ts, fixtures/temporal/workflow-stream-assertions.ts, fixtures/temporal/operator-diagnostics-parity.ts',
   SignalWorkflowExecution:
     'fixtures/temporal/workflow-assertions.ts, fixtures/temporal/approval-assertions.ts',
   UpdateWorkflowExecution:

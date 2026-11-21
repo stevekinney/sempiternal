@@ -142,6 +142,7 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 | `workflow delete` | `temporal_workflow_delete` | command | `execution` |
 | `workflow describe` | `temporal_workflow_describe` | read | `selector` |
 | `workflow explain` | `temporal_workflow_explain` | read | `execution` |
+| `workflow metadata` | `temporal_workflow_metadata` | read | `execution` |
 | `workflow pause` | `temporal_workflow_pause` | command | `execution`, `requestId`, `reason` |
 | `workflow poll-update` | `temporal_workflow_poll_update` | observation | `execution`, `updateId` |
 | `workflow prepare-reset` | `temporal_workflow_prepare_reset` | read | `execution`, `requestId`, `reason`, `workflowTaskFinishEventId` |
@@ -155,8 +156,10 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 | `workflow search` | `temporal_workflow_search` | read | `criteria` |
 | `workflow signal` | `temporal_workflow_signal` | command | `execution`, `requestId`, `name`, `arguments` |
 | `workflow signal-with-start` | `temporal_workflow_signal_with_start` | command | `namespace`, `workflowId`, `workflowType`, `taskQueue`, `requestId`, `arguments`, `signalName`, `signalArguments` |
+| `workflow stack-trace` | `temporal_workflow_stack_trace` | read | `execution` |
 | `workflow start` | `temporal_workflow_start` | command | `namespace`, `workflowId`, `workflowType`, `taskQueue`, `requestId`, `arguments` |
 | `workflow terminate` | `temporal_workflow_terminate` | command | `execution`, `reason` |
+| `workflow trace` | `temporal_workflow_trace` | read | `execution` |
 | `workflow update` | `temporal_workflow_update` | command | `execution`, `updateId`, `name`, `arguments` |
 | `workflow update-with-start` | `temporal_workflow_update_with_start` | command | `namespace`, `workflowId`, `workflowType`, `taskQueue`, `requestId`, `arguments`, `update` |
 | `workflow-rule create` | `temporal_workflow_rule_create` | command | `namespace`, `ruleId`, `description`, `activityPredicate`, `action` |

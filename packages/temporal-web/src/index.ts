@@ -55,6 +55,7 @@ export * from './worktree-development.js';
 export * from './application-manifest.js';
 export * from './operator-recipes.js';
 export * from './operation-recovery.js';
+export * from './workflow-observations.js';
 export {
   reconciliationDesiredSchema,
   reconciliationOperations,

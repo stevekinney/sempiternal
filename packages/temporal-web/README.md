@@ -102,6 +102,10 @@ Read `events` for selected History transitions and failure or timeout types, and
 
 The History sample reads at most four pages of 100 events in forward order. A partial sample identifies the limit, gap, or read failure. Timer findings require a complete sample. Describe, History, and Task Queue observations carry separate receipt times. Backlog is approximate, and recent poller counts describe the queue when sampled. These observations cannot establish historical saturation or prove which application condition a Workflow awaits.
 
+### `workflowObservationOperations`
+
+Use `metadata`, `stackTrace`, and `trace`, or their individual `workflowMetadataOperation`, `workflowStackTraceOperation`, and `workflowTraceOperation` contracts. Metadata and stack require an SDK Worker and preserve its encoded Query result. Trace works from History and records parent, child, and successor edges with their observing Run and Event ID. The trace reports partial History when a bound or inaccessible Run prevents full traversal.
+
 ### `reconciliationOperations`
 
 `prepare` reads an existing resource for one requested diff, and `apply` rechecks the digest and live state before changing it. Both use `reconciliationDesiredSchema`, `reconciliationPlanSchema`, `ReconciliationDesired`, `ReconciliationPlan`, and `verifyReconciliationPlan`. Omitted fields are retained. Search Attribute removal, Nexus description removal, and manager clearing use `clear` explicitly.

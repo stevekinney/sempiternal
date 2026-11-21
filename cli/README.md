@@ -87,6 +87,8 @@ Profiles point to a `bearerTokenFile` or `oidcSessionFile`. Paths inside a profi
 
 Run `temporal workflow result --workflow-id ID --run-id RUN --timeout 30s` or call `temporal_workflow_result` in STDIO MCP with an exact `execution`. The result includes the closing Run and Event ID. `completed` carries encoded result payloads, and `failed`, `canceled`, `terminated`, `timed-out`, and `continued-as-new` return their respective recorded details. Add `--follow-runs` in the CLI or `followRuns: true` in MCP to follow Temporal's successor Run IDs. A request deadline ends the wait without changing the Workflow.
 
+Use `workflow metadata`, `workflow stack-trace`, or `workflow trace` with `--workflow-id` and `--run-id`. The metadata and stack commands return encoded Worker Query results. Use `"mode": "enhanced"` in a stack-trace request file to request the enhanced SDK stack. `workflow trace` reads parent, child, and successor Run relationships from History. Every edge includes the Run and Event ID that established it. Use `maxRuns` and `maxEventsPerRun` to bound the trace.
+
 ## Recover operation receipts
 
 Use `temporal receipt get --input '{"namespace":"default","operationId":"..."}'` to inspect a persisted Workflow start receipt. `receipt list` accepts the namespace and optional `limit` and `after` cursor. CLI and STDIO MCP use the same private `--receipt-directory` and connection scope. A recorded acceptance carries `evidence: "local-receipt"`. A receipt remains `unconfirmed` when the client never recorded the Run that accepted the request.

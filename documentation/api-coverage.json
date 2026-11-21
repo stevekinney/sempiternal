@@ -171,7 +171,9 @@
         "history.export",
         "history.export-diagnostic",
         "workflow.prepare-reset",
-        "attached-nexus.describe"
+        "attached-nexus.describe",
+        "workflow.result",
+        "workflow.trace"
       ],
       "authorizationActions": [
         "temporal.history.page",
@@ -179,7 +181,9 @@
         "temporal.history.export",
         "temporal.history.export-diagnostic",
         "temporal.workflow.prepare-reset",
-        "temporal.attached-nexus.describe"
+        "temporal.attached-nexus.describe",
+        "temporal.workflow.result",
+        "temporal.workflow.trace"
       ],
       "request": "temporal.api.workflowservice.v1.GetWorkflowExecutionHistoryRequest",
       "response": "temporal.api.workflowservice.v1.GetWorkflowExecutionHistoryResponse",
@@ -192,7 +196,9 @@
         "fixtures/temporal/workflow-assertions.ts",
         "fixtures/temporal/workflow-relationship-assertions.ts",
         "fixtures/temporal/stress.ts",
-        "fixtures/temporal/archival-assertions.ts"
+        "fixtures/temporal/archival-assertions.ts",
+        "fixtures/temporal/workflow-result-parity.ts",
+        "fixtures/temporal/operator-diagnostics-parity.ts"
       ]
     },
     {
@@ -814,10 +820,14 @@
       "behavior": "read",
       "disposition": "public",
       "capabilities": [
-        "workflow.query"
+        "workflow.query",
+        "workflow.metadata",
+        "workflow.stack-trace"
       ],
       "authorizationActions": [
-        "temporal.workflow.query"
+        "temporal.workflow.query",
+        "temporal.workflow.metadata",
+        "temporal.workflow.stack-trace"
       ],
       "request": "temporal.api.workflowservice.v1.QueryWorkflowRequest",
       "response": "temporal.api.workflowservice.v1.QueryWorkflowResponse",
@@ -828,7 +838,8 @@
       "implementation": "adapter-present",
       "tests": [
         "fixtures/temporal/approval-assertions.ts",
-        "fixtures/temporal/workflow-stream-assertions.ts"
+        "fixtures/temporal/workflow-stream-assertions.ts",
+        "fixtures/temporal/operator-diagnostics-parity.ts"
       ]
     },
     {

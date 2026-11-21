@@ -128,6 +128,22 @@ export async function readOperatorInput(
             execution: { kind: 'workflow-execution', ...reference, runId },
           };
         }
+        if (
+          [
+            'workflow.metadata',
+            'workflow.stack-trace',
+            'workflow.trace',
+          ].includes(command) &&
+          includeReplayHistory === undefined
+        ) {
+          if (!workflowId || !runId)
+            throw new Error(
+              'Workflow inspection requires --workflow-id and --run-id.',
+            );
+          return {
+            execution: { kind: 'workflow-execution', ...reference, runId },
+          };
+        }
         if (command === incidentCaptureOperation.descriptor.id) {
           if (!workflowId || !runId)
             throw new Error(

@@ -1607,9 +1607,9 @@
       }
     },
     "workflow execute": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Workflow Start is supported, but the CLI has no equivalent start-and-wait command for the Workflow result.",
+      "targets": ["workflow.start", "workflow.result"],
+      "disposition": "composed",
+      "note": "Start the Workflow, then pass the exact returned Run reference to workflow result. Set followRuns to follow Temporal successor Runs.",
       "flags": {
         "--cron": "unavailable",
         "--detailed": "unavailable",
@@ -1665,16 +1665,16 @@
       }
     },
     "workflow metadata": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Workflow metadata is an SDK Worker query contract. The operator has no dedicated metadata command.",
+      "targets": ["workflow.metadata"],
+      "disposition": "structured",
+      "note": "Queries the Worker for SDK metadata on an exact Run.",
       "flags": {
         "--headers": "unavailable",
         "--reject-condition": "unavailable",
-        "--run-id": "unavailable",
-        "--workflow-id": "unavailable",
-        "-r": "unavailable",
-        "-w": "unavailable"
+        "--run-id": "--run-id",
+        "--workflow-id": "--workflow-id",
+        "-r": "--run-id",
+        "-w": "--workflow-id"
       }
     },
     "workflow update-options": {
@@ -1847,15 +1847,15 @@
       }
     },
     "workflow stack": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "The operator has no dedicated Worker stack query command.",
+      "targets": ["workflow.stack-trace"],
+      "disposition": "structured",
+      "note": "Queries the Worker for a standard or enhanced stack trace on an exact Run.",
       "flags": {
         "--reject-condition": "unavailable",
-        "--run-id": "unavailable",
-        "--workflow-id": "unavailable",
-        "-r": "unavailable",
-        "-w": "unavailable"
+        "--run-id": "--run-id",
+        "--workflow-id": "--workflow-id",
+        "-r": "--run-id",
+        "-w": "--workflow-id"
       }
     },
     "workflow start": {
@@ -1909,18 +1909,18 @@
       }
     },
     "workflow trace": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "The operator can explain an exact run and inspect its History. It has no equivalent cross-run trace renderer.",
+      "targets": ["workflow.trace"],
+      "disposition": "structured",
+      "note": "Returns bounded, History-backed relationship data with Event IDs.",
       "flags": {
         "--concurrency": "unavailable",
         "--depth": "unavailable",
         "--fold": "unavailable",
         "--no-fold": "unavailable",
-        "--run-id": "unavailable",
-        "--workflow-id": "unavailable",
-        "-r": "unavailable",
-        "-w": "unavailable"
+        "--run-id": "--run-id",
+        "--workflow-id": "--workflow-id",
+        "-r": "--run-id",
+        "-w": "--workflow-id"
       }
     },
     "workflow update": {
