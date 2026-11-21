@@ -57,7 +57,11 @@ export async function verifyReceiptParity({
     ...getInput,
     workflowId,
     requestId,
-    acceptance: { state: 'accepted', runId: started.receipt.runId },
+    acceptance: {
+      state: 'accepted',
+      runId: started.receipt.runId,
+      evidence: 'local-receipt',
+    },
   };
   for (const invoke of [direct, web, cli, tool])
     assert.deepEqual(

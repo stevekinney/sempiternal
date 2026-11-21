@@ -27,7 +27,11 @@ export const storedStartReceiptSchema = z.strictObject({
   namespace: namespaceSchema,
   acceptance: z.discriminatedUnion('state', [
     z.strictObject({ state: z.literal('unconfirmed') }),
-    z.strictObject({ state: z.literal('accepted'), runId: runIdSchema }),
+    z.strictObject({
+      state: z.literal('accepted'),
+      runId: runIdSchema,
+      evidence: z.literal('local-receipt'),
+    }),
   ]),
 });
 export type StoredStartReceipt = z.infer<typeof storedStartReceiptSchema>;

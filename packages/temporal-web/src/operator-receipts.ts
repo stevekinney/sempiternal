@@ -1,7 +1,7 @@
 import { defaultOperatorDirectory } from './operator-configuration.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { link, mkdir, open, opendir, readFile, unlink } from 'node:fs/promises';
+import { link, lstat, mkdir, open, opendir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { protocolVersion } from './protocol.js';
@@ -61,8 +61,38 @@ function hasCode(error: unknown, code: string) {
   return error instanceof Error && 'code' in error && error.code === code;
 }
 
+const isPrivate = (stat: { mode: number; uid: number }) =>
+  process.platform === 'win32' ||
+  ((stat.mode & 0o077) === 0 && stat.uid === process.getuid?.());
+
+async function checkDirectory(path: string) {
+  const directory = await lstat(path).catch((error: unknown) => {
+    if (!hasCode(error, 'ENOENT')) throw error;
+  });
+  if (!directory) return false;
+  if (!directory.isDirectory() || !isPrivate(directory))
+    throw new Error(
+      'Receipt storage must be a private directory owned by the operator user',
+    );
+  return true;
+}
+
+async function readReceipt(path: string): Promise<unknown> {
+  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    const stat = await file.stat();
+    if (!stat.isFile() || !isPrivate(stat) || stat.size > 128 * 1024)
+      throw new Error('Invalid receipt file');
+    return JSON.parse(await file.readFile('utf8'));
+  } finally {
+    await file.close();
+  }
+}
+
 async function persist(directory: string, path: string, value: unknown) {
   await mkdir(directory, { recursive: true, mode: 0o700 });
+  if (!(await checkDirectory(directory)))
+    throw new Error('Receipt directory disappeared before write');
   const staging = join(directory, `.receipt-${randomUUID()}`);
   const file = await open(staging, 'wx', 0o600);
   try {
@@ -103,26 +133,12 @@ const storedRequest = z.strictObject({
     workflowId: z.string(),
   }),
   endpoint: z.string(),
-  fingerprint: z.string(),
+  fingerprint: z.string().regex(/^[0-9a-f]{64}$/),
 });
 
 /** Install scoped metadata reads for Workflow starts already persisted by this host. */
 export function installStoredReceipts(store: StartReceiptStore) {
   const { get, list } = storedReceiptOperations;
-  async function read(name: string): Promise<unknown> {
-    const file = await open(
-      join(store.directory, name),
-      constants.O_RDONLY | constants.O_NOFOLLOW,
-    );
-    try {
-      const stat = await file.stat();
-      if (!stat.isFile() || stat.size > 128 * 1024)
-        throw new Error('Invalid receipt file');
-      return JSON.parse(await file.readFile('utf8'));
-    } finally {
-      await file.close();
-    }
-  }
   function requireOwner(context: CallContext, operationId: string) {
     if (store.principal !== context.request.principal)
       throw new TemporalOperationError({
@@ -139,7 +155,9 @@ export function installStoredReceipts(store: StartReceiptStore) {
     context: CallContext,
   ): Promise<StoredStartReceipt | undefined> {
     context.signal.throwIfAborted();
-    const raw = await read(`${operationId}.json`).catch((error: unknown) => {
+    const raw = await readReceipt(
+      join(store.directory, `${operationId}.json`),
+    ).catch((error: unknown) => {
       if (!hasCode(error, 'ENOENT')) throw error;
     });
     if (raw === undefined) return;
@@ -157,11 +175,11 @@ export function installStoredReceipts(store: StartReceiptStore) {
         digest('workflow.start', store.endpoint, namespace, receipt.requestId)
     )
       throw new Error('Receipt identity does not match its stored request');
-    const accepted = await read(`${operationId}.accepted.json`).catch(
-      (error: unknown) => {
-        if (!hasCode(error, 'ENOENT')) throw error;
-      },
-    );
+    const accepted = await readReceipt(
+      join(store.directory, `${operationId}.accepted.json`),
+    ).catch((error: unknown) => {
+      if (!hasCode(error, 'ENOENT')) throw error;
+    });
     const observed =
       accepted === undefined
         ? undefined
@@ -190,14 +208,20 @@ export function installStoredReceipts(store: StartReceiptStore) {
       namespace,
       workflowId: target.workflowId,
       acceptance: exactRun
-        ? { state: 'accepted', runId: exactRun.runId }
+        ? {
+            state: 'accepted',
+            runId: exactRun.runId,
+            evidence: 'local-receipt',
+          }
         : { state: 'unconfirmed' },
     };
   }
   return [
     installOperation(get, async ({ namespace, operationId }, context) => {
       requireOwner(context, get.descriptor.id);
-      const receipt = await summarize(operationId, namespace, context);
+      const receipt = (await checkDirectory(store.directory))
+        ? await summarize(operationId, namespace, context)
+        : undefined;
       if (receipt) return receipt;
       throw new TemporalOperationError({
         code: 'NOT_FOUND',
@@ -209,6 +233,7 @@ export function installStoredReceipts(store: StartReceiptStore) {
     }),
     installOperation(list, async ({ namespace, after, limit }, context) => {
       requireOwner(context, list.descriptor.id);
+      if (!(await checkDirectory(store.directory))) return { receipts: [] };
       const directory = await opendir(store.directory).catch(
         (error: unknown) => {
           if (hasCode(error, 'ENOENT')) return undefined;
@@ -313,10 +338,7 @@ export async function runWithStartReceipt(options: {
         'safe-to-retry',
       );
     try {
-      if (
-        digest(JSON.parse(await readFile(requestPath, 'utf8'))) !==
-        digest(record)
-      )
+      if (digest(await readReceipt(requestPath)) !== digest(record))
         return fail(
           'CONFLICT',
           'The request ID is already bound to different start inputs.',
@@ -338,7 +360,7 @@ export async function runWithStartReceipt(options: {
         receipt: startReceiptSchema,
         data: z.record(z.string(), z.unknown()),
       })
-      .parse(JSON.parse(await readFile(acceptedPath, 'utf8')));
+      .parse(await readReceipt(acceptedPath));
     const result = workflowOperations.start.output.parse({
       observation: {},
       ...data.data,
