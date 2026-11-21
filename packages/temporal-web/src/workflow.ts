@@ -301,6 +301,7 @@ export const workflowOperations = {
   }),
   query: defineOperation({
     id: 'workflow.query',
+    requiresWorker: true,
     family: workflow,
     behavior: 'read',
     input: z.strictObject({
@@ -333,6 +334,7 @@ export const workflowOperations = {
   }),
   update: defineOperation({
     id: 'workflow.update',
+    requiresWorker: true,
     family: workflow,
     behavior: 'command',
     idempotency: 'update-id',
@@ -344,6 +346,7 @@ export const workflowOperations = {
   }),
   updateWithStart: defineOperation({
     id: 'workflow.update-with-start',
+    requiresWorker: true,
     family: workflow,
     behavior: 'command',
     idempotency: 'update-id',
@@ -362,6 +365,7 @@ export const workflowOperations = {
   }),
   pollUpdate: defineOperation({
     id: 'workflow.poll-update',
+    requiresWorker: true,
     family: workflow,
     behavior: 'observation',
     input: z.strictObject({

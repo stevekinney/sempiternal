@@ -155,6 +155,8 @@ temporal mcp --address 127.0.0.1:7233 --namespace default --context local
 
 The client can discover and call `temporal_workflow_describe` and `temporal_workflow_start`. Results use MCP structured content. Both tools run inside the configured namespace and context. Help and schema discovery work without a Temporal connection.
 
+`--timeout` sets the operation deadline. A Query or Update needs a worker polling the Workflow's task queue to answer. When none answers before the deadline, the result says how many workers Temporal reported polling that task queue, in `error.details.worker`. MCP tool descriptions for these operations say they need a running worker.
+
 Both the CLI and STDIO MCP accept `--bearer-token-file PATH` for a host-issued Temporal access token. The file contains the token alone and is read for each operation. Keep it private and have the credential owner replace it atomically on refresh. Use `--tls` for remote addresses. Plaintext bearer requests are limited to literal loopback addresses. Authenticated start retries send the same request ID to Temporal so the current credential is checked.
 
 ## Sign in to an OIDC issuer

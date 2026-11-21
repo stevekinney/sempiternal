@@ -1,22 +1,35 @@
-import { canceled, referenceKey, TemporalOperationError } from 'temporal-web';
+import {
+  canceled,
+  referenceKey,
+  TemporalOperationError,
+  workerPresence,
+} from 'temporal-web';
 import type {
   OperationDescriptor,
   OperationError,
   ResourceReference,
   WireRecord,
+  WorkerPresence,
 } from 'temporal-web';
 import { resourceError } from './read-resource.svelte.js';
 
 type CommandState = {
   id: number;
   operation: string;
+  /** Whether a worker polling the Workflow's task queue must answer this command. */
+  requiresWorker: boolean;
   target: ResourceReference;
   issuedAt: number;
   correlation?: WireRecord;
 } & (
   | { status: 'pending' }
   | { status: 'success'; result: unknown }
-  | { status: 'error'; error: OperationError }
+  | {
+      status: 'error';
+      error: OperationError;
+      /** What the server saw on the task queue when a worker-dependent command timed out. */
+      worker?: WorkerPresence;
+    }
 );
 
 /** Track each command with its captured target and normalized outcome. */
@@ -76,6 +89,7 @@ export function createCommandTracker(options: {
       const command = {
         id: ++sequence,
         operation: descriptor.id,
+        requiresWorker: descriptor.requiresWorker,
         target,
         issuedAt: Date.now(),
         correlation,
@@ -90,7 +104,13 @@ export function createCommandTracker(options: {
         result = await dispatch();
       } catch (cause) {
         const error = resourceError(descriptor.id, cause);
-        if (canPublish()) publish({ ...command, status: 'error', error });
+        if (canPublish())
+          publish({
+            ...command,
+            status: 'error',
+            error,
+            worker: workerPresence(error),
+          });
         throw new TemporalOperationError(error, { cause });
       }
       if (canPublish()) {

@@ -7,12 +7,21 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import type { createTemporalOperator } from './server/operator.js';
+import type { OperationDescriptor } from './operation.js';
 import type { OperationEnvelope } from './protocol.js';
 import { failureSchema, successSchema } from './protocol.js';
 
 import { startReceiptSchema } from './operator-receipts.js';
 
 type Operations = ReturnType<typeof createTemporalOperator>['operations'];
+
+/** The MCP tool description for an operation, including when it needs a running worker. */
+export function operatorToolDescription(descriptor: OperationDescriptor) {
+  const base = `Temporal ${descriptor.id} (${descriptor.behavior}). Uses the configured server and scope.`;
+  return descriptor.requiresWorker
+    ? `${base} A worker polling the Workflow's task queue must answer it; with none polling it waits out its deadline and the error reports how many workers were seen polling.`
+    : base;
+}
 
 export async function serveOperator(
   operations: Operations,
@@ -42,7 +51,7 @@ export async function serveOperator(
           descriptor,
           tool: {
             name,
-            description: `Temporal ${descriptor.id} (${descriptor.behavior}). Uses the configured server and scope.`,
+            description: operatorToolDescription(descriptor),
             inputSchema: { ...inputSchema, type: 'object' as const },
             outputSchema: { ...outputSchema, type: 'object' as const },
             annotations: {

@@ -115,6 +115,12 @@ Use `up`, `status`, and `down` with a preset explicitly configured on the host. 
 | `requestCancellation`, `terminate` | Request Workflow cancellation or terminate a particular run. Read the execution separately for terminal evidence. |
 | `prepareReset`, `reset` | Capture a recorded Workflow Task boundary, current Run ID and status, and observed capability and authorization, then revalidate and dispatch a reset. Use the returned exact run for navigation. |
 
+### Operations that need a running worker
+
+`query`, `update`, `updateWithStart`, `pollUpdate`, and the `workflowStreamOperations` set `descriptor.requiresWorker`. A worker polling the Workflow's task queue must answer them during the request. Every other operation, including start, Signal, cancellation, termination, reset, versioning overrides, and reads, needs only the Temporal server.
+
+When one of these times out, a host built with `createTemporalOperator` reads the task queue's pollers within the same deadline and attaches what it saw. Read it with `workerPresence(error)`, which returns `{ taskQueue, recentPollers, observedAt }` or `undefined`. The count covers workers Temporal reported polling recently. A run pinned to a build needs a worker on that build. With no pollers, a timed-out Query carries `retry: 'do-not-retry'`. A timed-out Update stays `UNKNOWN_OUTCOME` with `retry: 'reconcile-first'`, because Temporal can still deliver it if a worker starts. Check it with `pollUpdate` before sending it again. The diagnosis reads use the caller's own authorization for `describe` and `task-queue.section`. When they are denied, the error stays as it was.
+
 ### `workflowControlOperations`
 
 `pause` and `resume` acknowledge a Workflow pause request on an enabled server. `delete` targets an exact execution. `changeVersion` and `changePriority` change or clear their respective Workflow execution options. Pin and one-time overrides require a deployment and build ID. Read `workflowOperations.describe` to observe the current override and confirm when a one-time override clears.
@@ -191,7 +197,7 @@ Temporal Server 1.32.2 can return a repeating cluster cursor with SQLite persist
 
 | Export | Contract |
 | --- | --- |
-| `createHttpTransport`, `HttpTransportOptions` | Bind an application endpoint to an explicit connection and authorization context. The options accept injected `fetch`, request headers, credential mode, and a timeout cap. Supports `execute(operation, input, { signal, timeoutMs })`. |
+| `createHttpTransport`, `HttpTransportOptions` | Bind an application endpoint to an explicit connection and authorization context. The options accept injected `fetch`, request headers, credential mode, and a timeout cap. Supports `execute(operation, input, { signal, timeoutMs })`. If the client's own deadline elapses first on an operation with `requiresWorker`, the error carries `retry: 'unknown'` because the server's worker diagnosis never arrived. |
 | `readJson` | Read strict UTF-8 JSON from a Fetch request or response under a byte limit. |
 
 ```ts
@@ -234,6 +240,7 @@ export function readWorkflowPage(
 | `connectTemporal`, `TemporalConnection`, `scopedCall` | Create and close a Node SDK connection, use its service client, and propagate one operation's deadline and cancellation signal. |
 | `Access`, `AuthorizationCheck`, `RequestContext`, `createAuthorizationScopes` | Derive the trusted principal, grant or deny actions against resource references, and create or revoke opaque session scope identifiers. |
 | `createSessionRefresh` | Coalesce a host-supplied refresh callback per session. Use `current`, `replace`, `refresh`, and `logout` to own the state and invalidate previous sessions with `onReplace`. |
+| `installWorkerDiagnosis` | Wrap installed operations so that each one with `requiresWorker` reports the task queue's recent pollers when it times out. It holds back up to a quarter of the deadline, at most 2 seconds, for the diagnosis. `createTemporalOperator` applies it. |
 | `installOperation`, `InstalledOperation`, `CallContext`, `OperationAudit` | Install one explicit handler with access to request context, deadline, cancellation, and dispatch tracking. Emit structured host audit events. |
 | `OperationExecutor`, `createOperationExecutor`, `createHttpHandler` | Create an allowlist and authenticate each Fetch request before authorization and schema-validated dispatch. Supply a trusted origin and optional body limit and error callback. |
 | `resolveOperatorConnection`, `OperatorConnectionOverrides`, `OperatorConnectionConfiguration` | Resolve a trusted named connection profile and explicit overrides using the same precedence and credential checks as CLI and MCP. |

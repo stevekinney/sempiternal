@@ -13,6 +13,12 @@ export type OperationDescriptor = {
   authorizationAction: string;
   idempotency: 'none' | 'request-id' | 'update-id' | 'operation-specific';
   invalidates: readonly string[];
+  /**
+   * True when a worker polling the Workflow's task queue must answer before the request can
+   * finish, as for a Query or an Update. With no worker polling, such a request waits out its
+   * deadline; the server then reports how many workers it saw polling.
+   */
+  requiresWorker: boolean;
 };
 
 export type Operation<
@@ -42,7 +48,10 @@ type OperationOptions<
 > = Omit<Operation<InputSchema, OutputSchema>, 'descriptor'> &
   Pick<OperationDescriptor, 'id' | 'family' | 'behavior'> &
   Partial<
-    Pick<OperationDescriptor, 'capability' | 'idempotency' | 'invalidates'>
+    Pick<
+      OperationDescriptor,
+      'capability' | 'idempotency' | 'invalidates' | 'requiresWorker'
+    >
   >;
 
 /** Define the schemas shared by typed callers and an explicitly installed server operation. */
@@ -56,6 +65,7 @@ export function defineOperation<
   capability = id,
   idempotency = 'none',
   invalidates = [],
+  requiresWorker = false,
   ...contract
 }: OperationOptions<InputSchema, OutputSchema>): Operation<
   InputSchema,
@@ -70,6 +80,7 @@ export function defineOperation<
       capability,
       idempotency,
       invalidates,
+      requiresWorker,
       inputSchemaId: `${id}.input.v1`,
       outputSchemaId: `${id}.output.v1`,
       authorizationAction: `temporal.${id}`,

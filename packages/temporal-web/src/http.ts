@@ -155,15 +155,26 @@ export function createHttpTransport(
         }
         if (requestOptions?.signal?.aborted) throw canceled(operationId);
         if (error instanceof TemporalOperationError) throw error;
+        // The server diagnoses a worker-dependent call inside its own deadline. When this
+        // client's deadline fires first, that diagnosis never arrives, so a missing worker can't
+        // be ruled out and a blind retry would wait out the same deadline again.
+        const waitingOnWorker =
+          timeout.aborted && operation.descriptor.requiresWorker;
         throw new TemporalOperationError(
           {
             code: timeout.aborted ? 'DEADLINE_EXCEEDED' : 'UNAVAILABLE',
             operationId,
-            message: timeout.aborted
-              ? 'The operation deadline elapsed.'
-              : 'The application endpoint could not be reached.',
+            message: waitingOnWorker
+              ? "The operation deadline elapsed before the server answered. A worker polling the Workflow's task queue must answer this operation; check that one is running."
+              : timeout.aborted
+                ? 'The operation deadline elapsed.'
+                : 'The application endpoint could not be reached.',
             outcome: 'not-dispatched',
-            retry: command ? 'do-not-retry' : 'safe-to-retry',
+            retry: command
+              ? 'do-not-retry'
+              : waitingOnWorker
+                ? 'unknown'
+                : 'safe-to-retry',
           },
           { cause: error },
         );

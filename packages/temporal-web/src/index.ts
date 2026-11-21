@@ -14,6 +14,7 @@ export * from './operations/cluster.js';
 export * from './message-contracts.js';
 export * from './operations/workflow-controls.js';
 export * from './workflow-streams.js';
+export * from './worker-presence.js';
 
 export {
   inspectTaskQueueSection,

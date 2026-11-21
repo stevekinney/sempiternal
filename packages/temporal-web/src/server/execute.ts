@@ -39,11 +39,19 @@ export type OperationAudit = {
   status?: OperationError['code'] | 'success';
 };
 
-type HandlerOptions = {
+export type HandlerOptions = {
   timeoutMs?: number;
   audit?: (event: OperationAudit) => void;
   unexpected?: (details: { operationId: string; name: string }) => void;
 };
+
+/** The deadline an installed operation runs under: the caller's, capped by the host's. */
+export function operationTimeout(
+  options: RequestOptions = {},
+  hooks: HandlerOptions = {},
+) {
+  return Math.min(hooks.timeoutMs ?? 30_000, options.timeoutMs ?? 60_000);
+}
 
 export type InstalledOperation = {
   descriptor: OperationDescriptor;
@@ -158,10 +166,7 @@ export function installOperation<
       let dispatched = false;
       let authFailure: TemporalOperationError | undefined;
       const authController = new AbortController();
-      const timeoutMs = Math.min(
-        hooks.timeoutMs ?? 30_000,
-        options.timeoutMs ?? 60_000,
-      );
+      const timeoutMs = operationTimeout(options, hooks);
       const deadline = Date.now() + timeoutMs;
       const timeout = AbortSignal.timeout(timeoutMs);
       const signals = [timeout, authController.signal];

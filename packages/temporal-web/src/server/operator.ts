@@ -24,6 +24,7 @@ import { createWorkerOperations } from './workers.js';
 import { createWorkflowControlOperations } from './workflow-controls.js';
 import { createWorkflowStreamOperations } from './workflow-streams.js';
 import { installWorkflowExplain } from './workflow-explain.js';
+import { installWorkerDiagnosis } from './worker-presence.js';
 import { createWorkflowOperations } from './workflow.js';
 
 export type TemporalOperatorOptions = {
@@ -93,6 +94,12 @@ export function createTemporalOperator(
       schemaOperation.output.parse(describeOperationSchemas(operations)),
     ),
   );
-  const executor = createOperationExecutor(operations, options.execution);
+  // Operations a worker must answer report, on timeout, whether any worker is polling.
+  const executor = createOperationExecutor(
+    installWorkerDiagnosis(operations, (...arguments_) =>
+      executor.execute(...arguments_),
+    ),
+    options.execution,
+  );
   return { operations, executor };
 }

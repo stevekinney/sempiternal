@@ -1,5 +1,6 @@
 export * from './authorization.js';
 export * from './execute.js';
+export { installWorkerDiagnosis } from './worker-presence.js';
 export * from './handler.js';
 export { normalizeMessage, time } from './protobuf.js';
 export * from './connection.js';

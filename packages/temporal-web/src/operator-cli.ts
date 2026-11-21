@@ -353,10 +353,9 @@ async function main() {
       input: unknown,
       signal?: AbortSignal,
     ): Promise<OperatorEnvelope> => {
-      if (timeout !== undefined) {
-        const deadline = AbortSignal.timeout(timeout);
-        signal = signal ? AbortSignal.any([signal, deadline]) : deadline;
-      }
+      // --timeout is the operation deadline, not a cancellation: the executor reports it as
+      // DEADLINE_EXCEEDED and, for operations a worker must answer, says whether one is polling.
+      const call = { signal, timeoutMs: timeout };
       // Doctor owns credential loading so it can report failures alongside independent checks.
       if (
         id === doctorOperation.descriptor.id ||
@@ -365,7 +364,7 @@ async function main() {
         (id.startsWith('view.') && id !== 'view.run') ||
         id.startsWith('host.')
       )
-        return executor.execute(id, input, scope, request, { signal });
+        return executor.execute(id, input, scope, request, call);
       let token: string | undefined;
       try {
         token = await readOperatorToken(settings);
@@ -385,15 +384,21 @@ async function main() {
       const invoke = () =>
         token
           ? connection.withApiKey(token, () =>
-              executor.execute(id, input, scope, request, { signal }),
+              executor.execute(id, input, scope, request, call),
             )
-          : executor.execute(id, input, scope, request, { signal });
+          : executor.execute(id, input, scope, request, call);
       if (id !== 'workflow.start') return invoke();
       return runWithStartReceipt({
         input,
         context: scope.connectionId,
         namespace,
-        signal,
+        // The receipt stops waiting at the same deadline the operation runs under.
+        signal:
+          timeout === undefined
+            ? signal
+            : signal
+              ? AbortSignal.any([signal, AbortSignal.timeout(timeout)])
+              : AbortSignal.timeout(timeout),
         invoke,
         endpoint: `${settings.tls ? 'grpcs' : 'grpc'}://${settings.address}${token ? '#bearer' : ''}`,
         directory: values['receipt-directory'] ?? defaultReceiptDirectory(),

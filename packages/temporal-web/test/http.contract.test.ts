@@ -6,6 +6,8 @@ import {
   capabilitySchema,
   protocolVersion,
   TemporalOperationError,
+  workerOperations,
+  workerPresence,
   workflowOperations,
 } from '../src/index.js';
 import {
@@ -13,6 +15,7 @@ import {
   createOperationExecutor,
   createWorkflowOperations,
   installOperation,
+  installWorkerDiagnosis,
 } from '../src/server/index.js';
 import type {
   RequestContext,
@@ -273,5 +276,108 @@ test('a History response with attributes from another event type rejects at the 
   await assert.rejects(
     transport.execute(workflowOperations.history, { execution }),
     temporalError('INVALID_RESPONSE'),
+  );
+});
+
+test("a Query nobody polls for reaches the client with the server's worker diagnosis", async () => {
+  // A connection whose calls end only when the operation deadline aborts them, as Temporal's do
+  // when no worker answers.
+  const connection = {
+    withAbortSignal: (signal: AbortSignal, call: () => Promise<unknown>) =>
+      Promise.race([
+        call(),
+        new Promise((_, reject) =>
+          signal.addEventListener('abort', () =>
+            reject(Object.assign(new Error('CANCELLED'), { code: 1 })),
+          ),
+        ),
+      ]),
+    withDeadline: (_deadline: number, call: () => unknown) => call(),
+  } as unknown as TemporalConnection['connection'];
+  const workflowService = {
+    queryWorkflow: () => new Promise(() => undefined),
+  } as unknown as TemporalConnection['workflowService'];
+  const query = createWorkflowOperations(
+    { connection, workflowService },
+    { identity: 'fixture' },
+  ).filter(({ descriptor }) => descriptor.id === 'workflow.query');
+  const operations = installWorkerDiagnosis(
+    [
+      ...query,
+      installOperation(workflowOperations.describe, async () => ({
+        execution,
+        status: 'running' as const,
+        statusCode: 1,
+        versioningOverride: { type: 'none' as const },
+        observation: { executionConfig: { taskQueue: { name: 'orders' } } },
+      })),
+      installOperation(workerOperations.queueSection, async () => ({
+        section: 'pollers' as const,
+        pollers: [],
+      })),
+    ],
+    (...arguments_) => executor.execute(...arguments_),
+  );
+  const executor = createOperationExecutor(operations, { timeoutMs: 400 });
+  const handler = createHttpHandler({
+    executor,
+    origin,
+    authenticate: () => auth,
+  });
+  const transport = createHttpTransport({
+    endpoint,
+    context: scope,
+    fetch: (input, init) => handler(new Request(input, init)),
+  });
+  await assert.rejects(
+    transport.execute(workflowOperations.query, {
+      execution,
+      name: 'status',
+      arguments: { encoding: 'application', values: [] },
+    }),
+    (error: unknown) =>
+      error instanceof TemporalOperationError &&
+      error.detail.code === 'DEADLINE_EXCEEDED' &&
+      error.detail.retry === 'do-not-retry' &&
+      workerPresence(error.detail)?.taskQueue === 'orders' &&
+      workerPresence(error.detail)?.recentPollers === 0,
+  );
+});
+
+test('a client deadline on a worker-dependent read does not claim a retry is safe', async () => {
+  const hang: typeof globalThis.fetch = (_input, init) =>
+    new Promise((_, reject) =>
+      init?.signal?.addEventListener('abort', () =>
+        reject(init.signal?.reason),
+      ),
+    );
+  const transport = createHttpTransport({
+    endpoint,
+    context: scope,
+    fetch: hang,
+  });
+  const query = {
+    execution,
+    name: 'status',
+    arguments: { encoding: 'application' as const, values: [] },
+  };
+  await assert.rejects(
+    transport.execute(workflowOperations.query, query, { timeoutMs: 50 }),
+    (error: unknown) =>
+      error instanceof TemporalOperationError &&
+      error.detail.code === 'DEADLINE_EXCEEDED' &&
+      error.detail.retry === 'unknown' &&
+      /worker/.test(error.detail.message),
+  );
+  await assert.rejects(
+    transport.execute(
+      workflowOperations.describe,
+      { selector: execution },
+      { timeoutMs: 50 },
+    ),
+    (error: unknown) =>
+      error instanceof TemporalOperationError &&
+      error.detail.code === 'DEADLINE_EXCEEDED' &&
+      error.detail.retry === 'safe-to-retry',
   );
 });

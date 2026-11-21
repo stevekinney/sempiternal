@@ -45,6 +45,7 @@ export type WorkflowStreamFrame = z.infer<typeof streamPoll> & {
 export const workflowStreamOperations = {
   offset: defineOperation({
     id: 'workflow-stream.offset',
+    requiresWorker: true,
     family: 'workflow-stream',
     behavior: 'read',
     input: target,
@@ -53,6 +54,7 @@ export const workflowStreamOperations = {
   }),
   poll: defineOperation({
     id: 'workflow-stream.poll',
+    requiresWorker: true,
     family: 'workflow-stream',
     behavior: 'observation',
     idempotency: 'update-id',
