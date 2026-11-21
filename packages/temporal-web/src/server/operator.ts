@@ -32,6 +32,8 @@ import { createWorkerOperations } from './workers.js';
 import { createWorkflowControlOperations } from './workflow-controls.js';
 import { createWorkflowStreamOperations } from './workflow-streams.js';
 import { installWorkflowExplain } from './workflow-explain.js';
+import { installReceiptRecovery } from './operation-recovery.js';
+import { installStoredReceipts } from '../operator-receipts.js';
 import { installWorkerDiagnosis } from './worker-presence.js';
 import { createWorkflowOperations } from './workflow.js';
 
@@ -40,6 +42,7 @@ export type TemporalOperatorOptions = {
   applicationManifest?: ApplicationManifest;
   viewsDirectory?: string;
   artifactStore?: Parameters<typeof installArtifactOperations>[0];
+  receiptStore?: Parameters<typeof installStoredReceipts>[0];
   host?: {
     handlers: HostOperationHandlers;
     close?(): Promise<void>;
@@ -98,6 +101,10 @@ export function createTemporalOperator(
       (...arguments_) => executor.execute(...arguments_),
       (...arguments_) => executeReviewed(...arguments_),
     ),
+    installReceiptRecovery((...arguments_) => executor.execute(...arguments_)),
+    ...(options.receiptStore
+      ? installStoredReceipts(options.receiptStore)
+      : []),
     ...(options.artifactStore
       ? installArtifactOperations(options.artifactStore, (...arguments_) =>
           executor.execute(...arguments_),

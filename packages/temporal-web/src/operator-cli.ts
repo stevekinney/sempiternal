@@ -247,12 +247,22 @@ async function main() {
         })
       : { identity };
     host = options.host;
+    const receiptDirectory =
+      values['receipt-directory'] ??
+      options.receiptStore?.directory ??
+      defaultReceiptDirectory();
+    const receiptEndpoint = `${settings.tls ? 'grpcs' : 'grpc'}://${settings.address}${settings.bearerTokenFile || settings.oidcSessionFile ? '#bearer' : ''}`;
     if (dataConverter && options.dataConverter)
       throw new Error(
         'Configure the payload converter through either the Codec Server or the operator module.',
       );
     const { operations, executor } = createTemporalOperator(client, {
       ...options,
+      receiptStore: {
+        directory: receiptDirectory,
+        endpoint: receiptEndpoint,
+        principal: options.identity,
+      },
       viewsDirectory: values['views-directory'] ?? options.viewsDirectory,
       artifactStore: values['artifacts-directory']
         ? {
@@ -346,8 +356,8 @@ async function main() {
               ? AbortSignal.any([signal, AbortSignal.timeout(timeout)])
               : AbortSignal.timeout(timeout),
         invoke,
-        endpoint: `${settings.tls ? 'grpcs' : 'grpc'}://${settings.address}${token ? '#bearer' : ''}`,
-        directory: values['receipt-directory'] ?? defaultReceiptDirectory(),
+        endpoint: receiptEndpoint,
+        directory: receiptDirectory,
         authenticated: token !== undefined,
       });
     };

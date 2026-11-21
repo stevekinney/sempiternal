@@ -81,6 +81,12 @@ Profiles point to a `bearerTokenFile` or `oidcSessionFile`. Paths inside a profi
 
 Run `temporal workflow result --workflow-id ID --run-id RUN --timeout 30s` or call `temporal_workflow_result` in STDIO MCP with an exact `execution`. The result includes the closing Run and Event ID. `completed` carries encoded result payloads, and `failed`, `canceled`, `terminated`, `timed-out`, and `continued-as-new` return their respective recorded details. Add `--follow-runs` in the CLI or `followRuns: true` in MCP to follow Temporal's successor Run IDs. A request deadline ends the wait without changing the Workflow.
 
+## Recover operation receipts
+
+Use `temporal receipt get --input '{"namespace":"default","operationId":"..."}'` to inspect a persisted Workflow start receipt. `receipt list` accepts the namespace and optional `limit` and `after` cursor. CLI and STDIO MCP use the same `--receipt-directory` and connection scope. A receipt remains `unconfirmed` when the client never recorded the Run that accepted the request.
+
+Use `receipt reconcile` or `temporal_receipt_reconcile` with a typed `receipt` to read evidence for an exact Workflow Run, Update ID, or batch job ID. The command performs reads only. A Workflow start receipt without a known Run ID stays unresolved. Describing a Run or batch shows its observed state and does not prove that a particular request caused it.
+
 ## Explain a Workflow run
 
 ```sh

@@ -284,6 +284,7 @@ export async function verifyApplicationManifestParity(
 
 export async function applicationParitySetup(
   client: Client,
+  address: string,
   namespace: string,
   taskQueue: string,
   directory: string,
@@ -300,6 +301,11 @@ export async function applicationParitySetup(
     applicationManifest: applicationManifestFixture(namespace, taskQueue),
     viewsDirectory,
     execution,
+    receiptStore: {
+      directory: join(directory, 'operator-receipts'),
+      endpoint: `grpc://${address}`,
+      principal: 'parity-web',
+    },
     historyExportMetadata: () => replayMetadata,
   });
   const metadataModule = join(directory, 'replay-metadata.mjs');

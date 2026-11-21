@@ -116,4 +116,6 @@ Sign in through your application host and pass its authorization scope to the re
 
 To wait for an exact Workflow Run, use `workflowOperations.result` from `temporal-web` with `createReadResource`. Pass the resource's `AbortSignal` to `transport.execute(workflowOperations.result, { execution }, { signal })` and include the Run ID and any `followRuns` setting in the resource key. The result carries a terminal status and the recorded closing Event ID.
 
+Use the same read resource pattern with `reconcileReceiptOperation` or a host-enabled `storedReceiptOperations` read. Key a recovery read by its entire receipt so changing the Run, Update ID, or batch job ID retires the previous result.
+
 Pass a scoped decoder from `createHttpCodec` to `createPayloadResource` when the host configures a Codec Server. Keep the original wire value in the view and display the decoded projection separately. Change the decoder configuration ID when changing endpoint or codec settings. Without a decoder, the resource still renders the raw payload and interprets built-in encodings. Codec credentials belong to the host and can be configured independently of OIDC.

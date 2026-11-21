@@ -1,10 +1,16 @@
 import { defaultOperatorDirectory } from './operator-configuration.js';
 import { createHash, randomUUID } from 'node:crypto';
-import { link, mkdir, open, readFile, unlink } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { link, mkdir, open, opendir, readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { protocolVersion } from './protocol.js';
+import { TemporalOperationError } from './protocol.js';
 import type { OperationEnvelope } from './protocol.js';
+import { storedReceiptOperations } from './operation-recovery.js';
+import type { StoredStartReceipt } from './operation-recovery.js';
+import { installOperation } from './server/execute.js';
+import type { CallContext } from './server/execute.js';
 import { workflowOperations } from './workflow.js';
 
 export const startReceiptSchema = z.strictObject({
@@ -82,6 +88,163 @@ async function persist(directory: string, path: string, value: unknown) {
 
 export function defaultReceiptDirectory() {
   return join(defaultOperatorDirectory(), 'receipts');
+}
+
+type StartReceiptStore = {
+  directory: string;
+  endpoint: string;
+  principal: string;
+};
+const storedRequest = z.strictObject({
+  receipt: startReceiptSchema,
+  target: z.strictObject({
+    context: z.string(),
+    namespace: z.string(),
+    workflowId: z.string(),
+  }),
+  endpoint: z.string(),
+  fingerprint: z.string(),
+});
+
+/** Install scoped metadata reads for Workflow starts already persisted by this host. */
+export function installStoredReceipts(store: StartReceiptStore) {
+  const { get, list } = storedReceiptOperations;
+  async function read(name: string): Promise<unknown> {
+    const file = await open(
+      join(store.directory, name),
+      constants.O_RDONLY | constants.O_NOFOLLOW,
+    );
+    try {
+      const stat = await file.stat();
+      if (!stat.isFile() || stat.size > 128 * 1024)
+        throw new Error('Invalid receipt file');
+      return JSON.parse(await file.readFile('utf8'));
+    } finally {
+      await file.close();
+    }
+  }
+  function requireOwner(context: CallContext, operationId: string) {
+    if (store.principal !== context.request.principal)
+      throw new TemporalOperationError({
+        code: 'FORBIDDEN',
+        operationId,
+        message: 'This receipt store belongs to another principal.',
+        outcome: 'not-dispatched',
+        retry: 'do-not-retry',
+      });
+  }
+  async function summarize(
+    operationId: string,
+    namespace: string,
+    context: CallContext,
+  ): Promise<StoredStartReceipt | undefined> {
+    context.signal.throwIfAborted();
+    const raw = await read(`${operationId}.json`).catch((error: unknown) => {
+      if (!hasCode(error, 'ENOENT')) throw error;
+    });
+    if (raw === undefined) return;
+    const record = storedRequest.parse(raw);
+    const { target, receipt } = record;
+    if (
+      record.endpoint !== store.endpoint ||
+      target.namespace !== namespace ||
+      target.context !== context.request.scope.connectionId
+    )
+      return;
+    if (
+      receipt.operationId !== operationId ||
+      operationId !==
+        digest('workflow.start', store.endpoint, namespace, receipt.requestId)
+    )
+      throw new Error('Receipt identity does not match its stored request');
+    const accepted = await read(`${operationId}.accepted.json`).catch(
+      (error: unknown) => {
+        if (!hasCode(error, 'ENOENT')) throw error;
+      },
+    );
+    const observed =
+      accepted === undefined
+        ? undefined
+        : z
+            .object({
+              receipt: startReceiptSchema,
+              data: workflowOperations.start.output,
+            })
+            .parse(accepted);
+    const exactRun = observed?.data.execution;
+    if (
+      observed &&
+      (observed.receipt.operationId !== operationId ||
+        observed.receipt.requestId !== receipt.requestId ||
+        exactRun?.runId !== observed.receipt.runId ||
+        exactRun?.namespace !== namespace ||
+        exactRun.connectionId !== target.context ||
+        exactRun.workflowId !== target.workflowId)
+    )
+      throw new Error(
+        'Stored acceptance does not match the exact Workflow Run',
+      );
+    return {
+      operationId,
+      requestId: receipt.requestId,
+      namespace,
+      workflowId: target.workflowId,
+      acceptance: exactRun
+        ? { state: 'accepted', runId: exactRun.runId }
+        : { state: 'unconfirmed' },
+    };
+  }
+  return [
+    installOperation(get, async ({ namespace, operationId }, context) => {
+      requireOwner(context, get.descriptor.id);
+      const receipt = await summarize(operationId, namespace, context);
+      if (receipt) return receipt;
+      throw new TemporalOperationError({
+        code: 'NOT_FOUND',
+        operationId: get.descriptor.id,
+        message: 'No receipt matches that ID in this scope.',
+        outcome: 'not-dispatched',
+        retry: 'do-not-retry',
+      });
+    }),
+    installOperation(list, async ({ namespace, after, limit }, context) => {
+      requireOwner(context, list.descriptor.id);
+      const directory = await opendir(store.directory).catch(
+        (error: unknown) => {
+          if (hasCode(error, 'ENOENT')) return undefined;
+          throw error;
+        },
+      );
+      if (!directory) return { receipts: [] };
+      const ids: string[] = [];
+      let scanned = 0;
+      for await (const entry of directory) {
+        context.signal.throwIfAborted();
+        if (++scanned > 2000)
+          throw new TemporalOperationError({
+            code: 'CONFLICT',
+            operationId: list.descriptor.id,
+            message:
+              'The receipt directory exceeds the bounded listing limit. Read a receipt by its exact ID.',
+            outcome: 'not-dispatched',
+            retry: 'do-not-retry',
+          });
+        if (entry.isFile() && /^[0-9a-f]{64}\.json$/.test(entry.name)) {
+          const operationId = entry.name.slice(0, -5);
+          if (after === undefined || operationId > after) ids.push(operationId);
+        }
+      }
+      const receipts: StoredStartReceipt[] = [];
+      for (const operationId of ids.sort()) {
+        const receipt = await summarize(operationId, namespace, context);
+        if (!receipt) continue;
+        if (receipts.length === limit)
+          return { receipts, cursor: receipts.at(-1)?.operationId };
+        receipts.push(receipt);
+      }
+      return { receipts };
+    }),
+  ];
 }
 
 /** Persist the request identity before the RPC and bind any accepted replay to its exact Run. */

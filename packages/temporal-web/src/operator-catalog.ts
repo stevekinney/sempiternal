@@ -14,6 +14,7 @@ import {
 } from './operator-flags.js';
 import { operatorToolDescription, operatorToolName } from './operator-mcp.js';
 import { savedViewOperations } from './saved-views.js';
+import { storedReceiptOperations } from './operation-recovery.js';
 import { createTemporalOperator } from './server/operator.js';
 import { workflowStreamOperations } from './workflow-streams.js';
 
@@ -211,6 +212,7 @@ export async function operatorCatalog(): Promise<CommandEntry[]> {
       doctorOperation,
       ...Object.values(hostOperations),
       ...Object.values(artifactOperations),
+      ...Object.values(storedReceiptOperations),
       ...Object.values(payloadOperations),
       ...Object.values(savedViewOperations),
       ...Object.values(workflowStreamOperations),

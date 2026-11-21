@@ -37,6 +37,12 @@ const operationPurposes: Record<string, string> = {
     'Recheck a reviewed plan and submit its destructive or bulk action.',
   'plan.prepare':
     'Collect current evidence and prepare a reviewable destructive or bulk action.',
+  'receipt.get':
+    'Read a persisted Workflow start receipt in the current scope.',
+  'receipt.list':
+    'List persisted Workflow start receipts in the current scope.',
+  'receipt.reconcile':
+    'Read Temporal evidence for an operation receipt without resubmitting the original write.',
   'workflow.describe':
     'Describe an exact Workflow Run or the latest Run in a Workflow chain.',
   'workflow.result':

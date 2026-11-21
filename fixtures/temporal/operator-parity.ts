@@ -45,6 +45,11 @@ import { verifyReplayCorpusParity } from './replay-corpus-parity.ts';
 import { verifyWorkflowExplainParity } from './workflow-explain-parity.ts';
 import { verifyWorkflowResultParity } from './workflow-result-parity.ts';
 import { createSvelteParity } from './svelte-operator-parity.ts';
+import { verifyReceiptParity } from './receipt-parity.ts';
+import {
+  reconcileReceiptOperation,
+  storedReceiptOperations,
+} from 'temporal-web';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
 
 const exec = promisify(execFile);
@@ -69,6 +74,7 @@ export async function verifyOperatorParity(
   const origin = 'http://localhost';
   const { executor, moduleArgs, viewsDirectory } = await applicationParitySetup(
     client,
+    address,
     namespace,
     taskQueue,
     dirname(serverExecutable),
@@ -168,9 +174,11 @@ export async function verifyOperatorParity(
         corpus: historyCorpusCaptureOperation,
         explain: workflowExplainOperation,
         schema: schemaOperation,
+        receiptRecovery: reconcileReceiptOperation,
       },
       operationPlanOperations,
       resetPlanOperations,
+      storedReceiptOperations,
       savedViewOperations,
       workflowOperations,
       workflowControlOperations,
@@ -251,6 +259,16 @@ export async function verifyOperatorParity(
       ...probe,
     };
     const completedExplanation = await web(explain, { execution });
+    await verifyReceiptParity({
+      execution,
+      taskQueue,
+      executor,
+      request,
+      cli,
+      web,
+      tool,
+      svelte,
+    });
     await verifyWorkflowResultParity({
       client,
       taskQueue,

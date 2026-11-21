@@ -86,6 +86,10 @@ Call `transport.execute(historyCorpusCaptureOperation, { namespace, runs })`, pa
 
 Save the whole JSON artifact and use `verifyReplayCorpus` to check the scope, exact identifiers, and SHA-256 checksum. The checksum covers the manifest and the Histories with sorted object keys and preserved array order. Use Web Crypto in a secure browser context. The checksum detects accidental alteration. Protect the stored artifact using the access controls appropriate for encoded application payloads.
 
+### Recover operation receipts
+
+Use `reconcileReceiptOperation` with `recoveryReceiptSchema` to inspect an exact Workflow Run, an Update by Run and Update ID, or a batch by namespace and job ID. `RecoveryReceipt` carries only Temporal identities. These reads never resubmit the original mutation. `storedReceiptOperations.get` and `.list` use `storedStartReceiptSchema` and return a `StoredStartReceipt` summary for hosts that supply `receiptStore` to `createTemporalOperator`. Set the directory, exact endpoint partition, and owning principal. Only the matching principal, namespace, and connection scope can read the store.
+
 ### Explain a Workflow run
 
 Call `transport.execute(workflowExplainOperation, { execution })` with an exact `WorkflowExecution` reference. `createTemporalOperator` installs the operation for the library, HTTP, CLI, and MCP. The gateway authorizes Explain, Describe, History, and each Task Queue read independently.
