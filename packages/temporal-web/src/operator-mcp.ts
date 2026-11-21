@@ -39,6 +39,8 @@ const operationPurposes: Record<string, string> = {
     'Collect current evidence and prepare a reviewable destructive or bulk action.',
   'workflow.describe':
     'Describe an exact Workflow Run or the latest Run in a Workflow chain.',
+  'workflow.result':
+    'Wait for an exact Workflow Run to close and return its typed outcome and Event ID. Optionally follow recorded successor Runs.',
   'workflow.explain':
     'Explain the recorded state of an exact Workflow Run with Event IDs.',
   'workflow.start':

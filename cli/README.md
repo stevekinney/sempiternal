@@ -77,6 +77,10 @@ Profiles point to a `bearerTokenFile` or `oidcSessionFile`. Paths inside a profi
 
 `doctor` gives you a JSON report with connectivity, TLS, authentication, namespace access, and codec checks. Each check reports `pass`, `fail`, or `skip`. The command exits with status 1 if a check fails. It verifies TLS using the system trust configuration, makes read-only Temporal RPCs against the chosen namespace, and sends a synthetic payload through the configured codec's encode and decode endpoints. Expired OIDC sessions can refresh during the check. Run the same operation from MCP as `temporal_connection_doctor` with the configured namespace as input.
 
+## Wait for a Workflow result
+
+Run `temporal workflow result --workflow-id ID --run-id RUN --timeout 30s` or call `temporal_workflow_result` in STDIO MCP with an exact `execution`. The result includes the closing Run and Event ID. `completed` carries encoded result payloads, and `failed`, `canceled`, `terminated`, `timed-out`, and `continued-as-new` return their respective recorded details. Add `--follow-runs` in the CLI or `followRuns: true` in MCP to follow Temporal's successor Run IDs. A request deadline ends the wait without changing the Workflow.
+
 ## Explain a Workflow run
 
 ```sh

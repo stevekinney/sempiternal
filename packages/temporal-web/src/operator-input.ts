@@ -13,6 +13,7 @@ type OperatorInputFlags = {
   'request-file'?: string;
   'workflow-id'?: string;
   'run-id'?: string;
+  'follow-runs'?: boolean;
   'workflow-type'?: string;
   'task-queue'?: string;
   'request-id'?: string;
@@ -29,12 +30,20 @@ export async function readOperatorInput(
   const requestFile = flags['request-file'];
   const workflowId = flags['workflow-id'];
   const runId = flags['run-id'];
+  const followRuns = flags['follow-runs'];
   const workflowType = flags['workflow-type'];
   const taskQueue = flags['task-queue'];
   const requestId = flags['request-id'];
   const includeReplayHistory = flags['include-replay-history'];
   const startFlags = [workflowType, taskQueue, requestId, flags.arguments];
   try {
+    if (
+      followRuns !== undefined &&
+      (command !== 'workflow.result' || !workflowId || !runId)
+    )
+      throw new Error(
+        '--follow-runs requires workflow result with --workflow-id and --run-id.',
+      );
     if (flags.left !== undefined || flags.right !== undefined) {
       if (
         command !== historyCompareOperation.descriptor.id ||
@@ -85,6 +94,19 @@ export async function readOperatorInput(
         };
       if (startFlags.every((value) => value === undefined)) {
         const reference = { connectionId, namespace, workflowId };
+        if (
+          command === 'workflow.result' &&
+          includeReplayHistory === undefined
+        ) {
+          if (!workflowId || !runId)
+            throw new Error(
+              'Workflow result requires --workflow-id and --run-id.',
+            );
+          return {
+            execution: { kind: 'workflow-execution', ...reference, runId },
+            followRuns,
+          };
+        }
         if (
           command === 'workflow.describe' &&
           includeReplayHistory === undefined

@@ -30,6 +30,7 @@ export const operatorFlags = {
   right: { type: 'string' },
   'workflow-id': { type: 'string' },
   'run-id': { type: 'string' },
+  'follow-runs': { type: 'boolean' },
   'include-replay-history': { type: 'boolean' },
   'workflow-type': { type: 'string' },
   'task-queue': { type: 'string' },

@@ -8,6 +8,7 @@ import {
 import { TemporalOperationError } from 'temporal-web';
 import { artifactTransferScenario } from './artifact-transfer-scenario.js';
 import { sharedOperatorContracts } from './operator-scenario.js';
+import { workflowResultScenario } from './workflow-result-scenario.js';
 import type {
   HistoryPage,
   OperationError,
@@ -426,4 +427,5 @@ export const resourceScenarios = {
   artifactTransfer: () => artifactTransferScenario(execution, context, check),
   sharedOperatorContracts: () =>
     sharedOperatorContracts(execution, context, check),
+  workflowResult: () => workflowResultScenario(execution, context, check),
 };

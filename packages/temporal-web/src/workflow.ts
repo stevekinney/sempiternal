@@ -9,6 +9,7 @@ import {
   historyEventSchema,
 } from './history-events.js';
 import { defineOperation } from './operation.js';
+import { workflowResultOperation } from './workflow-result.js';
 import type { ConnectionContext, ResourceReference } from './references.js';
 import { capabilitySchema } from './protocol.js';
 import {
@@ -184,6 +185,7 @@ const byNewWorkflow = (
 });
 
 export const workflowOperations = {
+  result: workflowResultOperation,
   describe: defineOperation({
     id: 'workflow.describe',
     family: workflow,

@@ -145,6 +145,7 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 | `workflow reset` | `temporal_workflow_reset` | command | `execution`, `requestId`, `reason`, `workflowTaskFinishEventId` |
 | `workflow reset-plan` | `temporal_workflow_reset_plan` | read | `execution`, `requestId`, `reason`, `workflowTaskFinishEventId` |
 | `workflow reset-points` | `temporal_workflow_reset_points` | read | `execution` |
+| `workflow result` | `temporal_workflow_result` | read | `execution` |
 | `workflow resume` | `temporal_workflow_resume` | command | `execution`, `requestId`, `reason` |
 | `workflow search` | `temporal_workflow_search` | read | `criteria` |
 | `workflow signal` | `temporal_workflow_signal` | command | `execution`, `requestId`, `name`, `arguments` |

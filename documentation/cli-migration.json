@@ -1759,14 +1759,14 @@
       }
     },
     "workflow result": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "There is no equivalent typed terminal Workflow result wait through the operator surface.",
+      "targets": ["workflow.result"],
+      "disposition": "structured",
+      "note": "An exact Run ID is required. Use --follow-runs to follow Temporal's recorded successor Runs.",
       "flags": {
-        "--run-id": "unavailable",
-        "--workflow-id": "unavailable",
-        "-r": "unavailable",
-        "-w": "unavailable"
+        "--run-id": "--run-id",
+        "--workflow-id": "--workflow-id",
+        "-r": "--run-id",
+        "-w": "--workflow-id"
       }
     },
     "workflow show": {

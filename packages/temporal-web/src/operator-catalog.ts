@@ -65,6 +65,7 @@ const operationFlags: Record<string, readonly string[]> = {
     '--receipt-directory',
   ],
   'workflow.describe': workflowReferenceFlags,
+  'workflow.result': [...workflowReferenceFlags, '--follow-runs'],
   'workflow.explain': workflowReferenceFlags,
   'incident.capture': [...workflowReferenceFlags, '--include-replay-history'],
   'history.compare': ['--left', '--right'],

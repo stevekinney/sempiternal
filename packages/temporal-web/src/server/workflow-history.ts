@@ -21,6 +21,7 @@ import { installOperation } from './execute.js';
 import type { CallContext } from './execute.js';
 import { normalizeHistoryEvent, normalizeMessage } from './protobuf.js';
 import { accepted, cursor } from './rpc.js';
+import { installWorkflowResult } from './workflow-result.js';
 
 const { api } = proto.temporal;
 const service = api.workflowservice.v1;
@@ -208,6 +209,7 @@ export function createWorkflowHistoryOperations(
   }
 
   return [
+    installWorkflowResult({ connection, workflowService: rpc }),
     installOperation(operations.history, (input, context) =>
       history(input, context, false, input.source === 'allow-archive'),
     ),

@@ -43,6 +43,7 @@ import { verifyRecoveryParity } from './recovery-parity.ts';
 import { verifyClusterPlanParity } from './cluster-plan-parity.ts';
 import { verifyReplayCorpusParity } from './replay-corpus-parity.ts';
 import { verifyWorkflowExplainParity } from './workflow-explain-parity.ts';
+import { verifyWorkflowResultParity } from './workflow-result-parity.ts';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
 
 const exec = promisify(execFile);
@@ -248,6 +249,17 @@ export async function verifyOperatorParity(
       ...probe,
     };
     const completedExplanation = await web(explain, { execution });
+    await verifyWorkflowResultParity({
+      client,
+      taskQueue,
+      prefix,
+      execution,
+      executor,
+      request,
+      cli,
+      web,
+      tool,
+    });
     assert.equal(completedExplanation.ok, true);
     const completed = workflowExplainOperation.output.parse(
       completedExplanation.data,
