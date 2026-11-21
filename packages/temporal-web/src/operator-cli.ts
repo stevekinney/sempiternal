@@ -36,8 +36,8 @@ import type { RequestContext } from './server/authorization.js';
 const usage = `Usage: temporal <operation-id | schema | mcp | doctor | server | codec | auth | history replay> [options]
   --left PATH                Left incident artifact for history compare
   --right PATH               Right incident artifact for history compare
-  --workflow-id ID          Workflow identifier for workflow start, describe, or incident capture
-  --run-id ID               Exact run for workflow describe or incident capture
+  --workflow-id ID          Workflow identifier for workflow start, describe, explain, or incident capture
+  --run-id ID               Exact run for workflow describe, explain, or incident capture
   --include-replay-history  Attach encoded History to an incident capture
   --workflow-type NAME      Workflow type for workflow start
   --task-queue NAME          Task queue for workflow start

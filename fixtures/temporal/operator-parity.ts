@@ -24,10 +24,13 @@ import {
   workerOperations,
   workflowControlOperations,
   workflowOperations,
+  workflowExplainOperation,
 } from 'temporal-web';
 import { createHttpHandler, createTemporalOperator } from 'temporal-web/server';
+import type { RequestContext } from 'temporal-web/server';
 import { z } from 'zod';
 import { probeDefinition, startTemporalServer, until } from './environment.ts';
+import { verifyWorkflowExplainParity } from './workflow-explain-parity.ts';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
 
 const exec = promisify(execFile);
@@ -58,17 +61,18 @@ export async function verifyOperatorParity(
       sdkVersion: 'fixture',
     }),
   });
+  const request: RequestContext = {
+    principal: 'parity-web',
+    scope,
+    authorize: ({ resource }) =>
+      ('namespace' in resource ? resource.namespace === namespace : true)
+        ? 'allowed'
+        : 'forbidden',
+  };
   const http = createHttpHandler({
     origin,
     executor,
-    authenticate: () => ({
-      principal: 'parity-web',
-      scope,
-      authorize: ({ resource }) =>
-        ('namespace' in resource ? resource.namespace === namespace : true)
-          ? 'allowed'
-          : 'forbidden',
-    }),
+    authenticate: () => request,
   });
   const args = [
     '--address',
@@ -138,6 +142,7 @@ export async function verifyOperatorParity(
         doctor: doctorOperation,
         incident: incidentCaptureOperation,
         compare: historyCompareOperation,
+        explain: workflowExplainOperation,
         schema: schemaOperation,
       },
       workflowOperations,
@@ -167,6 +172,7 @@ export async function verifyOperatorParity(
       assert.deepEqual(found?.inputSchema, inputSchema);
       assert.ok(found?.outputSchema);
     }
+    const explain = workflowExplainOperation.descriptor.id;
     for (const [name, invoke] of [
       ['http', web],
       ['cli', cli],
@@ -197,6 +203,14 @@ export async function verifyOperatorParity(
       );
       assert.deepEqual(cliResult, described);
       assert.deepEqual(mcpResult, described);
+      if (name === 'cli')
+        await verifyWorkflowExplainParity(execution, {
+          web,
+          tool,
+          executor,
+          request,
+          args,
+        });
     }
     const incident = incidentCaptureOperation.descriptor.id;
     const execution: WorkflowExecution = {
@@ -205,6 +219,13 @@ export async function verifyOperatorParity(
       namespace,
       ...probe,
     };
+    const completedExplanation = await web(explain, { execution });
+    assert.equal(completedExplanation.ok, true);
+    const completed = workflowExplainOperation.output.parse(
+      completedExplanation.data,
+    );
+    assert.equal(completed.blocking.state, 'closed');
+    assert.equal(completed.events.at(-1)?.type, 'workflow-execution-completed');
     const { stdout: cliArtifact } = await exec(process.execPath, [
       operatorEntry,
       'incident',

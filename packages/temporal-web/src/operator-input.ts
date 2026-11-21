@@ -1,3 +1,4 @@
+import { workflowExplainOperation } from './workflow-explain.js';
 import { historyCompareOperation } from './history-comparison.js';
 import { incidentCaptureOperation } from './incident.js';
 import { readLocalFile, readText } from './operator-configuration.js';
@@ -93,6 +94,18 @@ export async function readOperatorInput(
               ? { kind: 'workflow-execution', ...reference, runId }
               : { kind: 'workflow-chain', ...reference },
           };
+        if (
+          command === workflowExplainOperation.descriptor.id &&
+          includeReplayHistory === undefined
+        ) {
+          if (!workflowId || !runId)
+            throw new Error(
+              'Workflow explain requires --workflow-id and --run-id.',
+            );
+          return {
+            execution: { kind: 'workflow-execution', ...reference, runId },
+          };
+        }
         if (command === incidentCaptureOperation.descriptor.id) {
           if (!workflowId || !runId)
             throw new Error(

@@ -1,25 +1,14 @@
-import { z } from 'zod';
+import type { z } from 'zod';
 import { incidentCaptureOperation } from '../incident.js';
 import type { Operation, OperationInput } from '../operation.js';
 import { workerOperations } from '../operations/workers.js';
 import { TemporalOperationError } from '../protocol.js';
-import { identifierSchema } from '../references.js';
 import type { TaskQueueReference } from '../references.js';
 import { isTaskQueueSection } from '../task-queue.js';
 import { workflowOperations } from '../workflow.js';
 import { installOperation } from './execute.js';
+import { describedWorkflowTaskQueue } from './workflow-information.js';
 import type { OperationExecutor } from './execute.js';
-
-const queueFromDescription = z.object({
-  workflowExecutionInfo: z
-    .object({ taskQueue: identifierSchema.optional() })
-    .optional(),
-  executionConfig: z
-    .object({
-      taskQueue: z.object({ name: identifierSchema.optional() }).optional(),
-    })
-    .optional(),
-});
 
 const captured = <Data>(data: Data) => ({ state: 'captured' as const, data });
 const noQueue = { state: 'unavailable', code: 'INVALID_RESPONSE' } as const;
@@ -57,10 +46,7 @@ export function installIncidentCapture(execute: OperationExecutor['execute']) {
     });
     if (!described.ok) throw new TemporalOperationError(described.error);
     const workflow = workflowOperations.describe.output.parse(described.data);
-    const queueMetadata = queueFromDescription.safeParse(workflow.observation);
-    const taskQueueName =
-      queueMetadata.data?.executionConfig?.taskQueue?.name ??
-      queueMetadata.data?.workflowExecutionInfo?.taskQueue;
+    const taskQueueName = describedWorkflowTaskQueue(workflow.observation);
 
     const collectQueues = async () => {
       if (!taskQueueName) return { taskQueue: noQueue, workers: noQueue };

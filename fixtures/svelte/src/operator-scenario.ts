@@ -6,6 +6,7 @@ import {
   incidentCaptureOperation,
   operationRequestSchema,
   workflowOperations,
+  workflowExplainOperation,
 } from 'temporal-web';
 import type { ConnectionContext, WorkflowExecution } from 'temporal-web';
 import { createHttpTransport } from 'temporal-web/http';
@@ -59,6 +60,47 @@ export async function sharedOperatorContracts(
               namespace: pass,
               codec: pass,
             },
+          },
+        });
+      }
+      if (request.operation === workflowExplainOperation.descriptor.id) {
+        const { execution } = workflowExplainOperation.input.parse(
+          request.input,
+        );
+        return Response.json({
+          version: 1,
+          ok: true,
+          data: {
+            execution,
+            summary: 'Workflow is running. Observed one pending work item.',
+            workflow: { status: 'running', statusCode: 1, observedAt: 1 },
+            history: {
+              state: 'complete',
+              pages: 1,
+              eventCount: 2,
+              lastEventId: '2',
+              observedAt: 1,
+            },
+            events: [
+              {
+                eventId: '1',
+                eventType: 1,
+                type: 'workflow-execution-started',
+              },
+              { eventId: '2', eventType: 5, type: 'workflow-task-scheduled' },
+            ],
+            blocking: {
+              state: 'observed-pending-work',
+              work: [
+                {
+                  kind: 'workflow-task',
+                  state: 'scheduled',
+                  source: 'describe',
+                  eventId: '2',
+                },
+              ],
+            },
+            taskQueue: { state: 'unavailable', code: 'UNSUPPORTED' },
           },
         });
       }
@@ -234,6 +276,26 @@ export async function sharedOperatorContracts(
     } finally {
       difference.dispose();
     }
+    const explanation = createReadResource({
+      operationId: workflowExplainOperation.descriptor.id,
+      readInput: () => ({ execution }),
+      key: ({ execution }) => execution.runId,
+      scopeKey,
+      read: (input, signal) =>
+        transport.execute(workflowExplainOperation, input, { signal }),
+    });
+    try {
+      await explanation.refresh();
+      const report = explanation.result?.data;
+      check(
+        report?.execution.runId === execution.runId &&
+          report.blocking.work[0]?.eventId === '2' &&
+          report.events.at(-1)?.eventId === '2',
+        'Workflow explanation did not publish its Event ID evidence',
+      );
+    } finally {
+      explanation.dispose();
+    }
     const preset = { preset: 'example' };
     const codec = await commands.run(
       hostOperations.codecStart.descriptor,
@@ -243,7 +305,7 @@ export async function sharedOperatorContracts(
     check(codec.state === 'running', 'Codec start did not publish its state');
     check(
       requests.join(',') ===
-        'workflow.start,workflow.describe,connection.doctor,incident.capture,history.compare,host.codec.start',
+        'workflow.start,workflow.describe,connection.doctor,incident.capture,history.compare,workflow.explain,host.codec.start',
       'Unexpected gateway operation',
     );
   } finally {

@@ -1,6 +1,8 @@
+import { z } from 'zod';
 import { inspectWorkflowStatus } from '../execution-information.js';
 import proto, { type temporal } from '@temporalio/proto';
 import {
+  identifierSchema,
   workflowExecutionSchema,
   type WorkflowExecution,
 } from '../references.js';
@@ -78,4 +80,23 @@ export function updateResult(
     ...(stage === 'unknown' ? { stageCode } : {}),
     ...(outcome === undefined ? {} : { outcome }),
   });
+}
+
+const queueFromDescription = z.object({
+  workflowExecutionInfo: z
+    .object({ taskQueue: identifierSchema.optional() })
+    .optional(),
+  executionConfig: z
+    .object({
+      taskQueue: z.object({ name: identifierSchema.optional() }).optional(),
+    })
+    .optional(),
+});
+
+export function describedWorkflowTaskQueue(observation: WireRecord) {
+  const metadata = queueFromDescription.safeParse(observation).data;
+  return (
+    metadata?.executionConfig?.taskQueue?.name ??
+    metadata?.workflowExecutionInfo?.taskQueue
+  );
 }

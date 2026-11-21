@@ -13,6 +13,7 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. The integrat
 | `doctorOperation`, `doctorCheckSchema`, `doctorOutputSchema`, `DoctorInput`, `DoctorCheck`, `DoctorOutput`, `DoctorReport` | Request read-only connection diagnostics for a namespace and interpret connectivity, TLS, authentication, namespace, and codec checks. |
 | `incidentCaptureOperation`, `IncidentArtifact` | Capture the status, redacted History, Task Queue, and Worker state of an exact Workflow Run in one JSON artifact. |
 | `historyCompareOperation`, `compareIncidentHistories`, `HistoryComparison` | Compare two incident captures through the shared operation or directly in the browser or Node. |
+| `workflowExplainOperation`, `WorkflowExplanation` | Explain one exact run with recorded Event IDs, current pending work, and a Task Queue snapshot. |
 | `schemaOperation`, `describeOperationSchemas` | Discover installed operation descriptors and their input and output JSON Schemas through a scoped read, or generate the catalog from installed contracts locally. |
 | `HostOperation`, `serverStateSchema`, `codecStateSchema`, `authStatusSchema` | Validate requests and results for the host's explicitly installed management operations. |
 | `OperationTransport`, `RequestOptions`, `ResumableSubscription` | Execute an operation in a scoped transport with an optional abort signal and timeout. A subscription iterates batches from an explicit cursor. |
@@ -41,6 +42,14 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. The integrat
 | `suggestWorkflowReads` | Turn missing, stale, or incomplete exact-run Describe and History observations into finite read suggestions. A fresh, gap-free partial History may carry a cursor. |
 | `ReplayMetadata`, `exportEncodedHistory` | Restore a complete, gap-free index to the SDK replay layout, with original protobuf field names and encoded payloads. Include bundle, SDK, and converter metadata. |
 | `WorkflowStreamCursor`, `WorkflowStreamFrame`, `createWorkflowStreamSubscription` | Observe an explicitly registered exact run with topic filtering and bounded batches. Persist a cursor after processing its batch. Truncation, drain, and a Continue-as-New successor are explicit frames. |
+
+### Explain a Workflow run
+
+Call `transport.execute(workflowExplainOperation, { execution })` with an exact `WorkflowExecution` reference. `createTemporalOperator` installs the operation for the library, HTTP, CLI, and MCP. The gateway authorizes Explain, Describe, History, and each Task Queue read independently.
+
+Read `events` for selected History transitions and failure or timeout types, and `blocking.work` for pending Workflow Tasks, Activities, child Workflows, Nexus operations, and timers. Describe supplies current Activity attempts. The report cites the Event ID when available and says when the available evidence leaves the blocker unknown. Payloads, failure messages, and raw server observations stay out of the report.
+
+The History sample reads at most four pages of 100 events in forward order. A partial sample identifies the limit, gap, or read failure. Timer findings require a complete sample. Describe, History, and Task Queue observations carry separate receipt times. Backlog is approximate, and recent poller counts describe the queue when sampled. These observations cannot establish historical saturation or prove which application condition a Workflow awaits.
 
 ### Capture an incident
 

@@ -20,6 +20,7 @@ import { createPayloadOperations } from './payload-operations.js';
 import { createWorkerOperations } from './workers.js';
 import { createWorkflowControlOperations } from './workflow-controls.js';
 import { createWorkflowStreamOperations } from './workflow-streams.js';
+import { installWorkflowExplain } from './workflow-explain.js';
 import { createWorkflowOperations } from './workflow.js';
 
 export type TemporalOperatorOptions = {
@@ -73,6 +74,7 @@ export function createTemporalOperator(
     installOperation(historyCompareOperation, async (input) =>
       compareIncidentHistories(input),
     ),
+    installWorkflowExplain((...arguments_) => executor.execute(...arguments_)),
     installIncidentCapture((...arguments_) => executor.execute(...arguments_)),
     installOperation(schemaOperation, async () =>
       schemaOperation.output.parse(describeOperationSchemas(operations)),
