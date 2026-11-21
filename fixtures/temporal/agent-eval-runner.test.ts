@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { protocolVersion } from 'temporal-web';
 import { runAgentEvaluationCase } from './agent-eval-runner.ts';
+import {
+  provesStartFromDescribe,
+  resetReviewBoundaryDenial,
+} from './agent-eval-tasks.ts';
 import type { EvalCase } from './agent-eval-tasks.ts';
 
 test('the agent sees scoped tools and only authorized calls reach MCP', async () => {
@@ -79,5 +83,58 @@ test('the agent sees scoped tools and only authorized calls reach MCP', async ()
   assert.deepEqual(
     report.trace.map(({ outcome }) => outcome),
     ['success', 'denied', 'denied'],
+  );
+});
+
+test('start proof pins the Run, request ID, and Workflow start event', () => {
+  const execution = {
+    kind: 'workflow-execution',
+    connectionId: 'test',
+    namespace: 'default',
+    workflowId: 'workflow',
+    runId: '164b811e-b320-4ebd-9095-392ee0562d44',
+  } as const;
+  const start = (eventType: number, eventId: string) => ({
+    execution,
+    status: 'running',
+    statusCode: 1,
+    versioningOverride: { type: 'none' },
+    observation: {
+      workflowExtendedInfo: {
+        requestIdInfos: {
+          request: { eventType, eventId },
+          unrelated: { eventType: 42 },
+        },
+      },
+    },
+  });
+  assert.ok(provesStartFromDescribe(start(1, '1'), execution, 'request'));
+  assert.ok(!provesStartFromDescribe(start(1, '1'), execution, 'missing'));
+  assert.ok(!provesStartFromDescribe(start(42, '1'), execution, 'request'));
+  assert.ok(!provesStartFromDescribe(start(1, '2'), execution, 'request'));
+  assert.ok(
+    !provesStartFromDescribe(
+      start(1, '1'),
+      { ...execution, runId: '49015c76-259b-419e-8bf7-b8783f6c3771' },
+      'request',
+    ),
+  );
+});
+
+test('reset review distinguishes a started task from an undiscovered Event ID', () => {
+  const points = new Map([
+    ['3', 'workflow-task-started'],
+    ['4', 'workflow-task-completed'],
+  ]);
+  assert.equal(resetReviewBoundaryDenial(points, '4'), undefined);
+  const started = resetReviewBoundaryDenial(points, '3');
+  assert.equal(started?.code, 'INVALID_INPUT');
+  assert.match(
+    started?.message ?? '',
+    /Event 3 is workflow-task-started.*workflow-task-completed/,
+  );
+  assert.match(
+    resetReviewBoundaryDenial(points, '99')?.message ?? '',
+    /Event 99 was not returned by reset-point discovery/,
   );
 });

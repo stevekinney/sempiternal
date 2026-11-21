@@ -140,7 +140,7 @@ The `timeline` mode compares event types. The `encoded` mode requires replay His
 
 ### `resetPlanOperations`
 
-Use `discover` to page through recorded Workflow Task boundaries with nearby Event IDs. Use `prepare` to capture a reviewable five-minute plan. Use `apply` with the reviewed digest. Prepare and apply check existing reset and evidence permissions. Apply revalidates the current Run, status, and selected boundary before invoking reset with the original request ID. The recheck cannot eliminate the server-side race. The digest confirms which artifact was reviewed and confers no authority.
+Use `discover` to page through recorded Workflow Task boundaries with nearby Event IDs. Use `prepare` to capture a reviewable five-minute plan. Use `apply` with the reviewed digest. Prepare and apply check existing reset and evidence permissions. Apply revalidates the current Run, status, and selected boundary before invoking reset with the original request ID. The recheck cannot eliminate the server-side race. The digest confirms which artifact was reviewed and confers no authority. Reset-point discovery includes a readable `type`, such as `workflow-task-completed`, on the boundary and any neighboring events. An invalid plan input identifies the missing or ineligible Event ID.
 
 ### `savedViewOperations`
 

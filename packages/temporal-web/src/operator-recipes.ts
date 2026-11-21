@@ -1,4 +1,3 @@
-import { historyEventDefinitions } from './history-event-definitions.js';
 import { workflowExplainOperation } from './workflow-explain.js';
 import { workflowOperations } from './workflow.js';
 import { resetPlanOperations, verifyResetPlan } from './reset-plans.js';
@@ -129,9 +128,7 @@ export const operatorRecipes = {
           'Reset points resolved a different Workflow execution.',
         );
       const point = page.points.find(
-        ({ boundary }) =>
-          boundary.eventType ===
-          historyEventDefinitions['workflow-task-completed'][0],
+        ({ boundary }) => boundary.type === 'workflow-task-completed',
       );
       if (point) {
         const plan = await transport.execute(resetPlanOperations.prepare, {

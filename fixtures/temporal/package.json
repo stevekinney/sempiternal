@@ -5,7 +5,7 @@
   "scripts": {
     "seed": "tsx fixture.ts seed",
     "verify": "tsx fixture.ts verify",
-    "test:unit": "tsx --test agent-eval-runner.test.ts",
+    "test:unit": "tsx --test agent-eval-runner.test.ts agent-eval-sonnet.test.ts",
     "test:saved": "tsx --test saved-fixture.test.ts",
     "test:temporal": "tsx fixture.ts test",
     "test:oidc": "tsx oidc-authentication.ts",

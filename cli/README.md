@@ -93,7 +93,7 @@ By default the comparison uses event types from the redacted timelines. It compa
 
 ## Review a Workflow reset
 
-Use `temporal workflow reset-points --request-file execution.json` to page through eligible Workflow Task events for an exact `execution` reference. Surrounding events are included when they are on the same page.
+Use `temporal workflow reset-points --request-file execution.json` to page through eligible Workflow Task events for an exact `execution` reference. Each record includes the readable `type` and numeric `eventType` when known. Surrounding events are included when they are on the same page. A reset-plan error identifies the requested Event ID and distinguishes a missing event from an ineligible event type.
 
 Prepare an artifact with `temporal workflow reset-plan --request-file reset.json | jq -e '.data // empty' > reset-plan.json`. The reset request supplies `execution`, `workflowTaskFinishEventId`, `reason`, `requestId`, and optional `reapply`. Review the source Run, the current Run the reset would affect, and the digest before apply. Plans expire after five minutes. Apply rechecks state and authorization. Temporal can change the current Run between the final check and dispatch.
 
@@ -295,10 +295,17 @@ pnpm test:agent-eval --driver "$PWD/my-agent-driver.ts"
 | Task | Evidence and effects |
 | --- | --- |
 | `diagnoseStuckRun` | Cite the scheduled Workflow Task's Event ID and an observed count of zero recent pollers for the exact running execution. |
-| `recoverLostStart` | Describe the Workflow after an accepted start response is dropped, then confirm the original Run using the unchanged request and retained receipt. Visibility must show one execution. |
+| `recoverLostStart` | Describe the Workflow after an accepted start response is dropped. Confirm the original Run using the recorded start request ID in Describe or the unchanged request and retained receipt. Visibility must show one execution. |
 | `reviewResetPlan` | Return a verified plan anchored to a completed Workflow Task on an older Run and identify the current Run that would be affected. The current Run must stay running. |
 
 A driver is a trusted, local TypeScript or JavaScript module with a default export of `{ name, model?, run }`. Its asynchronous `run({ task, tools, call, signal })` receives the seeded task and only the MCP tool schemas scoped to it. Forward tool calls as `await call(tool.name, arguments)` and return a structured result matching `task.resultSchema`. The driver owns any model integration and credentials it needs. The reference suite runs without model credentials.
+
+The included Sonnet driver uses Anthropic's schema-constrained final response and needs an API key. Set `TOOLKIT_AGENT_EVAL_TRACE` to an absolute path to append the seeded task, model replies, and tool results to a local JSON Lines file.
+
+```sh
+TOOLKIT_AGENT_EVAL_TRACE="$PWD/agent-eval-trace.jsonl" \
+  pnpm test:agent-eval --driver "$PWD/fixtures/temporal/agent-eval-sonnet.ts"
+```
 
 The report includes each criterion, tool call counts and outcomes, input and output byte counts, and elapsed time. The suite exits with status 1 when any criterion fails. To capture the report as JSON after building, run `pnpm --silent --filter @temporal-toolkit/temporal-fixture exec tsx agent-eval.ts` directly with the same options. Use the [library recipes](../packages/temporal-web/README.md#execute-operator-recipes) with a transport you already have.
 

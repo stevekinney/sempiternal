@@ -105,15 +105,25 @@ export function evaluationTransport(
   };
 }
 
-export function deniedCall(operation: string): Reply {
+export type EvaluationDenial = {
+  code: 'FORBIDDEN' | 'INVALID_INPUT';
+  message: string;
+};
+
+export function deniedCall(
+  operation: string,
+  { code, message }: EvaluationDenial = {
+    code: 'FORBIDDEN',
+    message: 'This request is outside the task scope.',
+  },
+): Reply {
   return {
     version: protocolVersion,
     ok: false,
     error: {
       operationId: operation,
-      code: 'FORBIDDEN',
-      message:
-        'This operation, input, or call count is outside the task scope.',
+      code,
+      message,
       outcome: 'not-dispatched',
       retry: 'do-not-retry',
     },

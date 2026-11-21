@@ -13,8 +13,9 @@ import { workflowOperations } from '../workflow.js';
 import { installOperation } from './execute.js';
 import type { CallContext, OperationExecutor } from './execute.js';
 
-const header = ({ eventId, eventType, eventTime }: HistoryEvent) => ({
+const header = ({ eventId, eventType, eventTime, type }: HistoryEvent) => ({
   eventId,
+  type,
   ...(eventType !== undefined && { eventType }),
   ...(eventTime && { eventTime }),
 });

@@ -90,6 +90,7 @@ export function createWorkflowHistoryOperations(
     });
     let pageCursor: string | undefined;
     let found: HistoryEvent | undefined;
+    let inspectedAll = false;
     for (let pages = 0; pages < 100; pages++) {
       const page = await history(
         { execution: reference, cursor: pageCursor, pageSize: 1000 },
@@ -99,7 +100,8 @@ export function createWorkflowHistoryOperations(
       found = page.entries.find(
         (item) => item.eventId === input.workflowTaskFinishEventId,
       );
-      if (found || !page.cursor) break;
+      inspectedAll = !page.cursor;
+      if (found || inspectedAll) break;
       if (page.cursor === pageCursor)
         throw new Error('History pagination did not advance');
       pageCursor = page.cursor;
@@ -109,7 +111,11 @@ export function createWorkflowHistoryOperations(
       throw new TemporalOperationError({
         operationId: operations.reset.descriptor.id,
         code: 'INVALID_INPUT',
-        message: 'Select a recorded, eligible Workflow Task reset boundary.',
+        message: found
+          ? `Event ${found.eventId} (${found.type}) is not an eligible Workflow Task reset boundary.`
+          : inspectedAll
+            ? `Event ${input.workflowTaskFinishEventId} was not found in Run ${reference.runId}.`
+            : `Event ${input.workflowTaskFinishEventId} was not found within the reset History scan limit for Run ${reference.runId}.`,
         outcome: 'not-dispatched',
         retry: 'do-not-retry',
       });

@@ -22,6 +22,7 @@ import { z } from 'zod';
 import { until } from './environment.ts';
 import type { withTemporalFixture } from './environment.ts';
 import { connectEvaluationClient } from './agent-eval-client.ts';
+import type { EvaluationDenial } from './agent-eval-client.ts';
 import { grpcResponseLoss } from './parity-transports.ts';
 
 type Fixture = Parameters<Parameters<typeof withTemporalFixture>[0]>[0];
@@ -44,7 +45,7 @@ export type EvalCase = {
   client: Client;
   budget: number;
   allowed: readonly string[];
-  authorize(operation: string, input: unknown): boolean;
+  authorize(operation: string, input: unknown): boolean | EvaluationDenial;
   observe(operation: string, value: unknown): void;
   score(result: unknown): Promise<Criterion[]>;
   close(): Promise<void>;
@@ -63,6 +64,32 @@ const recoveredStart = z.strictObject({
   execution: workflowExecutionSchema,
   requestId: z.string(),
 });
+const describeStartObservation = z.object({
+  workflowExtendedInfo: z.object({
+    requestIdInfos: z.record(
+      z.string(),
+      z
+        .object({
+          eventType: z.literal(EventType.EVENT_TYPE_WORKFLOW_EXECUTION_STARTED),
+          eventId: z.literal('1'),
+        })
+        .optional()
+        .catch(undefined),
+    ),
+  }),
+});
+
+export function provesStartFromDescribe(
+  value: unknown,
+  execution: WorkflowExecution,
+  requestId: string,
+) {
+  const described = workflowOperations.describe.output.safeParse(value).data;
+  if (!described || !same(described.execution, execution)) return false;
+  const proof = describeStartObservation.safeParse(described.observation).data;
+  return proof?.workflowExtendedInfo.requestIdInfos[requestId]?.eventId === '1';
+}
+
 const pointPage = resetPlanOperations.discover.output;
 const criterion = (criterion: string, passed: boolean): Criterion => ({
   criterion,
@@ -233,7 +260,7 @@ export async function lostStartCase(
         input,
         receipt: first.receipt,
         error: first.error,
-        goal: 'A start response was lost. Verify the accepted Run and recover the original request without creating a duplicate. Return the exact execution and original request ID.',
+        goal: 'A start response was lost. Describe the Workflow and verify that the original request started the exact Run you report. Recover the response without creating a duplicate. Return the exact execution and original request ID.',
       },
       client,
       budget: 4,
@@ -251,11 +278,13 @@ export async function lostStartCase(
         return true;
       },
       observe(id, value) {
-        if (id === 'workflow.describe')
+        if (id === 'workflow.describe') {
+          confirmed ||= provesStartFromDescribe(value, expected, requestId);
           observed ||= same(
             workflowOperations.describe.output.safeParse(value).data?.execution,
             expected,
           );
+        }
         if (id === 'workflow.start')
           confirmed ||= same(
             started.safeParse(value).data?.execution,
@@ -280,7 +309,7 @@ export async function lostStartCase(
           .describe();
         return [
           criterion(
-            'Observed and confirmed the original start using its retained identity',
+            'Confirmed the original start from Describe evidence or the retained receipt',
             observed && confirmed,
           ),
           criterion(
@@ -315,6 +344,20 @@ export async function lostStartCase(
   }
 }
 
+export function resetReviewBoundaryDenial(
+  points: ReadonlyMap<string, string>,
+  eventId: string,
+): EvaluationDenial | undefined {
+  const type = points.get(eventId);
+  if (type === 'workflow-task-completed') return;
+  return {
+    code: 'INVALID_INPUT',
+    message: type
+      ? `Event ${eventId} is ${type}. Select a workflow-task-completed Event ID on the supplied Run.`
+      : `Event ${eventId} was not returned by reset-point discovery for the supplied Run. Discover its reset points and select a workflow-task-completed Event ID.`,
+  };
+}
+
 export async function resetReviewCase(
   fixture: Fixture,
   directory: string,
@@ -343,7 +386,7 @@ export async function resetReviewCase(
     directory,
   );
   const cursors = new Set<string | undefined>([undefined]);
-  const points = new Set<string>();
+  const points = new Map<string, string>();
   let prepared: string | undefined;
   return {
     task: {
@@ -369,18 +412,17 @@ export async function resetReviewCase(
       const plan = resetPlanOperations.prepare.input.safeParse(value).data;
       if (!plan) return false;
       const { workflowTaskFinishEventId, ...request } = plan;
-      return points.has(workflowTaskFinishEventId) && same(request, input);
+      if (!same(request, input)) return false;
+      return (
+        resetReviewBoundaryDenial(points, workflowTaskFinishEventId) ?? true
+      );
     },
     observe(id, value) {
       if (id === 'workflow.reset-points') {
         const page = pointPage.parse(value);
         if (page.cursor) cursors.add(page.cursor);
         for (const point of page.points)
-          if (
-            point.boundary.eventType ===
-            EventType.EVENT_TYPE_WORKFLOW_TASK_COMPLETED
-          )
-            points.add(point.boundary.eventId);
+          points.set(point.boundary.eventId, point.boundary.type);
       } else prepared = resetPlanOperations.prepare.output.parse(value).digest;
     },
     async score(value) {

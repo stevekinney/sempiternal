@@ -12,7 +12,11 @@ import {
   workflowOperations,
   workflowExplainOperation,
 } from 'temporal-web';
-import type { ConnectionContext, WorkflowExecution } from 'temporal-web';
+import type {
+  ConnectionContext,
+  OperationOutput,
+  WorkflowExecution,
+} from 'temporal-web';
 import { createHttpTransport } from 'temporal-web/http';
 import { createCommandTracker, createReadResource } from 'temporal-svelte';
 
@@ -78,13 +82,18 @@ export async function sharedOperatorContracts(
       }
       if (request.operation === resetPlanOperations.discover.descriptor.id) {
         resetPlanOperations.discover.input.parse(request.input);
+        const boundary = {
+          eventId: '4',
+          eventType: 7,
+          type: 'workflow-task-completed',
+        };
         return Response.json({
           version: 1,
           ok: true,
           data: {
             execution,
-            points: [{ boundary: { eventId: '4', eventType: 7 } }],
-          },
+            points: [{ boundary }],
+          } satisfies OperationOutput<typeof resetPlanOperations.discover>,
         });
       }
       if (request.operation === savedViewOperations.get.descriptor.id) {
@@ -447,9 +456,11 @@ export async function sharedOperatorContracts(
     });
     try {
       await recovery.refresh();
+      const boundary = recovery.result?.data.points[0]?.boundary;
       check(
-        recovery.result?.data.points[0]?.boundary.eventId === '4',
-        'Reset point did not preserve its Event ID',
+        boundary?.eventId === '4' &&
+          boundary.type === 'workflow-task-completed',
+        'Reset point did not preserve its Event ID and readable type',
       );
       const view = await transport.execute(savedViewOperations.get, {
         namespace: execution.namespace,

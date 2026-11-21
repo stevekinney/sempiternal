@@ -51,8 +51,16 @@ export async function verifyRecoveryParity(
     );
   const boundary = reset.discover.output
     .parse(points)
-    .points.find(({ boundary }) => boundary.eventType === 7)?.boundary;
+    .points.find(
+      ({ boundary }) => boundary.type === 'workflow-task-completed',
+    )?.boundary;
   assert.ok(boundary);
+  assert.equal(boundary.eventType, 7);
+  const started = reset.discover.output
+    .parse(points)
+    .points.find(({ boundary }) => boundary.type === 'workflow-task-started');
+  assert.equal(started?.boundary.eventType, 6);
+  assert.equal(started?.next?.type, 'workflow-task-completed');
   const input = {
     execution,
     requestId: randomUUID(),
@@ -60,6 +68,29 @@ export async function verifyRecoveryParity(
     reapply: 'none',
     workflowTaskFinishEventId: boundary.eventId,
   };
+  for (const invoke of [web, cli, tool, direct]) {
+    for (const [eventId, message] of [
+      ['1', /Event 1 \(workflow-execution-started\) is not an eligible/],
+      ['999999', /Event 999999 was not found in Run/],
+    ] as const) {
+      const rejected = z
+        .object({
+          ok: z.literal(false),
+          error: z.object({
+            code: z.literal('INVALID_INPUT'),
+            message: z.string(),
+            outcome: z.literal('not-dispatched'),
+          }),
+        })
+        .parse(
+          await invoke(reset.prepare.descriptor.id, {
+            ...input,
+            workflowTaskFinishEventId: eventId,
+          }),
+        );
+      assert.match(rejected.error.message, message);
+    }
+  }
   const plan = await verifyResetPlan(
     read(await web(reset.prepare.descriptor.id, input)),
   );

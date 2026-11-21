@@ -42,7 +42,11 @@ export async function sealResetPlan(
   return { ...content, digest: await checksumArtifact(content) };
 }
 
-const header = historyEventHeaderSchema;
+const header = historyEventHeaderSchema.extend({
+  type: z
+    .string()
+    .describe('Readable History event name, such as workflow-task-completed.'),
+});
 const discovery = z.strictObject({
   execution: workflowExecutionSchema,
   ...pageInput,

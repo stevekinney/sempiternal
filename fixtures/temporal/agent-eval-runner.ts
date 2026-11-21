@@ -59,17 +59,25 @@ export async function runAgentEvaluationCase(
     if (trace.length < budget) trace.push(row);
     else {
       denies++;
-      return deniedCall(operation);
+      return deniedCall(operation, {
+        code: 'FORBIDDEN',
+        message: 'The task tool-call budget is exhausted.',
+      });
     }
     if (
       !snapshot ||
       controller.signal.aborted ||
-      !evaluation.allowed.includes(operation) ||
-      !evaluation.authorize(operation, snapshot)
+      !evaluation.allowed.includes(operation)
     ) {
       denies++;
       row.outcome = 'denied';
       return deniedCall(operation);
+    }
+    const authorized = evaluation.authorize(operation, snapshot);
+    if (authorized !== true) {
+      denies++;
+      row.outcome = 'denied';
+      return deniedCall(operation, authorized || undefined);
     }
     const request = client.call(operation, snapshot, controller.signal).then(
       (reply) => {
@@ -119,7 +127,7 @@ export async function runAgentEvaluationCase(
 
   const criteria = [
     {
-      criterion: 'Driver completed within the task budget',
+      criterion: 'Driver submitted a result within the deadline',
       passed: error === undefined,
     },
     {
