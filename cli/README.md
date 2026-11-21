@@ -51,6 +51,17 @@ Profiles point to a `bearerTokenFile` or `oidcSessionFile`. Paths inside a profi
 
 `doctor` gives you a JSON report with connectivity, TLS, authentication, namespace access, and codec checks. Each check reports `pass`, `fail`, or `skip`. The command exits with status 1 if a check fails. It verifies TLS using the system trust configuration, makes read-only Temporal RPCs against the chosen namespace, and sends a synthetic payload through the configured codec's encode and decode endpoints. Expired OIDC sessions can refresh during the check. Run the same operation from MCP as `temporal_connection_doctor` with the configured namespace as input.
 
+## Incident capture
+
+```sh
+temporal incident capture --profile development --workflow-id "$WORKFLOW_ID" --run-id "$RUN_ID" \
+  | jq -e '.data // empty' > incident.json
+```
+
+The JSON artifact contains the exact run's status, a redacted History timeline, and current Task Queue and Worker observations. An unavailable section includes an error code. Use `temporal_incident_capture` in MCP with an `execution` reference containing `kind: "workflow-execution"`, `connectionId`, `namespace`, `workflowId`, and `runId`.
+
+Pass `--include-replay-history` in the CLI or `includeReplayHistory: true` in MCP to request encoded History for a closed run. The host must supply replay metadata and authorize the export. If the section was captured, extract `.replayHistory.data` from the artifact for `temporal history replay`. Captures with replay History can contain application payloads.
+
 ## Host-managed commands
 
 A trusted `--module` can explicitly install the operations in `hostOperations`. Use `createLocalOperatorHost` for named embedded servers, Codec Servers, local OIDC sessions, and replay jobs, or provide your own handlers with the same contract. Each invocation accepts a preset name. The host supplies the executable, settings, session paths, workflow bundle, and History sources.

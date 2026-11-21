@@ -9,7 +9,9 @@ import type { Client } from '@temporalio/client';
 import {
   activityOperations,
   doctorOperation,
+  incidentCaptureOperation,
   schemaOperation,
+  type WorkflowExecution,
   batchOperations,
   clusterOperations,
   deploymentOperations,
@@ -40,6 +42,7 @@ export async function verifyOperatorParity(
   namespace: string,
   prefix: string,
   taskQueue: string,
+  probe: Pick<WorkflowExecution, 'workflowId' | 'runId'>,
   serverExecutable: string,
 ) {
   const scope = { connectionId: 'local', authorizationKey: randomUUID() };
@@ -123,7 +126,11 @@ export async function verifyOperatorParity(
     const { stdout } = await exec(process.execPath, [operatorEntry, 'schema']);
     const available = contract.parse(JSON.parse(stdout));
     const operations = [
-      { doctor: doctorOperation, schema: schemaOperation },
+      {
+        doctor: doctorOperation,
+        incident: incidentCaptureOperation,
+        schema: schemaOperation,
+      },
       workflowOperations,
       workflowControlOperations,
       workerOperations,
@@ -182,6 +189,83 @@ export async function verifyOperatorParity(
       assert.deepEqual(cliResult, described);
       assert.deepEqual(mcpResult, described);
     }
+    const incident = incidentCaptureOperation.descriptor.id;
+    const execution = {
+      kind: 'workflow-execution',
+      connectionId: scope.connectionId,
+      namespace,
+      ...probe,
+    };
+    const { stdout: cliArtifact } = await exec(process.execPath, [
+      operatorEntry,
+      'incident',
+      'capture',
+      ...args,
+      '--workflow-id',
+      probe.workflowId,
+      '--run-id',
+      probe.runId,
+    ]);
+    const captures = [
+      await web(incident, { execution }),
+      JSON.parse(cliArtifact),
+      await tool(incident, { execution }),
+    ];
+    const artifacts = captures.map((result) => {
+      assert.equal(result.ok, true, JSON.stringify(result));
+      assert.ok(!Object.hasOwn(result.data, 'replayHistory'));
+      assert.ok(!JSON.stringify(result.data).includes('"observation"'));
+      return incidentCaptureOperation.output.parse(result.data);
+    });
+    const [expected] = artifacts;
+    assert.equal(expected?.history.state, 'captured');
+    for (const artifact of artifacts) {
+      assert.deepEqual(artifact.execution, execution);
+      assert.equal(artifact.workflow.status, 'completed');
+      assert.equal(artifact.history.state, 'captured');
+      assert.deepEqual(
+        artifact.history.data.timeline,
+        expected.history.data.timeline,
+      );
+      assert.equal(artifact.taskQueue.state, 'captured');
+      assert.equal(artifact.taskQueue.data.name, taskQueue);
+      assert.equal(artifact.taskQueue.data.workflow.state, 'captured');
+      assert.equal(artifact.taskQueue.data.activity.state, 'captured');
+      assert.equal(artifact.workers.state, 'captured');
+      assert.equal(artifact.workers.data.workflowPollers.state, 'captured');
+      assert.ok(artifact.workers.data.workflowPollers.data.length > 0);
+      assert.equal(artifact.workers.data.inventory.state, 'captured');
+      assert.ok(
+        artifact.workers.data.inventory.data.entries.some(
+          (entry) =>
+            entry.taskQueue === taskQueue && entry.status === 'running',
+        ),
+      );
+    }
+    const diagnostic = await tool('history.export-diagnostic', { execution });
+    assert.equal(diagnostic.ok, true);
+    assert.deepEqual(
+      workflowOperations.exportDiagnosticHistory.output.parse(diagnostic.data)
+        .timeline,
+      expected.history.data.timeline,
+    );
+    const { stdout: optedIn } = await exec(process.execPath, [
+      operatorEntry,
+      'incident',
+      'capture',
+      ...args,
+      '--workflow-id',
+      probe.workflowId,
+      '--run-id',
+      probe.runId,
+      '--include-replay-history',
+    ]);
+    assert.deepEqual(
+      incidentCaptureOperation.output.parse(JSON.parse(optedIn).data)
+        .replayHistory,
+      { state: 'unavailable', code: 'UNSUPPORTED' },
+    );
+
     const forbidden = {
       namespace: 'outside-operator-scope',
       workflowId: prefix,

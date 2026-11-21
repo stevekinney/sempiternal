@@ -18,11 +18,10 @@ import {
 } from './operator-auth.js';
 import {
   configuredOperatorCodec,
-  readLocalFile,
   readOperatorToken,
-  readText,
   resolveOperatorConnection,
 } from './operator-configuration.js';
+import { readOperatorInput } from './operator-input.js';
 import { doctorOperation } from './doctor.js';
 import { diagnoseTemporalConnection } from './server/doctor.js';
 import { createRemotePayloadCodec } from './server/codec-server.js';
@@ -34,8 +33,9 @@ import type { OperatorEnvelope } from './operator-receipts.js';
 import type { RequestContext } from './server/authorization.js';
 
 const usage = `Usage: temporal <operation-id | schema | mcp | doctor | server | codec | auth | history replay> [options]
-  --workflow-id ID          Workflow identifier for workflow start or describe
-  --run-id ID               Exact run for workflow describe
+  --workflow-id ID          Workflow identifier for workflow start, describe, or incident capture
+  --run-id ID               Exact run for workflow describe or incident capture
+  --include-replay-history  Attach encoded History to an incident capture
   --workflow-type NAME      Workflow type for workflow start
   --task-queue NAME          Task queue for workflow start
   --request-id ID            Request identifier for workflow start
@@ -60,7 +60,6 @@ const usage = `Usage: temporal <operation-id | schema | mcp | doctor | server | 
 
 const output = (value: unknown) =>
   process.stdout.write(`${JSON.stringify(value)}\n`);
-const maximumRequestBytes = 4 * 1024 * 1024;
 function parseDuration(value: string) {
   const pattern = /(\d+(?:\.\d*)?|\.\d+)(ns|us|µs|μs|ms|s|m|h)/gy;
   const units: Record<string, number> = {
@@ -232,6 +231,7 @@ async function main() {
       'receipt-directory': { type: 'string' },
       'workflow-id': { type: 'string' },
       'run-id': { type: 'string' },
+      'include-replay-history': { type: 'boolean' },
       'workflow-type': { type: 'string' },
       'task-queue': { type: 'string' },
       'request-id': { type: 'string' },
@@ -399,72 +399,7 @@ async function main() {
     } else if (command === 'mcp') {
       await serveOperator(operations, execute);
     } else {
-      const requestFile = values['request-file'];
-      const serialized =
-        requestFile === '-'
-          ? await readText(process.stdin, maximumRequestBytes)
-          : requestFile
-            ? await readLocalFile(requestFile, maximumRequestBytes)
-            : (values.input ?? '{}');
-      if (Buffer.byteLength(serialized) > maximumRequestBytes)
-        throw new Error('Input exceeds the size limit.');
-      let input: unknown;
-      try {
-        input = JSON.parse(serialized);
-        const flags = [
-          values['workflow-id'],
-          values['run-id'],
-          values['workflow-type'],
-          values['task-queue'],
-          values['request-id'],
-          values.arguments,
-        ];
-        if (flags.some((value) => value !== undefined)) {
-          if (values.input !== undefined || requestFile !== undefined)
-            throw new Error('Specify JSON input or workflow flags.');
-          const [
-            workflowId,
-            runId,
-            workflowType,
-            taskQueue,
-            requestId,
-            arguments_,
-          ] = flags;
-          if (command === 'workflow.start' && runId === undefined) {
-            input = {
-              namespace,
-              workflowId,
-              workflowType,
-              taskQueue,
-              requestId,
-              arguments: {
-                encoding: 'application',
-                values: JSON.parse(arguments_ ?? '[]'),
-              },
-            };
-          } else if (
-            command === 'workflow.describe' &&
-            flags.slice(2).every((value) => value === undefined)
-          ) {
-            input = {
-              selector: {
-                kind: runId ? 'workflow-execution' : 'workflow-chain',
-                connectionId: scope.connectionId,
-                namespace,
-                workflowId,
-                ...(runId ? { runId } : {}),
-              },
-            };
-          } else
-            throw new Error('Workflow flags do not apply to this command.');
-        }
-      } catch (error) {
-        throw new Error(
-          error instanceof SyntaxError
-            ? 'Operation input must be valid JSON.'
-            : (error as Error).message,
-        );
-      }
+      const input = await readOperatorInput(command, values, scope, namespace);
       const result = await execute(command, input);
       output(result);
       if (!result.ok) process.exitCode = 1;

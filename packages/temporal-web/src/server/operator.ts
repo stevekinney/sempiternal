@@ -10,6 +10,7 @@ import { createAdministrationOperations } from './administration.js';
 import { createClusterOperations } from './cluster.js';
 import { createOperationExecutor, installOperation } from './execute.js';
 import type { CallContext } from './execute.js';
+import { installIncidentCapture } from './incident.js';
 import { createNexusOperations } from './nexus.js';
 import { createPayloadOperations } from './payload-operations.js';
 import { createWorkerOperations } from './workers.js';
@@ -65,12 +66,11 @@ export function createTemporalOperator(
       : []),
   ];
   operations.push(
+    installIncidentCapture((...arguments_) => executor.execute(...arguments_)),
     installOperation(schemaOperation, async () =>
       schemaOperation.output.parse(describeOperationSchemas(operations)),
     ),
   );
-  return {
-    operations,
-    executor: createOperationExecutor(operations, options.execution),
-  };
+  const executor = createOperationExecutor(operations, options.execution);
+  return { operations, executor };
 }

@@ -76,6 +76,8 @@ Use `doctorOperation` and `schemaOperation` with `createReadResource` to display
 | `createCommandTracker` | Provide a `scopeKey`, optional `invalidate` callback, and optional `maximumHistory`. `run(descriptor, target, dispatch, correlation)` records pending, successful, and failed invocations without conflating command acceptance with execution completion. Use `commands`, `forTarget`, and `dispose` to read or release that state. |
 | `setTemporalTransport`, `getTemporalTransport` | Install and read a caller-owned `OperationTransport` in the current Svelte component tree. |
 
+For incident capture, use `createReadResource` with `incidentCaptureOperation` from `temporal-web`. Pass the exact `execution` reference to `transport.execute` in the read callback and use `referenceKey(execution)` for the resource key. Save the returned JSON artifact as-is. Only request `includeReplayHistory: true` from an explicit user action, then handle that result as application data. [Incident capture contract](../temporal-web/README.md#capture-an-incident)
+
 ## `temporal-svelte/attachments`
 
 `activateResource` accepts a resource and releases its lifecycle lease when the element detaches. `loadMoreWhenVisible` accepts the paging resource and optional `IntersectionObserverInit`, calls `loadMore` on intersection, and disconnects on teardown. The resource owns paging, duplicate request guards, and error state.

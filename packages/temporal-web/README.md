@@ -11,6 +11,7 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. The integrat
 | `Operation`, `OperationDescriptor`, `OperationInput`, `OperationOutput`, `defineOperation` | Define an operation with its input and output schemas, target resolver, authorization action, capability, behavior, idempotency, and invalidations. Derive input and output types directly from the contract. |
 | `encodedHistorySchema`, `EncodedHistory`, `replayReportSchema`, `ReplayReport` | Validate an exact-Run encoded History export and interpret replay results from the CLI or an application-owned service. Both schemas are safe to import in a browser. |
 | `doctorOperation`, `doctorCheckSchema`, `doctorOutputSchema`, `DoctorInput`, `DoctorCheck`, `DoctorOutput`, `DoctorReport` | Request read-only connection diagnostics for a namespace and interpret connectivity, TLS, authentication, namespace, and codec checks. |
+| `incidentCaptureOperation`, `IncidentArtifact` | Capture the status, redacted History, Task Queue, and Worker state of an exact Workflow Run in one JSON artifact. |
 | `schemaOperation`, `describeOperationSchemas` | Discover installed operation descriptors and their input and output JSON Schemas through a scoped read, or generate the catalog from installed contracts locally. |
 | `HostOperation`, `serverStateSchema`, `codecStateSchema`, `authStatusSchema` | Validate requests and results for the host's explicitly installed management operations. |
 | `OperationTransport`, `RequestOptions`, `ResumableSubscription` | Execute an operation in a scoped transport with an optional abort signal and timeout. A subscription iterates batches from an explicit cursor. |
@@ -39,6 +40,28 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. The integrat
 | `suggestWorkflowReads` | Turn missing, stale, or incomplete exact-run Describe and History observations into finite read suggestions. A fresh, gap-free partial History may carry a cursor. |
 | `ReplayMetadata`, `exportEncodedHistory` | Restore a complete, gap-free index to the SDK replay layout, with original protobuf field names and encoded payloads. Include bundle, SDK, and converter metadata. |
 | `WorkflowStreamCursor`, `WorkflowStreamFrame`, `createWorkflowStreamSubscription` | Observe an explicitly registered exact run with topic filtering and bounded batches. Persist a cursor after processing its batch. Truncation, drain, and a Continue-as-New successor are explicit frames. |
+
+### Capture an incident
+
+```ts
+import { incidentCaptureOperation } from 'temporal-web';
+
+const artifact = await transport.execute(incidentCaptureOperation, {
+  execution: {
+    kind: 'workflow-execution',
+    connectionId: transport.context.connectionId,
+    namespace,
+    workflowId,
+    runId,
+  },
+});
+```
+
+`createTemporalOperator` installs `incident.capture` for the Node library, Fetch gateway, CLI, and MCP. The host authorizes capture and each underlying operation independently. Capture requires permission to describe the exact run. The other sections report `captured` or `unavailable` with an error code, so restricted or unsupported reads still leave you with the data you can access.
+
+The artifact keeps Workflow and queue identifiers, status, timestamps, and operational metrics. The History timeline contains event IDs, types, and timestamps. It omits event attributes, payloads, and raw server observations. Worker identities and their statuses describe the Workflow's named Task Queue at capture time. Poller lists cover Workflow and Activity tasks on that queue. Registry results contain up to 100 matching Workers and indicate whether more are available. These reads happen independently, so conditions can change during capture.
+
+Set `includeReplayHistory: true` explicitly to request a separate `replayHistory` section. It requires the normal encoded History permissions, a terminal event, and the host's replay metadata callback. When captured, `replayHistory.data` is an `EncodedHistory` artifact that retains original payloads. Keep captures containing that field private.
 
 ### `workflowOperations`
 

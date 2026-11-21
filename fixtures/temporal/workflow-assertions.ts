@@ -5,14 +5,14 @@ import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
 import type { Capability, ReplayMetadata } from 'temporal-web';
 import { createHttpTransport } from 'temporal-web/http';
-import { bytesToBase64, workflowOperations } from 'temporal-web';
-import type { OperationTransport } from 'temporal-web';
 import {
-  createHttpHandler,
-  createOperationExecutor,
-  createWorkflowControlOperations,
-  createWorkflowOperations,
-} from 'temporal-web/server';
+  bytesToBase64,
+  incidentCaptureOperation,
+  workflowOperations,
+  workerOperations,
+} from 'temporal-web';
+import type { OperationTransport } from 'temporal-web';
+import { createHttpHandler, createTemporalOperator } from 'temporal-web/server';
 import { operationErrorMatches, until } from './environment.ts';
 import { verifyReplayRunner } from './replay-assertions.ts';
 
@@ -25,13 +25,10 @@ export function fixtureTransport(
 ): OperationTransport {
   const origin = 'http://localhost';
   const context = { connectionId: 'fixture', authorizationKey: randomUUID() };
-  const executor = createOperationExecutor([
-    ...createWorkflowOperations(client, {
-      identity: 'toolkit-fixture',
-      historyExportMetadata: () => replay,
-    }),
-    ...createWorkflowControlOperations(client, 'toolkit-fixture'),
-  ]);
+  const { executor } = createTemporalOperator(client, {
+    identity: 'toolkit-fixture',
+    historyExportMetadata: () => replay,
+  });
   const handler = createHttpHandler({
     origin,
     executor,
@@ -200,6 +197,75 @@ export async function verifyWorkflowOperations(
   assert.ok(!JSON.stringify(diagnostic).includes(payload.data));
   assert.ok(JSON.stringify(exported).includes('finishProbe'));
   assert.ok(!JSON.stringify(diagnostic).includes('finishProbe'));
+  const capture = await transport.execute(incidentCaptureOperation, {
+    execution,
+  });
+  assert.equal(capture.workflow.status, 'completed');
+  assert.equal(capture.history.state, 'captured');
+  assert.deepEqual(capture.history.data.timeline, diagnostic.timeline);
+  assert.ok(!Object.hasOwn(capture, 'replayHistory'));
+  assert.ok(!JSON.stringify(capture).includes(payload.data));
+  assert.ok(!JSON.stringify(capture).includes('finishProbe'));
+
+  const withReplay = await transport.execute(incidentCaptureOperation, {
+    execution,
+    includeReplayHistory: true,
+  });
+  assert.equal(withReplay.replayHistory?.state, 'captured');
+  assert.deepEqual(withReplay.replayHistory.data.history, exported.history);
+  assert.ok(!JSON.stringify(withReplay.history).includes(payload.data));
+  const withoutReplayGrant = await deniedExport.execute(
+    incidentCaptureOperation,
+    {
+      execution,
+      includeReplayHistory: true,
+    },
+  );
+  assert.deepEqual(withoutReplayGrant.replayHistory, {
+    state: 'unavailable',
+    code: 'FORBIDDEN',
+  });
+  assert.equal(withoutReplayGrant.history.state, 'captured');
+  deniedOperation = operations.history.descriptor.id;
+  const withoutHistoryGrant = await transport.execute(
+    incidentCaptureOperation,
+    {
+      execution,
+      includeReplayHistory: true,
+    },
+  );
+  assert.deepEqual(withoutHistoryGrant.history, {
+    state: 'unavailable',
+    code: 'FORBIDDEN',
+  });
+  assert.deepEqual(
+    withoutHistoryGrant.replayHistory,
+    withoutHistoryGrant.history,
+  );
+  deniedOperation = workerOperations.queueSection.descriptor.id;
+  const withoutQueueGrant = await transport.execute(incidentCaptureOperation, {
+    execution,
+  });
+  assert.equal(withoutQueueGrant.taskQueue.state, 'captured');
+  assert.deepEqual(withoutQueueGrant.taskQueue.data.workflow, {
+    state: 'unavailable',
+    code: 'FORBIDDEN',
+  });
+  assert.equal(withoutQueueGrant.workers.state, 'captured');
+  assert.deepEqual(
+    withoutQueueGrant.workers.data.workflowPollers,
+    withoutQueueGrant.taskQueue.data.workflow,
+  );
+  deniedOperation = workerOperations.list.descriptor.id;
+  const withoutWorkerGrant = await transport.execute(incidentCaptureOperation, {
+    execution,
+  });
+  assert.equal(withoutWorkerGrant.workers.state, 'captured');
+  assert.deepEqual(withoutWorkerGrant.workers.data.inventory, {
+    state: 'unavailable',
+    code: 'FORBIDDEN',
+  });
+  deniedOperation = undefined;
   for (const denied of [
     operations.exportDiagnosticHistory,
     operations.history,

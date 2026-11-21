@@ -7,6 +7,8 @@ import { wireRecordSchema } from './wire.js';
 export function operationJsonSchema(schema: z.ZodType, io: 'input' | 'output') {
   return z.toJSONSchema(schema, {
     io,
+    // The MCP SDK's default Ajv validator uses draft-07 tuple syntax.
+    target: 'draft-07',
     override({ jsonSchema }) {
       if (jsonSchema.format === 'base64') delete jsonSchema.format;
     },

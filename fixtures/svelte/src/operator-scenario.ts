@@ -1,6 +1,7 @@
 import {
   doctorOperation,
   hostOperations,
+  incidentCaptureOperation,
   operationRequestSchema,
   workflowOperations,
 } from 'temporal-web';
@@ -59,6 +60,27 @@ export async function sharedOperatorContracts(
           },
         });
       }
+      if (request.operation === incidentCaptureOperation.descriptor.id) {
+        const input = incidentCaptureOperation.input.parse(request.input);
+        check(
+          !input.includeReplayHistory,
+          'Incident capture opted into replay',
+        );
+        const unavailable = { state: 'unavailable', code: 'UNSUPPORTED' };
+        return Response.json({
+          version: 1,
+          ok: true,
+          data: {
+            version: 1,
+            capturedAt: 1000,
+            execution,
+            workflow: { status: 'running', statusCode: 1 },
+            history: unavailable,
+            taskQueue: unavailable,
+            workers: unavailable,
+          },
+        });
+      }
       if (request.operation === hostOperations.codecStart.descriptor.id) {
         hostOperations.codecStart.input.parse(request.input);
         return Response.json({
@@ -98,6 +120,14 @@ export async function sharedOperatorContracts(
     read: (input, signal) =>
       transport.execute(doctorOperation, input, { signal }),
   });
+  const incident = createReadResource({
+    operationId: incidentCaptureOperation.descriptor.id,
+    readInput: () => ({ execution }),
+    key: ({ execution }) => execution.runId,
+    scopeKey,
+    read: (input, signal) =>
+      transport.execute(incidentCaptureOperation, input, { signal }),
+  });
   try {
     const input = {
       namespace: execution.namespace,
@@ -125,6 +155,13 @@ export async function sharedOperatorContracts(
     );
     await diagnostics.refresh();
     check(diagnostics.result?.data.ok, 'Doctor did not publish its report');
+    await incident.refresh();
+    check(
+      incident.result?.data.execution.runId === execution.runId &&
+        incident.result.data.history.state === 'unavailable' &&
+        !Object.hasOwn(incident.result.data, 'replayHistory'),
+      'Incident capture did not publish the artifact',
+    );
     const preset = { preset: 'example' };
     const codec = await commands.run(
       hostOperations.codecStart.descriptor,
@@ -134,12 +171,13 @@ export async function sharedOperatorContracts(
     check(codec.state === 'running', 'Codec start did not publish its state');
     check(
       requests.join(',') ===
-        'workflow.start,workflow.describe,connection.doctor,host.codec.start',
+        'workflow.start,workflow.describe,connection.doctor,incident.capture,host.codec.start',
       'Unexpected gateway operation',
     );
   } finally {
     commands.dispose();
     resource.dispose();
     diagnostics.dispose();
+    incident.dispose();
   }
 }

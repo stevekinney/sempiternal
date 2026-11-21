@@ -190,7 +190,7 @@ try {
   await verifyShutdownAfterParentDeath();
   console.log('Verified clean stdin shutdown after abrupt parent exit.');
   await withTemporalFixture(
-    async ({ environment, namespace, prefix, taskQueue }) => {
+    async ({ environment, namespace, prefix, taskQueue, probe }) => {
       const { client, address } = environment;
       await verifyOperatorParity(
         client,
@@ -198,6 +198,7 @@ try {
         namespace,
         prefix,
         taskQueue,
+        probe,
         binary,
       );
       console.log('Passed shared gateway CLI, MCP, and HTTP operator parity.');
@@ -500,7 +501,10 @@ try {
     },
     {
       serverExecutable: binary,
-      flags: ['system.clusterMetadataRefreshInterval=1s'],
+      flags: [
+        'system.clusterMetadataRefreshInterval=1s',
+        'frontend.WorkerHeartbeatsEnabled=true',
+      ],
     },
   );
 } finally {
