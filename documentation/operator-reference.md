@@ -85,6 +85,7 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 | `payload download` | `temporal_payload_download` | read | `resource`, `fieldPath` |
 | `plan apply` | `temporal_plan_apply` | command | `plan`, `confirm` |
 | `plan prepare` | `temporal_plan_prepare` | read | `request` |
+| `plan show` | `temporal_plan_show` | read | `plan` |
 | `schedule count` | `temporal_schedule_count` | read | `namespace` |
 | `schedule create` | `temporal_schedule_create` | command | `namespace`, `scheduleId`, `requestId`, `definition` |
 | `schedule delete` | `temporal_schedule_delete` | command | `namespace`, `scheduleId` |

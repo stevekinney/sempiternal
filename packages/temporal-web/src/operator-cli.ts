@@ -304,6 +304,7 @@ async function main() {
         id === doctorOperation.descriptor.id ||
         id === historyCompareOperation.descriptor.id ||
         id === schemaOperation.descriptor.id ||
+        id === 'plan.show' ||
         id === applicationManifestOperation.descriptor.id ||
         (id.startsWith('view.') && id !== 'view.run') ||
         id.startsWith('host.') ||

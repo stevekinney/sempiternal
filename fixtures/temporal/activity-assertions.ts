@@ -9,10 +9,8 @@ import type { OperationInput, WorkflowExecution } from 'temporal-web';
 import { createHttpTransport } from 'temporal-web/http';
 import {
   connectTemporal,
-  createActivityOperations,
-  createAdministrationOperations,
   createHttpHandler,
-  createOperationExecutor,
+  createTemporalOperator,
 } from 'temporal-web/server';
 import { operationErrorMatches } from './environment.ts';
 import { verifyAttachedActivities } from './attached-activity-assertions.ts';
@@ -42,27 +40,22 @@ export async function verifyActivities(options: {
   const principal = 'fixture-activity-owner';
   const scope = { connectionId, authorizationKey: randomUUID() };
   const unauthorizedScope = { connectionId, authorizationKey: randomUUID() };
-  const { client, connection, close } = await connectTemporal({
+  const { client, close } = await connectTemporal({
     address: environment.address,
   });
   try {
-    const configured = { connection, workflowService: client.workflowService };
-    const installed = [
-      ...createActivityOperations(configured, {
-        identity: principal,
-        authorizeActivityToken: (target, _, { request }) => {
-          const grant = registered.get(target.taskToken);
-          return (
-            grant?.execution.namespace === target.namespace &&
-            grant.execution.connectionId === request.scope.connectionId &&
-            request.principal === principal &&
-            request.scope.authorizationKey === scope.authorizationKey
-          );
-        },
-      }),
-      ...createAdministrationOperations(configured, { identity: principal }),
-    ];
-    const executor = createOperationExecutor(installed);
+    const { executor } = createTemporalOperator(client, {
+      identity: principal,
+      authorizeActivityToken: (target, _, { request }) => {
+        const grant = registered.get(target.taskToken);
+        return (
+          grant?.execution.namespace === target.namespace &&
+          grant.execution.connectionId === request.scope.connectionId &&
+          request.principal === principal &&
+          request.scope.authorizationKey === scope.authorizationKey
+        );
+      },
+    });
     const origin = 'http://localhost';
     const transportFor = (context: typeof scope, actor: string) => {
       const handler = createHttpHandler({

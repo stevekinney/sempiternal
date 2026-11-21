@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { namespaceOperations } from 'temporal-web';
+import { namespaceOperations, operationPlanOperations } from 'temporal-web';
 import type { OperationTransport, WorkflowExecution } from 'temporal-web';
 import { operationErrorMatches } from './environment.ts';
 
@@ -49,7 +49,18 @@ export async function verifyWorkflowRules(options: {
     transport.execute(rules.triggerRule, { execution, ruleId: target.ruleId }),
     operationErrorMatches('UNSUPPORTED', 'rejected'),
   );
-  assert.equal((await remove()).outcome, 'accepted');
+  const deletion = await transport.execute(operationPlanOperations.prepare, {
+    request: { operation: 'workflow-rule.delete', input: target },
+  });
+  assert.equal(
+    (
+      await transport.execute(operationPlanOperations.apply, {
+        plan: deletion,
+        confirm: deletion.digest,
+      })
+    ).outcome,
+    'accepted',
+  );
   await assert.rejects(
     describe(),
     operationErrorMatches('NOT_FOUND', 'rejected'),

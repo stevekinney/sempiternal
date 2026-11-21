@@ -127,11 +127,22 @@ jq --arg confirm "$REVIEWED_DIGEST" '{plan: ., confirm: $confirm}' reset-plan.js
 
 ## Review destructive and bulk actions
 
-Use `temporal plan prepare --request-file request.json` to review an exact Workflow termination or deletion, a batch start, or a batch stop. The request file is a JSON object with `request.operation` and `request.input`. For batch start by Visibility query, set the top-level `queryMode` to `"freeze"` to record exact Run IDs, or `"live"` to let Temporal evaluate the query during processing. A frozen query reads up to ten pages and refuses to prepare a partial list.
+Use `temporal plan prepare --request-file request.json` to review a destructive or bulk action. The request file contains `request.operation` and `request.input`. Run `temporal schema get plan.prepare` for the supported actions and their inputs.
 
-Save the response's `data` field as the plan. To apply it, pass `temporal plan apply --request-file approval.json`, where the file contains `{"plan": <saved plan object>, "confirm": "<reviewed digest>"}`. The five-minute plan records the namespace ID and available job or execution state. Apply checks the digest, authorization, identity, and current state again. Read the batch by its original Job ID to observe progress and partial failures.
+| Target | Reviewable actions |
+| --- | --- |
+| Workflow, standalone Activity, standalone Nexus | Cancel, terminate, or delete an exact Run. Standalone Activity reset is also supported. |
+| Batch job | Start for exact Runs or a Visibility query, or stop a running job. |
+| Schedule | Delete or patch, including backfill. A backfill plan reports candidate action times as an estimate. |
+| Namespace | Delete a namespace, remove named custom Search Attributes, or delete a Workflow rule. |
+| Worker Deployment | Delete a deployment or exact build, with the reviewed routing revision and available drainage state. |
+| Cluster connections and Nexus endpoints | Remove a remote cluster connection or delete a versioned Nexus endpoint. |
 
-Plans can contain reasons and Visibility expressions. Keep the files in the same access boundary as the operation inputs. The termination plan accepts a reason and exact execution, and rejects a details payload.
+For a batch Visibility query, set `queryMode` to `"freeze"` to capture exact Run IDs or `"live"` to let Temporal evaluate the query during processing. A frozen query reads up to ten pages and fails if the list exceeds the review limit.
+
+Save the prepare response's `data` field as the plan. To verify and display it, pass `temporal plan show --request-file review.json` with `{"plan": <saved plan object>}`. To apply, pass the same object and `"confirm": "<reviewed digest>"` to `temporal plan apply --request-file approval.json`. The five-minute plan records the target identity and available version or state evidence. Before dispatch, apply checks the digest, reauthorizes the command, and compares the current evidence. Nexus endpoint deletion sends the reviewed version to Temporal. Other rechecks leave a race between observation and dispatch.
+
+Keep the plan in the same access boundary as the operation inputs. Plans can contain reasons and Visibility expressions. An exact Workflow termination plan accepts a reason and execution reference. Termination detail payloads require the direct command.
 
 ## Save a diagnostic view
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
   scheduleOperations,
+  operationPlanOperations,
   workflowExecutionSchema,
   workflowOperations,
 } from 'temporal-web';
@@ -219,8 +220,32 @@ export async function verifyScheduleOperations({
     }),
     operationErrorMatches('INVALID_INPUT', 'not-dispatched'),
   );
+  const backfillPlan = await transport.execute(
+    operationPlanOperations.prepare,
+    {
+      request: {
+        operation: 'schedule.patch',
+        input: {
+          ...target,
+          requestId: randomUUID(),
+          change: { type: 'backfill', windows },
+        },
+      },
+    },
+  );
+  assert.equal(backfillPlan.preconditions.at(-1)?.estimatedActions, 3);
   assert.equal(
-    (await patch({ type: 'backfill', windows })).outcome,
+    (await describe()).info.actionCount,
+    '1',
+    'Preview left the Schedule unchanged',
+  );
+  assert.equal(
+    (
+      await transport.execute(operationPlanOperations.apply, {
+        plan: backfillPlan,
+        confirm: backfillPlan.digest,
+      })
+    ).outcome,
     'accepted',
   );
   const backfilled = await until(
@@ -270,6 +295,11 @@ export async function verifyScheduleOperations({
       ),
     (runs) => runs.every(({ status }) => status === 'completed'),
   );
+  const prepareDelete = () =>
+    transport.execute(operationPlanOperations.prepare, {
+      request: { operation: 'schedule.delete', input: target },
+    });
+  const staleDelete = await prepareDelete();
   assert.equal(
     (await patch({ type: 'resume', note: 'resumed by fixture' })).outcome,
     'accepted',
@@ -280,7 +310,18 @@ export async function verifyScheduleOperations({
     (snapshot) => !snapshot.schedule.state.paused,
   );
   assert.equal(resumed.schedule.state.notes, 'resumed by fixture');
-  await transport.execute(scheduleOperations.delete, target);
+  await assert.rejects(
+    transport.execute(operationPlanOperations.apply, {
+      plan: staleDelete,
+      confirm: staleDelete.digest,
+    }),
+    operationErrorMatches('CONFLICT', 'not-dispatched'),
+  );
+  const currentDelete = await prepareDelete();
+  await transport.execute(operationPlanOperations.apply, {
+    plan: currentDelete,
+    confirm: currentDelete.digest,
+  });
   await assert.rejects(
     transport.execute(scheduleOperations.describe, target),
     operationErrorMatches('NOT_FOUND'),

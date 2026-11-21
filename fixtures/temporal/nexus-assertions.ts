@@ -9,6 +9,7 @@ import {
   readTaskQueueSection,
   inspectHistoryEventDetails,
   nexusOperations,
+  operationPlanOperations,
   workflowOperations,
 } from 'temporal-web';
 import type { OperationTransport, WorkflowExecution } from 'temporal-web';
@@ -332,9 +333,26 @@ export async function verifyNexus(options: {
       releaseRetry.resolve();
     }
   });
-  await transport.execute(nexusOperations.deleteEndpoint, {
-    endpointId,
-    version: changed.version,
+  await assert.rejects(
+    transport.execute(operationPlanOperations.prepare, {
+      request: {
+        operation: 'nexus-endpoint.delete',
+        input: { endpointId, version: endpoint.version },
+      },
+    }),
+    operationErrorMatches('CONFLICT', 'not-dispatched'),
+  );
+  const deletion = await transport.execute(operationPlanOperations.prepare, {
+    request: {
+      operation: 'nexus-endpoint.delete',
+      input: { endpointId, version: changed.version },
+    },
+  });
+  assert.equal(deletion.preconditions[0]?.revision, changed.version);
+  assert.ok(deletion.preconditions[0]?.clusterId);
+  await transport.execute(operationPlanOperations.apply, {
+    plan: deletion,
+    confirm: deletion.digest,
   });
   await assert.rejects(
     transport.execute(nexusOperations.describeEndpoint, { endpointId }),
@@ -373,12 +391,21 @@ async function verifyOfflineStandaloneNexus(options: {
   };
   const expired = await start('timeout');
   const terminated = await start('terminate');
-  assert.equal(
-    (
-      await transport.execute(nexusOperations.terminate, {
+  const termination = await transport.execute(operationPlanOperations.prepare, {
+    request: {
+      operation: 'standalone-nexus.terminate',
+      input: {
         ...terminated,
         reason: 'terminate while the handler is offline',
         requestId: randomUUID(),
+      },
+    },
+  });
+  assert.equal(
+    (
+      await transport.execute(operationPlanOperations.apply, {
+        plan: termination,
+        confirm: termination.digest,
       })
     ).outcome,
     'accepted',

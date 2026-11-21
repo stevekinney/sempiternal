@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Client } from '@temporalio/client';
 import proto from '@temporalio/proto';
-import { nexusOperations } from 'temporal-web';
+import { nexusOperations, operationPlanOperations } from 'temporal-web';
 import type { OperationTransport } from 'temporal-web';
 import { operationErrorMatches, until } from './environment.ts';
 
@@ -153,8 +153,16 @@ export async function verifyStandaloneNexus(options: {
     requestId,
     reason: 'standalone fixture cancellation',
   };
+  const cancelPlan = await transport.execute(operationPlanOperations.prepare, {
+    request: { operation: 'standalone-nexus.cancel', input: cancellation },
+  });
   assert.equal(
-    (await transport.execute(nexusOperations.cancel, cancellation)).outcome,
+    (
+      await transport.execute(operationPlanOperations.apply, {
+        plan: cancelPlan,
+        confirm: cancelPlan.digest,
+      })
+    ).outcome,
     'accepted',
   );
   const requested = await until(
@@ -211,8 +219,16 @@ export async function verifyStandaloneNexus(options: {
   );
   const count = await transport.execute(nexusOperations.count, { namespace });
   assert.ok(Number(count.count) >= 4);
+  const deletePlan = await transport.execute(operationPlanOperations.prepare, {
+    request: { operation: 'standalone-nexus.delete', input: active },
+  });
   assert.equal(
-    (await transport.execute(nexusOperations.delete, active)).outcome,
+    (
+      await transport.execute(operationPlanOperations.apply, {
+        plan: deletePlan,
+        confirm: deletePlan.digest,
+      })
+    ).outcome,
     'accepted',
   );
   await assert.rejects(

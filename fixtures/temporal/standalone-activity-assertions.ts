@@ -7,6 +7,7 @@ import { Worker } from '@temporalio/worker';
 import {
   activityOperations as activities,
   batchOperations,
+  operationPlanOperations,
 } from 'temporal-web';
 import type { OperationInput, OperationTransport } from 'temporal-web';
 import { operationErrorMatches, until } from './environment.ts';
@@ -49,6 +50,17 @@ export async function verifyStandaloneActivities(options: {
   ) => (await transport.execute(activities.describe, target, { signal })).info;
   const reason = 'fixture operator command';
   const requestId = () => ({ requestId: randomUUID() });
+  const reviewed = async (
+    request: OperationInput<typeof operationPlanOperations.prepare>['request'],
+  ) => {
+    const plan = await transport.execute(operationPlanOperations.prepare, {
+      request,
+    });
+    return transport.execute(operationPlanOperations.apply, {
+      plan,
+      confirm: plan.digest,
+    });
+  };
 
   const startInput = { ...input('retry'), startDelay: duration(2) };
   const execution = await start(startInput);
@@ -83,11 +95,14 @@ export async function verifyStandaloneActivities(options: {
   });
   assert.equal(updated.appliedOptions.startToCloseTimeout?.seconds, '18');
   assert.equal(updated.appliedOptions.heartbeatTimeout?.seconds, '15');
-  await transport.execute(activities.reset, {
-    ...execution,
-    ...requestId(),
-    resetHeartbeat: true,
-    keepPaused: true,
+  await reviewed({
+    operation: 'standalone-activity.reset',
+    input: {
+      ...execution,
+      ...requestId(),
+      resetHeartbeat: true,
+      keepPaused: true,
+    },
   });
   await until(
     'still paused after standalone reset',
@@ -112,10 +127,9 @@ export async function verifyStandaloneActivities(options: {
   );
 
   const canceled = await start(input('canceled'));
-  await transport.execute(activities.requestCancellation, {
-    ...canceled,
-    ...requestId(),
-    reason,
+  await reviewed({
+    operation: 'standalone-activity.cancel',
+    input: { ...canceled, ...requestId(), reason },
   });
   await until(
     'canceled standalone Activity',
@@ -123,10 +137,9 @@ export async function verifyStandaloneActivities(options: {
     (info) => info.status === 'canceled',
   );
   const terminated = await start(input('terminated'));
-  await transport.execute(activities.terminate, {
-    ...terminated,
-    ...requestId(),
-    reason,
+  await reviewed({
+    operation: 'standalone-activity.terminate',
+    input: { ...terminated, ...requestId(), reason },
   });
   await until(
     'terminated standalone Activity',
@@ -268,7 +281,10 @@ export async function verifyStandaloneActivities(options: {
     query,
   });
   assert.equal(counted.count, '1');
-  await transport.execute(activities.delete, terminated);
+  await reviewed({
+    operation: 'standalone-activity.delete',
+    input: terminated,
+  });
   await until(
     'deleted standalone Activity',
     async (signal) => {

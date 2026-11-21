@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import { checksumArtifact } from '../artifact-checksum.js';
 import type { Operation } from '../operation.js';
 import {
+  operationPlanCommand,
   operationPlanLifetime,
   operationPlanOperations,
   sealOperationPlan,
@@ -13,43 +14,23 @@ import {
   batchOperations,
   namespaceOperations,
 } from '../operations/administration.js';
-import { workflowControlOperations } from '../operations/workflow-controls.js';
 import { TemporalOperationError } from '../protocol.js';
 import { referenceKey } from '../references.js';
 import type { ResourceReference } from '../references.js';
 import { workflowOperations } from '../workflow.js';
 import { authorizeBatchTargets } from './batch.js';
 import { installOperation } from './execute.js';
+import { inspectAdministrationPlan } from './operation-plan-administration.js';
+import { failOperationPlan as fail } from './operation-plan-administration.js';
 import type { CallContext, OperationExecutor } from './execute.js';
 
-const { prepare, apply } = operationPlanOperations;
+const { prepare, show, apply } = operationPlanOperations;
 type Request = OperationPlan['request'];
 type Preconditions = OperationPlan['preconditions'];
 type Execution = Extract<
   ResourceReference,
   { kind: 'workflow-execution' | 'activity-execution' }
 >;
-const commands = {
-  'workflow.terminate': workflowOperations.terminate,
-  'workflow.delete': workflowControlOperations.delete,
-  'batch.start': batchOperations.start,
-  'batch.stop': batchOperations.stop,
-};
-
-function fail(
-  operationId: string,
-  code: 'CONFLICT' | 'INVALID_INPUT',
-  message: string,
-): never {
-  throw new TemporalOperationError({
-    operationId,
-    code,
-    message,
-    outcome: 'not-dispatched',
-    retry: 'do-not-retry',
-  });
-}
-
 export function installOperationPlans(execute: OperationExecutor['execute']) {
   async function invoke<Input extends z.ZodType, Output extends z.ZodType>(
     operation: Operation<Input, Output>,
@@ -140,20 +121,23 @@ export function installOperationPlans(execute: OperationExecutor['execute']) {
     const scope = context.request.scope;
     const resource = prepare.reference({ request: action }, scope);
     await context.checkAuthorization(
-      commands[action.operation].descriptor,
+      operationPlanCommand(action.operation).descriptor,
       resource,
       action.input,
     );
-    if (
-      resource.connectionId !== scope.connectionId ||
-      !('namespace' in resource)
-    )
+    if (resource.connectionId !== scope.connectionId)
       fail(
         operationId,
         'INVALID_INPUT',
         'The operation plan target is outside the selected connection.',
       );
-
+    if (!('namespace' in resource))
+      return inspectAdministrationPlan(
+        action,
+        resource,
+        operationId,
+        (operation, input) => invoke(operation, input, context),
+      );
     const namespace = await invoke(
       namespaceOperations.describe,
       { namespace: resource.namespace },
@@ -166,12 +150,22 @@ export function installOperationPlans(execute: OperationExecutor['execute']) {
           scope,
         ),
         namespaceId: namespace.namespaceInfo.id,
+        ...(action.operation === 'namespace.delete'
+          ? { stateCode: namespace.namespaceInfo.stateCode }
+          : {}),
       },
     ];
     let executions: readonly Execution[];
-    if ('execution' in action.input) {
+    if (
+      action.operation === 'workflow.terminate' ||
+      action.operation === 'workflow.request-cancellation' ||
+      action.operation === 'workflow.delete'
+    ) {
       executions = [action.input.execution];
-    } else {
+    } else if (
+      action.operation === 'batch.start' ||
+      action.operation === 'batch.stop'
+    ) {
       const { namespace, jobId } = action.input;
       let job;
       try {
@@ -214,7 +208,18 @@ export function installOperationPlans(execute: OperationExecutor['execute']) {
       await authorizeBatchTargets(action.input, context);
       const target = action.input.target;
       executions = 'executions' in target ? target.executions : [];
+    } else {
+      return [
+        ...states,
+        ...(await inspectAdministrationPlan(
+          action,
+          resource,
+          operationId,
+          (operation, input) => invoke(operation, input, context),
+        )),
+      ];
     }
+
     const keys = new Set<string>();
     for (const execution of executions) {
       const key = referenceKey(execution);
@@ -265,7 +270,8 @@ export function installOperationPlans(execute: OperationExecutor['execute']) {
           'Describe resolved a different Workflow Run.',
         );
       if (
-        action.operation === 'workflow.terminate' &&
+        (action.operation === 'workflow.terminate' ||
+          action.operation === 'workflow.request-cancellation') &&
         result.status !== 'running' &&
         result.status !== 'paused'
       )
@@ -365,6 +371,12 @@ export function installOperationPlans(execute: OperationExecutor['execute']) {
                 'Temporal evaluates the query during batch processing. The plan does not enumerate the affected runs.',
               ]
             : []),
+          ...(request.operation === 'schedule.patch' &&
+          request.input.change.type === 'backfill'
+            ? [
+                'Matching times estimate potential Schedule Actions. Temporal applies the configured overlap and catch-up behavior.',
+              ]
+            : []),
           ...(request.operation === 'batch.start'
             ? [
                 'Acceptance creates a batch job. Read the job separately for progress and partial failures.',
@@ -372,6 +384,17 @@ export function installOperationPlans(execute: OperationExecutor['execute']) {
             : []),
         ],
       });
+    }),
+    installOperation(show, async ({ plan }) => {
+      try {
+        return await verifyOperationPlan(plan);
+      } catch {
+        return fail(
+          show.descriptor.id,
+          'INVALID_INPUT',
+          'The operation plan is invalid or has been modified.',
+        );
+      }
     }),
     installOperation(apply, async ({ plan, confirm }, context) => {
       try {
@@ -443,20 +466,18 @@ export function installOperationPlans(execute: OperationExecutor['execute']) {
           'CONFLICT',
           'The plan expired during validation.',
         );
-      switch (action.operation) {
-        case 'workflow.terminate':
-          return invoke(workflowOperations.terminate, action.input, context);
-        case 'workflow.delete':
-          return invoke(
-            workflowControlOperations.delete,
-            action.input,
-            context,
-          );
-        case 'batch.stop':
-          return invoke(batchOperations.stop, action.input, context);
-        case 'batch.start':
-          return invoke(batchOperations.start, action.input, context);
-      }
+      const result = await execute(
+        action.operation,
+        action.input,
+        context.request.scope,
+        context.request,
+        {
+          signal: context.signal,
+          timeoutMs: Math.max(1, context.deadline - Date.now()),
+        },
+      );
+      if (!result.ok) throw new TemporalOperationError(result.error);
+      return apply.output.parse(result.data);
     }),
   ];
 }

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Client } from '@temporalio/client';
 import {
   batchOperations,
+  scheduleOperations,
   operationPlanOperations,
   resetPlanOperations,
   verifyOperationPlan,
@@ -384,6 +385,61 @@ export async function verifyRecoveryParity(
         await cli(apply.descriptor.id, {
           plan: deletion,
           confirm: deletion.digest,
+        }),
+      ),
+    ).outcome,
+    'accepted',
+  );
+
+  const schedule = { namespace, scheduleId: `plan-${randomUUID()}` };
+  const duration = { seconds: '60', nanos: 0 };
+  const created = await direct(scheduleOperations.create.descriptor.id, {
+    ...schedule,
+    requestId: randomUUID(),
+    definition: {
+      intervals: [{ every: duration }],
+      paused: true,
+      workflow: {
+        workflowId: `${schedule.scheduleId}-workflow`,
+        workflowType: 'probeWorkflow',
+        taskQueue: `${schedule.scheduleId}-offline`,
+        arguments: { encoding: 'application', values: [] },
+      },
+    },
+  });
+  read(created);
+  const scheduleRequest = {
+    request: { operation: 'schedule.delete', input: schedule },
+  };
+  const reviewedSchedule = await preparePlan(web, scheduleRequest);
+  assert.ok(reviewedSchedule.preconditions.at(-1)?.revision);
+  assert.deepEqual(
+    read(
+      await cli(operationPlanOperations.show.descriptor.id, {
+        plan: reviewedSchedule,
+      }),
+    ),
+    reviewedSchedule,
+  );
+  assert.equal(
+    error(
+      await tool(operationPlanOperations.show.descriptor.id, {
+        plan: { ...reviewedSchedule, limitations: [] },
+      }),
+    ),
+    'INVALID_INPUT',
+  );
+  for (const invoke of [cli, tool, direct]) {
+    const observed = await preparePlan(invoke, scheduleRequest);
+    assert.deepEqual(observed.request, reviewedSchedule.request);
+    assert.deepEqual(observed.preconditions, reviewedSchedule.preconditions);
+  }
+  assert.equal(
+    apply.output.parse(
+      read(
+        await tool(apply.descriptor.id, {
+          plan: reviewedSchedule,
+          confirm: reviewedSchedule.digest,
         }),
       ),
     ).outcome,

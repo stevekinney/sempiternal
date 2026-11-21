@@ -9,6 +9,7 @@ import {
   readTaskQueueSection,
   activityOperations,
   namespaceOperations,
+  operationPlanOperations,
   wireRecordSchema,
   workflowControlOperations,
   workflowOperations,
@@ -91,9 +92,15 @@ async function verifyNamespaceAdministration(
       schema.FixtureAddedKeyword ===
       proto.temporal.api.enums.v1.IndexedValueType.INDEXED_VALUE_TYPE_KEYWORD,
   );
-  const removed = await transport.execute(namespaces.removeSearchAttributes, {
-    ...target,
-    attributes: Object.keys(attributes),
+  const removal = await transport.execute(operationPlanOperations.prepare, {
+    request: {
+      operation: 'namespace.remove-search-attributes',
+      input: { ...target, attributes: Object.keys(attributes) },
+    },
+  });
+  const removed = await transport.execute(operationPlanOperations.apply, {
+    plan: removal,
+    confirm: removal.digest,
   });
   assert.equal(removed.outcome, 'accepted');
   await until(
@@ -171,7 +178,14 @@ async function verifyNamespaceAdministration(
     observer.execute(namespaces.delete, deletion),
     forbidden,
   );
-  const deleted = await transport.execute(namespaces.delete, deletion);
+  const deletePlan = await transport.execute(operationPlanOperations.prepare, {
+    request: { operation: 'namespace.delete', input: deletion },
+  });
+  assert.equal(deletePlan.preconditions[0]?.namespaceId, info.id);
+  const deleted = await transport.execute(operationPlanOperations.apply, {
+    plan: deletePlan,
+    confirm: deletePlan.digest,
+  });
   assert.equal(deleted.outcome, 'accepted');
   assert.ok(
     typeof deleted.observation.deletedNamespace === 'string' &&

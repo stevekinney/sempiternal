@@ -34,12 +34,13 @@ import {
 import { createHttpHandler } from 'temporal-web/server';
 import type { RequestContext } from 'temporal-web/server';
 import { z } from 'zod';
-import { probeDefinition, startTemporalServer, until } from './environment.ts';
+import { probeDefinition } from './environment.ts';
 import {
   applicationParitySetup,
   verifyApplicationManifestParity,
 } from './application-manifest-parity.ts';
 import { verifyRecoveryParity } from './recovery-parity.ts';
+import { verifyClusterPlanParity } from './cluster-plan-parity.ts';
 import { verifyReplayCorpusParity } from './replay-corpus-parity.ts';
 import { verifyWorkflowExplainParity } from './workflow-explain-parity.ts';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
@@ -438,61 +439,7 @@ export async function verifyOperatorParity(
     assert.deepEqual(await cli('namespace.describe', read), namespaceResult);
     assert.deepEqual(await tool('namespace.describe', read), namespaceResult);
 
-    const noGrant = await cli('cluster.list', {}, false);
-    assert.equal(noGrant.error.code, 'FORBIDDEN');
-    await using remote = await startTemporalServer(['default'], {
-      serverExecutable,
-      cluster: { name: 'remote', initialFailoverVersion: 2 },
-    });
-    const configured = await cli('cluster.connect', {
-      address: remote.address,
-      connectionEnabled: true,
-      replicationEnabled: false,
-    });
-    assert.equal(configured.ok, true, JSON.stringify(configured));
-    const page = await web('cluster.list', { pageSize: 1 });
-    assert.equal(page.ok, true, JSON.stringify(page));
-    const first = clusterOperations.list.output.parse(page.data);
-    assert.equal(first.entries.length, 1);
-    assert.ok(first.cursor);
-    const next = { pageSize: 1, cursor: first.cursor };
-    const nextPage = await web('cluster.list', next);
-    assert.equal(nextPage.error.code, 'INVALID_RESPONSE');
-    assert.deepEqual(await cli('cluster.list', next), nextPage);
-    assert.deepEqual(await tool('cluster.list', next), nextPage);
-    const listing = await web('cluster.list', {});
-    assert.deepEqual(await cli('cluster.list', {}), listing);
-    assert.deepEqual(await tool('cluster.list', {}), listing);
-    const clusters = clusterOperations.list.output.parse(listing.data).entries;
-    assert.deepEqual(clusters.map(({ name }) => name).sort(), [
-      'active',
-      'remote',
-    ]);
-    assert.equal(
-      clusters.find(({ name }) => name === 'remote')?.replicationEnabled,
-      false,
-    );
-    const removed = await until(
-      'remote cluster metadata cache refresh and removal',
-      () => tool('cluster.remove', { clusterName: 'remote' }),
-      (result) => {
-        if (result.ok) return true;
-        assert.equal(
-          z.object({ error: z.object({ code: z.string() }) }).parse(result)
-            .error.code,
-          'NOT_FOUND',
-        );
-        return false;
-      },
-    );
-    assert.equal(removed.ok, true);
-    const remaining = await web('cluster.list', {});
-    assert.deepEqual(
-      clusterOperations.list.output
-        .parse(remaining.data)
-        .entries.map(({ name }) => name),
-      ['active'],
-    );
+    await verifyClusterPlanParity({ web, cli, tool, serverExecutable });
   } finally {
     await mcp.close();
   }

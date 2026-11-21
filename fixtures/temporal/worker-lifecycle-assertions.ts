@@ -8,10 +8,12 @@ import { Worker } from '@temporalio/worker';
 import {
   readTaskQueueSection,
   activityOperations,
+  deploymentOperations,
+  operationPlanOperations,
   workerOperations,
 } from 'temporal-web';
 import type { OperationTransport, TaskQueueReference } from 'temporal-web';
-import { until } from './environment.ts';
+import { operationErrorMatches, until } from './environment.ts';
 
 export async function verifyWorkerLifecycle(options: {
   environment: TestWorkflowEnvironment;
@@ -214,4 +216,112 @@ export async function verifyWorkerLifecycle(options: {
     },
     withoutHeartbeats: { activityPollerObserved: true, registryEntries: 0 },
   };
+}
+
+export async function verifyDeploymentAdministration(
+  transport: OperationTransport,
+  namespace: string,
+  deployment: string,
+) {
+  const operations = deploymentOperations;
+  const target = { namespace, deployment };
+  const version = { ...target, buildId: 'registered-without-pollers' };
+  const created = await transport.execute(operations.create, {
+    ...target,
+    requestId: randomUUID(),
+  });
+  assert.equal(created.outcome, 'accepted');
+  const conflictToken = created.conflictToken;
+  assert.ok(typeof conflictToken === 'string');
+  const manager = await transport.execute(operations.setManager, {
+    ...target,
+    conflictToken,
+    change: { kind: 'self' },
+  });
+  assert.equal(manager.outcome, 'accepted');
+  const observed = (await transport.execute(operations.describe, target))
+    .workerDeploymentInfo;
+  assert.equal(observed.managerIdentity, 'toolkit-operations');
+  const managerToken = manager.conflictToken;
+  assert.ok(typeof managerToken === 'string');
+  await transport.execute(operations.setManager, {
+    ...target,
+    conflictToken: managerToken,
+    change: { kind: 'clear' },
+  });
+  const unmanaged = (await transport.execute(operations.describe, target))
+    .workerDeploymentInfo;
+  assert.equal(unmanaged.managerIdentity ?? '', '');
+  assert.equal(
+    (
+      await transport.execute(operations.createVersion, {
+        ...version,
+        requestId: randomUUID(),
+      })
+    ).outcome,
+    'accepted',
+  );
+  const described = (
+    await transport.execute(operations.describeVersion, version)
+  ).workerDeploymentVersionInfo;
+  assert.deepEqual(described.deploymentVersion, {
+    deployment,
+    buildId: version.buildId,
+  });
+  const readMetadata = async () =>
+    (await transport.execute(operations.describeVersion, version))
+      .workerDeploymentVersionInfo.metadata;
+  const label = {
+    data: Buffer.from('fixture deployment metadata').toString('base64'),
+  };
+  const updated = await transport.execute(operations.updateVersionMetadata, {
+    ...version,
+    upsert: { label },
+  });
+  assert.equal(updated.outcome, 'accepted');
+  assert.deepEqual((await readMetadata()).label, label);
+  const removed = await transport.execute(operations.updateVersionMetadata, {
+    ...version,
+    remove: ['label'],
+  });
+  assert.equal(removed.outcome, 'accepted');
+  assert.equal((await readMetadata()).label, undefined);
+  const versionDeletion = await transport.execute(
+    operationPlanOperations.prepare,
+    {
+      request: { operation: 'deployment.delete-version', input: version },
+    },
+  );
+  assert.equal(
+    (
+      await transport.execute(operationPlanOperations.apply, {
+        plan: versionDeletion,
+        confirm: versionDeletion.digest,
+      })
+    ).outcome,
+    'accepted',
+  );
+  await assert.rejects(
+    transport.execute(operations.describeVersion, version),
+    operationErrorMatches('NOT_FOUND'),
+  );
+  const deploymentDeletion = await transport.execute(
+    operationPlanOperations.prepare,
+    {
+      request: { operation: 'deployment.delete', input: target },
+    },
+  );
+  assert.equal(
+    (
+      await transport.execute(operationPlanOperations.apply, {
+        plan: deploymentDeletion,
+        confirm: deploymentDeletion.digest,
+      })
+    ).outcome,
+    'accepted',
+  );
+  await assert.rejects(
+    transport.execute(operations.describe, target),
+    operationErrorMatches('NOT_FOUND'),
+  );
 }
