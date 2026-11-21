@@ -1,4 +1,6 @@
 import proto from '@temporalio/proto';
+import { z } from 'zod';
+import { searchAttributeTypesSchema } from '../visibility.js';
 
 const native = proto.temporal.api.enums.v1.IndexedValueType;
 export const searchAttributeTypeCodes = {
@@ -15,6 +17,15 @@ const names = new Map<number, string>(
   Object.entries(searchAttributeTypeCodes).map(([name, code]) => [code, name]),
 );
 
-export function searchAttributeTypeName(code: number) {
-  return names.get(code) ?? code;
+const codes = z.record(z.string(), z.number().int()).default({});
+
+export function inspectSearchAttributeTypes(value: unknown) {
+  return searchAttributeTypesSchema.parse(
+    Object.fromEntries(
+      Object.entries(codes.parse(value)).map(([name, code]) => [
+        name,
+        names.get(code) ?? 'unknown',
+      ]),
+    ),
+  );
 }

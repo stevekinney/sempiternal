@@ -87,6 +87,7 @@ export async function verifyWorkflowResultParity(options: {
   const failed = await parity({ execution: await start('failureWorkflow') });
   assert.equal(failed.status, 'failed');
   assert.equal(failed.failure?.info.type, 'application');
+  assert.notEqual(failed.retryState, 'unknown');
 
   const pending = await start(
     'probeWorkflow',

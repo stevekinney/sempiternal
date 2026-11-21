@@ -6,7 +6,10 @@ import type { OperationOutput } from '../operation.js';
 import { TemporalOperationError } from '../protocol.js';
 import type { WorkflowExecution } from '../references.js';
 import { payloadSchema } from '../wire.js';
-import { workflowResultOperation } from '../workflow-result.js';
+import {
+  inspectWorkflowRetryState,
+  workflowResultOperation,
+} from '../workflow-result.js';
 import { scopedCall } from './connection.js';
 import type { TemporalConnection } from './connection.js';
 import { installOperation } from './execute.js';
@@ -46,18 +49,14 @@ function closeResult(
         ...(event.attributes.failure && {
           failure: inspectFailure(event.attributes.failure),
         }),
-        ...(event.attributes.retryState === undefined
-          ? {}
-          : { retryState: event.attributes.retryState }),
+        ...inspectWorkflowRetryState(event.attributes.retryState),
         ...continuation,
       };
     case 'workflow-execution-timed-out':
       return {
         ...evidence,
         status: 'timed-out',
-        ...(event.attributes.retryState === undefined
-          ? {}
-          : { retryState: event.attributes.retryState }),
+        ...inspectWorkflowRetryState(event.attributes.retryState),
         ...continuation,
       };
     case 'workflow-execution-canceled':

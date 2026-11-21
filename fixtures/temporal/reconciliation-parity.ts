@@ -134,6 +134,28 @@ export async function verifyReconciliationParity({
     clear: [],
   });
   await svelte.command(apply, { plan: search, confirm: search.digest });
+  const attributeInput = { namespace };
+  const attributeOperation = namespaceOperations.searchAttributeSchema;
+  for (const result of [
+    await svelte.read(attributeOperation, attributeInput),
+    ...(await Promise.all(
+      [direct, web, cli, tool].map(async (invoke) =>
+        attributeOperation.output.parse(
+          content(
+            await invoke(attributeOperation.descriptor.id, attributeInput),
+          ),
+        ),
+      ),
+    )),
+  ]) {
+    assert.equal(result.customAttributes[searchAttribute], 'keyword');
+    assert.equal(
+      typeof z
+        .record(z.string(), z.unknown())
+        .parse(result.observation.customAttributes)[searchAttribute],
+      'number',
+    );
+  }
   const unchangedSearch = await preview(search.desired[0]);
   assert.equal(unchangedSearch.changes[0].type, 'noop');
   const remove = await preview({

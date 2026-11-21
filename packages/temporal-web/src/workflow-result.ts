@@ -9,6 +9,27 @@ const closedRun = z.strictObject({
   eventId: eventIdSchema,
 });
 const nextExecution = workflowExecutionSchema.optional();
+const retryStates = [
+  'unspecified',
+  'in-progress',
+  'non-retryable-failure',
+  'timeout',
+  'maximum-attempts-reached',
+  'retry-policy-not-set',
+  'internal-server-error',
+  'cancel-requested',
+] as const;
+const retryStateFields = {
+  retryState: z.enum([...retryStates, 'unknown']),
+  retryStateCode: z.number().int(),
+};
+
+export function inspectWorkflowRetryState(code = 0) {
+  return {
+    retryState: retryStates[code] ?? ('unknown' as const),
+    retryStateCode: code,
+  };
+}
 
 /** Wait for a recorded Workflow close event, preserving encoded result payloads. */
 export const workflowResultOperation = defineOperation({
@@ -28,12 +49,12 @@ export const workflowResultOperation = defineOperation({
     closedRun.extend({
       status: z.literal('failed'),
       failure: temporalFailureSchema.optional(),
-      retryState: z.number().int().optional(),
+      ...retryStateFields,
       nextExecution,
     }),
     closedRun.extend({
       status: z.literal('timed-out'),
-      retryState: z.number().int().optional(),
+      ...retryStateFields,
       nextExecution,
     }),
     closedRun.extend({

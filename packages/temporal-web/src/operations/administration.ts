@@ -13,6 +13,10 @@ import { scheduleDescriptionSchema } from '../schedule-information.js';
 import { visibilityCountSchema } from '../visibility.js';
 import { z } from 'zod';
 import { defineOperation } from '../operation.js';
+import {
+  searchAttributeTypeSchema,
+  searchAttributeTypesSchema,
+} from '../visibility.js';
 import type { ConnectionContext, ResourceReference } from '../references.js';
 import {
   activityExecutionSchema,
@@ -346,9 +350,10 @@ export const namespaceOperations = {
     family: 'namespace',
     behavior: 'read',
     output: z.strictObject({
-      systemAttributes: z.record(z.string(), z.number().int()),
-      customAttributes: z.record(z.string(), z.number().int()),
+      systemAttributes: searchAttributeTypesSchema,
+      customAttributes: searchAttributeTypesSchema,
       storageSchema: z.record(z.string(), z.string()),
+      observation: wireRecordSchema,
     }),
     input: namespace,
     reference: namespaceReference,
@@ -393,18 +398,7 @@ export const namespaceOperations = {
       id: 'namespace.add-search-attributes',
       input: z.strictObject({
         ...namespaceInput,
-        attributes: z.record(
-          name,
-          z.enum([
-            'text',
-            'keyword',
-            'integer',
-            'double',
-            'boolean',
-            'datetime',
-            'keyword-list',
-          ]),
-        ),
+        attributes: z.record(name, searchAttributeTypeSchema),
       }),
       reference: namespaceReference,
     },
@@ -491,6 +485,9 @@ export const namespaceOperations = {
   health: serverRead('server.health', healthSchema),
   indexSearchAttributeSchema: serverRead(
     'server.index-search-attributes',
-    z.strictObject({ keys: z.record(z.string(), z.number().int()) }),
+    z.strictObject({
+      keys: searchAttributeTypesSchema,
+      observation: wireRecordSchema,
+    }),
   ),
 };

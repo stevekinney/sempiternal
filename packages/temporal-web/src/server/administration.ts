@@ -21,7 +21,10 @@ import { createBatchOperations } from './batch.js';
 import { createPayloadEncoder } from './data-converter.js';
 import { normalizeMessage } from './protobuf.js';
 import { createWorkflowRuleOperations } from './workflow-rules.js';
-import { searchAttributeTypeCodes } from './search-attribute-types.js';
+import {
+  inspectSearchAttributeTypes,
+  searchAttributeTypeCodes,
+} from './search-attribute-types.js';
 import {
   accepted,
   createRpcAdapters,
@@ -163,9 +166,14 @@ export function createAdministrationOperations(
         await connection.operatorService.listSearchAttributes(input),
       );
       return namespace.searchAttributeSchema.output.parse({
-        systemAttributes: observation.systemAttributes ?? {},
-        customAttributes: observation.customAttributes ?? {},
+        systemAttributes: inspectSearchAttributeTypes(
+          observation.systemAttributes,
+        ),
+        customAttributes: inspectSearchAttributeTypes(
+          observation.customAttributes,
+        ),
         storageSchema: observation.storageSchema ?? {},
+        observation,
       });
     }),
     command(
@@ -349,7 +357,8 @@ export function createAdministrationOperations(
         await rpc.getSearchAttributes({}),
       );
       return namespace.indexSearchAttributeSchema.output.parse({
-        keys: observation.keys ?? {},
+        keys: inspectSearchAttributeTypes(observation.keys),
+        observation,
       });
     }),
     read(schedule.matchingTimes, async ({ start, end, ...input }) => {

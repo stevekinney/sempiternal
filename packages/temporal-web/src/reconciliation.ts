@@ -5,6 +5,7 @@ import { identifierSchema, resourceReferenceSchema } from './references.js';
 import type { ConnectionContext, ResourceReference } from './references.js';
 import { acknowledgementSchema } from './workflow.js';
 import { payloadSchema, wireValueSchema, type WireValue } from './wire.js';
+import { searchAttributeTypeSchema } from './visibility.js';
 
 const fieldName = z.string().min(1).max(128);
 const values = z.record(fieldName, wireValueSchema);
@@ -38,18 +39,7 @@ const namespace = z.strictObject({
 const searchAttributes = z.strictObject({
   type: z.literal('search-attributes'),
   namespace: identifierSchema,
-  set: z.record(
-    fieldName,
-    z.enum([
-      'text',
-      'keyword',
-      'integer',
-      'double',
-      'boolean',
-      'datetime',
-      'keyword-list',
-    ]),
-  ),
+  set: z.record(fieldName, searchAttributeTypeSchema),
   clear: z.array(fieldName).max(128),
 });
 const nexusEndpoint = z.strictObject({

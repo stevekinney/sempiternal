@@ -16,7 +16,6 @@ import type { ReconciliationObservation } from '../reconciliation.js';
 import type { WireValue } from '../wire.js';
 import type { ReconciliationAdapter } from './reconciliation.js';
 import type { CallContext, OperationExecutor } from './execute.js';
-import { searchAttributeTypeName } from './search-attribute-types.js';
 
 type Execute = OperationExecutor['execute'];
 
@@ -134,12 +133,7 @@ export function createTemporalReconciliationAdapter(
             { namespace: desired.namespace },
             context,
           );
-          const attributes = Object.fromEntries(
-            Object.entries(result.customAttributes).map(([name, type]) => [
-              name,
-              typeof type === 'number' ? searchAttributeTypeName(type) : type,
-            ]),
-          );
+          const attributes = result.customAttributes;
           for (const [name, type] of Object.entries(desired.set)) {
             if (Object.hasOwn(attributes, name) && attributes[name] !== type)
               unsupported(

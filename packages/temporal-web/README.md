@@ -199,7 +199,7 @@ Use `up`, `status`, and `down` with a preset explicitly configured on the host. 
 | Methods | Use |
 | --- | --- |
 | `describe`, `search`, `count` | Describe a run or chain with a named execution status and its recorded versioning override, page through Visibility results, or count an explicit filter. Visibility counts include decimal group counts and the encoded values for each group. |
-| `result` | Wait for an exact Run's close event and return its Event ID and typed terminal state. Successful results and cancellation or termination details remain encoded payloads. `followRuns: true` follows up to 100 authorized Runs through Temporal's recorded successor IDs. An expired wait returns `DEADLINE_EXCEEDED` independently of the Workflow's own `timed-out` state. |
+| `result` | Wait for an exact Run's close event and return its Event ID and typed terminal state. Failure and timeout expose named `retryState` values, with `retryStateCode` for native evidence. Successful results and cancellation or termination details remain encoded payloads. `followRuns: true` follows up to 100 authorized Runs through Temporal's recorded successor IDs. An expired wait returns `DEADLINE_EXCEEDED` independently of the Workflow's own `timed-out` state. |
 | `history`, `reverseHistory`, `followHistory`, `exportHistory` | Page forward or backward, follow ordered changes with a bounded observation, or export the authorized encoded history. |
 | `exportDiagnosticHistory` | Export a separately authorized redacted event timeline. Its transformation manifest lists the retained IDs, event types, and timestamps. The timeline can describe an open run and always carries `replayable: false`. |
 | `start`, `signalWithStart`, `query`, `signal` | Use `disposition` on start to distinguish `started` from `reused`. Signal-with-start distinguishes `started` from `signaled-existing`. Read application state with `query` and submit a Signal with `signal`. Pass `rejectWhen: 'closed'` or `'not-completed-cleanly'` to apply a Query lifecycle condition. A rejected Query reports `CONFLICT` with the recorded status when available. |
@@ -260,7 +260,7 @@ The pollers section and `partitions` return arrays. Statistics and configuration
 | Methods | Use |
 | --- | --- |
 | `describe`, `list`, `register`, `update`, `delete` | Inspect or administer namespaces. Listing requires a connection-level grant. |
-| `searchAttributeSchema`, `addSearchAttributes`, `removeSearchAttributes`, `indexSearchAttributeSchema` | Inspect namespace or index-wide Search Attributes, or change the namespace's permitted schema with an operator grant. |
+| `searchAttributeSchema`, `addSearchAttributes`, `removeSearchAttributes`, `indexSearchAttributeSchema` | Inspect namespace or index-wide Search Attributes using named types such as `keyword` and `datetime`, or change the namespace's permitted schema with an operator grant. Unrecognized server types appear as `unknown`. Raw type codes remain in `observation`. |
 | `archivedExecutions` | Page through authorized archived Visibility when the cluster and namespace enable it. |
 | `rule`, `listRules`, `createRule`, `deleteRule`, `triggerRule` | Read or manage separately gated Workflow Rules with tagged triggers and actions. `listRules` provides `entries` and a continuation `cursor`. The pinned server rejects manual triggering as unsupported. |
 | `systemInformation`, `clusterInformation`, `health` | Inspect typed service capabilities and cluster metadata or the configured endpoint’s named gRPC health status. |

@@ -5,6 +5,19 @@ import {
   wireRecordSchema,
   type WireRecord,
 } from './wire.js';
+export const searchAttributeTypeSchema = z.enum([
+  'text',
+  'keyword',
+  'integer',
+  'double',
+  'boolean',
+  'datetime',
+  'keyword-list',
+]);
+export const searchAttributeTypesSchema = z.record(
+  z.string(),
+  searchAttributeTypeSchema.or(z.literal('unknown')),
+);
 
 export const countSchema = z.strictObject({
   count: decimalSchema,
