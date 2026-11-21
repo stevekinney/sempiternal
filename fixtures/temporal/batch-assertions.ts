@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import type { Client } from '@temporalio/client';
-import { batchOperations, workflowOperations } from 'temporal-web';
+import {
+  batchOperations,
+  operationPlanOperations,
+  workflowOperations,
+} from 'temporal-web';
 import type { OperationTransport, WorkflowExecution } from 'temporal-web';
 import { until } from './environment.ts';
 import type { probeWorkflow } from './workflows.ts';
@@ -110,10 +114,15 @@ export async function verifyBatchOperations({
     ]),
     targets.map(({ workflowId, runId }) => ['workflow', workflowId, runId]),
   );
-  const stop = await transport.execute(batchOperations.stop, {
-    namespace,
-    jobId,
-    reason: 'stop the owned batch fixture',
+  const plan = await transport.execute(operationPlanOperations.prepare, {
+    request: {
+      operation: 'batch.stop',
+      input: { namespace, jobId, reason: 'stop the owned batch fixture' },
+    },
+  });
+  const stop = await transport.execute(operationPlanOperations.apply, {
+    plan,
+    confirm: plan.digest,
   });
   assert.equal(stop.outcome, 'accepted');
   const stopped = await until(

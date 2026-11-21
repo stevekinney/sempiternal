@@ -1,3 +1,4 @@
+import { installOperationPlans } from './operation-plans.js';
 import type { ApplicationManifest } from '../application-manifest.js';
 import { installResetPlans } from './reset-plans.js';
 import { installSavedViews } from './saved-views.js';
@@ -79,6 +80,9 @@ export function createTemporalOperator(
   ];
   operations.push(
     ...installResetPlans((...arguments_) => executor.execute(...arguments_)),
+    ...installOperationPlans((...arguments_) =>
+      executor.execute(...arguments_),
+    ),
     ...(options.viewsDirectory
       ? installSavedViews(options.viewsDirectory, (...arguments_) =>
           executor.execute(...arguments_),

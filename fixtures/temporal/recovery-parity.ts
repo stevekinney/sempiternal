@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import type { Client } from '@temporalio/client';
 import {
+  batchOperations,
+  operationPlanOperations,
   resetPlanOperations,
+  verifyOperationPlan,
   savedViewOperations,
   verifyResetPlan,
   workflowOperations,
@@ -24,12 +28,14 @@ export async function verifyRecoveryParity(
     tool,
     executor,
     request,
+    client,
   }: {
     web: Invoke;
     cli: Invoke;
     tool: Invoke;
     executor: OperationExecutor;
     request: RequestContext;
+    client: Client;
   },
 ) {
   const { namespace } = execution;
@@ -212,4 +218,170 @@ export async function verifyRecoveryParity(
     deleted: true,
   });
   assert.equal(error(await cli(views.get.descriptor.id, target)), 'NOT_FOUND');
+
+  const { prepare, apply } = operationPlanOperations;
+  const workflowId = `plan-${randomUUID()}`;
+  const otherWorkflowId = `${workflowId}-new`;
+  const start = async (workflowId: string): Promise<WorkflowExecution> => {
+    const handle = await client.workflow.start('probeWorkflow', {
+      workflowId,
+      taskQueue: `${workflowId}-offline`,
+      args: ['the plan fixture'],
+      workflowExecutionTimeout: '120s',
+    });
+    return { ...execution, workflowId, runId: handle.firstExecutionRunId };
+  };
+  const reviewed = await start(workflowId);
+  const selectionQuery = `WorkflowId IN ("${workflowId}", "${otherWorkflowId}")`;
+  const visible = async (count: number) =>
+    until(
+      `Visibility includes ${count} batch fixture Runs`,
+      async () =>
+        workflowOperations.search.output.parse(
+          read(
+            await direct('workflow.search', {
+              criteria: { namespace, query: selectionQuery },
+              pageSize: 10,
+            }),
+          ),
+        ).entries,
+      (entries) => entries.length === count,
+    );
+  await visible(1);
+  const batch = {
+    operation: 'batch.start',
+    input: {
+      namespace,
+      jobId: randomUUID(),
+      reason: 'parity frozen batch test',
+      maxOperationsPerSecond: 1,
+      action: 'terminate',
+      target: { type: 'query', query: selectionQuery },
+    },
+  };
+  const preparePlan = async (invoke: Invoke, input: Record<string, unknown>) =>
+    verifyOperationPlan(read(await invoke(prepare.descriptor.id, input)));
+  assert.equal(
+    error(await web(prepare.descriptor.id, { request: batch })),
+    'INVALID_INPUT',
+  );
+  const live = await preparePlan(cli, { request: batch, queryMode: 'live' });
+  assert.deepEqual(live.selection, {
+    type: 'live-query',
+    query: selectionQuery,
+  });
+  const frozenInput = { request: batch, queryMode: 'freeze' };
+  const frozen = await preparePlan(web, frozenInput);
+  assert.deepEqual(frozen.selection, {
+    type: 'frozen-query',
+    query: selectionQuery,
+    count: 1,
+  });
+  assert.deepEqual(frozen.request.input, {
+    ...batch.input,
+    target: { type: 'exact', executions: [reviewed] },
+  });
+  for (const invoke of [tool, cli, direct]) {
+    const observed = await preparePlan(invoke, frozenInput);
+    assert.deepEqual(observed.request, frozen.request);
+    assert.deepEqual(observed.preconditions, frozen.preconditions);
+  }
+  const later = await start(otherWorkflowId);
+  await visible(2);
+  const approval = { plan: frozen, confirm: frozen.digest };
+  assert.equal(
+    error(
+      await executor.execute(apply.descriptor.id, approval, request.scope, {
+        ...request,
+        authorize: ({ operation, resource }) =>
+          operation.id === 'workflow.terminate' &&
+          resource.kind === 'workflow-execution'
+            ? 'forbidden'
+            : 'allowed',
+      }),
+    ),
+    'FORBIDDEN',
+  );
+  assert.equal(
+    error(
+      await cli(apply.descriptor.id, { ...approval, confirm: '0'.repeat(64) }),
+    ),
+    'INVALID_INPUT',
+  );
+  assert.equal(
+    error(
+      await tool(apply.descriptor.id, {
+        ...approval,
+        plan: { ...frozen, limitations: [] },
+      }),
+    ),
+    'INVALID_INPUT',
+  );
+  assert.equal(
+    apply.output.parse(read(await tool(apply.descriptor.id, approval))).outcome,
+    'accepted',
+  );
+  const completed = await until(
+    'frozen batch completion',
+    async () =>
+      batchOperations.describe.output.parse(
+        read(
+          await direct('batch.describe', {
+            namespace,
+            jobId: batch.input.jobId,
+          }),
+        ),
+      ),
+    ({ state }) => state === 'completed',
+  );
+  assert.equal(completed.completeOperationCount, '1');
+  const status = async (selector: WorkflowExecution) =>
+    workflowOperations.describe.output.parse(
+      read(await direct('workflow.describe', { selector })),
+    ).status;
+  assert.equal(await status(reviewed), 'terminated');
+  assert.equal(await status(later), 'running');
+  assert.equal(error(await direct(apply.descriptor.id, approval)), 'CONFLICT');
+
+  const terminate = await preparePlan(cli, {
+    request: {
+      operation: 'workflow.terminate',
+      input: { execution: later, reason: 'complete the plan fixture' },
+    },
+  });
+  assert.equal(
+    apply.output.parse(
+      read(
+        await web(apply.descriptor.id, {
+          plan: terminate,
+          confirm: terminate.digest,
+        }),
+      ),
+    ).outcome,
+    'accepted',
+  );
+  assert.equal(await status(later), 'terminated');
+  assert.equal(
+    error(
+      await cli(apply.descriptor.id, {
+        plan: terminate,
+        confirm: terminate.digest,
+      }),
+    ),
+    'CONFLICT',
+  );
+  const deletion = await preparePlan(tool, {
+    request: { operation: 'workflow.delete', input: { execution: later } },
+  });
+  assert.equal(
+    apply.output.parse(
+      read(
+        await cli(apply.descriptor.id, {
+          plan: deletion,
+          confirm: deletion.digest,
+        }),
+      ),
+    ).outcome,
+    'accepted',
+  );
 }

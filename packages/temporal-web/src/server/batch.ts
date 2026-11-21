@@ -1,3 +1,4 @@
+import { workflowControlOperations } from '../operations/workflow-controls.js';
 import { wireRecordSchema } from '../wire.js';
 import { z } from 'zod';
 import {
@@ -13,9 +14,52 @@ import { workflowOperations } from '../workflow.js';
 import type { TemporalConnection } from './connection.js';
 import { normalizeMessage } from './protobuf.js';
 import { accepted, createRpcAdapters, cursor, token } from './rpc.js';
+import type { CallContext } from './execute.js';
 
 const { api } = proto.temporal;
 const service = api.workflowservice.v1;
+
+export async function authorizeBatchTargets(
+  { target, action, ...input }: z.output<typeof batch.start.input>,
+  context: CallContext,
+) {
+  const activityCommands = {
+    cancel: activityOperations.requestCancellation,
+    terminate: activityOperations.terminate,
+    delete: activityOperations.delete,
+  };
+  const workflowCommands = {
+    cancel: workflowOperations.requestCancellation,
+    terminate: workflowOperations.terminate,
+    delete: workflowControlOperations.delete,
+  };
+  if ('executions' in target) {
+    for (const execution of target.executions) {
+      if (
+        execution.namespace !== input.namespace ||
+        execution.connectionId !== context.request.scope.connectionId
+      ) {
+        throw new TemporalOperationError({
+          operationId: batch.start.descriptor.id,
+          code: 'INVALID_INPUT',
+          message:
+            'Batch targets must share the authorized namespace and connection.',
+          retry: 'do-not-retry',
+          outcome: 'not-dispatched',
+        });
+      }
+      const executionOperation =
+        execution.kind === 'activity-execution'
+          ? activityCommands[action]
+          : workflowCommands[action];
+      await context.checkAuthorization(
+        executionOperation.descriptor,
+        execution,
+        { execution, action, ...input },
+      );
+    }
+  }
+}
 
 export function createBatchOperations(
   { connection, workflowService: rpc }: TemporalConnection,
@@ -78,41 +122,7 @@ export function createBatchOperations(
         const activityBatch =
           target.type === 'exact-activities' ||
           target.type === 'activity-query';
-        const activityCommands = {
-          cancel: activityOperations.requestCancellation,
-          terminate: activityOperations.terminate,
-          delete: activityOperations.delete,
-        };
-        const workflowCommands = {
-          cancel: workflowOperations.requestCancellation,
-          terminate: workflowOperations.terminate,
-          delete: batch.start,
-        };
-        if ('executions' in target) {
-          for (const execution of target.executions) {
-            if (
-              execution.namespace !== input.namespace ||
-              execution.connectionId !== context.request.scope.connectionId
-            ) {
-              throw new TemporalOperationError({
-                operationId: batch.start.descriptor.id,
-                code: 'INVALID_INPUT',
-                message:
-                  'Batch targets must share the authorized namespace and connection.',
-                retry: 'do-not-retry',
-                outcome: 'not-dispatched',
-              });
-            }
-            const executionOperation = activityBatch
-              ? activityCommands[action]
-              : workflowCommands[action];
-            await context.checkAuthorization(
-              executionOperation.descriptor,
-              execution,
-              { execution, action, ...input },
-            );
-          }
-        }
+        await authorizeBatchTargets({ target, action, ...input }, context);
         const details = { identity, reason: input.reason };
         const activityFields = {
           cancel: { cancelActivitiesOperation: details },

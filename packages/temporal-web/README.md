@@ -149,6 +149,12 @@ The `timeline` mode compares event types. The `encoded` mode requires replay His
 
 Use `discover` to page through recorded Workflow Task boundaries with nearby Event IDs. Use `prepare` to capture a reviewable five-minute plan. Use `apply` with the reviewed digest. Prepare and apply check existing reset and evidence permissions. Apply revalidates the current Run, status, and selected boundary before invoking reset with the original request ID. The recheck cannot eliminate the server-side race. The digest confirms which artifact was reviewed and confers no authority. Reset-point discovery includes a readable `type`, such as `workflow-task-completed`, on the boundary and any neighboring events. An invalid plan input identifies the missing or ineligible Event ID.
 
+### `operationPlanOperations`
+
+Use `prepare` with `{ request: { operation, input }, queryMode? }` for Workflow termination or deletion and batch start or stop. It returns an `OperationPlan` with the exact request, reviewed state, selection semantics, expiry, and digest. Use `operationPlanSchema` to parse a saved plan and `verifyOperationPlan(value)` to verify its digest locally.
+
+Use `apply` with `{ plan, confirm: plan.digest }` after review. The gateway authorizes both operations and the underlying reads and command, rechecks the Temporal namespace ID and available target state, and dispatches through the ordinary command adapter. An exact batch checks its target policies individually. A live query requires a host policy granting the selector at the batch level. Use `batchOperations.describe` to read the job's progress and partial failures after acceptance. The digest binds the plan contents for review. Temporal can change the target between the recheck and dispatch.
+
 ### `savedViewOperations`
 
 Enable saved views with the host's `viewsDirectory`. Use `save` to import or replace a definition, `get` to read or export one, `list` to page names, `delete` to remove a custom definition, and `run` to query a bounded Visibility page. Views are scoped to the connection and namespace. `run` returns the effective query and absolute `asOf` for a relative Start Time filter. Pass that `asOf` with the next cursor. Continuations are bound to the saved definition and resolved time window.

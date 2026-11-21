@@ -15,6 +15,7 @@ import {
   historyCompareOperation,
   historyCorpusCaptureOperation,
   incidentCaptureOperation,
+  operationPlanOperations,
   schemaOperation,
   resetPlanOperations,
   savedViewOperations,
@@ -164,6 +165,7 @@ export async function verifyOperatorParity(
         explain: workflowExplainOperation,
         schema: schemaOperation,
       },
+      operationPlanOperations,
       resetPlanOperations,
       savedViewOperations,
       workflowOperations,
@@ -416,6 +418,7 @@ export async function verifyOperatorParity(
       tool,
       executor,
       request,
+      client,
     });
     const forbidden = {
       namespace: 'outside-operator-scope',
