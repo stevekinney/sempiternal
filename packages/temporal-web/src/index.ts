@@ -34,7 +34,11 @@ export * from './replay.js';
 
 export * from './doctor.js';
 export * from './host-operations.js';
-export { describeOperationSchemas, schemaOperation } from './discovery.js';
+export {
+  describeOperationSchemas,
+  operationJsonSchema,
+  schemaOperation,
+} from './discovery.js';
 export * from './incident.js';
 export * from './history-comparison.js';
 export * from './workflow-explain.js';

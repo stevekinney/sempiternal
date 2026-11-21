@@ -5,8 +5,8 @@ import { parseArgs } from 'node:util';
 import {
   controlWorktreeDevelopment,
   startWorktreeDevelopment,
-} from './server/worktree-development.js';
-import type { WorktreeDevelopmentOptions } from './server/worktree-development.js';
+} from 'temporal-web/server';
+import type { WorktreeDevelopmentOptions } from 'temporal-web/server';
 
 export async function runOperatorDevelopment(args: readonly string[]) {
   const usage =

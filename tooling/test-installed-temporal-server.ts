@@ -24,15 +24,33 @@ const platform = values.host ? process.platform : 'linux';
 const nativePackage = `temporal-server-${platform}-${architecture}`;
 const artifacts = join(root, 'artifacts');
 const webArchive = join(artifacts, `temporal-web-${version}.tgz`);
+const cliArchive = join(artifacts, `temporal-cli-${version}.tgz`);
 const nativeArchive = join(artifacts, `${nativePackage}-${version}.tgz`);
 const testFile = join(root, 'tooling/installed-temporal-server.test.ts');
 
-function installationManifest(nativePath: string) {
+function installationManifest(
+  nativePath: string,
+  packages: { temporalCli: string; temporalWeb: string },
+) {
   return JSON.stringify({
     name: 'installed-temporal-server-test',
     version: '0.0.0',
     private: true,
-    dependencies: { '@temporalio/worker': toolchain.temporalSdk },
+    dependencies: {
+      '@temporalio/worker': toolchain.temporalSdk,
+      'temporal-cli': `file:${packages.temporalCli}`,
+      'temporal-web': `file:${packages.temporalWeb}`,
+    },
+    overrides: { [nativePackage]: `file:${nativePath}` },
+  });
+}
+
+function webOnlyManifest(webPath: string, nativePath: string) {
+  return JSON.stringify({
+    name: 'installed-temporal-web-test',
+    version: '0.0.0',
+    private: true,
+    dependencies: { 'temporal-web': `file:${webPath}` },
     overrides: { [nativePackage]: `file:${nativePath}` },
   });
 }
@@ -40,6 +58,10 @@ function installationManifest(nativePath: string) {
 mkdirSync(artifacts, { recursive: true });
 execFileSync('pnpm', ['pack', '--pack-destination', artifacts], {
   cwd: join(root, 'packages', 'temporal-web'),
+  stdio: 'inherit',
+});
+execFileSync('pnpm', ['pack', '--pack-destination', artifacts], {
+  cwd: join(root, 'packages', 'temporal-cli'),
   stdio: 'inherit',
 });
 execFileSync(
@@ -63,9 +85,36 @@ if (values.host) {
     npm_config_globalconfig: join(directory, 'global.npmrc'),
   };
   try {
+    const webOnly = mkdtempSync(join(tmpdir(), 'installed-temporal-web-'));
+    try {
+      writeFileSync(
+        join(webOnly, 'package.json'),
+        webOnlyManifest(webArchive, nativeArchive),
+      );
+      const webOnlyOptions = {
+        cwd: webOnly,
+        env: environment,
+        stdio: 'inherit' as const,
+      };
+      execFileSync(
+        'npm',
+        ['install', '--ignore-scripts', '--no-audit', '--no-fund'],
+        webOnlyOptions,
+      );
+      execFileSync(
+        process.execPath,
+        ['--test', '--test-name-pattern=^installed temporal-web', testFile],
+        webOnlyOptions,
+      );
+    } finally {
+      rmSync(webOnly, { recursive: true, force: true });
+    }
     writeFileSync(
       join(directory, 'package.json'),
-      installationManifest(nativeArchive),
+      installationManifest(nativeArchive, {
+        temporalCli: cliArchive,
+        temporalWeb: webArchive,
+      }),
     );
     const options = {
       cwd: directory,
@@ -74,10 +123,14 @@ if (values.host) {
     };
     execFileSync(
       'npm',
-      ['install', '--ignore-scripts', '--no-audit', '--no-fund', webArchive],
+      ['install', '--ignore-scripts', '--no-audit', '--no-fund'],
       options,
     );
-    execFileSync(process.execPath, ['--test', testFile], options);
+    execFileSync(
+      process.execPath,
+      ['--test', '--test-name-pattern=^packed CLI', testFile],
+      options,
+    );
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -93,6 +146,8 @@ if (values.host) {
       '--mount',
       `type=bind,source=${webArchive},target=/temporal-web.tgz,readonly`,
       '--mount',
+      `type=bind,source=${cliArchive},target=/temporal-cli.tgz,readonly`,
+      '--mount',
       `type=bind,source=${nativeArchive},target=/native.tgz,readonly`,
       '--mount',
       `type=bind,source=${testFile},target=/acceptance.test.ts,readonly`,
@@ -102,12 +157,22 @@ if (values.host) {
       'sh',
       '-ec',
       `
-        printf '%s\\n' "$1" > package.json
-        npm install --ignore-scripts --no-audit --no-fund /temporal-web.tgz
-        node --test /acceptance.test.ts
+        mkdir /web-only
+        printf '%s\\n' "$1" > /web-only/package.json
+        cd /web-only
+        npm install --ignore-scripts --no-audit --no-fund
+        node --test --test-name-pattern='^installed temporal-web' /acceptance.test.ts
+        cd /clean
+        printf '%s\\n' "$2" > package.json
+        npm install --ignore-scripts --no-audit --no-fund
+        node --test --test-name-pattern='^packed CLI' /acceptance.test.ts
       `,
       'test-installed-temporal-server',
-      installationManifest('/native.tgz'),
+      webOnlyManifest('/temporal-web.tgz', '/native.tgz'),
+      installationManifest('/native.tgz', {
+        temporalCli: '/temporal-cli.tgz',
+        temporalWeb: '/temporal-web.tgz',
+      }),
     ],
     { stdio: 'inherit' },
   );

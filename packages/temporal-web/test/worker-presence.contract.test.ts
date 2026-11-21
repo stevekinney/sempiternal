@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { z } from 'zod';
 import type { Operation } from '../src/operation.js';
-import { operatorToolDescription } from '../src/operator-mcp.js';
 import { workerOperations } from '../src/operations/workers.js';
 import type { RequestContext } from '../src/server/authorization.js';
 import type { CallContext, InstalledOperation } from '../src/server/execute.js';
@@ -286,15 +285,4 @@ test('a caller that cancels gets a cancellation, not a diagnosis', async () => {
   if (result.ok) return;
   assert.equal(result.error.code, 'CANCELED');
   assert.deepEqual(observed.queues, []);
-});
-
-test('the MCP tool says which operations need a running worker', () => {
-  assert.match(
-    operatorToolDescription(workflowOperations.query.descriptor),
-    /worker/i,
-  );
-  assert.doesNotMatch(
-    operatorToolDescription(workflowOperations.signal.descriptor),
-    /worker/i,
-  );
 });

@@ -1,8 +1,8 @@
-import { workflowExplainOperation } from './workflow-explain.js';
-import { historyCompareOperation } from './history-comparison.js';
-import { incidentCaptureOperation } from './incident.js';
-import { readLocalFile, readText } from './operator-configuration.js';
-import type { ConnectionContext } from './references.js';
+import { workflowExplainOperation } from 'temporal-web';
+import { historyCompareOperation } from 'temporal-web';
+import { incidentCaptureOperation } from 'temporal-web';
+import { readLocalFile, readText } from 'temporal-web/server';
+import type { ConnectionContext } from 'temporal-web';
 
 const maximumRequestBytes = 4 * 1024 * 1024;
 

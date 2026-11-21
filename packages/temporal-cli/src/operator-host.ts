@@ -1,11 +1,10 @@
 import { serverFlags } from './operator-flags.js';
-import { spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
 import { isIP } from 'node:net';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { startConfiguredCodecServer } from './operator-codec.js';
+import { startConfiguredCodecServer } from 'temporal-web/server';
+import { spawnNativeTemporalServer } from 'temporal-web/testing/server';
 
 const usage = `Usage: temporal server start [options]
   --port PORT                       Loopback gRPC port (default 7233, 0 picks a port)
@@ -51,30 +50,6 @@ const codecEndpoint = z.url().refine((raw) => {
           url.hostname === '[::1]')))
   );
 });
-
-function serverExecutable(explicitPath?: string) {
-  const override = explicitPath ?? process.env.TEMPORAL_NATIVE_EXECUTABLE;
-  if (override !== undefined) return override;
-  const { platform, arch } = process;
-  if (
-    (platform === 'darwin' || platform === 'linux') &&
-    (arch === 'arm64' || arch === 'x64')
-  ) {
-    try {
-      return createRequire(import.meta.url).resolve(
-        `temporal-server-${platform}-${arch}/bin/temporal-server`,
-      );
-    } catch (error) {
-      if (
-        !(error instanceof Error) ||
-        !('code' in error) ||
-        error.code !== 'MODULE_NOT_FOUND'
-      )
-        throw error;
-    }
-  }
-  return 'temporal-server';
-}
 
 export async function runOperatorHost(arguments_: readonly string[]) {
   if (
@@ -143,7 +118,6 @@ export async function runOperatorHost(arguments_: readonly string[]) {
       '--codec-port requires --codec-key-file or --codec-module.',
     );
 
-  const executable = serverExecutable(values['native-executable']);
   let codec: Awaited<ReturnType<typeof startConfiguredCodecServer>> | undefined;
   let stopped = false;
   let stopNative: (() => void) | undefined;
@@ -170,17 +144,19 @@ export async function runOperatorHost(arguments_: readonly string[]) {
       if (configuration.uiPort) configuration.uiCodecEndpoint = codec.address;
     }
     if (stopped) return 0;
-    const child = spawn(executable, [], {
-      stdio: ['pipe', codec ? 'pipe' : 'inherit', 'inherit'],
-    });
-    stopNative = () => child.stdin?.end();
-    child.stdin?.on('error', stop);
+    const child = spawnNativeTemporalServer(
+      configuration,
+      values['native-executable'],
+    );
+    stopNative = () => child.stdin.end();
+    child.stdin.on('error', stop);
+    child.stderr.pipe(process.stderr, { end: false });
     const exited = new Promise<number>((resolve, reject) => {
       child.once('error', (error) => {
         if ('code' in error && error.code === 'ENOENT') {
           reject(
             new Error(
-              'Temporal Server executable is missing. Install temporal-web with optional dependencies or set TEMPORAL_NATIVE_EXECUTABLE to a built server.',
+              'Temporal Server executable is missing. Install with optional dependencies enabled or set TEMPORAL_NATIVE_EXECUTABLE to a built server.',
               { cause: error },
             ),
           );
@@ -190,9 +166,11 @@ export async function runOperatorHost(arguments_: readonly string[]) {
       });
       child.once('close', (code) => resolve(code ?? 1));
     });
-    child.stdin?.write(JSON.stringify(configuration) + '\n');
     const codecUrl = codec?.address;
-    if (!codecUrl || !child.stdout) return await exited;
+    if (!codecUrl) {
+      child.stdout.pipe(process.stdout, { end: false });
+      return await exited;
+    }
 
     const lines = createInterface({ input: child.stdout });
     let reportError: unknown;

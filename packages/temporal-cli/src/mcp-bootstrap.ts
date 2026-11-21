@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import type { OperatorConnectionConfiguration } from './operator-configuration.js';
-import { doctorOutputSchema } from './doctor.js';
+import type { OperatorConnectionConfiguration } from 'temporal-web/server';
+import { doctorOutputSchema } from 'temporal-web';
 
 /** A redacted stdio launch description that can be inspected or rendered by a host. */
 export const mcpLaunchConfigurationSchema = z.strictObject({

@@ -12,7 +12,7 @@ import {
 import {
   startConfiguredCodecServer,
   type ConfiguredCodecServerOptions,
-} from '../operator-codec.js';
+} from './configured-codec-server.js';
 import {
   beginOperatorOIDCLogin,
   clearOperatorOIDCSession,

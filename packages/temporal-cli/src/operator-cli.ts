@@ -7,34 +7,32 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { runOfflineDiscovery } from './operator-discovery.js';
-import { serveOperator } from './operator-mcp.js';
-import { describeOperationSchemas, schemaOperation } from './discovery.js';
-import { protocolVersion } from './protocol.js';
-import { connectionContextSchema } from './references.js';
-import { createTemporalOperator } from './server/operator.js';
-import type { TemporalOperatorOptions } from './server/operator.js';
+import {
+  applicationManifestOperation,
+  connectionContextSchema,
+  describeOperationSchemas,
+  doctorOperation,
+  historyCompareOperation,
+  protocolVersion,
+  schemaOperation,
+} from 'temporal-web';
 import {
   beginOperatorOIDCLogin,
   clearOperatorOIDCSession,
-  inspectOperatorOIDCSession,
-} from './operator-auth.js';
-import {
   configuredOperatorCodec,
+  createRemotePayloadCodec,
+  createTemporalOperator,
+  defaultReceiptDirectory,
+  diagnoseTemporalConnection,
+  inspectOperatorOIDCSession,
   readOperatorToken,
   resolveOperatorConnection,
-} from './operator-configuration.js';
-import { readOperatorInput } from './operator-input.js';
-import { applicationManifestOperation } from './application-manifest.js';
-import { historyCompareOperation } from './history-comparison.js';
-import { doctorOperation } from './doctor.js';
-import { diagnoseTemporalConnection } from './server/doctor.js';
-import { createRemotePayloadCodec } from './server/codec-server.js';
-import {
-  defaultReceiptDirectory,
   runWithStartReceipt,
-} from './operator-receipts.js';
-import type { OperatorEnvelope } from './operator-receipts.js';
-import type { RequestContext } from './server/authorization.js';
+  type OperatorEnvelope,
+  type RequestContext,
+  type TemporalOperatorOptions,
+} from 'temporal-web/server';
+import { readOperatorInput } from './operator-input.js';
 
 const output = (value: unknown) =>
   process.stdout.write(`${JSON.stringify(value)}\n`);
@@ -415,6 +413,7 @@ async function main() {
         if (!report.ok) process.exitCode = 1;
       }
     } else if (command === 'mcp') {
+      const { serveOperator } = await import('./operator-mcp.js');
       await serveOperator(operations, execute, namespace);
     } else {
       const input = await readOperatorInput(command, values, scope, namespace);

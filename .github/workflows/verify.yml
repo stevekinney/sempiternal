@@ -32,7 +32,7 @@ jobs:
       - name: Verify Temporal operator evaluation and report
         shell: bash
         run: |
-          pnpm --filter temporal-web run build
+          pnpm --filter temporal-cli... run build
           pnpm --silent --filter @temporal-toolkit/temporal-fixture exec tsx agent-evaluation.ts \
             | node -e 'const report = require("node:fs").readFileSync(0, "utf8"); JSON.parse(report); process.stdout.write(report);'
       - run: pnpm test:doctor

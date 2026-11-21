@@ -2,8 +2,8 @@ import { Client, Connection } from '@temporalio/client';
 import type { ConnectionOptions } from '@temporalio/client';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { createRequire } from 'node:module';
 import { createInterface } from 'node:readline';
-import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 export type TemporalServerOptions = {
@@ -42,6 +42,84 @@ const readySchema = z.object({
   namespaces: z.array(z.string()),
 });
 
+export type NativeTemporalServerConfiguration = {
+  port: number;
+  uiPort: number;
+  namespaces: readonly string[];
+  clusterName: string;
+  initialFailoverVersion: number;
+  globalNamespaces?: boolean;
+  database?: string;
+  persistenceConfigFile?: string;
+  jwksFile?: string;
+  archiveDirectory?: string;
+  dynamicConfigFile?: string;
+  dynamicConfigValues: readonly string[];
+  uiOIDCConfig?: string;
+  uiCodecEndpoint?: string;
+};
+
+function nativeExecutable(explicitPath?: string) {
+  const override = explicitPath ?? process.env.TEMPORAL_NATIVE_EXECUTABLE;
+  if (override !== undefined) return override;
+  const { platform, arch } = process;
+  if (
+    (platform === 'darwin' || platform === 'linux') &&
+    (arch === 'arm64' || arch === 'x64')
+  ) {
+    try {
+      return createRequire(import.meta.url).resolve(
+        `temporal-server-${platform}-${arch}/bin/temporal-server`,
+      );
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        !('code' in error) ||
+        error.code !== 'MODULE_NOT_FOUND'
+      )
+        throw error;
+    }
+  }
+  return 'temporal-server';
+}
+
+/** Launch the native process using JSON on stdin. Close stdin for graceful shutdown. */
+export function spawnNativeTemporalServer(
+  configuration: NativeTemporalServerConfiguration,
+  executable?: string,
+) {
+  const port = z.number().int().min(0).max(65535);
+  port.parse(configuration.port);
+  port.parse(configuration.uiPort);
+  const nonempty = z
+    .string()
+    .min(1)
+    .refine((value) => value.trim() === value);
+  z.array(nonempty).parse(configuration.namespaces);
+  nonempty.parse(configuration.clusterName);
+  z.number().int().min(1).max(9).parse(configuration.initialFailoverVersion);
+  z.array(z.string().regex(/^[^\s=]+=[\s\S]*\S[\s\S]*$/)).parse(
+    configuration.dynamicConfigValues,
+  );
+  if (configuration.database && configuration.persistenceConfigFile)
+    throw new Error('Use either --database or --persistence-config.');
+  if (
+    configuration.dynamicConfigFile &&
+    configuration.dynamicConfigValues.length
+  )
+    throw new Error(
+      'Use either --dynamic-config-file or --dynamic-config-value.',
+    );
+  if (configuration.uiOIDCConfig && !configuration.uiPort)
+    throw new Error('--ui-oidc-config requires --ui-port.');
+
+  const child = spawn(nativeExecutable(executable), [], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  child.stdin.write(JSON.stringify(configuration) + '\n');
+  return child;
+}
+
 /** Start a disposable loopback Temporal server for Node-based tests. */
 export async function startTemporalServer(
   namespaces: readonly string[],
@@ -53,51 +131,23 @@ export async function startTemporalServer(
   if (requestedNamespaces.length !== namespaces.length)
     throw new Error('Temporal server namespaces must be unique.');
 
-  const child = spawn(
-    process.execPath,
-    [
-      fileURLToPath(new URL('./operator-cli.js', import.meta.url)),
-      'server',
-      'start',
-      ...(options.serverExecutable === undefined
-        ? []
-        : ['--native-executable', options.serverExecutable]),
-      '--shutdown-on-stdin-close',
-      '--port',
-      String(options.port ?? 0),
-      ...requestedNamespaces.flatMap((name) => ['--namespace', name]),
-      ...(options.database ? ['--database', options.database] : []),
-      ...(options.persistenceConfig
-        ? ['--persistence-config', options.persistenceConfig]
-        : []),
-      ...(options.cluster
-        ? [
-            '--cluster-name',
-            options.cluster.name,
-            '--initial-failover-version',
-            String(options.cluster.initialFailoverVersion),
-            '--global-namespaces',
-          ]
-        : []),
-      ...(options.jwksFile ? ['--jwks-file', options.jwksFile] : []),
-      ...(options.uiPort === undefined
-        ? []
-        : ['--ui-port', String(options.uiPort)]),
-      ...(options.uiOIDCConfig
-        ? ['--ui-oidc-config', options.uiOIDCConfig]
-        : []),
-      ...(options.archiveDirectory
-        ? ['--archive-directory', options.archiveDirectory]
-        : []),
-      ...(options.dynamicConfigFile
-        ? ['--dynamic-config-file', options.dynamicConfigFile]
-        : []),
-      ...(options.flags ?? []).flatMap((value) => [
-        '--dynamic-config-value',
-        value,
-      ]),
-    ],
-    { stdio: ['pipe', 'pipe', 'pipe'] },
+  const child = spawnNativeTemporalServer(
+    {
+      port: options.port ?? 0,
+      uiPort: options.uiPort ?? 0,
+      namespaces: requestedNamespaces,
+      clusterName: options.cluster?.name ?? 'active',
+      initialFailoverVersion: options.cluster?.initialFailoverVersion ?? 1,
+      globalNamespaces: options.cluster !== undefined,
+      database: options.database,
+      persistenceConfigFile: options.persistenceConfig,
+      jwksFile: options.jwksFile,
+      archiveDirectory: options.archiveDirectory,
+      dynamicConfigFile: options.dynamicConfigFile,
+      dynamicConfigValues: options.flags ?? [],
+      uiOIDCConfig: options.uiOIDCConfig,
+    },
+    options.serverExecutable,
   );
   child.stdin.on('error', () => undefined);
   const output = createInterface({ input: child.stdout });

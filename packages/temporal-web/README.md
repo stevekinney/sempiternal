@@ -2,7 +2,7 @@
 
 `temporal-web` lets an application expose a scoped subset of self-hosted Temporal to browser clients. The core defines operation schemas and normalization. Your server owns the official SDK client, authorization, and the operations it installs. Use Node for the server entry point. The browser can use the root, HTTP, and codec entry points.
 
-Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. The integration fixtures use Node 22.23.2, the Temporal TypeScript SDK 1.26.0, and Temporal Server 1.32.2. [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
+Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. For the `temporal` command and STDIO MCP server, install `temporal-cli`. The integration fixtures use Node 22.23.2, the Temporal TypeScript SDK 1.26.0, and Temporal Server 1.32.2. [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
 
 ## `temporal-web`
 
@@ -22,7 +22,7 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. The integrat
 | `worktreeDevelopmentStateSchema`, `WorktreeDevelopmentState` | Validate the owner state of a worktree server, Worker, and exact seeded runs. |
 | `ApplicationManifest`, `ApplicationManifestDescription`, `defineApplicationManifest`, `applicationManifestOperation` | Declare, discover, and validate optional application contracts using the existing typed Workflow messages. |
 | `workerPresence`, `workerPresenceSchema`, `WorkerPresence` | Read or validate the recent poller observation attached to a worker-dependent operation error. |
-| `schemaOperation`, `describeOperationSchemas` | Discover installed operation descriptors and their input and output JSON Schemas through a scoped read, or generate the catalog from installed contracts locally. |
+| `schemaOperation`, `describeOperationSchemas`, `operationJsonSchema` | Discover installed operation descriptors and their input and output JSON Schemas through a scoped read, or generate the catalog or one schema from installed contracts locally. |
 | `HostOperation`, `serverStateSchema`, `codecStateSchema`, `authStatusSchema` | Validate requests and results for the host's explicitly installed management operations. |
 | `OperationTransport`, `RequestOptions`, `ResumableSubscription` | Execute an operation in a scoped transport with an optional abort signal and timeout. A subscription iterates batches from an explicit cursor. |
 | `Capability`, `capabilitySchema` | Represent supported stable or preview capabilities, or an unknown, disabled, unsupported, or forbidden capability with its reason. |
@@ -350,6 +350,9 @@ export function readWorkflowPage(
 | `HandlerOptions`, `operationTimeout` | Configure executor audit hooks and timeouts, and compute the effective deadline budget under caller and host limits. |
 | `OperationExecutor`, `createOperationExecutor`, `createHttpHandler` | Create an allowlist and authenticate each Fetch request before authorization and schema-validated dispatch. Supply a trusted origin and optional body limit and error callback. |
 | `resolveOperatorConnection`, `OperatorConnectionOverrides`, `OperatorConnectionConfiguration` | Resolve a trusted named connection profile and explicit overrides using the same precedence and credential checks as CLI and MCP. |
+| `readOperatorToken`, `configuredOperatorCodec` | Load a credential from a resolved connection profile and configure its optional HTTP Payload Codec. |
+| `readLocalFile`, `readText` | Read bounded local regular-file or stream input for a host adapter. Both helpers require an explicit byte limit. |
+| `defaultReceiptDirectory`, `runWithStartReceipt`, `startReceiptSchema`, `OperatorEnvelope` | Locate the default private receipt store, journal a Workflow start around an authorized invocation, and validate its receipt envelope. |
 | `diagnoseTemporalConnection`, `DoctorConnectionOptions` | Run Node diagnostics against a trusted endpoint, optionally using a host-supplied credential callback and Codec Server. |
 | `installHostOperations`, `forwardHostOperations`, `HostOperationHandlers` | Install only explicitly supplied host operation handlers. Forward an allowlist through an authenticated transport when a separate process owns the resources. Authorize connection-scoped calls before dispatch. |
 | `startWorktreeDevelopment`, `controlWorktreeDevelopment`, `WorktreeDevelopmentOptions` | Own a worktree-scoped server and Worker, seed real executions, and manage the owner through a private local socket. |
@@ -400,6 +403,8 @@ await using server = await startTemporalServer(['orders'], {
 ```
 
 `TemporalServerOptions` also accepts a specific port, cluster metadata, JWT and archival settings, dynamic configuration, and bundled Web UI settings. The optional `seed` receives a `TemporalServerSeedContext` with the address, provisioned namespaces, and an SDK client scoped to the first namespace for the duration of the callback. Pass SDK connection options such as an API key through `seedConnection` when seeding an authenticated server. The returned `TemporalServer` exposes `address`, `namespaces`, `close()`, and asynchronous disposal.
+
+`spawnNativeTemporalServer(configuration, executable?)` gives host adapters the native child process with pipes. It accepts `NativeTemporalServerConfiguration`, writes the configuration to stdin, and leaves the pipe open. Read the readiness line from stdout and close stdin to request graceful shutdown. The adapter owns pipe consumption and child process error handling.
 
 ## OIDC-backed hosts
 

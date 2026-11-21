@@ -369,6 +369,15 @@ test('packed CLI, SDK Worker, and MCP complete an exact Workflow Run', async () 
 
 test('installed temporal-web testing server seeds exact state and disposes cleanly', async () => {
   assertNoGoOverride();
+  assert.equal(existsSync(temporalCli), false);
+  assert.throws(() => requireFromProject.resolve('temporal-cli/package.json'), {
+    code: 'MODULE_NOT_FOUND',
+  });
+  assert.throws(
+    () =>
+      requireFromProject.resolve('@modelcontextprotocol/sdk/client/index.js'),
+    { code: 'MODULE_NOT_FOUND' },
+  );
   const testingServer = (await import(
     pathToFileURL(requireFromProject.resolve('temporal-web/testing/server'))
       .href

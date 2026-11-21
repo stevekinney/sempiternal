@@ -28,7 +28,7 @@ export {
   startConfiguredCodecServer,
   type ConfiguredCodecServerOptions,
   type RunningCodecServer,
-} from '../operator-codec.js';
+} from './configured-codec-server.js';
 export * from './operator.js';
 export type { TrustedOperatorExtension } from './trusted-extensions.js';
 
@@ -37,6 +37,10 @@ export {
   type DoctorConnectionOptions,
 } from './doctor.js';
 export {
+  configuredOperatorCodec,
+  readLocalFile,
+  readOperatorToken,
+  readText,
   resolveOperatorConnection,
   type OperatorConnectionOverrides,
   type OperatorConnectionConfiguration,
@@ -52,3 +56,9 @@ export {
   type OperatorOIDCSessionStatus,
 } from '../operator-auth.js';
 export * from './worktree-development.js';
+export {
+  defaultReceiptDirectory,
+  runWithStartReceipt,
+  startReceiptSchema,
+  type OperatorEnvelope,
+} from '../operator-receipts.js';

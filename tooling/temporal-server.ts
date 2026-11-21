@@ -8,7 +8,7 @@ import { parseArgs, promisify } from 'node:util';
 
 const workspace = fileURLToPath(new URL('../', import.meta.url));
 export const operatorEntry = fileURLToPath(
-  new URL('../packages/temporal-web/dist/operator-cli.js', import.meta.url),
+  new URL('../packages/temporal-cli/dist/operator-cli.js', import.meta.url),
 );
 const ownedDirectory = join(workspace, '.toolkit');
 const execute = promisify(execFile);

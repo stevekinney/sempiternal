@@ -1,6 +1,6 @@
 # Temporal CLI and MCP
 
-Install `temporal-web` for the `temporal` CLI and STDIO MCP. Both use the same TypeScript operation schemas and handlers as the web gateway. Local `server start` also needs the embedded Temporal executable.
+Install `temporal-cli` for the `temporal` CLI and STDIO MCP. It uses the same TypeScript operation schemas and handlers as the `temporal-web` gateway. Local `server start` also needs the embedded Temporal executable.
 
 ## Shared operator commands
 
@@ -10,7 +10,7 @@ temporal workflow count --input '{"criteria":{"namespace":"default","query":""}}
 temporal mcp --address 127.0.0.1:7233 --namespace default
 ```
 
-From a source checkout, run `pnpm --filter temporal-web run build` and use `node packages/temporal-web/dist/operator-cli.js` with the same arguments.
+From a source checkout, run `pnpm --filter temporal-cli... run build` and use `node packages/temporal-cli/dist/operator-cli.js` with the same arguments.
 
 `schema` lists every installed operation with input and output JSON Schemas and works without a Temporal connection. Use the operation ID, such as `workflow.start`, or pass its two parts as separate words. Supply arguments with `--input` or `--request-file` (use `-` for stdin). The CLI writes a JSON operation envelope to stdout and exits with status 1 for failures. Read `data` when `ok` is true and `error` when it is false. Workflow starts also report a `receipt` once the request ID has been recorded. MCP tool discovery exposes the executable input and result schemas. Tool names prefix the operation ID with `temporal_` and replace periods and hyphens with underscores.
 
@@ -261,7 +261,7 @@ Open the displayed URL in your browser. Login uses PKCE and verifies the ID toke
 On macOS or Linux with an arm64 or x64 CPU, `temporal` resolves the matching native npm dependency automatically. Install the release tarballs in your project, substituting the package for your operating system and CPU:
 
 ```sh
-npm install ./temporal-web-0.1.0.tgz ./temporal-server-linux-arm64-0.1.0.tgz
+npm install ./temporal-cli-0.1.0.tgz ./temporal-web-0.1.0.tgz ./temporal-server-linux-arm64-0.1.0.tgz
 npx temporal server start
 ```
 

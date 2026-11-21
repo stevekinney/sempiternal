@@ -4,8 +4,8 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { ReplayWorkerOptions } from '@temporalio/worker';
-import { readLocalFile } from './operator-configuration.js';
-import { replayCorpus, replayHistories } from './server/replay.js';
+import { readLocalFile } from 'temporal-web/server';
+import { replayCorpus, replayHistories } from 'temporal-web/server/replay';
 
 const usage =
   'Usage: temporal history replay --bundle PATH (--corpus FILE | --history FILE_OR_DIRECTORY [--history FILE_OR_DIRECTORY ...]) [--module PATH]';

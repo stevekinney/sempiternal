@@ -133,7 +133,7 @@ function checkPublicApiReadme(
   }
 }
 
-const packageNames = ['temporal-web', 'temporal-svelte'];
+const packageNames = ['temporal-web', 'temporal-cli', 'temporal-svelte'];
 const tarballs = new Map<string, string>();
 mkdirSync(artifacts, { recursive: true });
 for (const name of packageNames) {
@@ -171,10 +171,23 @@ for (const name of packageNames) {
       );
     }
   }
+  if (name === 'temporal-cli') {
+    for (const command of ['temporal', 'temporal-operator']) {
+      const operator = packed.bin?.[command];
+      if (!operator || !operator.startsWith('./'))
+        throw new Error(`${name} is missing the ${command} executable`);
+      assert.ok(contents.includes(`package/${operator.slice(2)}`));
+    }
+    assert.equal(
+      packed.dependencies?.['temporal-web'],
+      manifest(join(root, 'packages', 'temporal-web')).version,
+    );
+  }
   if (name === 'temporal-web') {
-    const operator = packed.bin?.temporal;
-    assert.ok(operator && operator.startsWith('./'));
-    assert.ok(contents.includes(`package/${operator.slice(2)}`));
+    assert.equal(packed.bin, undefined);
+    assert.equal(packed.dependencies?.['@modelcontextprotocol/sdk'], undefined);
+    for (const entry of ['operator-cli', 'operator-mcp', 'mcp-bootstrap'])
+      assert.ok(!contents.includes(`package/dist/${entry}.js`));
   }
   if (name === 'temporal-svelte') {
     assert.equal(

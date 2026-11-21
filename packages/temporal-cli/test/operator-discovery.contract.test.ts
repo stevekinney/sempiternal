@@ -1,3 +1,5 @@
+import { workflowOperations } from 'temporal-web';
+import { operatorToolDescription } from '../src/operator-catalog.js';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -119,4 +121,15 @@ test('Bash completions handle command groups and leaf flags', () => {
   );
   assert.match(run('completion', 'zsh'), /compdef _temporal_complete temporal/);
   assert.match(run('completion', 'fish'), /case 'history corpus'\n/);
+});
+
+test('the MCP tool says which operations need a running worker', () => {
+  assert.match(
+    operatorToolDescription(workflowOperations.query.descriptor),
+    /worker/i,
+  );
+  assert.doesNotMatch(
+    operatorToolDescription(workflowOperations.signal.descriptor),
+    /worker/i,
+  );
 });

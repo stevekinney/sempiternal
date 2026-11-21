@@ -1,0 +1,14 @@
+# Temporal CLI and MCP
+
+Install `temporal-cli` for the `temporal` command and its STDIO MCP server. The `temporal-operator` binary accepts the same commands. Both adapters use the operation and authorization contracts from `temporal-web`.
+
+```sh
+temporal --help
+temporal workflow describe --help
+temporal doctor --profile development
+temporal mcp check --profile development
+```
+
+Run `temporal schema` to inspect the shared input and output schemas, or `temporal mcp tools` to list MCP names and contract identifiers. Use `temporal mcp configuration` to generate launch configuration and `temporal mcp` to start the STDIO server.
+
+The [command guide](../../cli/README.md) documents setup, profiles, server lifetime, codecs, replay, and trusted modules. The [operator reference](../../documentation/operator-reference.md) lists the command paths, flags, and shared operations.

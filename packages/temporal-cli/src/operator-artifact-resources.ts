@@ -6,9 +6,9 @@ import {
   McpError,
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { artifactDescriptorSchema, artifactOperations } from './artifacts.js';
-import type { ArtifactDescriptor } from './artifacts.js';
-import type { OperationEnvelope } from './protocol.js';
+import { artifactDescriptorSchema, artifactOperations } from 'temporal-web';
+import type { ArtifactDescriptor } from 'temporal-web';
+import type { OperationEnvelope } from 'temporal-web';
 
 type Execute = (
   operation: string,
