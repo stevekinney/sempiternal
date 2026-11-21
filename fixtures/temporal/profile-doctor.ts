@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { Client, Connection } from '@temporalio/client';
 import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { z } from 'zod';
 import {
   doctorOperation,
   hostOperations,
@@ -26,6 +27,7 @@ import {
   startConfiguredCodecServer,
 } from 'temporal-web/server';
 import {
+  mcpEntry,
   operatorEntry,
   toolkitExecutable,
 } from '../../tooling/temporal-server.ts';
@@ -51,16 +53,12 @@ async function unusedAddress() {
   return `127.0.0.1:${address.port}`;
 }
 
-async function run(arguments_: readonly string[]) {
+async function run(arguments_: readonly string[], entry = operatorEntry) {
   try {
-    const result = await execute(
-      process.execPath,
-      [operatorEntry, ...arguments_],
-      {
-        cwd: process.cwd(),
-        timeout: 20_000,
-      },
-    );
+    const result = await execute(process.execPath, [entry, ...arguments_], {
+      cwd: process.cwd(),
+      timeout: 20_000,
+    });
     return { exit: 0, output: JSON.parse(result.stdout) as unknown };
   } catch (error) {
     assert.ok(error && typeof error === 'object');
@@ -150,6 +148,12 @@ async function verifyProfileDoctor() {
       'local',
     ];
     const healthy = await run(['doctor', ...profileArguments]);
+    const standaloneCheck = await run(['check', ...profileArguments], mcpEntry);
+    assert.equal(standaloneCheck.exit, 0);
+    const check = z
+      .object({ ok: z.literal(true), doctor: doctorOperation.output })
+      .parse(standaloneCheck.output);
+    assert.deepEqual(check.doctor, healthy.output);
     assert.equal(healthy.exit, 0);
     doctor(healthy.output, 0);
     assert.equal(
@@ -209,7 +213,21 @@ async function verifyProfileDoctor() {
         },
       };
       assert.equal((await cli('workflow.describe', input)).error, null);
-      assert.equal((await mcp.invoke('workflow.describe', input)).error, null);
+      const bundled = await mcp.invoke('workflow.describe', input);
+      assert.equal(bundled.error, null);
+      const standalone = await mcpInvoker(overrides, [mcpEntry]);
+      try {
+        assert.deepEqual(
+          await standalone.invoke('workflow.describe', input),
+          bundled,
+        );
+        const forbidden = await standalone.invoke('workflow.describe', {
+          selector: { ...input.selector, namespace: 'foreign-namespace' },
+        });
+        assert.equal(forbidden.error?.code, 'FORBIDDEN');
+      } finally {
+        await standalone.close();
+      }
       const encodedWorkflowId = `${workflowId}-encoded`;
       const started = await cli('workflow.start', {
         namespace,

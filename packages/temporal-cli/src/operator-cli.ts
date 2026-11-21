@@ -1,69 +1,26 @@
 #!/usr/bin/env node
 import { authorizationFlags, operatorFlags } from './operator-flags.js';
-import { Client, Connection } from '@temporalio/client';
 import { Console } from 'node:console';
-import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { runOfflineDiscovery } from './operator-discovery.js';
-import {
-  applicationManifestOperation,
-  connectionContextSchema,
-  describeOperationSchemas,
-  doctorOperation,
-  historyCompareOperation,
-  protocolVersion,
-  schemaOperation,
-} from 'temporal-web';
+import { describeOperationSchemas, doctorOperation } from 'temporal-web';
 import {
   beginOperatorOIDCLogin,
   clearOperatorOIDCSession,
-  configuredOperatorCodec,
-  createRemotePayloadCodec,
-  createTemporalOperator,
-  defaultReceiptDirectory,
-  diagnoseTemporalConnection,
   inspectOperatorOIDCSession,
-  readOperatorToken,
   resolveOperatorConnection,
-  runWithStartReceipt,
-  type OperatorEnvelope,
-  type RequestContext,
-  type TemporalOperatorOptions,
+  withConfiguredTemporalOperator,
 } from 'temporal-web/server';
+import {
+  operatorCommandConfiguration,
+  resolveOperatorCommandConnection,
+} from 'temporal-mcp';
 import { readOperatorInput } from './operator-input.js';
 
 const output = (value: unknown) =>
   process.stdout.write(`${JSON.stringify(value)}\n`);
-function parseDuration(value: string) {
-  const pattern = /(\d+(?:\.\d*)?|\.\d+)(ns|us|µs|μs|ms|s|m|h)/gy;
-  const units: Record<string, number> = {
-    ns: 1e-6,
-    us: 1e-3,
-    µs: 1e-3,
-    μs: 1e-3,
-    ms: 1,
-    s: 1000,
-    m: 60_000,
-    h: 3_600_000,
-  };
-  const segments = [...value.matchAll(pattern)];
-  const milliseconds = Math.ceil(
-    segments.reduce(
-      (sum, [, amount, unit]) => sum + Number(amount) * units[unit!]!,
-      0,
-    ),
-  );
-  if (
-    segments.map(([segment]) => segment).join('') !== value ||
-    milliseconds < 1 ||
-    milliseconds > 2_147_483_647
-  )
-    throw new Error('Specify a positive --timeout duration such as 15s.');
-  return milliseconds;
-}
-
 const authUsage = 'Usage: temporal auth <login|status|logout> [options]';
 
 async function runOperatorAuth(args: readonly string[]): Promise<void> {
@@ -204,245 +161,68 @@ async function main() {
     throw new Error('Specify either --input or --request-file.');
   if (values.output !== undefined && values.output !== 'json')
     throw new Error('Supported output format is json.');
-  const settings = await resolveOperatorConnection({
-    profile: values.profile,
-    profilesFile: values['profiles-file'],
-    address: values.address,
-    namespace: values.namespace,
-    context: values.context,
-    tls: values.tls,
-    cluster: values.cluster,
-    bearerTokenFile: values['bearer-token-file'],
-    oidcSessionFile: values['oidc-session-file'],
-    codecEndpoint: values['codec-endpoint'],
-    codecBearerTokenFile: values['codec-bearer-token-file'],
-  });
-  const timeout =
-    values.timeout === undefined ? undefined : parseDuration(values.timeout);
+  const settings = await resolveOperatorCommandConnection(values);
   if (command === 'mcp.configuration' || command === 'mcp.check') {
-    const { createMcpLaunchConfiguration, probeMcpReadiness } =
-      await import('./mcp-bootstrap.js');
-    const configuration = createMcpLaunchConfiguration(settings, 'temporal', {
-      includeCredentialPaths:
-        command === 'mcp.check' || values['include-credential-paths'],
-      profilesFile: values['profiles-file'] && resolve(values['profiles-file']),
+    const { runMcpBootstrap } = await import('temporal-mcp');
+    process.exitCode = await runMcpBootstrap(command, settings, values, {
+      command: 'temporal',
+      arguments: ['mcp'],
+      executable: fileURLToPath(import.meta.url),
     });
-    const args = [
-      ...configuration.args,
-      ...(values.timeout ? ['--timeout', values.timeout] : []),
-      ...(values.module ? ['--module', resolve(values.module)] : []),
-      ...(values['receipt-directory']
-        ? ['--receipt-directory', resolve(values['receipt-directory'])]
-        : []),
-      ...(values['views-directory']
-        ? ['--views-directory', resolve(values['views-directory'])]
-        : []),
-      ...(values['artifacts-directory']
-        ? ['--artifacts-directory', resolve(values['artifacts-directory'])]
-        : []),
-    ];
-    if (command === 'mcp.configuration') output({ ...configuration, args });
-    else {
-      const readiness = await probeMcpReadiness({
-        command: process.execPath,
-        args: [fileURLToPath(import.meta.url), ...args],
-        namespace: settings.namespace,
-        timeoutMs: timeout,
-      });
-      output(readiness);
-      if (!readiness.ok) process.exitCode = 1;
-    }
     return;
   }
-  const { namespace } = settings;
-  const scope = connectionContextSchema.parse({
-    connectionId: settings.context,
-    authorizationKey: randomUUID(),
-  });
-  const codec = configuredOperatorCodec(settings, scope, timeout);
-  const dataConverter = codec
-    ? { payloadCodecs: [createRemotePayloadCodec(codec)] }
-    : undefined;
-  const connection = Connection.lazy({
-    address: settings.address,
-    tls: settings.tls,
-    // The operation envelope reports ambiguous dispatches to the caller for reconciliation.
-    interceptors: [],
-  });
-  let host: TemporalOperatorOptions['host'];
-  try {
-    const client = new Client({ connection, namespace, dataConverter });
-    const identity = 'temporal-operator';
-    const options: TemporalOperatorOptions = values.module
-      ? await (
-          await import(pathToFileURL(resolve(values.module)).href)
-        ).default({
-          client,
-          namespace,
-          scope,
-          identity,
-        })
-      : { identity };
-    host = options.host;
-    const receiptDirectory =
-      values['receipt-directory'] ??
-      options.receiptStore?.directory ??
-      defaultReceiptDirectory();
-    const receiptEndpoint = `${settings.tls ? 'grpcs' : 'grpc'}://${settings.address}${settings.bearerTokenFile || settings.oidcSessionFile ? '#bearer' : ''}`;
-    if (dataConverter && options.dataConverter)
-      throw new Error(
-        'Configure the payload converter through either the Codec Server or the operator module.',
-      );
-    const { operations, executor } = createTemporalOperator(client, {
-      ...options,
-      receiptStore: {
-        directory: receiptDirectory,
-        endpoint: receiptEndpoint,
-        principal: options.identity,
-      },
-      viewsDirectory: values['views-directory'] ?? options.viewsDirectory,
-      artifactStore: values['artifacts-directory']
-        ? {
-            ...options.artifactStore,
-            directory: values['artifacts-directory'],
-            partition:
-              options.artifactStore?.partition ??
-              JSON.stringify([settings.address, settings.tls]),
-          }
-        : options.artifactStore,
-      dataConverter: options.dataConverter ?? dataConverter,
-      doctor:
-        options.doctor ??
-        ((namespace, context) =>
-          diagnoseTemporalConnection({
-            address: settings.address,
-            tls: settings.tls,
-            namespace,
-            timeoutMs: timeout,
-            signal: context.signal,
-            readToken: () => readOperatorToken(settings),
-            codec,
-          })),
-    });
-    const request: RequestContext = {
-      principal: options.identity,
-      scope,
-      authorize({ resource, operation }) {
-        if (resource.connectionId !== scope.connectionId) return 'forbidden';
-        if (operation.id === historyCompareOperation.descriptor.id)
-          return 'allowed';
-        const inScope =
-          'namespace' in resource
-            ? resource.namespace === namespace
-            : settings.cluster;
-        return inScope ? 'allowed' : 'forbidden';
-      },
-    };
-    const execute = async (
-      id: string,
-      input: unknown,
-      signal?: AbortSignal,
-    ): Promise<OperatorEnvelope> => {
-      // --timeout is the operation deadline, not a cancellation: the executor reports it as
-      // DEADLINE_EXCEEDED and, for operations a worker must answer, says whether one is polling.
-      const call = { signal, timeoutMs: timeout };
-      // Doctor owns credential loading so it can report failures alongside independent checks.
-      if (
-        id === doctorOperation.descriptor.id ||
-        id === historyCompareOperation.descriptor.id ||
-        id === schemaOperation.descriptor.id ||
-        id === 'plan.show' ||
-        id === applicationManifestOperation.descriptor.id ||
-        (id.startsWith('view.') && id !== 'view.run') ||
-        id.startsWith('host.') ||
-        id.startsWith('artifact.')
-      )
-        return executor.execute(id, input, scope, request, call);
-      let token: string | undefined;
-      try {
-        token = await readOperatorToken(settings);
-      } catch {
-        return {
-          version: protocolVersion,
-          ok: false,
-          error: {
-            operationId: id,
-            code: 'UNAUTHENTICATED',
-            message: 'The Temporal access token could not be read.',
-            outcome: 'not-dispatched',
-            retry: 'do-not-retry',
-          },
-        };
-      }
-      const invoke = () =>
-        token
-          ? connection.withApiKey(token, () =>
-              executor.execute(id, input, scope, request, call),
-            )
-          : executor.execute(id, input, scope, request, call);
-      if (id !== 'workflow.start') return invoke();
-      return runWithStartReceipt({
-        input,
-        context: scope.connectionId,
-        namespace,
-        // The receipt stops waiting at the same deadline the operation runs under.
-        signal:
-          timeout === undefined
-            ? signal
-            : signal
-              ? AbortSignal.any([signal, AbortSignal.timeout(timeout)])
-              : AbortSignal.timeout(timeout),
-        invoke,
-        endpoint: receiptEndpoint,
-        directory: receiptDirectory,
-        authenticated: token !== undefined,
-      });
-    };
-    if (command === 'schema') {
-      output(describeOperationSchemas(operations));
-    } else if (command === 'doctor') {
-      const result = await execute(doctorOperation.descriptor.id, {
-        namespace,
-      });
-      if (!result.ok) {
-        output(result);
-        process.exitCode = 1;
-      } else {
-        const report = doctorOperation.output.parse(result.data);
-        output(report);
-        if (!report.ok) process.exitCode = 1;
-      }
-    } else if (command === 'mcp') {
-      const { serveOperator } = await import('./operator-mcp.js');
-      await serveOperator(operations, execute, namespace);
-    } else {
-      const input = await readOperatorInput(command, values, scope, namespace);
-      const result = await execute(command, input);
-      output(result);
-      if (!result.ok) process.exitCode = 1;
-      else if (
-        host?.close &&
-        (command === 'host.server.start' ||
-          command === 'host.codec.start' ||
-          command === 'host.dev.up')
-      )
-        await waitForHostShutdown(values['shutdown-on-stdin-close'] === true);
-      else if (
-        command === 'host.auth.login' &&
-        input &&
-        typeof input === 'object' &&
-        'preset' in input &&
-        typeof input.preset === 'string'
-      )
-        await host?.waitForLogin?.(input.preset);
-    }
-  } finally {
-    try {
-      await host?.close?.();
-    } finally {
-      await connection.close();
-    }
+  const configuration = operatorCommandConfiguration(values);
+  if (command === 'mcp') {
+    const { serveConfiguredOperator } = await import('temporal-mcp');
+    await serveConfiguredOperator(settings, configuration);
+    return;
   }
+  await withConfiguredTemporalOperator(
+    settings,
+    configuration,
+    async ({ operations, execute, scope, namespace, host }) => {
+      if (command === 'schema') {
+        output(describeOperationSchemas(operations));
+      } else if (command === 'doctor') {
+        const result = await execute(doctorOperation.descriptor.id, {
+          namespace,
+        });
+        if (!result.ok) {
+          output(result);
+          process.exitCode = 1;
+        } else {
+          const report = doctorOperation.output.parse(result.data);
+          output(report);
+          if (!report.ok) process.exitCode = 1;
+        }
+      } else {
+        const input = await readOperatorInput(
+          command,
+          values,
+          scope,
+          namespace,
+        );
+        const result = await execute(command, input);
+        output(result);
+        if (!result.ok) process.exitCode = 1;
+        else if (
+          host?.close &&
+          (command === 'host.server.start' ||
+            command === 'host.codec.start' ||
+            command === 'host.dev.up')
+        )
+          await waitForHostShutdown(values['shutdown-on-stdin-close'] === true);
+        else if (
+          command === 'host.auth.login' &&
+          input &&
+          typeof input === 'object' &&
+          'preset' in input &&
+          typeof input.preset === 'string'
+        )
+          await host?.waitForLogin?.(input.preset);
+      }
+    },
+  );
 }
 
 main().catch((error: unknown) => {

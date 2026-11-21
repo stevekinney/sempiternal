@@ -1,6 +1,6 @@
 # Temporal CLI and MCP
 
-Install `temporal-cli` for the `temporal` CLI and STDIO MCP. It uses the same TypeScript operation schemas and handlers as the `temporal-web` gateway. Local `server start` also needs the embedded Temporal executable.
+Install `temporal-cli` for the `temporal` CLI, including `temporal mcp`. Install [`temporal-mcp`](../packages/temporal-mcp/README.md) to run the same STDIO server independently with the same connection profiles. It uses the same TypeScript operation schemas and handlers as the `temporal-web` gateway. Local `server start` also needs the embedded Temporal executable.
 
 ## Shared operator commands
 
@@ -261,7 +261,7 @@ Open the displayed URL in your browser. Login uses PKCE and verifies the ID toke
 On macOS or Linux with an arm64 or x64 CPU, `temporal` resolves the matching native npm dependency automatically. Install the release tarballs in your project, substituting the package for your operating system and CPU:
 
 ```sh
-npm install ./temporal-cli-0.1.0.tgz ./temporal-web-0.1.0.tgz ./temporal-server-linux-arm64-0.1.0.tgz
+npm install ./temporal-cli-0.1.0.tgz ./temporal-mcp-0.1.0.tgz ./temporal-web-0.1.0.tgz ./temporal-server-linux-arm64-0.1.0.tgz
 npx temporal server start
 ```
 

@@ -98,7 +98,8 @@ This excerpt shows the probe record from a smoke seed. The full manifest include
 | `temporal-web/http` | Scope-bound browser Fetch transport |
 | `temporal-web/codecs` | Codec transport and explicit payload projections |
 | `temporal-web/server` | Official SDK connection, allowlisted operation adapters, and application authorization |
-| `temporal-cli` | Node CLI and STDIO MCP adapter for operator commands, local server startup, and Codec Server hosting |
+| `temporal-cli` | Node CLI for operator commands, local server startup, and Codec Server hosting. Includes `temporal mcp`. |
+| `temporal-mcp` | Independently installable STDIO MCP server using the same operator contracts and profiles |
 | `temporal-web/testing` | Deterministic transport fixtures |
 | `temporal-web/testing/server` | Disposable embedded servers with per-test seeding, persistence, and async disposal |
 | `temporal-svelte` | Read resources, workflow search, history, command tracking, and component-tree context |

@@ -29,12 +29,11 @@ const healthyDoctor = {
   ),
 };
 
-test('the CLI emits an inspectable MCP launch configuration', () => {
+test('the standalone binary emits an inspectable MCP launch configuration', () => {
   const result = execFileSync(
     process.execPath,
     [
-      fileURLToPath(new URL('../dist/operator-cli.js', import.meta.url)),
-      'mcp',
+      fileURLToPath(new URL('../dist/cli.js', import.meta.url)),
       'configuration',
       '--address',
       '127.0.0.1:1',
@@ -44,9 +43,8 @@ test('the CLI emits an inspectable MCP launch configuration', () => {
     { encoding: 'utf8' },
   );
   const configuration = JSON.parse(result);
-  assert.equal(configuration.command, 'temporal');
-  assert.deepEqual(configuration.args.slice(0, 5), [
-    'mcp',
+  assert.equal(configuration.command, 'temporal-mcp');
+  assert.deepEqual(configuration.args.slice(0, 4), [
     '--address',
     '127.0.0.1:1',
     '--namespace',
@@ -55,9 +53,8 @@ test('the CLI emits an inspectable MCP launch configuration', () => {
 });
 
 test('MCP launch configuration is inspectable without credential values or paths', () => {
-  const configuration = createMcpLaunchConfiguration(settings, 'temporal');
+  const configuration = createMcpLaunchConfiguration(settings, 'temporal-mcp');
   assert.deepEqual(configuration.args, [
-    'mcp',
     '--address',
     settings.address,
     '--namespace',
@@ -82,7 +79,7 @@ test('MCP launch configuration is inspectable without credential values or paths
 });
 
 test('MCP launch configuration includes credential and profile paths only when explicitly requested', () => {
-  const configuration = createMcpLaunchConfiguration(settings, 'temporal', {
+  const configuration = createMcpLaunchConfiguration(settings, 'temporal-mcp', {
     includeCredentialPaths: true,
     profilesFile: '/private/profiles.json',
   });
@@ -142,12 +139,11 @@ test('MCP readiness rejects a tool with the wrong contract identifiers', () => {
   assert.equal(report.schema.status, 'fail');
 });
 
-test('MCP readiness probes the real CLI over stdio and reports unavailable Temporal independently', async () => {
+test('MCP readiness probes the standalone binary over stdio and reports unavailable Temporal independently', async () => {
   const report = await probeMcpReadiness({
     command: process.execPath,
     args: [
-      fileURLToPath(new URL('../dist/operator-cli.js', import.meta.url)),
-      'mcp',
+      fileURLToPath(new URL('../dist/cli.js', import.meta.url)),
       '--address',
       '127.0.0.1:1',
       '--namespace',
@@ -161,8 +157,8 @@ test('MCP readiness probes the real CLI over stdio and reports unavailable Tempo
     timeoutMs: 5_000,
   });
   assert.equal(report.ok, false);
-  assert.equal(report.handshake.status, 'pass');
-  assert.equal(report.schema.status, 'pass');
+  assert.equal(report.handshake.status, 'pass', JSON.stringify(report));
+  assert.equal(report.schema.status, 'pass', JSON.stringify(report));
   assert.equal(report.doctor.ok, false);
   assert.equal(report.doctor.checks.connectivity.status, 'fail');
 });

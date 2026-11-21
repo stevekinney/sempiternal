@@ -30,8 +30,12 @@ export type McpLaunchConfiguration = z.infer<
 /** Build a safe launch description without copying credential values or paths. */
 export function createMcpLaunchConfiguration(
   settings: OperatorConnectionConfiguration,
-  command = 'temporal',
-  options: { includeCredentialPaths?: boolean; profilesFile?: string } = {},
+  command: string,
+  options: {
+    includeCredentialPaths?: boolean;
+    profilesFile?: string;
+    leadingArguments?: readonly string[];
+  } = {},
 ): McpLaunchConfiguration {
   const credentialArguments = options.includeCredentialPaths
     ? [
@@ -51,7 +55,7 @@ export function createMcpLaunchConfiguration(
     transport: 'stdio',
     command,
     args: [
-      'mcp',
+      ...(options.leadingArguments ?? []),
       '--address',
       settings.address,
       '--namespace',

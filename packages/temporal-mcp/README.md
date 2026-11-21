@@ -1,0 +1,25 @@
+# Temporal MCP
+
+`temporal-mcp` serves typed Temporal operations over MCP on stdin and stdout. It uses the same connection profiles, credential files, and operation schemas as `temporal mcp`.
+
+Install the local archives with `npm install ./temporal-mcp-0.1.0.tgz ./temporal-web-0.1.0.tgz`. Point the MCP client at the resulting `node_modules/.bin/temporal-mcp` executable. For example, use `temporal-mcp --profile development` when both the executable and profiles are available to your client. The server connects to the Temporal endpoint in that profile.
+
+## Commands
+
+| Command | Behavior |
+| --- | --- |
+| `temporal-mcp` | Start the STDIO server. Use `--profile` and `--profiles-file` to select a connection, or supply `--address`, `--namespace`, `--context`, and `--tls` directly. Cluster-scoped tools require `--cluster`. |
+| `temporal-mcp configuration` | Print JSON launch configuration for the standalone executable. It omits credential paths by default. Pass `--include-credential-paths` to include the file references for a trusted client. Credential values stay in their files. |
+| `temporal-mcp check` | Start a child server, verify the MCP handshake and Workflow Start schemas, and run the Temporal connection diagnostics. An unhealthy report exits with status 1. |
+| `temporal-mcp --help` | List the supported flags. |
+
+Both launchers support bearer token files, OIDC session files, and a Codec Server. Use `--module` to load trusted operator options, and `--receipt-directory`, `--views-directory`, or `--artifacts-directory` to configure host-owned storage. Set the deadline with `--timeout`, for example `15s`. See the [profiles and options guide](../../cli/README.md) and the [operation and MCP tool reference](../../documentation/operator-reference.md).
+
+## `temporal-mcp`
+
+| Export | Behavior |
+| --- | --- |
+| `serveConfiguredOperator` | Start the process STDIO server using a resolved connection profile and shared Temporal operator options. The promise settles when the session ends. |
+| `operatorConnectionFlags`, `OperatorCommandFlags`, `operatorCommandConfiguration`, `resolveOperatorCommandConnection` | Parse the common launcher flags with Node’s `parseArgs`, resolve the named connection, and map the host options for a Temporal operator session. |
+| `runMcpBootstrap`, `McpLauncher` | Write launch configuration or run the readiness probe for a launcher command and entry point. The helper returns the process exit code. |
+| `operatorToolName`, `operatorToolDescription` | Derive an MCP tool name and its description from the shared Temporal operation contract. |

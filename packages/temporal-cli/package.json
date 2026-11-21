@@ -1,7 +1,7 @@
 {
   "name": "temporal-cli",
   "version": "0.1.0",
-  "description": "Command line and STDIO MCP tools for Temporal OSS",
+  "description": "Command-line tools for Temporal OSS",
   "type": "module",
   "bin": {
     "temporal": "./dist/operator-cli.js",
@@ -11,16 +11,15 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node --eval \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test:unit": "tsx --test 'test/*.unit.test.ts'",
     "test:contracts": "tsx --test 'test/*.contract.test.ts'"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.27.1",
     "@temporalio/client": "catalog:",
     "temporal-web": "workspace:*",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "temporal-mcp": "workspace:*"
   },
   "devDependencies": {
     "@temporalio/worker": "catalog:",

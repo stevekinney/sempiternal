@@ -62,3 +62,8 @@ export {
   startReceiptSchema,
   type OperatorEnvelope,
 } from '../operator-receipts.js';
+export {
+  withConfiguredTemporalOperator,
+  type ConfiguredTemporalOperator,
+  type ConfiguredTemporalOperatorOptions,
+} from './configured-operator.js';

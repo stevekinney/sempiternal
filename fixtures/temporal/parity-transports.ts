@@ -154,14 +154,17 @@ export function cliInvoker(connection: readonly string[]): Invoke {
   };
 }
 
-export async function mcpInvoker(connection: readonly string[]) {
+export async function mcpInvoker(
+  connection: readonly string[],
+  launcher: readonly string[] = [operatorEntry, 'mcp'],
+) {
   const client = new McpClient({
     name: 'temporal-toolkit-parity',
     version: '1',
   });
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: [operatorEntry, 'mcp', ...connection],
+    args: [...launcher, ...connection],
     stderr: 'pipe',
   });
   try {

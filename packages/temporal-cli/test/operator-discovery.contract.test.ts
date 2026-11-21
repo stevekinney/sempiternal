@@ -1,5 +1,5 @@
 import { workflowOperations } from 'temporal-web';
-import { operatorToolDescription } from '../src/operator-catalog.js';
+import { operatorToolDescription } from 'temporal-mcp';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -132,4 +132,15 @@ test('the MCP tool says which operations need a running worker', () => {
     operatorToolDescription(workflowOperations.signal.descriptor),
     /worker/i,
   );
+});
+
+test('CLI MCP configuration preserves the temporal mcp launch path', () => {
+  const configuration = z
+    .object({ command: z.string(), args: z.array(z.string()) })
+    .parse(
+      JSON.parse(run('mcp', 'configuration', '--namespace', 'operations')),
+    );
+  assert.equal(configuration.command, 'temporal');
+  assert.equal(configuration.args[0], 'mcp');
+  assert.ok(configuration.args.includes('operations'));
 });

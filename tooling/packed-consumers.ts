@@ -133,7 +133,12 @@ function checkPublicApiReadme(
   }
 }
 
-const packageNames = ['temporal-web', 'temporal-cli', 'temporal-svelte'];
+const packageNames = [
+  'temporal-web',
+  'temporal-mcp',
+  'temporal-cli',
+  'temporal-svelte',
+];
 const tarballs = new Map<string, string>();
 mkdirSync(artifacts, { recursive: true });
 for (const name of packageNames) {
@@ -182,6 +187,27 @@ for (const name of packageNames) {
       packed.dependencies?.['temporal-web'],
       manifest(join(root, 'packages', 'temporal-web')).version,
     );
+    assert.equal(
+      packed.dependencies?.['temporal-mcp'],
+      manifest(join(root, 'packages', 'temporal-mcp')).version,
+    );
+    assert.equal(packed.dependencies?.['@modelcontextprotocol/sdk'], undefined);
+    for (const entry of [
+      'operator-mcp',
+      'mcp-bootstrap',
+      'operator-artifact-resources',
+    ])
+      assert.ok(!contents.includes(`package/dist/${entry}.js`));
+  }
+  if (name === 'temporal-mcp') {
+    const executable = packed.bin?.['temporal-mcp'];
+    assert.equal(executable, './dist/cli.js');
+    assert.ok(contents.includes('package/dist/cli.js'));
+    assert.equal(
+      packed.dependencies?.['temporal-web'],
+      manifest(join(root, 'packages', 'temporal-web')).version,
+    );
+    assert.equal(packed.dependencies?.['temporal-cli'], undefined);
   }
   if (name === 'temporal-web') {
     assert.equal(packed.bin, undefined);

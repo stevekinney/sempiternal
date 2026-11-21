@@ -25,12 +25,13 @@ const nativePackage = `temporal-server-${platform}-${architecture}`;
 const artifacts = join(root, 'artifacts');
 const webArchive = join(artifacts, `temporal-web-${version}.tgz`);
 const cliArchive = join(artifacts, `temporal-cli-${version}.tgz`);
+const mcpArchive = join(artifacts, `temporal-mcp-${version}.tgz`);
 const nativeArchive = join(artifacts, `${nativePackage}-${version}.tgz`);
 const testFile = join(root, 'tooling/installed-temporal-server.test.ts');
 
 function installationManifest(
   nativePath: string,
-  packages: { temporalCli: string; temporalWeb: string },
+  packages: { temporalCli: string; temporalMcp: string; temporalWeb: string },
 ) {
   return JSON.stringify({
     name: 'installed-temporal-server-test',
@@ -39,6 +40,7 @@ function installationManifest(
     dependencies: {
       '@temporalio/worker': toolchain.temporalSdk,
       'temporal-cli': `file:${packages.temporalCli}`,
+      'temporal-mcp': `file:${packages.temporalMcp}`,
       'temporal-web': `file:${packages.temporalWeb}`,
     },
     overrides: { [nativePackage]: `file:${nativePath}` },
@@ -55,6 +57,19 @@ function webOnlyManifest(webPath: string, nativePath: string) {
   });
 }
 
+function mcpOnlyManifest(webPath: string, mcpPath: string, nativePath: string) {
+  return JSON.stringify({
+    name: 'installed-temporal-mcp-test',
+    version: '0.0.0',
+    private: true,
+    dependencies: {
+      'temporal-mcp': `file:${mcpPath}`,
+      'temporal-web': `file:${webPath}`,
+    },
+    overrides: { [nativePackage]: `file:${nativePath}` },
+  });
+}
+
 mkdirSync(artifacts, { recursive: true });
 execFileSync('pnpm', ['pack', '--pack-destination', artifacts], {
   cwd: join(root, 'packages', 'temporal-web'),
@@ -62,6 +77,10 @@ execFileSync('pnpm', ['pack', '--pack-destination', artifacts], {
 });
 execFileSync('pnpm', ['pack', '--pack-destination', artifacts], {
   cwd: join(root, 'packages', 'temporal-cli'),
+  stdio: 'inherit',
+});
+execFileSync('pnpm', ['pack', '--pack-destination', artifacts], {
+  cwd: join(root, 'packages', 'temporal-mcp'),
   stdio: 'inherit',
 });
 execFileSync(
@@ -113,6 +132,7 @@ if (values.host) {
       join(directory, 'package.json'),
       installationManifest(nativeArchive, {
         temporalCli: cliArchive,
+        temporalMcp: mcpArchive,
         temporalWeb: webArchive,
       }),
     );
@@ -131,6 +151,30 @@ if (values.host) {
       ['--test', '--test-name-pattern=^packed CLI', testFile],
       options,
     );
+    const mcpOnly = mkdtempSync(join(tmpdir(), 'installed-temporal-mcp-'));
+    try {
+      writeFileSync(
+        join(mcpOnly, 'package.json'),
+        mcpOnlyManifest(webArchive, mcpArchive, nativeArchive),
+      );
+      const mcpOptions = {
+        cwd: mcpOnly,
+        env: environment,
+        stdio: 'inherit' as const,
+      };
+      execFileSync(
+        'npm',
+        ['install', '--ignore-scripts', '--no-audit', '--no-fund'],
+        mcpOptions,
+      );
+      execFileSync(
+        process.execPath,
+        ['--test', '--test-name-pattern=^standalone MCP', testFile],
+        mcpOptions,
+      );
+    } finally {
+      rmSync(mcpOnly, { recursive: true, force: true });
+    }
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -147,6 +191,8 @@ if (values.host) {
       `type=bind,source=${webArchive},target=/temporal-web.tgz,readonly`,
       '--mount',
       `type=bind,source=${cliArchive},target=/temporal-cli.tgz,readonly`,
+      '--mount',
+      `type=bind,source=${mcpArchive},target=/temporal-mcp.tgz,readonly`,
       '--mount',
       `type=bind,source=${nativeArchive},target=/native.tgz,readonly`,
       '--mount',
@@ -166,13 +212,21 @@ if (values.host) {
         printf '%s\\n' "$2" > package.json
         npm install --ignore-scripts --no-audit --no-fund
         node --test --test-name-pattern='^packed CLI' /acceptance.test.ts
+        cd /clean
+        mkdir /mcp-only
+        printf '%s\n' "$3" > /mcp-only/package.json
+        cd /mcp-only
+        npm install --ignore-scripts --no-audit --no-fund
+        node --test --test-name-pattern='^standalone MCP' /acceptance.test.ts
       `,
       'test-installed-temporal-server',
       webOnlyManifest('/temporal-web.tgz', '/native.tgz'),
       installationManifest('/native.tgz', {
         temporalCli: '/temporal-cli.tgz',
+        temporalMcp: '/temporal-mcp.tgz',
         temporalWeb: '/temporal-web.tgz',
       }),
+      mcpOnlyManifest('/temporal-web.tgz', '/temporal-mcp.tgz', '/native.tgz'),
     ],
     { stdio: 'inherit' },
   );

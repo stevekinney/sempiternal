@@ -1,3 +1,5 @@
+import { operatorConnectionFlags } from 'temporal-mcp';
+
 export const authorizationFlags = {
   'session-file': { type: 'string' },
   profile: { type: 'string' },
@@ -11,38 +13,21 @@ export const authorizationFlags = {
 } as const;
 
 export const operatorFlags = {
-  profile: { type: 'string' },
+  ...operatorConnectionFlags,
   'shutdown-on-stdin-close': { type: 'boolean' },
-  'profiles-file': { type: 'string' },
-  'codec-endpoint': { type: 'string' },
-  'codec-bearer-token-file': { type: 'string' },
-  address: { type: 'string' },
-  namespace: { type: 'string' },
-  context: { type: 'string' },
   input: { type: 'string' },
   'request-file': { type: 'string' },
-  'bearer-token-file': { type: 'string' },
-  'oidc-session-file': { type: 'string' },
-  'receipt-directory': { type: 'string' },
-  'artifacts-directory': { type: 'string' },
-  'views-directory': { type: 'string' },
   left: { type: 'string' },
   right: { type: 'string' },
   'workflow-id': { type: 'string' },
   'run-id': { type: 'string' },
   'follow-runs': { type: 'boolean' },
-  'include-credential-paths': { type: 'boolean' },
   'include-replay-history': { type: 'boolean' },
   'workflow-type': { type: 'string' },
   'task-queue': { type: 'string' },
   'request-id': { type: 'string' },
   arguments: { type: 'string' },
   output: { type: 'string' },
-  timeout: { type: 'string' },
-  tls: { type: 'boolean' },
-  cluster: { type: 'boolean' },
-  module: { type: 'string' },
-  help: { type: 'boolean', short: 'h' },
 } as const;
 
 export const serverFlags = {

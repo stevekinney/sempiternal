@@ -1,6 +1,6 @@
 # Temporal CLI and MCP
 
-Install `temporal-cli` for the `temporal` command and its STDIO MCP server. The `temporal-operator` binary accepts the same commands. Both adapters use the operation and authorization contracts from `temporal-web`.
+Install `temporal-cli` for the `temporal` command and its STDIO MCP server. The `temporal-operator` binary accepts the same commands. Both adapters use the operation and authorization contracts from `temporal-web`. The `temporal mcp` subcommand uses the same server available as the independently installable [`temporal-mcp`](../temporal-mcp/README.md) executable.
 
 ```sh
 temporal --help

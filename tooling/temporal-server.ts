@@ -10,6 +10,9 @@ const workspace = fileURLToPath(new URL('../', import.meta.url));
 export const operatorEntry = fileURLToPath(
   new URL('../packages/temporal-cli/dist/operator-cli.js', import.meta.url),
 );
+export const mcpEntry = fileURLToPath(
+  new URL('../packages/temporal-mcp/dist/cli.js', import.meta.url),
+);
 const ownedDirectory = join(workspace, '.toolkit');
 const execute = promisify(execFile);
 let build: Promise<string> | undefined;

@@ -2,7 +2,7 @@
 
 `temporal-web` lets an application expose a scoped subset of self-hosted Temporal to browser clients. The core defines operation schemas and normalization. Your server owns the official SDK client, authorization, and the operations it installs. Use Node for the server entry point. The browser can use the root, HTTP, and codec entry points.
 
-Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. For the `temporal` command and STDIO MCP server, install `temporal-cli`. The integration fixtures use Node 22.23.2, the Temporal TypeScript SDK 1.26.0, and Temporal Server 1.32.2. [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
+Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. Install `temporal-cli` for the `temporal` command or `temporal-mcp` for the standalone STDIO server. The integration fixtures use Node 22.23.2, the Temporal TypeScript SDK 1.26.0, and Temporal Server 1.32.2. [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
 
 ## `temporal-web`
 
@@ -350,6 +350,7 @@ export function readWorkflowPage(
 | `HandlerOptions`, `operationTimeout` | Configure executor audit hooks and timeouts, and compute the effective deadline budget under caller and host limits. |
 | `OperationExecutor`, `createOperationExecutor`, `createHttpHandler` | Create an allowlist and authenticate each Fetch request before authorization and schema-validated dispatch. Supply a trusted origin and optional body limit and error callback. |
 | `resolveOperatorConnection`, `OperatorConnectionOverrides`, `OperatorConnectionConfiguration` | Resolve a trusted named connection profile and explicit overrides using the same precedence and credential checks as CLI and MCP. |
+| `withConfiguredTemporalOperator`, `ConfiguredTemporalOperator`, `ConfiguredTemporalOperatorOptions` | Open a profile-backed operator session with scoped authorization, credential refresh, receipts, and host lifecycle management. The callback receives the installed operation contracts and executor. |
 | `readOperatorToken`, `configuredOperatorCodec` | Load a credential from a resolved connection profile and configure its optional HTTP Payload Codec. |
 | `readLocalFile`, `readText` | Read bounded local regular-file or stream input for a host adapter. Both helpers require an explicit byte limit. |
 | `defaultReceiptDirectory`, `runWithStartReceipt`, `startReceiptSchema`, `OperatorEnvelope` | Locate the default private receipt store, journal a Workflow start around an authorized invocation, and validate its receipt envelope. |

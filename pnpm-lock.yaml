@@ -511,12 +511,12 @@ importers:
 
   packages/temporal-cli:
     dependencies:
-      '@modelcontextprotocol/sdk':
-        specifier: 1.27.1
-        version: 1.27.1(supports-color@8.1.1)(zod@4.6.7)
       '@temporalio/client':
         specifier: 'catalog:'
         version: 1.26.0(long@5.3.2)(protobufjs@8.8.1)
+      temporal-mcp:
+        specifier: workspace:*
+        version: link:../temporal-mcp
       temporal-web:
         specifier: workspace:*
         version: link:../temporal-web
@@ -527,6 +527,28 @@ importers:
       '@temporalio/worker':
         specifier: 'catalog:'
         version: 1.26.0(esbuild@0.28.2)(lightningcss@1.33.0)(long@5.3.2)(postcss@8.5.33)(protobufjs@8.8.1)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.5
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/temporal-mcp:
+    dependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: 1.27.1
+        version: 1.27.1(supports-color@8.1.1)(zod@4.6.7)
+      temporal-web:
+        specifier: workspace:*
+        version: link:../temporal-web
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.5

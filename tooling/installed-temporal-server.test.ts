@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { once } from 'node:events';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -14,6 +14,7 @@ import { promisify } from 'node:util';
 const project = process.cwd();
 const binDirectory = join(project, 'node_modules', '.bin');
 const temporalCli = join(binDirectory, 'temporal');
+const temporalMcp = join(binDirectory, 'temporal-mcp');
 const requireFromProject = createRequire(join(project, 'package.json'));
 
 type TemporalClient = {
@@ -36,6 +37,28 @@ type WorkflowHandle = {
 };
 
 type Connection = { close(): Promise<void> };
+type InstalledMcpClient = {
+  connect(transport: unknown): Promise<void>;
+  callTool(input: {
+    name: string;
+    arguments: Record<string, unknown>;
+  }): Promise<unknown>;
+  close(): Promise<void>;
+};
+type InstalledStdioClientTransport = new (options: {
+  command: string;
+  args: string[];
+}) => unknown;
+type InstalledTestingServer = {
+  startTemporalServer: (
+    namespaces: readonly string[],
+    options: { seed(context: { client: TemporalClient }): Promise<void> },
+  ) => Promise<{
+    address: string;
+    namespaces?: readonly string[];
+    [Symbol.asyncDispose](): Promise<void>;
+  }>;
+};
 
 async function clientAt(
   address: string,
@@ -163,23 +186,14 @@ async function verifyPackagedWorkflow(
   const { Client: McpClient } = requireFromProject(
     '@modelcontextprotocol/sdk/client/index.js',
   ) as {
-    Client: new (identity: { name: string; version: string }) => {
-      connect(transport: unknown): Promise<void>;
-      callTool(input: {
-        name: string;
-        arguments: Record<string, unknown>;
-      }): Promise<unknown>;
-      close(): Promise<void>;
-    };
+    Client: new (identity: {
+      name: string;
+      version: string;
+    }) => InstalledMcpClient;
   };
   const { StdioClientTransport } = requireFromProject(
     '@modelcontextprotocol/sdk/client/stdio.js',
-  ) as {
-    StdioClientTransport: new (options: {
-      command: string;
-      args: string[];
-    }) => unknown;
-  };
+  ) as { StdioClientTransport: InstalledStdioClientTransport };
   const workflowsPath = join(project, 'acceptance-workflow.cjs');
   writeFileSync(
     workflowsPath,
@@ -381,18 +395,7 @@ test('installed temporal-web testing server seeds exact state and disposes clean
   const testingServer = (await import(
     pathToFileURL(requireFromProject.resolve('temporal-web/testing/server'))
       .href
-  )) as {
-    startTemporalServer: (
-      namespaces: readonly string[],
-      options: {
-        seed(context: { client: TemporalClient }): Promise<void>;
-      },
-    ) => Promise<{
-      address: string;
-      namespaces: readonly string[];
-      [Symbol.asyncDispose](): Promise<void>;
-    }>;
-  };
+  )) as InstalledTestingServer;
   let seeded:
     { workflowId: string; runId: string; historyLength: number } | undefined;
   const server = await testingServer.startTemporalServer(
@@ -424,6 +427,101 @@ test('installed temporal-web testing server seeds exact state and disposes clean
     assert.ok((seeded?.historyLength ?? 0) >= 1);
   } finally {
     await server[Symbol.asyncDispose]();
+  }
+  await waitForRefused(server.address);
+});
+
+test('standalone MCP describes a seeded Workflow Run over STDIO with a named profile', async () => {
+  assertNoGoOverride();
+  assert.equal(existsSync(temporalCli), false);
+  assert.ok(existsSync(temporalMcp), `missing installed MCP: ${temporalMcp}`);
+  assert.throws(() => requireFromProject.resolve('temporal-cli/package.json'), {
+    code: 'MODULE_NOT_FOUND',
+  });
+  assert.throws(() => requireFromProject.resolve('@temporalio/worker'), {
+    code: 'MODULE_NOT_FOUND',
+  });
+  const { z } = requireFromProject('zod') as typeof import('zod');
+  const { Client: McpClient } = requireFromProject(
+    '@modelcontextprotocol/sdk/client/index.js',
+  ) as {
+    Client: new (identity: {
+      name: string;
+      version: string;
+    }) => InstalledMcpClient;
+  };
+  const { StdioClientTransport } = requireFromProject(
+    '@modelcontextprotocol/sdk/client/stdio.js',
+  ) as { StdioClientTransport: InstalledStdioClientTransport };
+  const testingServer = (await import(
+    pathToFileURL(requireFromProject.resolve('temporal-web/testing/server'))
+      .href
+  )) as InstalledTestingServer;
+  const profilesFile = join(
+    project,
+    `installed-mcp-profiles-${process.pid}.json`,
+  );
+  let seeded: { workflowId: string; runId: string } | undefined;
+  const server = await testingServer.startTemporalServer(['installed-mcp'], {
+    async seed({ client }) {
+      const workflowId = `installed-mcp-workflow-${process.pid}`;
+      const handle = await client.workflow.start('acceptanceWorkflow', {
+        workflowId,
+        taskQueue: 'installed-mcp-task-queue',
+      });
+      seeded = { workflowId, runId: (await handle.describe()).runId };
+    },
+  });
+  writeFileSync(
+    profilesFile,
+    JSON.stringify({
+      profiles: {
+        installed: {
+          address: server.address,
+          namespace: 'installed-mcp',
+          context: 'installed-mcp-profile',
+        },
+      },
+    }),
+  );
+  const control = new McpClient({ name: 'installed-mcp-test', version: '1' });
+  try {
+    assert.ok(seeded, 'testing server did not complete its seed callback');
+    await control.connect(
+      new StdioClientTransport({
+        command: temporalMcp,
+        args: ['--profile', 'installed', '--profiles-file', profilesFile],
+      }),
+    );
+    const value = z.object({ structuredContent: z.unknown() }).parse(
+      await control.callTool({
+        name: 'temporal_workflow_describe',
+        arguments: {
+          selector: {
+            kind: 'workflow-execution',
+            connectionId: 'installed-mcp-profile',
+            namespace: 'installed-mcp',
+            workflowId: seeded.workflowId,
+            runId: seeded.runId,
+          },
+        },
+      }),
+    ).structuredContent;
+    const result = z
+      .object({
+        ok: z.literal(true),
+        data: z.object({
+          status: z.string(),
+          execution: z.object({ runId: z.uuid() }),
+        }),
+      })
+      .parse(value);
+    assert.equal(result.data.status, 'running');
+    assert.equal(result.data.execution.runId, seeded.runId);
+  } finally {
+    await control.close();
+    await server[Symbol.asyncDispose]();
+    rmSync(profilesFile, { force: true });
   }
   await waitForRefused(server.address);
 });
