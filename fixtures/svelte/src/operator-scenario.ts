@@ -1,4 +1,9 @@
-import { operationRequestSchema, workflowOperations } from 'temporal-web';
+import {
+  doctorOperation,
+  hostOperations,
+  operationRequestSchema,
+  workflowOperations,
+} from 'temporal-web';
 import type { ConnectionContext, WorkflowExecution } from 'temporal-web';
 import { createHttpTransport } from 'temporal-web/http';
 import { createCommandTracker, createReadResource } from 'temporal-svelte';
@@ -36,6 +41,32 @@ export async function sharedOperatorContracts(
           },
         });
       }
+      if (request.operation === doctorOperation.descriptor.id) {
+        doctorOperation.input.parse(request.input);
+        const pass = { status: 'pass', message: 'Verified' };
+        return Response.json({
+          version: 1,
+          ok: true,
+          data: {
+            ok: true,
+            checks: {
+              connectivity: pass,
+              tls: pass,
+              auth: pass,
+              namespace: pass,
+              codec: pass,
+            },
+          },
+        });
+      }
+      if (request.operation === hostOperations.codecStart.descriptor.id) {
+        hostOperations.codecStart.input.parse(request.input);
+        return Response.json({
+          version: 1,
+          ok: true,
+          data: { state: 'running', endpoint: 'http://127.0.0.1:8081' },
+        });
+      }
       describe.input.parse(request.input);
       return Response.json({
         version: 1,
@@ -58,6 +89,14 @@ export async function sharedOperatorContracts(
     key: ({ selector }) => selector.runId,
     scopeKey,
     read: (input, signal) => transport.execute(describe, input, { signal }),
+  });
+  const diagnostics = createReadResource({
+    operationId: doctorOperation.descriptor.id,
+    readInput: () => ({ namespace: execution.namespace }),
+    key: ({ namespace }) => namespace,
+    scopeKey,
+    read: (input, signal) =>
+      transport.execute(doctorOperation, input, { signal }),
   });
   try {
     const input = {
@@ -84,12 +123,23 @@ export async function sharedOperatorContracts(
         resource.result.data.status === 'running',
       'Describe did not publish the exact run',
     );
+    await diagnostics.refresh();
+    check(diagnostics.result?.data.ok, 'Doctor did not publish its report');
+    const preset = { preset: 'example' };
+    const codec = await commands.run(
+      hostOperations.codecStart.descriptor,
+      hostOperations.codecStart.reference(preset, context),
+      () => transport.execute(hostOperations.codecStart, preset),
+    );
+    check(codec.state === 'running', 'Codec start did not publish its state');
     check(
-      requests.join(',') === 'workflow.start,workflow.describe',
+      requests.join(',') ===
+        'workflow.start,workflow.describe,connection.doctor,host.codec.start',
       'Unexpected gateway operation',
     );
   } finally {
     commands.dispose();
     resource.dispose();
+    diagnostics.dispose();
   }
 }

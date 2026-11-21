@@ -3,7 +3,6 @@ import * as oidc from 'openid-client';
 import { lock } from 'proper-lockfile';
 import { createServer } from 'node:http';
 import { constants } from 'node:fs';
-import { parseArgs } from 'node:util';
 import { lstat, mkdir, open, rename, unlink } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { once } from 'node:events';
@@ -11,7 +10,6 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const callbackPath = '/oidc/callback';
 const maximumSessionBytes = 256 * 1024;
-const usage = 'Usage: temporal auth <login|status|logout> [options]';
 const sessionError = new Error(
   'could not use the configured OIDC session; run temporal auth login',
 );
@@ -214,15 +212,50 @@ function validToken(token: Token) {
   );
 }
 
+export type OperatorOIDCLoginOptions = {
+  sessionFile: string;
+  issuer: string;
+  clientId: string;
+  scopes?: readonly string[];
+  address?: string;
+  tls?: boolean;
+  callbackPort?: number;
+};
+
+export type OperatorOIDCSessionStatus = {
+  issuer: string;
+  subject: string;
+  address: string;
+  expiresAt: string;
+};
+
 async function login(
-  path: string,
-  issuer: string,
-  clientId: string,
-  scopes: string[],
-  address: string,
-  tls: boolean,
-  callbackPort: number,
-) {
+  options: OperatorOIDCLoginOptions,
+  onAuthorization: (url: string) => void,
+  signal: AbortSignal,
+): Promise<OperatorOIDCSessionStatus> {
+  const {
+    sessionFile,
+    issuer,
+    clientId,
+    scopes = ['openid', 'offline_access'],
+    address = '127.0.0.1:7233',
+    tls = false,
+    callbackPort = 0,
+  } = options;
+  const path = resolve(sessionFile);
+  if (
+    !issuer ||
+    !clientId ||
+    !Number.isInteger(callbackPort) ||
+    callbackPort < 0 ||
+    callbackPort > 65535 ||
+    (!tls && !/^(127\.0\.0\.1|\[::1\]):\d+$/.test(address))
+  )
+    throw new Error(
+      'Login requires an issuer, client ID, valid callback port, and a TLS or literal loopback Temporal address.',
+    );
+  signal.throwIfAborted();
   const configuration = await discover(issuer, clientId);
   const verifier = oidc.randomPKCECodeVerifier();
   const nonce = oidc.randomNonce();
@@ -258,6 +291,7 @@ async function login(
         ? reject(new Error('OIDC browser login was denied'))
         : resolve(query);
   });
+  signal.throwIfAborted();
   server.listen(callbackPort, '127.0.0.1');
   await once(server, 'listening');
   const bound = server.address();
@@ -274,23 +308,23 @@ async function login(
     code_challenge_method: 'S256',
     ...(scopes.includes('offline_access') ? { prompt: 'consent' } : {}),
   });
-  process.stdout.write(`Open this URL in your browser:\n${authorization}\n`);
   let query: string;
+  const lifetime = AbortSignal.any([signal, AbortSignal.timeout(5 * 60_000)]);
+  let cancel: (() => void) | undefined;
   try {
-    query = await Promise.race([
-      result,
-      new Promise<never>((_, reject) => {
-        const timer = setTimeout(
-          () =>
-            reject(new Error('OIDC browser login was canceled or timed out')),
-          5 * 60_000,
-        );
-        timer.unref();
-      }),
-    ]);
+    lifetime.throwIfAborted();
+    const aborted = new Promise<never>((_, reject) => {
+      cancel = () =>
+        reject(new Error('OIDC browser login was canceled or timed out'));
+      lifetime.addEventListener('abort', cancel, { once: true });
+    });
+    onAuthorization(authorization.href);
+    query = await Promise.race([result, aborted]);
   } finally {
+    if (cancel) lifetime.removeEventListener('abort', cancel);
     server.close();
   }
+  signal.throwIfAborted();
   const tokens = await oidc.authorizationCodeGrant(
     configuration,
     new URL(query, redirect),
@@ -304,17 +338,64 @@ async function login(
   if (!subject) throw new Error('OIDC did not verify the identity.');
   const token = storeToken(tokens);
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-  await withLock(path, AbortSignal.timeout(500), () =>
-    writeSession(path, { issuer, clientId, subject, address, tls, token }),
+  const session = { issuer, clientId, subject, address, tls, token };
+  await withLock(
+    path,
+    AbortSignal.any([signal, AbortSignal.timeout(500)]),
+    async () => {
+      signal.throwIfAborted();
+      await writeSession(path, session);
+    },
   );
-  await describe(path);
+  return sessionStatus(session);
 }
 
-async function describe(path: string) {
-  const session = await readSession(path);
-  process.stdout.write(
-    `${JSON.stringify({ issuer: session.issuer, subject: session.subject, address: session.address, expiresAt: session.token.expiry })}\n`,
-  );
+function sessionStatus(session: Session): OperatorOIDCSessionStatus {
+  return {
+    issuer: session.issuer,
+    subject: session.subject,
+    address: session.address,
+    expiresAt: session.token.expiry,
+  };
+}
+
+/** Begin a loopback browser sign-in for a preconfigured local OIDC session. */
+export async function beginOperatorOIDCLogin(
+  options: OperatorOIDCLoginOptions,
+  signal = new AbortController().signal,
+) {
+  const { promise, resolve, reject } = Promise.withResolvers<string>();
+  const completion = login(options, resolve, signal);
+  void completion.catch(reject);
+  return { authorizationUrl: await promise, completion };
+}
+
+/** Read public identity and expiration information for a configured session file. */
+export async function inspectOperatorOIDCSession(path: string) {
+  try {
+    await lstat(path);
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT')
+      return;
+    throw sessionError;
+  }
+  return sessionStatus(await readSession(path));
+}
+
+/** Remove a configured local OIDC session under the credential lock. */
+export async function clearOperatorOIDCSession(path: string) {
+  try {
+    await withLock(resolve(path), AbortSignal.timeout(15_000), () =>
+      unlink(path),
+    );
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      !('code' in error) ||
+      error.code !== 'ENOENT'
+    )
+      throw new Error('could not remove the OIDC session', { cause: error });
+  }
 }
 
 export async function readOperatorOIDCToken(
@@ -348,72 +429,4 @@ export async function readOperatorOIDCToken(
     await writeSession(sessionFile, session);
     return token.access_token;
   });
-}
-
-export async function runOperatorAuth(args: readonly string[]): Promise<void> {
-  const command = args[0];
-  if (!command || command === '--help' || command === '-h') {
-    process.stdout.write(`${usage}\n`);
-    return;
-  }
-  if (!['login', 'status', 'logout'].includes(command)) throw new Error(usage);
-  if (args.includes('--help') || args.includes('-h')) {
-    process.stdout.write(
-      `${usage}\n  --session-file PATH  --issuer URL  --client-id ID  --address HOST:PORT  --tls  --scopes SCOPES  --callback-port PORT\n`,
-    );
-    return;
-  }
-  const { values } = parseArgs({
-    args: args.slice(1),
-    options: {
-      'session-file': { type: 'string' },
-      issuer: { type: 'string' },
-      'client-id': { type: 'string' },
-      address: { type: 'string' },
-      tls: { type: 'boolean' },
-      scopes: { type: 'string' },
-      'callback-port': { type: 'string' },
-    },
-  });
-  const sessionFile = values['session-file'];
-  if (!sessionFile)
-    throw new Error(
-      'Invalid auth options. Pass --session-file and use --help for the available options.',
-    );
-  const path = resolve(sessionFile);
-  if (command === 'status') return describe(path);
-  if (command === 'logout') {
-    try {
-      await withLock(path, AbortSignal.timeout(15_000), () => unlink(path));
-    } catch (error) {
-      if (
-        !(error instanceof Error) ||
-        !('code' in error) ||
-        error.code !== 'ENOENT'
-      )
-        throw new Error('could not remove the OIDC session', { cause: error });
-    }
-    return;
-  }
-  const issuer = values['issuer'];
-  const clientId = values['client-id'];
-  const address = values['address'] ?? '127.0.0.1:7233';
-  const scopes = String(values['scopes'] ?? 'openid offline_access')
-    .split(/\s+/)
-    .filter(Boolean);
-  const callbackPort = Number(values['callback-port'] ?? 0);
-  const tls = values['tls'] === true;
-  if (
-    typeof issuer !== 'string' ||
-    typeof clientId !== 'string' ||
-    typeof address !== 'string' ||
-    !Number.isInteger(callbackPort) ||
-    callbackPort < 0 ||
-    callbackPort > 65535 ||
-    (!tls && !/^(127\.0\.0\.1|\[::1\]):\d+$/.test(address))
-  )
-    throw new Error(
-      'Login requires an issuer, client ID, valid callback port, and a TLS or literal loopback Temporal address.',
-    );
-  return login(path, issuer, clientId, scopes, address, tls, callbackPort);
 }

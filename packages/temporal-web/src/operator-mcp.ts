@@ -1,3 +1,4 @@
+import { operationJsonSchema } from './discovery.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
@@ -13,24 +14,6 @@ import { startReceiptSchema } from './operator-receipts.js';
 
 type Operations = ReturnType<typeof createTemporalOperator>['operations'];
 
-function jsonSchema(schema: z.ZodType, io: 'input' | 'output') {
-  return z.toJSONSchema(schema, {
-    io,
-    override({ jsonSchema }) {
-      // The encoding and validation pattern already describe base64 in JSON Schema.
-      if (jsonSchema.format === 'base64') delete jsonSchema.format;
-    },
-  });
-}
-
-export function describeOperations(operations: Operations) {
-  return operations.map(({ descriptor, input, output }) => ({
-    descriptor,
-    inputSchema: jsonSchema(input, 'input'),
-    outputSchema: jsonSchema(output, 'output'),
-  }));
-}
-
 export async function serveOperator(
   operations: Operations,
   execute: (
@@ -42,9 +25,9 @@ export async function serveOperator(
   const tools = new Map(
     operations.map(({ descriptor, input, output }) => {
       const name = `temporal_${descriptor.id.replaceAll(/[.-]/g, '_')}`;
-      const inputSchema = jsonSchema(input, 'input');
+      const inputSchema = operationJsonSchema(input, 'input');
       const success = successSchema.extend({ data: output });
-      const outputSchema = jsonSchema(
+      const outputSchema = operationJsonSchema(
         descriptor.id === 'workflow.start'
           ? z.union([
               success.extend({ receipt: startReceiptSchema.optional() }),

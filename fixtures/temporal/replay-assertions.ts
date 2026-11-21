@@ -7,9 +7,14 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { bundleWorkflowCode } from '@temporalio/worker';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
-import { replayReportSchema } from 'temporal-web';
+import { hostOperations, replayReportSchema } from 'temporal-web';
 import type { EncodedHistory } from 'temporal-web';
 import { replayHistories } from 'temporal-web/server/replay';
+import {
+  createLocalOperatorHost,
+  createOperationExecutor,
+  installHostOperations,
+} from 'temporal-web/server';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
 
 const execute = promisify(execFile);
@@ -42,6 +47,27 @@ export async function verifyReplayRunner(
   assert.deepEqual(
     replayReportSchema.parse(report).results.map((result) => result.status),
     ['invalid-history', 'invalid-history', 'passed', 'passed'],
+  );
+
+  await using host = createLocalOperatorHost({
+    replays: {
+      fixture: () =>
+        replayHistories([{ name: 'encoded', history }], { workflowBundle }),
+    },
+  });
+  const scope = { connectionId: 'fixture', authorizationKey: 'replay-test' };
+  const result = await createOperationExecutor(
+    installHostOperations(host.handlers),
+  ).execute(
+    hostOperations.historyReplay.descriptor.id,
+    { preset: 'fixture' },
+    scope,
+    { principal: 'tester', scope, authorize: () => 'allowed' },
+  );
+  assert.ok(result.ok);
+  assert.equal(
+    replayReportSchema.parse(result.data).results[0]?.status,
+    'passed',
   );
 
   const incompatible = await bundleWorkflowCode({

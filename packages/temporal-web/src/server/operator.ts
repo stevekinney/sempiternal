@@ -1,9 +1,15 @@
+import { describeOperationSchemas, schemaOperation } from '../discovery.js';
+import { installHostOperations } from './host-operations.js';
+import type { HostOperationHandlers } from './host-operations.js';
+import { doctorOperation } from '../doctor.js';
+import type { DoctorReport } from '../doctor.js';
 import type { Client } from '@temporalio/client';
 import type { DataConverter } from '@temporalio/common';
 import { createActivityOperations } from './activities.js';
 import { createAdministrationOperations } from './administration.js';
 import { createClusterOperations } from './cluster.js';
-import { createOperationExecutor } from './execute.js';
+import { createOperationExecutor, installOperation } from './execute.js';
+import type { CallContext } from './execute.js';
 import { createNexusOperations } from './nexus.js';
 import { createPayloadOperations } from './payload-operations.js';
 import { createWorkerOperations } from './workers.js';
@@ -13,6 +19,12 @@ import { createWorkflowOperations } from './workflow.js';
 
 export type TemporalOperatorOptions = {
   identity: string;
+  host?: {
+    handlers: HostOperationHandlers;
+    close?(): Promise<void>;
+    waitForLogin?(preset: string): Promise<void>;
+  };
+  doctor?: (namespace: string, context: CallContext) => Promise<DoctorReport>;
   dataConverter?: DataConverter;
   historyExportMetadata?: Parameters<
     typeof createWorkflowOperations
@@ -30,7 +42,16 @@ export function createTemporalOperator(
   client: Client,
   options: TemporalOperatorOptions,
 ) {
+  const doctor = options.doctor;
   const operations = [
+    ...(options.host ? installHostOperations(options.host.handlers) : []),
+    ...(doctor
+      ? [
+          installOperation(doctorOperation, ({ namespace }, context) =>
+            doctor(namespace, context),
+          ),
+        ]
+      : []),
     ...createWorkflowOperations(client, options),
     ...createWorkflowControlOperations(client, options.identity),
     ...createWorkerOperations(client, options.identity),
@@ -43,6 +64,11 @@ export function createTemporalOperator(
       ? createWorkflowStreamOperations(options.workflowStreams)
       : []),
   ];
+  operations.push(
+    installOperation(schemaOperation, async () =>
+      schemaOperation.output.parse(describeOperationSchemas(operations)),
+    ),
+  );
   return {
     operations,
     executor: createOperationExecutor(operations, options.execution),

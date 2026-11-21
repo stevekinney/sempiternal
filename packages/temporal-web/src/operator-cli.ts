@@ -2,18 +2,30 @@
 import { Client, Connection } from '@temporalio/client';
 import { Console } from 'node:console';
 import { randomUUID } from 'node:crypto';
-import { constants } from 'node:fs';
-import { open } from 'node:fs/promises';
-import { isIP } from 'node:net';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { describeOperations, serveOperator } from './operator-mcp.js';
+import { serveOperator } from './operator-mcp.js';
+import { describeOperationSchemas, schemaOperation } from './discovery.js';
 import { protocolVersion } from './protocol.js';
-import { connectionContextSchema, namespaceSchema } from './references.js';
+import { connectionContextSchema } from './references.js';
 import { createTemporalOperator } from './server/operator.js';
 import type { TemporalOperatorOptions } from './server/operator.js';
-import { runOperatorAuth, readOperatorOIDCToken } from './operator-auth.js';
+import {
+  beginOperatorOIDCLogin,
+  clearOperatorOIDCSession,
+  inspectOperatorOIDCSession,
+} from './operator-auth.js';
+import {
+  configuredOperatorCodec,
+  readLocalFile,
+  readOperatorToken,
+  readText,
+  resolveOperatorConnection,
+} from './operator-configuration.js';
+import { doctorOperation } from './doctor.js';
+import { diagnoseTemporalConnection } from './server/doctor.js';
+import { createRemotePayloadCodec } from './server/codec-server.js';
 import {
   defaultReceiptDirectory,
   runWithStartReceipt,
@@ -21,7 +33,7 @@ import {
 import type { OperatorEnvelope } from './operator-receipts.js';
 import type { RequestContext } from './server/authorization.js';
 
-const usage = `Usage: temporal <operation-id | schema | mcp | server | codec | auth | history replay> [options]
+const usage = `Usage: temporal <operation-id | schema | mcp | doctor | server | codec | auth | history replay> [options]
   --workflow-id ID          Workflow identifier for workflow start or describe
   --run-id ID               Exact run for workflow describe
   --workflow-type NAME      Workflow type for workflow start
@@ -30,8 +42,12 @@ const usage = `Usage: temporal <operation-id | schema | mcp | server | codec | a
   --arguments JSON           JSON array of arguments for workflow start
   --input JSON               Operation input (default {})
   --request-file PATH        Operation input file, or - for stdin
+  --profile NAME             Select a named connection profile
+  --profiles-file PATH       Read connection profiles from this JSON file
+  --codec-endpoint URL       HTTP Codec Server base URL
+  --codec-bearer-token-file PATH  Read a credential for the configured Codec Server
   --address HOST:PORT        Temporal endpoint (default 127.0.0.1:7233)
-  --tls                      Use TLS with system trust
+  --tls / --no-tls          Set TLS with system trust
   --bearer-token-file PATH   Read a Temporal access token for each call
   --oidc-session-file PATH  Use an OIDC session created by temporal auth login
   --receipt-directory PATH  Persist workflow start receipts here
@@ -45,31 +61,6 @@ const usage = `Usage: temporal <operation-id | schema | mcp | server | codec | a
 const output = (value: unknown) =>
   process.stdout.write(`${JSON.stringify(value)}\n`);
 const maximumRequestBytes = 4 * 1024 * 1024;
-const maximumTokenBytes = 64 * 1024;
-
-async function readLocalFile(path: string, limit: number) {
-  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
-  try {
-    const information = await file.stat();
-    if (!information.isFile() || information.size > limit)
-      throw new Error('Input requires a regular file within the size limit.');
-    return await readText(file.createReadStream({ autoClose: false }), limit);
-  } finally {
-    await file.close();
-  }
-}
-
-async function readText(stream: AsyncIterable<Buffer>, limit: number) {
-  const parts: Buffer[] = [];
-  let size = 0;
-  for await (const part of stream) {
-    size += part.length;
-    if (size > limit) throw new Error('Input exceeds the size limit.');
-    parts.push(part);
-  }
-  return Buffer.concat(parts).toString('utf8');
-}
-
 function parseDuration(value: string) {
   const pattern = /(\d+(?:\.\d*)?|\.\d+)(ns|us|µs|μs|ms|s|m|h)/gy;
   const units: Record<string, number> = {
@@ -98,6 +89,106 @@ function parseDuration(value: string) {
   return milliseconds;
 }
 
+const authUsage = 'Usage: temporal auth <login|status|logout> [options]';
+
+async function runOperatorAuth(args: readonly string[]): Promise<void> {
+  const command = args[0];
+  if (!command || command === '--help' || command === '-h') {
+    process.stdout.write(`${authUsage}\n`);
+    return;
+  }
+  if (!['login', 'status', 'logout'].includes(command))
+    throw new Error(authUsage);
+  if (args.includes('--help') || args.includes('-h')) {
+    process.stdout.write(
+      `${authUsage}\n  --profile NAME  --profiles-file PATH  --session-file PATH  --issuer URL  --client-id ID  --address HOST:PORT  --tls  --scopes SCOPES  --callback-port PORT\n`,
+    );
+    return;
+  }
+  const { values } = parseArgs({
+    args: args.slice(1),
+    allowNegative: true,
+    options: {
+      'session-file': { type: 'string' },
+      profile: { type: 'string' },
+      'profiles-file': { type: 'string' },
+      issuer: { type: 'string' },
+      'client-id': { type: 'string' },
+      address: { type: 'string' },
+      tls: { type: 'boolean' },
+      scopes: { type: 'string' },
+      'callback-port': { type: 'string' },
+    },
+  });
+  const {
+    oidcSessionFile: sessionFile,
+    address,
+    tls,
+  } = await resolveOperatorConnection({
+    profile: values.profile,
+    profilesFile: values['profiles-file'],
+    address: values.address,
+    tls: values.tls,
+    oidcSessionFile: values['session-file'],
+  });
+  if (!sessionFile)
+    throw new Error(
+      'Invalid auth options. Pass --session-file and use --help for the available options.',
+    );
+  const path = resolve(sessionFile);
+  if (command === 'status') {
+    const summary = await inspectOperatorOIDCSession(path);
+    if (!summary)
+      throw new Error(
+        'could not use the configured OIDC session; run temporal auth login',
+      );
+    process.stdout.write(JSON.stringify(summary) + '\n');
+    return;
+  }
+  if (command === 'logout') return clearOperatorOIDCSession(path);
+  const issuer = values['issuer'];
+  const clientId = values['client-id'];
+  const scopes = String(values['scopes'] ?? 'openid offline_access')
+    .split(/\s+/)
+    .filter(Boolean);
+  const callbackPort = Number(values['callback-port'] ?? 0);
+  if (!issuer || !clientId)
+    throw new Error('Login requires an issuer and client ID.');
+  const flow = await beginOperatorOIDCLogin({
+    sessionFile: path,
+    issuer,
+    clientId,
+    scopes,
+    address,
+    tls,
+    callbackPort,
+  });
+  process.stdout.write(
+    `Open this URL in your browser:\n${flow.authorizationUrl}\n`,
+  );
+  process.stdout.write(JSON.stringify(await flow.completion) + '\n');
+}
+
+async function waitForHostShutdown(watchStdin: boolean) {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  process.once('SIGINT', resolve);
+  process.once('SIGTERM', resolve);
+  if (watchStdin) {
+    process.stdin.once('end', resolve);
+    process.stdin.resume();
+  }
+  try {
+    if (!watchStdin || !process.stdin.readableEnded) await promise;
+  } finally {
+    process.off('SIGINT', resolve);
+    process.off('SIGTERM', resolve);
+    if (watchStdin) {
+      process.stdin.off('end', resolve);
+      process.stdin.pause();
+    }
+  }
+}
+
 async function main() {
   const [entry, ...arguments_] = process.argv.slice(2);
   if (
@@ -124,10 +215,16 @@ async function main() {
   }
   const { values, positionals } = parseArgs({
     allowPositionals: true,
+    allowNegative: true,
     options: {
-      address: { type: 'string', default: '127.0.0.1:7233' },
-      namespace: { type: 'string', default: 'default' },
-      context: { type: 'string', default: 'local' },
+      profile: { type: 'string' },
+      'shutdown-on-stdin-close': { type: 'boolean' },
+      'profiles-file': { type: 'string' },
+      'codec-endpoint': { type: 'string' },
+      'codec-bearer-token-file': { type: 'string' },
+      address: { type: 'string' },
+      namespace: { type: 'string' },
+      context: { type: 'string' },
       input: { type: 'string' },
       'request-file': { type: 'string' },
       'bearer-token-file': { type: 'string' },
@@ -152,39 +249,45 @@ async function main() {
     return;
   }
   const command = positionals.join('.');
-  if (command === 'mcp') globalThis.console = new Console(process.stderr);
+  if (command === 'mcp' || command === 'doctor')
+    globalThis.console = new Console(process.stderr);
   if (values.input !== undefined && values['request-file'] !== undefined)
     throw new Error('Specify either --input or --request-file.');
-  const tokenFile = values['bearer-token-file'];
-  const sessionFile = values['oidc-session-file'];
-  if (tokenFile && sessionFile)
-    throw new Error(
-      'Specify either --bearer-token-file or --oidc-session-file.',
-    );
   if (values.output !== undefined && values.output !== 'json')
     throw new Error('Supported output format is json.');
-  const host = values.address.replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
-  if (
-    (tokenFile || sessionFile) &&
-    !values.tls &&
-    !(host === '::1' || (isIP(host) === 4 && host.startsWith('127.')))
-  )
-    throw new Error('A bearer token requires TLS outside literal loopback.');
+  const settings = await resolveOperatorConnection({
+    profile: values.profile,
+    profilesFile: values['profiles-file'],
+    address: values.address,
+    namespace: values.namespace,
+    context: values.context,
+    tls: values.tls,
+    cluster: values.cluster,
+    bearerTokenFile: values['bearer-token-file'],
+    oidcSessionFile: values['oidc-session-file'],
+    codecEndpoint: values['codec-endpoint'],
+    codecBearerTokenFile: values['codec-bearer-token-file'],
+  });
   const timeout =
     values.timeout === undefined ? undefined : parseDuration(values.timeout);
-  const namespace = namespaceSchema.parse(values.namespace);
+  const { namespace } = settings;
   const scope = connectionContextSchema.parse({
-    connectionId: values.context,
+    connectionId: settings.context,
     authorizationKey: randomUUID(),
   });
+  const codec = configuredOperatorCodec(settings, scope, timeout);
+  const dataConverter = codec
+    ? { payloadCodecs: [createRemotePayloadCodec(codec)] }
+    : undefined;
   const connection = Connection.lazy({
-    address: values.address,
-    tls: values.tls,
+    address: settings.address,
+    tls: settings.tls,
     // The operation envelope reports ambiguous dispatches to the caller for reconciliation.
     interceptors: [],
   });
+  let host: TemporalOperatorOptions['host'];
   try {
-    const client = new Client({ connection, namespace });
+    const client = new Client({ connection, namespace, dataConverter });
     const identity = 'temporal-operator';
     const options: TemporalOperatorOptions = values.module
       ? await (
@@ -196,7 +299,27 @@ async function main() {
           identity,
         })
       : { identity };
-    const { operations, executor } = createTemporalOperator(client, options);
+    host = options.host;
+    if (dataConverter && options.dataConverter)
+      throw new Error(
+        'Configure the payload converter through either the Codec Server or the operator module.',
+      );
+    const { operations, executor } = createTemporalOperator(client, {
+      ...options,
+      dataConverter: options.dataConverter ?? dataConverter,
+      doctor:
+        options.doctor ??
+        ((namespace, context) =>
+          diagnoseTemporalConnection({
+            address: settings.address,
+            tls: settings.tls,
+            namespace,
+            timeoutMs: timeout,
+            signal: context.signal,
+            readToken: () => readOperatorToken(settings),
+            codec,
+          })),
+    });
     const request: RequestContext = {
       principal: options.identity,
       scope,
@@ -205,7 +328,7 @@ async function main() {
         const inScope =
           'namespace' in resource
             ? resource.namespace === namespace
-            : values.cluster === true;
+            : settings.cluster;
         return inScope ? 'allowed' : 'forbidden';
       },
     };
@@ -218,18 +341,16 @@ async function main() {
         const deadline = AbortSignal.timeout(timeout);
         signal = signal ? AbortSignal.any([signal, deadline]) : deadline;
       }
+      // Doctor owns credential loading so it can report failures alongside independent checks.
+      if (
+        id === doctorOperation.descriptor.id ||
+        id === schemaOperation.descriptor.id ||
+        id.startsWith('host.')
+      )
+        return executor.execute(id, input, scope, request, { signal });
       let token: string | undefined;
       try {
-        if (sessionFile)
-          token = await readOperatorOIDCToken(
-            sessionFile,
-            values.address,
-            values.tls === true,
-          );
-        if (tokenFile)
-          token = (await readLocalFile(tokenFile, maximumTokenBytes)).trim();
-        if (token !== undefined && !/^[A-Za-z0-9_~+./-]+=*$/.test(token))
-          throw new Error();
+        token = await readOperatorToken(settings);
       } catch {
         return {
           version: protocolVersion,
@@ -256,13 +377,25 @@ async function main() {
         namespace,
         signal,
         invoke,
-        endpoint: `${values.tls ? 'grpcs' : 'grpc'}://${values.address}${token ? '#bearer' : ''}`,
+        endpoint: `${settings.tls ? 'grpcs' : 'grpc'}://${settings.address}${token ? '#bearer' : ''}`,
         directory: values['receipt-directory'] ?? defaultReceiptDirectory(),
         authenticated: token !== undefined,
       });
     };
     if (command === 'schema') {
-      output(describeOperations(operations));
+      output(describeOperationSchemas(operations));
+    } else if (command === 'doctor') {
+      const result = await execute(doctorOperation.descriptor.id, {
+        namespace,
+      });
+      if (!result.ok) {
+        output(result);
+        process.exitCode = 1;
+      } else {
+        const report = doctorOperation.output.parse(result.data);
+        output(report);
+        if (!report.ok) process.exitCode = 1;
+      }
     } else if (command === 'mcp') {
       await serveOperator(operations, execute);
     } else {
@@ -335,9 +468,26 @@ async function main() {
       const result = await execute(command, input);
       output(result);
       if (!result.ok) process.exitCode = 1;
+      else if (
+        host?.close &&
+        (command === 'host.server.start' || command === 'host.codec.start')
+      )
+        await waitForHostShutdown(values['shutdown-on-stdin-close'] === true);
+      else if (
+        command === 'host.auth.login' &&
+        input &&
+        typeof input === 'object' &&
+        'preset' in input &&
+        typeof input.preset === 'string'
+      )
+        await host?.waitForLogin?.(input.preset);
     }
   } finally {
-    await connection.close();
+    try {
+      await host?.close?.();
+    } finally {
+      await connection.close();
+    }
   }
 }
 

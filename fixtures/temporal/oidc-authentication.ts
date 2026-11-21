@@ -1,3 +1,9 @@
+import { hostOperations } from 'temporal-web';
+import {
+  createLocalOperatorHost,
+  createOperationExecutor,
+  installHostOperations,
+} from 'temporal-web/server';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -359,6 +365,58 @@ async function verifyOIDC() {
       assert.equal(
         (await mcp.invoke('workflow.describe', describe)).error?.code,
         'UNAUTHENTICATED',
+      );
+
+      await using host = createLocalOperatorHost({
+        oidc: {
+          fixture: {
+            sessionFile,
+            issuer: discovery.issuer,
+            clientId: issuer.clientId,
+            address: server.address,
+            scopes: ['openid', 'offline_access', 'temporal'],
+            callbackPort,
+          },
+        },
+      });
+      const scope = {
+        connectionId: 'fixture',
+        authorizationKey: 'oidc-host-fixture',
+      };
+      const executor = createOperationExecutor(
+        installHostOperations(host.handlers),
+      );
+      async function call(operation: typeof hostOperations.authStatus) {
+        const result = await executor.execute(
+          operation.descriptor.id,
+          { preset: 'fixture' },
+          scope,
+          { principal: 'tester', scope, authorize: () => 'allowed' },
+        );
+        assert.ok(result.ok);
+        return operation.output.parse(result.data);
+      }
+      const initiated = await call(hostOperations.authLogin);
+      assert.equal(initiated.state, 'unauthenticated');
+      assert.ok(initiated.authorizationUrl);
+      const completed = host.waitForLogin?.('fixture');
+      const redirect = await authorizationRedirect(
+        new URL(initiated.authorizationUrl),
+        callback,
+      );
+      assert.equal((await fetch(redirect)).status, 200);
+      await completed;
+      assert.equal(
+        (await call(hostOperations.authStatus)).state,
+        'authenticated',
+      );
+      assert.equal(
+        (await call(hostOperations.authLogout)).state,
+        'unauthenticated',
+      );
+      assert.equal(
+        (await call(hostOperations.authStatus)).state,
+        'unauthenticated',
       );
     } finally {
       await mcp.close();

@@ -25,6 +25,8 @@ Use `pnpm dev:temporal --persistence-config PATH` to run against existing Tempor
 
 Run `pnpm test:service-auth` to verify JWT authentication, namespace-scoped principal attribution, and file-backed History and Visibility archival. The fixture starts the embedded Temporal server on loopback with generated signing keys and a temporary archive directory. Run `pnpm test:oidc` to verify issuer login and refresh with the CLI, STDIO MCP, gateway, and bundled Web UI. The default local server and toolkit clients can run without OIDC configuration.
 
+Use `temporal doctor --profile NAME` to check a named connection and its codec. CLI and MCP read the same profiles file. Run `pnpm test:doctor` to exercise diagnostics and opted-in host controls against real local servers. [Profiles and doctor](cli/README.md#connection-profiles-and-doctor)
+
 After `pnpm build`, run `pnpm --filter @temporal-toolkit/temporal-fixture test:temporal --profile standard --scenario activities` for the Activity scenarios. Use `--profile preview` to verify that standalone execution works when the operator and batch controls are disabled. Use `--scenario workflow-rules` to check rule administration in the preview profile and the disabled responses in standard. Use `--scenario task-issues` with standard to isolate Workflow Task failure and recovery.
 
 Use `--scenario batch` with standard or preview to verify zero targets and stop a bounded Workflow batch after partial progress.

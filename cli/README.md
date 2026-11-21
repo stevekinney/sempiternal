@@ -16,6 +16,54 @@ From a source checkout, run `pnpm --filter temporal-web run build` and use `node
 
 Both commands default to the `local` context and `default` namespace. Supply `--cluster` to authorize connection-scoped actions such as namespace listing or Nexus endpoint administration. Namespace-scoped calls still have to match `--namespace`. For authenticated servers, use `--bearer-token-file` and `--tls`. The token is read on each invocation. The trusted `--module` option can configure a Data Converter, resolve protected payloads, or register Workflow Streams. See the [gateway server exports](../packages/temporal-web/README.md#temporal-webserver).
 
+## Connection profiles and doctor
+
+Put named profiles in `profiles.json` in the toolkit configuration directory. On macOS the directory is `~/Library/Application Support/temporal-toolkit`. On Linux it is `$XDG_CONFIG_HOME/temporal-toolkit` or `~/.config/temporal-toolkit`. On Windows it is `%APPDATA%/temporal-toolkit`. Use `--profiles-file PATH` or `TEMPORAL_PROFILES_FILE` to select another file.
+
+```json
+{
+  "profiles": {
+    "development": {
+      "address": "127.0.0.1:7233",
+      "namespace": "default",
+      "codecEndpoint": "http://127.0.0.1:8081"
+    },
+    "work": {
+      "address": "temporal.example.com:7233",
+      "tls": true,
+      "namespace": "orders",
+      "oidcSessionFile": "work-session.json"
+    }
+  }
+}
+```
+
+```sh
+temporal doctor --profile development
+temporal workflow describe --profile work --workflow-id order-42
+temporal mcp --profile work
+temporal auth login --profile work --issuer https://identity.example.com --client-id temporal-cli
+```
+
+CLI flags override the selected profile. A named profile uses its name as the connection context unless `context` is set. Supply `cluster: true` for connection-level operations, or use `--cluster` and `--no-cluster`. Use `--tls` or `--no-tls` to override TLS. Without `--profile`, the existing local defaults apply.
+
+Profiles point to a `bearerTokenFile` or `oidcSessionFile`. Paths inside a profile are relative to the profiles file. An explicit credential flag replaces the profile credential. Changing an authenticated profile's address or TLS mode requires an explicit credential choice for the new target. Use `codecBearerTokenFile` or `--codec-bearer-token-file` for a separate Codec Server token. A configured `codecEndpoint` supplies the payload codec for both CLI and MCP. Without a remote codec, an operator module can supply the Data Converter.
+
+`doctor` gives you a JSON report with connectivity, TLS, authentication, namespace access, and codec checks. Each check reports `pass`, `fail`, or `skip`. The command exits with status 1 if a check fails. It verifies TLS using the system trust configuration, makes read-only Temporal RPCs against the chosen namespace, and sends a synthetic payload through the configured codec's encode and decode endpoints. Expired OIDC sessions can refresh during the check. Run the same operation from MCP as `temporal_connection_doctor` with the configured namespace as input.
+
+## Host-managed commands
+
+A trusted `--module` can explicitly install the operations in `hostOperations`. Use `createLocalOperatorHost` for named embedded servers, Codec Servers, local OIDC sessions, and replay jobs, or provide your own handlers with the same contract. Each invocation accepts a preset name. The host supplies the executable, settings, session paths, workflow bundle, and History sources.
+
+Use `--cluster` or the profile's `cluster` setting to run these connection-scoped operations in CLI and MCP. For web sessions, grant each operation in your host's authorization policy. A long-lived gateway or MCP session owns the resources it starts. CLI-local server and codec starts run in the foreground. To start, inspect, or stop resources on the same persistent host from separate CLI calls, configure the module with `host: { handlers: forwardHostOperations(transport, enabled) }` and an authenticated transport to that host. When running a local OIDC preset, the browser must be able to open the loopback callback on the host. Hosts with remote users can supply an application-owned sign-in handler.
+
+```sh
+temporal mcp --profile development --cluster --module ./operator.mjs
+temporal host codec status --cluster --module ./operator.mjs --input '{"preset":"development"}'
+```
+
+MCP exposes the installed operations under names such as `temporal_host_codec_start`. Web and Svelte invoke the same contracts with an authorized Fetch transport. [Host API](../packages/temporal-web/README.md#temporal-webserver)
+
 ## Run Workflow commands
 
 The default target is `127.0.0.1:7233` in namespace `default` with context ID `local`. Set `--address`, `--namespace`, and `--context` explicitly when using another target. Use `--tls` for TLS with the system trust store. This foundation uses explicit connection flags and Temporal's built-in JSON payload representation. It has been verified against the repository's Temporal OSS 1.32.2 fixture.

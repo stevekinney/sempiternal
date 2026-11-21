@@ -63,6 +63,8 @@ For any operation installed by your gateway host, call `transport.execute(operat
 
 For replay results in the browser, let your host select an approved Workflow bundle and run replay with `temporal-web/server/replay`. Use `replayReportSchema` from `temporal-web` to validate the response. Track the request with `createCommandTracker` if your host exposes an action, or load a stored report with `createReadResource`.
 
+Use `doctorOperation` and `schemaOperation` with `createReadResource` to display connection checks and installed schemas from an authorized host. Use the status contracts in `hostOperations` with the same resource API. Use `createCommandTracker` for host start, stop, sign-in, sign-out, or replay calls. Pass the preset name approved for the user by your host.
+
 | Export | Use |
 | --- | --- |
 | `createWorkerResource` | Read an exact Worker instance key. A display identity can identify multiple instances. |

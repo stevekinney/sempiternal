@@ -8,6 +8,8 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import type { Client } from '@temporalio/client';
 import {
   activityOperations,
+  doctorOperation,
+  schemaOperation,
   batchOperations,
   clusterOperations,
   deploymentOperations,
@@ -121,6 +123,7 @@ export async function verifyOperatorParity(
     const { stdout } = await exec(process.execPath, [operatorEntry, 'schema']);
     const available = contract.parse(JSON.parse(stdout));
     const operations = [
+      { doctor: doctorOperation, schema: schemaOperation },
       workflowOperations,
       workflowControlOperations,
       workerOperations,

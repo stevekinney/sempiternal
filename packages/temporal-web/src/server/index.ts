@@ -20,3 +20,23 @@ export {
   type RunningCodecServer,
 } from '../operator-codec.js';
 export * from './operator.js';
+
+export {
+  diagnoseTemporalConnection,
+  type DoctorConnectionOptions,
+} from './doctor.js';
+export {
+  resolveOperatorConnection,
+  type OperatorConnectionOverrides,
+  type OperatorConnectionConfiguration,
+} from '../operator-configuration.js';
+
+export * from './host-operations.js';
+export * from './local-operator-host.js';
+export {
+  beginOperatorOIDCLogin,
+  clearOperatorOIDCSession,
+  inspectOperatorOIDCSession,
+  type OperatorOIDCLoginOptions,
+  type OperatorOIDCSessionStatus,
+} from '../operator-auth.js';

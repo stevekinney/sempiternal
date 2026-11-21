@@ -1,19 +1,33 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { createConnection } from 'node:net';
+import type { Socket } from 'node:net';
 import { join } from 'node:path';
+import { createServer as createTlsServer } from 'node:tls';
+import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { Client, Connection } from '@temporalio/client';
 import Long from 'long';
 import {
+  doctorOperation,
   failureSchema,
   recordedAttribution,
   successSchema,
   workflowOperations,
 } from 'temporal-web';
 import type { WorkflowExecution } from 'temporal-web';
+import { diagnoseTemporalConnection } from 'temporal-web/server';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
 import { operatorEntry } from '../../tooling/temporal-server.ts';
 import { cliInvoker, mcpInvoker } from './parity-transports.ts';
@@ -24,6 +38,92 @@ import {
   until,
 } from './environment.ts';
 import { fixtureTransport } from './workflow-assertions.ts';
+
+const execute = promisify(execFile);
+
+async function verifyDoctorTLS(
+  directory: string,
+  upstream: string,
+  namespace: string,
+  bearerFile: string,
+) {
+  const key = join(directory, 'doctor-tls-key.pem');
+  const certificate = join(directory, 'doctor-tls-certificate.pem');
+  const configuration = join(directory, 'doctor-tls.cnf');
+  await writeFile(
+    configuration,
+    '[req]\ndistinguished_name=dn\nprompt=no\nx509_extensions=ext\n[dn]\nCN=localhost\n[ext]\nsubjectAltName=IP:127.0.0.1\n',
+  );
+  await execute('openssl', [
+    'req',
+    '-x509',
+    '-newkey',
+    'rsa:2048',
+    '-nodes',
+    '-days',
+    '1',
+    '-config',
+    configuration,
+    '-keyout',
+    key,
+    '-out',
+    certificate,
+  ]);
+  const sockets = new Set<Socket>();
+  const listener = createTlsServer(
+    {
+      key: await readFile(key),
+      cert: await readFile(certificate),
+      ALPNProtocols: ['h2'],
+    },
+    (incoming) => {
+      const outgoing = createConnection(
+        Number(upstream.split(':').at(-1)),
+        '127.0.0.1',
+      );
+      outgoing.on('error', () => incoming.destroy());
+      incoming.on('error', () => outgoing.destroy());
+      incoming.once('close', () => outgoing.destroy());
+      outgoing.once('close', () => incoming.destroy());
+      incoming.pipe(outgoing);
+      outgoing.pipe(incoming);
+    },
+  );
+  listener.on('connection', (socket) => {
+    sockets.add(socket);
+    socket.once('close', () => sockets.delete(socket));
+  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      listener.once('error', reject);
+      listener.listen(0, '127.0.0.1', resolve);
+    });
+    const endpoint = listener.address();
+    assert.ok(endpoint && typeof endpoint !== 'string');
+    const { stdout } = await execute(
+      process.execPath,
+      [
+        operatorEntry,
+        'doctor',
+        '--tls',
+        '--address',
+        `127.0.0.1:${endpoint.port}`,
+        '--namespace',
+        namespace,
+        '--bearer-token-file',
+        bearerFile,
+      ],
+      { env: { ...process.env, NODE_EXTRA_CA_CERTS: certificate } },
+    );
+    const report = doctorOperation.output.parse(JSON.parse(stdout));
+    assert.equal(report.checks.tls.status, 'pass');
+    assert.ok(report.ok);
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    if (listener.listening)
+      await new Promise<void>((resolve) => listener.close(() => resolve()));
+  }
+}
 
 async function verifyServiceAuthentication() {
   const id = randomUUID();
@@ -224,6 +324,22 @@ history.retentionTimerJitterDuration:
     const bearerFile = join(directory, 'bearer-token');
     const successfulBearer = token(principal, [`${enabled}:write`]);
     await writeFile(bearerFile, successfulBearer, { mode: 0o600 });
+    const diagnose = (namespace: string, credential: string) =>
+      diagnoseTemporalConnection({
+        address,
+        namespace,
+        tls: false,
+        readToken: async () => credential,
+      });
+    assert.ok((await diagnose(enabled, successfulBearer)).ok);
+    await verifyDoctorTLS(directory, address, enabled, bearerFile);
+    const wrongNamespace = await diagnose(disabled, successfulBearer);
+    assert.equal(wrongNamespace.checks.namespace.status, 'fail');
+    const expiredToken = token(principal, [`${enabled}:read`], -60);
+    const expiredReport = await diagnose(enabled, expiredToken);
+    assert.equal(expiredReport.ok, false);
+    assert.ok(!JSON.stringify(expiredReport).includes(expiredToken));
+
     const flags = [
       '--address',
       address,

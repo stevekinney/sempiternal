@@ -10,6 +10,9 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. The integrat
 | --- | --- |
 | `Operation`, `OperationDescriptor`, `OperationInput`, `OperationOutput`, `defineOperation` | Define an operation with its input and output schemas, target resolver, authorization action, capability, behavior, idempotency, and invalidations. Derive input and output types directly from the contract. |
 | `encodedHistorySchema`, `EncodedHistory`, `replayReportSchema`, `ReplayReport` | Validate an exact-Run encoded History export and interpret replay results from the CLI or an application-owned service. Both schemas are safe to import in a browser. |
+| `doctorOperation`, `doctorCheckSchema`, `doctorOutputSchema`, `DoctorInput`, `DoctorCheck`, `DoctorOutput`, `DoctorReport` | Request read-only connection diagnostics for a namespace and interpret connectivity, TLS, authentication, namespace, and codec checks. |
+| `schemaOperation`, `describeOperationSchemas` | Discover installed operation descriptors and their input and output JSON Schemas through a scoped read, or generate the catalog from installed contracts locally. |
+| `HostOperation`, `serverStateSchema`, `codecStateSchema`, `authStatusSchema` | Validate requests and results for the host's explicitly installed management operations. |
 | `OperationTransport`, `RequestOptions`, `ResumableSubscription` | Execute an operation in a scoped transport with an optional abort signal and timeout. A subscription iterates batches from an explicit cursor. |
 | `Capability`, `capabilitySchema` | Represent supported stable or preview capabilities, or an unknown, disabled, unsupported, or forbidden capability with its reason. |
 | `TemporalOperationError`, `OperationError`, `operationErrorSchema`, `errorCodeSchema`, `canceled` | Read the structured failure from `TemporalOperationError.detail`. Use `canceled` for a superseded or stopped observation. |
@@ -111,6 +114,15 @@ Temporal Server 1.32.2 can return a repeating cluster cursor with SQLite persist
 
 `offset` queries the registered protocol's latest offset. `poll` uses a bounded, resumable SDK Update poll. Prefer `createWorkflowStreamSubscription` to manage cursor scope, topics, and demand-driven batch iteration.
 
+### `hostOperations`
+
+| Method | Use |
+| --- | --- |
+| `serverStart`, `serverStatus`, `serverStop` | Manage the embedded Temporal server attached to a host-owned preset. |
+| `codecStart`, `codecStatus`, `codecStop` | Manage a Codec Server configured by a host-owned preset. |
+| `authLogin`, `authStatus`, `authLogout` | Begin an authorized OIDC sign-in, inspect session status, or clear the session associated with a preset. |
+| `historyReplay` | Run a named replay job and return the shared replay report. |
+
 ## `temporal-web/http`
 
 | Export | Contract |
@@ -160,7 +172,12 @@ export function readWorkflowPage(
 | `createSessionRefresh` | Coalesce a host-supplied refresh callback per session. Use `current`, `replace`, `refresh`, and `logout` to own the state and invalidate previous sessions with `onReplace`. |
 | `installOperation`, `InstalledOperation`, `CallContext`, `OperationAudit` | Install one explicit handler with access to request context, deadline, cancellation, and dispatch tracking. Emit structured host audit events. |
 | `OperationExecutor`, `createOperationExecutor`, `createHttpHandler` | Create an allowlist and authenticate each Fetch request before authorization and schema-validated dispatch. Supply a trusted origin and optional body limit and error callback. |
-| `createTemporalOperator`, `TemporalOperatorOptions` | Build `{ operations, executor }` from a configured SDK `Client`. Pass an operator identity and optional Data Converter, replay metadata, Activity token authorization, payload resolver and decoder, exact-run Workflow Stream registration, and execution hooks. Each installation exposes its descriptor and Zod input and output schemas. |
+| `resolveOperatorConnection`, `OperatorConnectionOverrides`, `OperatorConnectionConfiguration` | Resolve a trusted named connection profile and explicit overrides using the same precedence and credential checks as CLI and MCP. |
+| `diagnoseTemporalConnection`, `DoctorConnectionOptions` | Run Node diagnostics against a trusted endpoint, optionally using a host-supplied credential callback and Codec Server. |
+| `installHostOperations`, `forwardHostOperations`, `HostOperationHandlers` | Install only explicitly supplied host operation handlers. Forward an allowlist through an authenticated transport when a separate process owns the resources. Authorize connection-scoped calls before dispatch. |
+| `createLocalOperatorHost`, `LocalOperatorHostOptions` | Own named embedded servers, Codec Servers, local OIDC sessions, and replay jobs. Pass the returned host to `createTemporalOperator` and close or asynchronously dispose it at shutdown. |
+| `beginOperatorOIDCLogin`, `inspectOperatorOIDCSession`, `clearOperatorOIDCSession`, `OperatorOIDCLoginOptions`, `OperatorOIDCSessionStatus` | Start a configured loopback OIDC flow, inspect a session's public identity and expiry, and clear a local session under its lock. The login call returns the authorization URL and a completion promise. |
+| `createTemporalOperator`, `TemporalOperatorOptions` | Build `{ operations, executor }` from a configured SDK `Client`. Pass an operator identity and optional Data Converter, replay metadata, Activity token authorization, payload resolver and decoder, exact-run Workflow Stream registration, execution hooks, a trusted `doctor` callback, and optional host management. Each installation exposes its descriptor and Zod input and output schemas. |
 | `createWorkflowOperations`, `createWorkflowControlOperations` | Install Workflow read, message, history, reset, and control adapters for a configured SDK connection. Supply the operator identity and converter or export metadata where the adapter accepts them. |
 | `createWorkerOperations`, `createActivityOperations`, `ActivityAdapterOptions` | Install Worker, queue, deployment, and Activity adapters. Supply a trusted Activity token authorization callback when enabling token commands. |
 | `createNexusOperations`, `createAdministrationOperations` | Install Nexus endpoint and execution operations or the namespace, rule, Schedule, and batch operations. |
@@ -172,6 +189,8 @@ export function readWorkflowPage(
 | `normalizeMessage`, `time` | Normalize a known protobuf message to a wire record or parse a precise timestamp value. Numeric enum values remain inspectable. |
 
 Use the executor with `createHttpHandler` and supply your host's authentication and authorization policy. The same registry backs the installed `temporal` command and STDIO MCP. Use `temporal --help` for options and `temporal schema` for the operation catalog. A trusted `--module` default export receives `{ client, namespace, scope, identity }` and returns `TemporalOperatorOptions` or a promise for those options. See the [operator command examples](../../cli/README.md#shared-operator-commands).
+
+For `doctor`, bind the diagnostic callback to the authorized connection's configuration. Its public input supplies the namespace, and the host supplies credentials and network destinations. For host management, configure named presets and grant access using the operation's authorization action. Treat replay inputs, executable paths, and credential locations as host configuration. Use a separate controller or authorization callback when different users own different presets.
 
 ## `temporal-web/server/replay`
 

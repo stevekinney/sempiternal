@@ -1,6 +1,6 @@
+import { defaultOperatorDirectory } from './operator-configuration.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { link, mkdir, open, readFile, unlink } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { protocolVersion } from './protocol.js';
@@ -81,13 +81,7 @@ async function persist(directory: string, path: string, value: unknown) {
 }
 
 export function defaultReceiptDirectory() {
-  const configuration =
-    process.platform === 'darwin'
-      ? join(homedir(), 'Library', 'Application Support')
-      : process.platform === 'win32'
-        ? (process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming'))
-        : process.env.XDG_CONFIG_HOME || join(homedir(), '.config');
-  return join(configuration, 'temporal-toolkit', 'receipts');
+  return join(defaultOperatorDirectory(), 'receipts');
 }
 
 /** Persist the request identity before the RPC and bind any accepted replay to its exact Run. */
