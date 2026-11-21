@@ -1,5 +1,7 @@
 import {
   doctorOperation,
+  compareIncidentHistories,
+  historyCompareOperation,
   hostOperations,
   incidentCaptureOperation,
   operationRequestSchema,
@@ -60,6 +62,14 @@ export async function sharedOperatorContracts(
           },
         });
       }
+      if (request.operation === historyCompareOperation.descriptor.id) {
+        const input = historyCompareOperation.input.parse(request.input);
+        return Response.json({
+          version: 1,
+          ok: true,
+          data: compareIncidentHistories(input),
+        });
+      }
       if (request.operation === incidentCaptureOperation.descriptor.id) {
         const input = incidentCaptureOperation.input.parse(request.input);
         check(
@@ -75,7 +85,24 @@ export async function sharedOperatorContracts(
             capturedAt: 1000,
             execution,
             workflow: { status: 'running', statusCode: 1 },
-            history: unavailable,
+            history: {
+              state: 'captured',
+              data: {
+                version: 1,
+                mode: 'redacted-diagnostic',
+                replayable: false,
+                execution,
+                source: 'history',
+                manifest: {
+                  strategy: 'allowlisted-event-metadata',
+                  retainedEventFields: ['eventId', 'eventType', 'eventTime'],
+                },
+                timeline: [
+                  { eventId: '1', eventType: 1 },
+                  { eventId: '2', eventType: 2 },
+                ],
+              },
+            },
             taskQueue: unavailable,
             workers: unavailable,
           },
@@ -158,10 +185,55 @@ export async function sharedOperatorContracts(
     await incident.refresh();
     check(
       incident.result?.data.execution.runId === execution.runId &&
-        incident.result.data.history.state === 'unavailable' &&
+        incident.result.data.history.state === 'captured' &&
         !Object.hasOwn(incident.result.data, 'replayHistory'),
       'Incident capture did not publish the artifact',
     );
+    const left = incident.result?.data;
+    if (!left || left.history.state !== 'captured')
+      throw new Error('Incident fixture History is unavailable');
+    const rightExecution = {
+      ...execution,
+      runId: 'd33d5ef5-dfbc-4eab-8d47-6211d277fa9b',
+    };
+    const right = incidentCaptureOperation.output.parse({
+      ...left,
+      execution: rightExecution,
+      history: {
+        state: 'captured',
+        data: {
+          ...left.history.data,
+          execution: rightExecution,
+          timeline: [
+            { eventId: '1', eventType: 1 },
+            { eventId: '2', eventType: 3 },
+          ],
+        },
+      },
+    });
+    const difference = createReadResource({
+      operationId: historyCompareOperation.descriptor.id,
+      readInput: () => ({ left, right }),
+      key: ({ left, right }) =>
+        JSON.stringify([left.execution, right.execution]),
+      scopeKey,
+      read: (input, signal) =>
+        transport.execute(historyCompareOperation, input, { signal }),
+    });
+    try {
+      await difference.refresh();
+      const report = difference.result?.data;
+      check(
+        report?.status === 'different' &&
+          report.mode === 'timeline' &&
+          report.right.runId === rightExecution.runId &&
+          report.firstDivergence.reason === 'event-type' &&
+          report.firstDivergence.left.eventId === '2',
+        'History comparison did not publish the first divergence',
+      );
+    } finally {
+      difference.dispose();
+    }
     const preset = { preset: 'example' };
     const codec = await commands.run(
       hostOperations.codecStart.descriptor,
@@ -171,7 +243,7 @@ export async function sharedOperatorContracts(
     check(codec.state === 'running', 'Codec start did not publish its state');
     check(
       requests.join(',') ===
-        'workflow.start,workflow.describe,connection.doctor,incident.capture,host.codec.start',
+        'workflow.start,workflow.describe,connection.doctor,incident.capture,history.compare,host.codec.start',
       'Unexpected gateway operation',
     );
   } finally {

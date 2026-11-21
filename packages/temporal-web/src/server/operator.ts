@@ -1,3 +1,7 @@
+import {
+  compareIncidentHistories,
+  historyCompareOperation,
+} from '../history-comparison.js';
 import { describeOperationSchemas, schemaOperation } from '../discovery.js';
 import { installHostOperations } from './host-operations.js';
 import type { HostOperationHandlers } from './host-operations.js';
@@ -66,6 +70,9 @@ export function createTemporalOperator(
       : []),
   ];
   operations.push(
+    installOperation(historyCompareOperation, async (input) =>
+      compareIncidentHistories(input),
+    ),
     installIncidentCapture((...arguments_) => executor.execute(...arguments_)),
     installOperation(schemaOperation, async () =>
       schemaOperation.output.parse(describeOperationSchemas(operations)),

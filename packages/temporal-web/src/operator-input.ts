@@ -1,3 +1,4 @@
+import { historyCompareOperation } from './history-comparison.js';
 import { incidentCaptureOperation } from './incident.js';
 import { readLocalFile, readText } from './operator-configuration.js';
 import type { ConnectionContext } from './references.js';
@@ -6,6 +7,8 @@ const maximumRequestBytes = 4 * 1024 * 1024;
 
 type OperatorInputFlags = {
   input?: string;
+  left?: string;
+  right?: string;
   'request-file'?: string;
   'workflow-id'?: string;
   'run-id'?: string;
@@ -31,6 +34,31 @@ export async function readOperatorInput(
   const includeReplayHistory = flags['include-replay-history'];
   const startFlags = [workflowType, taskQueue, requestId, flags.arguments];
   try {
+    if (flags.left !== undefined || flags.right !== undefined) {
+      if (
+        command !== historyCompareOperation.descriptor.id ||
+        !flags.left ||
+        !flags.right
+      )
+        throw new Error('Specify both --left and --right for history compare.');
+      if (
+        [
+          flags.input,
+          requestFile,
+          workflowId,
+          runId,
+          includeReplayHistory,
+          ...startFlags,
+        ].some((value) => value !== undefined)
+      )
+        throw new Error('Specify incident files or JSON input.');
+      const maximumArtifactBytes = 32 * 1024 * 1024;
+      const [left, right] = await Promise.all([
+        readLocalFile(flags.left, maximumArtifactBytes),
+        readLocalFile(flags.right, maximumArtifactBytes),
+      ]);
+      return { left: JSON.parse(left), right: JSON.parse(right) };
+    }
     if (
       [workflowId, runId, includeReplayHistory, ...startFlags].some(
         (value) => value !== undefined,

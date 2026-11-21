@@ -78,6 +78,8 @@ Use `doctorOperation` and `schemaOperation` with `createReadResource` to display
 
 For incident capture, use `createReadResource` with `incidentCaptureOperation` from `temporal-web`. Pass the exact `execution` reference to `transport.execute` in the read callback and use `referenceKey(execution)` for the resource key. Save the returned JSON artifact as-is. Only request `includeReplayHistory: true` from an explicit user action, then handle that result as application data. [Incident capture contract](../temporal-web/README.md#capture-an-incident)
 
+Use `historyCompareOperation` with `createReadResource` to compare two incident captures through the same transport. Key the resource by the pair of selected artifacts so replacing either capture refreshes the comparison. To compare sensitive replay attachments entirely in the browser, call `compareIncidentHistories` from `temporal-web` directly. [History comparison contract](../temporal-web/README.md#compare-incident-histories)
+
 ## `temporal-svelte/attachments`
 
 `activateResource` accepts a resource and releases its lifecycle lease when the element detaches. `loadMoreWhenVisible` accepts the paging resource and optional `IntersectionObserverInit`, calls `loadMore` on intersection, and disconnects on teardown. The resource owns paging, duplicate request guards, and error state.

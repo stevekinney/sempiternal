@@ -62,6 +62,16 @@ The JSON artifact contains the exact run's status, a redacted History timeline, 
 
 Pass `--include-replay-history` in the CLI or `includeReplayHistory: true` in MCP to request encoded History for a closed run. The host must supply replay metadata and authorize the export. If the section was captured, extract `.replayHistory.data` from the artifact for `temporal history replay`. Captures with replay History can contain application payloads.
 
+## Compare incident Histories
+
+```sh
+temporal history compare --left baseline.json --right incident.json
+```
+
+Pass two incident artifact files, or supply `{ "left": ..., "right": ... }` with `--request-file`. The comparison runs locally and returns the first differing or unmatched event with its Event ID and the original Workflow and Run IDs. The result identifies missing History when comparison is unavailable. MCP exposes the same contract as `temporal_history_compare`, with the two artifacts as tool arguments.
+
+By default the comparison uses event types from the redacted timelines. It compares event details only when both artifacts include replayable History, then reports changed field names without returning payload values. Use the CLI or the browser library directly if you want to keep replay attachments on the machine that holds them.
+
 ## Host-managed commands
 
 A trusted `--module` can explicitly install the operations in `hostOperations`. Use `createLocalOperatorHost` for named embedded servers, Codec Servers, local OIDC sessions, and replay jobs, or provide your own handlers with the same contract. Each invocation accepts a preset name. The host supplies the executable, settings, session paths, workflow bundle, and History sources.

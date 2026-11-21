@@ -22,6 +22,7 @@ import {
   resolveOperatorConnection,
 } from './operator-configuration.js';
 import { readOperatorInput } from './operator-input.js';
+import { historyCompareOperation } from './history-comparison.js';
 import { doctorOperation } from './doctor.js';
 import { diagnoseTemporalConnection } from './server/doctor.js';
 import { createRemotePayloadCodec } from './server/codec-server.js';
@@ -33,6 +34,8 @@ import type { OperatorEnvelope } from './operator-receipts.js';
 import type { RequestContext } from './server/authorization.js';
 
 const usage = `Usage: temporal <operation-id | schema | mcp | doctor | server | codec | auth | history replay> [options]
+  --left PATH                Left incident artifact for history compare
+  --right PATH               Right incident artifact for history compare
   --workflow-id ID          Workflow identifier for workflow start, describe, or incident capture
   --run-id ID               Exact run for workflow describe or incident capture
   --include-replay-history  Attach encoded History to an incident capture
@@ -229,6 +232,8 @@ async function main() {
       'bearer-token-file': { type: 'string' },
       'oidc-session-file': { type: 'string' },
       'receipt-directory': { type: 'string' },
+      left: { type: 'string' },
+      right: { type: 'string' },
       'workflow-id': { type: 'string' },
       'run-id': { type: 'string' },
       'include-replay-history': { type: 'boolean' },
@@ -323,8 +328,10 @@ async function main() {
     const request: RequestContext = {
       principal: options.identity,
       scope,
-      authorize({ resource }) {
+      authorize({ resource, operation }) {
         if (resource.connectionId !== scope.connectionId) return 'forbidden';
+        if (operation.id === historyCompareOperation.descriptor.id)
+          return 'allowed';
         const inScope =
           'namespace' in resource
             ? resource.namespace === namespace
@@ -344,6 +351,7 @@ async function main() {
       // Doctor owns credential loading so it can report failures alongside independent checks.
       if (
         id === doctorOperation.descriptor.id ||
+        id === historyCompareOperation.descriptor.id ||
         id === schemaOperation.descriptor.id ||
         id.startsWith('host.')
       )

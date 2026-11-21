@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -9,6 +10,8 @@ import type { Client } from '@temporalio/client';
 import {
   activityOperations,
   doctorOperation,
+  compareIncidentHistories,
+  historyCompareOperation,
   incidentCaptureOperation,
   schemaOperation,
   type WorkflowExecution,
@@ -24,7 +27,7 @@ import {
 } from 'temporal-web';
 import { createHttpHandler, createTemporalOperator } from 'temporal-web/server';
 import { z } from 'zod';
-import { startTemporalServer, until } from './environment.ts';
+import { probeDefinition, startTemporalServer, until } from './environment.ts';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
 
 const exec = promisify(execFile);
@@ -49,6 +52,11 @@ export async function verifyOperatorParity(
   const origin = 'http://localhost';
   const { executor } = createTemporalOperator(client, {
     identity: 'parity-web',
+    historyExportMetadata: () => ({
+      workflowBundle: 'operator-parity',
+      dataConverter: 'temporal-sdk-default',
+      sdkVersion: 'fixture',
+    }),
   });
   const http = createHttpHandler({
     origin,
@@ -129,6 +137,7 @@ export async function verifyOperatorParity(
       {
         doctor: doctorOperation,
         incident: incidentCaptureOperation,
+        compare: historyCompareOperation,
         schema: schemaOperation,
       },
       workflowOperations,
@@ -190,7 +199,7 @@ export async function verifyOperatorParity(
       assert.deepEqual(mcpResult, described);
     }
     const incident = incidentCaptureOperation.descriptor.id;
-    const execution = {
+    const execution: WorkflowExecution = {
       kind: 'workflow-execution',
       connectionId: scope.connectionId,
       namespace,
@@ -265,6 +274,88 @@ export async function verifyOperatorParity(
         .replayHistory,
       { state: 'unavailable', code: 'UNSUPPORTED' },
     );
+
+    const distinct = await client.workflow.start('probeWorkflow', {
+      workflowId: `${prefix}-compare`,
+      taskQueue,
+      args: ['comparison-only-value'],
+      workflowExecutionTimeout: probeDefinition.timeoutSeconds * 1000,
+    });
+    await distinct.query('probeState');
+    await distinct.signal('finishProbe', 'done');
+    await distinct.result();
+    const rightExecution = {
+      ...execution,
+      workflowId: distinct.workflowId,
+      runId: distinct.firstExecutionRunId,
+    };
+    const replayCapture = async (execution: WorkflowExecution) => {
+      const result = await web(incident, {
+        execution,
+        includeReplayHistory: true,
+      });
+      assert.equal(result.ok, true, JSON.stringify(result));
+      const artifact = incidentCaptureOperation.output.parse(result.data);
+      assert.equal(artifact.replayHistory?.state, 'captured');
+      return artifact;
+    };
+    const left = await replayCapture(expected.execution);
+    const right = await replayCapture(rightExecution);
+    const compare = historyCompareOperation.descriptor.id;
+    for (const input of [
+      { left, right },
+      { left: expected, right },
+    ]) {
+      const comparison = compareIncidentHistories(input);
+      assert.equal(
+        comparison.mode,
+        input.left === left ? 'encoded' : 'timeline',
+      );
+      assert.deepEqual(await web(compare, input), {
+        version: 1,
+        ok: true,
+        data: comparison,
+      });
+      assert.deepEqual(await cli(compare, input, false), {
+        version: 1,
+        ok: true,
+        data: comparison,
+      });
+      assert.deepEqual(await tool(compare, input), {
+        version: 1,
+        ok: true,
+        data: comparison,
+      });
+      assert.ok(!JSON.stringify(comparison).includes('comparison-only-value'));
+    }
+    const leftPath = join(dirname(serverExecutable), 'left-incident.json');
+    const rightPath = join(dirname(serverExecutable), 'right-incident.json');
+    await Promise.all([
+      writeFile(leftPath, JSON.stringify(left)),
+      writeFile(rightPath, JSON.stringify(right)),
+    ]);
+    const { stdout: fileComparison } = await exec(process.execPath, [
+      operatorEntry,
+      'history',
+      'compare',
+      '--left',
+      leftPath,
+      '--right',
+      rightPath,
+    ]);
+    const compared = historyCompareOperation.output.parse(
+      JSON.parse(fileComparison).data,
+    );
+    assert.equal(compared.status, 'different');
+    assert.equal(compared.mode, 'encoded');
+    assert.deepEqual(compared.firstDivergence, {
+      reason: 'event-details',
+      left: { eventId: '1', eventType: 1 },
+      right: { eventId: '1', eventType: 1 },
+      changedFields: ['input'],
+    });
+    assert.equal(compared.left.runId, expected.execution.runId);
+    assert.equal(compared.right.runId, rightExecution.runId);
 
     const forbidden = {
       namespace: 'outside-operator-scope',

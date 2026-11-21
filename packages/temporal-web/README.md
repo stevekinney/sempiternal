@@ -12,6 +12,7 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. The integrat
 | `encodedHistorySchema`, `EncodedHistory`, `replayReportSchema`, `ReplayReport` | Validate an exact-Run encoded History export and interpret replay results from the CLI or an application-owned service. Both schemas are safe to import in a browser. |
 | `doctorOperation`, `doctorCheckSchema`, `doctorOutputSchema`, `DoctorInput`, `DoctorCheck`, `DoctorOutput`, `DoctorReport` | Request read-only connection diagnostics for a namespace and interpret connectivity, TLS, authentication, namespace, and codec checks. |
 | `incidentCaptureOperation`, `IncidentArtifact` | Capture the status, redacted History, Task Queue, and Worker state of an exact Workflow Run in one JSON artifact. |
+| `historyCompareOperation`, `compareIncidentHistories`, `HistoryComparison` | Compare two incident captures through the shared operation or directly in the browser or Node. |
 | `schemaOperation`, `describeOperationSchemas` | Discover installed operation descriptors and their input and output JSON Schemas through a scoped read, or generate the catalog from installed contracts locally. |
 | `HostOperation`, `serverStateSchema`, `codecStateSchema`, `authStatusSchema` | Validate requests and results for the host's explicitly installed management operations. |
 | `OperationTransport`, `RequestOptions`, `ResumableSubscription` | Execute an operation in a scoped transport with an optional abort signal and timeout. A subscription iterates batches from an explicit cursor. |
@@ -62,6 +63,14 @@ const artifact = await transport.execute(incidentCaptureOperation, {
 The artifact keeps Workflow and queue identifiers, status, timestamps, and operational metrics. The History timeline contains event IDs, types, and timestamps. It omits event attributes, payloads, and raw server observations. Worker identities and their statuses describe the Workflow's named Task Queue at capture time. Poller lists cover Workflow and Activity tasks on that queue. Registry results contain up to 100 matching Workers and indicate whether more are available. These reads happen independently, so conditions can change during capture.
 
 Set `includeReplayHistory: true` explicitly to request a separate `replayHistory` section. It requires the normal encoded History permissions, a terminal event, and the host's replay metadata callback. When captured, `replayHistory.data` is an `EncodedHistory` artifact that retains original payloads. Keep captures containing that field private.
+
+### Compare incident Histories
+
+Use `compareIncidentHistories({ left, right })` for an in-process comparison. Parse imported JSON with `historyCompareOperation.input` first. Use `transport.execute(historyCompareOperation, { left, right })` to run through a gateway that grants `temporal.history.compare`. It is a connection-scoped read of the supplied artifacts and makes no Temporal or Codec Server calls. HTTP hosts can set `maxBodyBytes` when accepting larger artifacts.
+
+The comparison aligns up to 25,000 consecutive events by recorded position and ignores event timestamps and envelope metadata. `status` is `match`, `different`, or `unavailable`. A match applies to the captured data in the reported `mode`. Any remaining event after the common prefix is unmatched. Both original execution references appear in the result, and each side of a divergence includes its original Event ID when available.
+
+The `timeline` mode compares event types. The `encoded` mode requires replay History from both captures and also compares their recorded event attributes. It compares wire values and payload bytes, ignoring object key order. It excludes top-level identity, request ID, observed History size, and execution expiration timestamp. A Workflow Start's own Workflow ID and own Run ID fields do not cause a difference between runs. The report includes changed field names and leaves original values in the supplied artifacts.
 
 ### `workflowOperations`
 
