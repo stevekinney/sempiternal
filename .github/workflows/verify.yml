@@ -28,7 +28,7 @@ jobs:
           sudo apt-get install --yes postgresql libpq-dev
           pnpm test:postgresql
       - run: pnpm test:parity
-      - run: pnpm test:agent-eval
+      - run: pnpm test:agent-evaluation
       - run: pnpm test:doctor
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm verify

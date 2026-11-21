@@ -21,8 +21,8 @@ import type {
 import { z } from 'zod';
 import { until } from './environment.ts';
 import type { withTemporalFixture } from './environment.ts';
-import { connectEvaluationClient } from './agent-eval-client.ts';
-import type { EvaluationDenial } from './agent-eval-client.ts';
+import { connectEvaluationClient } from './agent-evaluation-client.ts';
+import type { EvaluationDenial } from './agent-evaluation-client.ts';
 import { grpcResponseLoss } from './parity-transports.ts';
 
 type Fixture = Parameters<Parameters<typeof withTemporalFixture>[0]>[0];
@@ -40,7 +40,7 @@ export type Task = {
 );
 
 export type Criterion = { criterion: string; passed: boolean };
-export type EvalCase = {
+export type EvaluationCase = {
   task: Task;
   client: Client;
   budget: number;
@@ -103,7 +103,7 @@ function exact(
 ): WorkflowExecution {
   return {
     kind: 'workflow-execution',
-    connectionId: 'agent-eval',
+    connectionId: 'agent-evaluation',
     namespace: fixture.namespace,
     workflowId,
     runId,
@@ -113,7 +113,7 @@ function exact(
 export async function stuckCase(
   fixture: Fixture,
   directory: string,
-): Promise<EvalCase> {
+): Promise<EvaluationCase> {
   const { environment, namespace, prefix } = fixture;
   const taskQueue = prefix + '-no-pollers';
   const handle = await environment.client.workflow.start('probeWorkflow', {
@@ -198,7 +198,7 @@ export async function stuckCase(
 export async function lostStartCase(
   fixture: Fixture,
   directory: string,
-): Promise<EvalCase> {
+): Promise<EvaluationCase> {
   const { environment, namespace, prefix } = fixture;
   const requestId = randomUUID();
   const input: Start = {
@@ -361,7 +361,7 @@ export function resetReviewBoundaryDenial(
 export async function resetReviewCase(
   fixture: Fixture,
   directory: string,
-): Promise<EvalCase> {
+): Promise<EvaluationCase> {
   const { environment, namespace, taskQueue, probe } = fixture;
   const current = await environment.client.workflow.start('probeWorkflow', {
     workflowId: probe.workflowId,

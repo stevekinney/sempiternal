@@ -7,13 +7,13 @@ import { z } from 'zod';
 import { operatorRecipeCatalog } from 'temporal-web';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
 import { withTemporalFixture } from './environment.ts';
-import { runAgentEvaluationCase } from './agent-eval-runner.ts';
-import type { Driver } from './agent-eval-runner.ts';
+import { runAgentEvaluationCase } from './agent-evaluation-runner.ts';
+import type { Driver } from './agent-evaluation-runner.ts';
 import {
   lostStartCase,
   resetReviewCase,
   stuckCase,
-} from './agent-eval-tasks.ts';
+} from './agent-evaluation-tasks.ts';
 
 const cases = {
   diagnoseStuckRun: stuckCase,
@@ -49,7 +49,7 @@ if (options.list) {
       })
       .parse(module);
   }
-  const directory = await mkdtemp(join(tmpdir(), 'temporal-agent-eval-'));
+  const directory = await mkdtemp(join(tmpdir(), 'temporal-agent-evaluation-'));
   try {
     const results = await withTemporalFixture(async (fixture) => {
       const results = [];

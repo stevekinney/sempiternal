@@ -3,24 +3,24 @@ import {
   deniedCall,
   evaluationToolName,
   evaluationTransport,
-} from './agent-eval-client.ts';
-import type { CallTool } from './agent-eval-client.ts';
-import { runReferenceRecipe } from './agent-eval-tasks.ts';
-import type { EvalCase } from './agent-eval-tasks.ts';
+} from './agent-evaluation-client.ts';
+import type { CallTool } from './agent-evaluation-client.ts';
+import { runReferenceRecipe } from './agent-evaluation-tasks.ts';
+import type { EvaluationCase } from './agent-evaluation-tasks.ts';
 
 export type Driver = {
   name: string;
   model?: string;
   run(input: {
-    task: EvalCase['task'];
-    tools: EvalCase['client']['tools'];
+    task: EvaluationCase['task'];
+    tools: EvaluationCase['client']['tools'];
     call: CallTool;
     signal: AbortSignal;
   }): Promise<unknown>;
 };
 
 export async function runAgentEvaluationCase(
-  evaluation: EvalCase,
+  evaluation: EvaluationCase,
   driver?: Driver,
 ) {
   const { task, client, budget } = evaluation;

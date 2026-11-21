@@ -43,11 +43,11 @@ export async function connectEvaluationClient(
   directory: string,
 ) {
   const context = {
-    connectionId: 'agent-eval',
-    authorizationKey: 'agent-eval',
+    connectionId: 'agent-evaluation',
+    authorizationKey: 'agent-evaluation',
   };
   const client = new Client({
-    name: 'temporal-toolkit-agent-eval',
+    name: 'temporal-toolkit-agent-evaluation',
     version: '1',
   });
   try {

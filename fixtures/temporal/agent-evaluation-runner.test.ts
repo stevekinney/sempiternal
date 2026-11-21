@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { protocolVersion } from 'temporal-web';
-import { runAgentEvaluationCase } from './agent-eval-runner.ts';
+import { runAgentEvaluationCase } from './agent-evaluation-runner.ts';
 import {
   provesStartFromDescribe,
   resetReviewBoundaryDenial,
-} from './agent-eval-tasks.ts';
-import type { EvalCase } from './agent-eval-tasks.ts';
+} from './agent-evaluation-tasks.ts';
+import type { EvaluationCase } from './agent-evaluation-tasks.ts';
 
 test('the agent sees scoped tools and only authorized calls reach MCP', async () => {
   const execution = {
@@ -17,7 +17,7 @@ test('the agent sees scoped tools and only authorized calls reach MCP', async ()
     runId: 'run',
   } as const;
   const forwarded: unknown[] = [];
-  const evaluation: EvalCase = {
+  const evaluation: EvaluationCase = {
     task: {
       id: 'diagnoseStuckRun',
       goal: 'Diagnose the supplied run',

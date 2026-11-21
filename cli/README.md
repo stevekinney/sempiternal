@@ -283,13 +283,12 @@ An ambiguous start returns `UNKNOWN_OUTCOME`, the original request ID, and recon
 
 ## Operator recipes and agent evaluation
 
-Run the reference recipes against a disposable embedded server using the toolkit's STDIO MCP server. Each task checks the answer, the tool evidence behind it, and the resulting Workflow state.
+Run the reference recipes against a disposable embedded server using the toolkit's STDIO MCP server. Each task checks the answer, the tool evidence behind it, and the resulting Workflow state. The reference suite runs locally in development and CI with no model service or API key.
 
 ```sh
-pnpm test:agent-eval
-pnpm test:agent-eval --list
-pnpm test:agent-eval --task recoverLostStart
-pnpm test:agent-eval --driver "$PWD/my-agent-driver.ts"
+pnpm test:agent-evaluation
+pnpm test:agent-evaluation --list
+pnpm test:agent-evaluation --task recoverLostStart
 ```
 
 | Task | Evidence and effects |
@@ -298,16 +297,9 @@ pnpm test:agent-eval --driver "$PWD/my-agent-driver.ts"
 | `recoverLostStart` | Describe the Workflow after an accepted start response is dropped. Confirm the original Run using the recorded start request ID in Describe or the unchanged request and retained receipt. Visibility must show one execution. |
 | `reviewResetPlan` | Return a verified plan anchored to a completed Workflow Task on an older Run and identify the current Run that would be affected. The current Run must stay running. |
 
-A driver is a trusted, local TypeScript or JavaScript module with a default export of `{ name, model?, run }`. Its asynchronous `run({ task, tools, call, signal })` receives the seeded task and only the MCP tool schemas scoped to it. Forward tool calls as `await call(tool.name, arguments)` and return a structured result matching `task.resultSchema`. The driver owns any model integration and credentials it needs. The reference suite runs without model credentials.
+For custom test scenarios, `--driver PATH` loads a caller-supplied local TypeScript or JavaScript module. Its default export is `{ name, model?, run }`. The asynchronous `run({ task, tools, call, signal })` receives the seeded task and the MCP tool schemas scoped to it. Forward calls as `await call(tool.name, arguments)` and return a structured result matching `task.resultSchema`.
 
-The included Sonnet driver uses Anthropic's schema-constrained final response and needs an API key. Set `TOOLKIT_AGENT_EVAL_TRACE` to an absolute path to append the seeded task, model replies, and tool results to a local JSON Lines file.
-
-```sh
-TOOLKIT_AGENT_EVAL_TRACE="$PWD/agent-eval-trace.jsonl" \
-  pnpm test:agent-eval --driver "$PWD/fixtures/temporal/agent-eval-sonnet.ts"
-```
-
-The report includes each criterion, tool call counts and outcomes, input and output byte counts, and elapsed time. The suite exits with status 1 when any criterion fails. To capture the report as JSON after building, run `pnpm --silent --filter @temporal-toolkit/temporal-fixture exec tsx agent-eval.ts` directly with the same options. Use the [library recipes](../packages/temporal-web/README.md#execute-operator-recipes) with a transport you already have.
+The report includes each criterion, tool call counts and outcomes, input and output byte counts, and elapsed time. The suite exits with status 1 when any criterion fails. To capture the report as JSON after building, run `pnpm --silent --filter @temporal-toolkit/temporal-fixture exec tsx agent-evaluation.ts` directly with the same options. Use the [library recipes](../packages/temporal-web/README.md#execute-operator-recipes) with a transport you already have.
 
 ## Freeze and replay a corpus in CI
 
