@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { once } from 'node:events';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { spawn, spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { test } from 'node:test';
+import { randomUUID } from 'node:crypto';
+import { promisify } from 'node:util';
 
 const project = process.cwd();
 const binDirectory = join(project, 'node_modules', '.bin');
@@ -29,6 +31,7 @@ type TemporalClient = {
 
 type WorkflowHandle = {
   describe(): Promise<{ status: { name: string }; runId: string }>;
+  result(): Promise<unknown>;
   fetchHistory(): Promise<{ events?: readonly { eventType: number }[] }>;
 };
 
@@ -136,7 +139,177 @@ function assertNoGoOverride() {
   );
 }
 
-test('installed temporal CLI starts a native server and preserves workflow state/history', async () => {
+async function verifyPackagedWorkflow(
+  address: string,
+  namespace: string,
+  client: TemporalClient,
+) {
+  const { z } = requireFromProject('zod') as typeof import('zod');
+  const { Worker, NativeConnection } = requireFromProject(
+    '@temporalio/worker',
+  ) as {
+    Worker: {
+      create(options: {
+        connection: Connection;
+        namespace: string;
+        taskQueue: string;
+        workflowsPath: string;
+      }): Promise<{ runUntil<T>(callback: () => Promise<T>): Promise<T> }>;
+    };
+    NativeConnection: {
+      connect(options: { address: string }): Promise<Connection>;
+    };
+  };
+  const { Client: McpClient } = requireFromProject(
+    '@modelcontextprotocol/sdk/client/index.js',
+  ) as {
+    Client: new (identity: { name: string; version: string }) => {
+      connect(transport: unknown): Promise<void>;
+      callTool(input: {
+        name: string;
+        arguments: Record<string, unknown>;
+      }): Promise<unknown>;
+      close(): Promise<void>;
+    };
+  };
+  const { StdioClientTransport } = requireFromProject(
+    '@modelcontextprotocol/sdk/client/stdio.js',
+  ) as {
+    StdioClientTransport: new (options: {
+      command: string;
+      args: string[];
+    }) => unknown;
+  };
+  const workflowsPath = join(project, 'acceptance-workflow.cjs');
+  writeFileSync(
+    workflowsPath,
+    `
+const { condition, defineQuery, defineSignal, setHandler } = require('@temporalio/workflow');
+exports.acceptanceWorkflow = async () => {
+  let released = false;
+  setHandler(defineQuery('ready'), () => true);
+  setHandler(defineSignal('release'), () => { released = true; });
+  await condition(() => released);
+  return 'released';
+};
+`,
+  );
+  const taskQueue = 'installed-acceptance';
+  const workflowId = `installed-cli-workflow-${process.pid}`;
+  const endpoint = ['--address', address, '--namespace', namespace];
+  const execute = promisify(execFile);
+  const response = z.object({
+    version: z.literal(1),
+    ok: z.literal(true),
+    data: z.unknown(),
+  });
+  const native = await NativeConnection.connect({ address });
+  try {
+    const worker = await Worker.create({
+      connection: native,
+      namespace,
+      taskQueue,
+      workflowsPath,
+    });
+    await worker.runUntil(async () => {
+      const { stdout } = await execute(temporalCli, [
+        'workflow',
+        'start',
+        ...endpoint,
+        '--receipt-directory',
+        join(project, 'receipts'),
+        '--workflow-id',
+        workflowId,
+        '--workflow-type',
+        'acceptanceWorkflow',
+        '--task-queue',
+        taskQueue,
+        '--request-id',
+        randomUUID(),
+      ]);
+      const started = z
+        .object({
+          execution: z.object({
+            kind: z.literal('workflow-execution'),
+            connectionId: z.string(),
+            namespace: z.string(),
+            workflowId: z.string(),
+            runId: z.uuid(),
+          }),
+        })
+        .parse(response.parse(JSON.parse(stdout)).data);
+      assert.equal(started.execution.workflowId, workflowId);
+      const control = new McpClient({
+        name: 'installed-temporal-walkthrough',
+        version: '1',
+      });
+      await control.connect(
+        new StdioClientTransport({
+          command: temporalCli,
+          args: ['mcp', ...endpoint],
+        }),
+      );
+      try {
+        const tool = async (name: string, input: Record<string, unknown>) => {
+          const value = z
+            .object({ structuredContent: z.unknown() })
+            .parse(
+              await control.callTool({ name, arguments: input }),
+            ).structuredContent;
+          assert.equal(
+            z.object({ ok: z.boolean() }).parse(value).ok,
+            true,
+            JSON.stringify(value),
+          );
+          return response.parse(value).data;
+        };
+        const execution = started.execution;
+        const ready = z
+          .object({ result: z.tuple([z.object({ data: z.string() })]) })
+          .parse(
+            await tool('temporal_workflow_query', {
+              execution,
+              name: 'ready',
+              arguments: { encoding: 'application', values: [] },
+            }),
+          );
+        assert.equal(
+          JSON.parse(
+            Buffer.from(ready.result[0].data, 'base64').toString('utf8'),
+          ),
+          true,
+        );
+        const described = z
+          .object({ status: z.string() })
+          .parse(
+            await tool('temporal_workflow_describe', { selector: execution }),
+          );
+        assert.equal(described.status, 'running');
+        await tool('temporal_workflow_signal', {
+          execution,
+          name: 'release',
+          requestId: randomUUID(),
+          arguments: { encoding: 'application', values: [] },
+        });
+        const handle = client.workflow.getHandle(workflowId, execution.runId);
+        assert.equal(await handle.result(), 'released');
+        const completed = z
+          .object({ status: z.string() })
+          .parse(
+            await tool('temporal_workflow_describe', { selector: execution }),
+          );
+        assert.equal(completed.status, 'completed');
+        assert.equal((await handle.fetchHistory()).events?.[0]?.eventType, 1);
+      } finally {
+        await control.close();
+      }
+    });
+  } finally {
+    await native.close();
+  }
+}
+
+test('packed CLI, SDK Worker, and MCP complete an exact Workflow Run', async () => {
   assertNoGoOverride();
   assert.ok(existsSync(temporalCli), `missing installed CLI: ${temporalCli}`);
   const nativePackage = `temporal-server-${process.platform}-${process.arch}`;
@@ -178,22 +351,7 @@ test('installed temporal CLI starts a native server and preserves workflow state
     assert.deepEqual(ready.namespaces, [namespace]);
     const { client, connection } = await clientAt(ready.address, namespace);
     try {
-      const workflowId = `installed-cli-workflow-${process.pid}`;
-      const started = await client.workflow.start('acceptanceWorkflow', {
-        workflowId,
-        taskQueue: 'acceptance-task-queue',
-      });
-      const described = await started.describe();
-      assert.equal(described.status.name, 'RUNNING');
-      assert.ok(described.runId);
-      const history = await client.workflow
-        .getHandle(workflowId, described.runId)
-        .fetchHistory();
-      assert.ok((history.events?.length ?? 0) >= 1);
-      assert.equal(
-        history.events?.[0]?.eventType,
-        1, // EVENT_TYPE_WORKFLOW_EXECUTION_STARTED
-      );
+      await verifyPackagedWorkflow(ready.address, namespace, client);
     } finally {
       await connection.close();
     }

@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import toolchain from './toolchain.json' with { type: 'json' };
 
 const { values } = parseArgs({ options: { host: { type: 'boolean' } } });
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -31,6 +32,7 @@ function installationManifest(nativePath: string) {
     name: 'installed-temporal-server-test',
     version: '0.0.0',
     private: true,
+    dependencies: { '@temporalio/worker': toolchain.temporalSdk },
     overrides: { [nativePackage]: `file:${nativePath}` },
   });
 }
