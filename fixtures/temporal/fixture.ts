@@ -114,6 +114,7 @@ if (command === 'verify') {
                 taskQueue,
                 prefix,
                 workflowBundle,
+                probe,
               )
             : undefined,
         lifecycle:

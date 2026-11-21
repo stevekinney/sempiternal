@@ -3,10 +3,11 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { ReplayWorkerOptions } from '@temporalio/worker';
-import { replayHistories } from './server/replay.js';
+import { readLocalFile } from './operator-configuration.js';
+import { replayCorpus, replayHistories } from './server/replay.js';
 
 const usage =
-  'Usage: temporal history replay --bundle PATH --history FILE_OR_DIRECTORY [--history FILE_OR_DIRECTORY ...] [--module PATH]';
+  'Usage: temporal history replay --bundle PATH (--corpus FILE | --history FILE_OR_DIRECTORY [--history FILE_OR_DIRECTORY ...]) [--module PATH]';
 
 async function* historyFiles(paths: readonly string[]) {
   for (const path of paths) {
@@ -45,6 +46,7 @@ export async function runOperatorReplay(arguments_: readonly string[]) {
     options: {
       bundle: { type: 'string' },
       history: { type: 'string', multiple: true },
+      corpus: { type: 'string' },
       module: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -53,7 +55,13 @@ export async function runOperatorReplay(arguments_: readonly string[]) {
     process.stdout.write(usage + '\n');
     return;
   }
-  if (!values.bundle || !values.history?.length) throw new Error(usage);
+  if (
+    !values.bundle ||
+    (values.corpus === undefined
+      ? !values.history?.length
+      : !values.corpus || values.history !== undefined)
+  )
+    throw new Error(usage);
   const { DefaultLogger, Runtime } = await import('@temporalio/worker');
   Runtime.install({
     logger: new DefaultLogger('WARN'),
@@ -66,10 +74,16 @@ export async function runOperatorReplay(arguments_: readonly string[]) {
     throw new Error(
       'The replay module must default-export SDK replay options.',
     );
-  const report = await replayHistories(readHistories(values.history), {
+  const workerOptions = {
     ...options,
     workflowBundle: { codePath: resolve(values.bundle) },
-  });
+  };
+  const report = values.corpus
+    ? await replayCorpus(
+        JSON.parse(await readLocalFile(values.corpus, 20 * 1024 * 1024)),
+        workerOptions,
+      )
+    : await replayHistories(readHistories(values.history ?? []), workerOptions);
   process.stdout.write(JSON.stringify(report) + '\n');
   if (report.results.some((result) => result.status !== 'passed'))
     process.exitCode = 1;

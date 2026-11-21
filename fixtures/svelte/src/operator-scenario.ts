@@ -2,6 +2,8 @@ import {
   doctorOperation,
   compareIncidentHistories,
   historyCompareOperation,
+  historyCorpusCaptureOperation,
+  verifyReplayCorpus,
   hostOperations,
   incidentCaptureOperation,
   operationRequestSchema,
@@ -20,6 +22,15 @@ export async function sharedOperatorContracts(
   const describe = workflowOperations.describe;
   const start = workflowOperations.start;
   const requests: string[] = [];
+  const replayMetadata = {
+    workflowBundle: 'example',
+    dataConverter: 'example',
+    sdkVersion: 'example',
+  };
+  const corpusInput = {
+    namespace: execution.namespace,
+    runs: [{ workflowId: execution.workflowId, runId: execution.runId }],
+  };
   const transport = createHttpTransport({
     endpoint: '/temporal',
     context,
@@ -60,6 +71,69 @@ export async function sharedOperatorContracts(
               namespace: pass,
               codec: pass,
             },
+          },
+        });
+      }
+      if (request.operation === historyCorpusCaptureOperation.descriptor.id) {
+        historyCorpusCaptureOperation.input.parse(request.input);
+        return Response.json({
+          version: 1,
+          ok: true,
+          data: {
+            version: 1,
+            mode: 'replay-corpus',
+            selection: {
+              kind: 'exact',
+              connectionId: execution.connectionId,
+              namespace: execution.namespace,
+              source: 'history',
+            },
+            capturedAt: 1,
+            entries: [
+              {
+                state: 'captured',
+                history: {
+                  version: 1,
+                  mode: 'encoded',
+                  execution,
+                  metadata: replayMetadata,
+                  history: {
+                    events: [
+                      {
+                        eventId: '1',
+                        eventType: 1,
+                        workflowExecutionStartedEventAttributes: {},
+                      },
+                      {
+                        eventId: '2',
+                        eventType: 2,
+                        workflowExecutionCompletedEventAttributes: {},
+                      },
+                    ],
+                  },
+                },
+              },
+            ],
+            sha256:
+              '3b276b01e39a9a7c92d99e8a7a6963febb3a0804e5c47cd712a7fd5f80db9dd5',
+          },
+        });
+      }
+      if (request.operation === hostOperations.historyReplay.descriptor.id) {
+        hostOperations.historyReplay.input.parse(request.input);
+        return Response.json({
+          version: 1,
+          ok: true,
+          data: {
+            version: 1,
+            results: [
+              {
+                name: 'corpus example',
+                status: 'passed',
+                execution,
+                metadata: replayMetadata,
+              },
+            ],
           },
         });
       }
@@ -296,6 +370,36 @@ export async function sharedOperatorContracts(
     } finally {
       explanation.dispose();
     }
+    const corpusResource = createReadResource({
+      operationId: historyCorpusCaptureOperation.descriptor.id,
+      readInput: () => corpusInput,
+      key: () => execution.runId,
+      scopeKey,
+      read: (input, signal) =>
+        transport.execute(historyCorpusCaptureOperation, input, { signal }),
+    });
+    try {
+      await corpusResource.refresh();
+      const corpus = await verifyReplayCorpus(corpusResource.result?.data);
+      const entry = corpus.entries[0];
+      check(
+        entry?.state === 'captured' &&
+          entry.history.execution.runId === execution.runId,
+        'Replay corpus did not preserve the exact run',
+      );
+      const replayPreset = { preset: 'corpus-example' };
+      const report = await commands.run(
+        hostOperations.historyReplay.descriptor,
+        hostOperations.historyReplay.reference(replayPreset, context),
+        () => transport.execute(hostOperations.historyReplay, replayPreset),
+      );
+      check(
+        report.results[0]?.status === 'passed',
+        'Corpus replay did not publish its result',
+      );
+    } finally {
+      corpusResource.dispose();
+    }
     const preset = { preset: 'example' };
     const codec = await commands.run(
       hostOperations.codecStart.descriptor,
@@ -305,7 +409,7 @@ export async function sharedOperatorContracts(
     check(codec.state === 'running', 'Codec start did not publish its state');
     check(
       requests.join(',') ===
-        'workflow.start,workflow.describe,connection.doctor,incident.capture,history.compare,workflow.explain,host.codec.start',
+        'workflow.start,workflow.describe,connection.doctor,incident.capture,history.compare,workflow.explain,history.corpus.capture,host.history.replay,host.codec.start',
       'Unexpected gateway operation',
     );
   } finally {

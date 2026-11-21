@@ -14,6 +14,7 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. The integrat
 | `incidentCaptureOperation`, `IncidentArtifact` | Capture the status, redacted History, Task Queue, and Worker state of an exact Workflow Run in one JSON artifact. |
 | `historyCompareOperation`, `compareIncidentHistories`, `HistoryComparison` | Compare two incident captures through the shared operation or directly in the browser or Node. |
 | `workflowExplainOperation`, `WorkflowExplanation` | Explain one exact run with recorded Event IDs, current pending work, and a Task Queue snapshot. |
+| `historyCorpusCaptureOperation`, `replayCorpusSchema`, `ReplayCorpus`, `verifyReplayCorpus` | Capture and validate a portable, checksummed replay corpus for ordered exact runs. |
 | `schemaOperation`, `describeOperationSchemas` | Discover installed operation descriptors and their input and output JSON Schemas through a scoped read, or generate the catalog from installed contracts locally. |
 | `HostOperation`, `serverStateSchema`, `codecStateSchema`, `authStatusSchema` | Validate requests and results for the host's explicitly installed management operations. |
 | `OperationTransport`, `RequestOptions`, `ResumableSubscription` | Execute an operation in a scoped transport with an optional abort signal and timeout. A subscription iterates batches from an explicit cursor. |
@@ -42,6 +43,12 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. The integrat
 | `suggestWorkflowReads` | Turn missing, stale, or incomplete exact-run Describe and History observations into finite read suggestions. A fresh, gap-free partial History may carry a cursor. |
 | `ReplayMetadata`, `exportEncodedHistory` | Restore a complete, gap-free index to the SDK replay layout, with original protobuf field names and encoded payloads. Include bundle, SDK, and converter metadata. |
 | `WorkflowStreamCursor`, `WorkflowStreamFrame`, `createWorkflowStreamSubscription` | Observe an explicitly registered exact run with topic filtering and bounded batches. Persist a cursor after processing its batch. Truncation, drain, and a Continue-as-New successor are explicit frames. |
+
+### Freeze a replay corpus
+
+Call `transport.execute(historyCorpusCaptureOperation, { namespace, runs })`, passing up to 20 distinct `{ workflowId, runId }` pairs in the order you want to replay. Capture requires a namespace grant and the existing exact-run encoded History export grants. The host supplies replay metadata through `historyExportMetadata`. Pass `source: 'allow-archive'` to permit archived History. Captured entries carry the encoded History and provenance. Unavailable entries record the exact execution and failure code. The combined encoded Histories have a 16 MiB budget.
+
+Save the whole JSON artifact and use `verifyReplayCorpus` to check the scope, exact identifiers, and SHA-256 checksum. The checksum covers the manifest and the Histories with sorted object keys and preserved array order. Use Web Crypto in a secure browser context. The checksum detects accidental alteration. Protect the stored artifact using the access controls appropriate for encoded application payloads.
 
 ### Explain a Workflow run
 
@@ -234,6 +241,8 @@ Use the executor with `createHttpHandler` and supply your host's authentication 
 For `doctor`, bind the diagnostic callback to the authorized connection's configuration. Its public input supplies the namespace, and the host supplies credentials and network destinations. For host management, configure named presets and grant access using the operation's authorization action. Treat replay inputs, executable paths, and credential locations as host configuration. Use a separate controller or authorization callback when different users own different presets.
 
 ## `temporal-web/server/replay`
+
+Pass the saved corpus and SDK replay options to `replayCorpus` to verify the artifact and replay all exact runs in order. An invalid or incomplete corpus fails before replay. Configure `createLocalOperatorHost` with a named replay preset that loads an approved artifact and candidate bundle to make it available through `hostOperations.historyReplay`. CI can use the same corpus and SDK options without a Temporal connection. Encoded references preserve their original storage locations and still depend on the configured resolver.
 
 Call `replayHistories` with inputs and SDK options. It accepts an iterable or async iterable of `ReplayInput` records, each with a `name` and an encoded `history`. It runs one SDK replay Worker and returns a `ReplayReport`. Install the matching `@temporalio/worker` version. Supply the candidate Workflow bundle and any required Data Converter and interceptors through SDK replay options.
 

@@ -12,6 +12,7 @@ import {
   doctorOperation,
   compareIncidentHistories,
   historyCompareOperation,
+  historyCorpusCaptureOperation,
   incidentCaptureOperation,
   schemaOperation,
   type WorkflowExecution,
@@ -30,6 +31,7 @@ import { createHttpHandler, createTemporalOperator } from 'temporal-web/server';
 import type { RequestContext } from 'temporal-web/server';
 import { z } from 'zod';
 import { probeDefinition, startTemporalServer, until } from './environment.ts';
+import { verifyReplayCorpusParity } from './replay-corpus-parity.ts';
 import { verifyWorkflowExplainParity } from './workflow-explain-parity.ts';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
 
@@ -53,13 +55,14 @@ export async function verifyOperatorParity(
 ) {
   const scope = { connectionId: 'local', authorizationKey: randomUUID() };
   const origin = 'http://localhost';
+  const replayMetadata = {
+    workflowBundle: 'operator-parity',
+    dataConverter: 'temporal-sdk-default',
+    sdkVersion: 'fixture',
+  };
   const { executor } = createTemporalOperator(client, {
     identity: 'parity-web',
-    historyExportMetadata: () => ({
-      workflowBundle: 'operator-parity',
-      dataConverter: 'temporal-sdk-default',
-      sdkVersion: 'fixture',
-    }),
+    historyExportMetadata: () => replayMetadata,
   });
   const request: RequestContext = {
     principal: 'parity-web',
@@ -82,6 +85,12 @@ export async function verifyOperatorParity(
     '--receipt-directory',
     join(dirname(serverExecutable), 'operator-receipts'),
   ];
+  const metadataModule = join(dirname(serverExecutable), 'replay-metadata.mjs');
+  await writeFile(
+    metadataModule,
+    `export default ({ identity }) => ({ identity, historyExportMetadata: () => (${JSON.stringify(replayMetadata)}) });`,
+  );
+  const moduleArgs = ['--module', metadataModule];
   const cli = async (operation: string, input: unknown, cluster = true) => {
     let stdout: string;
     let exitCode = 0;
@@ -90,6 +99,7 @@ export async function verifyOperatorParity(
         operatorEntry,
         operation,
         ...args,
+        ...moduleArgs,
         ...(cluster ? ['--cluster'] : []),
         '--input',
         JSON.stringify(input),
@@ -132,7 +142,7 @@ export async function verifyOperatorParity(
     await mcp.connect(
       new StdioClientTransport({
         command: process.execPath,
-        args: [operatorEntry, 'mcp', ...args, '--cluster'],
+        args: [operatorEntry, 'mcp', ...args, ...moduleArgs, '--cluster'],
       }),
     );
     const { stdout } = await exec(process.execPath, [operatorEntry, 'schema']);
@@ -142,6 +152,7 @@ export async function verifyOperatorParity(
         doctor: doctorOperation,
         incident: incidentCaptureOperation,
         compare: historyCompareOperation,
+        corpus: historyCorpusCaptureOperation,
         explain: workflowExplainOperation,
         schema: schemaOperation,
       },
@@ -310,6 +321,13 @@ export async function verifyOperatorParity(
       workflowId: distinct.workflowId,
       runId: distinct.firstExecutionRunId,
     };
+    await verifyReplayCorpusParity(expected.execution, rightExecution, {
+      web,
+      cli,
+      tool,
+      executor,
+      request,
+    });
     const replayCapture = async (execution: WorkflowExecution) => {
       const result = await web(incident, {
         execution,

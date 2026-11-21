@@ -8,8 +8,8 @@ import { promisify } from 'node:util';
 import { bundleWorkflowCode } from '@temporalio/worker';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import { hostOperations, replayReportSchema } from 'temporal-web';
-import type { EncodedHistory } from 'temporal-web';
-import { replayHistories } from 'temporal-web/server/replay';
+import type { EncodedHistory, ReplayCorpus } from 'temporal-web';
+import { replayCorpus, replayHistories } from 'temporal-web/server/replay';
 import {
   createLocalOperatorHost,
   createOperationExecutor,
@@ -22,6 +22,7 @@ const execute = promisify(execFile);
 export async function verifyReplayRunner(
   history: EncodedHistory,
   workflowBundle: WorkflowBundleWithSourceMap,
+  corpus: ReplayCorpus,
 ) {
   const report = await replayHistories(
     [
@@ -51,8 +52,7 @@ export async function verifyReplayRunner(
 
   await using host = createLocalOperatorHost({
     replays: {
-      fixture: () =>
-        replayHistories([{ name: 'encoded', history }], { workflowBundle }),
+      fixture: () => replayCorpus(corpus, { workflowBundle }),
     },
   });
   const scope = { connectionId: 'fixture', authorizationKey: 'replay-test' };
@@ -65,10 +65,21 @@ export async function verifyReplayRunner(
     { principal: 'tester', scope, authorize: () => 'allowed' },
   );
   assert.ok(result.ok);
-  assert.equal(
-    replayReportSchema.parse(result.data).results[0]?.status,
-    'passed',
-  );
+  const expectedRunIds = corpus.entries.map((entry) => {
+    assert.equal(entry.state, 'captured');
+    return entry.history.execution.runId;
+  });
+  const assertSuccessfulReplay = (data: unknown) => {
+    const { results } = replayReportSchema.parse(data);
+    assert.deepEqual(
+      results.map((result) => {
+        assert.equal(result.status, 'passed');
+        return result.execution.runId;
+      }),
+      expectedRunIds,
+    );
+  };
+  assertSuccessfulReplay(result.data);
 
   const incompatible = await bundleWorkflowCode({
     workflowsPath: fileURLToPath(
@@ -108,19 +119,42 @@ export async function verifyReplayRunner(
       ['passed'],
     );
 
+    const corpusFile = join(directory, 'corpus.json');
+    await writeFile(corpusFile, JSON.stringify(corpus), { mode: 0o600 });
+    const corpusArgs = [
+      operatorEntry,
+      'history',
+      'replay',
+      '--bundle',
+      bundle,
+      '--corpus',
+      corpusFile,
+    ];
+    const first = await execute(process.execPath, corpusArgs);
+    const repeated = await execute(process.execPath, corpusArgs);
+    assert.deepEqual(JSON.parse(first.stdout), JSON.parse(repeated.stdout));
+    assertSuccessfulReplay(JSON.parse(first.stdout));
     await writeFile(bundle, incompatible.code);
-    await assert.rejects(execute(process.execPath, args), (error: unknown) => {
-      assert.ok(error instanceof Error && 'code' in error && 'stdout' in error);
-      assert.equal(error.code, 1);
-      assert.equal(typeof error.stdout, 'string');
-      assert.deepEqual(
-        replayReportSchema
-          .parse(JSON.parse(error.stdout as string))
-          .results.map((result) => result.status),
-        ['nondeterministic'],
+    for (const replayArgs of [args, corpusArgs])
+      await assert.rejects(
+        execute(process.execPath, replayArgs),
+        (error: unknown) => {
+          assert.ok(
+            error instanceof Error && 'code' in error && 'stdout' in error,
+          );
+          assert.equal(error.code, 1);
+          assert.equal(typeof error.stdout, 'string');
+          assert.deepEqual(
+            replayReportSchema
+              .parse(JSON.parse(error.stdout as string))
+              .results.map((result) => result.status),
+            replayArgs === corpusArgs
+              ? expectedRunIds.map(() => 'nondeterministic')
+              : ['nondeterministic'],
+          );
+          return true;
+        },
       );
-      return true;
-    });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

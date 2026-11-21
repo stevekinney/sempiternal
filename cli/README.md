@@ -226,6 +226,22 @@ Start writes a local receipt before the RPC. The receipt binds the endpoint, eff
 
 An ambiguous start returns `UNKNOWN_OUTCOME`, the original request ID, and reconciliation guidance. Keep the receipt directory available across invocations with `--receipt-directory`. Describe the Workflow and use available evidence to correlate the Run to the original request. A Workflow ID alone cannot identify which start created a Run. Retry only if the operation's verified idempotency rules permit it, with the original target, arguments, and request ID.
 
+## Freeze and replay a corpus in CI
+
+Provide `--module` with a trusted operator module that supplies `historyExportMetadata(execution)`. Put the namespace and the ordered set of exact runs in `runs.json`, using fields `namespace` and `runs`. Each run has a `workflowId` and `runId`. Capture explicitly exports encoded Histories, so store the resulting file as application data.
+
+```sh
+umask 077
+temporal history corpus capture --profile development --module ./operator.mjs \
+  --request-file runs.json | jq -e '.data // empty' > corpus.json
+
+temporal history replay --bundle ./workflow-bundle.js --corpus corpus.json
+```
+
+Replay verifies the checksum and rejects a corpus with any unavailable History. It reads the saved files offline and exits with status 1 on a failed replay. Supply any required Data Converter through the replay command's own `--module` flag. Histories with external payload references still need the configured storage resolver.
+
+MCP exposes capture as `temporal_history_corpus_capture`. Configure an approved corpus and candidate bundle under a host replay preset to run it with `temporal_host_history_replay`.
+
 ## Replay encoded Histories in CI
 
 Install the toolkit with the matching `@temporalio/worker` version and build a candidate Workflow bundle. Capture complete Histories for closed Runs with `temporal history export`. Supply an exact Run reference and a trusted operator module that provides `historyExportMetadata`, then save each result's `data` field.

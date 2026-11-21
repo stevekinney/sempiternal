@@ -1,5 +1,6 @@
 import proto from '@temporalio/proto';
 import type { ReplayWorkerOptions } from '@temporalio/worker';
+import { verifyReplayCorpus } from '../replay-corpus.js';
 import { encodedHistorySchema } from '../replay.js';
 import { inspectHistoryEvent, isHistoryClose } from '../history-events.js';
 import type { EncodedHistory, ReplayReport } from '../replay.js';
@@ -73,4 +74,19 @@ export async function replayHistories(
   if (pending)
     throw new Error('The replay Worker exited before returning a result.');
   return { version: 1, results };
+}
+
+/** Verify and replay a complete frozen corpus offline against a candidate bundle. */
+export async function replayCorpus(
+  corpus: unknown,
+  options: ReplayWorkerOptions,
+): Promise<ReplayReport> {
+  const verified = await verifyReplayCorpus(corpus);
+  const inputs = verified.entries.map((entry): ReplayInput => {
+    if (entry.state !== 'captured')
+      throw new Error('Replay corpus contains unavailable Histories.');
+    const { workflowId, runId } = entry.history.execution;
+    return { name: `${workflowId}/${runId}`, history: entry.history };
+  });
+  return replayHistories(inputs, options);
 }

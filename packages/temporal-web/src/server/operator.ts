@@ -16,6 +16,7 @@ import { createOperationExecutor, installOperation } from './execute.js';
 import type { CallContext } from './execute.js';
 import { installIncidentCapture } from './incident.js';
 import { createNexusOperations } from './nexus.js';
+import { installReplayCorpusCapture } from './replay-corpus.js';
 import { createPayloadOperations } from './payload-operations.js';
 import { createWorkerOperations } from './workers.js';
 import { createWorkflowControlOperations } from './workflow-controls.js';
@@ -73,6 +74,9 @@ export function createTemporalOperator(
   operations.push(
     installOperation(historyCompareOperation, async (input) =>
       compareIncidentHistories(input),
+    ),
+    installReplayCorpusCapture((...arguments_) =>
+      executor.execute(...arguments_),
     ),
     installWorkflowExplain((...arguments_) => executor.execute(...arguments_)),
     installIncidentCapture((...arguments_) => executor.execute(...arguments_)),

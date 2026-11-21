@@ -8,6 +8,7 @@ import { createHttpTransport } from 'temporal-web/http';
 import {
   bytesToBase64,
   incidentCaptureOperation,
+  historyCorpusCaptureOperation,
   workflowOperations,
   workerOperations,
 } from 'temporal-web';
@@ -58,6 +59,7 @@ export async function verifyWorkflowOperations(
   taskQueue: string,
   prefix: string,
   workflowBundle: WorkflowBundleWithSourceMap,
+  probe: { workflowId: string; runId: string },
 ) {
   const replay = {
     workflowBundle: createHash('sha256')
@@ -153,7 +155,12 @@ export async function verifyWorkflowOperations(
     execution,
   });
   assert.deepEqual(exported.metadata, replay);
-  await verifyReplayRunner(exported, workflowBundle);
+  const { workflowId, runId } = execution;
+  const corpus = await transport.execute(historyCorpusCaptureOperation, {
+    namespace,
+    runs: [{ workflowId, runId }, probe],
+  });
+  await verifyReplayRunner(exported, workflowBundle, corpus);
 
   const events = [];
   let cursor: string | undefined;
