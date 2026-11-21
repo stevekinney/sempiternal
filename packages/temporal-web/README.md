@@ -110,6 +110,18 @@ Use `metadata`, `stackTrace`, and `trace`, or their individual `workflowMetadata
 
 `prepare` reads an existing resource for one requested diff, and `apply` rechecks the digest and live state before changing it. Both use `reconciliationDesiredSchema`, `reconciliationPlanSchema`, `ReconciliationDesired`, `ReconciliationPlan`, and `verifyReconciliationPlan`. Omitted fields are retained. Search Attribute removal, Nexus description removal, and manager clearing use `clear` explicitly.
 
+### `taskQueueVersioningOperations`
+
+Use `compatibility` and `updateCompatibility` for legacy version sets. Each set identifies its `defaultBuildId`. `reachability` inspects one Task Queue and names states such as `open-workflows` and `not-evaluated`. `rules` and `updateRules` return typed assignment and redirect rules and the current Temporal conflict token. `taskQueueVersioningOperationSchema`, `TaskQueueVersioningOperation`, and `TaskQueueVersioningOperationInput` describe the rule-update oneof. These APIs require Temporal's legacy configuration flags.
+
+### `advancedOperations`
+
+`systemInfo` and `searchAttributes` expose connection-scoped native reads with explicit authorization. Both provide named, typed fields alongside raw `observation` data. They are also available individually as `advancedSystemInfoOperation` and `advancedSearchAttributesOperation`.
+
+### Trusted operator extensions
+
+`createTemporalOperator` accepts `extensions` of type `TrustedOperatorExtension` from `temporal-web/server`. Provide `manifest` validated by `trustedExtensionManifestSchema` and matching `operations` built by `installOperation`. `TrustedExtensionManifest` identifies the version, revision, namespace, and operation IDs. `extensionListOperation` enumerates installed manifests for an authorized namespace.
+
 ### Execute operator recipes
 
 Import `operatorRecipes` from `temporal-web` and pass the scoped transport you already use for operations. The host authorizes each underlying operation.
@@ -334,6 +346,7 @@ export function readWorkflowPage(
 | `createSessionRefresh` | Coalesce a host-supplied refresh callback per session. Use `current`, `replace`, `refresh`, and `logout` to own the state and invalidate previous sessions with `onReplace`. |
 | `installWorkerDiagnosis` | Wrap installed operations so that each one with `requiresWorker` reports the task queue's recent pollers when it times out. It holds back up to a quarter of the deadline, at most 2 seconds, for the diagnosis. `createTemporalOperator` applies it. |
 | `installOperation`, `InstalledOperation`, `CallContext`, `OperationAudit` | Install one explicit handler with access to request context, deadline, cancellation, and dispatch tracking. Emit structured host audit events. |
+| `TrustedOperatorExtension` | Pair a versioned manifest with the installed handlers for its declared namespace. Pass extensions explicitly to `createTemporalOperator`. |
 | `HandlerOptions`, `operationTimeout` | Configure executor audit hooks and timeouts, and compute the effective deadline budget under caller and host limits. |
 | `OperationExecutor`, `createOperationExecutor`, `createHttpHandler` | Create an allowlist and authenticate each Fetch request before authorization and schema-validated dispatch. Supply a trusted origin and optional body limit and error callback. |
 | `resolveOperatorConnection`, `OperatorConnectionOverrides`, `OperatorConnectionConfiguration` | Resolve a trusted named connection profile and explicit overrides using the same precedence and credential checks as CLI and MCP. |

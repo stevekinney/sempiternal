@@ -10,6 +10,8 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 
 | CLI command | MCP tool | Effect | Required JSON fields |
 | --- | --- | --- | --- |
+| `advanced search-attributes` | `temporal_advanced_search_attributes` | read | See schema |
+| `advanced system-info` | `temporal_advanced_system_info` | read | See schema |
 | `archival workflow-search` | `temporal_archival_workflow_search` | read | `namespace` |
 | `artifact append` | `temporal_artifact_append` | command | `namespace`, `artifactId`, `offset`, `data` |
 | `artifact begin` | `temporal_artifact_begin` | command | `namespace`, `kind`, `sizeBytes`, `sha256` |
@@ -47,6 +49,7 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 | `deployment set-ramping` | `temporal_deployment_set_ramping` | command | `namespace`, `deployment`, `target`, `conflictToken`, `percentage` |
 | `deployment update-version-metadata` | `temporal_deployment_update_version_metadata` | command | `namespace`, `deployment`, `buildId` |
 | `doctor` | `temporal_connection_doctor` | read | `namespace` |
+| `extension list` | `temporal_extension_list` | read | `namespace` |
 | `history compare` | `temporal_history_compare` | read | `left`, `right` |
 | `history corpus capture` | `temporal_history_corpus_capture` | read | `namespace`, `runs` |
 | `history export` | `temporal_history_export` | read | `execution` |
@@ -123,9 +126,14 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 | `standalone-nexus result` | `temporal_standalone_nexus_result` | observation | `namespace`, `operationId`, `runId` |
 | `standalone-nexus start` | `temporal_standalone_nexus_start` | command | `namespace`, `requestId`, `operationId`, `endpoint`, `service`, `operation`, `input`, `scheduleToCloseTimeout` |
 | `standalone-nexus terminate` | `temporal_standalone_nexus_terminate` | command | `namespace`, `operationId`, `runId`, `requestId`, `reason` |
+| `task-queue build-id-compatibility` | `temporal_task_queue_build_id_compatibility` | read | `namespace`, `taskQueue` |
+| `task-queue build-id-reachability` | `temporal_task_queue_build_id_reachability` | read | `namespace`, `buildIds`, `taskQueues` |
 | `task-queue change-configuration` | `temporal_task_queue_change_configuration` | command | `queue` |
 | `task-queue partitions` | `temporal_task_queue_partitions` | read | `queue` |
 | `task-queue section` | `temporal_task_queue_section` | read | `queue`, `section` |
+| `task-queue update-build-id-compatibility` | `temporal_task_queue_update_build_id_compatibility` | command | `namespace`, `taskQueue`, `change` |
+| `task-queue update-versioning-rules` | `temporal_task_queue_update_versioning_rules` | command | `namespace`, `taskQueue`, `conflictToken`, `operation` |
+| `task-queue versioning-rules` | `temporal_task_queue_versioning_rules` | read | `namespace`, `taskQueue` |
 | `view delete` | `temporal_view_delete` | command | `namespace`, `name` |
 | `view get` | `temporal_view_get` | read | `namespace`, `name` |
 | `view list` | `temporal_view_list` | read | `namespace` |

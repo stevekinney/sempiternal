@@ -46,14 +46,18 @@ import { verifyWorkflowExplainParity } from './workflow-explain-parity.ts';
 import { verifyWorkflowResultParity } from './workflow-result-parity.ts';
 import { createSvelteParity } from './svelte-operator-parity.ts';
 import { verifyReceiptParity } from './receipt-parity.ts';
-import { verifyReconciliationParity } from './reconciliation-parity.ts';
-import { verifyOperatorDiagnosticsParity } from './operator-diagnostics-parity.ts';
 import {
   reconcileReceiptOperation,
-  workflowObservationOperations,
   reconciliationOperations,
   storedReceiptOperations,
+  advancedOperations,
+  extensionListOperation,
+  taskQueueVersioningOperations,
+  workflowObservationOperations,
 } from 'temporal-web';
+import { verifyReconciliationParity } from './reconciliation-parity.ts';
+import { verifyOperatorDiagnosticsParity } from './operator-diagnostics-parity.ts';
+import { parityExtensionOperation } from './application-manifest-fixture.ts';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
 
 const exec = promisify(execFile);
@@ -179,11 +183,15 @@ export async function verifyOperatorParity(
         explain: workflowExplainOperation,
         schema: schemaOperation,
         receiptRecovery: reconcileReceiptOperation,
+        extensionListOperation,
+        parityExtensionOperation,
       },
       operationPlanOperations,
       resetPlanOperations,
       storedReceiptOperations,
       reconciliationOperations,
+      advancedOperations,
+      taskQueueVersioningOperations,
       workflowObservationOperations,
       savedViewOperations,
       workflowOperations,
@@ -215,7 +223,7 @@ export async function verifyOperatorParity(
     }
     await verifyApplicationManifestParity(
       { namespace, taskQueue, prefix, client },
-      { cli, tool, web, executor, request },
+      { cli, tool, web, executor, request, svelte },
     );
     const explain = workflowExplainOperation.descriptor.id;
     for (const [name, invoke] of [
@@ -265,49 +273,12 @@ export async function verifyOperatorParity(
       ...probe,
     };
     const completedExplanation = await web(explain, { execution });
-    await verifyOperatorDiagnosticsParity({
-      client,
-      execution,
-      taskQueue,
-      executor,
-      request,
-      web,
-      cli,
-      tool,
-      svelte,
-    });
-    await verifyReconciliationParity({
-      namespace,
-      prefix,
-      executor,
-      request,
-      cli,
-      web,
-      tool,
-      svelte,
-    });
-    await verifyReceiptParity({
-      execution,
-      taskQueue,
-      executor,
-      request,
-      cli,
-      web,
-      tool,
-      svelte,
-    });
-    await verifyWorkflowResultParity({
-      client,
-      taskQueue,
-      prefix,
-      execution,
-      executor,
-      request,
-      cli,
-      web,
-      tool,
-      svelte,
-    });
+    const surfaces = { executor, request, cli, web, tool, svelte };
+    const run = { ...surfaces, client, taskQueue, prefix, execution };
+    await verifyOperatorDiagnosticsParity(run);
+    await verifyReconciliationParity({ ...surfaces, namespace, prefix });
+    await verifyReceiptParity(run);
+    await verifyWorkflowResultParity(run);
     assert.equal(completedExplanation.ok, true);
     const completed = workflowExplainOperation.output.parse(
       completedExplanation.data,

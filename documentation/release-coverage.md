@@ -13,14 +13,18 @@
 
 The [RPC inventory](api-coverage.json) classifies 135 pinned service methods. It marks 82 as public, 24 as server-only, 14 as deprecated, 12 as Worker protocol, one as test-internal, and two as deferred managed-compute operations. The [protobuf inventory](protobuf-coverage.json) tracks 60 History event variants and 91 payload fields separately. The operation reference and compatibility matrix describe the tested operator surface.
 
-### Remaining original-spec items
+### Pre-UI operator contracts
 
-- Declarative reconciliation across Schedules, namespace configuration, Search Attributes, Nexus endpoints, and Worker Deployment configuration. The current commands manage these resources individually.
-- General receipt inspection and reconciliation across mutations. Workflow start has a durable pre-dispatch receipt, and individual recovery paths preserve Temporal identities where the server supports them.
-- MCP launch configuration generation and a standalone protocol readiness check. `mcp tools`, machine-readable schemas, and `doctor` cover discovery and connection diagnostics today.
-- Schema-aware advanced RPC access and configurable requirements to dispatch selected operations only through an approved plan. The current gateway uses curated operations and host authorization hooks.
-- A trusted extension manifest and loading contract, and a supported legacy Build ID routing model. The current surface documents migration gaps and supports modern Worker Deployments.
-- Typed terminal Workflow result waits, Worker stack and metadata queries, cross-run traces, and PowerShell completion. The [CLI migration map](cli-migration.json) lists these and the legacy editor and History-repair differences.
+| Area | Implemented scope |
+| --- | --- |
+| Workflow lifecycle | Exact-Run close events and encoded results with optional successor following, SDK Worker metadata and stack Queries, and bounded History-backed relationship traces. |
+| Write recovery | Private Workflow start receipt storage and read-only reconciliation by exact Run, Update ID, or batch job ID. Stored acceptance is labeled as local evidence. |
+| Configuration management | Versioned plans for a single existing Schedule, namespace, custom Search Attribute set, Worker-targeted Nexus endpoint, or Worker Deployment. Only the fields named in the request are changed. |
+| Plan enforcement and advanced access | A host can require review for specific destructive commands. The native advanced reads cover system information and the cluster Search Attribute registry. |
+| MCP setup | CLI bootstrap commands generate STDIO launch configuration and run a subprocess readiness check. Temporal and Codec Server checks use the shared doctor contract. |
+| Legacy CLI coverage | Legacy Build ID version sets and rules use their native RPCs and server flags. Trusted modules can install scoped extension manifests. PowerShell completions use the shared command catalog. |
+
+Reconciliation currently updates existing resources. Schedules and namespaces provide observation rechecks, while native Nexus and deployment conflict tokens protect their updates. Workflow starts have a local write journal. Other receipt forms use caller-retained Temporal identities and read the state available from Temporal. The [CLI migration map](cli-migration.json) records the remaining flag and presentation differences.
 
 ## Product-update coverage
 

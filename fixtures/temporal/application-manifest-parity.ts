@@ -3,6 +3,9 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTemporalOperator } from 'temporal-web/server';
 import { applicationManifestFixture } from './application-manifest-fixture.ts';
+import { parityExtension } from './application-manifest-fixture.ts';
+import { reconcileReceiptOperation } from 'temporal-web';
+import type { createSvelteParity } from './svelte-operator-parity.ts';
 import { randomUUID } from 'node:crypto';
 import type { Client } from '@temporalio/client';
 import {
@@ -38,12 +41,14 @@ export async function verifyApplicationManifestParity(
     web,
     executor,
     request,
+    svelte,
   }: {
     cli: Invoke;
     tool: Invoke;
     web: Invoke;
     executor: OperationExecutor;
     request: RequestContext;
+    svelte: Awaited<ReturnType<typeof createSvelteParity>>;
   },
 ) {
   const direct: Invoke = (operation, input) =>
@@ -280,6 +285,23 @@ export async function verifyApplicationManifestParity(
       .result(),
     'approved',
   );
+  const recovery = {
+    receipt: { operation: 'workflow.update' as const, execution, updateId },
+  };
+  for (const recovered of [
+    await svelte.read(reconcileReceiptOperation, recovery),
+    ...(await Promise.all(
+      [direct, web, cli, tool].map(async (invoke) =>
+        reconcileReceiptOperation.output.parse(
+          read(await invoke(reconcileReceiptOperation.descriptor.id, recovery)),
+        ),
+      ),
+    )),
+  ]) {
+    assert.equal(recovered.state, 'observed-update');
+    assert.equal(recovered.update.updateId, updateId);
+    assert.equal(recovered.update.stage, 'completed');
+  }
 }
 
 export async function applicationParitySetup(
@@ -299,6 +321,7 @@ export async function applicationParitySetup(
   const { executor } = createTemporalOperator(client, {
     identity: 'parity-web',
     applicationManifest: applicationManifestFixture(namespace, taskQueue),
+    extensions: [parityExtension(namespace)],
     viewsDirectory,
     execution,
     receiptStore: {
@@ -311,8 +334,8 @@ export async function applicationParitySetup(
   const metadataModule = join(directory, 'replay-metadata.mjs');
   await writeFile(
     metadataModule,
-    `import { applicationManifestFixture } from ${JSON.stringify(import.meta.resolve('./application-manifest-fixture.ts'))};
-export default ({ identity }) => ({ identity, execution: ${JSON.stringify(execution)}, historyExportMetadata: () => (${JSON.stringify(replayMetadata)}), applicationManifest: applicationManifestFixture(${JSON.stringify(namespace)}, ${JSON.stringify(taskQueue)}) });`,
+    `import { applicationManifestFixture, parityExtension } from ${JSON.stringify(import.meta.resolve('./application-manifest-fixture.ts'))};
+export default ({ identity }) => ({ identity, execution: ${JSON.stringify(execution)}, historyExportMetadata: () => (${JSON.stringify(replayMetadata)}), applicationManifest: applicationManifestFixture(${JSON.stringify(namespace)}, ${JSON.stringify(taskQueue)}), extensions: [parityExtension(${JSON.stringify(namespace)})] });`,
   );
   const moduleArgs = ['--module', metadataModule];
 

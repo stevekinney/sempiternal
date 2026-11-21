@@ -49,14 +49,18 @@ const operationPurposes: Record<string, string> = {
     'Describe an exact Workflow Run or the latest Run in a Workflow chain.',
   'workflow.result':
     'Wait for an exact Workflow Run to close and return its typed outcome and Event ID. Optionally follow recorded successor Runs.',
-  'workflow.explain':
-    'Explain the recorded state of an exact Workflow Run with Event IDs.',
   'workflow.metadata':
     'Query the SDK Worker for registered Workflow message metadata on an exact Run.',
   'workflow.stack-trace':
     'Query the SDK Worker for a standard or enhanced stack trace on an exact Run.',
   'workflow.trace':
     'Read bounded parent, child, and successor edges from authorized Workflow Histories.',
+  'reconciliation.prepare':
+    'Read an existing Temporal resource and produce an expiring declarative diff.',
+  'reconciliation.apply':
+    'Apply a reviewed declarative diff after rechecking live state.',
+  'workflow.explain':
+    'Explain the recorded state of an exact Workflow Run with Event IDs.',
   'workflow.start':
     'Start a Workflow and return the Run ID and request receipt.',
   'workflow.terminate': 'Terminate an exact Workflow Run.',

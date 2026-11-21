@@ -1342,24 +1342,24 @@
       }
     },
     "task-queue get-build-id-reachability": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "targets": ["task-queue.build-id-reachability"],
+      "disposition": "structured",
+      "note": "Requires the relevant legacy Worker Versioning APIs enabled in Temporal. Rule writes require the native conflict token.",
       "flags": {
-        "--build-id": "unavailable",
-        "--reachability-type": "unavailable",
-        "--task-queue": "unavailable",
-        "-t": "unavailable"
+        "--build-id": "input:buildIds",
+        "--reachability-type": "input:reachability",
+        "--task-queue": "input:taskQueues",
+        "-t": "input:taskQueues"
       }
     },
     "task-queue get-build-ids": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "targets": ["task-queue.build-id-compatibility"],
+      "disposition": "structured",
+      "note": "Requires the relevant legacy Worker Versioning APIs enabled in Temporal. Rule writes require the native conflict token.",
       "flags": {
-        "--max-sets": "unavailable",
-        "--task-queue": "unavailable",
-        "-t": "unavailable"
+        "--max-sets": "input:maxSets",
+        "--task-queue": "input:taskQueue",
+        "-t": "input:taskQueue"
       }
     },
     "task-queue list-partition": {
@@ -1371,146 +1371,146 @@
       }
     },
     "task-queue update-build-ids": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "targets": ["task-queue"],
+      "disposition": "group",
+      "note": "Requires the relevant legacy Worker Versioning APIs enabled in Temporal. Rule writes require the native conflict token.",
       "flags": {}
     },
     "task-queue update-build-ids add-new-compatible": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "targets": ["task-queue.update-build-id-compatibility"],
+      "disposition": "structured",
+      "note": "Pass change.type \"add-compatible\" in the JSON request. Requires legacy version-set APIs enabled in Temporal.",
       "flags": {
-        "--build-id": "unavailable",
-        "--existing-compatible-build-id": "unavailable",
-        "--set-as-default": "unavailable",
-        "--task-queue": "unavailable",
-        "-t": "unavailable"
+        "--build-id": "input:change.buildId",
+        "--existing-compatible-build-id": "input:change.existingCompatibleBuildId",
+        "--set-as-default": "input:change.makeSetDefault",
+        "--task-queue": "input:taskQueue",
+        "-t": "input:taskQueue"
       }
     },
     "task-queue update-build-ids add-new-default": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "targets": ["task-queue.update-build-id-compatibility"],
+      "disposition": "structured",
+      "note": "Pass change.type \"add-default-set\" in the JSON request. Requires legacy version-set APIs enabled in Temporal.",
       "flags": {
-        "--build-id": "unavailable",
-        "--task-queue": "unavailable",
-        "-t": "unavailable"
+        "--build-id": "input:change.buildId",
+        "--task-queue": "input:taskQueue",
+        "-t": "input:taskQueue"
       }
     },
     "task-queue update-build-ids promote-id-in-set": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "targets": ["task-queue.update-build-id-compatibility"],
+      "disposition": "structured",
+      "note": "Pass change.type \"promote-build-id\" in the JSON request. Requires legacy version-set APIs enabled in Temporal.",
       "flags": {
-        "--build-id": "unavailable",
-        "--task-queue": "unavailable",
-        "-t": "unavailable"
+        "--build-id": "input:change.buildId",
+        "--task-queue": "input:taskQueue",
+        "-t": "input:taskQueue"
       }
     },
     "task-queue update-build-ids promote-set": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "targets": ["task-queue.update-build-id-compatibility"],
+      "disposition": "structured",
+      "note": "Pass change.type \"promote-set\" in the JSON request. Requires legacy version-set APIs enabled in Temporal.",
       "flags": {
-        "--build-id": "unavailable",
-        "--task-queue": "unavailable",
-        "-t": "unavailable"
+        "--build-id": "input:change.buildId",
+        "--task-queue": "input:taskQueue",
+        "-t": "input:taskQueue"
       }
     },
     "task-queue versioning": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "targets": ["task-queue", "task-queue.versioning-rules"],
+      "disposition": "group",
+      "note": "Requires the relevant legacy Worker Versioning APIs enabled in Temporal. Rule writes require the native conflict token.",
       "flags": {
-        "--task-queue": "unavailable",
-        "-t": "unavailable"
+        "--task-queue": "input:taskQueue",
+        "-t": "input:taskQueue"
       }
     },
     "task-queue versioning add-redirect-rule": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "targets": ["task-queue.update-versioning-rules"],
+      "disposition": "structured",
+      "note": "Requires the relevant legacy Worker Versioning APIs enabled in Temporal. Rule writes require the native conflict token.",
       "flags": {
-        "--source-build-id": "unavailable",
-        "--target-build-id": "unavailable",
+        "--source-build-id": "input:operation.rule.sourceBuildId",
+        "--target-build-id": "input:operation.rule.targetBuildId",
         "--yes": "unavailable",
         "-y": "unavailable"
       }
     },
     "task-queue versioning commit-build-id": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "targets": ["task-queue.update-versioning-rules"],
+      "disposition": "structured",
+      "note": "Requires the relevant legacy Worker Versioning APIs enabled in Temporal. Rule writes require the native conflict token.",
       "flags": {
-        "--build-id": "unavailable",
-        "--force": "unavailable",
+        "--build-id": "input:operation.buildId",
+        "--force": "input:operation.force",
         "--yes": "unavailable",
         "-y": "unavailable"
       }
     },
     "task-queue versioning delete-assignment-rule": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "targets": ["task-queue.update-versioning-rules"],
+      "disposition": "structured",
+      "note": "Requires the relevant legacy Worker Versioning APIs enabled in Temporal. Rule writes require the native conflict token.",
       "flags": {
-        "--force": "unavailable",
-        "--rule-index": "unavailable",
+        "--force": "input:operation.force",
+        "--rule-index": "input:operation.index",
         "--yes": "unavailable",
         "-i": "unavailable",
         "-y": "unavailable"
       }
     },
     "task-queue versioning delete-redirect-rule": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "targets": ["task-queue.update-versioning-rules"],
+      "disposition": "structured",
+      "note": "Requires the relevant legacy Worker Versioning APIs enabled in Temporal. Rule writes require the native conflict token.",
       "flags": {
-        "--source-build-id": "unavailable",
+        "--source-build-id": "input:operation.sourceBuildId",
         "--yes": "unavailable",
         "-y": "unavailable"
       }
     },
     "task-queue versioning get-rules": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "targets": ["task-queue.versioning-rules"],
+      "disposition": "structured",
+      "note": "Requires the relevant legacy Worker Versioning APIs enabled in Temporal. Rule writes require the native conflict token.",
       "flags": {}
     },
     "task-queue versioning insert-assignment-rule": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "targets": ["task-queue.update-versioning-rules"],
+      "disposition": "structured",
+      "note": "Requires the relevant legacy Worker Versioning APIs enabled in Temporal. Rule writes require the native conflict token.",
       "flags": {
-        "--build-id": "unavailable",
-        "--percentage": "unavailable",
-        "--rule-index": "unavailable",
+        "--build-id": "input:operation.rule.targetBuildId",
+        "--percentage": "input:operation.rule.percentageRamp.rampPercentage",
+        "--rule-index": "input:operation.index",
         "--yes": "unavailable",
         "-i": "unavailable",
         "-y": "unavailable"
       }
     },
     "task-queue versioning replace-assignment-rule": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "targets": ["task-queue.update-versioning-rules"],
+      "disposition": "structured",
+      "note": "Requires the relevant legacy Worker Versioning APIs enabled in Temporal. Rule writes require the native conflict token.",
       "flags": {
-        "--build-id": "unavailable",
+        "--build-id": "input:operation.rule.targetBuildId",
         "--force": "unavailable",
-        "--percentage": "unavailable",
-        "--rule-index": "unavailable",
+        "--percentage": "input:operation.rule.percentageRamp.rampPercentage",
+        "--rule-index": "input:operation.index",
         "--yes": "unavailable",
         "-i": "unavailable",
         "-y": "unavailable"
       }
     },
     "task-queue versioning replace-redirect-rule": {
-      "targets": [],
-      "disposition": "unavailable",
-      "note": "Legacy Build ID routing is a separate API. Current Worker Deployment commands do not implement this legacy operation.",
+      "targets": ["task-queue.update-versioning-rules"],
+      "disposition": "structured",
+      "note": "Requires the relevant legacy Worker Versioning APIs enabled in Temporal. Rule writes require the native conflict token.",
       "flags": {
-        "--source-build-id": "unavailable",
-        "--target-build-id": "unavailable",
+        "--source-build-id": "input:operation.rule.sourceBuildId",
+        "--target-build-id": "input:operation.rule.targetBuildId",
         "--yes": "unavailable",
         "-y": "unavailable"
       }

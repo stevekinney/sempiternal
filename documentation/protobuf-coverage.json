@@ -3,7 +3,7 @@
   "definitions": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api",
   "fingerprint": "df2d7f45ae7ae1b852bdaa9feeefa7e4d2b1b6066e24eb40b9f33883daec5201",
   "messageCount": 915,
-  "gatewayMessageCount": 509,
+  "gatewayMessageCount": 536,
   "oneofs": [
     {
       "message": "temporal.api.common.v1.ResetOptions",
@@ -161,7 +161,7 @@
     {
       "message": "temporal.api.workflowservice.v1.UpdateWorkerBuildIdCompatibilityRequest",
       "group": "operation",
-      "gatewayReachable": false,
+      "gatewayReachable": true,
       "members": [
         "addNewBuildIdInNewDefaultSet",
         "addNewCompatibleBuildId",
@@ -173,7 +173,7 @@
     {
       "message": "temporal.api.workflowservice.v1.UpdateWorkerVersioningRulesRequest",
       "group": "operation",
-      "gatewayReachable": false,
+      "gatewayReachable": true,
       "members": [
         "insertAssignmentRule",
         "replaceAssignmentRule",
@@ -324,7 +324,7 @@
     {
       "message": "temporal.api.taskqueue.v1.BuildIdAssignmentRule",
       "group": "ramp",
-      "gatewayReachable": false,
+      "gatewayReachable": true,
       "members": [
         "percentageRamp"
       ]

@@ -168,6 +168,12 @@ A trusted `--module` can return `execution: { planOnly: ['schedule.delete', 'wor
 
 Pass one `desired` entry to `temporal reconciliation prepare --request-file desired.json`. For example, use `{"desired":[{"type":"schedule","namespace":"default","scheduleId":"hourly","set":{"paused":true,"notes":"Maintenance"},"clear":[]}]}`. Inspect the returned diff and submit its plan and digest to `temporal reconciliation apply`. Apply checks live state again, and unchanged settings cause zero writes. The supported fields are Schedule pause state, namespace description, custom Search Attributes, Worker-targeted Nexus endpoint routing and description, and Worker Deployment manager identity. Search Attribute additions and removals use separate plans. Schedule patch and namespace update have a race between the final read and write. Nexus and deployment updates also use native conflict tokens.
 
+## Inspect legacy routing and advanced APIs
+
+Legacy Build ID compatibility and rules are available through `task-queue build-id-compatibility`, `task-queue versioning-rules`, `task-queue build-id-reachability`, and their update commands. Enable the matching legacy API in Temporal first. Rules updates take the conflict token returned by `versioning-rules`. Run `temporal schema get task-queue.update-versioning-rules` for the supported JSON variants.
+
+`advanced system-info` and `advanced search-attributes` read the native connection-scoped system information and Search Attribute registry. Pass `--cluster` or use a profile with a cluster grant. Trusted `--module` exports can explicitly install namespace-scoped operation handlers with a versioned extension manifest. `extension list` shows installed manifests, and `schema` and MCP tool discovery include their installed contracts.
+
 ## Save a diagnostic view
 
 Give CLI and MCP the same `--views-directory PATH` to share saved views. Save or import a definition with `temporal view save --request-file view.json`. Query and export a definition with `temporal view get --input '{"namespace":"default","name":"recent-failures"}'`. `view list`, `view run`, and `view delete` use the same directory flag. The built-in `recent-failures` and `task-issues` views are read-only. A definition contains `name`, a versioned query `preset`, and optional `sinceSeconds`. A relative window expects a Visibility predicate and applies it to Start Time. Pass the returned `asOf` with a continuation cursor.

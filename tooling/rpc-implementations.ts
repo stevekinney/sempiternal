@@ -89,9 +89,15 @@ export const rpcImplementations: Record<string, string> = {
   ListSearchAttributes: 'namespace.search-attributes',
   RegisterNamespace: 'namespace.register',
   UpdateNamespace: 'namespace.update',
-  GetSystemInfo: 'server.system-info',
+  GetSystemInfo: 'server.system-info, advanced.system-info',
   GetClusterInfo: 'server.cluster-info',
-  GetSearchAttributes: 'server.index-search-attributes',
+  GetSearchAttributes:
+    'server.index-search-attributes, advanced.search-attributes',
+  GetWorkerBuildIdCompatibility: 'task-queue.build-id-compatibility',
+  GetWorkerVersioningRules: 'task-queue.versioning-rules',
+  GetWorkerTaskReachability: 'task-queue.build-id-reachability',
+  UpdateWorkerBuildIdCompatibility: 'task-queue.update-build-id-compatibility',
+  UpdateWorkerVersioningRules: 'task-queue.update-versioning-rules',
   DescribeWorkflowRule: 'workflow-rule.describe',
   ListWorkflowRules: 'workflow-rule.list',
   CreateWorkflowRule: 'workflow-rule.create',
@@ -233,9 +239,19 @@ const fixtureOperations: Record<string, string> = {
   DeleteNexusOperationExecution:
     'fixtures/temporal/standalone-nexus-assertions.ts',
   ListSearchAttributes: 'fixtures/temporal/operational-assertions.ts',
-  GetSystemInfo: 'fixtures/temporal/operational-assertions.ts',
+  GetSystemInfo:
+    'fixtures/temporal/operational-assertions.ts, fixtures/temporal/operator-diagnostics-parity.ts',
   GetClusterInfo: 'fixtures/temporal/operational-assertions.ts',
-  GetSearchAttributes: 'fixtures/temporal/operational-assertions.ts',
+  GetSearchAttributes:
+    'fixtures/temporal/operational-assertions.ts, fixtures/temporal/operator-diagnostics-parity.ts',
+  GetWorkerBuildIdCompatibility:
+    'fixtures/temporal/operator-diagnostics-parity.ts',
+  GetWorkerVersioningRules: 'fixtures/temporal/operator-diagnostics-parity.ts',
+  GetWorkerTaskReachability: 'fixtures/temporal/operator-diagnostics-parity.ts',
+  UpdateWorkerBuildIdCompatibility:
+    'fixtures/temporal/operator-diagnostics-parity.ts',
+  UpdateWorkerVersioningRules:
+    'fixtures/temporal/operator-diagnostics-parity.ts',
   ListWorkflowRules: 'fixtures/temporal/workflow-rule-assertions.ts',
   CreateWorkflowRule: 'fixtures/temporal/workflow-rule-assertions.ts',
   DeleteWorkflowRule: 'fixtures/temporal/workflow-rule-assertions.ts',

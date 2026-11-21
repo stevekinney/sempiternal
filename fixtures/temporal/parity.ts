@@ -445,6 +445,8 @@ try {
       flags: [
         'system.clusterMetadataRefreshInterval=1s',
         'frontend.WorkerHeartbeatsEnabled=true',
+        'frontend.workerVersioningDataAPIs=true',
+        'frontend.workerVersioningRuleAPIs=true',
       ],
     },
   );

@@ -37,6 +37,10 @@ import { installReconciliation } from './reconciliation.js';
 import { createTemporalReconciliationAdapter } from './reconciliation-adapters.js';
 import { installStoredReceipts } from '../operator-receipts.js';
 import { createWorkflowObservationOperations } from './workflow-observations.js';
+import { createTaskQueueVersioningOperations } from './task-queue-versioning.js';
+import { createAdvancedOperations } from './advanced-operations.js';
+import { installTrustedExtensions } from './trusted-extensions.js';
+import type { TrustedOperatorExtension } from './trusted-extensions.js';
 import { installWorkerDiagnosis } from './worker-presence.js';
 import { createWorkflowOperations } from './workflow.js';
 
@@ -46,6 +50,7 @@ export type TemporalOperatorOptions = {
   viewsDirectory?: string;
   artifactStore?: Parameters<typeof installArtifactOperations>[0];
   receiptStore?: Parameters<typeof installStoredReceipts>[0];
+  extensions?: readonly TrustedOperatorExtension[];
   host?: {
     handlers: HostOperationHandlers;
     close?(): Promise<void>;
@@ -87,6 +92,9 @@ export function createTemporalOperator(
     ...createWorkflowObservationOperations(client),
     ...createWorkflowControlOperations(client, options.identity),
     ...createWorkerOperations(client, options.identity),
+    ...createTaskQueueVersioningOperations(client),
+    ...createAdvancedOperations(client),
+    ...installTrustedExtensions(options.extensions),
     ...createActivityOperations(client, options),
     ...createAdministrationOperations(client, options),
     ...createClusterOperations(client.connection),

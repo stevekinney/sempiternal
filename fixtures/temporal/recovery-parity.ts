@@ -10,6 +10,7 @@ import {
   savedViewOperations,
   verifyResetPlan,
   workflowOperations,
+  reconcileReceiptOperation,
 } from 'temporal-web';
 import type { WorkflowExecution } from 'temporal-web';
 import type { OperationExecutor, RequestContext } from 'temporal-web/server';
@@ -345,6 +346,16 @@ export async function verifyRecoveryParity(
     ({ state }) => state === 'completed',
   );
   assert.equal(completed.completeOperationCount, '1');
+  const receipt = {
+    receipt: {
+      operation: 'batch.start' as const,
+      namespace,
+      jobId: batch.input.jobId,
+    },
+  };
+  const recovered = await svelte.read(reconcileReceiptOperation, receipt);
+  assert.equal(recovered.state, 'observed-batch');
+  assert.equal(recovered.batch.jobId, completed.jobId);
   const status = async (selector: WorkflowExecution) =>
     workflowOperations.describe.output.parse(
       read(await direct('workflow.describe', { selector })),

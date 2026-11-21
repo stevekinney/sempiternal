@@ -30,6 +30,7 @@ export {
   type RunningCodecServer,
 } from '../operator-codec.js';
 export * from './operator.js';
+export type { TrustedOperatorExtension } from './trusted-extensions.js';
 
 export {
   diagnoseTemporalConnection,

@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Client } from '@temporalio/client';
 import {
+  advancedOperations,
+  extensionListOperation,
+  taskQueueVersioningOperations,
   workflowMetadataOperation,
   workflowStackTraceOperation,
   workflowTraceOperation,
@@ -9,6 +12,7 @@ import {
 import type { Operation, WorkflowExecution } from 'temporal-web';
 import type { OperationExecutor, RequestContext } from 'temporal-web/server';
 import { z } from 'zod';
+import { parityExtensionOperation } from './application-manifest-fixture.ts';
 import type { createSvelteParity } from './svelte-operator-parity.ts';
 
 type Invoke = (id: string, input: Record<string, unknown>) => Promise<unknown>;
@@ -133,4 +137,69 @@ export async function verifyOperatorDiagnosticsParity({
   } finally {
     await running.terminate('Workflow inspection fixture cleanup');
   }
+
+  const extensions = await compare(extensionListOperation, { namespace });
+  assert.deepEqual(
+    extensions.extensions.map(({ id }) => id),
+    ['fixture-extension'],
+  );
+  assert.deepEqual(await compare(parityExtensionOperation, { namespace }), {
+    namespace,
+  });
+  await compare(advancedOperations.systemInfo, {});
+  const attributes = await compare(advancedOperations.searchAttributes, {});
+  assert.ok(Object.keys(attributes.searchAttributes).length);
+
+  const routing = taskQueueVersioningOperations;
+  const compatibility = { namespace, taskQueue: `${taskQueue}-legacy-sets` };
+  contentCommand(
+    await cli(routing.updateCompatibility.descriptor.id, {
+      ...compatibility,
+      change: { type: 'add-default-set', buildId: 'legacy-fixture-build' },
+    }),
+  );
+  const sets = await compare(routing.compatibility, compatibility);
+  assert.ok(
+    sets.majorVersionSets.some(
+      ({ defaultBuildId, buildIds }) =>
+        defaultBuildId === 'legacy-fixture-build' &&
+        buildIds.includes(defaultBuildId),
+    ),
+  );
+  const rules = { namespace, taskQueue: `${taskQueue}-legacy-rules` };
+  const reachability = await compare(routing.reachability, {
+    namespace,
+    buildIds: ['legacy-fixture-build'],
+    taskQueues: [compatibility.taskQueue],
+    reachability: 'open-workflows',
+  });
+  assert.equal(
+    reachability.buildIdReachability[0]?.buildId,
+    'legacy-fixture-build',
+  );
+  const before = await compare(routing.rules, rules);
+  assert.ok(before.conflictToken);
+  const changed = await svelte.command(routing.updateRules, {
+    ...rules,
+    conflictToken: before.conflictToken,
+    operation: {
+      type: 'insert-assignment',
+      index: 0,
+      rule: { targetBuildId: 'legacy-fixture-rule' },
+    },
+  });
+  const after = await compare(routing.rules, rules);
+  assert.notEqual(after.conflictToken, before.conflictToken);
+  assert.equal(after.conflictToken, changed.conflictToken);
+  assert.equal(
+    after.assignmentRules[0]?.rule.targetBuildId,
+    'legacy-fixture-rule',
+  );
+}
+
+function contentCommand(response: unknown) {
+  assert.equal(
+    z.object({ outcome: z.string() }).parse(data(response)).outcome,
+    'accepted',
+  );
 }

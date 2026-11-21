@@ -746,10 +746,12 @@
       "behavior": "read",
       "disposition": "server-only",
       "capabilities": [
-        "server.index-search-attributes"
+        "server.index-search-attributes",
+        "advanced.search-attributes"
       ],
       "authorizationActions": [
-        "temporal.server.index-search-attributes"
+        "temporal.server.index-search-attributes",
+        "temporal.advanced.search-attributes"
       ],
       "request": "temporal.api.workflowservice.v1.GetSearchAttributesRequest",
       "response": "temporal.api.workflowservice.v1.GetSearchAttributesResponse",
@@ -759,7 +761,8 @@
       "prerequisite": "Connection-level index schema. Use OperatorService.ListSearchAttributes for namespace schema.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts"
+        "fixtures/temporal/operational-assertions.ts",
+        "fixtures/temporal/operator-diagnostics-parity.ts"
       ]
     },
     {
@@ -924,10 +927,12 @@
       "behavior": "read",
       "disposition": "public",
       "capabilities": [
-        "server.system-info"
+        "server.system-info",
+        "advanced.system-info"
       ],
       "authorizationActions": [
-        "temporal.server.system-info"
+        "temporal.server.system-info",
+        "temporal.advanced.system-info"
       ],
       "request": "temporal.api.workflowservice.v1.GetSystemInfoRequest",
       "response": "temporal.api.workflowservice.v1.GetSystemInfoResponse",
@@ -937,7 +942,8 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/operational-assertions.ts"
+        "fixtures/temporal/operational-assertions.ts",
+        "fixtures/temporal/operator-diagnostics-parity.ts"
       ]
     },
     {
@@ -1153,16 +1159,22 @@
       "family": "legacy-versioning",
       "behavior": "command",
       "disposition": "deprecated",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "task-queue.update-build-id-compatibility"
+      ],
+      "authorizationActions": [
+        "temporal.task-queue.update-build-id-compatibility"
+      ],
       "request": "temporal.api.workflowservice.v1.UpdateWorkerBuildIdCompatibilityRequest",
       "response": "temporal.api.workflowservice.v1.UpdateWorkerBuildIdCompatibilityResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Deprecated APIs are outside the modern deployments adapter.",
-      "implementation": null,
-      "tests": []
+      "prerequisite": "Requires frontend.workerVersioningDataAPIs.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operator-diagnostics-parity.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1170,16 +1182,22 @@
       "family": "legacy-versioning",
       "behavior": "read",
       "disposition": "deprecated",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "task-queue.build-id-compatibility"
+      ],
+      "authorizationActions": [
+        "temporal.task-queue.build-id-compatibility"
+      ],
       "request": "temporal.api.workflowservice.v1.GetWorkerBuildIdCompatibilityRequest",
       "response": "temporal.api.workflowservice.v1.GetWorkerBuildIdCompatibilityResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Deprecated APIs are outside the modern deployments adapter.",
-      "implementation": null,
-      "tests": []
+      "prerequisite": "Requires frontend.workerVersioningDataAPIs. These legacy operations are separate from Worker Deployments.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operator-diagnostics-parity.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1187,16 +1205,22 @@
       "family": "legacy-versioning",
       "behavior": "command",
       "disposition": "deprecated",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "task-queue.update-versioning-rules"
+      ],
+      "authorizationActions": [
+        "temporal.task-queue.update-versioning-rules"
+      ],
       "request": "temporal.api.workflowservice.v1.UpdateWorkerVersioningRulesRequest",
       "response": "temporal.api.workflowservice.v1.UpdateWorkerVersioningRulesResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Deprecated APIs are outside the modern deployments adapter.",
-      "implementation": null,
-      "tests": []
+      "prerequisite": "Requires frontend.workerVersioningRuleAPIs and a native conflict token.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operator-diagnostics-parity.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1204,16 +1228,22 @@
       "family": "legacy-versioning",
       "behavior": "read",
       "disposition": "deprecated",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "task-queue.versioning-rules"
+      ],
+      "authorizationActions": [
+        "temporal.task-queue.versioning-rules"
+      ],
       "request": "temporal.api.workflowservice.v1.GetWorkerVersioningRulesRequest",
       "response": "temporal.api.workflowservice.v1.GetWorkerVersioningRulesResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Deprecated APIs are outside the modern deployments adapter.",
-      "implementation": null,
-      "tests": []
+      "prerequisite": "Requires frontend.workerVersioningRuleAPIs.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operator-diagnostics-parity.ts"
+      ]
     },
     {
       "service": "WorkflowService",
@@ -1221,16 +1251,22 @@
       "family": "legacy-versioning",
       "behavior": "read",
       "disposition": "deprecated",
-      "capabilities": [],
-      "authorizationActions": [],
+      "capabilities": [
+        "task-queue.build-id-reachability"
+      ],
+      "authorizationActions": [
+        "temporal.task-queue.build-id-reachability"
+      ],
       "request": "temporal.api.workflowservice.v1.GetWorkerTaskReachabilityRequest",
       "response": "temporal.api.workflowservice.v1.GetWorkerTaskReachabilityResponse",
       "source": "https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api/workflowservice/v1/service.proto",
       "sdk": "1.26.0",
       "serverBaseline": "1.32.2",
-      "prerequisite": "Deprecated APIs are outside the modern deployments adapter.",
-      "implementation": null,
-      "tests": []
+      "prerequisite": "Requires frontend.workerVersioningDataAPIs. These legacy operations are separate from Worker Deployments.",
+      "implementation": "adapter-present",
+      "tests": [
+        "fixtures/temporal/operator-diagnostics-parity.ts"
+      ]
     },
     {
       "service": "WorkflowService",

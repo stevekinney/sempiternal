@@ -70,6 +70,8 @@ const operationFlags: Record<string, readonly string[]> = {
   'workflow.metadata': workflowReferenceFlags,
   'workflow.stack-trace': workflowReferenceFlags,
   'workflow.trace': workflowReferenceFlags,
+  'receipt.get': ['--receipt-directory'],
+  'receipt.list': ['--receipt-directory'],
   'workflow.explain': workflowReferenceFlags,
   'incident.capture': [...workflowReferenceFlags, '--include-replay-history'],
   'history.compare': ['--left', '--right'],
@@ -213,7 +215,8 @@ const nativeCommands: CommandEntry[] = [
   },
   {
     path: 'completion',
-    purpose: 'Print Bash, Zsh, Fish, or PowerShell command and flag completions.',
+    purpose:
+      'Print Bash, Zsh, Fish, or PowerShell command and flag completions.',
     flags: [],
     example: 'temporal completion zsh',
   },

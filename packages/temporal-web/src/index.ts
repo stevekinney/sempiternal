@@ -56,6 +56,9 @@ export * from './application-manifest.js';
 export * from './operator-recipes.js';
 export * from './operation-recovery.js';
 export * from './workflow-observations.js';
+export * from './operations/task-queue-versioning.js';
+export * from './advanced-operations.js';
+export * from './trusted-extension-manifest.js';
 export {
   reconciliationDesiredSchema,
   reconciliationOperations,
