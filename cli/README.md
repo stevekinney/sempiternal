@@ -324,7 +324,7 @@ Supply `clientSecret` in that private file if the provider requires it. The Web 
 temporal server start --persistence-config ./temporal-persistence.yaml --namespace orders
 ```
 
-Supply a trusted YAML file with Temporal's [`persistence` section](https://docs.temporal.io/references/service-configuration#persistence). With `pnpm dev:temporal`, you can put the same block directly in the project's `temporal.config.yaml` alongside settings such as `port` and `ui`. This example uses separate databases for Workflow state and Visibility on the same PostgreSQL instance.
+Supply a trusted YAML file with Temporal's [`persistence` section](https://docs.temporal.io/references/service-configuration#persistence). For either `temporal server start` or `pnpm dev:temporal`, you can put the same block directly in the project's `temporal.config.yaml` alongside settings such as `port` and `ui`. This example uses separate databases for Workflow state and Visibility on the same PostgreSQL instance.
 
 ```yaml
 persistence:
@@ -347,9 +347,13 @@ persistence:
 
 Create the databases and install a compatible Temporal schema before startup. The embedded server checks SQL and Cassandra schema versions before reporting readiness. After startup it registers any missing requested namespaces through the Temporal API with a one-day retention period. Use `--database PATH` to persist SQLite locally, or omit both flags for a temporary SQLite database.
 
-`pnpm dev:temporal` uses Environmentalist to resolve launcher settings from flags, `TOOLKIT_TEMPORAL_*` environment variables, and `temporal.config.yaml` in the launcher's working directory. To use a standalone file, pass `--persistence-config PATH`, set `TOOLKIT_TEMPORAL_PERSISTENCE_CONFIG`, or set `persistenceConfig` in the project file, in descending order of precedence. Any of those paths takes precedence over an inline `persistence` block. Relative paths resolve from the launcher's working directory. With neither setting, the launcher uses its repository-owned SQLite database.
+Both commands use Environmentalist. Command-line flags take precedence over `TOOLKIT_TEMPORAL_*` environment variables, which take precedence over `temporal.config.yaml` in the working directory. Use a configuration file you trust, especially when it names a local `codecModule`.
 
-Run `pnpm test:postgresql` to verify schema checks, namespace registration, Workflow History, and Visibility across a restart. The test starts a disposable loopback PostgreSQL cluster using the standard tools reported by `pg_config --bindir`.
+The file also accepts `port`, `namespaces` (a list), `ui`, `uiPort`, `uiOidcConfig`, `uiCodecEndpoint`, `codecKeyFile`, `codecModule`, `codecPort`, `jwksFile`, `archiveDirectory`, `clusterName`, `initialFailoverVersion`, `globalNamespaces`, `dynamicConfigFile`, and `dynamicConfigValues` (a list of `KEY=VALUE` strings). Use `--ui` or `ui: true` to enable the Web UI on its derived port, or set `uiPort` explicitly. An explicit `uiPort: 0` disables it.
+
+For standalone YAML, set `persistenceConfig` in the project file, set `TOOLKIT_TEMPORAL_PERSISTENCE_CONFIG`, or pass `--persistence-config PATH`. Set `database` for a SQLite file. A selected file path takes precedence over inline `persistence`. Pass `--database PATH` to select SQLite for one invocation even when the project configures external persistence. Relative paths resolve from the working directory. With no persistence settings, the installed CLI uses temporary SQLite and `pnpm dev:temporal` uses repository-owned SQLite.
+
+Run `pnpm test:postgresql` to verify schema checks, namespace registration, Workflow History, and Visibility across a restart from standalone YAML to inline configuration. The test starts a disposable loopback PostgreSQL cluster using the standard tools reported by `pg_config --bindir`.
 
 ## Run a Codec Server
 

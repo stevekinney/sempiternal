@@ -23,7 +23,7 @@ For a standalone installation, pack the JavaScript packages with `pnpm pack:loca
 
 `pnpm test:temporal` runs a disposable server on loopback and provisions an owned namespace. `pnpm test:preview` enables the version-pinned Workflow Rules setting. `pnpm test:stress` exercises paginated history with bounded retention. `pnpm dev:temporal` starts a persistent loopback server with a repository-owned SQLite database. Run `pnpm dev:temporal --ui` to enable the bundled Web UI at `http://127.0.0.1:8233`. Add `--codec-key-file PATH` or `--codec-module PATH` to run the local Codec Server concurrently, or run `temporal codec start` on its own. See the [Codec Server commands](cli/README.md#run-a-codec-server).
 
-To run `pnpm dev:temporal` against existing Temporal databases, add a `persistence` block to `temporal.config.yaml` or pass `--persistence-config PATH` for a standalone file. See the [external persistence configuration](cli/README.md#use-an-external-persistence-store).
+Both `temporal server start` and `pnpm dev:temporal` read `temporal.config.yaml` from the working directory. Add a `persistence` block to use existing Temporal databases or pass `--persistence-config PATH` for a standalone file. See the [external persistence configuration](cli/README.md#use-an-external-persistence-store).
 
 Run `pnpm test:service-auth` to verify JWT authentication, namespace-scoped principal attribution, and file-backed History and Visibility archival. The fixture starts the embedded Temporal server on loopback with generated signing keys and a temporary archive directory. Run `pnpm test:oidc` to verify issuer login and refresh with the CLI, STDIO MCP, gateway, and bundled Web UI. The default local server and toolkit clients can run without OIDC configuration.
 

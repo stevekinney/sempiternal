@@ -375,17 +375,19 @@ test('packed CLI, SDK Worker, and MCP complete an exact Workflow Run', async () 
   );
   assert.match(readFileSync(notices, 'utf8'), /go\.temporal\.io\/server v/);
   const namespace = `installed-cli-${process.pid}`;
+  const configurationPath = join(project, 'temporal.config.yaml');
+  const databasePath = join(project, 'installed.sqlite');
+  writeFileSync(
+    configurationPath,
+    `port: 1
+namespaces: [${namespace}]
+database: installed.sqlite
+`,
+    { flag: 'wx' },
+  );
   const child = spawn(
     temporalCli,
-    [
-      'server',
-      'start',
-      '--port',
-      '0',
-      '--namespace',
-      namespace,
-      '--shutdown-on-stdin-close',
-    ],
+    ['server', 'start', '--port', '0', '--shutdown-on-stdin-close'],
     {
       cwd: project,
       env: { ...process.env, TEMPORAL_NATIVE_EXECUTABLE: undefined },
@@ -401,6 +403,11 @@ test('packed CLI, SDK Worker, and MCP complete an exact Workflow Run', async () 
   try {
     const ready = await waitForReady(child, diagnostics);
     assert.deepEqual(ready.namespaces, [namespace]);
+    assert.notEqual(ready.address.split(':').at(-1), '1');
+    assert.ok(
+      existsSync(databasePath),
+      'configured SQLite database was not created',
+    );
     const { client, connection } = await clientAt(ready.address, namespace);
     try {
       await verifyPackagedWorkflow(ready.address, namespace, client);
@@ -416,6 +423,7 @@ test('packed CLI, SDK Worker, and MCP complete an exact Workflow Run', async () 
     if (child.exitCode === null && child.signalCode === null)
       child.kill('SIGTERM');
     await closed;
+    rmSync(configurationPath);
   }
 });
 

@@ -19,9 +19,6 @@ const execute = promisify(execFile);
 const cli = fileURLToPath(new URL('../../cli', import.meta.url));
 const namespace = 'toolkit-development';
 const workflowId = 'postgres-persistence-probe';
-const launcher = fileURLToPath(
-  new URL('../../tooling/temporal-server.ts', import.meta.url),
-);
 
 async function availablePort() {
   const listener = createServer();
@@ -233,12 +230,12 @@ async function runPostgreSQLFixture() {
       const child = spawn(
         process.execPath,
         [
-          '--input-type=module',
-          '--eval',
-          `const [launcher, executable] = process.argv.splice(1);
-const { startDevelopmentServer } = await import(launcher);
-await startDevelopmentServer(executable);`,
-          launcher,
+          operatorEntry,
+          'server',
+          'start',
+          '--namespace',
+          namespace,
+          '--native-executable',
           executable,
         ],
         { cwd: directory, stdio: ['ignore', 'pipe', 'inherit'] },

@@ -4,35 +4,41 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { parse } from 'yaml';
-import { resolveDevelopmentConfiguration } from './temporal-server.ts';
+import { resolveServerConfiguration } from '../src/server-configuration.js';
 
 test('resolves Temporal launcher settings from project files, environment, and flags', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'temporal-configuration-'));
   try {
     await writeFile(
       join(directory, 'temporal.config.yaml'),
-      'persistenceConfig: project.yaml\nui: true\n',
+      'port: 7234\npersistenceConfig: project.yaml\nui: true\nuiPort: 8234\nnamespaces: [project]\n',
     );
     const variables = {
       TOOLKIT_TEMPORAL_PORT: '7235',
       TOOLKIT_TEMPORAL_PERSISTENCE_CONFIG: 'env.yaml',
     };
-    const fromFile = await resolveDevelopmentConfiguration([], {}, directory);
+    const fromFile = await resolveServerConfiguration({}, {}, directory);
     assert.equal(fromFile.persistenceConfig, 'project.yaml');
     assert.equal(fromFile.ui, true);
-    const fromEnvironment = await resolveDevelopmentConfiguration(
-      [],
+    const fromEnvironment = await resolveServerConfiguration(
+      {},
       variables,
       directory,
     );
     assert.equal(fromEnvironment.persistenceConfig, 'env.yaml');
     assert.equal(fromEnvironment.port, 7235);
-    const fromFlag = await resolveDevelopmentConfiguration(
-      ['--persistence-config', 'flag.yaml'],
+    const fromFlag = await resolveServerConfiguration(
+      {
+        'persistence-config': 'flag.yaml',
+        'ui-port': '0',
+        namespaces: ['first', 'second'],
+      },
       variables,
       directory,
     );
     assert.equal(fromFlag.persistenceConfig, 'flag.yaml');
+    assert.equal(fromFlag.uiPort, 0);
+    assert.deepEqual(fromFlag.namespaces, ['first', 'second']);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -60,11 +66,7 @@ persistence:
         databaseName: temporal_visibility
 `,
     );
-    const configuration = await resolveDevelopmentConfiguration(
-      [],
-      {},
-      directory,
-    );
+    const configuration = await resolveServerConfiguration({}, {}, directory);
     assert.equal(configuration.port, 7234);
     assert.ok(configuration.persistence);
     assert.deepEqual(parse(configuration.persistence), {
@@ -89,7 +91,7 @@ persistence:
     });
     await writeFile(path, 'persistence: []\n');
     await assert.rejects(
-      resolveDevelopmentConfiguration([], {}, directory),
+      resolveServerConfiguration({}, {}, directory),
       /Expected persistence to be a mapping/,
     );
   } finally {

@@ -21,7 +21,7 @@ jobs:
           cache-dependency-path: cli/go.sum
       - run: go test ./...
         working-directory: cli
-      - run: node --test tooling/temporal-server.test.ts
+      - run: pnpm --filter temporal-cli exec tsx --test test/server-configuration.test.ts
       - name: Verify embedded server with PostgreSQL
         run: |
           sudo apt-get update

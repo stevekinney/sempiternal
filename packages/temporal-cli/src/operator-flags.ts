@@ -41,6 +41,7 @@ export const serverFlags = {
   'codec-key-file': { type: 'string' },
   'codec-module': { type: 'string' },
   'codec-port': { type: 'string' },
+  ui: { type: 'boolean' },
   'ui-port': { type: 'string' },
   'ui-codec-endpoint': { type: 'string' },
   'ui-oidc-config': { type: 'string' },

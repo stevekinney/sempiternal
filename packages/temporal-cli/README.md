@@ -15,4 +15,6 @@ Use `temporal task-queue diagnose --task-queue orders` to read queue capacity fi
 
 Use `temporal connection status --watch` for bounded NDJSON samples. Use `temporal connection capabilities` to inspect the actions offered for exact proposed inputs. See the command guide for view bundles and durable write recovery.
 
+`temporal server start` reads `temporal.config.yaml` from the working directory. Set `database` for a SQLite file, add an inline `persistence` block for external databases, or pass `--persistence-config PATH` to use standalone YAML. See the [server configuration guide](../../cli/README.md#use-an-external-persistence-store).
+
 The [command guide](../../cli/README.md) documents setup, profiles, server lifetime, codecs, replay, and trusted modules. The [operator reference](../../documentation/operator-reference.md) lists the command paths, flags, and shared operations.
