@@ -1,4 +1,4 @@
-# Temporal Toolkit
+# Sempiternal
 
 This workspace contains a framework-independent web integration for self-hosted Temporal and Svelte 5 resources for building an operator interface. The applications under `fixtures/` exercise the public package surface. The [operator CLI and STDIO MCP](cli/README.md#shared-operator-commands) use the same TypeScript handlers as the web gateway.
 
