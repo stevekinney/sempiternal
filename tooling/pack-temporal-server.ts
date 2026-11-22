@@ -134,7 +134,7 @@ function main() {
     ? optionValue(values.architecture, 'architecture', architectureNames)
     : currentArchitecture();
   const name = `temporal-server-${platform}-${architecture}`;
-  const source = join(workspace, 'packages', name);
+  const source = join(workspace, 'distribution', name);
   const manifest = JSON.parse(
     readFileSync(join(source, 'package.json'), 'utf8'),
   ) as {

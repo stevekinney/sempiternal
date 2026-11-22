@@ -265,7 +265,7 @@ npm install ./temporal-cli-0.1.0.tgz ./temporal-mcp-0.1.0.tgz ./temporal-web-0.1
 npx temporal server start
 ```
 
-The install needs Node. The platform package already contains the executable. From a source checkout, use `pnpm dev:temporal` to build and start the server or `pnpm pack:server` to produce a native tarball. Pass `--platform` and `--architecture` to build for a different supported target.
+The install needs Node. The platform package already contains the executable. From a source checkout, use `pnpm dev:temporal` to build and start the server or `pnpm pack:server` to produce a native tarball from the package templates in `distribution/`. Pass `--platform` and `--architecture` to build for a different supported target.
 
 To select a custom build, pass `--native-executable PATH` or set `TEMPORAL_NATIVE_EXECUTABLE`. The launcher also accepts a standalone `temporal-server` on your PATH.
 

@@ -107,6 +107,8 @@ This excerpt shows the probe record from a smoke seed. The full manifest include
 | `temporal-svelte/kit` | URL, loader, and optional finite and live remote-query adapters |
 | `temporal-svelte/kit/server` | Server-only conversion to SvelteKit action results |
 
+The native `temporal-server-*` npm package templates live under [`distribution/`](distribution/). `pnpm pack:server` builds the executable and adds it to the platform tarball.
+
 See the [Kit integration guide](documentation/integration.md#resource-ownership) for seeded finite queries and opt-in live queries with cursor recovery.
 
 The [core README](packages/temporal-web/README.md) and [Svelte README](packages/temporal-svelte/README.md) document the exports and ship with their tarballs. See the [integration API guide](documentation/api-reference.md), [compatibility matrix](documentation/compatibility.md), [RPC coverage](documentation/api-coverage.json), and [release coverage](documentation/release-coverage.md) for cross-package conventions.
