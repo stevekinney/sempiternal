@@ -5,8 +5,21 @@ import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import { createInterface } from 'node:readline';
 import { z } from 'zod';
+import {
+  loadServerConfiguration,
+  prepareTemporalServer,
+} from './server-configuration.js';
+import type { TemporalServerConfiguration } from './server-configuration.js';
+
+export {
+  prepareTemporalServer,
+  resolveServerConfiguration,
+} from './server-configuration.js';
+export type { TemporalServerConfiguration } from './server-configuration.js';
 
 export type TemporalServerOptions = {
+  /** Explicit shared server configuration or the path to its YAML file. */
+  configuration?: TemporalServerConfiguration | string | URL;
   /** Port for Temporal gRPC; zero selects an available loopback port. */
   port?: number;
   database?: string;
@@ -32,6 +45,8 @@ export type TemporalServerSeedContext = {
 
 export type TemporalServer = {
   readonly address: string;
+  readonly uiUrl?: string;
+  readonly codecUrl?: string;
   readonly namespaces: readonly string[];
   close(): Promise<void>;
   [Symbol.asyncDispose](): Promise<void>;
@@ -40,6 +55,7 @@ export type TemporalServer = {
 const readySchema = z.object({
   address: z.string().regex(/^127\.0\.0\.1:[1-9][0-9]*$/),
   namespaces: z.array(z.string()),
+  uiUrl: z.string().optional(),
 });
 
 export type NativeTemporalServerConfiguration = {
@@ -120,33 +136,88 @@ export function spawnNativeTemporalServer(
   return child;
 }
 
-/** Start a disposable loopback Temporal server for Node-based tests. */
-export async function startTemporalServer(
+/** Start a disposable loopback Temporal server with explicit namespaces. */
+export function startTemporalServer(
   namespaces: readonly string[],
-  options: TemporalServerOptions = {},
+  options?: TemporalServerOptions,
+): Promise<TemporalServer>;
+/** Start a disposable server using the configured namespaces or the default namespace. */
+export function startTemporalServer(
+  options: TemporalServerOptions,
+): Promise<TemporalServer>;
+export async function startTemporalServer(
+  namespacesOrOptions: readonly string[] | TemporalServerOptions,
+  explicitOptions: TemporalServerOptions = {},
 ): Promise<TemporalServer> {
+  const options = isNamespaceList(namespacesOrOptions)
+    ? explicitOptions
+    : namespacesOrOptions;
+  const settings = await loadServerConfiguration(options.configuration);
+  const namespaces = isNamespaceList(namespacesOrOptions)
+    ? namespacesOrOptions
+    : (settings.namespaces ?? ['default']);
   if (namespaces.length === 0)
     throw new Error('At least one namespace is required.');
   const requestedNamespaces = [...new Set(namespaces)];
   if (requestedNamespaces.length !== namespaces.length)
     throw new Error('Temporal server namespaces must be unique.');
 
-  const child = spawnNativeTemporalServer(
+  const prepared = await prepareTemporalServer(
     {
-      port: options.port ?? 0,
-      uiPort: options.uiPort ?? 0,
+      ...settings,
       namespaces: requestedNamespaces,
-      clusterName: options.cluster?.name ?? 'active',
-      initialFailoverVersion: options.cluster?.initialFailoverVersion ?? 1,
-      globalNamespaces: options.cluster !== undefined,
-      database: options.database,
-      persistenceConfigFile: options.persistenceConfig,
-      jwksFile: options.jwksFile,
-      archiveDirectory: options.archiveDirectory,
-      dynamicConfigFile: options.dynamicConfigFile,
-      dynamicConfigValues: options.flags ?? [],
-      uiOIDCConfig: options.uiOIDCConfig,
+      port: options.port ?? settings.port,
+      uiPort: options.uiPort ?? settings.uiPort,
+      clusterName: options.cluster?.name ?? settings.clusterName,
+      initialFailoverVersion:
+        options.cluster?.initialFailoverVersion ??
+        settings.initialFailoverVersion,
+      globalNamespaces:
+        options.cluster !== undefined || settings.globalNamespaces,
+      database:
+        options.database ??
+        (options.persistenceConfig === undefined
+          ? settings.database
+          : undefined),
+      persistenceConfig:
+        options.persistenceConfig ??
+        (options.database === undefined
+          ? settings.persistenceConfig
+          : undefined),
+      jwksFile: options.jwksFile ?? settings.jwksFile,
+      archiveDirectory: options.archiveDirectory ?? settings.archiveDirectory,
+      dynamicConfigFile:
+        options.dynamicConfigFile ?? settings.dynamicConfigFile,
+      dynamicConfigValues: options.flags ?? settings.dynamicConfigValues,
+      uiOidcConfig: options.uiOIDCConfig ?? settings.uiOidcConfig,
     },
+    { port: 0, namespaces: requestedNamespaces },
+  );
+  try {
+    return await startPreparedTemporalServer(
+      prepared,
+      options,
+      requestedNamespaces,
+    );
+  } catch (error) {
+    await prepared.close();
+    throw error;
+  }
+}
+
+function isNamespaceList(
+  value: readonly string[] | TemporalServerOptions,
+): value is readonly string[] {
+  return Array.isArray(value);
+}
+
+async function startPreparedTemporalServer(
+  prepared: Awaited<ReturnType<typeof prepareTemporalServer>>,
+  options: TemporalServerOptions,
+  requestedNamespaces: readonly string[],
+): Promise<TemporalServer> {
+  const child = spawnNativeTemporalServer(
+    prepared.configuration,
     options.serverExecutable,
   );
   child.stdin.on('error', () => undefined);
@@ -177,7 +248,7 @@ export async function startTemporalServer(
           `Temporal server exited (${code ?? signal}): ${diagnostics}`,
           { cause: error },
         );
-    })();
+    })().finally(prepared.close);
     return closePromise;
   };
 
@@ -233,6 +304,8 @@ export async function startTemporalServer(
       throw new Error('Temporal server exited during startup.');
     return {
       address: ready.address,
+      uiUrl: ready.uiUrl,
+      codecUrl: prepared.codecUrl,
       namespaces: requestedNamespaces,
       close,
       [Symbol.asyncDispose]: close,

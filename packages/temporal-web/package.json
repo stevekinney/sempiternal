@@ -44,6 +44,7 @@
     "test:contracts": "tsx --test 'test/*.contract.test.ts'"
   },
   "dependencies": {
+    "@lostgradient/environmentalist": "0.1.0",
     "@temporalio/client": "catalog:",
     "@temporalio/common": "catalog:",
     "@temporalio/proto": "catalog:",
@@ -51,6 +52,7 @@
     "openid-client": "catalog:",
     "proper-lockfile": "4.1.2",
     "protobufjs": "catalog:",
+    "yaml": "2.9.1",
     "zod": "catalog:"
   },
   "peerDependencies": {

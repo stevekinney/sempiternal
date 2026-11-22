@@ -3,8 +3,11 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { parse } from 'yaml';
-import { resolveServerConfiguration } from '../src/server-configuration.js';
+import { parse, stringify } from 'yaml';
+import {
+  loadServerConfiguration,
+  resolveServerConfiguration,
+} from '../src/server-configuration.js';
 
 test('resolves Temporal launcher settings from project files, environment, and flags', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'temporal-configuration-'));
@@ -94,6 +97,29 @@ persistence:
       resolveServerConfiguration({}, {}, directory),
       /Expected persistence to be a mapping/,
     );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('explicit harness configuration is loaded with the same YAML shape', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'temporal-configuration-'));
+  try {
+    const path = join(directory, 'server.yaml');
+    const input = {
+      port: 0,
+      namespaces: ['orders'],
+      persistence: { defaultStore: 'main' },
+    };
+    await writeFile(path, stringify(input));
+    const fromFile = await loadServerConfiguration(path);
+    const fromObject = await loadServerConfiguration(input);
+    assert.equal(fromFile.port, 0);
+    assert.deepEqual(fromFile.namespaces, ['orders']);
+    assert.deepEqual(parse(fromFile.persistence ?? ''), {
+      persistence: input.persistence,
+    });
+    assert.deepEqual({ ...fromFile }, { ...fromObject });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

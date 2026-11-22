@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { execFile, spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { test } from 'node:test';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 
 const project = process.cwd();
@@ -50,14 +50,28 @@ type InstalledStdioClientTransport = new (options: {
   args: string[];
 }) => unknown;
 type InstalledTestingServer = {
-  startTemporalServer: (
-    namespaces: readonly string[],
-    options: { seed(context: { client: TemporalClient }): Promise<void> },
-  ) => Promise<{
-    address: string;
-    namespaces?: readonly string[];
-    [Symbol.asyncDispose](): Promise<void>;
-  }>;
+  startTemporalServer: {
+    (options: {
+      configuration: {
+        port: number;
+        namespaces: readonly string[];
+        database: string;
+        codecKeyFile: string;
+      };
+      seed(context: { client: TemporalClient }): Promise<void>;
+    }): Promise<InstalledServer>;
+    (
+      namespaces: readonly string[],
+      options: { seed(context: { client: TemporalClient }): Promise<void> },
+    ): Promise<InstalledServer>;
+  };
+};
+
+type InstalledServer = {
+  address: string;
+  codecUrl?: string;
+  namespaces?: readonly string[];
+  [Symbol.asyncDispose](): Promise<void>;
 };
 
 async function clientAt(
@@ -444,28 +458,43 @@ test('installed temporal-web testing server seeds exact state and disposes clean
   )) as InstalledTestingServer;
   let seeded:
     { workflowId: string; runId: string; historyLength: number } | undefined;
-  const server = await testingServer.startTemporalServer(
-    ['installed-harness'],
-    {
-      async seed({ client }) {
-        const workflowId = `installed-harness-workflow-${process.pid}`;
-        const handle = await client.workflow.start('acceptanceWorkflow', {
-          workflowId,
-          taskQueue: 'acceptance-task-queue',
-        });
-        const described = await handle.describe();
-        const history = await handle.fetchHistory();
-        seeded = {
-          workflowId,
-          runId: described.runId,
-          historyLength: history.events?.length ?? 0,
-        };
-        assert.equal(described.status.name, 'RUNNING');
-        assert.ok(seeded.historyLength >= 1);
-      },
+  const database = join(project, 'installed-harness.sqlite');
+  const codecKeyFile = join(project, 'installed-harness-codec.key');
+  writeFileSync(codecKeyFile, randomBytes(32), { mode: 0o600, flag: 'wx' });
+  const server = await testingServer.startTemporalServer({
+    configuration: {
+      port: 0,
+      namespaces: ['installed-harness'],
+      database,
+      codecKeyFile,
     },
-  );
+    async seed({ client }) {
+      const workflowId = `installed-harness-workflow-${process.pid}`;
+      const handle = await client.workflow.start('acceptanceWorkflow', {
+        workflowId,
+        taskQueue: 'acceptance-task-queue',
+      });
+      const described = await handle.describe();
+      const history = await handle.fetchHistory();
+      seeded = {
+        workflowId,
+        runId: described.runId,
+        historyLength: history.events?.length ?? 0,
+      };
+      assert.equal(described.status.name, 'RUNNING');
+      assert.ok(seeded.historyLength >= 1);
+    },
+  });
   try {
+    assert.ok(server.codecUrl);
+    const decoded = await fetch(new URL('/decode', server.codecUrl), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ payloads: [] }),
+    });
+    assert.equal(decoded.status, 200);
+    assert.deepEqual(await decoded.json(), { payloads: [] });
+    assert.ok(existsSync(database));
     assert.equal(server.address.startsWith('127.0.0.1:'), true);
     assert.deepEqual(server.namespaces, ['installed-harness']);
     assert.ok(seeded?.workflowId);
@@ -475,6 +504,7 @@ test('installed temporal-web testing server seeds exact state and disposes clean
     await server[Symbol.asyncDispose]();
   }
   await waitForRefused(server.address);
+  await waitForRefused(new URL(server.codecUrl).host);
 });
 
 test('standalone MCP describes a seeded Workflow Run over STDIO with a named profile', async () => {

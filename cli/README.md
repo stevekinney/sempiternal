@@ -353,7 +353,9 @@ The file also accepts `port`, `namespaces` (a list), `ui`, `uiPort`, `uiOidcConf
 
 For standalone YAML, set `persistenceConfig` in the project file, set `TOOLKIT_TEMPORAL_PERSISTENCE_CONFIG`, or pass `--persistence-config PATH`. Set `database` for a SQLite file. A selected file path takes precedence over inline `persistence`. Pass `--database PATH` to select SQLite for one invocation even when the project configures external persistence. Relative paths resolve from the working directory. With no persistence settings, the installed CLI uses temporary SQLite and `pnpm dev:temporal` uses repository-owned SQLite.
 
-Run `pnpm test:postgresql` to verify schema checks, namespace registration, Workflow History, and Visibility across a restart from standalone YAML to inline configuration. The test starts a disposable loopback PostgreSQL cluster using the standard tools reported by `pg_config --bindir`.
+Pass the same project file or configuration object to the Node test harness with `startTemporalServer({ configuration })`. See the [test harness examples](../packages/temporal-web/README.md#temporal-webtestingserver).
+
+Run `pnpm test:postgresql` to verify schema checks, namespace registration, Workflow History, and Visibility across CLI and library restarts. The test starts a disposable loopback PostgreSQL cluster using the standard tools reported by `pg_config --bindir`.
 
 ## Run a Codec Server
 

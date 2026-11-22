@@ -9,6 +9,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { Connection } from '@temporalio/client';
+import { startTemporalServer as startConfiguredTemporalServer } from 'temporal-web/testing/server';
 import {
   operatorEntry,
   toolkitExecutable,
@@ -221,12 +222,38 @@ async function runPostgreSQLFixture() {
         await connection.close();
       }
     }
+    const configuration = join(directory, 'temporal.config.yaml');
+    await writeFile(
+      configuration,
+      `port: 0
+namespaces: [${namespace}]
+${await readFile(persistenceConfig, 'utf8')}`,
+      { mode: 0o600 },
+    );
+    async function verifyPersistedWorkflow(address: string) {
+      const connection = await Connection.connect({ address });
+      try {
+        const { history } =
+          await connection.workflowService.getWorkflowExecutionHistory({
+            namespace,
+            execution: { workflowId, runId },
+          });
+        assert.ok(
+          history?.events?.[0]?.workflowExecutionStartedEventAttributes,
+        );
+        const page = await connection.workflowService.listWorkflowExecutions({
+          namespace,
+          query: `WorkflowId = '${workflowId}'`,
+        });
+        assert.ok(
+          page.executions.some((entry) => entry.execution?.runId === runId),
+        );
+      } finally {
+        await connection.close();
+      }
+    }
+
     {
-      await writeFile(
-        join(directory, 'temporal.config.yaml'),
-        `port: 0\n${await readFile(persistenceConfig, 'utf8')}`,
-        { mode: 0o600 },
-      );
       const child = spawn(
         process.execPath,
         [
@@ -252,32 +279,21 @@ async function runPostgreSQLFixture() {
           }),
         ]);
         const { address } = JSON.parse(line);
-        const connection = await Connection.connect({ address });
-        try {
-          const { history } =
-            await connection.workflowService.getWorkflowExecutionHistory({
-              namespace,
-              execution: { workflowId, runId },
-            });
-          assert.ok(
-            history?.events?.[0]?.workflowExecutionStartedEventAttributes,
-          );
-          const page = await connection.workflowService.listWorkflowExecutions({
-            namespace,
-            query: `WorkflowId = '${workflowId}'`,
-          });
-          assert.ok(
-            page.executions.some((entry) => entry.execution?.runId === runId),
-          );
-        } finally {
-          await connection.close();
-        }
+        await verifyPersistedWorkflow(address);
       } finally {
         lines.close();
         child.kill('SIGTERM');
         await exited;
       }
       assert.deepEqual(await exited, [0, null]);
+    }
+    {
+      await using server = await startConfiguredTemporalServer({
+        configuration,
+        serverExecutable: executable,
+      });
+      assert.deepEqual(server.namespaces, [namespace]);
+      await verifyPersistedWorkflow(server.address);
     }
   } finally {
     try {
@@ -288,7 +304,7 @@ async function runPostgreSQLFixture() {
     }
   }
   console.log(
-    'PostgreSQL schema checks, namespace provisioning, History, and Visibility verified across a restart using standalone and inline configuration.',
+    'PostgreSQL schema checks, namespace provisioning, History, and Visibility verified across CLI and library restarts using standalone and inline configuration.',
   );
 }
 

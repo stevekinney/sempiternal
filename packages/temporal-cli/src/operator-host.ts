@@ -1,14 +1,11 @@
 import { serverFlags } from './operator-flags.js';
-import { resolveServerConfiguration } from './server-configuration.js';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { isIP } from 'node:net';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
-import { z } from 'zod';
-import { startConfiguredCodecServer } from 'temporal-web/server';
-import { spawnNativeTemporalServer } from 'temporal-web/testing/server';
+import {
+  prepareTemporalServer,
+  resolveServerConfiguration,
+  spawnNativeTemporalServer,
+} from 'temporal-web/testing/server';
 
 const usage = `Usage: temporal server start [options]
   --port PORT                       Loopback gRPC port (default 7233, 0 picks a port)
@@ -31,20 +28,6 @@ const usage = `Usage: temporal server start [options]
   --dynamic-config-value KEY=VALUE   Inline YAML dynamic configuration (repeatable)
   --shutdown-on-stdin-close          Stop when the parent closes stdin
   --native-executable PATH           Path to the embedded temporal-server executable`;
-
-const codecEndpoint = z.url().refine((raw) => {
-  const url = new URL(raw);
-  return (
-    !url.username &&
-    !url.password &&
-    !url.search &&
-    !url.hash &&
-    (url.protocol === 'https:' ||
-      (url.protocol === 'http:' &&
-        ((isIP(url.hostname) === 4 && url.hostname.startsWith('127.')) ||
-          url.hostname === '[::1]')))
-  );
-});
 
 export async function runOperatorHost(
   arguments_: readonly string[],
@@ -75,69 +58,7 @@ export async function runOperatorHost(
     namespaces: namespace,
     dynamicConfigValues,
   });
-  const database =
-    flags['persistence-config'] === undefined ? settings.database : undefined;
-  const persistenceConfigFile =
-    flags.database === undefined ? settings.persistenceConfig : undefined;
-  if (database && persistenceConfigFile)
-    throw new Error('Configure either database or persistenceConfig.');
-  const inlinePersistence =
-    database || persistenceConfigFile ? undefined : settings.persistence;
-  const configuration = {
-    port: settings.port,
-    uiPort:
-      settings.uiPort ??
-      (settings.ui
-        ? settings.port + (settings.port > 64535 ? -1000 : 1000)
-        : 0),
-    namespaces: [
-      ...new Set(settings.namespaces ?? defaults?.namespaces ?? ['default']),
-    ],
-    database:
-      database ??
-      (persistenceConfigFile || inlinePersistence !== undefined
-        ? undefined
-        : defaults?.database),
-    persistenceConfigFile,
-    jwksFile: settings.jwksFile,
-    archiveDirectory: settings.archiveDirectory,
-    clusterName: settings.clusterName,
-    initialFailoverVersion: settings.initialFailoverVersion,
-    globalNamespaces: settings.globalNamespaces,
-    dynamicConfigFile: settings.dynamicConfigFile,
-    dynamicConfigValues: settings.dynamicConfigValues,
-    uiOIDCConfig: settings.uiOidcConfig,
-    uiCodecEndpoint: settings.uiCodecEndpoint,
-  };
-  const keyFile = settings.codecKeyFile;
-  const modulePath = settings.codecModule;
-  const codecPort = settings.codecPort ?? 0;
-  if (
-    configuration.dynamicConfigFile &&
-    configuration.dynamicConfigValues.length
-  )
-    throw new Error(
-      'Use either --dynamic-config-file or --dynamic-config-value.',
-    );
-  if (configuration.uiOIDCConfig && !configuration.uiPort)
-    throw new Error('--ui-oidc-config requires --ui-port.');
-  if (
-    configuration.uiCodecEndpoint &&
-    (!configuration.uiPort ||
-      !codecEndpoint.safeParse(configuration.uiCodecEndpoint).success)
-  )
-    throw new Error(
-      '--ui-codec-endpoint requires --ui-port and a trusted HTTPS or literal loopback endpoint.',
-    );
-  if (configuration.uiCodecEndpoint && (keyFile || modulePath))
-    throw new Error('Choose an external or accompanying Codec Server.');
-  if (settings.codecPort !== undefined && !keyFile && !modulePath)
-    throw new Error(
-      '--codec-port requires --codec-key-file or --codec-module.',
-    );
-
-  let temporaryDirectory: string | undefined;
-  let codec: Awaited<ReturnType<typeof startConfiguredCodecServer>> | undefined;
+  let prepared: Awaited<ReturnType<typeof prepareTemporalServer>> | undefined;
   let stopped = false;
   let stopNative: (() => void) | undefined;
   const stop = () => {
@@ -151,32 +72,26 @@ export async function runOperatorHost(
     process.stdin.resume();
   }
   try {
-    if (keyFile || modulePath) {
-      codec = await startConfiguredCodecServer({
-        keyFile,
-        modulePath,
-        port: codecPort,
-        allowedOrigins: configuration.uiPort
-          ? [`http://127.0.0.1:${configuration.uiPort}`]
-          : [],
-      });
-      if (configuration.uiPort) configuration.uiCodecEndpoint = codec.address;
-    }
-    if (inlinePersistence !== undefined) {
-      temporaryDirectory = await mkdtemp(
-        join(tmpdir(), 'temporal-persistence-'),
-      );
-      configuration.persistenceConfigFile = join(
-        temporaryDirectory,
-        'persistence.yaml',
-      );
-      await writeFile(configuration.persistenceConfigFile, inlinePersistence, {
-        mode: 0o600,
-      });
-    }
+    prepared = await prepareTemporalServer(
+      {
+        ...settings,
+        database:
+          flags['persistence-config'] === undefined
+            ? settings.database
+            : undefined,
+        persistenceConfig:
+          flags.database === undefined ? settings.persistenceConfig : undefined,
+        namespaces: settings.namespaces && [...new Set(settings.namespaces)],
+      },
+      {
+        port: 7233,
+        namespaces: defaults?.namespaces ?? ['default'],
+        database: defaults?.database,
+      },
+    );
     if (stopped) return 0;
     const child = spawnNativeTemporalServer(
-      configuration,
+      prepared.configuration,
       values['native-executable'],
     );
     stopNative = () => child.stdin.end();
@@ -197,7 +112,7 @@ export async function runOperatorHost(
       });
       child.once('close', (code) => resolve(code ?? 1));
     });
-    const codecUrl = codec?.address;
+    const { codecUrl } = prepared;
     if (!codecUrl) {
       child.stdout.pipe(process.stdout, { end: false });
       return await exited;
@@ -229,11 +144,6 @@ export async function runOperatorHost(
       process.stdin.off('end', stop);
       process.stdin.pause();
     }
-    try {
-      await codec?.close();
-    } finally {
-      if (temporaryDirectory)
-        await rm(temporaryDirectory, { recursive: true, force: true });
-    }
+    await prepared?.close();
   }
 }

@@ -442,9 +442,28 @@ await using server = await startTemporalServer(['orders'], {
 // Connect your SDK Worker and test client to server.address.
 ```
 
-`TemporalServerOptions` also accepts a specific port, cluster metadata, JWT and archival settings, dynamic configuration, and bundled Web UI settings. The optional `seed` receives a `TemporalServerSeedContext` with the address, provisioned namespaces, and an SDK client scoped to the first namespace for the duration of the callback. Pass SDK connection options such as an API key through `seedConnection` when seeding an authenticated server. The returned `TemporalServer` exposes `address`, `namespaces`, `close()`, and asynchronous disposal.
+Pass the same [server configuration](../../cli/README.md#use-an-external-persistence-store) used by `temporal server start` as a YAML path, file URL, or typed `TemporalServerConfiguration` object.
+
+```ts
+await using fromFile = await startTemporalServer({
+  configuration: './temporal.config.yaml',
+});
+
+await using fromObject = await startTemporalServer({
+  configuration: {
+    namespaces: ['orders'],
+    database: './orders.sqlite',
+  },
+});
+```
+
+The harness reads only the configuration you pass. Relative paths resolve from the process working directory, as they do for the CLI. Unspecified ports and storage retain the harness defaults of an available port and temporary SQLite. Pass explicit namespaces as the first argument and direct `TemporalServerOptions` to override their corresponding configuration settings.
+
+`TemporalServerOptions` also accepts a specific port, cluster metadata, JWT and archival settings, dynamic configuration, and bundled Web UI settings. The optional `seed` receives a `TemporalServerSeedContext` with the address, provisioned namespaces, and an SDK client scoped to the first namespace for the duration of the callback. Pass SDK connection options such as an API key through `seedConnection` when seeding an authenticated server. The returned `TemporalServer` exposes `address`, `namespaces`, `close()`, and asynchronous disposal. It also exposes `uiUrl` and `codecUrl` when it starts a Web UI or accompanying Codec Server. Closing the server releases those resources.
 
 Call `spawnNativeTemporalServer` with a `NativeTemporalServerConfiguration` and an optional executable path to get the native child process with pipes. It writes the configuration to stdin and leaves the pipe open. Read the readiness line from stdout and close stdin to request graceful shutdown. The adapter owns pipe consumption and child process error handling.
+
+Server adapters can use `resolveServerConfiguration(flags, env?, cwd?)` for the CLI's flag, environment, and project file precedence. Pass the resolved settings and the adapter's default port, namespaces, and optional SQLite path to `prepareTemporalServer`. It returns native launch settings, an optional Codec Server URL, and a `close()` function for the resources it prepares. Call `close()` after the native process exits or if startup fails.
 
 ## Mutual TLS gateways
 

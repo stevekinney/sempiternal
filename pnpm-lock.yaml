@@ -516,9 +516,6 @@ importers:
 
   packages/temporal-cli:
     dependencies:
-      '@lostgradient/environmentalist':
-        specifier: 0.1.0
-        version: 0.1.0(svelte@5.58.0)(zod@4.6.7)
       '@temporalio/client':
         specifier: 'catalog:'
         version: 1.26.0(long@5.3.2)(protobufjs@8.8.1)
@@ -528,9 +525,6 @@ importers:
       temporal-web:
         specifier: workspace:*
         version: link:../temporal-web
-      yaml:
-        specifier: 2.9.1
-        version: 2.9.1
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -591,6 +585,9 @@ importers:
 
   packages/temporal-web:
     dependencies:
+      '@lostgradient/environmentalist':
+        specifier: 0.1.0
+        version: 0.1.0(svelte@5.58.0)(zod@4.6.7)
       '@temporalio/client':
         specifier: 'catalog:'
         version: 1.26.0(long@5.3.2)(protobufjs@8.8.1)
@@ -612,6 +609,9 @@ importers:
       protobufjs:
         specifier: 'catalog:'
         version: 8.8.1
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
       zod:
         specifier: 'catalog:'
         version: 4.6.7
