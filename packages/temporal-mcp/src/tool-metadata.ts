@@ -7,6 +7,14 @@ const operationPurposes: Record<string, string> = {
     'Stop processing the remaining targets of a batch job. Completed actions remain in effect.',
   'connection.doctor':
     'Check Temporal connectivity, TLS, authentication, namespace access, and the configured Codec Server.',
+  'task-queue.diagnose':
+    'Read bounded Task Queue samples, explain observed findings, and suggest read-only follow-up checks.',
+  'task-queue.telemetry':
+    'Read optional host-provided Task Queue telemetry for a bounded time window. No telemetry is collected by default.',
+  'worker-fleet.prepare':
+    'Prepare a signed Worker Fleet change plan from a trusted host adapter without applying it.',
+  'worker-fleet.apply':
+    'Apply a previously prepared Worker Fleet plan after digest confirmation.',
   'history.compare':
     'Compare two incident captures and report the first divergent History event.',
   'history.corpus.capture':

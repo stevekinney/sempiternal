@@ -68,3 +68,6 @@ export {
   type ConfiguredTemporalOperator,
   type ConfiguredTemporalOperatorOptions,
 } from './configured-operator.js';
+
+export type { TaskQueueTelemetry } from './task-queue-diagnosis.js';
+export type { WorkerFleetAdapter } from './worker-fleet.js';

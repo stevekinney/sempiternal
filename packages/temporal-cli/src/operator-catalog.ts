@@ -6,7 +6,9 @@ import {
   doctorOperation,
   hostOperations,
   savedViewOperations,
+  taskQueueTelemetryOperation,
   storedReceiptOperations,
+  workerFleetOperations,
   workflowStreamOperations,
 } from 'temporal-web';
 import { payloadOperations } from 'temporal-web/codecs';
@@ -79,8 +81,18 @@ const operationFlags: Record<string, readonly string[]> = {
   'receipt.get': ['--receipt-directory'],
   'receipt.list': ['--receipt-directory'],
   'workflow.explain': workflowReferenceFlags,
-  'incident.capture': [...workflowReferenceFlags, '--include-replay-history'],
+  'incident.capture': [
+    ...workflowReferenceFlags,
+    '--include-replay-history',
+    '--include-queue-diagnosis',
+  ],
   'history.compare': ['--left', '--right'],
+  'task-queue.diagnose': [
+    '--task-queue',
+    '--task-type',
+    '--sample-interval-ms',
+    '--output',
+  ],
 };
 const nativeCommands: CommandEntry[] = [
   {
@@ -253,6 +265,8 @@ export async function operatorCatalog(): Promise<CommandEntry[]> {
       ...Object.values(payloadOperations),
       ...Object.values(savedViewOperations),
       ...Object.values(workflowStreamOperations),
+      taskQueueTelemetryOperation,
+      ...Object.values(workerFleetOperations),
     ]);
     const seen = new Set<string>();
     const commands = contracts.map((contract) => {
@@ -274,7 +288,11 @@ export async function operatorCatalog(): Promise<CommandEntry[]> {
               ? 'Requires a host-configured payload provider.'
               : descriptor.family === 'workflow-stream'
                 ? 'Requires a host-configured Workflow Streams provider.'
-                : undefined;
+                : descriptor.id === taskQueueTelemetryOperation.descriptor.id
+                  ? 'Requires a trusted host-configured Task Queue telemetry adapter; no telemetry is collected by default.'
+                  : descriptor.family === 'worker-fleet'
+                    ? 'Requires a trusted host-configured Worker Fleet adapter.'
+                    : undefined;
       return {
         path,
         purpose: operatorToolDescription(descriptor),
@@ -299,7 +317,9 @@ export async function operatorCatalog(): Promise<CommandEntry[]> {
         example:
           path === 'doctor'
             ? 'temporal doctor'
-            : `temporal ${path} --request-file request.json`,
+            : descriptor.id === 'task-queue.diagnose'
+              ? 'temporal task-queue diagnose --task-queue orders --sample-interval-ms 6000'
+              : `temporal ${path} --request-file request.json`,
         requirement,
         contract,
         mcpTool: operatorToolName(descriptor.id),

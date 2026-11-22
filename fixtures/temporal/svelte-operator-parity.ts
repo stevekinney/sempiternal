@@ -5,9 +5,15 @@ import {
   operationRequestSchema,
   TemporalOperationError,
 } from 'temporal-web';
-import type { ConnectionContext, Operation } from 'temporal-web';
+import type {
+  ConnectionContext,
+  Operation,
+  TaskQueueDiagnosis,
+  TaskQueueDiagnosisInput,
+} from 'temporal-web';
 import { createHttpTransport } from 'temporal-web/http';
 import type { z } from 'zod';
+import type { TaskQueueDiagnosisTimelineEntry } from '../../packages/temporal-svelte/dist/index.js';
 
 const workspace = new URL('../../packages/temporal-svelte/', import.meta.url);
 const distribution = new URL('dist/', workspace);
@@ -46,8 +52,11 @@ export async function createSvelteParity(
   context: ConnectionContext,
   web: (id: string, input: unknown) => Promise<unknown>,
 ) {
-  const { createReadResource, createCommandTracker } =
-    await loadSvelteResources();
+  const {
+    createReadResource,
+    createCommandTracker,
+    createTaskQueueDiagnosisResource,
+  } = await loadSvelteResources();
   const scopeKey = () => context.authorizationKey;
   const transport = createHttpTransport({
     endpoint: '/temporal',
@@ -63,6 +72,28 @@ export async function createSvelteParity(
     },
   });
   return {
+    async queueDiagnosis(input: TaskQueueDiagnosisInput): Promise<{
+      summary: string | undefined;
+      timeline: readonly TaskQueueDiagnosisTimelineEntry[];
+      followUps: TaskQueueDiagnosis['followUps'];
+    }> {
+      const diagnosis = createTaskQueueDiagnosisResource({
+        transport: () => transport,
+        readTarget: () => input,
+      });
+      try {
+        await diagnosis.refresh();
+        if (diagnosis.resource.initialError)
+          throw new TemporalOperationError(diagnosis.resource.initialError);
+        return {
+          summary: diagnosis.summary,
+          timeline: diagnosis.timeline,
+          followUps: diagnosis.followUps,
+        };
+      } finally {
+        diagnosis.dispose();
+      }
+    },
     async read<Input extends z.ZodType, Output extends z.ZodType>(
       operation: Operation<Input, Output>,
       input: z.input<Input>,

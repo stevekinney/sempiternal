@@ -5,7 +5,12 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { runOfflineDiscovery } from './operator-discovery.js';
-import { describeOperationSchemas, doctorOperation } from 'temporal-web';
+import {
+  describeOperationSchemas,
+  doctorOperation,
+  taskQueueDiagnosisOperation,
+  type TaskQueueDiagnosis,
+} from 'temporal-web';
 import {
   beginOperatorOIDCLogin,
   clearOperatorOIDCSession,
@@ -22,6 +27,92 @@ import { readOperatorInput } from './operator-input.js';
 const output = (value: unknown) =>
   process.stdout.write(`${JSON.stringify(value)}\n`);
 const authUsage = 'Usage: temporal auth <login|status|logout> [options]';
+
+/** Render the queue diagnosis as concise, actionable terminal text. */
+export function formatTaskQueueDiagnosis(report: TaskQueueDiagnosis): string {
+  const text = (value: string) => JSON.stringify(value).slice(1, -1);
+  const target = (
+    version: TaskQueueDiagnosis['rows'][number]['samples'][number]['routing'],
+  ) => {
+    if (version.state !== 'reported') return version.state;
+    const display = (target: typeof version.data.current) =>
+      target.type === 'version'
+        ? `${text(target.deployment)}/${text(target.buildId)}`
+        : target.type === 'legacy-version'
+          ? text(target.version)
+          : 'unversioned';
+    const { current, ramp } = version.data;
+    return ramp.type === 'active'
+      ? `${display(current)}, ramping ${ramp.percentage}% to ${display(ramp.target)}`
+      : display(current);
+  };
+  const lines = [
+    `Task Queue Diagnosis: ${text(report.queue.namespace)}/${text(report.queue.taskQueue)}`,
+    `Observed: ${new Date(report.observedAt).toISOString()}`,
+    `Summary: ${text(report.summary)}`,
+  ];
+  for (const row of report.rows) {
+    lines.push('', `Task type: ${row.queue.taskType}`);
+    for (const [index, sample] of row.samples.entries()) {
+      const { statistics, pollers, configuration, routing } = sample;
+      lines.push(
+        `  Sample ${index + 1} at ${new Date(sample.observedAt).toISOString()}`,
+      );
+      if (statistics.state === 'reported') {
+        const { approximateBacklogCount, tasksAddRate, tasksDispatchRate } =
+          statistics.data;
+        lines.push(
+          `    Backlog: ~${approximateBacklogCount} tasks. Added ${tasksAddRate}/s, dispatched ${tasksDispatchRate}/s.`,
+        );
+      } else
+        lines.push(
+          `    Backlog: ${statistics.state}${statistics.state === 'unavailable' ? ` (${statistics.code})` : ''}`,
+        );
+      if (pollers.state === 'reported')
+        lines.push(
+          `    Recent pollers: ${pollers.data.count} (${pollers.data.versionKnownCount} with version information)`,
+        );
+      else
+        lines.push(
+          `    Recent pollers: ${pollers.state}${pollers.state === 'unavailable' ? ` (${pollers.code})` : ''}`,
+        );
+      if (configuration.state === 'reported')
+        lines.push(
+          `    Queue limit: ${configuration.data.configuredRequestsPerSecond ?? 'unreported'} configured, ${configuration.data.effectiveRequestsPerSecond ?? 'unreported'} effective (tasks/s)`,
+        );
+      lines.push(`    Routing: ${target(routing)}`);
+    }
+    if (row.workers?.state === 'reported')
+      lines.push(
+        `  Worker Registry: ${row.workers.data.entries.length} observed${row.workers.data.hasMore ? ', additional entries available' : ''}`,
+      );
+    if (row.telemetry?.state === 'reported') {
+      const {
+        source,
+        observedAt,
+        limits: _limits,
+        ...metrics
+      } = row.telemetry.data;
+      lines.push(
+        `  Telemetry from ${text(source)} at ${new Date(observedAt).toISOString()}: ${JSON.stringify(metrics)}`,
+      );
+    }
+    for (const finding of row.findings) {
+      lines.push(`  Finding ${finding.code}: ${text(finding.summary)}`);
+      for (const evidence of finding.evidence)
+        lines.push(
+          `    Evidence: sample ${evidence.sample + 1}, ${evidence.section}`,
+        );
+      if (finding.nextCheck) lines.push(`    Next check: ${finding.nextCheck}`);
+    }
+  }
+  if (report.followUps.length) {
+    lines.push('', 'Follow-ups:');
+    for (const followUp of report.followUps)
+      lines.push(`  ${followUp.operation} ${JSON.stringify(followUp.input)}`);
+  }
+  return `${lines.join('\n')}\n`;
+}
 
 async function runOperatorAuth(args: readonly string[]): Promise<void> {
   const command = args[0];
@@ -203,7 +294,17 @@ async function main() {
           namespace,
         );
         const result = await execute(command, input);
-        output(result);
+        if (
+          command === taskQueueDiagnosisOperation.descriptor.id &&
+          values.output !== 'json' &&
+          result.ok
+        )
+          process.stdout.write(
+            formatTaskQueueDiagnosis(
+              taskQueueDiagnosisOperation.output.parse(result.data),
+            ),
+          );
+        else output(result);
         if (!result.ok) process.exitCode = 1;
         else if (
           host?.close &&

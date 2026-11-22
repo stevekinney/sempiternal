@@ -21,6 +21,7 @@ The [RPC inventory](api-coverage.json) classifies 135 pinned service methods. It
 | Write recovery | Private Workflow start receipt storage and read-only reconciliation by exact Run, Update ID, or batch job ID. Stored acceptance is labeled as local evidence. |
 | Configuration management | Versioned plans for a single existing Schedule, namespace, custom Search Attribute set, Worker-targeted Nexus endpoint, or Worker Deployment. Only the fields named in the request are changed. |
 | Plan enforcement and advanced access | A host can require review for specific destructive commands. The native advanced reads cover system information and the cluster Search Attribute registry. |
+| Task Queue diagnosis and Worker capacity | Shared evidence for recent pollers, backlog trends, queue limits, Worker version routing, and incomplete observations. The live parity fixture exercises the library, HTTP, CLI, MCP, and packaged Svelte resources. Host adapters add telemetry and signed Worker fleet changes. |
 | MCP setup | CLI bootstrap commands generate STDIO launch configuration and run a subprocess readiness check. Temporal and Codec Server checks use the shared doctor contract. |
 | Legacy CLI coverage | Legacy Build ID version sets and rules use their native RPCs and server flags. Trusted modules can install scoped extension manifests. PowerShell completions use the shared command catalog. |
 

@@ -26,6 +26,8 @@ const flagDescriptions: Record<string, string> = {
   cluster: 'Authorize connection-scoped operations.',
   context: 'Connection identifier. Default local.',
   input: 'Inline operation input as JSON.',
+  'include-queue-diagnosis':
+    'Include a bounded Task Queue diagnosis in an incident capture.',
   module: 'Path to a trusted configuration module.',
   namespace: 'Temporal namespace. Default default.',
   output: 'Output format. Use json.',
@@ -35,6 +37,10 @@ const flagDescriptions: Record<string, string> = {
   'request-id': 'Stable request ID for Workflow Start.',
   'run-id': 'Exact Workflow Run ID.',
   'task-queue': 'Workflow Task Queue.',
+  'task-type':
+    'Select workflow, activity, or nexus; the default covers workflow and activity.',
+  'sample-interval-ms':
+    'Collect two observations 100 to 10000 milliseconds apart. Omit for one snapshot.',
   timeout:
     'Operation deadline, such as 15s. The host caps it at 30s by default.',
   tls: 'Use TLS with system trust.',

@@ -129,8 +129,10 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 | `task-queue build-id-compatibility` | `temporal_task_queue_build_id_compatibility` | read | `namespace`, `taskQueue` |
 | `task-queue build-id-reachability` | `temporal_task_queue_build_id_reachability` | read | `namespace`, `buildIds`, `taskQueues` |
 | `task-queue change-configuration` | `temporal_task_queue_change_configuration` | command | `queue` |
+| `task-queue diagnose` | `temporal_task_queue_diagnose` | read | `queue` |
 | `task-queue partitions` | `temporal_task_queue_partitions` | read | `queue` |
 | `task-queue section` | `temporal_task_queue_section` | read | `queue`, `section` |
+| `task-queue telemetry` | `temporal_task_queue_telemetry` | read | `queue`, `from`, `to` |
 | `task-queue update-build-id-compatibility` | `temporal_task_queue_update_build_id_compatibility` | command | `namespace`, `taskQueue`, `change` |
 | `task-queue update-versioning-rules` | `temporal_task_queue_update_versioning_rules` | command | `namespace`, `taskQueue`, `conflictToken`, `operation` |
 | `task-queue versioning-rules` | `temporal_task_queue_versioning_rules` | read | `namespace`, `taskQueue` |
@@ -143,6 +145,8 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 | `worker describe` | `temporal_worker_describe` | read | `namespace`, `workerInstanceKey` |
 | `worker list` | `temporal_worker_list` | read | `namespace` |
 | `worker update-configuration` | `temporal_worker_update_configuration` | command | `namespace`, `workerInstanceKey`, `workerGroupingKey`, `reason`, `workflowCacheSize` |
+| `worker-fleet apply` | `temporal_worker_fleet_apply` | command | `plan`, `confirm` |
+| `worker-fleet prepare` | `temporal_worker_fleet_prepare` | read | `desired` |
 | `workflow apply-reset-plan` | `temporal_workflow_apply_reset_plan` | command | `plan`, `confirm` |
 | `workflow change-priority` | `temporal_workflow_change_priority` | command | `execution`, `change` |
 | `workflow change-version` | `temporal_workflow_change_version` | command | `execution`, `override` |

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTemporalOperator } from 'temporal-web/server';
 import { applicationManifestFixture } from './application-manifest-fixture.ts';
-import { parityExtension } from './application-manifest-fixture.ts';
+import {
+  capacityFixture,
+  parityExtension,
+} from './application-manifest-fixture.ts';
 import { reconcileReceiptOperation } from 'temporal-web';
 import type { createSvelteParity } from './svelte-operator-parity.ts';
 import { randomUUID } from 'node:crypto';
@@ -317,13 +320,14 @@ export async function applicationParitySetup(
     sdkVersion: 'fixture',
   };
   const viewsDirectory = join(directory, 'views');
-  const execution = { planOnly: ['schedule.delete'] };
+  const capacityDirectory = join(directory, 'capacity');
+  await mkdir(capacityDirectory);
   const { executor } = createTemporalOperator(client, {
     identity: 'parity-web',
     applicationManifest: applicationManifestFixture(namespace, taskQueue),
     extensions: [parityExtension(namespace)],
+    ...capacityFixture(namespace, taskQueue, capacityDirectory),
     viewsDirectory,
-    execution,
     receiptStore: {
       directory: join(directory, 'operator-receipts'),
       endpoint: `grpc://${address}`,
@@ -334,10 +338,10 @@ export async function applicationParitySetup(
   const metadataModule = join(directory, 'replay-metadata.mjs');
   await writeFile(
     metadataModule,
-    `import { applicationManifestFixture, parityExtension } from ${JSON.stringify(import.meta.resolve('./application-manifest-fixture.ts'))};
-export default ({ identity }) => ({ identity, execution: ${JSON.stringify(execution)}, historyExportMetadata: () => (${JSON.stringify(replayMetadata)}), applicationManifest: applicationManifestFixture(${JSON.stringify(namespace)}, ${JSON.stringify(taskQueue)}), extensions: [parityExtension(${JSON.stringify(namespace)})] });`,
+    `import { applicationManifestFixture, capacityFixture, parityExtension } from ${JSON.stringify(import.meta.resolve('./application-manifest-fixture.ts'))};
+export default ({ identity }) => ({ identity, historyExportMetadata: () => (${JSON.stringify(replayMetadata)}), applicationManifest: applicationManifestFixture(${JSON.stringify(namespace)}, ${JSON.stringify(taskQueue)}), extensions: [parityExtension(${JSON.stringify(namespace)})], ...capacityFixture(${JSON.stringify(namespace)}, ${JSON.stringify(taskQueue)}, ${JSON.stringify(capacityDirectory)}) });`,
   );
   const moduleArgs = ['--module', metadataModule];
 
-  return { executor, moduleArgs, viewsDirectory };
+  return { executor, moduleArgs, viewsDirectory, capacityDirectory };
 }

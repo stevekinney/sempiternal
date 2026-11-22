@@ -6,6 +6,7 @@ import { workflowExecutionSchema } from './references.js';
 import { encodedHistorySchema } from './replay.js';
 import { decimalSchema, preciseTimeSchema } from './wire.js';
 import { workerSummarySchema } from './worker-information.js';
+import { taskQueueDiagnosisOperation } from './task-queue-diagnosis.js';
 import { workflowOperations } from './workflow.js';
 
 const unavailable = z.strictObject({
@@ -58,6 +59,7 @@ const workerInventory = z.strictObject({
 const incidentInput = z.strictObject({
   execution: workflowExecutionSchema,
   includeReplayHistory: z.boolean().optional(),
+  includeQueueDiagnosis: z.boolean().optional(),
 });
 const incidentArtifact = z.strictObject({
   version: z.literal(1),
@@ -85,6 +87,7 @@ const incidentArtifact = z.strictObject({
     }),
   ),
   replayHistory: section(encodedHistorySchema).optional(),
+  queueDiagnosis: section(taskQueueDiagnosisOperation.output).optional(),
 });
 
 /** Capture a redacted incident artifact for one exact Workflow execution. */

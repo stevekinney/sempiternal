@@ -133,6 +133,7 @@ try {
         taskQueue,
         probe,
         binary,
+        workflowBundle,
       );
       await verifyArtifactTransferParity(
         client,
@@ -445,6 +446,7 @@ try {
       flags: [
         'system.clusterMetadataRefreshInterval=1s',
         'frontend.WorkerHeartbeatsEnabled=true',
+        'frontend.enableCancelWorkerPollsOnShutdown=true',
         'frontend.workerVersioningDataAPIs=true',
         'frontend.workerVersioningRuleAPIs=true',
       ],

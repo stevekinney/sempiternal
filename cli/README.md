@@ -122,6 +122,16 @@ The JSON artifact contains the exact run's status, a redacted History timeline, 
 
 Pass `--include-replay-history` in the CLI or `includeReplayHistory: true` in MCP to request encoded History for a closed run. The host must supply replay metadata and authorize the export. If the section was captured, extract `.replayHistory.data` from the artifact for `temporal history replay`. Captures with replay History can contain application payloads.
 
+Pass `--include-queue-diagnosis` with the workflow ID and Run ID to include the same bounded Task Queue diagnosis in an incident capture. The JSON field is `includeQueueDiagnosis: true` for MCP and other typed callers.
+
+## Diagnose a Task Queue
+
+Run `temporal task-queue diagnose --request-file request.json` to collect bounded queue samples and explain findings. The default terminal output includes sample timestamps, queue observations, findings, and suggested follow-up inputs. The same read-only contract is available through MCP as `temporal_task_queue_diagnose`.
+
+Run `temporal task-queue diagnose --profile development --task-queue orders --task-type activity --sample-interval-ms 6000` for a two-sample Activity report. Omit the task type to inspect Workflow and Activity queues separately. Omit the interval for a snapshot. With JSON input, pass a `queue` reference with `kind: "task-queue"`, `connectionId`, `namespace`, and `taskQueue`, plus optional `taskType` and `sampleIntervalMs`. Use `--output json` to keep the typed operation envelope.
+
+Optional metrics and Worker fleet management require a trusted operator module. Return `taskQueueTelemetry` to install `task-queue telemetry` and attach metrics to the diagnosis. Return `workerFleet` to install `worker-fleet prepare` and `worker-fleet apply`. Review the signed plan from prepare and pass its digest as `confirm` alongside the plan to apply.
+
 ## Transfer incident captures and replay corpora
 
 Pass `--artifacts-directory` to CLI commands or to the MCP launch command to enable the same private host directory. CLI and STDIO MCP invocations share uploads when they use the same endpoint, TLS setting, context, and namespace. The directory can be created on first upload. An existing directory must be private to the host user.

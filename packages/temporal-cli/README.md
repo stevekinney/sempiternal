@@ -11,4 +11,6 @@ temporal mcp check --profile development
 
 Run `temporal schema` to inspect the shared input and output schemas, or `temporal mcp tools` to list MCP names and contract identifiers. Use `temporal mcp configuration` to generate launch configuration and `temporal mcp` to start the STDIO server.
 
+Use `temporal task-queue diagnose --task-queue orders` to read queue capacity findings and next checks. Add `--output json` to get the shared operation envelope. The `--include-queue-diagnosis` flag adds a snapshot to `temporal incident capture`.
+
 The [command guide](../../cli/README.md) documents setup, profiles, server lifetime, codecs, replay, and trusted modules. The [operator reference](../../documentation/operator-reference.md) lists the command paths, flags, and shared operations.

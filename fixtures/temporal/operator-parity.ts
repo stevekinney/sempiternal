@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import type { Client } from '@temporalio/client';
+import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import {
   applicationManifestOperation,
   activityOperations,
@@ -53,6 +54,9 @@ import {
   advancedOperations,
   extensionListOperation,
   taskQueueVersioningOperations,
+  taskQueueDiagnosisOperation,
+  taskQueueTelemetryOperation,
+  workerFleetOperations,
   workflowObservationOperations,
 } from 'temporal-web';
 import { verifyReconciliationParity } from './reconciliation-parity.ts';
@@ -77,16 +81,18 @@ export async function verifyOperatorParity(
   taskQueue: string,
   probe: Pick<WorkflowExecution, 'workflowId' | 'runId'>,
   serverExecutable: string,
+  workflowBundle: WorkflowBundleWithSourceMap,
 ) {
   const scope = { connectionId: 'local', authorizationKey: randomUUID() };
   const origin = 'http://localhost';
-  const { executor, moduleArgs, viewsDirectory } = await applicationParitySetup(
-    client,
-    address,
-    namespace,
-    taskQueue,
-    dirname(serverExecutable),
-  );
+  const { executor, moduleArgs, viewsDirectory, capacityDirectory } =
+    await applicationParitySetup(
+      client,
+      address,
+      namespace,
+      taskQueue,
+      dirname(serverExecutable),
+    );
   const request: RequestContext = {
     principal: 'parity-web',
     scope,
@@ -120,6 +126,7 @@ export async function verifyOperatorParity(
         ...args,
         ...moduleArgs,
         ...(cluster ? ['--cluster'] : []),
+        ...(operation === 'task-queue.diagnose' ? ['--output', 'json'] : []),
         '--input',
         JSON.stringify(input),
       ]));
@@ -184,6 +191,8 @@ export async function verifyOperatorParity(
         schema: schemaOperation,
         receiptRecovery: reconcileReceiptOperation,
         extensionListOperation,
+        taskQueueDiagnosisOperation,
+        taskQueueTelemetryOperation,
         parityExtensionOperation,
       },
       operationPlanOperations,
@@ -197,6 +206,7 @@ export async function verifyOperatorParity(
       workflowOperations,
       workflowControlOperations,
       workerOperations,
+      workerFleetOperations,
       deploymentOperations,
       activityOperations,
       namespaceOperations,
@@ -275,7 +285,25 @@ export async function verifyOperatorParity(
     const completedExplanation = await web(explain, { execution });
     const surfaces = { executor, request, cli, web, tool, svelte };
     const run = { ...surfaces, client, taskQueue, prefix, execution };
-    await verifyOperatorDiagnosticsParity(run);
+    await verifyOperatorDiagnosticsParity({
+      ...run,
+      address,
+      capacityDirectory,
+      workflowBundle,
+    });
+    const { stdout: diagnosisText } = await exec(process.execPath, [
+      operatorEntry,
+      'task-queue.diagnose',
+      ...args,
+      '--task-queue',
+      `${taskQueue}-capacity`,
+      '--task-type',
+      'workflow',
+    ]);
+    assert.match(
+      diagnosisText,
+      /Task type: workflow[\s\S]*Recent pollers: 0[\s\S]*Evidence: sample 1, pollers/,
+    );
     await verifyReconciliationParity({ ...surfaces, namespace, prefix });
     await verifyReceiptParity(run);
     await verifyWorkflowResultParity(run);

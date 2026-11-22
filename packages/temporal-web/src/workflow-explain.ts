@@ -4,6 +4,7 @@ import { historyEventHeaderSchema } from './history-events.js';
 import { defineOperation } from './operation.js';
 import { errorCodeSchema } from './protocol.js';
 import { workflowExecutionSchema } from './references.js';
+import { taskQueueDiagnosisOperation } from './task-queue-diagnosis.js';
 import { decimalSchema, eventIdSchema, preciseTimeSchema } from './wire.js';
 
 const timestamp = z.number().int().nonnegative();
@@ -90,6 +91,7 @@ export const workflowExplainOperation = defineOperation({
       z.strictObject({
         state: z.literal('observed'),
         name: z.string(),
+        diagnosisInput: taskQueueDiagnosisOperation.input.optional(),
         observedAt: timestamp,
         statistics: queueStatistics,
         recentPollers: z.discriminatedUnion('state', [

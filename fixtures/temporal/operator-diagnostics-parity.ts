@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Client } from '@temporalio/client';
+import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import {
   advancedOperations,
   extensionListOperation,
@@ -14,6 +15,7 @@ import type { OperationExecutor, RequestContext } from 'temporal-web/server';
 import { z } from 'zod';
 import { parityExtensionOperation } from './application-manifest-fixture.ts';
 import type { createSvelteParity } from './svelte-operator-parity.ts';
+import { verifyQueueDiagnosisParity } from './task-queue-diagnosis-parity.ts';
 
 type Invoke = (id: string, input: Record<string, unknown>) => Promise<unknown>;
 const success = z.object({ ok: z.literal(true), data: z.unknown() });
@@ -29,6 +31,9 @@ export async function verifyOperatorDiagnosticsParity({
   cli,
   tool,
   svelte,
+  address,
+  capacityDirectory,
+  workflowBundle,
 }: {
   client: Client;
   execution: WorkflowExecution;
@@ -39,6 +44,9 @@ export async function verifyOperatorDiagnosticsParity({
   cli: Invoke;
   tool: Invoke;
   svelte: Awaited<ReturnType<typeof createSvelteParity>>;
+  address: string;
+  capacityDirectory: string;
+  workflowBundle: WorkflowBundleWithSourceMap;
 }) {
   const { namespace } = execution;
   const direct: Invoke = (id, input) =>
@@ -66,6 +74,22 @@ export async function verifyOperatorDiagnosticsParity({
     assert.deepEqual(stable(await svelte.read(operation, input)), wire);
     return expected;
   }
+
+  await verifyQueueDiagnosisParity({
+    client,
+    execution,
+    taskQueue,
+    request,
+    direct,
+    web,
+    cli,
+    tool,
+    svelte,
+    compare,
+    address,
+    capacityDirectory,
+    workflowBundle,
+  });
 
   const workflowId = `diagnostic-trace-${randomUUID()}`;
   const handle = await client.workflow.start('advancingWorkflow', {

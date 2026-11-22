@@ -22,6 +22,10 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. Install `tem
 | `worktreeDevelopmentStateSchema`, `WorktreeDevelopmentState` | Validate the owner state of a worktree server, Worker, and exact seeded runs. |
 | `ApplicationManifest`, `ApplicationManifestDescription`, `defineApplicationManifest`, `applicationManifestOperation` | Declare, discover, and validate optional application contracts using the existing typed Workflow messages. |
 | `workerPresence`, `workerPresenceSchema`, `WorkerPresence` | Read or validate the recent poller observation attached to a worker-dependent operation error. |
+| `taskQueueDiagnosisOperation`, `TaskQueueDiagnosisInput`, `TaskQueueDiagnosis` | Diagnose queue capacity from a snapshot or a bounded pair of observations, with typed findings and follow-up calls. |
+| `taskQueueTelemetryOperation` | Query an installed telemetry adapter for one exact queue, task type, and time window of up to 60 seconds. |
+| `workerFleetOperations`, `WorkerFleetDesired`, `WorkerFleetObservation`, `workerFleetObservationSchema` | Prepare and apply a reviewed replica change for the fleet a trusted host resolves from an exact queue. |
+| `WorkerFleetPlan`, `workerFleetPlanSchema`, `verifyWorkerFleetPlan`, `workerFleetLifetime` | Inspect the expiring plan and verify its content digest. The host also verifies the signature before dispatch. |
 | `schemaOperation`, `describeOperationSchemas`, `operationJsonSchema` | Discover installed operation descriptors and their input and output JSON Schemas through a scoped read, or generate the catalog or one schema from installed contracts locally. |
 | `HostOperation`, `serverStateSchema`, `codecStateSchema`, `authStatusSchema` | Validate requests and results for the host's explicitly installed management operations. |
 | `OperationTransport`, `RequestOptions`, `ResumableSubscription` | Execute an operation in a scoped transport with an optional abort signal and timeout. A subscription iterates batches from an explicit cursor. |
@@ -242,6 +246,18 @@ if (result.state === 'reported') {
 
 The pollers section and `partitions` return arrays. Statistics and configuration distinguish reported from unreported data. A rate of zero represents a configured limit. Routing gives you the current target and an active or inactive ramp. Current and ramp targets can each be unversioned. `changeQueueConfiguration` changes fairness configuration. `list`, `count`, and `describe` read Worker Registry state. List rows and Describe heartbeats carry named statuses. `updateConfiguration` sends a Worker command when supported by the configured server.
 
+### Task Queue diagnosis
+
+Call `transport.execute(taskQueueDiagnosisOperation, { queue })` with a Task Queue reference that includes the connection ID, namespace, and queue name. The default report requires Workflow queue access and gives separate Workflow and Activity observations. Pass `taskType` to select Workflow, Activity, or Nexus. The default is one snapshot. Pass `sampleIntervalMs` from 100 to 10,000 to take two samples. Temporal may cache approximate statistics, so an unchanged pair cannot establish that the backlog is steady.
+
+Each finding cites a zero-based sample and evidence section. Pollers are recent observations, and routing can include a version whose poller metadata is unavailable. A configured limit and active rate limiting are separate findings. Worker Registry inspection is bounded to ten entries, and heartbeat slot counts describe individual Workers at the reported heartbeat time. Unreported and unavailable evidence stays distinguishable from a reported zero. The report's typed follow-ups can be passed to the same transport under the caller's authorization.
+
+`workflowExplainOperation` supplies the exact queue diagnosis input when it identifies a queue. Set `includeQueueDiagnosis: true` on `incidentCaptureOperation` to preserve a snapshot in the artifact. The snapshot has its own observation time. Replayable History remains a separate opt-in.
+
+### `workerFleetOperations`
+
+Use `prepare` with `{ desired: { queue, replicas } }` to read the host-resolved fleet and produce a signed plan that expires after five minutes. Review the current and desired replica counts, then call `apply` with `{ plan, confirm: plan.digest }`. Apply rechecks authorization and the fleet revision before dispatch. An already satisfied plan completes without a mutation.
+
 ### `deploymentOperations`
 
 `list`, `describe`, and `describeVersion` inspect deployments and their exact builds, including named version status, drainage observations, and metadata. `describeVersion` gives each queue a `report` that distinguishes unrequested, unreported, and measured statistics. `create`, `createVersion`, `delete`, and `deleteVersion` manage them. `setManager` changes or clears the managing identity. `updateVersionMetadata` upserts or removes payload-valued metadata. `setCurrent` and `setRamping` accept an explicit version or unversioned target. Read the conflict token and current routing from `describe` before writing. Creation, manager changes, and routing writes return a fresh `conflictToken`. Read the resulting state and observe actual routing and drainage before retiring a build.
@@ -345,6 +361,8 @@ export function readWorkflowPage(
 | `Access`, `AuthorizationCheck`, `RequestContext`, `createAuthorizationScopes` | Derive the trusted principal, grant or deny actions against resource references, and create or revoke opaque session scope identifiers. |
 | `createSessionRefresh` | Coalesce a host-supplied refresh callback per session. Use `current`, `replace`, `refresh`, and `logout` to own the state and invalidate previous sessions with `onReplace`. |
 | `installWorkerDiagnosis` | Wrap installed operations so that each one with `requiresWorker` reports the task queue's recent pollers when it times out. It holds back up to a quarter of the deadline, at most 2 seconds, for the diagnosis. `createTemporalOperator` applies it. |
+| `TaskQueueTelemetry` | Supply optional named, timestamped, per-queue metrics through the `taskQueueTelemetry` option of `createTemporalOperator`. |
+| `WorkerFleetAdapter` | Resolve an exact queue to a host-owned fleet and atomically apply a reviewed replica count. Enable with `createTemporalOperator`'s `workerFleet` option. |
 | `installOperation`, `InstalledOperation`, `CallContext`, `OperationAudit` | Install one explicit handler with access to request context, deadline, cancellation, and dispatch tracking. Emit structured host audit events. |
 | `TrustedOperatorExtension` | Pair a versioned manifest with the installed handlers for its declared namespace. Pass extensions explicitly to `createTemporalOperator`. |
 | `HandlerOptions`, `operationTimeout` | Configure executor audit hooks and timeouts, and compute the effective deadline budget under caller and host limits. |
@@ -374,6 +392,12 @@ export function readWorkflowPage(
 Use the executor with `createHttpHandler` and supply your host's authentication and authorization policy. The same registry backs the installed `temporal` command and STDIO MCP. Use `temporal --help` for options and `temporal schema` for the operation catalog. A trusted `--module` default export receives `{ client, namespace, scope, identity }` and returns `TemporalOperatorOptions` or a promise for those options. See the [operator command examples](../../cli/README.md#shared-operator-commands).
 
 For `doctor`, bind the diagnostic callback to the authorized connection's configuration. Its public input supplies the namespace, and the host supplies credentials and network destinations. For host management, configure named presets and grant access using the operation's authorization action. Treat replay inputs, executable paths, and credential locations as host configuration. Use a separate controller or authorization callback when different users own different presets.
+
+### Optional capacity adapters
+
+`TaskQueueTelemetry` receives the exact queue, task type, time window, and call context. Return a source and observation time within that window, plus any measured values for schedule-to-start latency, slots, CPU, memory, Activity execution, and downstream latency. Ratios run from 0 to 1 and latencies use milliseconds. Return `undefined` when the source has no observation. Optional `limits` let the report compare measurements with your own targets. Read authorization applies independently to the telemetry operation.
+
+`WorkerFleetAdapter` receives the exact queue and call context. Keep its `planSigningKey` in host-owned secret storage and supply the same minimum 32-byte key in every process that prepares or applies plans for the same installation. The host resolves the fleet identity and revision through `read`. Use fleet identities unique across targets that share a signing key. The adapter's `apply` must compare the fleet identity and revision and update replicas atomically. Revisions must change with each update and never repeat. Call `workerFleetOperations.prepare`, review the returned plan, then call `workerFleetOperations.apply` with the exact plan and its digest as `confirm`. The gateway independently authorizes each operation and rejects changed, expired, or invalidly signed plans. Temporal handles task routing. The adapter manages infrastructure outside Temporal and is installed only by explicit host configuration.
 
 ## `temporal-web/server/replay`
 

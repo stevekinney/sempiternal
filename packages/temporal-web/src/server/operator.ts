@@ -43,9 +43,16 @@ import { installTrustedExtensions } from './trusted-extensions.js';
 import type { TrustedOperatorExtension } from './trusted-extensions.js';
 import { installWorkerDiagnosis } from './worker-presence.js';
 import { createWorkflowOperations } from './workflow.js';
+import { installWorkerFleet, type WorkerFleetAdapter } from './worker-fleet.js';
+import {
+  installTaskQueueDiagnosis,
+  type TaskQueueTelemetry,
+} from './task-queue-diagnosis.js';
 
 export type TemporalOperatorOptions = {
   identity: string;
+  taskQueueTelemetry?: TaskQueueTelemetry;
+  workerFleet?: WorkerFleetAdapter;
   applicationManifest?: ApplicationManifest;
   viewsDirectory?: string;
   artifactStore?: Parameters<typeof installArtifactOperations>[0];
@@ -81,6 +88,7 @@ export function createTemporalOperator(
   const doctor = options.doctor;
   const operations = [
     ...(options.host ? installHostOperations(options.host.handlers) : []),
+    ...(options.workerFleet ? installWorkerFleet(options.workerFleet) : []),
     ...(doctor
       ? [
           installOperation(doctorOperation, ({ namespace }, context) =>
@@ -137,6 +145,10 @@ export function createTemporalOperator(
     ),
     installReplayCorpusCapture((...arguments_) =>
       executor.execute(...arguments_),
+    ),
+    ...installTaskQueueDiagnosis(
+      (...arguments_) => executor.execute(...arguments_),
+      options.taskQueueTelemetry,
     ),
     installWorkflowExplain((...arguments_) => executor.execute(...arguments_)),
     installIncidentCapture((...arguments_) => executor.execute(...arguments_)),

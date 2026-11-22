@@ -3,6 +3,7 @@ import { historyCompareOperation } from 'temporal-web';
 import { incidentCaptureOperation } from 'temporal-web';
 import { readLocalFile, readText } from 'temporal-web/server';
 import type { ConnectionContext } from 'temporal-web';
+import { taskQueueDiagnosisOperation } from 'temporal-web';
 
 const maximumRequestBytes = 4 * 1024 * 1024;
 
@@ -16,9 +17,12 @@ type OperatorInputFlags = {
   'follow-runs'?: boolean;
   'workflow-type'?: string;
   'task-queue'?: string;
+  'task-type'?: string;
+  'sample-interval-ms'?: string;
   'request-id'?: string;
   arguments?: string;
   'include-replay-history'?: boolean;
+  'include-queue-diagnosis'?: boolean;
 };
 
 export async function readOperatorInput(
@@ -35,8 +39,54 @@ export async function readOperatorInput(
   const taskQueue = flags['task-queue'];
   const requestId = flags['request-id'];
   const includeReplayHistory = flags['include-replay-history'];
+  const includeQueueDiagnosis = flags['include-queue-diagnosis'];
+  const taskType = flags['task-type'];
+  const sampleInterval = flags['sample-interval-ms'];
   const startFlags = [workflowType, taskQueue, requestId, flags.arguments];
   try {
+    const queueDiagnosis =
+      command === taskQueueDiagnosisOperation.descriptor.id;
+    if (
+      !queueDiagnosis &&
+      (taskType !== undefined || sampleInterval !== undefined)
+    )
+      throw new Error(
+        '--task-type and --sample-interval-ms apply to task-queue diagnose.',
+      );
+    if (
+      queueDiagnosis &&
+      [taskQueue, taskType, sampleInterval].some((value) => value !== undefined)
+    ) {
+      if (
+        !taskQueue ||
+        [
+          flags.input,
+          requestFile,
+          flags.left,
+          flags.right,
+          workflowId,
+          runId,
+          workflowType,
+          requestId,
+          flags.arguments,
+          followRuns,
+          includeReplayHistory,
+          includeQueueDiagnosis,
+        ].some((value) => value !== undefined)
+      )
+        throw new Error(
+          'Specify --task-queue with optional --task-type and --sample-interval-ms, or provide JSON input.',
+        );
+      return {
+        queue: { kind: 'task-queue', connectionId, namespace, taskQueue },
+        ...(taskType !== undefined && { taskType }),
+        ...(sampleInterval !== undefined && {
+          sampleIntervalMs: sampleInterval.trim()
+            ? Number(sampleInterval)
+            : NaN,
+        }),
+      };
+    }
     if (
       followRuns !== undefined &&
       (command !== 'workflow.result' || !workflowId || !runId)
@@ -58,6 +108,7 @@ export async function readOperatorInput(
           workflowId,
           runId,
           includeReplayHistory,
+          includeQueueDiagnosis,
           ...startFlags,
         ].some((value) => value !== undefined)
       )
@@ -70,16 +121,21 @@ export async function readOperatorInput(
       return { left: JSON.parse(left), right: JSON.parse(right) };
     }
     if (
-      [workflowId, runId, includeReplayHistory, ...startFlags].some(
-        (value) => value !== undefined,
-      )
+      [
+        workflowId,
+        runId,
+        includeReplayHistory,
+        includeQueueDiagnosis,
+        ...startFlags,
+      ].some((value) => value !== undefined)
     ) {
       if (flags.input !== undefined || requestFile !== undefined)
         throw new Error('Specify JSON input or workflow flags.');
       if (
         command === 'workflow.start' &&
         runId === undefined &&
-        includeReplayHistory === undefined
+        includeReplayHistory === undefined &&
+        includeQueueDiagnosis === undefined
       )
         return {
           namespace,
@@ -96,7 +152,8 @@ export async function readOperatorInput(
         const reference = { connectionId, namespace, workflowId };
         if (
           command === 'workflow.result' &&
-          includeReplayHistory === undefined
+          includeReplayHistory === undefined &&
+          includeQueueDiagnosis === undefined
         ) {
           if (!workflowId || !runId)
             throw new Error(
@@ -109,7 +166,8 @@ export async function readOperatorInput(
         }
         if (
           command === 'workflow.describe' &&
-          includeReplayHistory === undefined
+          includeReplayHistory === undefined &&
+          includeQueueDiagnosis === undefined
         )
           return {
             selector: runId
@@ -118,7 +176,8 @@ export async function readOperatorInput(
           };
         if (
           command === workflowExplainOperation.descriptor.id &&
-          includeReplayHistory === undefined
+          includeReplayHistory === undefined &&
+          includeQueueDiagnosis === undefined
         ) {
           if (!workflowId || !runId)
             throw new Error(
@@ -134,7 +193,8 @@ export async function readOperatorInput(
             'workflow.stack-trace',
             'workflow.trace',
           ].includes(command) &&
-          includeReplayHistory === undefined
+          includeReplayHistory === undefined &&
+          includeQueueDiagnosis === undefined
         ) {
           if (!workflowId || !runId)
             throw new Error(
@@ -152,6 +212,7 @@ export async function readOperatorInput(
           return {
             execution: { kind: 'workflow-execution', ...reference, runId },
             includeReplayHistory,
+            includeQueueDiagnosis,
           };
         }
       }

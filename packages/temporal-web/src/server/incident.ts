@@ -5,6 +5,7 @@ import { workerOperations } from '../operations/workers.js';
 import { TemporalOperationError } from '../protocol.js';
 import type { TaskQueueReference } from '../references.js';
 import { isTaskQueueSection } from '../task-queue.js';
+import { taskQueueDiagnosisOperation } from '../task-queue-diagnosis.js';
 import { workflowOperations } from '../workflow.js';
 import { installOperation } from './execute.js';
 import { describedWorkflowTaskQueue } from './workflow-information.js';
@@ -114,7 +115,7 @@ export function installIncidentCapture(execute: OperationExecutor['execute']) {
       };
     };
 
-    const [history, queues, replayHistory] = await Promise.all([
+    const [history, queues, replayHistory, queueDiagnosis] = await Promise.all([
       collect(
         workflowOperations.exportDiagnosticHistory,
         { execution },
@@ -128,6 +129,22 @@ export function installIncidentCapture(execute: OperationExecutor['execute']) {
             (value) => value,
           )
         : undefined,
+      input.includeQueueDiagnosis
+        ? taskQueueName
+          ? collect(
+              taskQueueDiagnosisOperation,
+              {
+                queue: {
+                  kind: 'task-queue',
+                  connectionId: execution.connectionId,
+                  namespace: execution.namespace,
+                  taskQueue: taskQueueName,
+                },
+              },
+              (value) => value,
+            )
+          : noQueue
+        : undefined,
     ]);
     return {
       version: 1 as const,
@@ -137,6 +154,7 @@ export function installIncidentCapture(execute: OperationExecutor['execute']) {
       history,
       ...queues,
       ...(replayHistory && { replayHistory }),
+      ...(queueDiagnosis && { queueDiagnosis }),
     };
   });
 }

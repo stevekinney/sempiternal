@@ -81,3 +81,6 @@ export {
 
 export { artifactOperations, artifactDescriptorSchema } from './artifacts.js';
 export type { ArtifactDescriptor } from './artifacts.js';
+
+export * from './task-queue-diagnosis.js';
+export * from './worker-fleet.js';

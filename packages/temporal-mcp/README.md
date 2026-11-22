@@ -15,6 +15,8 @@ Install the local archives with `npm install ./temporal-mcp-0.1.0.tgz ./temporal
 
 Both launchers support bearer token files, OIDC session files, and a Codec Server. For mutual TLS, use the same profile fields as the CLI or pass `--tls-cert-path`, `--tls-key-path`, and optional `--tls-ca-path` and `--tls-server-name` flags. Generated launch configuration omits TLS file paths unless you pass `--include-credential-paths`. Use `--module` to load trusted operator options, and `--receipt-directory`, `--views-directory`, or `--artifacts-directory` to configure host-owned storage. Set the deadline with `--timeout`, for example `15s`. See the [profiles and options guide](../../cli/README.md) and the [operation and MCP tool reference](../../documentation/operator-reference.md).
 
+`temporal_task_queue_diagnose` returns structured findings, cited samples, and typed follow-up inputs. Pass the queue's connection ID, namespace, and name. Select a task type or use the default separate Workflow and Activity inspections. `temporal_incident_capture` accepts `includeQueueDiagnosis: true` to preserve a snapshot. `temporal_task_queue_telemetry` and `temporal_worker_fleet_prepare` and `temporal_worker_fleet_apply` appear in discovery when enabled through a trusted host module. Fleet apply requires a signed plan and explicit digest confirmation.
+
 ## `temporal-mcp`
 
 | Export | Behavior |

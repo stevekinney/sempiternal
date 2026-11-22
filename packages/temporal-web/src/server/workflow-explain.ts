@@ -283,6 +283,16 @@ export function installWorkflowExplain(execute: OperationExecutor['execute']) {
         return {
           state: 'observed',
           name,
+          diagnosisInput: {
+            queue: {
+              kind: 'task-queue',
+              connectionId,
+              namespace,
+              taskQueue: name,
+            },
+            taskType: 'workflow',
+            sampleIntervalMs: 0,
+          },
           observedAt: Date.now(),
           statistics: !stats.ok
             ? unavailable(stats.error.code)

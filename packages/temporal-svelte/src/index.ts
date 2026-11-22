@@ -10,3 +10,4 @@ export * from './commands.svelte.js';
 export * from './domain-resource.svelte.js';
 export * from './history-resource.svelte.js';
 export * from './payload-resource.svelte.js';
+export * from './task-queue-diagnosis.svelte.js';
