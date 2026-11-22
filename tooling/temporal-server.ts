@@ -1,7 +1,10 @@
 import { environmentalist } from '@lostgradient/environmentalist';
+import { parse, stringify } from 'yaml';
 import { z } from 'zod';
 import { execFile, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
@@ -65,15 +68,68 @@ export function resolveDevelopmentConfiguration(
     },
   });
   return environmentalist({
-    name: 'temporal-toolkit',
+    name: 'temporal',
     envPrefix: 'TOOLKIT_TEMPORAL',
     argv,
     env,
     cwd,
+    sources: [
+      'flags',
+      'search-params',
+      'env',
+      'dotenv',
+      {
+        id: 'project-config',
+        kind: 'typed',
+        async load({ cwd }) {
+          const location = join(cwd, 'temporal.config.yaml');
+          const source = await readFile(location, 'utf8').catch((error) => {
+            if (error.code !== 'ENOENT') throw error;
+          });
+          if (source === undefined) return;
+
+          let configuration: unknown;
+          try {
+            configuration = parse(source, { merge: true });
+          } catch {
+            throw new Error(`Invalid YAML in ${location}`);
+          }
+          const result = z
+            .record(z.string(), z.unknown())
+            .safeParse(configuration ?? {});
+          if (!result.success)
+            throw new Error(`Expected a mapping in ${location}`);
+          const { persistence, ...settings } = result.data;
+          if (
+            persistence !== undefined &&
+            !z.record(z.string(), z.unknown()).safeParse(persistence).success
+          )
+            throw new Error(
+              `Expected persistence to be a mapping in ${location}`,
+            );
+          return {
+            location,
+            values: {
+              ...settings,
+              // Environmentalist folds configuration keys. Temporal owns the spelling of this section.
+              ...(persistence === undefined
+                ? {}
+                : { persistence: stringify({ persistence }) }),
+            },
+          };
+        },
+      },
+      'package-json',
+      'user-dotfile',
+      'xdg-config',
+      'home-config',
+      'defaults',
+    ],
     schema: z.object({
       port: z.number().int().min(0).max(65535).default(7233),
       ui: z.boolean().default(false),
       persistenceConfig: z.string().min(1).optional(),
+      persistence: z.string().optional(),
       codecKeyFile: z.string().min(1).optional(),
       codecModule: z.string().min(1).optional(),
       codecPort: z.number().int().min(0).max(65535).optional(),
@@ -82,14 +138,39 @@ export function resolveDevelopmentConfiguration(
   });
 }
 
-async function startDevelopmentServer() {
+export async function startDevelopmentServer(executable?: string) {
   const options = await resolveDevelopmentConfiguration();
-  const uiPort = options.port + 1000;
   const dataDirectory = join(ownedDirectory, 'development');
-  if (!options.persistenceConfig)
-    mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
+  executable ??= await toolkitExecutable();
+  let temporaryDirectory: string | undefined;
+  try {
+    let persistenceConfig = options.persistenceConfig;
+    if (!persistenceConfig && options.persistence !== undefined) {
+      temporaryDirectory = mkdtempSync(join(tmpdir(), 'temporal-persistence-'));
+      persistenceConfig = join(temporaryDirectory, 'persistence.yaml');
+      writeFileSync(persistenceConfig, options.persistence, { mode: 0o600 });
+    }
+    if (!persistenceConfig)
+      mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
+    process.exitCode = await runDevelopmentServer(
+      executable,
+      options,
+      dataDirectory,
+      persistenceConfig,
+    );
+  } finally {
+    if (temporaryDirectory)
+      rmSync(temporaryDirectory, { recursive: true, force: true });
+  }
+}
 
-  const executable = await toolkitExecutable();
+async function runDevelopmentServer(
+  executable: string,
+  options: Awaited<ReturnType<typeof resolveDevelopmentConfiguration>>,
+  dataDirectory: string,
+  persistenceConfig: string | undefined,
+) {
+  const uiPort = options.port + 1000;
   const child = spawn(
     process.execPath,
     [
@@ -105,8 +186,8 @@ async function startDevelopmentServer() {
       'default',
       '--namespace',
       'toolkit-development',
-      ...(options.persistenceConfig
-        ? ['--persistence-config', options.persistenceConfig]
+      ...(persistenceConfig
+        ? ['--persistence-config', persistenceConfig]
         : ['--database', join(dataDirectory, 'temporal.sqlite')]),
       ...(options.ui
         ? ['--ui-port', String(uiPort > 65535 ? options.port - 1000 : uiPort)]
@@ -128,7 +209,7 @@ async function startDevelopmentServer() {
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
   try {
-    process.exitCode = await new Promise<number>((resolve, reject) => {
+    return await new Promise<number>((resolve, reject) => {
       child.once('error', reject);
       child.once('close', (code) => resolve(code ?? 1));
     });

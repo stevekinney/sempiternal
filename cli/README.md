@@ -324,7 +324,7 @@ Supply `clientSecret` in that private file if the provider requires it. The Web 
 temporal server start --persistence-config ./temporal-persistence.yaml --namespace orders
 ```
 
-Supply a trusted YAML file with Temporal's [`persistence` section](https://docs.temporal.io/references/service-configuration#persistence). For example, configure separate databases for Workflow state and Visibility on the same PostgreSQL instance.
+Supply a trusted YAML file with Temporal's [`persistence` section](https://docs.temporal.io/references/service-configuration#persistence). With `pnpm dev:temporal`, you can put the same block directly in the project's `temporal.config.yaml` alongside settings such as `port` and `ui`. This example uses separate databases for Workflow state and Visibility on the same PostgreSQL instance.
 
 ```yaml
 persistence:
@@ -347,7 +347,7 @@ persistence:
 
 Create the databases and install a compatible Temporal schema before startup. The embedded server checks SQL and Cassandra schema versions before reporting readiness. After startup it registers any missing requested namespaces through the Temporal API with a one-day retention period. Use `--database PATH` to persist SQLite locally, or omit both flags for a temporary SQLite database.
 
-`pnpm dev:temporal` uses Environmentalist to resolve its launcher settings from flags, `TOOLKIT_TEMPORAL_*` environment variables, and `temporal-toolkit.config.yaml` and other supported configuration sources. Pass `--persistence-config PATH`, set `TOOLKIT_TEMPORAL_PERSISTENCE_CONFIG`, or configure `persistenceConfig` in the project file. The embedded server reads the selected Temporal YAML file. Relative paths use the launcher's working directory.
+`pnpm dev:temporal` uses Environmentalist to resolve launcher settings from flags, `TOOLKIT_TEMPORAL_*` environment variables, and `temporal.config.yaml` in the launcher's working directory. To use a standalone file, pass `--persistence-config PATH`, set `TOOLKIT_TEMPORAL_PERSISTENCE_CONFIG`, or set `persistenceConfig` in the project file, in descending order of precedence. Any of those paths takes precedence over an inline `persistence` block. Relative paths resolve from the launcher's working directory. With neither setting, the launcher uses its repository-owned SQLite database.
 
 Run `pnpm test:postgresql` to verify schema checks, namespace registration, Workflow History, and Visibility across a restart. The test starts a disposable loopback PostgreSQL cluster using the standard tools reported by `pg_config --bindir`.
 

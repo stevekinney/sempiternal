@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { Connection } from '@temporalio/client';
@@ -15,8 +17,11 @@ import { startTemporalServer, until } from './environment.ts';
 
 const execute = promisify(execFile);
 const cli = fileURLToPath(new URL('../../cli', import.meta.url));
-const namespace = 'external-postgresql';
+const namespace = 'toolkit-development';
 const workflowId = 'postgres-persistence-probe';
+const launcher = fileURLToPath(
+  new URL('../../tooling/temporal-server.ts', import.meta.url),
+);
 
 async function availablePort() {
   const listener = createServer();
@@ -220,30 +225,62 @@ async function runPostgreSQLFixture() {
       }
     }
     {
-      await using server = await startTemporalServer(
-        [namespace],
-        serverOptions,
+      await writeFile(
+        join(directory, 'temporal.config.yaml'),
+        `port: 0\n${await readFile(persistenceConfig, 'utf8')}`,
+        { mode: 0o600 },
       );
-      const connection = await Connection.connect({ address: server.address });
+      const child = spawn(
+        process.execPath,
+        [
+          '--input-type=module',
+          '--eval',
+          `const [launcher, executable] = process.argv.splice(1);
+const { startDevelopmentServer } = await import(launcher);
+await startDevelopmentServer(executable);`,
+          launcher,
+          executable,
+        ],
+        { cwd: directory, stdio: ['ignore', 'pipe', 'inherit'] },
+      );
+      const exited = once(child, 'close');
+      const lines = createInterface({ input: child.stdout });
       try {
-        const { history } =
-          await connection.workflowService.getWorkflowExecutionHistory({
+        const [line] = await Promise.race([
+          once(lines, 'line', { signal: AbortSignal.timeout(20_000) }),
+          exited.then(([code]) => {
+            throw new Error(
+              `Development server exited before readiness with code ${code}`,
+            );
+          }),
+        ]);
+        const { address } = JSON.parse(line);
+        const connection = await Connection.connect({ address });
+        try {
+          const { history } =
+            await connection.workflowService.getWorkflowExecutionHistory({
+              namespace,
+              execution: { workflowId, runId },
+            });
+          assert.ok(
+            history?.events?.[0]?.workflowExecutionStartedEventAttributes,
+          );
+          const page = await connection.workflowService.listWorkflowExecutions({
             namespace,
-            execution: { workflowId, runId },
+            query: `WorkflowId = '${workflowId}'`,
           });
-        assert.ok(
-          history?.events?.[0]?.workflowExecutionStartedEventAttributes,
-        );
-        const page = await connection.workflowService.listWorkflowExecutions({
-          namespace,
-          query: `WorkflowId = '${workflowId}'`,
-        });
-        assert.ok(
-          page.executions.some((entry) => entry.execution?.runId === runId),
-        );
+          assert.ok(
+            page.executions.some((entry) => entry.execution?.runId === runId),
+          );
+        } finally {
+          await connection.close();
+        }
       } finally {
-        await connection.close();
+        lines.close();
+        child.kill('SIGTERM');
+        await exited;
       }
+      assert.deepEqual(await exited, [0, null]);
     }
   } finally {
     try {
@@ -254,7 +291,7 @@ async function runPostgreSQLFixture() {
     }
   }
   console.log(
-    'PostgreSQL schema checks, namespace provisioning, History, and Visibility survived restart.',
+    'PostgreSQL schema checks, namespace provisioning, History, and Visibility verified across a restart using standalone and inline configuration.',
   );
 }
 
