@@ -1,6 +1,8 @@
 import type { Capability } from '../protocol.js';
 import type { ConnectionContext, ResourceReference } from '../references.js';
-import type { OperationDescriptor } from '../operation.js';
+import type { z } from 'zod';
+import type { OperationCapability } from '../discovery.js';
+import type { Operation, OperationDescriptor } from '../operation.js';
 
 export type Access = 'allowed' | 'forbidden' | 'unauthenticated';
 export type AuthorizationCheck = {
@@ -18,6 +20,48 @@ export type RequestContext = {
   authorize(check: AuthorizationCheck): Access | Promise<Access>;
   capability?(name: string): Capability | Promise<Capability>;
 };
+
+export async function inspectOperationAccess<Input extends z.ZodType>(
+  operation: Operation<Input, z.ZodType>,
+  input: unknown,
+  namespace: string,
+  request: RequestContext,
+  signal: AbortSignal,
+): Promise<Pick<OperationCapability, 'authorization' | 'capability'>> {
+  const parsed = operation.input.safeParse(input);
+  if (!parsed.success) return { authorization: 'invalid-input' };
+  const resource = operation.reference(parsed.data, request.scope);
+  if (
+    resource.connectionId !== request.scope.connectionId ||
+    ('namespace' in resource && resource.namespace !== namespace)
+  )
+    return { authorization: 'forbidden' };
+  if (
+    request.revocation?.aborted ||
+    (request.expiresAt !== undefined && request.expiresAt <= Date.now())
+  )
+    return { authorization: 'unauthenticated' };
+  signal.throwIfAborted();
+  const authorization = await request.authorize({
+    operation: operation.descriptor,
+    resource,
+    input: parsed.data,
+    signal,
+  });
+  signal.throwIfAborted();
+  if (authorization !== 'allowed') return { authorization };
+  const capability = await request.capability?.(
+    operation.descriptor.capability,
+  );
+  signal.throwIfAborted();
+  return {
+    authorization,
+    capability: capability ?? {
+      state: 'unknown',
+      reason: 'This host supplied no capability evidence for the operation.',
+    },
+  };
+}
 
 /** Track mutable authorization lifetimes per host security owner. */
 export function createAuthorizationScopes() {

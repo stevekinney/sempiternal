@@ -18,6 +18,8 @@ import {
   incidentCaptureOperation,
   operationPlanOperations,
   schemaOperation,
+  operationCapabilitiesOperation,
+  projectStatusOperation,
   resetPlanOperations,
   savedViewOperations,
   type WorkflowExecution,
@@ -51,6 +53,7 @@ import {
   reconcileReceiptOperation,
   reconciliationOperations,
   storedReceiptOperations,
+  inspectWriteReceiptOperation,
   advancedOperations,
   extensionListOperation,
   taskQueueVersioningOperations,
@@ -126,7 +129,9 @@ export async function verifyOperatorParity(
         ...args,
         ...moduleArgs,
         ...(cluster ? ['--cluster'] : []),
-        ...(operation === 'task-queue.diagnose' ? ['--output', 'json'] : []),
+        ...(['task-queue.diagnose', 'connection.status'].includes(operation)
+          ? ['--output', 'json']
+          : []),
         '--input',
         JSON.stringify(input),
       ]));
@@ -172,14 +177,22 @@ export async function verifyOperatorParity(
         args: [operatorEntry, 'mcp', ...args, ...moduleArgs, '--cluster'],
       }),
     );
+    const catalog = await web(schemaOperation.descriptor.id, { namespace });
+    assert.equal(catalog.ok, true);
+    const available = contract.parse(catalog.data);
     const { stdout } = await exec(process.execPath, [
       operatorEntry,
       'schema',
-      ...moduleArgs,
-      '--views-directory',
-      viewsDirectory,
+      'get',
+      operationCapabilitiesOperation.descriptor.id,
     ]);
-    const available = contract.parse(JSON.parse(stdout));
+    assert.deepEqual(
+      contract.element.parse(JSON.parse(stdout)),
+      available.find(
+        ({ descriptor }) =>
+          descriptor.id === operationCapabilitiesOperation.descriptor.id,
+      ),
+    );
     const operations = [
       {
         application: applicationManifestOperation,
@@ -189,6 +202,9 @@ export async function verifyOperatorParity(
         corpus: historyCorpusCaptureOperation,
         explain: workflowExplainOperation,
         schema: schemaOperation,
+        capabilities: operationCapabilitiesOperation,
+        status: projectStatusOperation,
+        writeReceipt: inspectWriteReceiptOperation,
         receiptRecovery: reconcileReceiptOperation,
         extensionListOperation,
         taskQueueDiagnosisOperation,

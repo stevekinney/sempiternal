@@ -29,6 +29,14 @@ temporal mcp tools
 
 Help, schema retrieval, and the MCP catalog work offline. They describe built-in contracts, including operations that require host configuration. Use `temporal schema` or MCP `tools/list` to see what the current operator actually installed. The [generated CLI and MCP reference](../documentation/operator-reference.md) shows the CLI command and MCP tool for each shared operation. The [migration map](../documentation/cli-migration.json) records commands and flags from Temporal CLI v1.10.1, including unavailable behaviors and replacements that take JSON input.
 
+Use `temporal connection capabilities --request-file checks.json` or `temporal_connection_capabilities` to inspect up to 20 proposed calls. Supply `{ namespace, checks: [{ operation, input }] }` with the exact input each action would receive. Results distinguish installed actions, host configuration requirements, caller authorization, runtime capability evidence, and plan requirements. The host can supply runtime evidence through `RequestContext.capability` or a trusted operator module. A result of `unknown` means the host has no evidence for the action.
+
+## Read and watch project status
+
+Run `temporal connection status --profile development` for a single human-readable sample, or pass `--output json` for its operation envelope. To add resources, pass `--request-file status.json` with `namespace`, up to four `queues`, and up to eight exact `executions`. Run the same command with `--watch --watch-samples 10 --watch-interval-ms 1000` for versioned NDJSON sample and end records. Interrupting the watch stops local observation. MCP and Web callers can repeat the same snapshot operation.
+
+Use `temporal view export` and `temporal view import` with the typed request files for moving project views. `view run` accepts an optional `enrichment: { max: 20 }` input. Use `temporal receipt inspect-write` with an exact Update or batch receipt identity to inspect the journal, and `temporal receipt reconcile` to check current Temporal state.
+
 Generate completions for Bash, Zsh, Fish, or PowerShell with `temporal completion <shell>`. Save the output to your shell's completions directory or source it from your shell configuration. For example, in Bash or Zsh use `source <(temporal completion bash)` or `source <(temporal completion zsh)` after enabling completion. In PowerShell, save `temporal completion powershell` to a `.ps1` file and dot-source it from your profile.
 
 ## Configure and check STDIO MCP

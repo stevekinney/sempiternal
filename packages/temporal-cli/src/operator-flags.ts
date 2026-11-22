@@ -31,6 +31,9 @@ export const operatorFlags = {
   'request-id': { type: 'string' },
   arguments: { type: 'string' },
   output: { type: 'string' },
+  watch: { type: 'boolean' },
+  'watch-samples': { type: 'string' },
+  'watch-interval-ms': { type: 'string' },
 } as const;
 
 export const serverFlags = {

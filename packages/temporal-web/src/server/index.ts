@@ -1,4 +1,10 @@
-export * from './authorization.js';
+export {
+  createAuthorizationScopes,
+  createSessionRefresh,
+  type Access,
+  type AuthorizationCheck,
+  type RequestContext,
+} from './authorization.js';
 export {
   createOperationExecutor,
   installOperation,

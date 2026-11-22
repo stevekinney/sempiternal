@@ -253,6 +253,44 @@ exports.acceptanceWorkflow = async () => {
         })
         .parse(response.parse(JSON.parse(stdout)).data);
       assert.equal(started.execution.workflowId, workflowId);
+      const watched = await execute(temporalCli, [
+        'connection',
+        'status',
+        ...endpoint,
+        '--watch',
+        '--watch-samples',
+        '1',
+        '--output',
+        'ndjson',
+        '--input',
+        JSON.stringify({ namespace, executions: [started.execution] }),
+      ]);
+      const frames = watched.stdout
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+      assert.equal(frames.length, 2);
+      assert.equal(frames[0].type, 'sample');
+      const sampled = z
+        .object({
+          executions: z.array(
+            z.object({
+              execution: z.object({ runId: z.uuid() }),
+              observation: z.object({ state: z.literal('observed') }),
+            }),
+          ),
+        })
+        .parse(response.parse(frames[0].result).data);
+      assert.equal(
+        sampled.executions[0]?.execution.runId,
+        started.execution.runId,
+      );
+      assert.deepEqual(frames[1], {
+        version: 1,
+        type: 'end',
+        state: 'completed',
+        samples: 1,
+      });
       const control = new McpClient({
         name: 'installed-temporal-walkthrough',
         version: '1',

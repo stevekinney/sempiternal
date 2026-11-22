@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { defineOperation } from './operation.js';
 import type { OperationDescriptor } from './operation.js';
 import { namespaceSchema } from './references.js';
-import { wireRecordSchema } from './wire.js';
+import { capabilitySchema } from './protocol.js';
+import { wireRecordSchema, wireValueSchema } from './wire.js';
 
 export function operationJsonSchema(schema: z.ZodType, io: 'input' | 'output') {
   return z.toJSONSchema(schema, {
@@ -49,3 +50,57 @@ export const schemaOperation = defineOperation({
     connectionId,
   }),
 });
+
+const capabilityInput = z.strictObject({
+  operation: z.string().min(1).max(128),
+  input: wireValueSchema,
+});
+
+const capabilityEntry = z.strictObject({
+  operation: z.string(),
+  installation: z.enum([
+    'installed',
+    'host-configuration-required',
+    'unknown-operation',
+  ]),
+  authorization: z.enum([
+    'allowed',
+    'forbidden',
+    'unauthenticated',
+    'invalid-input',
+    'unknown',
+    'not-applicable',
+  ]),
+  capability: capabilitySchema.optional(),
+  serverSupport: z
+    .strictObject({
+      state: z.enum(['advertised', 'not-advertised']),
+      source: z.literal('temporal-system-info'),
+      serverVersion: z.string(),
+    })
+    .optional(),
+  dispatch: z.enum(['direct', 'review-plan-required']).optional(),
+});
+
+/** Check installation, scope, and capability for up to twenty proposed calls without dispatch. */
+export const operationCapabilitiesOperation = defineOperation({
+  id: 'connection.capabilities',
+  family: 'connection',
+  behavior: 'read',
+  input: z.strictObject({
+    namespace: namespaceSchema,
+    checks: z.array(capabilityInput).min(1).max(20),
+  }),
+  output: z.strictObject({
+    observedAt: z.number().int().nonnegative(),
+    checks: z.array(capabilityEntry).max(20),
+  }),
+  reference: ({ namespace }, { connectionId }) => ({
+    kind: 'namespace',
+    namespace,
+    connectionId,
+  }),
+});
+
+/** Capability evidence for one proposed operation invocation. */
+export type OperationCapability = z.output<typeof capabilityEntry>;

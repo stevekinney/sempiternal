@@ -30,7 +30,11 @@ const flagDescriptions: Record<string, string> = {
     'Include a bounded Task Queue diagnosis in an incident capture.',
   module: 'Path to a trusted configuration module.',
   namespace: 'Temporal namespace. Default default.',
-  output: 'Output format. Use json.',
+  output: 'Use json for a single report or ndjson with a status watch.',
+  watch: 'Sample project status repeatedly and write NDJSON.',
+  'watch-samples': 'Stop after 1 to 120 status samples. Default 10.',
+  'watch-interval-ms':
+    'Wait 100 to 60000 milliseconds between status samples. Default 1000.',
   profile: 'Name of a connection profile.',
   'profiles-file': 'Path to a JSON connection profile file.',
   'request-file': 'Read JSON input from a file or use - for stdin.',

@@ -11,6 +11,7 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. Install `tem
 | `Operation`, `OperationDescriptor`, `OperationInput`, `OperationOutput`, `defineOperation` | Define an operation with its input and output schemas, target resolver, authorization action, capability, behavior, idempotency, and invalidations. Derive input and output types directly from the contract. |
 | `encodedHistorySchema`, `EncodedHistory`, `replayReportSchema`, `ReplayReport` | Validate an exact-Run encoded History export and interpret replay results from the CLI or an application-owned service. Both schemas are safe to import in a browser. |
 | `doctorOperation`, `doctorCheckSchema`, `doctorOutputSchema`, `DoctorInput`, `DoctorCheck`, `DoctorOutput`, `DoctorReport` | Request read-only connection diagnostics for a namespace and interpret connectivity, TLS, authentication, namespace, and codec checks. |
+| `projectStatusOperation`, `ProjectStatus` | Read a bounded, timestamped status snapshot for a namespace and selected queues and exact Runs. |
 | `incidentCaptureOperation`, `IncidentArtifact` | Capture the status, redacted History, Task Queue, and Worker state of an exact Workflow Run in one JSON artifact. |
 | `historyCompareOperation`, `compareIncidentHistories`, `HistoryComparison` | Compare two incident captures through the shared operation or directly in the browser or Node. |
 | `operatorRecipeCatalog` | List the built-in recipe IDs, titles, and operation IDs. |
@@ -19,6 +20,8 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. Install `tem
 | `historyCorpusCaptureOperation`, `replayCorpusSchema`, `ReplayCorpus`, `verifyReplayCorpus` | Capture and validate a portable, checksummed replay corpus for ordered exact runs. |
 | `resetPlanSchema`, `ResetPlan`, `verifyResetPlan` | Validate and check the integrity of a portable reset plan. |
 | `savedViewSchema`, `SavedView` | Validate a portable saved Workflow diagnostic view. |
+| `savedViewBundleSchema`, `SavedViewBundle`, `sealSavedViewBundle`, `verifySavedViewBundle` | Validate and checksum a portable project bundle before storing or importing it. |
+| `inspectWriteReceiptOperation` | Inspect local preparation or acceptance evidence for an exact Update or batch write. |
 | `worktreeDevelopmentStateSchema`, `WorktreeDevelopmentState` | Validate the owner state of a worktree server, Worker, and exact seeded runs. |
 | `ApplicationManifest`, `ApplicationManifestDescription`, `defineApplicationManifest`, `applicationManifestOperation` | Declare, discover, and validate optional application contracts using the existing typed Workflow messages. |
 | `workerPresence`, `workerPresenceSchema`, `WorkerPresence` | Read or validate the recent poller observation attached to a worker-dependent operation error. |
@@ -27,6 +30,7 @@ Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. Install `tem
 | `workerFleetOperations`, `WorkerFleetDesired`, `WorkerFleetObservation`, `workerFleetObservationSchema` | Prepare and apply a reviewed replica change for the fleet a trusted host resolves from an exact queue. |
 | `WorkerFleetPlan`, `workerFleetPlanSchema`, `verifyWorkerFleetPlan`, `workerFleetLifetime` | Inspect the expiring plan and verify its content digest. The host also verifies the signature before dispatch. |
 | `schemaOperation`, `describeOperationSchemas`, `operationJsonSchema` | Discover installed operation descriptors and their input and output JSON Schemas through a scoped read, or generate the catalog or one schema from installed contracts locally. |
+| `operationCapabilitiesOperation`, `OperationCapability` | Inspect installation, authorization, runtime capability evidence, and review policy for exact proposed calls. |
 | `HostOperation`, `serverStateSchema`, `codecStateSchema`, `authStatusSchema` | Validate requests and results for the host's explicitly installed management operations. |
 | `OperationTransport`, `RequestOptions`, `ResumableSubscription` | Execute an operation in a scoped transport with an optional abort signal and timeout. A subscription iterates batches from an explicit cursor. |
 | `Capability`, `capabilitySchema` | Represent supported stable or preview capabilities, or an unknown, disabled, unsupported, or forbidden capability with its reason. |
@@ -93,6 +97,14 @@ Save the whole JSON artifact and use `verifyReplayCorpus` to check the scope, ex
 ### Recover operation receipts
 
 Use `reconcileReceiptOperation` with `recoveryReceiptSchema` to inspect an exact Workflow Run, an Update by Run and Update ID, or a batch by namespace and job ID. `RecoveryReceipt` carries only Temporal identities. These reads never resubmit the original mutation.
+
+With `receiptStore` configured, the shared gateway journals exact-Run Workflow Updates and batch starts and stops for the store's owning principal before dispatch. A repeated write with existing evidence returns a reconciliation error. Use `inspectWriteReceiptOperation` with the same identity to see local preparation or acceptance, then call `reconcileReceiptOperation` to read current Temporal evidence. The journal stores an input digest and recovery identity.
+
+### Discover capabilities and read status
+
+Pass up to 20 exact proposed calls to `operationCapabilitiesOperation`. The report checks the registered input schema, caller scope and permission, host capability evidence, and plan policy without dispatching the proposed operations. Use the runtime capability separately from installation and authorization. When authorized, the report reads Temporal System Info for Schedule support and legacy Build ID support. Server advertisements describe implementation support and can coexist with a disabled namespace or denied action. HTTP hosts can provide evidence in `RequestContext.capability`. Trusted CLI and MCP modules can return a `TemporalOperatorOptions.capability` callback.
+
+Pass a namespace, up to four Task Queues, and up to eight exact Runs to `projectStatusOperation`. Each child read uses its own authorization policy and reports its own observation time or error. Connection diagnostics report that host configuration is required when the gateway lacks a doctor handler.
 
 ### `storedReceiptOperations`
 
@@ -205,6 +217,8 @@ A frozen batch records and authorizes each target. A live query requires a host 
 ### `savedViewOperations`
 
 Enable saved views with the host's `viewsDirectory`. Use `save` to import or replace a definition, `get` to read or export one, `list` to page names, `delete` to remove a custom definition, and `run` to query a bounded Visibility page. Views are scoped to the connection and namespace. `run` returns the effective query and absolute `asOf` for a relative Start Time filter. Pass that `asOf` with the next cursor. Continuations are bound to the saved definition and resolved time window.
+
+Use `export` with `{ namespace, project, names? }` to seal up to 100 custom definitions into a versioned project bundle of at most 512 KiB. Pass the bundle and destination namespace to `import` to copy absent views and report existing names as skipped. Use `run` with `enrichment: { max: 20 }` to include individually authorized exact-Run Describe results for up to 20 rows on the returned page. The result preserves unavailable observations, the original page, and its continuation.
 
 ### `worktreeDevelopmentOperations`
 
@@ -365,7 +379,7 @@ export function readWorkflowPage(
 | `WorkerFleetAdapter` | Resolve an exact queue to a host-owned fleet and atomically apply a reviewed replica count. Enable with `createTemporalOperator`'s `workerFleet` option. |
 | `installOperation`, `InstalledOperation`, `CallContext`, `OperationAudit` | Install one explicit handler with access to request context, deadline, cancellation, and dispatch tracking. Emit structured host audit events. |
 | `TrustedOperatorExtension` | Pair a versioned manifest with the installed handlers for its declared namespace. Pass extensions explicitly to `createTemporalOperator`. |
-| `HandlerOptions`, `operationTimeout` | Configure executor audit hooks and timeouts, and compute the effective deadline budget under caller and host limits. |
+| `HandlerOptions`, `operationTimeout` | Configure executor audit hooks, observe the operation’s dispatch boundary through `onDispatch`, and compute the effective deadline budget under caller and host limits. |
 | `OperationExecutor`, `createOperationExecutor`, `createHttpHandler` | Create an allowlist and authenticate each Fetch request before authorization and schema-validated dispatch. Supply a trusted origin and optional body limit and error callback. |
 | `resolveOperatorConnection`, `OperatorConnectionOverrides`, `OperatorConnectionConfiguration` | Resolve a trusted named connection profile and explicit overrides using the same precedence and credential checks as CLI and MCP. |
 | `readOperatorTls` | Load the client certificate, key, and optional CA from a resolved profile as Temporal SDK TLS options. Pass those options to `connectTemporal` and `diagnoseTemporalConnection`. |

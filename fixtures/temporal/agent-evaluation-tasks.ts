@@ -17,7 +17,10 @@ import { z } from 'zod';
 import type { operatorRecipes } from 'temporal-web';
 import { until } from './environment.ts';
 import type { withTemporalFixture } from './environment.ts';
-import { connectEvaluationClient } from './agent-evaluation-client.ts';
+import {
+  connectEvaluationClient,
+  evaluationReceiptDirectory,
+} from './agent-evaluation-client.ts';
 import type { EvaluationDenial } from './agent-evaluation-client.ts';
 import { grpcResponseLoss } from './parity-transports.ts';
 import type { ApprovalUpdateTask } from './approval-update-evaluation.ts';
@@ -245,7 +248,10 @@ export async function lostStartCase(
       .parse(
         JSON.parse(
           await readFile(
-            join(directory, first.receipt.operationId + '.json'),
+            join(
+              evaluationReceiptDirectory(directory),
+              first.receipt.operationId + '.json',
+            ),
             'utf8',
           ),
         ),

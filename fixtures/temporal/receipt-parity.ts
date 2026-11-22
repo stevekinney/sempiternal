@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
   reconcileReceiptOperation,
+  inspectWriteReceiptOperation,
   storedReceiptOperations,
 } from 'temporal-web';
 import type { WorkflowExecution } from 'temporal-web';
@@ -114,4 +115,42 @@ export async function verifyReceiptParity({
   const observed = await svelte.read(reconcileReceiptOperation, input);
   assert.equal(observed.state, 'observed-run');
   assert.deepEqual(observed.workflow.execution, input.receipt.execution);
+
+  const batch = {
+    namespace,
+    jobId: `receipt-batch-${randomUUID()}`,
+    reason: 'Receipt parity for an empty selection',
+    action: 'cancel',
+    maxOperationsPerSecond: 1,
+    target: { type: 'query', query: `WorkflowId = "missing-${randomUUID()}"` },
+  };
+  success.parse(await cli('batch.start', batch));
+  const batchReceipt = {
+    receipt: {
+      operation: 'batch.start' as const,
+      namespace,
+      jobId: batch.jobId,
+    },
+  };
+  const stored = await svelte.read(inspectWriteReceiptOperation, batchReceipt);
+  assert.equal(stored.state, 'accepted');
+  for (const invoke of [direct, web, cli, tool]) {
+    assert.deepEqual(
+      inspectWriteReceiptOperation.output.parse(
+        success.parse(
+          await invoke(
+            inspectWriteReceiptOperation.descriptor.id,
+            batchReceipt,
+          ),
+        ).data,
+      ),
+      stored,
+    );
+    assert.equal(
+      z
+        .object({ ok: z.literal(false), error: z.object({ code: z.string() }) })
+        .parse(await invoke('batch.start', batch)).error.code,
+      'UNKNOWN_OUTCOME',
+    );
+  }
 }

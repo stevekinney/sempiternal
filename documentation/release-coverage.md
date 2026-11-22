@@ -18,14 +18,16 @@ The [RPC inventory](api-coverage.json) classifies 135 pinned service methods. It
 | Area | Implemented scope |
 | --- | --- |
 | Workflow lifecycle | Exact-Run close events and encoded results with optional successor following, SDK Worker metadata and stack Queries, and bounded History-backed relationship traces. |
-| Write recovery | Private Workflow start receipt storage and read-only reconciliation by exact Run, Update ID, or batch job ID. Stored acceptance is labeled as local evidence. |
+| Write recovery | Private journals for Workflow starts, exact-Run Updates, and batch starts and stops. Inspect local write evidence, then reconcile using the exact Temporal identities. |
 | Configuration management | Versioned plans for a single existing Schedule, namespace, custom Search Attribute set, Worker-targeted Nexus endpoint, or Worker Deployment. Only the fields named in the request are changed. |
 | Plan enforcement and advanced access | A host can require review for specific destructive commands. The native advanced reads cover system information and the cluster Search Attribute registry. |
 | Task Queue diagnosis and Worker capacity | Shared evidence for recent pollers, backlog trends, queue limits, Worker version routing, and incomplete observations. The live parity fixture exercises the library, HTTP, CLI, MCP, and packaged Svelte resources. Host adapters add telemetry and signed Worker fleet changes. |
+| Capability discovery and project status | Inspect proposed calls and native server advertisements. Sample selected queues and Runs independently. The CLI can write a bounded NDJSON watch from the same status contract. |
+| Portable saved views | Checksum and import project view bundles. Enrich a bounded portion of a Visibility page with individually authorized exact-Run descriptions. |
 | MCP setup | CLI bootstrap commands generate STDIO launch configuration and run a subprocess readiness check. Temporal and Codec Server checks use the shared doctor contract. |
 | Legacy CLI coverage | Legacy Build ID version sets and rules use their native RPCs and server flags. Trusted modules can install scoped extension manifests. PowerShell completions use the shared command catalog. |
 
-Reconciliation currently updates existing resources. Schedules and namespaces provide observation rechecks, while native Nexus and deployment conflict tokens protect their updates. Workflow starts have a local write journal. Other receipt forms use caller-retained Temporal identities and read the state available from Temporal. The [CLI migration map](cli-migration.json) records the remaining flag and presentation differences.
+Reconciliation currently updates existing resources. Schedules and namespaces provide observation rechecks, while native Nexus and deployment conflict tokens protect their updates. Cancellation and termination receipt forms use caller-retained Temporal identities and read the state available from Temporal. The [CLI migration map](cli-migration.json) records the remaining flag and presentation differences.
 
 ## Product-update coverage
 

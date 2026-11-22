@@ -8,6 +8,7 @@ import { runOfflineDiscovery } from './operator-discovery.js';
 import {
   describeOperationSchemas,
   doctorOperation,
+  projectStatusOperation,
   taskQueueDiagnosisOperation,
   type TaskQueueDiagnosis,
 } from 'temporal-web';
@@ -23,6 +24,11 @@ import {
   resolveOperatorCommandConnection,
 } from 'temporal-mcp';
 import { readOperatorInput } from './operator-input.js';
+import {
+  formatProjectStatus,
+  statusWatchOptions,
+  watchProjectStatus,
+} from './operator-status.js';
 
 const output = (value: unknown) =>
   process.stdout.write(`${JSON.stringify(value)}\n`);
@@ -246,11 +252,13 @@ async function main() {
     throw new Error(
       '--include-credential-paths only applies to mcp configuration.',
     );
-  if (command === 'mcp' || command === 'doctor')
+  const status = command === projectStatusOperation.descriptor.id;
+  const watch = statusWatchOptions(command, values);
+  if (command === 'mcp' || command === 'doctor' || status)
     globalThis.console = new Console(process.stderr);
   if (values.input !== undefined && values['request-file'] !== undefined)
     throw new Error('Specify either --input or --request-file.');
-  if (values.output !== undefined && values.output !== 'json')
+  if (!watch && values.output !== undefined && values.output !== 'json')
     throw new Error('Supported output format is json.');
   const settings = await resolveOperatorCommandConnection(values);
   if (command === 'mcp.configuration' || command === 'mcp.check') {
@@ -287,12 +295,36 @@ async function main() {
           if (!report.ok) process.exitCode = 1;
         }
       } else {
-        const input = await readOperatorInput(
+        const supplied = await readOperatorInput(
           command,
           values,
           scope,
           namespace,
         );
+        const input =
+          status &&
+          values.input === undefined &&
+          values['request-file'] === undefined
+            ? { namespace }
+            : supplied;
+        if (watch) {
+          const controller = new AbortController();
+          const stop = () => controller.abort();
+          process.once('SIGINT', stop);
+          process.once('SIGTERM', stop);
+          try {
+            process.exitCode = await watchProjectStatus(
+              watch,
+              (signal) => execute(command, input, signal),
+              output,
+              controller.signal,
+            );
+          } finally {
+            process.off('SIGINT', stop);
+            process.off('SIGTERM', stop);
+          }
+          return;
+        }
         const result = await execute(command, input);
         if (
           command === taskQueueDiagnosisOperation.descriptor.id &&
@@ -302,6 +334,12 @@ async function main() {
           process.stdout.write(
             formatTaskQueueDiagnosis(
               taskQueueDiagnosisOperation.output.parse(result.data),
+            ),
+          );
+        else if (status && values.output !== 'json' && result.ok)
+          process.stdout.write(
+            formatProjectStatus(
+              projectStatusOperation.output.parse(result.data),
             ),
           );
         else output(result);

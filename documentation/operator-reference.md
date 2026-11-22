@@ -36,7 +36,9 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 | `cluster connect` | `temporal_cluster_connect` | command | `address`, `connectionEnabled`, `replicationEnabled` |
 | `cluster list` | `temporal_cluster_list` | read | See schema |
 | `cluster remove` | `temporal_cluster_remove` | command | `clusterName` |
+| `connection capabilities` | `temporal_connection_capabilities` | read | `namespace`, `checks` |
 | `connection schema` | `temporal_connection_schema` | read | `namespace` |
+| `connection status` | `temporal_connection_status` | read | `namespace` |
 | `deployment create` | `temporal_deployment_create` | command | `namespace`, `deployment`, `requestId` |
 | `deployment create-version` | `temporal_deployment_create_version` | command | `namespace`, `deployment`, `buildId`, `requestId` |
 | `deployment delete` | `temporal_deployment_delete` | command | `namespace`, `deployment` |
@@ -90,6 +92,7 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 | `plan prepare` | `temporal_plan_prepare` | read | `request` |
 | `plan show` | `temporal_plan_show` | read | `plan` |
 | `receipt get` | `temporal_receipt_get` | read | `namespace`, `operationId` |
+| `receipt inspect-write` | `temporal_receipt_inspect_write` | read | `receipt` |
 | `receipt list` | `temporal_receipt_list` | read | `namespace` |
 | `receipt reconcile` | `temporal_receipt_reconcile` | read | `receipt` |
 | `reconciliation apply` | `temporal_reconciliation_apply` | command | `plan`, `confirm` |
@@ -137,7 +140,9 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 | `task-queue update-versioning-rules` | `temporal_task_queue_update_versioning_rules` | command | `namespace`, `taskQueue`, `conflictToken`, `operation` |
 | `task-queue versioning-rules` | `temporal_task_queue_versioning_rules` | read | `namespace`, `taskQueue` |
 | `view delete` | `temporal_view_delete` | command | `namespace`, `name` |
+| `view export` | `temporal_view_export` | read | `namespace`, `project` |
 | `view get` | `temporal_view_get` | read | `namespace`, `name` |
+| `view import` | `temporal_view_import` | command | `namespace`, `bundle` |
 | `view list` | `temporal_view_list` | read | `namespace` |
 | `view run` | `temporal_view_run` | read | `namespace`, `name` |
 | `view save` | `temporal_view_save` | command | `name`, `preset` |

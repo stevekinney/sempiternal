@@ -1,10 +1,12 @@
 import type { z } from 'zod';
+import { inspectOperationAccess } from './authorization.js';
 import {
   canceled,
   protocolVersion,
   TemporalOperationError,
 } from '../protocol.js';
 import type { OperationEnvelope, OperationError } from '../protocol.js';
+import type { OperationCapability } from '../discovery.js';
 import type {
   Operation,
   OperationDescriptor,
@@ -45,6 +47,8 @@ export type HandlerOptions = {
   planOnly?: readonly string[];
   audit?: (event: OperationAudit) => void;
   unexpected?: (details: { operationId: string; name: string }) => void;
+  /** Observe the dispatch boundary of the currently invoked operation. */
+  onDispatch?: () => void;
 };
 
 /** The deadline an installed operation runs under: the caller's, capped by the host's. */
@@ -59,6 +63,13 @@ export type InstalledOperation = {
   descriptor: OperationDescriptor;
   input: z.ZodType;
   output: z.ZodType;
+  /** Inspect a proposed call through the same input schema and resource policy used for dispatch. */
+  inspect?(
+    input: unknown,
+    namespace: string,
+    request: RequestContext,
+    signal: AbortSignal,
+  ): Promise<Pick<OperationCapability, 'authorization' | 'capability'>>;
   invoke(
     input: unknown,
     request: RequestContext,
@@ -129,6 +140,8 @@ export function installOperation<
     descriptor,
     input: operation.input,
     output: operation.output,
+    inspect: (input, namespace, request, signal) =>
+      inspectOperationAccess(operation, input, namespace, request, signal),
     async invoke(input, request, options = {}, hooks = {}) {
       const failure = (error: OperationError): OperationEnvelope<never> => ({
         version: protocolVersion,
@@ -260,6 +273,7 @@ export function installOperation<
           markDispatched() {
             signal.throwIfAborted();
             dispatched = true;
+            hooks.onDispatch?.();
           },
           checkAuthorization: (operation, resource, input) =>
             authorize({ operation, resource, input, signal }),
@@ -279,7 +293,8 @@ export function installOperation<
           command &&
           dispatched &&
           unavailable &&
-          !(cause instanceof TemporalOperationError)
+          (!(cause instanceof TemporalOperationError) ||
+            (signal.aborted && cause.detail.outcome === 'not-dispatched'))
         ) {
           audit('indeterminate', 'UNKNOWN_OUTCOME');
           return failure({
@@ -312,7 +327,9 @@ export function installOperation<
         }
         if (options.signal?.aborted)
           return failure({ ...canceled(operationId).detail, resource });
-        const status = timeout.aborted
+        const deadlineElapsed =
+          timeout.aborted || (grpcCode === 1 && Date.now() >= deadline);
+        const status = deadlineElapsed
           ? (['DEADLINE_EXCEEDED', 'The operation deadline elapsed.'] as const)
           : grpc;
         if (status) {

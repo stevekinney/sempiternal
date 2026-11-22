@@ -10,6 +10,7 @@ import {
 import { doctorOperation } from '../doctor.js';
 import { historyCompareOperation } from '../history-comparison.js';
 import { protocolVersion } from '../protocol.js';
+import { projectStatusOperation } from '../project-status.js';
 import { schemaOperation } from '../discovery.js';
 import {
   configuredOperatorCodec,
@@ -147,6 +148,7 @@ export async function withConfiguredTemporalOperator<Result>(
     const request: RequestContext = {
       principal: options.identity,
       scope,
+      capability: options.capability,
       authorize({ resource, operation }) {
         if (resource.connectionId !== scope.connectionId) return 'forbidden';
         if (operation.id === historyCompareOperation.descriptor.id)
@@ -175,6 +177,7 @@ export async function withConfiguredTemporalOperator<Result>(
         id === applicationManifestOperation.descriptor.id ||
         (id.startsWith('view.') && id !== 'view.run') ||
         id.startsWith('host.') ||
+        id === 'receipt.inspect-write' ||
         id.startsWith('artifact.')
       )
         return executor.execute(id, input, scope, request, call);
@@ -182,6 +185,22 @@ export async function withConfiguredTemporalOperator<Result>(
       try {
         token = await readOperatorToken(settings);
       } catch {
+        if (id === projectStatusOperation.descriptor.id)
+          return executor.execute(
+            id,
+            input,
+            scope,
+            {
+              ...request,
+              authorize(check) {
+                return check.operation.id === id ||
+                  check.operation.id === doctorOperation.descriptor.id
+                  ? request.authorize(check)
+                  : 'unauthenticated';
+              },
+            },
+            call,
+          );
         return {
           version: protocolVersion,
           ok: false,

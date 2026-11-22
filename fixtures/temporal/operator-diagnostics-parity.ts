@@ -5,6 +5,9 @@ import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import {
   advancedOperations,
   extensionListOperation,
+  operationCapabilitiesOperation,
+  projectStatusOperation,
+  savedViewOperations,
   taskQueueVersioningOperations,
   workflowMetadataOperation,
   workflowStackTraceOperation,
@@ -75,6 +78,110 @@ export async function verifyOperatorDiagnosticsParity({
     return expected;
   }
 
+  await compare(
+    operationCapabilitiesOperation,
+    {
+      namespace,
+      checks: [
+        { operation: 'workflow.describe', input: { selector: execution } },
+        {
+          operation: 'workflow.describe',
+          input: { selector: { ...execution, namespace: 'other' } },
+        },
+        { operation: 'host.server.start', input: { preset: 'development' } },
+        {
+          operation: 'schedule.describe',
+          input: { namespace, scheduleId: 'status-probe' },
+        },
+      ],
+    },
+    ({ checks }) => {
+      assert.deepEqual(
+        checks.map(({ installation, authorization }) => [
+          installation,
+          authorization,
+        ]),
+        [
+          ['installed', 'allowed'],
+          ['installed', 'forbidden'],
+          ['host-configuration-required', 'not-applicable'],
+          ['installed', 'allowed'],
+        ],
+      );
+      assert.equal(checks[3]?.serverSupport?.state, 'advertised');
+      return checks;
+    },
+  );
+  await compare(
+    projectStatusOperation,
+    {
+      namespace,
+      queues: [
+        {
+          kind: 'task-queue',
+          connectionId: request.scope.connectionId,
+          namespace,
+          taskQueue,
+        },
+      ],
+      executions: [execution],
+    },
+    ({ queues, executions }) => {
+      assert.equal(queues[0]?.observation.state, 'observed');
+      assert.equal(executions[0]?.observation.state, 'observed');
+      return {
+        queues: queues.map(({ queue }) => queue),
+        executions: executions.map(({ observation }) =>
+          observation.state === 'observed'
+            ? observation.data
+            : observation.state,
+        ),
+      };
+    },
+  );
+  const view = {
+    name: 'pre-ui-parity',
+    preset: {
+      version: 1,
+      criteria: { namespace, query: `WorkflowId = "${execution.workflowId}"` },
+    },
+  };
+  data(await direct(savedViewOperations.save.descriptor.id, view));
+  const bundle = await compare(savedViewOperations.export, {
+    namespace,
+    project: 'sempiternal',
+    names: [view.name],
+  });
+  assert.equal(bundle.views.length, 1);
+  for (const invoke of [direct, web, tool, cli]) {
+    assert.deepEqual(
+      savedViewOperations.import.output.parse(
+        data(
+          await invoke(savedViewOperations.import.descriptor.id, {
+            namespace,
+            bundle,
+          }),
+        ),
+      ),
+      {
+        imported: [],
+        skipped: [view.name],
+      },
+    );
+  }
+  assert.deepEqual(
+    await svelte.command(savedViewOperations.import, { namespace, bundle }),
+    { imported: [], skipped: [view.name] },
+  );
+  await compare(
+    savedViewOperations.run,
+    { namespace, name: view.name, enrichment: { max: 1 }, asOf: Date.now() },
+    ({ enriched }) => {
+      assert.equal(enriched.length, 1);
+      assert.equal(enriched[0]?.state, 'observed');
+      return enriched;
+    },
+  );
   await verifyQueueDiagnosisParity({
     client,
     execution,

@@ -8,6 +8,7 @@ import {
   savedViewOperations,
   taskQueueTelemetryOperation,
   storedReceiptOperations,
+  inspectWriteReceiptOperation,
   workerFleetOperations,
   workflowStreamOperations,
 } from 'temporal-web';
@@ -79,6 +80,7 @@ const operationFlags: Record<string, readonly string[]> = {
   'workflow.stack-trace': workflowReferenceFlags,
   'workflow.trace': workflowReferenceFlags,
   'receipt.get': ['--receipt-directory'],
+  'receipt.inspect-write': ['--receipt-directory'],
   'receipt.list': ['--receipt-directory'],
   'workflow.explain': workflowReferenceFlags,
   'incident.capture': [
@@ -87,6 +89,12 @@ const operationFlags: Record<string, readonly string[]> = {
     '--include-queue-diagnosis',
   ],
   'history.compare': ['--left', '--right'],
+  'connection.status': [
+    '--output',
+    '--watch',
+    '--watch-samples',
+    '--watch-interval-ms',
+  ],
   'task-queue.diagnose': [
     '--task-queue',
     '--task-type',
@@ -262,6 +270,7 @@ export async function operatorCatalog(): Promise<CommandEntry[]> {
       ...Object.values(hostOperations),
       ...Object.values(artifactOperations),
       ...Object.values(storedReceiptOperations),
+      inspectWriteReceiptOperation,
       ...Object.values(payloadOperations),
       ...Object.values(savedViewOperations),
       ...Object.values(workflowStreamOperations),

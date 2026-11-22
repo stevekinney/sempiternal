@@ -7,6 +7,10 @@ const operationPurposes: Record<string, string> = {
     'Stop processing the remaining targets of a batch job. Completed actions remain in effect.',
   'connection.doctor':
     'Check Temporal connectivity, TLS, authentication, namespace access, and the configured Codec Server.',
+  'connection.capabilities':
+    'Check installation, caller authorization, and runtime capability evidence for exact proposed calls without dispatching them.',
+  'connection.status':
+    'Sample connection health and selected Workflow Runs and Task Queues within one namespace.',
   'task-queue.diagnose':
     'Read bounded Task Queue samples, explain observed findings, and suggest read-only follow-up checks.',
   'task-queue.telemetry':

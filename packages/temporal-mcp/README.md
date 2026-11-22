@@ -17,6 +17,8 @@ Both launchers support bearer token files, OIDC session files, and a Codec Serve
 
 `temporal_task_queue_diagnose` returns structured findings, cited samples, and typed follow-up inputs. Pass the queue's connection ID, namespace, and name. Select a task type or use the default separate Workflow and Activity inspections. `temporal_incident_capture` accepts `includeQueueDiagnosis: true` to preserve a snapshot. `temporal_task_queue_telemetry` and `temporal_worker_fleet_prepare` and `temporal_worker_fleet_apply` appear in discovery when enabled through a trusted host module. Fleet apply requires a signed plan and explicit digest confirmation.
 
+Use `temporal_connection_capabilities` to check proposed calls and `temporal_connection_status` for one bounded observation. Repeat status calls to monitor the selected resources. A host with durable receipts or saved views also exposes `temporal_receipt_inspect_write`, `temporal_view_export`, and `temporal_view_import`.
+
 ## `temporal-mcp`
 
 | Export | Behavior |

@@ -1,13 +1,19 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createTemporalOperator } from 'temporal-web/server';
+import {
+  createTemporalOperator,
+  diagnoseTemporalConnection,
+} from 'temporal-web/server';
 import { applicationManifestFixture } from './application-manifest-fixture.ts';
 import {
   capacityFixture,
   parityExtension,
 } from './application-manifest-fixture.ts';
-import { reconcileReceiptOperation } from 'temporal-web';
+import {
+  inspectWriteReceiptOperation,
+  reconcileReceiptOperation,
+} from 'temporal-web';
 import type { createSvelteParity } from './svelte-operator-parity.ts';
 import { randomUUID } from 'node:crypto';
 import type { Client } from '@temporalio/client';
@@ -262,16 +268,15 @@ export async function verifyApplicationManifestParity(
     outcome: 'not-dispatched',
   });
   const updateId = randomUUID();
+  const updateInput = {
+    execution,
+    name: 'decide',
+    updateId,
+    waitFor: 'accepted',
+    arguments: application([{ version: 1, decision: 'approved' }]),
+  };
   const update = workflowOperations.update.output.parse(
-    read(
-      await tool('workflow.update', {
-        execution,
-        name: 'decide',
-        updateId,
-        waitFor: 'accepted',
-        arguments: application([{ version: 1, decision: 'approved' }]),
-      }),
-    ),
+    read(await tool('workflow.update', updateInput)),
   );
   assert.equal(update.stage, 'accepted');
   read(
@@ -291,6 +296,25 @@ export async function verifyApplicationManifestParity(
   const recovery = {
     receipt: { operation: 'workflow.update' as const, execution, updateId },
   };
+  const localEvidence = await svelte.read(
+    inspectWriteReceiptOperation,
+    recovery,
+  );
+  assert.equal(localEvidence.state, 'accepted');
+  for (const invoke of [direct, web, cli, tool]) {
+    assert.deepEqual(
+      inspectWriteReceiptOperation.output.parse(
+        read(
+          await invoke(inspectWriteReceiptOperation.descriptor.id, recovery),
+        ),
+      ),
+      localEvidence,
+    );
+    assert.deepEqual(rejection(await invoke('workflow.update', updateInput)), {
+      code: 'UNKNOWN_OUTCOME',
+      outcome: 'unknown',
+    });
+  }
   for (const recovered of [
     await svelte.read(reconcileReceiptOperation, recovery),
     ...(await Promise.all(
@@ -324,6 +348,14 @@ export async function applicationParitySetup(
   await mkdir(capacityDirectory);
   const { executor } = createTemporalOperator(client, {
     identity: 'parity-web',
+    doctor: (namespace, context) =>
+      diagnoseTemporalConnection({
+        address,
+        namespace,
+        tls: false,
+        timeoutMs: Math.max(1, context.deadline - Date.now()),
+        signal: context.signal,
+      }),
     applicationManifest: applicationManifestFixture(namespace, taskQueue),
     extensions: [parityExtension(namespace)],
     ...capacityFixture(namespace, taskQueue, capacityDirectory),
@@ -339,7 +371,7 @@ export async function applicationParitySetup(
   await writeFile(
     metadataModule,
     `import { applicationManifestFixture, capacityFixture, parityExtension } from ${JSON.stringify(import.meta.resolve('./application-manifest-fixture.ts'))};
-export default ({ identity }) => ({ identity, historyExportMetadata: () => (${JSON.stringify(replayMetadata)}), applicationManifest: applicationManifestFixture(${JSON.stringify(namespace)}, ${JSON.stringify(taskQueue)}), extensions: [parityExtension(${JSON.stringify(namespace)})], ...capacityFixture(${JSON.stringify(namespace)}, ${JSON.stringify(taskQueue)}, ${JSON.stringify(capacityDirectory)}) });`,
+export default () => ({ identity: 'parity-web', historyExportMetadata: () => (${JSON.stringify(replayMetadata)}), applicationManifest: applicationManifestFixture(${JSON.stringify(namespace)}, ${JSON.stringify(taskQueue)}), extensions: [parityExtension(${JSON.stringify(namespace)})], ...capacityFixture(${JSON.stringify(namespace)}, ${JSON.stringify(taskQueue)}, ${JSON.stringify(capacityDirectory)}) });`,
   );
   const moduleArgs = ['--module', metadataModule];
 

@@ -127,3 +127,33 @@ export const reconcileReceiptOperation = defineOperation({
         ? receipt.execution
         : batchOperations.describe.reference(receipt, scope),
 });
+
+/** Read local preparation or acceptance evidence for an exact Update or batch write. */
+export const inspectWriteReceiptOperation = defineOperation({
+  id: 'receipt.inspect-write',
+  family: 'receipt',
+  behavior: 'read',
+  input: z.strictObject({
+    receipt: z.discriminatedUnion('operation', [
+      z.strictObject({
+        operation: z.literal('workflow.update'),
+        ...exactRun,
+        updateId: identifierSchema,
+      }),
+      z.strictObject({ operation: z.literal('batch.start'), ...batch }),
+      z.strictObject({ operation: z.literal('batch.stop'), ...batch }),
+    ]),
+  }),
+  output: z.discriminatedUnion('state', [
+    z.strictObject({ state: z.literal('not-found') }),
+    z.strictObject({
+      state: z.enum(['prepared', 'accepted']),
+      observedAt: z.number().int().nonnegative(),
+      evidence: z.literal('local-receipt'),
+    }),
+  ]),
+  reference: ({ receipt }, scope) =>
+    'execution' in receipt
+      ? receipt.execution
+      : batchOperations.describe.reference(receipt, scope),
+});

@@ -53,11 +53,11 @@ function canonicalJSON(value: unknown): string {
   );
 }
 
-function digest(...values: unknown[]) {
+export function digest(...values: unknown[]) {
   return createHash('sha256').update(canonicalJSON(values)).digest('hex');
 }
 
-function hasCode(error: unknown, code: string) {
+export function hasCode(error: unknown, code: string) {
   return error instanceof Error && 'code' in error && error.code === code;
 }
 
@@ -65,7 +65,7 @@ const isPrivate = (stat: { mode: number; uid: number }) =>
   process.platform === 'win32' ||
   ((stat.mode & 0o077) === 0 && stat.uid === process.getuid?.());
 
-async function checkDirectory(path: string) {
+export async function checkDirectory(path: string) {
   const directory = await lstat(path).catch((error: unknown) => {
     if (!hasCode(error, 'ENOENT')) throw error;
   });
@@ -77,7 +77,7 @@ async function checkDirectory(path: string) {
   return true;
 }
 
-async function readReceipt(path: string): Promise<unknown> {
+export async function readReceipt(path: string): Promise<unknown> {
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
     const stat = await file.stat();
@@ -89,7 +89,7 @@ async function readReceipt(path: string): Promise<unknown> {
   }
 }
 
-async function persist(directory: string, path: string, value: unknown) {
+export async function persist(directory: string, path: string, value: unknown) {
   await mkdir(directory, { recursive: true, mode: 0o700 });
   if (!(await checkDirectory(directory)))
     throw new Error('Receipt directory disappeared before write');

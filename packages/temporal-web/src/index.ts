@@ -33,9 +33,12 @@ export { inspectHistoryEventDetails } from './history-events.js';
 export * from './replay.js';
 
 export * from './doctor.js';
+export * from './project-status.js';
 export * from './host-operations.js';
 export {
   describeOperationSchemas,
+  operationCapabilitiesOperation,
+  type OperationCapability,
   operationJsonSchema,
   schemaOperation,
 } from './discovery.js';

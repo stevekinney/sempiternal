@@ -378,3 +378,26 @@ test('a client deadline on a worker-dependent read does not claim a retry is saf
       error.detail.retry === 'safe-to-retry',
   );
 });
+
+test('an SDK cancellation received after the operation deadline is a deadline failure', async (context) => {
+  let now = Date.now();
+  context.mock.method(Date, 'now', () => now);
+  const executor = createOperationExecutor([
+    installOperation(workflowOperations.result, async (_, call) => {
+      assert.equal(call.signal.aborted, false);
+      now = call.deadline;
+      throw Object.assign(new Error('SDK canceled at the deadline'), {
+        code: 1,
+      });
+    }),
+  ]);
+  const result = await executor.execute(
+    'workflow.result',
+    { execution },
+    scope,
+    auth,
+    { timeoutMs: 100 },
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'DEADLINE_EXCEEDED');
+});

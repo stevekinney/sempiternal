@@ -1,4 +1,5 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { join } from 'node:path';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { z } from 'zod';
 import { protocolVersion, TemporalOperationError } from 'temporal-web';
@@ -35,6 +36,10 @@ export type CallTool = (
 
 export function evaluationToolName(operation: string) {
   return 'temporal_' + operation.replaceAll(/[.-]/g, '_');
+}
+
+export function evaluationReceiptDirectory(directory: string) {
+  return join(directory, 'receipts');
 }
 
 export async function connectEvaluationClient(
@@ -74,7 +79,7 @@ export async function connectEvaluationClient(
                 address.profilesFile,
               ]),
           '--receipt-directory',
-          directory,
+          evaluationReceiptDirectory(directory),
           ...operatorArguments,
         ],
         stderr: 'pipe',

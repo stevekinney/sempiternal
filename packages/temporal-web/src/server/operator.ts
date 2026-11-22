@@ -9,6 +9,11 @@ import {
   historyCompareOperation,
 } from '../history-comparison.js';
 import { describeOperationSchemas, schemaOperation } from '../discovery.js';
+import type { RequestContext } from './authorization.js';
+import {
+  installDurableWriteReceipts,
+  installWriteReceiptInspection,
+} from '../durable-write-receipts.js';
 import { installHostOperations } from './host-operations.js';
 import type { HostOperationHandlers } from './host-operations.js';
 import { doctorOperation } from '../doctor.js';
@@ -44,6 +49,8 @@ import type { TrustedOperatorExtension } from './trusted-extensions.js';
 import { installWorkerDiagnosis } from './worker-presence.js';
 import { createWorkflowOperations } from './workflow.js';
 import { installWorkerFleet, type WorkerFleetAdapter } from './worker-fleet.js';
+import { installOperationCapabilities } from './operation-capabilities.js';
+import { installProjectStatus } from './project-status.js';
 import {
   installTaskQueueDiagnosis,
   type TaskQueueTelemetry,
@@ -51,6 +58,8 @@ import {
 
 export type TemporalOperatorOptions = {
   identity: string;
+  /** Capability checks for the profile-backed CLI and MCP host. HTTP hosts set these on each request. */
+  capability?: RequestContext['capability'];
   taskQueueTelemetry?: TaskQueueTelemetry;
   workerFleet?: WorkerFleetAdapter;
   applicationManifest?: ApplicationManifest;
@@ -128,7 +137,10 @@ export function createTemporalOperator(
       ),
     ),
     ...(options.receiptStore
-      ? installStoredReceipts(options.receiptStore)
+      ? [
+          ...installStoredReceipts(options.receiptStore),
+          installWriteReceiptInspection(options.receiptStore),
+        ]
       : []),
     ...(options.artifactStore
       ? installArtifactOperations(options.artifactStore, (...arguments_) =>
@@ -152,6 +164,15 @@ export function createTemporalOperator(
     ),
     installWorkflowExplain((...arguments_) => executor.execute(...arguments_)),
     installIncidentCapture((...arguments_) => executor.execute(...arguments_)),
+    installProjectStatus(
+      (...arguments_) => executor.execute(...arguments_),
+      doctor !== undefined,
+    ),
+    installOperationCapabilities(
+      operations,
+      (...arguments_) => executor.execute(...arguments_),
+      options.execution?.planOnly,
+    ),
     installOperation(schemaOperation, async () =>
       schemaOperation.output.parse(describeOperationSchemas(operations)),
     ),
@@ -159,8 +180,11 @@ export function createTemporalOperator(
   // Operations a worker must answer report, on timeout, whether any worker is polling.
   const { executor, executeReviewed } =
     createOperationExecutorWithReviewedDispatch(
-      installWorkerDiagnosis(operations, (...arguments_) =>
-        executor.execute(...arguments_),
+      installWorkerDiagnosis(
+        options.receiptStore
+          ? installDurableWriteReceipts(operations, options.receiptStore)
+          : operations,
+        (...arguments_) => executor.execute(...arguments_),
       ),
       options.execution,
     );
