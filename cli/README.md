@@ -81,7 +81,15 @@ CLI flags override the selected profile. A named profile uses its name as the co
 
 Profiles point to a `bearerTokenFile` or `oidcSessionFile`. Paths inside a profile are relative to the profiles file. An explicit credential flag replaces the profile credential. Changing an authenticated profile's address or TLS mode requires an explicit credential choice for the new target. Use `codecBearerTokenFile` or `--codec-bearer-token-file` for a separate Codec Server token. A configured `codecEndpoint` supplies the payload codec for both CLI and MCP. Without a remote codec, an operator module can supply the Data Converter.
 
-`doctor` gives you a JSON report with connectivity, TLS, authentication, namespace access, and codec checks. Each check reports `pass`, `fail`, or `skip`. The command exits with status 1 if a check fails. It verifies TLS using the system trust configuration, makes read-only Temporal RPCs against the chosen namespace, and sends a synthetic payload through the configured codec's encode and decode endpoints. Expired OIDC sessions can refresh during the check. Run the same operation from MCP as `temporal_connection_doctor` with the configured namespace as input.
+For mutual TLS, set `tlsCertPath` and `tlsKeyPath` in the profile or pass `--tls-cert-path` and `--tls-key-path` together. Add `tlsCaPath` or `--tls-ca-path` for a private CA, and `tlsServerName` or `--tls-server-name` when the certificate names a different host than the connection address. Certificate paths in profiles are relative to the profiles file. TLS options enable TLS unless the profile explicitly disables it. When changing the target or its TLS trust settings, explicitly select the client certificate and key for that target.
+
+```sh
+temporal doctor --address 127.0.0.1:7233 \
+  --tls-cert-path ./client.pem --tls-key-path ./client.key \
+  --tls-ca-path ./ca.pem --tls-server-name temporal.example.test
+```
+
+`doctor` gives you a JSON report with connectivity, TLS, authentication, namespace access, and codec checks. Each check reports `pass`, `fail`, or `skip`. The command exits with status 1 if a check fails. It verifies TLS using the configured client identity, server name, and CA, or the system trust store when a CA is omitted, makes read-only Temporal RPCs against the chosen namespace, and sends a synthetic payload through the configured codec's encode and decode endpoints. Expired OIDC sessions can refresh during the check. Run the same operation from MCP as `temporal_connection_doctor` with the configured namespace as input.
 
 ## Wait for a Workflow result
 

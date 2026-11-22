@@ -9,10 +9,7 @@ import {
   rm,
   writeFile,
 } from 'node:fs/promises';
-import { createConnection } from 'node:net';
-import type { Socket } from 'node:net';
 import { join } from 'node:path';
-import { createServer as createTlsServer } from 'node:tls';
 import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js';
@@ -38,6 +35,7 @@ import {
   until,
 } from './environment.ts';
 import { fixtureTransport } from './workflow-assertions.ts';
+import { withTlsForwarder } from './tls-forwarder.ts';
 
 const execute = promisify(execFile);
 
@@ -69,60 +67,30 @@ async function verifyDoctorTLS(
     '-out',
     certificate,
   ]);
-  const sockets = new Set<Socket>();
-  const listener = createTlsServer(
-    {
-      key: await readFile(key),
-      cert: await readFile(certificate),
-      ALPNProtocols: ['h2'],
-    },
-    (incoming) => {
-      const outgoing = createConnection(
-        Number(upstream.split(':').at(-1)),
-        '127.0.0.1',
+  await withTlsForwarder(
+    upstream,
+    { key: await readFile(key), cert: await readFile(certificate) },
+    async (address) => {
+      const { stdout } = await execute(
+        process.execPath,
+        [
+          operatorEntry,
+          'doctor',
+          '--tls',
+          '--address',
+          address,
+          '--namespace',
+          namespace,
+          '--bearer-token-file',
+          bearerFile,
+        ],
+        { env: { ...process.env, NODE_EXTRA_CA_CERTS: certificate } },
       );
-      outgoing.on('error', () => incoming.destroy());
-      incoming.on('error', () => outgoing.destroy());
-      incoming.once('close', () => outgoing.destroy());
-      outgoing.once('close', () => incoming.destroy());
-      incoming.pipe(outgoing);
-      outgoing.pipe(incoming);
+      const report = doctorOperation.output.parse(JSON.parse(stdout));
+      assert.equal(report.checks.tls.status, 'pass');
+      assert.ok(report.ok);
     },
   );
-  listener.on('connection', (socket) => {
-    sockets.add(socket);
-    socket.once('close', () => sockets.delete(socket));
-  });
-  try {
-    await new Promise<void>((resolve, reject) => {
-      listener.once('error', reject);
-      listener.listen(0, '127.0.0.1', resolve);
-    });
-    const endpoint = listener.address();
-    assert.ok(endpoint && typeof endpoint !== 'string');
-    const { stdout } = await execute(
-      process.execPath,
-      [
-        operatorEntry,
-        'doctor',
-        '--tls',
-        '--address',
-        `127.0.0.1:${endpoint.port}`,
-        '--namespace',
-        namespace,
-        '--bearer-token-file',
-        bearerFile,
-      ],
-      { env: { ...process.env, NODE_EXTRA_CA_CERTS: certificate } },
-    );
-    const report = doctorOperation.output.parse(JSON.parse(stdout));
-    assert.equal(report.checks.tls.status, 'pass');
-    assert.ok(report.ok);
-  } finally {
-    for (const socket of sockets) socket.destroy();
-    if (listener.listening)
-      await new Promise<void>((resolve) => listener.close(() => resolve()));
-  }
 }
 
 async function verifyServiceAuthentication() {

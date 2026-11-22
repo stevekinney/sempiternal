@@ -350,6 +350,7 @@ export function readWorkflowPage(
 | `HandlerOptions`, `operationTimeout` | Configure executor audit hooks and timeouts, and compute the effective deadline budget under caller and host limits. |
 | `OperationExecutor`, `createOperationExecutor`, `createHttpHandler` | Create an allowlist and authenticate each Fetch request before authorization and schema-validated dispatch. Supply a trusted origin and optional body limit and error callback. |
 | `resolveOperatorConnection`, `OperatorConnectionOverrides`, `OperatorConnectionConfiguration` | Resolve a trusted named connection profile and explicit overrides using the same precedence and credential checks as CLI and MCP. |
+| `readOperatorTls` | Load the client certificate, key, and optional CA from a resolved profile as Temporal SDK TLS options. Pass those options to `connectTemporal` and `diagnoseTemporalConnection`. |
 | `withConfiguredTemporalOperator`, `ConfiguredTemporalOperator`, `ConfiguredTemporalOperatorOptions` | Open a profile-backed operator session with scoped authorization, credential refresh, receipts, and host lifecycle management. The callback receives the installed operation contracts and executor. |
 | `readOperatorToken`, `configuredOperatorCodec` | Load a credential from a resolved connection profile and configure its optional HTTP Payload Codec. |
 | `readLocalFile`, `readText` | Read bounded local regular-file or stream input for a host adapter. Both helpers require an explicit byte limit. |
@@ -406,6 +407,10 @@ await using server = await startTemporalServer(['orders'], {
 `TemporalServerOptions` also accepts a specific port, cluster metadata, JWT and archival settings, dynamic configuration, and bundled Web UI settings. The optional `seed` receives a `TemporalServerSeedContext` with the address, provisioned namespaces, and an SDK client scoped to the first namespace for the duration of the callback. Pass SDK connection options such as an API key through `seedConnection` when seeding an authenticated server. The returned `TemporalServer` exposes `address`, `namespaces`, `close()`, and asynchronous disposal.
 
 Call `spawnNativeTemporalServer` with a `NativeTemporalServerConfiguration` and an optional executable path to get the native child process with pipes. It writes the configuration to stdin and leaves the pipe open. Read the readiness line from stdout and close stdin to request graceful shutdown. The adapter owns pipe consumption and child process error handling.
+
+## Mutual TLS gateways
+
+Configure the Temporal gRPC connection on the Node host with `connectTemporal({ address, tls })`. Pass the SDK client certificate pair and optional server CA and name directly, or load them from a shared connection profile with `resolveOperatorConnection` and `readOperatorTls`. Pass the same TLS options to `diagnoseTemporalConnection` for the gateway’s doctor operation. The HTTP transport carries operation inputs and results for browser clients. The host keeps the Temporal certificate and key.
 
 ## OIDC-backed hosts
 

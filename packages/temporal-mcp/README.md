@@ -13,7 +13,7 @@ Install the local archives with `npm install ./temporal-mcp-0.1.0.tgz ./temporal
 | `temporal-mcp check` | Start a child server, verify the MCP handshake and Workflow Start schemas, and run the Temporal connection diagnostics. An unhealthy report exits with status 1. |
 | `temporal-mcp --help` | List the supported flags. |
 
-Both launchers support bearer token files, OIDC session files, and a Codec Server. Use `--module` to load trusted operator options, and `--receipt-directory`, `--views-directory`, or `--artifacts-directory` to configure host-owned storage. Set the deadline with `--timeout`, for example `15s`. See the [profiles and options guide](../../cli/README.md) and the [operation and MCP tool reference](../../documentation/operator-reference.md).
+Both launchers support bearer token files, OIDC session files, and a Codec Server. For mutual TLS, use the same profile fields as the CLI or pass `--tls-cert-path`, `--tls-key-path`, and optional `--tls-ca-path` and `--tls-server-name` flags. Generated launch configuration omits TLS file paths unless you pass `--include-credential-paths`. Use `--module` to load trusted operator options, and `--receipt-directory`, `--views-directory`, or `--artifacts-directory` to configure host-owned storage. Set the deadline with `--timeout`, for example `15s`. See the [profiles and options guide](../../cli/README.md) and the [operation and MCP tool reference](../../documentation/operator-reference.md).
 
 ## `temporal-mcp`
 

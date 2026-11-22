@@ -1,5 +1,5 @@
 import { Client, Connection } from '@temporalio/client';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { applicationManifestOperation } from '../application-manifest.js';
@@ -13,6 +13,7 @@ import { protocolVersion } from '../protocol.js';
 import { schemaOperation } from '../discovery.js';
 import {
   configuredOperatorCodec,
+  readOperatorTls,
   readOperatorToken,
   type OperatorConnectionConfiguration,
 } from '../operator-configuration.js';
@@ -65,9 +66,10 @@ export async function withConfiguredTemporalOperator<Result>(
   const dataConverter = codec
     ? { payloadCodecs: [createRemotePayloadCodec(codec)] }
     : undefined;
+  const tls = await readOperatorTls(settings);
   const connection = Connection.lazy({
     address: settings.address,
-    tls: settings.tls,
+    tls,
     // The operation envelope reports ambiguous dispatches to the caller for reconciliation.
     interceptors: [],
   });
@@ -90,7 +92,19 @@ export async function withConfiguredTemporalOperator<Result>(
       configuration.receiptDirectory ??
       options.receiptStore?.directory ??
       defaultReceiptDirectory();
-    const receiptEndpoint = `${settings.tls ? 'grpcs' : 'grpc'}://${settings.address}${settings.bearerTokenFile || settings.oidcSessionFile ? '#bearer' : ''}`;
+    const tlsIdentity =
+      typeof tls === 'object'
+        ? createHash('sha256')
+            .update(
+              JSON.stringify([
+                tls.serverNameOverride,
+                tls.serverRootCACertificate?.toString(),
+                tls.clientCertPair?.crt.toString(),
+              ]),
+            )
+            .digest('hex')
+        : undefined;
+    const receiptEndpoint = `${settings.tls ? 'grpcs' : 'grpc'}://${settings.address}${settings.bearerTokenFile || settings.oidcSessionFile ? '#bearer' : ''}${tlsIdentity ? '#tls-' + tlsIdentity : ''}`;
     if (dataConverter && options.dataConverter)
       throw new Error(
         'Configure the payload converter through either the Codec Server or the operator module.',
@@ -109,7 +123,11 @@ export async function withConfiguredTemporalOperator<Result>(
             directory: configuration.artifactsDirectory,
             partition:
               options.artifactStore?.partition ??
-              JSON.stringify([settings.address, settings.tls]),
+              JSON.stringify(
+                tlsIdentity
+                  ? [settings.address, settings.tls, tlsIdentity]
+                  : [settings.address, settings.tls],
+              ),
           }
         : options.artifactStore,
       dataConverter: options.dataConverter ?? dataConverter,
@@ -118,7 +136,7 @@ export async function withConfiguredTemporalOperator<Result>(
         ((namespace, context) =>
           diagnoseTemporalConnection({
             address: settings.address,
-            tls: settings.tls,
+            tls,
             namespace,
             timeoutMs: timeout,
             signal: context.signal,

@@ -31,6 +31,7 @@
     "test:installed-server": "pnpm --filter temporal-cli... run build && node tooling/test-installed-temporal-server.ts",
     "test:browser": "pnpm run build && env -u NO_COLOR -u FORCE_COLOR playwright test --config tooling/playwright.config.ts",
     "test:consumers": "pnpm run build && node tooling/packed-consumers.ts",
+    "test:mtls": "pnpm --filter temporal-cli... run build && pnpm --filter temporal-svelte run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx mutual-tls.ts",
     "test:doctor": "pnpm --filter temporal-cli... run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx profile-doctor.ts",
     "test:parity": "pnpm --filter temporal-cli... run build && pnpm --filter temporal-svelte run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx parity.ts",
     "test:compatibility": "pnpm --filter temporal-cli... run build && pnpm --filter temporal-svelte run build && node tooling/temporal-compatibility.ts",

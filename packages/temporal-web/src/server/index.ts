@@ -40,6 +40,7 @@ export {
   configuredOperatorCodec,
   readLocalFile,
   readOperatorToken,
+  readOperatorTls,
   readText,
   resolveOperatorConnection,
   type OperatorConnectionOverrides,

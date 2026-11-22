@@ -4,6 +4,8 @@
 
 The package declares a `~5.58.0` Svelte peer and an optional `~3.4.0` Kit peer. When you install the local tarball, resolve its `temporal-web` dependency to the matching local core archive with a package manager override. [Svelte documentation](https://svelte.dev/docs/svelte/overview) · [SvelteKit documentation](https://svelte.dev/docs/kit/introduction)
 
+For a Temporal endpoint that requires mutual TLS, configure the Node gateway’s SDK connection with the client certificate and key. Pass its HTTP transport to your Svelte resources as usual. The gateway keeps the private key and uses the same credentials for its diagnostics. [Gateway mTLS setup](../temporal-web/README.md#mutual-tls-gateways)
+
 ## `temporal-svelte`
 
 ### Finite reads

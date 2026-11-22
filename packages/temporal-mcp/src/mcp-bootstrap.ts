@@ -20,6 +20,7 @@ export const mcpLaunchConfigurationSchema = z.strictObject({
   credentials: z.strictObject({
     temporal: z.enum(['none', 'bearer-file', 'oidc-session']),
     codec: z.enum(['none', 'bearer-file']),
+    tls: z.literal('client-certificate').optional(),
   }),
   requiredInputs: z.array(z.string().min(1)),
 });
@@ -37,6 +38,11 @@ export function createMcpLaunchConfiguration(
     leadingArguments?: readonly string[];
   } = {},
 ): McpLaunchConfiguration {
+  const tlsFiles = [
+    ['--tls-cert-path', settings.tlsCertPath],
+    ['--tls-key-path', settings.tlsKeyPath],
+    ['--tls-ca-path', settings.tlsCaPath],
+  ] as const;
   const credentialArguments = options.includeCredentialPaths
     ? [
         ...(settings.bearerTokenFile
@@ -48,6 +54,7 @@ export function createMcpLaunchConfiguration(
         ...(settings.codecBearerTokenFile
           ? ['--codec-bearer-token-file', settings.codecBearerTokenFile]
           : []),
+        ...tlsFiles.flatMap(([flag, path]) => (path ? [flag, path] : [])),
       ]
     : [];
   return mcpLaunchConfigurationSchema.parse({
@@ -63,6 +70,9 @@ export function createMcpLaunchConfiguration(
       '--context',
       settings.context,
       ...(settings.tls ? ['--tls'] : []),
+      ...(settings.tlsServerName
+        ? ['--tls-server-name', settings.tlsServerName]
+        : []),
       ...(settings.cluster ? ['--cluster'] : []),
       ...(settings.codecEndpoint
         ? ['--codec-endpoint', settings.codecEndpoint]
@@ -87,6 +97,7 @@ export function createMcpLaunchConfiguration(
           ? 'bearer-file'
           : 'none',
       codec: settings.codecBearerTokenFile ? 'bearer-file' : 'none',
+      ...(settings.tlsCertPath ? { tls: 'client-certificate' } : {}),
     },
     requiredInputs: [
       ...(settings.bearerTokenFile && !options.includeCredentialPaths
@@ -97,6 +108,9 @@ export function createMcpLaunchConfiguration(
         : []),
       ...(settings.codecBearerTokenFile && !options.includeCredentialPaths
         ? ['--codec-bearer-token-file']
+        : []),
+      ...(!options.includeCredentialPaths
+        ? tlsFiles.flatMap(([flag, path]) => (path ? [flag] : []))
         : []),
     ],
   });

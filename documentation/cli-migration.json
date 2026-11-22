@@ -2137,13 +2137,13 @@
       "--namespace": "--namespace",
       "--tls": "--tls",
       "--tls-ca-data": "unavailable",
-      "--tls-ca-path": "unavailable",
+      "--tls-ca-path": "--tls-ca-path",
       "--tls-cert-data": "unavailable",
-      "--tls-cert-path": "unavailable",
+      "--tls-cert-path": "--tls-cert-path",
       "--tls-disable-host-verification": "unavailable",
       "--tls-key-data": "unavailable",
-      "--tls-key-path": "unavailable",
-      "--tls-server-name": "unavailable",
+      "--tls-key-path": "--tls-key-path",
+      "--tls-server-name": "--tls-server-name",
       "-n": "--namespace"
     }
   },

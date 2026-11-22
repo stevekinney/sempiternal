@@ -1,8 +1,11 @@
+import { X509Certificate } from 'node:crypto';
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { isIP } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { createSecureContext } from 'node:tls';
+import type { TLSConfig } from '@temporalio/client';
 import { z } from 'zod';
 import { createHttpCodec } from './codecs.js';
 import type { ConnectionContext } from './references.js';
@@ -24,6 +27,13 @@ const profileSchema = z.strictObject({
   namespace: namespaceSchema.optional(),
   context: identifierSchema.optional(),
   tls: z.boolean().optional(),
+  tlsCertPath: identifierSchema.optional(),
+  tlsKeyPath: identifierSchema.optional(),
+  tlsCaPath: identifierSchema.optional(),
+  tlsServerName: z
+    .string()
+    .regex(/^[A-Za-z0-9.:-]+$/)
+    .optional(),
   cluster: z.boolean().optional(),
   bearerTokenFile: identifierSchema.optional(),
   oidcSessionFile: identifierSchema.optional(),
@@ -35,6 +45,14 @@ const profileNameSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/);
 const profilesSchema = z.strictObject({
   profiles: z.record(profileNameSchema, profileSchema),
 });
+
+const tlsPaths = ['tlsCertPath', 'tlsKeyPath', 'tlsCaPath'] as const;
+
+function usesTlsOptions(settings: z.output<typeof profileSchema>) {
+  return Boolean(
+    settings.tlsServerName || tlsPaths.some((key) => settings[key]),
+  );
+}
 
 export type OperatorConnectionOverrides = z.input<typeof profileSchema> & {
   profile?: string;
@@ -120,6 +138,7 @@ export async function resolveOperatorConnection(
       'bearerTokenFile',
       'oidcSessionFile',
       'codecBearerTokenFile',
+      ...tlsPaths,
     ] as const) {
       if (selected[key] !== undefined)
         selected[key] = resolve(dirname(path), selected[key]);
@@ -131,15 +150,32 @@ export async function resolveOperatorConnection(
   const replacesTemporalCredential =
     explicit.bearerTokenFile !== undefined ||
     explicit.oidcSessionFile !== undefined;
+  const replacesClientIdentity =
+    explicit.tlsCertPath !== undefined && explicit.tlsKeyPath !== undefined;
+  if (Boolean(explicit.tlsCertPath) !== Boolean(explicit.tlsKeyPath))
+    throw new Error('Specify the TLS client certificate and key together.');
+  const changesTemporalTarget =
+    (explicit.address !== undefined &&
+      explicit.address !== (selected.address ?? '127.0.0.1:7233')) ||
+    (explicit.tls ??
+      selected.tls ??
+      usesTlsOptions({ ...selected, ...fields })) !==
+      (selected.tls ?? usesTlsOptions(selected)) ||
+    (explicit.tlsServerName !== undefined &&
+      explicit.tlsServerName !== selected.tlsServerName) ||
+    (explicit.tlsCaPath !== undefined &&
+      resolve(explicit.tlsCaPath) !== selected.tlsCaPath);
+  if (selected.tlsCertPath && changesTemporalTarget && !replacesClientIdentity)
+    throw new Error(
+      'Select an explicit TLS client certificate and key when changing an authenticated profile target.',
+    );
   if (
     (selected.bearerTokenFile || selected.oidcSessionFile) &&
     !replacesTemporalCredential &&
-    ((explicit.address !== undefined &&
-      explicit.address !== (selected.address ?? '127.0.0.1:7233')) ||
-      (explicit.tls !== undefined && explicit.tls !== (selected.tls ?? false)))
+    changesTemporalTarget
   )
     throw new Error(
-      'Select an explicit credential file when overriding the address or TLS mode of an authenticated profile.',
+      'Select an explicit credential file when changing an authenticated profile target.',
     );
   if (
     selected.codecBearerTokenFile &&
@@ -164,10 +200,16 @@ export async function resolveOperatorConnection(
     address: merged.data.address ?? '127.0.0.1:7233',
     namespace: merged.data.namespace ?? 'default',
     context: merged.data.context ?? profile ?? 'local',
-    tls: merged.data.tls ?? false,
+    tls: merged.data.tls ?? usesTlsOptions(merged.data),
     cluster: merged.data.cluster ?? false,
     ...(profile === undefined ? {} : { profile }),
   };
+  if (Boolean(settings.tlsCertPath) !== Boolean(settings.tlsKeyPath))
+    throw new Error('Specify the TLS client certificate and key together.');
+  if (!settings.tls && usesTlsOptions(settings))
+    throw new Error(
+      'TLS must be enabled to use certificate or server-name options.',
+    );
   if (settings.bearerTokenFile && settings.oidcSessionFile)
     throw new Error(
       'Specify either a bearer token file or an OIDC session file.',
@@ -192,6 +234,42 @@ export async function resolveOperatorConnection(
       );
   }
   return settings;
+}
+
+/** Load the SDK TLS options from a resolved profile without exposing file contents in errors. */
+export async function readOperatorTls(
+  settings: OperatorConnectionConfiguration,
+): Promise<boolean | TLSConfig> {
+  if (!usesTlsOptions(settings)) return settings.tls;
+  if (
+    !settings.tls ||
+    Boolean(settings.tlsCertPath) !== Boolean(settings.tlsKeyPath)
+  )
+    throw new Error(
+      'Enable TLS and supply the client certificate and key together.',
+    );
+  const read = async (path?: string) =>
+    path ? Buffer.from(await readLocalFile(path, 1024 * 1024)) : undefined;
+  try {
+    const [cert, key, ca] = await Promise.all([
+      read(settings.tlsCertPath),
+      read(settings.tlsKeyPath),
+      read(settings.tlsCaPath),
+    ]);
+    if (ca) new X509Certificate(ca);
+    createSecureContext({ cert, key, ca });
+    return {
+      ...(cert && key ? { clientCertPair: { crt: cert, key } } : {}),
+      ...(ca ? { serverRootCACertificate: ca } : {}),
+      ...(settings.tlsServerName
+        ? { serverNameOverride: settings.tlsServerName }
+        : {}),
+    };
+  } catch {
+    throw new Error(
+      'Could not load the configured TLS certificate, key, or CA.',
+    );
+  }
 }
 
 async function readBearerToken(path: string) {

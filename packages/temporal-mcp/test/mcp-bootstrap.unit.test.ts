@@ -162,3 +162,32 @@ test('MCP readiness probes the standalone binary over stdio and reports unavaila
   assert.equal(report.doctor.ok, false);
   assert.equal(report.doctor.checks.connectivity.status, 'fail');
 });
+
+test('MCP launch configuration marks client TLS and omits PEM file paths by default', () => {
+  const tlsSettings = {
+    ...settings,
+    tls: true,
+    tlsCertPath: '/private/client.pem',
+    tlsKeyPath: '/private/client.key',
+    tlsCaPath: '/private/ca.pem',
+    tlsServerName: 'temporal.example.test',
+  };
+  const redacted = createMcpLaunchConfiguration(tlsSettings, 'temporal-mcp');
+  assert.equal(redacted.credentials.tls, 'client-certificate');
+  assert.ok(redacted.args.includes('temporal.example.test'));
+  assert.equal(JSON.stringify(redacted).includes('/private'), false);
+  for (const flag of ['--tls-cert-path', '--tls-key-path', '--tls-ca-path']) {
+    assert.ok(redacted.requiredInputs.includes(flag));
+  }
+  const configured = createMcpLaunchConfiguration(tlsSettings, 'temporal-mcp', {
+    includeCredentialPaths: true,
+  });
+  assert.deepEqual(configured.requiredInputs, []);
+  for (const path of [
+    tlsSettings.tlsCertPath,
+    tlsSettings.tlsKeyPath,
+    tlsSettings.tlsCaPath,
+  ]) {
+    assert.ok(configured.args.includes(path));
+  }
+});

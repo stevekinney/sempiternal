@@ -2,6 +2,7 @@ import { createConnection, isIP } from 'node:net';
 import type { Socket } from 'node:net';
 import { checkServerIdentity, connect as connectTLS } from 'node:tls';
 import { Connection } from '@temporalio/client';
+import type { TLSConfig } from '@temporalio/client';
 import type { createHttpCodec } from '../codecs.js';
 import type { DoctorCheck, DoctorReport } from '../doctor.js';
 import { TemporalOperationError } from '../protocol.js';
@@ -9,7 +10,7 @@ import { isLiteralLoopback } from '../operator-configuration.js';
 
 export type DoctorConnectionOptions = {
   address: string;
-  tls: boolean;
+  tls: boolean | TLSConfig;
   namespace: string;
   timeoutMs?: number;
   signal?: AbortSignal;
@@ -136,12 +137,24 @@ async function checkTemporal(
 
   if (options.tls) {
     try {
+      const configuration =
+        typeof options.tls === 'object' ? options.tls : undefined;
+      const serverName = configuration?.serverNameOverride ?? endpoint!.host;
       const socket = connectTLS({
         ...endpoint!,
-        servername: isIP(endpoint!.host) ? undefined : endpoint!.host,
+        servername: isIP(serverName) ? undefined : serverName,
+        ca:
+          configuration?.serverRootCACertificate &&
+          Buffer.from(configuration.serverRootCACertificate),
+        cert:
+          configuration?.clientCertPair &&
+          Buffer.from(configuration.clientCertPair.crt),
+        key:
+          configuration?.clientCertPair &&
+          Buffer.from(configuration.clientCertPair.key),
         rejectUnauthorized: true,
         checkServerIdentity: (_, certificate) =>
-          checkServerIdentity(endpoint!.host, certificate),
+          checkServerIdentity(serverName, certificate),
         ALPNProtocols: ['h2'],
       });
       await probeSocket(socket, 'secureConnect', deadline());
@@ -232,7 +245,8 @@ async function checkTemporal(
         connectivity,
         tls,
         auth: pass(
-          token
+          token ||
+            (typeof options.tls === 'object' && options.tls.clientCertPair)
             ? 'The namespace probe succeeded with the configured credential.'
             : 'The namespace probe succeeded without credentials.',
         ),

@@ -36,6 +36,7 @@ jobs:
           pnpm --silent --filter @temporal-toolkit/temporal-fixture exec tsx agent-evaluation.ts \
             | node -e 'const report = require("node:fs").readFileSync(0, "utf8"); JSON.parse(report); process.stdout.write(report);'
       - run: pnpm test:doctor
+      - run: pnpm test:mtls
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm verify
       - run: pnpm test:preview
