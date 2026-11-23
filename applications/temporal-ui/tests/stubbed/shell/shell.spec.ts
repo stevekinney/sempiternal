@@ -4,6 +4,7 @@ import {
   installGatewayStub,
   namespaceListHandler,
 } from '../../support/gateway-stub.ts';
+import { visit, reload } from '../../support/navigation.ts';
 
 type Route = { id: string; pattern: string; listPattern?: string };
 const manifest = JSON.parse(
@@ -32,7 +33,7 @@ test.beforeEach(async ({ page }) => {
 test.describe('1280 px', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
   test('[shell] a SideNavigation lists the six groups', async ({ page }) => {
-    await page.goto(`${base}/executions`);
+    await visit(page, `${base}/executions`);
     const navigation = page.getByRole('navigation', { name: 'Pages' });
     for (const group of groups)
       await expect(
@@ -49,7 +50,7 @@ test.describe('390 px', () => {
   test('[shell] the navigation folds into a Collapsible labelled All pages', async ({
     page,
   }) => {
-    await page.goto(`${base}/executions`);
+    await visit(page, `${base}/executions`);
     const trigger = page.getByRole('button', { name: 'All pages' });
     await expect(trigger).toBeVisible();
     await trigger.click();
@@ -66,12 +67,12 @@ test.describe('390 px', () => {
 test('[shell] the connection switcher lists the profiles, and a choice changes the URL and survives a reload', async ({
   page,
 }) => {
-  await page.goto(`${base}/executions`);
+  await visit(page, `${base}/executions`);
   const connection = page.getByRole('combobox', { name: 'Connection' });
   await expect(connection.locator('option')).toHaveText(['local', 'staging']);
   await connection.selectOption('staging');
   await expect(page).toHaveURL(/\/connections\/staging\/namespaces$/);
-  await page.reload();
+  await reload(page);
   await expect(page).toHaveURL(/\/connections\/staging\/namespaces$/);
   await expect(page.getByRole('combobox', { name: 'Connection' })).toHaveValue(
     'staging',
@@ -81,14 +82,14 @@ test('[shell] the connection switcher lists the profiles, and a choice changes t
 test('[shell] the namespace switcher lists namespace.list, keeps a route without namespace parameters, and survives a reload', async ({
   page,
 }) => {
-  await page.goto(`${base}/executions`);
+  await visit(page, `${base}/executions`);
   const namespace = page.getByRole('combobox', { name: 'Namespace' });
   await expect(namespace.locator('option')).toHaveText(['default', 'orders']);
   await namespace.selectOption('orders');
   await expect(page).toHaveURL(
     '/connections/local/namespaces/orders/executions',
   );
-  await page.reload();
+  await reload(page);
   await expect(page).toHaveURL(
     '/connections/local/namespaces/orders/executions',
   );
@@ -100,7 +101,7 @@ test('[shell] the namespace switcher lists namespace.list, keeps a route without
 test('[shell] a namespace choice on a route with a namespace parameter lands on that namespace attention route', async ({
   page,
 }) => {
-  await page.goto(`${base}/schedules/nightly`);
+  await visit(page, `${base}/schedules/nightly`);
   await page
     .getByRole('combobox', { name: 'Namespace' })
     .selectOption('orders');
@@ -130,14 +131,14 @@ test('[shell] the catch-all serves every registry pattern and both pattern forms
       /:([A-Za-z]+)/g,
       (_, name: string) => `sample-${name}`,
     );
-    const response = await page.goto(path);
+    const response = await visit(page, path);
     expect(response?.status(), path).toBe(200);
     const marker = page.locator('[data-route-status="unbuilt"]');
     await expect(marker, path).toHaveAttribute('data-route-id', id);
   }
   expect(
     (
-      await page.goto('/connections/local/namespaces/default/unknown')
+      await visit(page, '/connections/local/namespaces/default/unknown')
     )?.status(),
   ).toBe(404);
 });
@@ -146,7 +147,7 @@ test('[shell] an identifier with a slash, a percent sign, a space and non-ASCII 
   page,
 }) => {
   const identifier = 'order/42 100%é中';
-  await page.goto(`${base}/workflows/${encodeURIComponent(identifier)}`);
+  await visit(page, `${base}/workflows/${encodeURIComponent(identifier)}`);
   const marker = page.locator('[data-route-status="unbuilt"]');
   await expect(marker).toHaveAttribute('data-route-id', 'workflow-chain');
   const parameters = JSON.parse(

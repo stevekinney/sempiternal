@@ -5,7 +5,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { setTemporalTransport } from 'temporal-svelte';
-  import { setTemporalUiHost } from 'temporal-ui';
+  import { setTemporalUiHost } from '@temporal-toolkit/components';
   import { createHttpTransport } from 'temporal-web/http';
   import type { LayoutData } from './$types';
   import { installCinderGuards } from '#lib/guards.js';
@@ -16,6 +16,11 @@
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
 
   onMount(installCinderGuards);
+  // Marks the document once the app is interactive. A control used before this point has no
+  // handler yet, so browser tests wait for it before they interact.
+  onMount(() => {
+    document.documentElement.dataset.temporalUiHydrated = '';
+  });
 
   const pathname = $derived(page.url.pathname);
   const scope = $derived(scopeOf(pathname));

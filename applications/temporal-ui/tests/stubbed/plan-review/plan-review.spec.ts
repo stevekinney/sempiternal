@@ -4,6 +4,7 @@ import {
   type Envelope,
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
+import { visit } from '../../support/navigation.ts';
 
 const digest = 'b'.repeat(64);
 const now = Date.now();
@@ -31,7 +32,7 @@ function handlers(apply: StubHandlers[string]): StubHandlers {
 }
 
 async function reviewAndApply(page: Page) {
-  await page.goto('/harness/plan-review');
+  await visit(page, '/harness/plan-review');
   await page
     .getByRole('button', { name: 'Apply plan: Delete schedule' })
     .click();

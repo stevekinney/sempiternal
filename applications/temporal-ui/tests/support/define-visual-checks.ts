@@ -3,6 +3,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { assertNoOverlap } from './layout-assertions.ts';
+import { visit } from './navigation.ts';
 
 export const visualViewports = [
   { name: 'phone', width: 390, height: 844 },
@@ -36,7 +37,7 @@ export function defineVisualChecks({
           page,
         }, testInfo) => {
           await fixture?.(page);
-          await page.goto(path);
+          await visit(page, path);
           await ready?.(page);
           await expect(page.locator('main')).toBeVisible();
           await assertNoOverlap(page);

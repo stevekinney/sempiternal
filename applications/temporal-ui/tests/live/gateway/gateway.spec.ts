@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { visit } from '../../support/navigation.ts';
 
 // Request only: this proves the gateway mount, the session and local trust against a real, seeded
 // Temporal server. The page is loaded first because the layout issues the session cookie.
@@ -7,7 +8,7 @@ test('[gateway] workflow.count through the gateway mount returns a success envel
   request,
   baseURL,
 }) => {
-  await page.goto('/connections');
+  await visit(page, '/connections');
   const cookies = await page.context().cookies();
   const session = cookies.find(
     (cookie) => cookie.name === 'temporal-ui-session',

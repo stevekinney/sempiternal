@@ -3,6 +3,7 @@ import {
   installGatewayStub,
   namespaceListHandler,
 } from '../../support/gateway-stub.ts';
+import { visit } from '../../support/navigation.ts';
 
 test('a stubbed gateway answers the namespace list the page reads, with typed envelopes', async ({
   page,
@@ -11,7 +12,7 @@ test('a stubbed gateway answers the namespace list the page reads, with typed en
     page,
     namespaceListHandler(['default', 'orders']),
   );
-  await page.goto('/connections/local/namespaces');
+  await visit(page, '/connections/local/namespaces');
   await expect
     .poll(() => stub.requests.map((request) => request.operation))
     .toContain('namespace.list');

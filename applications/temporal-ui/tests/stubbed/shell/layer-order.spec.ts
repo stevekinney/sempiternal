@@ -3,6 +3,7 @@ import {
   installGatewayStub,
   namespaceListHandler,
 } from '../../support/gateway-stub.ts';
+import { visit } from '../../support/navigation.ts';
 
 // The built application, not only the dev server, must order the cascade layers so that
 // `app.overrides` wins over every Cinder layer and Cinder's own layers keep their documented order.
@@ -10,7 +11,7 @@ test('[shell] the built stylesheets order the layers cinder.tokens to cinder.uti
   page,
 }) => {
   await installGatewayStub(page, namespaceListHandler(['default']));
-  await page.goto('/connections');
+  await visit(page, '/connections');
   const appearance = await page.evaluate(() => {
     const names: string[] = [];
     const add = (name: string) => {
