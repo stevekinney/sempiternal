@@ -550,6 +550,12 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.27.1
         version: 1.27.1(supports-color@8.1.1)(zod@4.6.7)
+      '@temporalio/client':
+        specifier: 'catalog:'
+        version: 1.26.0(long@5.3.2)(protobufjs@8.8.1)
+      jose:
+        specifier: 6.2.17
+        version: 6.2.17
       temporal-web:
         specifier: workspace:*
         version: link:../temporal-web
@@ -557,6 +563,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@grpc/grpc-js':
+        specifier: 1.14.7
+        version: 1.14.7
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.5

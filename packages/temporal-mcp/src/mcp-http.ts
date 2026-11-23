@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { getRequestListener } from '@hono/node-server';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
@@ -8,6 +9,23 @@ import type {
   createTemporalOperator,
 } from 'temporal-web/server';
 import { createOperatorMcpServer } from './operator-mcp.js';
+
+type McpHttpAuditFields =
+  | { type: 'request'; status: number; principal?: string }
+  | {
+      type: 'operation';
+      phase: 'start' | 'finish';
+      principal: string;
+      operation: string;
+      outcome?: string;
+      code?: string;
+    };
+
+/** Audit events omit credentials, inputs, and operation results. */
+export type McpHttpAuditEvent = McpHttpAuditFields & {
+  requestId: string;
+  at: string;
+};
 
 export type McpHttpHandlerOptions = {
   operator: Pick<
@@ -20,6 +38,9 @@ export type McpHttpHandlerOptions = {
   ): RequestContext | undefined | Promise<RequestContext | undefined>;
   allowedOrigins?: readonly string[];
   maxBodyBytes?: number;
+  maxConcurrentRequests?: number;
+  audit?: (event: McpHttpAuditEvent) => void;
+  resourceMetadataUrl?: string;
 };
 
 /** Serve the host's installed tools at /mcp over stateless Streamable HTTP. */
@@ -28,64 +49,129 @@ export function createMcpHttpHandler(options: McpHttpHandlerOptions) {
     options.allowedOrigins?.map((origin) => new URL(origin).origin),
   );
   const { executor, operations } = options.operator;
+  const maxBodyBytes = options.maxBodyBytes ?? 1_048_576;
+  const maxConcurrentRequests = options.maxConcurrentRequests ?? 32;
+  if (
+    ![maxBodyBytes, maxConcurrentRequests].every(
+      (limit) => Number.isSafeInteger(limit) && limit > 0,
+    )
+  )
+    throw new Error('MCP request limits must be positive integers.');
+  let active = 0;
   return async (request: Request): Promise<Response> => {
     if (new URL(request.url).pathname !== '/mcp')
       return new Response(null, { status: 404 });
-    const origin = request.headers.get('origin');
-    if (origin !== null && !origins.has(origin))
-      return new Response(null, {
-        status: 403,
-        headers: { 'cache-control': 'no-store' },
+    const requestId = randomUUID();
+    const audit = (event: McpHttpAuditFields) =>
+      options.audit?.({ ...event, requestId, at: new Date().toISOString() });
+    let principal: string | undefined;
+    const respond = (status: number, headers: Record<string, string> = {}) =>
+      new Response(null, {
+        status,
+        headers: { 'cache-control': 'no-store', ...headers },
       });
-    const context = await options.authenticate(request);
-    if (
-      !context ||
-      context.revocation?.aborted ||
-      (context.expiresAt !== undefined && context.expiresAt <= Date.now())
-    )
-      return new Response(null, {
-        status: 401,
-        headers: { 'www-authenticate': 'Bearer', 'cache-control': 'no-store' },
+    const dispatch = async () => {
+      const origin = request.headers.get('origin');
+      if (origin !== null && !origins.has(origin)) return respond(403);
+      const context = await options.authenticate(request);
+      if (
+        !context ||
+        context.revocation?.aborted ||
+        (context.expiresAt !== undefined && context.expiresAt <= Date.now())
+      )
+        return respond(401, {
+          'www-authenticate': options.resourceMetadataUrl
+            ? `Bearer resource_metadata="${options.resourceMetadataUrl}"`
+            : 'Bearer',
+        });
+      principal = context.principal;
+      if (request.method !== 'POST') return respond(405, { allow: 'POST' });
+      if (
+        request.headers.get('content-type')?.split(';')[0]?.trim() !==
+        'application/json'
+      )
+        return respond(415);
+      let parsedBody: unknown;
+      try {
+        parsedBody = await readJson(request, maxBodyBytes);
+      } catch {
+        return respond(400);
+      }
+      const server = createOperatorMcpServer(
+        operations,
+        async (id, input, signal) => {
+          audit({
+            type: 'operation',
+            phase: 'start',
+            principal: context.principal,
+            operation: id,
+          });
+          let result;
+          try {
+            result = await executor.execute(id, input, context.scope, context, {
+              signal,
+            });
+          } catch (error) {
+            audit({
+              type: 'operation',
+              phase: 'finish',
+              principal: context.principal,
+              operation: id,
+              outcome: 'unknown',
+              code: 'INTERNAL',
+            });
+            throw error;
+          }
+          audit(
+            result.ok
+              ? {
+                  type: 'operation',
+                  phase: 'finish',
+                  principal: context.principal,
+                  operation: id,
+                  outcome: 'success',
+                }
+              : {
+                  type: 'operation',
+                  phase: 'finish',
+                  principal: context.principal,
+                  operation: id,
+                  outcome: result.error.outcome,
+                  code: result.error.code,
+                },
+          );
+          return result;
+        },
+        options.namespace,
+      );
+      const transport = new WebStandardStreamableHTTPServerTransport({
+        enableJsonResponse: true,
       });
-    if (request.method !== 'POST')
-      return new Response(null, {
-        status: 405,
-        headers: { allow: 'POST', 'cache-control': 'no-store' },
-      });
-    if (
-      request.headers.get('content-type')?.split(';')[0]?.trim() !==
-      'application/json'
-    )
-      return new Response(null, {
-        status: 415,
-        headers: { 'cache-control': 'no-store' },
-      });
-    let parsedBody: unknown;
-    try {
-      parsedBody = await readJson(request, options.maxBodyBytes ?? 1_048_576);
-    } catch {
-      return new Response(null, {
-        status: 400,
-        headers: { 'cache-control': 'no-store' },
-      });
+      try {
+        await server.connect(transport);
+        const response = await transport.handleRequest(request, { parsedBody });
+        response.headers.set('cache-control', 'no-store');
+        return response;
+      } finally {
+        await server.close();
+      }
+    };
+    let response: Response;
+    if (active >= maxConcurrentRequests) {
+      response = respond(429, { 'retry-after': '1' });
+    } else {
+      active++;
+      try {
+        response = await dispatch();
+      } catch {
+        response = respond(500);
+      } finally {
+        active--;
+      }
     }
-    const server = createOperatorMcpServer(
-      operations,
-      (id, input, signal) =>
-        executor.execute(id, input, context.scope, context, { signal }),
-      options.namespace,
-    );
-    const transport = new WebStandardStreamableHTTPServerTransport({
-      enableJsonResponse: true,
-    });
-    try {
-      await server.connect(transport);
-      const response = await transport.handleRequest(request, { parsedBody });
-      response.headers.set('cache-control', 'no-store');
-      return response;
-    } finally {
-      await server.close();
-    }
+    response.headers.set('x-request-id', requestId);
+    audit({ type: 'request', status: response.status, principal });
+    return response;
   };
 }
 

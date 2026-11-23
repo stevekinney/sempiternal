@@ -8,11 +8,13 @@ import {
   operatorFlags,
   replayFlags,
   serverFlags,
+  uiFlags,
 } from './operator-flags.js';
 
 const flags = {
   ...operatorFlags,
   ...serverFlags,
+  ...uiFlags,
   ...codecFlags,
   ...authorizationFlags,
   ...developmentFlags,
@@ -77,6 +79,9 @@ const flagDescriptions: Record<string, string> = {
     'Temporal persistence YAML for an existing external database.',
   'ui-codec-endpoint':
     'Base URL of a trusted Codec Server for the bundled Web UI.',
+  'oidc-config': 'OIDC provider settings YAML for the standalone Web UI.',
+  'mcp-temporal-token-file':
+    'Separate upstream JWT file for the embedded MCP listener.',
   'ui-oidc-config': 'OIDC provider settings YAML for the bundled Web UI.',
   'ui-port': 'Loopback port for the bundled Web UI. Default 0 disables the UI.',
   'views-directory': 'Enable saved view storage in this host directory.',

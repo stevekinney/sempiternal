@@ -21,7 +21,18 @@ export {
   createMcpHttpHandler,
   startMcpHttpServer,
   type McpHttpHandlerOptions,
+  type McpHttpAuditEvent,
 } from './mcp-http.js';
+
+export type { McpGatewayOptions, McpScopeGrant } from './mcp-gateway.js';
+
+/** Create the authenticated MCP gateway without loading its OAuth dependencies for STDIO. */
+export async function createMcpGateway(
+  options: import('./mcp-gateway.js').McpGatewayOptions,
+) {
+  const gateway = await import('./mcp-gateway.js');
+  return gateway.createMcpGateway(options);
+}
 
 /** Run the configured Temporal operator as an MCP server over process STDIO. */
 export async function serveConfiguredOperator(

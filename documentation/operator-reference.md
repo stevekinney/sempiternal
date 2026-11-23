@@ -214,3 +214,4 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 | `schema get` | Print one built-in input and output schema by operation ID. |
 | `schema list` | List the built-in operation schemas offline. |
 | `server start` | Start an embedded OSS Temporal server on loopback and report its address. |
+| `ui start` | Serve the bundled Web UI on loopback for an existing Temporal frontend. |

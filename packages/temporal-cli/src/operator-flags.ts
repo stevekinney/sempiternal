@@ -39,6 +39,7 @@ export const operatorFlags = {
 export const serverFlags = {
   'mcp-port': { type: 'string' },
   'mcp-token-file': { type: 'string' },
+  'mcp-temporal-token-file': { type: 'string' },
   'native-executable': { type: 'string' },
   'codec-key-file': { type: 'string' },
   'codec-module': { type: 'string' },
@@ -81,4 +82,18 @@ export const replayFlags = {
   corpus: { type: 'string' },
   module: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
+} as const;
+
+export const uiFlags = {
+  address: { type: 'string' },
+  port: { type: 'string' },
+  'oidc-config': { type: 'string' },
+  'codec-endpoint': { type: 'string' },
+  tls: { type: 'boolean' },
+  'tls-ca-path': { type: 'string' },
+  'tls-cert-path': { type: 'string' },
+  'tls-key-path': { type: 'string' },
+  'tls-server-name': { type: 'string' },
+  'native-executable': { type: 'string' },
+  'shutdown-on-stdin-close': { type: 'boolean' },
 } as const;

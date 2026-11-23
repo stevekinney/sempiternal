@@ -47,14 +47,51 @@ export function handleRequest(request: Request) {
 }
 ```
 
-`createMcpHttpHandler` requires the host's operator, namespace, and a per-request authenticator that returns the authorized `RequestContext`. Configure `allowedOrigins` for trusted browser origins when needed. Requests with no Origin header still require authentication. `maxBodyBytes` bounds incoming JSON and defaults to 1 MiB. The endpoint uses stateless Streamable HTTP with JSON responses.
+`createMcpHttpHandler` requires the host's operator, namespace, and a per-request authenticator that returns the authorized `RequestContext`. Configure `allowedOrigins` for trusted browser origins when needed. Requests with no Origin header still require authentication. `maxBodyBytes` bounds incoming JSON and defaults to 1 MiB. `maxConcurrentRequests` defaults to 32. Pass `audit` to record sanitized events and `resourceMetadataUrl` to advertise an OAuth resource metadata document your host serves. The endpoint uses stateless Streamable HTTP with JSON responses.
 
 `startMcpHttpServer` takes the same options and an optional `port`, binds to loopback, and returns `url`, `close()`, and asynchronous disposal. Mount `createMcpHttpHandler` directly if your gateway already manages HTTPS and the server lifecycle.
+
+## Deploy the MCP gateway
+
+Use `createMcpGateway` to own a Temporal SDK connection and expose a protected MCP resource. Mount its `handle` function at both `/mcp` and `/.well-known/oauth-protected-resource/mcp` on your HTTPS gateway. Pass a Fetch request whose URL uses the configured public origin when running behind a proxy. The gateway returns the resource metadata and advertises it in the bearer challenge. It verifies JWT signature, issuer, audience, expiration, and subject on each MCP request. Your identity provider issues the tokens and publishes its OAuth discovery metadata.
+
+```ts
+import { createMcpGateway } from 'temporal-mcp';
+
+const gateway = await createMcpGateway({
+  resource: 'https://operator.example.com/mcp',
+  issuer: 'https://identity.example.com',
+  jwks: new URL('https://identity.example.com/.well-known/jwks.json'),
+  temporal: {
+    address: 'temporal.internal:7233',
+    tls: true,
+    apiKey: process.env.TEMPORAL_SERVICE_TOKEN,
+  },
+  connectionId: 'production',
+  namespace: 'orders',
+  grants: {
+    'workflow:read': {
+      operations: ['workflow.describe', 'history.page'],
+      namespaces: ['orders'],
+    },
+  },
+  audit(event) {
+    process.stdout.write(JSON.stringify(event) + '\n');
+  },
+});
+```
+
+Call `gateway.close()` at shutdown or use asynchronous disposal. `McpGatewayOptions.temporal` accepts SDK connection options, including a host-owned API key or mTLS credentials. The MCP token stays at the gateway. `jwks` accepts an HTTPS URL or a public JWK set, and `operator` can install explicitly opted-in host capabilities.
+
+Map each JWT `scope` value to an `McpScopeGrant`. Grants allow exact operation IDs and namespaces. Set `connection: true` for an explicitly approved connection-scoped operation. Missing grants deny dispatch. Grant write and host commands independently from read commands.
+
+Send `McpHttpAuditEvent` records to your audit sink. Records include a request ID, timestamp, authenticated principal when available, HTTP status, and operation outcomes. They omit tokens, request arguments, and results. Use a sink that accepts records synchronously. Operation dispatch requires its start record to be accepted. Set `maxBodyBytes` and `maxConcurrentRequests` for the expected load. Defaults are 1 MiB and 32 in-flight requests per handler, with HTTP 429 when the concurrency limit is reached. Apply per-identity rate limits and store audit records at your deployment boundary.
 
 ## `temporal-mcp`
 
 | Export | Behavior |
 | --- | --- |
+| `createMcpGateway`, `McpGatewayOptions`, `McpScopeGrant`, `McpHttpAuditEvent` | Serve an OAuth-protected MCP resource with a separately configured Temporal connection, scoped grants, and structured audit events. |
 | `serveConfiguredOperator` | Start the process STDIO server using a resolved connection profile and shared Temporal operator options. The promise settles when the session ends. |
 | `operatorConnectionFlags`, `OperatorCommandFlags`, `operatorCommandConfiguration`, `resolveOperatorCommandConnection` | Parse the common launcher flags with Node’s `parseArgs`, resolve the named connection, and map the host options for a Temporal operator session. |
 | `runMcpBootstrap`, `McpLauncher` | Write launch configuration or run the readiness probe for a launcher command and entry point. The helper returns the process exit code. |

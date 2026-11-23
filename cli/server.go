@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	uiconfig "github.com/temporalio/ui-server/v2/server/config"
+
 	"go.temporal.io/server/chasm"
 	"go.temporal.io/server/chasm/lib/activity"
 	"go.temporal.io/server/chasm/lib/nexusoperation"
@@ -42,6 +44,7 @@ import (
 const localServerHost = "127.0.0.1"
 
 type localServerOptions struct {
+	StandaloneUI           *standaloneUIOptions
 	Port, UiPort           int
 	Database               string
 	PersistenceConfigFile  string
@@ -226,7 +229,7 @@ func serveLocalTemporal(ctx context.Context, options localServerOptions, stdout 
 	}
 	var uiURL string
 	if options.UiPort != 0 {
-		localUI, err := startLocalUI(ctx, address, options.UiPort, options.UiOIDCConfig, options.UiCodecEndpoint)
+		localUI, err := startLocalUI(ctx, address, options.UiPort, options.UiOIDCConfig, options.UiCodecEndpoint, uiconfig.TLS{})
 		if err != nil {
 			if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
 				return nil

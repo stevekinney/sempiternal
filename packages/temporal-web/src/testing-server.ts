@@ -129,6 +129,30 @@ export function spawnNativeTemporalServer(
   if (configuration.uiOIDCConfig && !configuration.uiPort)
     throw new Error('--ui-oidc-config requires --ui-port.');
 
+  return spawnNativeProcess(configuration, executable);
+}
+
+/** Start only the bundled Web UI process, pointing it at an existing Temporal frontend. */
+export function spawnNativeTemporalUi(
+  configuration: {
+    address: string;
+    port: number;
+    oidcConfig?: string;
+    codecEndpoint?: string;
+    tls?: {
+      caFile?: string;
+      certFile?: string;
+      keyFile?: string;
+      serverName: string;
+      enableHostVerification: true;
+    };
+  },
+  executable?: string,
+) {
+  return spawnNativeProcess({ standaloneUI: configuration }, executable);
+}
+
+function spawnNativeProcess(configuration: object, executable?: string) {
   const child = spawn(nativeExecutable(executable), [], {
     stdio: ['pipe', 'pipe', 'pipe'],
   });

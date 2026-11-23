@@ -21,6 +21,7 @@ import {
   operatorFlags,
   replayFlags,
   serverFlags,
+  uiFlags,
 } from './operator-flags.js';
 
 type FlagOptions = Readonly<
@@ -103,6 +104,15 @@ const operationFlags: Record<string, readonly string[]> = {
   ],
 };
 const nativeCommands: CommandEntry[] = [
+  {
+    path: 'ui start',
+    purpose:
+      'Serve the bundled Web UI on loopback for an existing Temporal frontend.',
+    flags: flags(uiFlags),
+    example: 'temporal ui start --address 127.0.0.1:7233 --port 8233',
+    requirement:
+      'Requires the bundled UI executable and a reachable Temporal frontend.',
+  },
   {
     path: 'server start',
     purpose:

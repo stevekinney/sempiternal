@@ -235,6 +235,11 @@ async function main() {
     process.exitCode = await runCodecCommand(arguments_);
     return;
   }
+  if (entry === 'ui' && arguments_[0] === 'start') {
+    const { runOperatorUi } = await import('./operator-ui.js');
+    process.exitCode = await runOperatorUi(arguments_.slice(1));
+    return;
+  }
   if (entry === 'server' && arguments_[0] === 'start') {
     const { runOperatorHost } = await import('./operator-host.js');
     process.exitCode = await runOperatorHost(arguments_);

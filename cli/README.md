@@ -231,6 +231,18 @@ export default {
 
 The worktree's private control socket directs shutdown to its owner. The owner stops its Worker and server before acknowledging `down`. Hosts can opt in to `host.dev.up`, `host.dev.status`, and `host.dev.down` using preconfigured presets. [Development host API](../packages/temporal-web/README.md#temporal-webserver)
 
+## Run the Web UI separately
+
+```sh
+temporal server start --ui-port 0
+# In a second process, use the address reported by server start.
+temporal ui start --address 127.0.0.1:7233 --port 8233
+```
+
+The first command leaves the bundled UI disabled. The second starts only the UI on loopback and reports `uiUrl`. Use `--address HOST:PORT` to target a remote Temporal frontend. Add `--tls` for TLS, `--tls-ca-path` for a private CA, and `--tls-cert-path` with `--tls-key-path` for mTLS. `--tls-server-name` overrides the server name used for certificate verification. Use `--oidc-config` or `--codec-endpoint` for the UI's own optional integrations. `--shutdown-on-stdin-close` ties the UI to its parent process when desired.
+
+Run `pnpm test:official-temporal` with Docker to verify the separately launched UI and MCP gateway against the official Temporal CLI image running headless. The fixture also starts the official Temporal UI image against the same frontend and removes its containers and network when it finishes. The regular development and CI server paths use the embedded server.
+
 ## Serve remote MCP over HTTP
 
 ```sh
@@ -240,7 +252,7 @@ temporal server start --mcp-port 8084 --mcp-token-file ./mcp-token
 
 The startup JSON includes `mcpUrl`, such as `http://127.0.0.1:8084/mcp`. Configure your MCP client for Streamable HTTP with `Authorization: Bearer <token>`. Use `embedded-temporal` as the connection ID in operation references. Port `0` selects an available port. The listener stays on loopback and closes with the server. For a remote client, publish the route through your HTTPS reverse proxy or mount the handler in your Web gateway.
 
-The token grants the embedded MCP listener access to built-in operator tools for the server's configured namespaces and to connection-scoped tools. Host-only tools require a separately opted-in operator host. If you enabled server JWT authentication with `--jwks-file`, supply a JWT accepted by that server in the MCP token file. [Mount the endpoint in a gateway](../packages/temporal-mcp/README.md#streamable-http)
+The token grants the embedded MCP listener access to built-in operator tools for the server's configured namespaces and to connection-scoped tools. Host-only tools require a separately opted-in operator host. If you enabled server JWT authentication with `--jwks-file`, supply a separate Temporal JWT via `--mcp-temporal-token-file PATH`. The MCP token remains the listener credential. [Mount the endpoint in a gateway](../packages/temporal-mcp/README.md#streamable-http)
 
 ## Host-managed commands
 

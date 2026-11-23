@@ -1,7 +1,7 @@
 import { workflowOperations } from 'temporal-web';
 import { operatorToolDescription } from 'temporal-mcp';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -143,4 +143,43 @@ test('CLI MCP configuration preserves the temporal mcp launch path', () => {
   assert.equal(configuration.command, 'temporal');
   assert.equal(configuration.args[0], 'mcp');
   assert.ok(configuration.args.includes('operations'));
+});
+
+test('standalone UI help documents its OIDC configuration path', () => {
+  assert.match(run('ui', 'start', '--help'), /--oidc-config VALUE/);
+});
+
+test('embedded MCP requires a distinct Temporal credential for a JWT frontend', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'temporal-credential-test-'));
+  try {
+    const token = join(directory, 'mcp-token');
+    writeFileSync(token, 'a'.repeat(64), { mode: 0o600 });
+    const arguments_ = [
+      executable,
+      'server',
+      'start',
+      '--jwks-file',
+      'placeholder',
+      '--mcp-port',
+      '0',
+      '--mcp-token-file',
+      token,
+    ];
+    const invoke = (...extra: string[]) =>
+      spawnSync(process.execPath, [...arguments_, ...extra], {
+        cwd: directory,
+        encoding: 'utf8',
+      });
+    const missing = invoke();
+    assert.equal(missing.status, 1);
+    assert.match(
+      missing.stderr,
+      /requires a separate --mcp-temporal-token-file/,
+    );
+    const duplicate = invoke('--mcp-temporal-token-file', token);
+    assert.equal(duplicate.status, 1);
+    assert.match(duplicate.stderr, /separate from the MCP bearer token/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
