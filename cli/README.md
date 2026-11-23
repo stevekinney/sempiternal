@@ -235,6 +235,25 @@ The worktree's private control socket directs shutdown to its owner. The owner s
 
 A trusted `--module` can explicitly install the operations in `hostOperations`. Use `createLocalOperatorHost` for named embedded servers, Codec Servers, local OIDC sessions, and replay jobs, or provide your own handlers with the same contract. Each invocation accepts a preset name. The host supplies the executable, settings, session paths, workflow bundle, and History sources.
 
+Bind a server preset to the same YAML used by `temporal server start` in your trusted host module.
+
+```ts
+import { createLocalOperatorHost } from 'temporal-web/server';
+
+export default () => ({
+  identity: 'development-operator',
+  host: createLocalOperatorHost({
+    servers: {
+      development: {
+        options: { configuration: './temporal.config.yaml' },
+      },
+    },
+  }),
+});
+```
+
+Use `{ "preset": "development" }` with `temporal_host_server_start` in MCP or `hostOperations.serverStart` in Web and Svelte. The host owns the YAML path and reads it when starting the preset. It can take namespaces from the file or override them with explicit preset namespaces.
+
 Use `--cluster` or the profile's `cluster` setting to run these connection-scoped operations in CLI and MCP. For web sessions, grant each operation in your host's authorization policy. A long-lived gateway or MCP session owns the resources it starts. CLI-local server and codec starts run in the foreground. To start, inspect, or stop resources on the same persistent host from separate CLI calls, configure the module with `host: { handlers: forwardHostOperations(transport, enabled) }` and an authenticated transport to that host. When running a local OIDC preset, the browser must be able to open the loopback callback on the host. Hosts with remote users can supply an application-owned sign-in handler.
 
 ```sh

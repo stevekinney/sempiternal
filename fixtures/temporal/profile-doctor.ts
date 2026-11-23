@@ -33,6 +33,7 @@ import {
 } from '../../tooling/temporal-server.ts';
 import { cliInvoker, mcpInvoker } from './parity-transports.ts';
 import { startTemporalServer } from './environment.ts';
+import { verifyServerConfigurationParity } from './server-configuration-parity.ts';
 
 const execute = promisify(execFile);
 
@@ -149,7 +150,11 @@ async function verifyProfileDoctor() {
     ];
     const healthy = await run(['doctor', ...profileArguments]);
     const standaloneCheck = await run(['check', ...profileArguments], mcpEntry);
-    assert.equal(standaloneCheck.exit, 0);
+    assert.equal(
+      standaloneCheck.exit,
+      0,
+      JSON.stringify(standaloneCheck.output),
+    );
     const check = z
       .object({ ok: z.literal(true), doctor: doctorOperation.output })
       .parse(standaloneCheck.output);
@@ -456,6 +461,13 @@ async function verifyProfileDoctor() {
     assert.deepEqual(await http.execute(hostOperations.serverStatus, preset), {
       state: 'closed',
     });
+
+    await verifyServerConfigurationParity(
+      directory,
+      client,
+      profileArguments,
+      await toolkitExecutable(),
+    );
 
     console.log(
       JSON.stringify(

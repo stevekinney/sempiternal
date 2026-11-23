@@ -65,6 +65,8 @@ For any operation installed by your gateway host, call `transport.execute(operat
 
 For replay results in the browser, let your host select an approved Workflow bundle and run replay with `temporal-web/server/replay`. Use `replayReportSchema` from `temporal-web` to validate the response. Track the request with `createCommandTracker` if your host exposes an action, or load a stored report with `createReadResource`.
 
+To start a server configured by `temporal.config.yaml`, register the YAML under a server preset on your Node host. Dispatch `hostOperations.serverStart` through `createCommandTracker` with `{ preset: 'development' }`. Host authorization controls access to the preset. [Host configuration and authorization](../../cli/README.md#host-managed-commands)
+
 Use `doctorOperation` and `schemaOperation` with `createReadResource` to display connection checks and installed schemas from an authorized host. Use the status contracts in `hostOperations` with the same resource API. Use `createCommandTracker` for host start, stop, sign-in, sign-out, or replay calls. Pass the preset name approved for the user by your host.
 
 Use `operationCapabilitiesOperation` with `createReadResource` to check the exact calls a page offers. Read `projectStatusOperation` through the same transport and set a polling freshness policy when a page needs repeated samples. Use `inspectWriteReceiptOperation` to display local write evidence before querying Temporal through `reconcileReceiptOperation`. The saved-view bundle operations work through the usual read resource and command tracker.

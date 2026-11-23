@@ -27,10 +27,16 @@ export type LocalOperatorHostOptions = {
   servers?: Readonly<
     Record<
       string,
-      {
-        namespaces: readonly string[];
-        options?: TemporalServerOptions;
-      }
+      | {
+          namespaces: readonly string[];
+          options?: TemporalServerOptions;
+        }
+      | {
+          namespaces?: never;
+          options: TemporalServerOptions & {
+            configuration: NonNullable<TemporalServerOptions['configuration']>;
+          };
+        }
     >
   >;
   development?: Readonly<
@@ -305,8 +311,10 @@ function manageDevelopment(
 export function createLocalOperatorHost(options: LocalOperatorHostOptions) {
   const servers =
     options.servers &&
-    manage(options.servers, 'server', ({ namespaces, options }) =>
-      startTemporalServer(namespaces, options),
+    manage(options.servers, 'server', (preset) =>
+      preset.namespaces === undefined
+        ? startTemporalServer(preset.options)
+        : startTemporalServer(preset.namespaces, preset.options),
     );
   const codecs =
     options.codecs &&
