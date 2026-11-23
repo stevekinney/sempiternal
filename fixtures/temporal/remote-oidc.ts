@@ -15,7 +15,7 @@ import { successSchema, workflowOperations } from 'temporal-web';
 import { z } from 'zod';
 import {
   authorizationRedirect,
-  issueMcpFixtureToken,
+  issueFixtureToken,
   startOidcFixture,
 } from '../oidc/provider.ts';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
@@ -52,7 +52,6 @@ function redirected(response: Response, path: URL) {
 }
 
 type RemoteOidcOptions = {
-  address: string;
   binary: string;
   directory: string;
   namespace: string;
@@ -200,7 +199,11 @@ async function assertGateway(
             )
           ).json(),
         );
-      const mcpToken = await issueMcpFixtureToken(issuer, resource);
+      const mcpToken = await issueFixtureToken(
+        issuer,
+        resource.href,
+        'workflow:read',
+      );
       const temporalToken = await options.readTemporalToken();
       assert.ok(mcpToken !== temporalToken);
       const audit: McpHttpAuditEvent[] = [];
@@ -340,45 +343,69 @@ async function assertGateway(
   }
 }
 
-/** Verify standalone browser login and HTTPS MCP against the same JWT-protected Temporal run over mTLS. */
-export async function verifyRemoteOidc(options: RemoteOidcOptions) {
+type IdentityFiles = { cert: string; key: string };
+type TemporalTlsFrontend = {
+  address: string;
+  serverName: string;
+  ca: string;
+  ui: IdentityFiles;
+  gateway: IdentityFiles;
+};
+
+/** Run the same standalone UI and MCP checks against a directly reachable mTLS frontend. */
+export async function verifyRemoteOidcAtFrontend(
+  options: RemoteOidcOptions,
+  frontend: TemporalTlsFrontend,
+) {
+  const https = await createFixtureCertificate(options.directory, '127.0.0.1');
+  await assertGateway(
+    options,
+    frontend.address,
+    {
+      serverRootCACertificate: await readFile(frontend.ca),
+      serverNameOverride: frontend.serverName,
+      clientCertPair: {
+        crt: await readFile(frontend.gateway.cert),
+        key: await readFile(frontend.gateway.key),
+      },
+    },
+    { cert: await readFile(https.cert), key: await readFile(https.key) },
+  );
+  await assertUi(
+    options,
+    frontend.address,
+    frontend.serverName,
+    frontend.ca,
+    frontend.ui,
+  );
+}
+
+/** Verify the embedded server through a test-owned mTLS listener. */
+export async function verifyRemoteOidc(
+  options: RemoteOidcOptions & { address: string },
+) {
   const serverName = 'remote-oidc.fixture.test';
-  const [server, ui, gateway, https] = await Promise.all([
+  const [server, ui, gateway] = await Promise.all([
     createFixtureCertificate(options.directory, serverName),
     createFixtureCertificate(options.directory, 'ui-client.fixture.test'),
     createFixtureCertificate(options.directory, 'mcp-client.fixture.test'),
-    createFixtureCertificate(options.directory, '127.0.0.1'),
-  ]);
-  const [serverCert, uiCert, gatewayCert] = await Promise.all([
-    readFile(server.cert),
-    readFile(ui.cert),
-    readFile(gateway.cert),
   ]);
   await withTlsForwarder(
     options.address,
     {
       key: await readFile(server.key),
-      cert: serverCert,
-      ca: [uiCert, gatewayCert],
+      cert: await readFile(server.cert),
+      ca: [await readFile(ui.cert), await readFile(gateway.cert)],
       requestCert: true,
       rejectUnauthorized: true,
     },
-    async (address) => {
-      // The OIDC token already obtained by the CLI is the gateway's upstream credential.
-      await assertGateway(
-        options,
+    (address) =>
+      verifyRemoteOidcAtFrontend(options, {
         address,
-        {
-          serverRootCACertificate: serverCert,
-          serverNameOverride: serverName,
-          clientCertPair: {
-            crt: gatewayCert,
-            key: await readFile(gateway.key),
-          },
-        },
-        { cert: await readFile(https.cert), key: await readFile(https.key) },
-      );
-      await assertUi(options, address, serverName, server.cert, ui);
-    },
+        serverName,
+        ca: server.cert,
+        ui,
+        gateway,
+      }),
   );
 }

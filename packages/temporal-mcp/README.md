@@ -89,6 +89,8 @@ Send `McpHttpAuditEvent` records to your audit sink. Records include a request I
 
 The `pnpm test:oidc` integration runs MCP discovery and a Workflow Describe over HTTPS with an OIDC-issued token for the MCP resource. The gateway reaches the JWT-protected Temporal frontend over mTLS with its own Temporal credential. The fixture verifies that neither endpoint accepts the other's token and that audit records omit both credentials.
 
+Run `pnpm test:official-oidc` with a local Docker daemon to run the same checks against the official Temporal Server container. This fixture connects directly to the container's native mTLS frontend and enforces the configured Temporal JWT audience. The standalone UI and HTTPS MCP gateway run outside the container. The default OIDC CI job uses the embedded server.
+
 ## `temporal-mcp`
 
 | Export | Behavior |

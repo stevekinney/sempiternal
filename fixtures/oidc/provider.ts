@@ -205,24 +205,28 @@ export async function authorizationRedirect(
   throw new Error('OIDC callback was not reached');
 }
 
-/** Complete an authorization-code flow for the fixture's MCP resource. */
-export async function issueMcpFixtureToken(
+/** Complete a PKCE authorization-code flow for a fixture resource. */
+export async function issueFixtureToken(
   fixture: Awaited<ReturnType<typeof startOidcFixture>>,
-  resource: URL,
+  resource: string,
+  scope: string,
 ) {
   const client = await oidc.discovery(
     fixture.issuer,
     fixture.clientId,
     undefined,
     oidc.None(),
+    fixture.issuer.protocol === 'http:'
+      ? { execute: [oidc.allowInsecureRequests] }
+      : undefined,
   );
   const verifier = oidc.randomPKCECodeVerifier();
   const state = oidc.randomState();
   const nonce = oidc.randomNonce();
   const authorization = oidc.buildAuthorizationUrl(client, {
     response_type: 'code',
-    scope: 'openid workflow:read',
-    resource: resource.href,
+    scope: `openid ${scope}`,
+    resource,
     redirect_uri: fixture.redirect.href,
     state,
     nonce,
@@ -238,7 +242,7 @@ export async function issueMcpFixtureToken(
       expectedState: state,
       expectedNonce: nonce,
     },
-    { resource: resource.href },
+    { resource },
   );
   return tokens.access_token;
 }

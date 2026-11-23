@@ -245,6 +245,8 @@ Run `pnpm test:official-temporal` with Docker to verify the separately launched 
 
 Run `pnpm test:oidc` for the authenticated remote fixture. It starts the bundled UI separately, completes browser sign-in and refresh, and reads an exact Workflow Run from a JWT-protected Temporal server through an mTLS listener. The same fixture reads that Run from an HTTPS MCP client using a separate issuer and token audience.
 
+Run `pnpm test:official-oidc` with a local Docker daemon to run those same UI and HTTPS MCP checks against the official `temporalio/server` image at the repository's pinned version. The fixture uses disposable SQLite, the container's own mTLS and JWT validation, and a distinct MCP issuer and audience. The UI and gateway run separately from the headless container. Docker coverage is opt-in. CI keeps using the embedded OIDC fixture.
+
 ## Serve remote MCP over HTTP
 
 ```sh

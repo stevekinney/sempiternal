@@ -24,6 +24,7 @@
     "test:fixtures:saved": "pnpm --filter temporal-cli... run build && pnpm --filter @temporal-toolkit/temporal-fixture run test:saved",
     "test:codec": "pnpm --filter temporal-cli... run build && pnpm --filter @temporal-toolkit/codec-server-fixture run test:native",
     "test:oidc": "pnpm --filter temporal-cli... run build && pnpm --filter @temporal-toolkit/temporal-fixture run test:oidc",
+    "test:official-oidc": "pnpm --filter temporal-cli... run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx official-oidc.ts",
     "test:official-temporal": "pnpm --filter temporal-cli... run build && pnpm --filter temporal-mcp exec tsx test/official-temporal.integration.ts",
     "test:postgresql": "pnpm --filter temporal-cli... run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx postgresql-persistence.ts",
     "test:service-auth": "pnpm --filter temporal-cli... run build && pnpm --filter @temporal-toolkit/temporal-fixture run test:service-auth",
