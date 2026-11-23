@@ -69,5 +69,12 @@ jobs:
         with:
           go-version-file: cli/go.mod
           cache-dependency-path: cli/go.sum
+      - name: Build the install-test packages
+        run: pnpm --filter temporal-cli... run build
+      - uses: actions/setup-node@v6
+        if: matrix.argument == '--host'
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
       - name: Install and exercise the packed server without Go
-        run: pnpm test:installed-server ${{ matrix.argument }}
+        run: node tooling/test-installed-temporal-server.ts ${{ matrix.argument }}
