@@ -1,0 +1,37 @@
+{
+  "name": "@temporal-toolkit/temporal-ui-app",
+  "type": "module",
+  "private": true,
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  },
+  "scripts": {
+    "dev": "node ../../tooling/ensure-cinder-generated.ts && node ../../tooling/generate-ui-registry.ts && vite dev",
+    "build": "node ../../tooling/ensure-cinder-generated.ts && node ../../tooling/generate-ui-registry.ts && vite build",
+    "preview": "vite preview",
+    "typecheck": "node ../../tooling/ensure-cinder-generated.ts && node ../../tooling/generate-ui-registry.ts && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test:unit": "node ../../tooling/ensure-cinder-generated.ts && node ../../tooling/generate-ui-registry.ts && svelte-kit sync && vitest run"
+  },
+  "dependencies": {
+    "@lostgradient/cinder": "catalog:",
+    "@sveltejs/kit": "catalog:",
+    "openid-client": "catalog:",
+    "svelte": "catalog:",
+    "temporal-svelte": "workspace:*",
+    "temporal-ui": "workspace:*",
+    "temporal-web": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "catalog:",
+    "@sveltejs/vite-plugin-svelte": "catalog:",
+    "@types/node": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
+    "playwright": "catalog:",
+    "svelte-check": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "vitest-browser-svelte": "catalog:"
+  }
+}

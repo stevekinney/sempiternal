@@ -7,3 +7,6 @@ artifacts/
 playwright-report/
 test-results/
 *.tsbuildinfo
+packages/temporal-ui/src/generated/
+applications/temporal-ui/src/lib/generated/
+packages/temporal-cli/ui/
