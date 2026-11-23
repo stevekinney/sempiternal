@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import type { OperationTransport } from 'temporal-web';
 import ConnectionSwitcher from '../../src/lib/shell/connection-switcher.svelte';
 import NamespaceSwitcherHost from './fixtures/namespace-switcher-host.svelte';
+import SwitchingConnectionHost from './fixtures/switching-connection-host.svelte';
 
 const profiles = [
   {
@@ -116,4 +117,23 @@ test('the namespace switcher keeps the current namespace selectable while the li
   await expect
     .poll(() => optionsOf('Namespace'))
     .toEqual(['elsewhere', 'default']);
+});
+
+test('the namespace switcher lists the new connection after the connection changes', async () => {
+  const first = stubbedTransport(['default', 'orders']);
+  const second = stubbedTransport(['default', 'billing']);
+  (first.transport.context as { connectionId: string }).connectionId = 'local';
+  (second.transport.context as { connectionId: string }).connectionId =
+    'second';
+  await render(SwitchingConnectionHost, {
+    transports: { local: first.transport, second: second.transport },
+  });
+  await expect
+    .poll(() => optionsOf('Namespace'))
+    .toEqual(['default', 'orders']);
+  await page.getByRole('button', { name: 'Switch connection' }).click();
+  await expect
+    .poll(() => optionsOf('Namespace'))
+    .toEqual(['billing', 'default']);
+  expect(second.reads).toContain('namespace.list');
 });

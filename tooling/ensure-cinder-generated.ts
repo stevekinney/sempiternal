@@ -127,6 +127,10 @@ if (import.meta.main) {
       ? staleOutputs(directory)
       : [{ script: 'metadata', reason: 'Cinder is missing' }];
     for (const item of stale) console.error(`${item.script}: ${item.reason}`);
+    if (stale.length > 0)
+      console.error(
+        'Cinder generated files are missing or stale. Run `pnpm run cinder:prepare` once from the repository root; package scripts only check, so a build never rewrites the Cinder checkout.',
+      );
     process.exit(stale.length === 0 ? 0 : 1);
   }
   process.exit(ensureCinderGenerated(directory));

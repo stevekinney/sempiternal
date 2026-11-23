@@ -67,7 +67,7 @@ export function createReadController<Input, Data>(
   const initialInput = untrack(options.readInput);
   const initialKey = options.key(initialInput);
   let activeKey = $state(initialKey);
-  let securityKey = options.scopeKey(initialInput);
+  let securityKey = $state(options.scopeKey(initialInput));
   let result = $state.raw<ResourceResult<Data> | undefined>(
     options.initial?.key === initialKey ? options.initial : undefined,
   );
@@ -229,8 +229,11 @@ export function createReadController<Input, Data>(
 
   const resource: ReadResource<Data> = {
     get result() {
+      // Read the state before comparing scopes so a consumer that first sees a scope mismatch
+      // still subscribes to the result that arrives once the new scope has been read.
+      const current = result;
       return options.scopeKey(untrack(options.readInput)) === securityKey
-        ? result
+        ? current
         : undefined;
     },
     get isInitialLoading() {

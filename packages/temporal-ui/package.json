@@ -25,9 +25,9 @@
   },
   "scripts": {
     "generate": "node ../../tooling/generate-ui-registry.ts",
-    "build": "node ../../tooling/ensure-cinder-generated.ts && node ../../tooling/generate-ui-registry.ts && svelte-package -i src",
-    "typecheck": "node ../../tooling/ensure-cinder-generated.ts && node ../../tooling/generate-ui-registry.ts && svelte-check --tsconfig ./tsconfig.json",
-    "test:unit": "node ../../tooling/ensure-cinder-generated.ts && node ../../tooling/generate-ui-registry.ts && vitest run"
+    "build": "node ../../tooling/ensure-cinder-generated.ts --check && node ../../tooling/generate-ui-registry.ts && svelte-package -i src",
+    "typecheck": "node ../../tooling/ensure-cinder-generated.ts --check && node ../../tooling/generate-ui-registry.ts && svelte-check --tsconfig ./tsconfig.json",
+    "test:unit": "node ../../tooling/ensure-cinder-generated.ts --check && node ../../tooling/generate-ui-registry.ts && vitest run"
   },
   "peerDependencies": {
     "@lostgradient/cinder": "*",

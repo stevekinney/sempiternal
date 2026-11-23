@@ -6,11 +6,11 @@
     "#lib/*": "./src/lib/*"
   },
   "scripts": {
-    "dev": "node ../../tooling/ensure-cinder-generated.ts && node ../../tooling/generate-ui-registry.ts && vite dev",
-    "build": "node ../../tooling/ensure-cinder-generated.ts && node ../../tooling/generate-ui-registry.ts && vite build",
+    "dev": "node ../../tooling/ensure-cinder-generated.ts --check && node ../../tooling/generate-ui-registry.ts && vite dev",
+    "build": "node ../../tooling/ensure-cinder-generated.ts --check && node ../../tooling/generate-ui-registry.ts && vite build",
     "preview": "vite preview",
-    "typecheck": "node ../../tooling/ensure-cinder-generated.ts && node ../../tooling/generate-ui-registry.ts && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "test:unit": "node ../../tooling/ensure-cinder-generated.ts && node ../../tooling/generate-ui-registry.ts && svelte-kit sync && vitest run"
+    "typecheck": "node ../../tooling/ensure-cinder-generated.ts --check && node ../../tooling/generate-ui-registry.ts && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test:unit": "node ../../tooling/ensure-cinder-generated.ts --check && node ../../tooling/generate-ui-registry.ts && svelte-kit sync && vitest run"
   },
   "dependencies": {
     "@lostgradient/cinder": "catalog:",
