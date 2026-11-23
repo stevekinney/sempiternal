@@ -32,7 +32,7 @@ import {
 
 const output = (value: unknown) =>
   process.stdout.write(`${JSON.stringify(value)}\n`);
-const authUsage = 'Usage: temporal auth <login|status|logout> [options]';
+const authUsage = 'Usage: sempiternal auth <login|status|logout> [options]';
 
 /** Render the queue diagnosis as concise, actionable terminal text. */
 export function formatTaskQueueDiagnosis(report: TaskQueueDiagnosis): string {
@@ -159,7 +159,7 @@ async function runOperatorAuth(args: readonly string[]): Promise<void> {
     const summary = await inspectOperatorOIDCSession(path);
     if (!summary)
       throw new Error(
-        'could not use the configured OIDC session; run temporal auth login',
+        'could not use the configured OIDC session; run sempiternal auth login',
       );
     process.stdout.write(JSON.stringify(summary) + '\n');
     return;
@@ -251,7 +251,7 @@ async function main() {
     options: operatorFlags,
   });
   if (positionals.length === 0)
-    throw new Error('Specify a command. Run temporal help for usage.');
+    throw new Error('Specify a command. Run sempiternal help for usage.');
   const command = positionals.join('.');
   if (values['include-credential-paths'] && command !== 'mcp.configuration')
     throw new Error(
@@ -269,7 +269,7 @@ async function main() {
   if (command === 'mcp.configuration' || command === 'mcp.check') {
     const { runMcpBootstrap } = await import('temporal-mcp');
     process.exitCode = await runMcpBootstrap(command, settings, values, {
-      command: 'temporal',
+      command: 'sempiternal',
       arguments: ['mcp'],
       executable: fileURLToPath(import.meta.url),
     });

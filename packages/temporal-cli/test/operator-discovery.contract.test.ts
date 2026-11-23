@@ -43,7 +43,7 @@ test('leaf and group help resolve offline before profiles, endpoint, or module',
       module,
     ];
     const batch = run('batch', 'start', '--help', ...options);
-    assert.match(batch, /^Usage: temporal batch start /);
+    assert.match(batch, /^Usage: sempiternal batch start /);
     assert.match(batch, /Required JSON fields: .*jobId.*target/);
     assert.match(batch, /temporal\.batch\.start/);
     assert.match(run('workflow.start', '-h', ...options), /--request-id/);
@@ -102,15 +102,16 @@ test('schema retrieval and MCP discovery agree on operation identities', () => {
 
 test('Bash completions handle command groups and leaf flags', () => {
   const completion = run('completion', 'bash');
+  assert.match(completion, /^complete -F _sempiternal_complete sempiternal$/m);
   const script = [
     completion,
-    'COMP_WORDS=(temporal history co)',
+    'COMP_WORDS=(sempiternal history co)',
     'COMP_CWORD=2',
-    '_temporal_complete',
+    '_sempiternal_complete',
     'printf "%s\\n" "${COMPREPLY[@]}"',
-    'COMP_WORDS=(temporal --profile local workflow start --request)',
+    'COMP_WORDS=(sempiternal --profile local workflow start --request)',
     'COMP_CWORD=5',
-    '_temporal_complete',
+    '_sempiternal_complete',
     'printf "%s\\n" "${COMPREPLY[@]}"',
   ].join('\n');
   assert.deepEqual(
@@ -119,8 +120,12 @@ test('Bash completions handle command groups and leaf flags', () => {
       .split('\n'),
     ['compare', 'corpus', '--request-file', '--request-id'],
   );
-  assert.match(run('completion', 'zsh'), /compdef _temporal_complete temporal/);
+  assert.match(
+    run('completion', 'zsh'),
+    /compdef _sempiternal_complete sempiternal/,
+  );
   assert.match(run('completion', 'fish'), /case 'history corpus'\n/);
+  assert.match(run('completion', 'fish'), /^complete -c sempiternal /m);
 });
 
 test('the MCP tool says which operations need a running worker', () => {
@@ -134,13 +139,13 @@ test('the MCP tool says which operations need a running worker', () => {
   );
 });
 
-test('CLI MCP configuration preserves the temporal mcp launch path', () => {
+test('CLI MCP configuration preserves the sempiternal mcp launch path', () => {
   const configuration = z
     .object({ command: z.string(), args: z.array(z.string()) })
     .parse(
       JSON.parse(run('mcp', 'configuration', '--namespace', 'operations')),
     );
-  assert.equal(configuration.command, 'temporal');
+  assert.equal(configuration.command, 'sempiternal');
   assert.equal(configuration.args[0], 'mcp');
   assert.ok(configuration.args.includes('operations'));
 });

@@ -133,7 +133,7 @@ function renderHelp(
   related: string[],
 ) {
   const parts = [
-    `Usage: temporal${path ? ` ${path}` : ''}${children.length ? ' <command>' : ''} [options]`,
+    `Usage: sempiternal${path ? ` ${path}` : ''}${children.length ? ' <command>' : ''} [options]`,
   ];
   if (command) {
     parts.push('', command.purpose);
@@ -148,7 +148,7 @@ function renderHelp(
         `Scope: ${scope(descriptor.id)}`,
         `Authorization: ${descriptor.authorizationAction} for the input target.`,
         `Capability: ${descriptor.capability}.`,
-        `Contract: temporal schema get ${descriptor.id}`,
+        `Contract: sempiternal schema get ${descriptor.id}`,
       );
     }
     if (command.requirement) parts.push('', command.requirement);
@@ -230,7 +230,7 @@ function shellCompletions(shell: string, commands: CommandEntry[]) {
   const powershellValueFlags = valueFlags.map(powershellQuote).join(', ');
   switch (shell) {
     case 'bash':
-      return `_temporal_complete() {
+      return `_sempiternal_complete() {
   local key="" candidates="" word i
   for ((i=1; i<COMP_CWORD; i++)); do
     word="\${COMP_WORDS[i]}"
@@ -242,11 +242,11 @@ ${shellCase}
   esac
   COMPREPLY=( $(compgen -W "$candidates" -- "\${COMP_WORDS[COMP_CWORD]}") )
 }
-complete -F _temporal_complete temporal
+complete -F _sempiternal_complete sempiternal
 `;
     case 'zsh':
-      return `#compdef temporal
-_temporal_complete() {
+      return `#compdef sempiternal
+_sempiternal_complete() {
   local key="" candidates="" word
   local -i i
   for ((i=2; i<CURRENT; i++)); do
@@ -259,10 +259,10 @@ ${shellCase}
   esac
   compadd -Q -- \${=candidates}
 }
-compdef _temporal_complete temporal
+compdef _sempiternal_complete sempiternal
 `;
     case 'fish':
-      return `function __temporal_candidates
+      return `function __sempiternal_candidates
     set -l key
     set -l words (commandline -opc)
     set -l skip_value 0
@@ -282,11 +282,11 @@ compdef _temporal_complete temporal
 ${[...entries].map(([path, matches]) => `        case '${path}'\n            printf '%s\\n' ${[...matches].join(' ')}`).join('\n')}
     end
 end
-complete -c temporal -f -a '(__temporal_candidates)'
+complete -c sempiternal -f -a '(__sempiternal_candidates)'
 `;
     case 'powershell':
       return `$valueFlags = @(${powershellValueFlags})
-Register-ArgumentCompleter -Native -CommandName temporal -ScriptBlock {
+Register-ArgumentCompleter -Native -CommandName sempiternal -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
     $elements = @($commandAst.CommandElements | Select-Object -Skip 1)
     $key = [System.Collections.Generic.List[string]]::new()
@@ -415,7 +415,7 @@ export async function runOfflineDiscovery(args: string[]) {
       );
     process.stdout.write(shellCompletions(action, commands));
   } else if (group === 'mcp') {
-    if (target.length) throw new Error('Usage: temporal mcp tools');
+    if (target.length) throw new Error('Usage: sempiternal mcp tools');
     writeJson(
       commands.flatMap(({ mcpTool, contract, requirement }) =>
         mcpTool && contract
@@ -424,7 +424,7 @@ export async function runOfflineDiscovery(args: string[]) {
       ),
     );
   } else if (action === 'list') {
-    if (target.length) throw new Error('Usage: temporal schema list');
+    if (target.length) throw new Error('Usage: sempiternal schema list');
     writeJson(
       commands.flatMap(({ contract }) =>
         contract ? [{ descriptor: contract.descriptor }] : [],
@@ -434,7 +434,7 @@ export async function runOfflineDiscovery(args: string[]) {
     const command = findCommand(commands, target.join(' '));
     if (!command?.contract)
       throw new Error(
-        'Specify a known operation ID. Run temporal schema list to discover operations.',
+        'Specify a known operation ID. Run sempiternal schema list to discover operations.',
       );
     writeJson(command.contract);
   }

@@ -11,7 +11,7 @@ import {
   spawnNativeTemporalServer,
 } from 'temporal-web/testing/server';
 
-const usage = `Usage: temporal server start [options]
+const usage = `Usage: sempiternal server start [options]
   --port PORT                       Loopback gRPC port (default 7233, 0 picks a port)
   --mcp-port PORT                   Enable the authenticated loopback MCP HTTP listener (0 picks a port)
   --mcp-token-file PATH              Required bearer token file for --mcp-port

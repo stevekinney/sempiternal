@@ -15,19 +15,19 @@ pnpm exec playwright install chromium
 pnpm verify
 ```
 
-The [toolkit CLI](cli/README.md) starts the local development and fixture servers with `temporal server start`. The TypeScript CLI supervises an embedded Temporal executable built with Go. `pnpm test:parity` uses the same server command for HTTP, CLI, and STDIO MCP parity tests.
+The [toolkit CLI](cli/README.md) starts the local development and fixture servers with `sempiternal server start`. The TypeScript CLI supervises an embedded Temporal executable built with Go. `pnpm test:parity` uses the same server command for HTTP, CLI, and STDIO MCP parity tests.
 
 Run `pnpm test:agent-evaluation` to execute the operator recipes over STDIO MCP against a seeded Temporal server. The suite grades ten operator scenarios covering Workflow diagnostics and recovery, reset review, encoded payloads, replay, local profiles, and server capabilities. It runs locally with no model service or API key. Supply `--task` to isolate one case. [Operator recipes and agent evaluation](cli/README.md#operator-recipes-and-agent-evaluation)
 
 For a standalone installation, pack the JavaScript packages with `pnpm pack:local` and the platform binary with `pnpm pack:server`. Both commands write tarballs to `artifacts/`. `pnpm test:installed-server` installs the CLI and platform binary in a fresh Node container without Go. It starts a real Workflow on an SDK Worker, inspects and signals the Run through STDIO MCP, verifies completion, and exercises startup, seeding, and shutdown through the public test harness. Linux installed-package CI uses the Node container. The macOS jobs pass `--host` to use an isolated install with Go removed from the test `PATH`. [Release notes](documentation/release-notes.md) · [Install and run the server](cli/README.md#start-a-local-server)
 
-`pnpm test:temporal` runs a disposable server on loopback and provisions an owned namespace. `pnpm test:preview` enables the version-pinned Workflow Rules setting. `pnpm test:stress` exercises paginated history with bounded retention. `pnpm dev:temporal` starts a persistent loopback server with a repository-owned SQLite database. Run `pnpm dev:temporal --ui` to enable the bundled Web UI at `http://127.0.0.1:8233`. Add `--codec-key-file PATH` or `--codec-module PATH` to run the local Codec Server concurrently, or run `temporal codec start` on its own. See the [Codec Server commands](cli/README.md#run-a-codec-server).
+`pnpm test:temporal` runs a disposable server on loopback and provisions an owned namespace. `pnpm test:preview` enables the version-pinned Workflow Rules setting. `pnpm test:stress` exercises paginated history with bounded retention. `pnpm dev:temporal` starts a persistent loopback server with a repository-owned SQLite database. Run `pnpm dev:temporal --ui` to enable the bundled Web UI at `http://127.0.0.1:8233`. Add `--codec-key-file PATH` or `--codec-module PATH` to run the local Codec Server concurrently, or run `sempiternal codec start` on its own. See the [Codec Server commands](cli/README.md#run-a-codec-server).
 
-Both `temporal server start` and `pnpm dev:temporal` read `temporal.config.yaml` from the working directory. Add a `persistence` block to use existing Temporal databases or pass `--persistence-config PATH` for a standalone file. See the [external persistence configuration](cli/README.md#use-an-external-persistence-store).
+Both `sempiternal server start` and `pnpm dev:temporal` read `temporal.config.yaml` from the working directory. Add a `persistence` block to use existing Temporal databases or pass `--persistence-config PATH` for a standalone file. See the [external persistence configuration](cli/README.md#use-an-external-persistence-store).
 
 Run `pnpm test:service-auth` to verify JWT authentication, namespace-scoped principal attribution, and file-backed History and Visibility archival. The fixture starts the embedded Temporal server on loopback with generated signing keys and a temporary archive directory. Run `pnpm test:oidc` to verify issuer login and refresh with the CLI, STDIO MCP, gateway, and bundled Web UI. The default local server and toolkit clients can run without OIDC configuration.
 
-Use `temporal doctor --profile NAME` to check a named connection and its codec. CLI and MCP read the same profiles file. Run `pnpm test:doctor` to exercise diagnostics and opted-in host controls against real local servers. [Profiles and doctor](cli/README.md#connection-profiles-and-doctor)
+Use `sempiternal doctor --profile NAME` to check a named connection and its codec. CLI and MCP read the same profiles file. Run `pnpm test:doctor` to exercise diagnostics and opted-in host controls against real local servers. [Profiles and doctor](cli/README.md#connection-profiles-and-doctor)
 
 After `pnpm build`, run `pnpm --filter @temporal-toolkit/temporal-fixture test:temporal --profile standard --scenario activities` for the Activity scenarios. Use `--profile preview` to verify that standalone execution works when the operator and batch controls are disabled. Use `--scenario workflow-rules` to check rule administration in the preview profile and the disabled responses in standard. Use `--scenario task-issues` with standard to isolate Workflow Task failure and recovery.
 
@@ -99,7 +99,7 @@ This excerpt shows the probe record from a smoke seed. The full manifest include
 | `temporal-web/codecs` | Codec transport and explicit payload projections |
 | `temporal-web/server` | Official SDK connection, allowlisted operation adapters, and application authorization |
 | `temporal-web/server/replay` | Host-owned SDK replay against saved exact-run History |
-| `temporal-cli` | Node CLI for operator commands, local server startup, and Codec Server hosting. Includes `temporal mcp`. |
+| `temporal-cli` | Node CLI for operator commands, local server startup, and Codec Server hosting. Includes `sempiternal mcp`. |
 | `temporal-mcp` | Standalone STDIO server and hosted Streamable HTTP gateway using the shared operator contracts |
 | `temporal-web/testing` | Deterministic transport fixtures |
 | `temporal-web/testing/server` | Disposable embedded servers with per-test seeding, persistence, and async disposal |

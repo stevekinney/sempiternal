@@ -10,7 +10,7 @@ import type { WorktreeDevelopmentOptions } from 'temporal-web/server';
 
 export async function runOperatorDevelopment(args: readonly string[]) {
   const usage =
-    'Usage: temporal dev up --module PATH [--worktree PATH] | temporal dev status|down [--worktree PATH]';
+    'Usage: sempiternal dev up --module PATH [--worktree PATH] | sempiternal dev status|down [--worktree PATH]';
   const { values, positionals } = parseArgs({
     args: [...args],
     allowPositionals: true,

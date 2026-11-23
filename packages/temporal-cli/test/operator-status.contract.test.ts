@@ -39,7 +39,7 @@ test('status watch bounds samples and ends with a versioned NDJSON record', asyn
   );
   assert.throws(
     () => statusWatchOptions('workflow.start', { watch: true }),
-    /require temporal connection status/,
+    /require sempiternal connection status/,
   );
 });
 

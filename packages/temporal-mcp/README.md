@@ -1,6 +1,6 @@
 # Temporal MCP
 
-`temporal-mcp` serves typed Temporal operations over MCP over STDIO or Streamable HTTP. It uses the same connection profiles, credential files, and operation schemas as `temporal mcp`.
+`temporal-mcp` serves typed Temporal operations over MCP over STDIO or Streamable HTTP. It uses the same connection profiles, credential files, and operation schemas as `sempiternal mcp`.
 
 Install the local archives with `npm install ./temporal-mcp-0.1.0.tgz ./temporal-web-0.1.0.tgz`. Point the MCP client at the resulting `node_modules/.bin/temporal-mcp` executable. For example, use `temporal-mcp --profile development` when both the executable and profiles are available to your client. The server connects to the Temporal endpoint in that profile.
 
@@ -13,7 +13,7 @@ Install the local archives with `npm install ./temporal-mcp-0.1.0.tgz ./temporal
 | `temporal-mcp check` | Start a child server, verify the MCP handshake and Workflow Start schemas, and run the Temporal connection diagnostics. An unhealthy report exits with status 1. |
 | `temporal-mcp --help` | List the supported flags. |
 
-The standalone launcher uses the same profile and connection settings as `temporal mcp`. [Profiles and configuration](../../cli/README.md#connection-profiles-and-doctor) · [Operation and MCP tool reference](../../documentation/operator-reference.md)
+The standalone launcher uses the same profile and connection settings as `sempiternal mcp`. [Profiles and configuration](../../cli/README.md#connection-profiles-and-doctor) · [Operation and MCP tool reference](../../documentation/operator-reference.md)
 
 | Option | Use |
 | --- | --- |
@@ -39,7 +39,7 @@ Use `temporal_connection_capabilities` to check proposed calls and `temporal_con
 
 ## Streamable HTTP
 
-Enable the standalone listener with `temporal server start --mcp-port PORT --mcp-token-file PATH` or mount `createMcpHttpHandler` at `/mcp` alongside the Web gateway's operation handler. Both use the same tool contracts as STDIO. See the [CLI listener setup](../../cli/README.md#serve-remote-mcp-over-http).
+Enable the standalone listener with `sempiternal server start --mcp-port PORT --mcp-token-file PATH` or mount `createMcpHttpHandler` at `/mcp` alongside the Web gateway's operation handler. Both use the same tool contracts as STDIO. See the [CLI listener setup](../../cli/README.md#serve-remote-mcp-over-http).
 
 ```ts
 import { createMcpHttpHandler } from 'temporal-mcp';

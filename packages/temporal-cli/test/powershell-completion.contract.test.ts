@@ -19,7 +19,7 @@ test('PowerShell completion is generated from the offline command catalog', asyn
   const output = chunks.join('');
   assert.match(
     output,
-    /Register-ArgumentCompleter -Native -CommandName temporal/,
+    /^Register-ArgumentCompleter -Native -CommandName sempiternal /m,
   );
   assert.match(output, /'workflow start'/);
   assert.match(output, /'--workflow-id'/);

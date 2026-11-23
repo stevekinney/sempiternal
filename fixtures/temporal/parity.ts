@@ -41,7 +41,7 @@ const { values } = parseArgs({
 const scratch = await mkdtemp(join(tmpdir(), 'temporal-parity-'));
 const binary = join(
   scratch,
-  process.platform === 'win32' ? 'temporal.exe' : 'temporal',
+  process.platform === 'win32' ? 'temporal-server.exe' : 'temporal-server',
 );
 const execute = promisify(execFile);
 const statusSchema = workflowOperations.describe.output.omit({
@@ -77,7 +77,7 @@ try {
     binary,
     '--help',
   ]);
-  assert.match(serverHelp.stdout, /Usage: temporal server start/);
+  assert.match(serverHelp.stdout, /Usage: sempiternal server start/);
   assert.match(serverHelp.stdout, /--?shutdown-on-stdin-close/);
   await assert.rejects(
     execute(process.execPath, [

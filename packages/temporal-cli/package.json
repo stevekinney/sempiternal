@@ -4,8 +4,7 @@
   "description": "Command-line tools for Temporal OSS",
   "type": "module",
   "bin": {
-    "temporal": "./dist/operator-cli.js",
-    "temporal-operator": "./dist/operator-cli.js"
+    "sempiternal": "./dist/operator-cli.js"
   },
   "files": [
     "dist"

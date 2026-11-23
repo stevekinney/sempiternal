@@ -13,7 +13,7 @@ import { promisify } from 'node:util';
 
 const project = process.cwd();
 const binDirectory = join(project, 'node_modules', '.bin');
-const temporalCli = join(binDirectory, 'temporal');
+const temporalCli = join(binDirectory, 'sempiternal');
 const temporalMcp = join(binDirectory, 'temporal-mcp');
 const requireFromProject = createRequire(join(project, 'package.json'));
 
@@ -384,6 +384,7 @@ exports.acceptanceWorkflow = async () => {
 test('packed CLI, SDK Worker, and MCP complete an exact Workflow Run', async () => {
   assertNoGoOverride();
   assert.ok(existsSync(temporalCli), `missing installed CLI: ${temporalCli}`);
+  assert.ok(!existsSync(join(binDirectory, 'temporal')));
   const nativePackage = `temporal-server-${process.platform}-${process.arch}`;
   assert.ok(
     existsSync(

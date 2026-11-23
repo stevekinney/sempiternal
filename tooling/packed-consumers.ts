@@ -177,12 +177,8 @@ for (const name of packageNames) {
     }
   }
   if (name === 'temporal-cli') {
-    for (const command of ['temporal', 'temporal-operator']) {
-      const operator = packed.bin?.[command];
-      if (!operator || !operator.startsWith('./'))
-        throw new Error(`${name} is missing the ${command} executable`);
-      assert.ok(contents.includes(`package/${operator.slice(2)}`));
-    }
+    assert.deepEqual(packed.bin, { sempiternal: './dist/operator-cli.js' });
+    assert.ok(contents.includes('package/dist/operator-cli.js'));
     assert.equal(
       packed.dependencies?.['temporal-web'],
       manifest(join(root, 'packages', 'temporal-web')).version,
@@ -300,7 +296,7 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
     }
     run('pnpm', ['install'], directory);
     assert.equal(
-      existsSync(join(directory, 'node_modules', '.bin', 'temporal')),
+      existsSync(join(directory, 'node_modules', '.bin', 'sempiternal')),
       false,
       `${fixture} browser install should not provide a Temporal CLI binary`,
     );

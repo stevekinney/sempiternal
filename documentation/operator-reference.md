@@ -2,7 +2,7 @@
 
 Generated from the built-in Temporal operator registry. Run `pnpm reference:generate` to refresh this file.
 
-Use `temporal help <command>` for flags, examples, and prerequisites. Use `temporal schema get <operation-id>` for the complete input and result schemas. MCP `tools/list` reports tools installed by the current host. Entries that require configuration appear in the built-in reference so you can discover them offline.
+Use `sempiternal help <command>` for flags, examples, and prerequisites. Use `sempiternal schema get <operation-id>` for the complete input and result schemas. MCP `tools/list` reports tools installed by the current host. Entries that require configuration appear in the built-in reference so you can discover them offline.
 
 The [legacy CLI migration map](cli-migration.json) records old commands and flags, replacement input paths, and explicit gaps.
 

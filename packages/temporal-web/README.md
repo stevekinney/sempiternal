@@ -2,7 +2,7 @@
 
 `temporal-web` lets an application expose a scoped subset of self-hosted Temporal to browser clients. The core defines operation schemas and normalization. Your server owns the official SDK client, authorization, and the operations it installs. Use Node for the server entry point. The browser can use the root, HTTP, and codec entry points.
 
-Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. Install `temporal-cli` for the `temporal` command or `temporal-mcp` for the standalone STDIO server. The integration fixtures use Node 22.23.2, the Temporal TypeScript SDK 1.26.0, and Temporal Server 1.32.2. [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
+Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. Install `temporal-cli` for the `sempiternal` command or `temporal-mcp` for the standalone STDIO server. The integration fixtures use Node 22.23.2, the Temporal TypeScript SDK 1.26.0, and Temporal Server 1.32.2. [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
 
 ## `temporal-web`
 
@@ -405,7 +405,7 @@ export function readWorkflowPage(
 
 Configure a server preset on the trusted Node host with `createLocalOperatorHost({ servers: { development: { options: { configuration: './temporal.config.yaml' } } } })`. The preset can take its namespaces from the YAML. Add explicit `namespaces` to the preset to override them. The browser sends `{ preset: 'development' }` to `hostOperations.serverStart` through the authorized operation transport. The server process uses the host's configuration and working directory. [Host-managed commands](../../cli/README.md#host-managed-commands)
 
-Use the executor with `createHttpHandler` and supply your host's authentication and authorization policy. Mount `createMcpHttpHandler` from `temporal-mcp` at `/mcp` to expose the same authorized operations to remote MCP clients. [MCP gateway setup](../temporal-mcp/README.md#streamable-http) The same registry backs the installed `temporal` command and STDIO MCP. Use `temporal --help` for options and `temporal schema` for the operation catalog. A trusted `--module` default export receives `{ client, namespace, scope, identity }` and returns `TemporalOperatorOptions` or a promise for those options. See the [operator command examples](../../cli/README.md#shared-operator-commands).
+Use the executor with `createHttpHandler` and supply your host's authentication and authorization policy. Mount `createMcpHttpHandler` from `temporal-mcp` at `/mcp` to expose the same authorized operations to remote MCP clients. [MCP gateway setup](../temporal-mcp/README.md#streamable-http) The same registry backs the installed `sempiternal` command and STDIO MCP. Use `sempiternal --help` for options and `sempiternal schema` for the operation catalog. A trusted `--module` default export receives `{ client, namespace, scope, identity }` and returns `TemporalOperatorOptions` or a promise for those options. See the [operator command examples](../../cli/README.md#shared-operator-commands).
 
 For `doctor`, bind the diagnostic callback to the authorized connection's configuration. Its public input supplies the namespace, and the host supplies credentials and network destinations. For host management, configure named presets and grant access using the operation's authorization action. Treat replay inputs, executable paths, and credential locations as host configuration. Use a separate controller or authorization callback when different users own different presets.
 
@@ -444,7 +444,7 @@ await using server = await startTemporalServer(['orders'], {
 // Connect your SDK Worker and test client to server.address.
 ```
 
-Pass the same [server configuration](../../cli/README.md#use-an-external-persistence-store) used by `temporal server start` as a YAML path, file URL, or typed `TemporalServerConfiguration` object.
+Pass the same [server configuration](../../cli/README.md#use-an-external-persistence-store) used by `sempiternal server start` as a YAML path, file URL, or typed `TemporalServerConfiguration` object.
 
 ```ts
 await using fromFile = await startTemporalServer({

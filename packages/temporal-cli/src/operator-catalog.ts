@@ -109,7 +109,7 @@ const nativeCommands: CommandEntry[] = [
     purpose:
       'Serve the bundled Web UI on loopback for an existing Temporal frontend.',
     flags: flags(uiFlags),
-    example: 'temporal ui start --address 127.0.0.1:7233 --port 8233',
+    example: 'sempiternal ui start --address 127.0.0.1:7233 --port 8233',
     requirement:
       'Requires the bundled UI executable and a reachable Temporal frontend.',
   },
@@ -118,7 +118,7 @@ const nativeCommands: CommandEntry[] = [
     purpose:
       'Start an embedded OSS Temporal server on loopback and report its address.',
     flags: flags(serverFlags),
-    example: 'temporal server start --port 0 --namespace default',
+    example: 'sempiternal server start --port 0 --namespace default',
     requirement:
       'Requires the embedded server executable for the current platform.',
   },
@@ -126,7 +126,7 @@ const nativeCommands: CommandEntry[] = [
     path: 'codec start',
     purpose: 'Serve Temporal Payload Codec requests on loopback.',
     flags: flags(codecFlags),
-    example: 'temporal codec start --key-file codec-key.bin',
+    example: 'sempiternal codec start --key-file codec-key.bin',
     requirement: 'Supply exactly one of --key-file or --module.',
   },
   {
@@ -135,7 +135,7 @@ const nativeCommands: CommandEntry[] = [
       'Sign in to an OIDC provider and persist the session for later invocations.',
     flags: flags(authorizationFlags),
     example:
-      'temporal auth login --profile engineering --issuer https://id.example.com --client-id temporal',
+      'sempiternal auth login --profile engineering --issuer https://id.example.com --client-id temporal',
     requirement:
       'Requires an issuer, client ID, and session path from the profile or --session-file.',
   },
@@ -143,19 +143,19 @@ const nativeCommands: CommandEntry[] = [
     path: 'auth status',
     purpose: 'Inspect the state of a saved OIDC session.',
     flags: ['--profile', '--profiles-file', '--session-file'],
-    example: 'temporal auth status --session-file session.json',
+    example: 'sempiternal auth status --session-file session.json',
   },
   {
     path: 'auth logout',
     purpose: 'Remove the local OIDC session.',
     flags: ['--profile', '--profiles-file', '--session-file'],
-    example: 'temporal auth logout --session-file session.json',
+    example: 'sempiternal auth logout --session-file session.json',
   },
   {
     path: 'dev up',
     purpose: 'Start a worktree-scoped server, Worker, and seed scenario.',
     flags: flags(developmentFlags),
-    example: 'temporal dev up --module ./development.js',
+    example: 'sempiternal dev up --module ./development.js',
     requirement:
       'Requires a trusted module that configures the Worker and seed callback.',
   },
@@ -166,7 +166,7 @@ const nativeCommands: CommandEntry[] = [
         ? 'Inspect the worktree development environment.'
         : 'Stop the worktree development environment.',
     flags: ['--worktree'],
-    example: `temporal dev ${action} --worktree .`,
+    example: `sempiternal dev ${action} --worktree .`,
   })),
   {
     path: 'history replay',
@@ -174,7 +174,7 @@ const nativeCommands: CommandEntry[] = [
       'Replay an encoded History or a frozen corpus with an SDK Workflow bundle.',
     flags: flags(replayFlags),
     example:
-      'temporal history replay --bundle workflows.js --corpus corpus.json',
+      'sempiternal history replay --bundle workflows.js --corpus corpus.json',
     requirement:
       'Requires a bundle and either --corpus or one or more --history inputs.',
   },
@@ -206,7 +206,7 @@ const nativeCommands: CommandEntry[] = [
       '--views-directory',
       '--artifacts-directory',
     ],
-    example: 'temporal mcp configuration --profile local',
+    example: 'sempiternal mcp configuration --profile local',
   },
   {
     path: 'mcp check',
@@ -218,7 +218,7 @@ const nativeCommands: CommandEntry[] = [
       '--views-directory',
       '--artifacts-directory',
     ],
-    example: 'temporal mcp check --profile local',
+    example: 'sempiternal mcp check --profile local',
   },
   {
     path: 'schema',
@@ -235,32 +235,32 @@ const nativeCommands: CommandEntry[] = [
     path: 'schema get',
     purpose: 'Print one built-in input and output schema by operation ID.',
     flags: [],
-    example: 'temporal schema get workflow.start',
+    example: 'sempiternal schema get workflow.start',
   },
   {
     path: 'help',
     purpose: 'Show help for a command or return its machine-readable entry.',
     flags: ['--json'],
-    example: 'temporal help batch start',
+    example: 'sempiternal help batch start',
   },
   {
     path: 'help search',
     purpose: 'Search command paths, flags, and descriptions.',
     flags: ['--json'],
-    example: 'temporal help search workflow',
+    example: 'sempiternal help search workflow',
   },
   {
     path: 'completion',
     purpose:
       'Print Bash, Zsh, Fish, or PowerShell command and flag completions.',
     flags: [],
-    example: 'temporal completion zsh',
+    example: 'sempiternal completion zsh',
   },
   ...(['bash', 'zsh', 'fish', 'powershell'] as const).map((shell) => ({
     path: `completion ${shell}`,
     purpose: `Print command and flag completions for ${shell}.`,
     flags: [],
-    example: `temporal completion ${shell}`,
+    example: `sempiternal completion ${shell}`,
   })),
 ];
 
@@ -335,10 +335,10 @@ export async function operatorCatalog(): Promise<CommandEntry[]> {
               ],
         example:
           path === 'doctor'
-            ? 'temporal doctor'
+            ? 'sempiternal doctor'
             : descriptor.id === 'task-queue.diagnose'
-              ? 'temporal task-queue diagnose --task-queue orders --sample-interval-ms 6000'
-              : `temporal ${path} --request-file request.json`,
+              ? 'sempiternal task-queue diagnose --task-queue orders --sample-interval-ms 6000'
+              : `sempiternal ${path} --request-file request.json`,
         requirement,
         contract,
         mcpTool: operatorToolName(descriptor.id),
