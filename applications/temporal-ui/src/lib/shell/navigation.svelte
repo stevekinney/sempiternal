@@ -17,13 +17,24 @@
     {#each groups as group (group.name)}
       <SideNavigation.Group label={group.name} disabled={group.disabled}>
         {#each group.items as item (item.id)}
-          <SideNavigation.Item
-            href={item.href}
-            active={item.active}
-            current={item.active ? 'page' : undefined}
-          >
-            {item.label}
-          </SideNavigation.Item>
+          {#if item.href === undefined}
+            <!-- The page is listed, as the design lists every page, and says why it cannot open. -->
+            <SideNavigation.Item
+              disabled
+              label={item.label}
+              emptyLabel={item.unavailableReason}
+            >
+              {item.label}
+            </SideNavigation.Item>
+          {:else}
+            <SideNavigation.Item
+              href={item.href}
+              active={item.active}
+              current={item.active ? 'page' : undefined}
+            >
+              {item.label}
+            </SideNavigation.Item>
+          {/if}
         {/each}
       </SideNavigation.Group>
     {/each}
