@@ -1,6 +1,7 @@
 import { operatorToolDescription, operatorToolName } from 'temporal-mcp';
 import { Client, Connection } from '@temporalio/client';
 import {
+  applicationManifestOperation,
   artifactOperations,
   describeOperationSchemas,
   doctorOperation,
@@ -267,6 +268,7 @@ export async function operatorCatalog(): Promise<CommandEntry[]> {
     const contracts = describeOperationSchemas([
       ...operations,
       doctorOperation,
+      applicationManifestOperation,
       ...Object.values(hostOperations),
       ...Object.values(artifactOperations),
       ...Object.values(storedReceiptOperations),
@@ -301,7 +303,10 @@ export async function operatorCatalog(): Promise<CommandEntry[]> {
                   ? 'Requires a trusted host-configured Task Queue telemetry adapter; no telemetry is collected by default.'
                   : descriptor.family === 'worker-fleet'
                     ? 'Requires a trusted host-configured Worker Fleet adapter.'
-                    : undefined;
+                    : descriptor.id ===
+                        applicationManifestOperation.descriptor.id
+                      ? 'Requires a trusted operator module that sets applicationManifest.'
+                      : undefined;
       return {
         path,
         purpose: operatorToolDescription(descriptor),

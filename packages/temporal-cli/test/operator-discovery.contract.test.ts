@@ -98,6 +98,11 @@ test('schema retrieval and MCP discovery agree on operation identities', () => {
   assert.ok(
     mcp.some(({ descriptor }) => descriptor.id === 'host.history.replay'),
   );
+  // The application manifest read is defined in temporal-web outside the operator set, so the
+  // catalog lists it explicitly; the operator reference is generated from this catalog.
+  assert.ok(
+    catalog.some(({ descriptor }) => descriptor.id === 'application.describe'),
+  );
 });
 
 test('Bash completions handle command groups and leaf flags', () => {

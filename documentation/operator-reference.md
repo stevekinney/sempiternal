@@ -12,6 +12,7 @@ The [legacy CLI migration map](cli-migration.json) records old commands and flag
 | --- | --- | --- | --- |
 | `advanced search-attributes` | `temporal_advanced_search_attributes` | read | See schema |
 | `advanced system-info` | `temporal_advanced_system_info` | read | See schema |
+| `application describe` | `temporal_application_describe` | read | `namespace` |
 | `archival workflow-search` | `temporal_archival_workflow_search` | read | `namespace` |
 | `artifact append` | `temporal_artifact_append` | command | `namespace`, `artifactId`, `offset`, `data` |
 | `artifact begin` | `temporal_artifact_begin` | command | `namespace`, `kind`, `sizeBytes`, `sha256` |
