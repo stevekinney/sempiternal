@@ -1,0 +1,47 @@
+// One word-to-colour map for every status, so the same word reads the same everywhere.
+export type Tone =
+  'success' | 'warning' | 'danger' | 'info' | 'accent' | 'neutral';
+
+export const statusTones: Readonly<Record<string, Tone>> = {
+  Healthy: 'success',
+  Approved: 'success',
+  Registered: 'success',
+  Active: 'success',
+  Completed: 'success',
+  Verified: 'success',
+  Observed: 'success',
+  Accepted: 'success',
+  Current: 'success',
+  Connected: 'success',
+  Replicating: 'success',
+  Running: 'info',
+  Started: 'neutral',
+  Ramping: 'info',
+  Verifying: 'info',
+  'Not yet observed': 'info',
+  'This cluster': 'accent',
+  Deleting: 'warning',
+  Paused: 'warning',
+  Draining: 'warning',
+  Unknown: 'warning',
+  Unconfirmed: 'warning',
+  'Not replicating': 'warning',
+  'Timed out': 'warning',
+  Failed: 'danger',
+  'Failed twice': 'danger',
+  Rejected: 'danger',
+  Unreachable: 'danger',
+  'Heartbeat stopped': 'danger',
+  Disconnected: 'danger',
+  Stuck: 'danger',
+  Terminated: 'neutral',
+  Canceled: 'neutral',
+  'Continued as new': 'neutral',
+};
+
+/** The tone of a status word; a word with no entry is neutral. */
+export function toneOf(word: string): Tone {
+  return Object.hasOwn(statusTones, word)
+    ? (statusTones[word] as Tone)
+    : 'neutral';
+}

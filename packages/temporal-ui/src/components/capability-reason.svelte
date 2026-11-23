@@ -1,0 +1,114 @@
+<script lang="ts">
+  // Why an action is not offered, from what `connection.capabilities` reported for that exact call.
+  // Each kind of result has its own words, because each has its own remedy: install, configure,
+  // sign in, ask for access, wait for evidence, or use a reviewed plan. A held-back control renders
+  // this instead of disappearing, so every feature is visible with a reason. An action that is
+  // simply available draws nothing, unless the server also advertised support, which is context.
+  import { Button, Callout, Text } from '@lostgradient/cinder';
+  import {
+    capabilityCopy,
+    hostEnables,
+    type CapabilityEntry,
+    type CapabilityKind,
+  } from '../lib/capability.js';
+  import { utcTime } from '../lib/time.js';
+
+  let {
+    kind,
+    operation,
+    serverSupport,
+    viaPlan = false,
+    observedAt,
+    control,
+  }: {
+    kind: CapabilityKind;
+    /** The operation the proposed call names, such as `batch.start`. */
+    operation: string;
+    /** What Temporal's System Info advertised, for the families that carry it. */
+    serverSupport?: CapabilityEntry['serverSupport'];
+    /** The action already goes through a reviewed plan, so a plan-only host changes nothing for it. */
+    viaPlan?: boolean;
+    observedAt?: number;
+    /** The label of the action this reason holds back. When the kind blocks, it renders disabled above the reason. */
+    control?: string;
+  } = $props();
+
+  const copy = $derived(capabilityCopy[kind]);
+  const feature = $derived(
+    operation.split('.')[0] === 'schedule'
+      ? 'Schedules'
+      : 'Build ID versioning',
+  );
+  const reviewedAlready = $derived(kind === 'plan-required' && viaPlan);
+  const quiet = $derived(kind === 'available' || kind === 'preview');
+</script>
+
+<div
+  class="reason"
+  data-capability-kind={kind}
+  data-capability-operation={operation}
+>
+  {#if control !== undefined && copy.blocks}
+    <div><Button variant="secondary" size="sm" label={control} disabled /></div>
+  {/if}
+  {#if quiet}
+    {#if kind === 'preview'}<Text variant="caption" as="p">
+        {copy.title}.
+      </Text>{/if}
+  {:else if reviewedAlready}
+    <Callout
+      variant="neutral"
+      title="This action already goes through a reviewed plan"
+    >
+      This host sends <code>{operation}</code> only from a plan someone reviewed,
+      and every apply on this page already starts from one. Nothing here is held back.
+    </Callout>
+  {:else}
+    <Callout
+      variant={copy.tone === 'warning'
+        ? 'warning'
+        : copy.tone === 'info'
+          ? 'info'
+          : 'neutral'}
+      title={copy.title}
+    >
+      {copy.body}
+      {#if kind === 'host-configuration'}<span class="enables">
+          {hostEnables(operation)}
+        </span>{/if}
+      <span class="proposed">
+        Proposed call: <code>{operation}</code>{#if observedAt}, checked {utcTime(
+            observedAt,
+            false,
+          )}{/if}.
+      </span>
+    </Callout>
+  {/if}
+  {#if serverSupport}
+    <Text variant="caption" as="p">
+      {#if serverSupport.state === 'advertised'}
+        Temporal {serverSupport.serverVersion} advertises {feature}. That
+        describes the server software. It does not mean this namespace allows
+        it, and it does not mean you may use it.
+      {:else}
+        Temporal {serverSupport.serverVersion} does not advertise {feature} in its
+        System Info. The host's own evidence above still decides what is offered here,
+        and a call may be refused.
+      {/if}
+    </Text>
+  {/if}
+</div>
+
+<style>
+  .reason {
+    display: grid;
+    gap: var(--cinder-space-2);
+    max-inline-size: 44rem;
+  }
+  .reason:empty {
+    display: none;
+  }
+  code {
+    font-family: var(--cinder-font-mono);
+  }
+</style>

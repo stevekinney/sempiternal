@@ -1,0 +1,186 @@
+import { describe, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import {
+  TemporalOperationError,
+  type OperationError,
+  type OperationTransport,
+} from 'temporal-web';
+import { planErrors } from '../../src/resources/plan-resource.svelte.js';
+import PlanReviewHost from './fixtures/plan-review-host.svelte';
+
+// Markup wraps long sentences, so compare text with whitespace collapsed.
+const bodyText = () => (document.body.textContent ?? '').replace(/\s+/g, ' ');
+const digest = 'a'.repeat(64);
+const plan = (expiresAt = Date.now() + 5 * 60_000) => ({
+  version: 1,
+  connectionId: 'local',
+  request: {
+    operation: 'schedule.delete',
+    input: { namespace: 'default', scheduleId: 'nightly' },
+  },
+  selection: { type: 'exact', count: 1 },
+  preconditions: [],
+  preparedAt: Date.now(),
+  expiresAt,
+  limitations: ['Runs the schedule already started are not stopped.'],
+  digest,
+});
+
+const failure = (
+  code: OperationError['code'],
+  message: string,
+  outcome: OperationError['outcome'] = 'not-dispatched',
+) =>
+  new TemporalOperationError({
+    code,
+    operationId: 'plan.apply',
+    message,
+    retry: code === 'UNKNOWN_OUTCOME' ? 'reconcile-first' : 'do-not-retry',
+    outcome,
+  });
+
+type Script = { apply?: () => unknown; expiresAt?: number };
+function inMemoryTransport(script: Script = {}) {
+  const calls: { id: string; input: unknown }[] = [];
+  const transport = {
+    context: { connectionId: 'local', authorizationKey: 'k' },
+    async execute(
+      operation: { descriptor: { id: string } },
+      input: { plan?: unknown },
+    ) {
+      calls.push({ id: operation.descriptor.id, input });
+      if (operation.descriptor.id === 'plan.prepare')
+        return plan(script.expiresAt);
+      if (operation.descriptor.id === 'plan.show') return input.plan;
+      if (operation.descriptor.id === 'plan.apply') {
+        const outcome = script.apply?.();
+        if (outcome instanceof Error) throw outcome;
+        return { outcome: 'accepted', observation: {} };
+      }
+      throw new Error(`unexpected ${operation.descriptor.id}`);
+    },
+  };
+  return { calls, transport: transport as unknown as OperationTransport };
+}
+
+async function pressApply(screen: Awaited<ReturnType<typeof render>>) {
+  await screen
+    .getByRole('button', { name: 'Apply plan: Delete schedule' })
+    .click();
+  await screen.getByRole('button', { name: /press again/i }).click();
+}
+
+describe('PlanReview', () => {
+  test('prepares, shows, needs two presses, then applies with the digest as the confirmation', async () => {
+    const { calls, transport } = inMemoryTransport();
+    const screen = await render(PlanReviewHost, { transport });
+    await expect
+      .element(
+        screen.getByRole('button', { name: 'Apply plan: Delete schedule' }),
+      )
+      .toBeVisible();
+    expect(calls.map((call) => call.id)).toEqual(['plan.prepare', 'plan.show']);
+    await screen
+      .getByRole('button', { name: 'Apply plan: Delete schedule' })
+      .click();
+    expect(calls.map((call) => call.id)).not.toContain('plan.apply');
+    await screen.getByRole('button', { name: /press again/i }).click();
+    await expect
+      .poll(() => calls.map((call) => call.id))
+      .toEqual(['plan.prepare', 'plan.show', 'plan.apply']);
+    expect(calls[2]?.input).toMatchObject({
+      confirm: digest,
+      plan: { digest },
+    });
+    await expect
+      .poll(() => bodyText())
+      .toMatch(/does not prove that this request caused it/);
+  });
+
+  test('an expired plan renders the expired copy and is never sent', async () => {
+    const { calls, transport } = inMemoryTransport({
+      expiresAt: Date.now() + 250,
+    });
+    const screen = await render(PlanReviewHost, { transport });
+    await expect
+      .element(
+        screen.getByRole('button', { name: 'Apply plan: Delete schedule' }),
+      )
+      .toBeVisible();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await pressApply(screen);
+    await expect.poll(() => bodyText()).toContain(planErrors.expired);
+    expect(bodyText()).toContain('Prepare a new plan and review it again.');
+    expect(calls.map((call) => call.id)).not.toContain('plan.apply');
+  });
+
+  test('a changed target renders the changed copy with a way to prepare a new plan', async () => {
+    const { transport } = inMemoryTransport({
+      apply: () => failure('CONFLICT', planErrors.changed),
+    });
+    const screen = await render(PlanReviewHost, { transport });
+    await expect
+      .element(
+        screen.getByRole('button', { name: 'Apply plan: Delete schedule' }),
+      )
+      .toBeVisible();
+    await pressApply(screen);
+    await expect.poll(() => bodyText()).toContain(planErrors.changed);
+    expect(bodyText()).toContain(
+      'Prepare a new plan to review the state as it is now.',
+    );
+    await expect
+      .element(screen.getByRole('button', { name: 'Prepare a new plan' }))
+      .toBeVisible();
+  });
+
+  test('a FORBIDDEN plan-required refusal of the direct command renders the refusal copy', async () => {
+    const { transport } = inMemoryTransport();
+    const direct = {
+      dispatch: 'direct' as const,
+      run: async () => {
+        throw failure(
+          'FORBIDDEN',
+          'This host requires a verified operation plan.',
+        );
+      },
+    };
+    const screen = await render(PlanReviewHost, { transport, direct });
+    await expect
+      .element(screen.getByRole('button', { name: 'Run it directly' }))
+      .toBeVisible();
+    await screen.getByRole('button', { name: 'Run it directly' }).click();
+    await screen.getByRole('button', { name: /press again/i }).click();
+    await expect
+      .poll(() => bodyText())
+      .toContain('FORBIDDEN: direct call refused');
+    expect(bodyText()).toContain(
+      'Outcome: not-dispatched. Nothing was sent to Temporal.',
+    );
+  });
+
+  test('UNKNOWN_OUTCOME links to the command journal and offers no button and no retry', async () => {
+    const { calls, transport } = inMemoryTransport({
+      apply: () =>
+        failure('UNKNOWN_OUTCOME', 'The answer was lost.', 'unknown'),
+    });
+    const screen = await render(PlanReviewHost, { transport });
+    await expect
+      .element(
+        screen.getByRole('button', { name: 'Apply plan: Delete schedule' }),
+      )
+      .toBeVisible();
+    await pressApply(screen);
+    const link = screen.getByRole('link', {
+      name: 'See it in the command journal',
+    });
+    await expect.element(link).toBeVisible();
+    expect(link.element().getAttribute('href')).toBe(
+      '/connections/local/command-journal',
+    );
+    expect(page.getByRole('button').elements()).toHaveLength(0);
+    expect(bodyText()).not.toMatch(/retry|try again/i);
+    expect(calls.filter((call) => call.id === 'plan.apply')).toHaveLength(1);
+  });
+});
