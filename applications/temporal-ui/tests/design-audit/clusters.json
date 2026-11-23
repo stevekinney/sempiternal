@@ -1,0 +1,13 @@
+{
+  "rows": {
+    "clusters#layout": {
+      "test": "[clusters] has no layout problems at 1280x800 in light"
+    },
+    "clusters#a-peer-that-is-connected-but-not-replicating": {
+      "test": "[clusters] a peer that is connected but not replicating shows the Not replicating warning"
+    },
+    "clusters#a-server-whose-cluster-cursor-repeats-which-the": {
+      "test": "[clusters] a server whose cluster cursor repeats, which the gateway reports as an invalid response, keeps the first page and offers no retry loop"
+    }
+  }
+}
