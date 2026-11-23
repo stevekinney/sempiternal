@@ -4,4 +4,5 @@ export type {
   NavigateOptions,
   TemporalUiHost,
   TemporalUiScope,
+  TemporalUiSearch,
 } from './types.js';

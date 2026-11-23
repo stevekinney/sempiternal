@@ -1,0 +1,32 @@
+@layer app.overrides {
+  /* Every icon-only copy control that follows a value is quiet and inline: the text's own size, no
+     frame, and the icon scaled with the text. */
+  .cinder-copy-button[data-cinder-icon-only] {
+    border-color: transparent;
+    padding: 0.1em;
+    min-inline-size: 0;
+    min-block-size: 0;
+    font-size: inherit;
+    vertical-align: middle;
+    margin-inline-start: 0.2em;
+    user-select: none;
+
+    & svg {
+      inline-size: 1em;
+      block-size: 1em;
+    }
+  }
+
+  /* A payload card's count sits on the label's line, so the header is one line tall. */
+  .cinder-payload-inspector__title {
+    flex-direction: row;
+    align-items: baseline;
+    flex-wrap: wrap;
+    column-gap: var(--cinder-space-2);
+  }
+
+  /* A linked description row keeps its chevron beside a value that wraps. */
+  .cinder-description-list__row[data-cinder-linked] dd {
+    flex-wrap: nowrap;
+  }
+}

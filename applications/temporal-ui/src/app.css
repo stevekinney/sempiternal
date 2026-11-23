@@ -1,0 +1,5 @@
+/* Cinder declares these four layers. Declaring them again, with `app.overrides` last, fixes the
+   order: unlayered CSS beats every layer, so every override this app makes lives in
+   `app.overrides`, which beats the Cinder layers but is still a layer. */
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities, app.overrides;
+@import './lib/shell/cinder-overrides.css';

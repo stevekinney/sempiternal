@@ -6,6 +6,19 @@ export type TemporalUiScope = {
   namespace?: string;
 };
 
+/** The read side of the URL's search parameters, which a host may back with a read-only object. */
+export type TemporalUiSearch = Pick<
+  URLSearchParams,
+  | 'get'
+  | 'getAll'
+  | 'has'
+  | 'keys'
+  | 'values'
+  | 'entries'
+  | 'forEach'
+  | 'toString'
+>;
+
 export type NavigateOptions = { replace?: boolean };
 
 /**
@@ -19,7 +32,7 @@ export type TemporalUiHost = {
   links: PageLinks;
   navigate(href: string, options?: NavigateOptions): void;
   /** The current search parameters. Reading it inside a component is reactive when the host's getter is. */
-  search: URLSearchParams;
+  search: TemporalUiSearch;
   /** Merges the given parameters into the URL; `undefined` removes one. */
   setSearch(partial: Record<string, string | undefined>): void;
 };

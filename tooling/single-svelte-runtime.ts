@@ -7,6 +7,9 @@
 
 import type { Plugin } from 'vite';
 
+/** Resolution option that lets a caller skip this plugin (used only by the negative control). */
+export const bypassOption = 'temporal-ui-bypass-single-svelte';
+
 export function singleSvelteRuntime(hostEntry: string): Plugin {
   return {
     name: 'temporal-ui-single-svelte-runtime',

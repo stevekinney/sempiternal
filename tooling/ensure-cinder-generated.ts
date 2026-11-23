@@ -15,21 +15,28 @@ import { join, resolve } from 'node:path';
 export const defaultCinderDirectory =
   '/Users/stevekinney/Developer/corvidae/components/cinder';
 
-/** Outputs of the `metadata` script, relative to the Cinder directory. */
-export const metadataOutputs = [
+/** Outputs of Cinder's `tokens:seed` script, relative to the Cinder directory. */
+export const tokenOutputs = [
   'src/styles/tokens-base.css',
   'src/styles/token-utilities.css',
   'src/tokens/registry.generated.json',
   'src/tokens/registry.generated.ts',
-  '.metadata/components.json',
 ];
+
+/** Outputs of the component artifact step of `metadata`. */
+export const metadataOutputs = ['.metadata/components.json'];
 
 /** Outputs of the `types` script. */
 export const typeOutputs = ['.types/src/index.d.ts'];
 
-export type Staleness = { script: 'metadata' | 'types'; reason: string };
+export type CinderScript = 'tokens:seed' | 'metadata' | 'types';
+export type Staleness = { script: CinderScript; reason: string };
 
-/** Which scripts need to run, and why. An empty array means everything is present and fresh. */
+/**
+ * Which scripts need to run, and why. An empty array means everything is present and fresh. The
+ * narrowest script that produces the missing output is chosen: `metadata` runs `tokens:seed` first
+ * and then regenerates every component artifact, which takes minutes.
+ */
 export function staleOutputs(cinderDirectory: string): Staleness[] {
   const stale: Staleness[] = [];
   const entry = join(cinderDirectory, 'src/index.ts');
@@ -37,8 +44,16 @@ export function staleOutputs(cinderDirectory: string): Staleness[] {
   const missingMetadata = metadataOutputs.find(
     (path) => !existsSync(join(cinderDirectory, path)),
   );
+  const missingTokens = tokenOutputs.find(
+    (path) => !existsSync(join(cinderDirectory, path)),
+  );
   if (missingMetadata !== undefined) {
     stale.push({ script: 'metadata', reason: `${missingMetadata} is missing` });
+  } else if (missingTokens !== undefined) {
+    stale.push({
+      script: 'tokens:seed',
+      reason: `${missingTokens} is missing`,
+    });
   }
   const missingTypes = typeOutputs.find(
     (path) => !existsSync(join(cinderDirectory, path)),
