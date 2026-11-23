@@ -28,6 +28,7 @@ import {
   type OperatorConnectionConfiguration,
   type RequestContext,
 } from 'temporal-web/server';
+import { localTrustPrincipal } from './authorization.js';
 import type { ConnectionFactory, GatewayConnection } from './connections.js';
 import { resolveProfile } from './profiles.js';
 
@@ -122,7 +123,7 @@ async function openConnection(
     receiptStore: {
       directory: receiptDirectory,
       endpoint: receiptEndpoint,
-      principal: 'temporal-ui',
+      principal: localTrustPrincipal,
     },
     viewsDirectory: join(directory, 'views'),
     artifactStore: {

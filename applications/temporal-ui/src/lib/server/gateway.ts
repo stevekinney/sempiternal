@@ -12,6 +12,7 @@ import { createHttpHandler } from 'temporal-web/server';
 import type { RequestContext } from 'temporal-web/server';
 import {
   localTrustAuthorization,
+  localTrustPrincipal,
   type GatewayAuthorization,
 } from './authorization.js';
 import type { ConnectionRegistry } from './connections.js';
@@ -59,7 +60,7 @@ export function createGatewayHandler(options: GatewayOptions) {
         )
           return undefined;
         return {
-          principal: 'local',
+          principal: localTrustPrincipal,
           scope: { connectionId, authorizationKey: sessionKey },
           authorize: authorization({
             connectionId,
