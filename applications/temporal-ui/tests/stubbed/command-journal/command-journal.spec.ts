@@ -1,0 +1,246 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  defaultReconcile,
+  journalHandlers,
+  journalPath,
+  seedTabCommands,
+  tabCommands,
+  unconfirmedWorkflowId,
+  type JournalStubOptions,
+} from '../../fixtures/command-journal/journal-stubs.ts';
+import { installGatewayStub } from '../../support/gateway-stub.ts';
+import { visit } from '../../support/navigation.ts';
+
+async function open(
+  page: Page,
+  options: JournalStubOptions = {},
+  commands: readonly unknown[] = tabCommands,
+) {
+  const stub = await installGatewayStub(page, journalHandlers(options));
+  await seedTabCommands(page, commands);
+  await visit(page, journalPath);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Command journal' }),
+  ).toBeVisible();
+  return stub;
+}
+
+const entries = (page: Page) => page.locator('[data-journal-entry]');
+// The title and time belong to the timeline row around the entry, so match the row.
+const entryTitled = (page: Page, title: string) =>
+  page
+    .getByRole('listitem')
+    .filter({ has: page.locator('[data-journal-entry]'), hasText: title });
+
+test('[command-journal] the All, Not yet observed and Rejected filters each change the row set', async ({
+  page,
+}) => {
+  await open(page);
+  await expect(entries(page)).toHaveCount(7);
+  await page.getByRole('radio', { name: 'Not yet observed' }).check();
+  await expect(entries(page)).toHaveCount(5);
+  await expect(page.locator('[data-journal-state="Rejected"]')).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Rejected' }).check();
+  await expect(entries(page)).toHaveCount(1);
+  await expect(entryTitled(page, 'amend(15)')).toHaveCount(1);
+  await page.getByRole('radio', { name: 'All' }).check();
+  await expect(entries(page)).toHaveCount(7);
+});
+
+test('[command-journal] an unconfirmed start without a run ID shows Unresolved: no run ID and an Executions link', async ({
+  page,
+}) => {
+  const stub = await open(page);
+  const entry = entryTitled(page, `Start ${unconfirmedWorkflowId}`);
+  await expect(entry).toContainText('Unconfirmed');
+  // Reading the journal never asks Temporal about an entry until the person chooses to.
+  expect(stub.requests.map((request) => request.operation)).not.toContain(
+    'receipt.reconcile',
+  );
+  await entry
+    .getByRole('button', { name: /Check what Temporal shows/ })
+    .click();
+  await expect(entry.getByText('Unresolved: no run ID')).toBeVisible();
+  const link = entry.getByRole('link', { name: /Open Executions/ });
+  await link.click();
+  await expect(
+    page.locator('[data-route-status="unbuilt"][data-route-id="executions"]'),
+  ).toBeVisible();
+});
+
+test('[command-journal] an unknown outcome offers reconcile before retry and no retry control', async ({
+  page,
+}) => {
+  const stub = await open(page);
+  const entry = entryTitled(page, 'Terminate order-ord-047');
+  await expect(entry).toContainText('Unknown');
+  await expect(entry).toContainText(
+    'Check what Temporal shows before retrying',
+  );
+  await expect(page.getByRole('button', { name: /retry/i })).toHaveCount(0);
+  await entry
+    .getByRole('button', { name: /Check what Temporal shows/ })
+    .click();
+  await expect(entry.getByText('Temporal shows the run closed')).toBeVisible();
+  await expect(entry).toContainText(
+    'does not prove that this request caused it',
+  );
+  await expect(page.getByRole('button', { name: /retry/i })).toHaveCount(0);
+  // Only receipt.reconcile was sent for it. The terminate itself was never dispatched again.
+  expect(stub.requests.map((request) => request.operation)).not.toContain(
+    'workflow.terminate',
+  );
+});
+
+test('[command-journal] a rejected update is kept by this app and has no event to find', async ({
+  page,
+}) => {
+  await open(page);
+  const entry = entryTitled(page, 'amend(15)');
+  await expect(entry).toContainText('Rejected');
+  await expect(entry).toContainText('Kept by this app');
+  await entry
+    .getByRole('button', { name: /Check what Temporal shows/ })
+    .click();
+  await expect(entry.getByText('Unresolved: not found')).toBeVisible();
+  await expect(entry).toContainText('rejection by the validator');
+});
+
+test('[command-journal] a reconcile result is what Temporal shows now and does not prove that this request caused it', async ({
+  page,
+}) => {
+  await open(page, {
+    reconcile: (input) => {
+      const { receipt } = input as { receipt: { operation: string } };
+      return receipt.operation === 'batch.start'
+        ? {
+            data: {
+              state: 'observed-batch',
+              batch: {
+                jobId: 'terminate-stuck-approvals',
+                state: 'running',
+                stateCode: 1,
+                totalOperationCount: '60',
+                completeOperationCount: '40',
+                failureOperationCount: '1',
+                target: { type: 'unreported' },
+                observation: {},
+              },
+            },
+          }
+        : defaultReconcile(input);
+    },
+  });
+  const entry = entryTitled(page, 'Start batch terminate-stuck-approvals');
+  await entry
+    .getByRole('button', { name: /Check what Temporal shows/ })
+    .click();
+  await expect(
+    entry.getByText('Temporal shows the batch running'),
+  ).toBeVisible();
+  await expect(entry).toContainText('40 of 60 handled, 1 failed');
+  await expect(entry).toContainText(
+    'This is what Temporal shows now. It does not prove that this request caused it.',
+  );
+  await expect(
+    entry.getByRole('link', { name: 'Open the batch' }),
+  ).toHaveAttribute(
+    'href',
+    '/connections/local/namespaces/default/batches/terminate-stuck-approvals',
+  );
+});
+
+test('[command-journal] a host without a receipt store shows the Callout and disables inspect', async ({
+  page,
+}) => {
+  const stub = await open(page, { installed: false });
+  await expect(
+    page.getByText('Receipts are not configured here'),
+  ).toBeVisible();
+  await expect(page.getByText('--receipt-directory PATH')).toBeVisible();
+  const entry = entryTitled(page, 'Update amend(9)');
+  await expect(
+    entry.getByRole('button', { name: /Inspect the local receipt/ }),
+  ).toBeDisabled();
+  await expect(entry).toContainText('Kept by this app');
+  // Start receipts cannot be read, so only this tab's commands are shown.
+  await expect(entries(page)).toHaveCount(tabCommands.length);
+  expect(stub.requests.map((request) => request.operation)).not.toContain(
+    'receipt.list',
+  );
+});
+
+test('[command-journal] an update and a batch start show their write identity and inspect the local receipt', async ({
+  page,
+}) => {
+  await open(page);
+  const entry = entryTitled(page, 'Update amend(9)');
+  await expect(entry).toContainText('Update ID');
+  await expect(entry).toContainText('amend-9');
+  await expect(entry).toContainText('Not inspected yet');
+  await entry
+    .getByRole('button', { name: /Inspect the local receipt/ })
+    .click();
+  await expect(entry).toContainText('Local receipt: accepted');
+  await expect(entry).toContainText('the host’s own record, not Temporal’s');
+  const batch = entryTitled(page, 'Start batch terminate-stuck-approvals');
+  await expect(batch).toContainText('Batch job ID');
+});
+
+test('[command-journal] a start receipt from the host shows its run and links it', async ({
+  page,
+}) => {
+  await open(page);
+  const entry = entryTitled(page, 'Start order-ord-063');
+  await expect(entry).toContainText('Accepted');
+  await expect(entry).toContainText('Local receipt, run recorded');
+  await expect(entry).toContainText('Time not recorded');
+  await expect(
+    entry.getByRole('link', { name: /order-ord-063/ }),
+  ).toHaveAttribute(
+    'href',
+    /\/workflows\/order-ord-063\/runs\/01a1f6d2-91ab-4c4e-8d20-5b7e13f9c0a2$/,
+  );
+});
+
+test('[command-journal] receipts are read for every registered namespace and a failure names its namespace', async ({
+  page,
+}) => {
+  const stub = await open(
+    page,
+    {
+      namespaces: ['default', 'orders'],
+      list: (input) => {
+        const { namespace } = input as { namespace: string };
+        return namespace === 'orders'
+          ? {
+              error: {
+                code: 'FORBIDDEN',
+                message: 'This receipt store belongs to another principal.',
+                retry: 'do-not-retry',
+                outcome: 'not-dispatched',
+              },
+            }
+          : { data: { receipts: [] } };
+      },
+    },
+    [],
+  );
+  await expect(
+    page.getByText('Receipts for orders could not be read'),
+  ).toBeVisible();
+  const namespaces = stub.requests
+    .filter((request) => request.operation === 'receipt.list')
+    .map((request) => (request.input as { namespace: string }).namespace);
+  expect(namespaces).toEqual(['default', 'orders']);
+  await expect(page.getByText('No commands yet')).toBeVisible();
+});
+
+test('[command-journal] commands sent to another connection are not shown', async ({
+  page,
+}) => {
+  await open(page, {}, [{ ...tabCommands[2], connectionId: 'staging' }]);
+  await expect(page.getByText('Signal approve to order-ord-061')).toHaveCount(
+    0,
+  );
+});

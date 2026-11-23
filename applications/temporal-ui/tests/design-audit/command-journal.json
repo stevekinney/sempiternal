@@ -1,0 +1,31 @@
+{
+  "rows": {
+    "command-journal#layout": {
+      "test": "has no layout problems at"
+    },
+    "command-journal#a-workflow-start-whose-receipt-is-unconfirmed-because": {
+      "test": "[command-journal] an unconfirmed start without a run ID shows Unresolved: no run ID and an Executions link"
+    },
+    "command-journal#an-unknown-outcome-that-must-be-reconciled-before": {
+      "test": "[command-journal] an unknown outcome offers reconcile before retry and no retry control"
+    },
+    "command-journal#a-rejected-update-which-leaves-no-event-anywhere": {
+      "test": "[command-journal] a rejected update is kept by this app and has no event to find"
+    },
+    "command-journal#an-observation-that-matches-the-request-without-proving": {
+      "test": "[command-journal] a reconcile result is what Temporal shows now and does not prove that this request caused it"
+    },
+    "command-journal#a-host-with-no-receipt-directory-so-starts": {
+      "test": "[command-journal] a host without a receipt store shows the Callout and disables inspect"
+    },
+    "command-journal#workflow-updates-and-batch-starts-and-stops-have": {
+      "test": "[command-journal] an update and a batch start show their write identity and inspect the local receipt"
+    },
+    "command-journal#receipts-not-configured": {
+      "test": "[command-journal] a host without a receipt store shows the Callout and disables inspect"
+    },
+    "command-journal#reconcile-observation-not-proof": {
+      "test": "[command-journal] a reconcile result is what Temporal shows now and does not prove that this request caused it"
+    }
+  }
+}
