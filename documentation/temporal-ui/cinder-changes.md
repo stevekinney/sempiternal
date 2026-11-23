@@ -1,0 +1,11 @@
+# Cinder changes
+
+Cinder is linked from local source (`/Users/stevekinney/Developer/corvidae/components/cinder`) and is changed only when a milestone cannot proceed without it. Every change is recorded here with its path, reason and milestone.
+
+## Changes
+
+None. M0 made no change to Cinder.
+
+## Gaps found
+
+- The workspace pins Svelte 5.58.0 while Cinder's own `node_modules` holds Svelte 5.57.1 (and `@lucide/svelte` links to 5.57.0 and 5.57.1). Through a `link:`, Vite follows the symlink to Cinder's real path, where a second runtime is possible. M0 does not change Cinder for this. It resolves every `svelte` import to the application's copy (`tooling/single-svelte-runtime.ts`) and proves one runtime with `tooling/check-single-svelte.ts`, including a negative control that guarantees a second runtime and must fail.

@@ -1,0 +1,147 @@
+import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import {
+  installGatewayStub,
+  namespaceListHandler,
+} from '../../support/gateway-stub.ts';
+
+type Route = { id: string; pattern: string; listPattern?: string };
+const manifest = JSON.parse(
+  readFileSync(
+    new URL(
+      '../../../../../packages/temporal-ui/route-manifest.json',
+      import.meta.url,
+    ),
+    'utf8',
+  ),
+) as { routes: Route[] };
+const groups = [
+  'Connection',
+  'Namespace',
+  'Executions',
+  'Workflow run',
+  'Platform',
+  'Namespace administration',
+];
+const base = '/connections/local/namespaces/default';
+
+test.beforeEach(async ({ page }) => {
+  await installGatewayStub(page, namespaceListHandler(['default', 'orders']));
+});
+
+test.describe('1280 px', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  test('[shell] a SideNavigation lists the six groups', async ({ page }) => {
+    await page.goto(`${base}/executions`);
+    const navigation = page.getByRole('navigation', { name: 'Pages' });
+    for (const group of groups)
+      await expect(navigation.getByText(group, { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'All pages' })).toHaveCount(
+      0,
+    );
+  });
+});
+
+test.describe('390 px', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test('[shell] the navigation folds into a Collapsible labelled All pages', async ({
+    page,
+  }) => {
+    await page.goto(`${base}/executions`);
+    const trigger = page.getByRole('button', { name: 'All pages' });
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+    for (const group of groups)
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Pages' })
+          .getByText(group, { exact: true }),
+      ).toBeVisible();
+  });
+});
+
+test('[shell] the connection switcher lists the profiles, and a choice changes the URL and survives a reload', async ({
+  page,
+}) => {
+  await page.goto(`${base}/executions`);
+  const connection = page.getByLabel('Connection');
+  await expect(connection.locator('option')).toHaveText(['local', 'staging']);
+  await connection.selectOption('staging');
+  await expect(page).toHaveURL(/\/connections\/staging\/namespaces$/);
+  await page.reload();
+  await expect(page).toHaveURL(/\/connections\/staging\/namespaces$/);
+  await expect(page.getByLabel('Connection')).toHaveValue('staging');
+});
+
+test('[shell] the namespace switcher lists namespace.list, keeps a route without namespace parameters, and survives a reload', async ({
+  page,
+}) => {
+  await page.goto(`${base}/executions`);
+  const namespace = page.getByLabel('Namespace');
+  await expect(namespace.locator('option')).toHaveText(['default', 'orders']);
+  await namespace.selectOption('orders');
+  await expect(page).toHaveURL(
+    '/connections/local/namespaces/orders/executions',
+  );
+  await page.reload();
+  await expect(page).toHaveURL(
+    '/connections/local/namespaces/orders/executions',
+  );
+  await expect(page.getByLabel('Namespace')).toHaveValue('orders');
+});
+
+test('[shell] a namespace choice on a route with a namespace parameter lands on that namespace attention route', async ({
+  page,
+}) => {
+  await page.goto(`${base}/schedules/nightly`);
+  await page.getByLabel('Namespace').selectOption('orders');
+  await expect(page).toHaveURL('/connections/local/namespaces/orders');
+  await expect(page.locator('[data-route-id]')).toHaveAttribute(
+    'data-route-id',
+    'attention',
+  );
+});
+
+test('[shell] the catch-all serves every registry pattern and both pattern forms as unbuilt, and 404s an unknown path', async ({
+  page,
+}) => {
+  const forms = manifest.routes.flatMap((route) =>
+    route.pattern === ''
+      ? []
+      : [
+          { id: route.id, pattern: route.pattern },
+          ...(route.listPattern === undefined
+            ? []
+            : [{ id: route.id, pattern: route.listPattern }]),
+        ],
+  );
+  expect(forms).toHaveLength(30);
+  for (const { id, pattern } of forms) {
+    const path = pattern.replace(
+      /:([A-Za-z]+)/g,
+      (_, name: string) => `sample-${name}`,
+    );
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(200);
+    const marker = page.locator('[data-route-status="unbuilt"]');
+    await expect(marker, path).toHaveAttribute('data-route-id', id);
+  }
+  expect(
+    (
+      await page.goto('/connections/local/namespaces/default/unknown')
+    )?.status(),
+  ).toBe(404);
+});
+
+test('[shell] an identifier with a slash, a percent sign, a space and non-ASCII characters round-trips through the router', async ({
+  page,
+}) => {
+  const identifier = 'order/42 100%é中';
+  await page.goto(`${base}/workflows/${encodeURIComponent(identifier)}`);
+  const marker = page.locator('[data-route-status="unbuilt"]');
+  await expect(marker).toHaveAttribute('data-route-id', 'workflow-chain');
+  const parameters = JSON.parse(
+    (await marker.getAttribute('data-route-parameters')) ?? '{}',
+  ) as { workflowId: string };
+  expect(parameters.workflowId).toBe(identifier);
+});
