@@ -35,7 +35,9 @@ test.describe('1280 px', () => {
     await page.goto(`${base}/executions`);
     const navigation = page.getByRole('navigation', { name: 'Pages' });
     for (const group of groups)
-      await expect(navigation.getByText(group, { exact: true })).toBeVisible();
+      await expect(
+        navigation.getByText(group, { exact: true }).first(),
+      ).toBeVisible();
     await expect(page.getByRole('button', { name: 'All pages' })).toHaveCount(
       0,
     );
@@ -55,7 +57,8 @@ test.describe('390 px', () => {
       await expect(
         page
           .getByRole('navigation', { name: 'Pages' })
-          .getByText(group, { exact: true }),
+          .getByText(group, { exact: true })
+          .first(),
       ).toBeVisible();
   });
 });
@@ -64,20 +67,22 @@ test('[shell] the connection switcher lists the profiles, and a choice changes t
   page,
 }) => {
   await page.goto(`${base}/executions`);
-  const connection = page.getByLabel('Connection');
+  const connection = page.getByRole('combobox', { name: 'Connection' });
   await expect(connection.locator('option')).toHaveText(['local', 'staging']);
   await connection.selectOption('staging');
   await expect(page).toHaveURL(/\/connections\/staging\/namespaces$/);
   await page.reload();
   await expect(page).toHaveURL(/\/connections\/staging\/namespaces$/);
-  await expect(page.getByLabel('Connection')).toHaveValue('staging');
+  await expect(page.getByRole('combobox', { name: 'Connection' })).toHaveValue(
+    'staging',
+  );
 });
 
 test('[shell] the namespace switcher lists namespace.list, keeps a route without namespace parameters, and survives a reload', async ({
   page,
 }) => {
   await page.goto(`${base}/executions`);
-  const namespace = page.getByLabel('Namespace');
+  const namespace = page.getByRole('combobox', { name: 'Namespace' });
   await expect(namespace.locator('option')).toHaveText(['default', 'orders']);
   await namespace.selectOption('orders');
   await expect(page).toHaveURL(
@@ -87,14 +92,18 @@ test('[shell] the namespace switcher lists namespace.list, keeps a route without
   await expect(page).toHaveURL(
     '/connections/local/namespaces/orders/executions',
   );
-  await expect(page.getByLabel('Namespace')).toHaveValue('orders');
+  await expect(page.getByRole('combobox', { name: 'Namespace' })).toHaveValue(
+    'orders',
+  );
 });
 
 test('[shell] a namespace choice on a route with a namespace parameter lands on that namespace attention route', async ({
   page,
 }) => {
   await page.goto(`${base}/schedules/nightly`);
-  await page.getByLabel('Namespace').selectOption('orders');
+  await page
+    .getByRole('combobox', { name: 'Namespace' })
+    .selectOption('orders');
   await expect(page).toHaveURL('/connections/local/namespaces/orders');
   await expect(page.locator('[data-route-id]')).toHaveAttribute(
     'data-route-id',

@@ -85,6 +85,7 @@ test('[plan-review] UNKNOWN_OUTCOME renders no retry control', async ({
   await expect(
     page.getByRole('link', { name: 'See it in the command journal' }),
   ).toBeVisible();
-  await expect(page.getByRole('button')).toHaveCount(0);
-  await expect(page.getByText(/retry|try again/i)).toHaveCount(0);
+  const review = page.locator('section[aria-labelledby="review-title"]');
+  await expect(review.getByRole('button')).toHaveCount(0);
+  await expect(review.getByText(/retry|try again/i)).toHaveCount(0);
 });

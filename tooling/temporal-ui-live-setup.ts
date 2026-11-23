@@ -45,14 +45,27 @@ function run(command: string, args: string[]): string {
 test('starts and seeds the live Temporal server', async () => {
   await assertLivePrerequisites();
 
-  const seeded = run('pnpm', ['run', 'fixtures:seed', '--profile', 'standard']);
+  // The repository is built before the Playwright run (`pnpm test:browser` and `pnpm verify` build
+  // first). Seeding does not rebuild, because a rebuild rewrites `dist` while the stubbed and visual
+  // projects, which run in parallel, are importing it.
+  for (const built of [
+    'packages/temporal-web/dist/index.js',
+    'packages/temporal-cli/dist/operator-host.js',
+  ]) {
+    expect(
+      existsSync(join(root, built)),
+      `${built} is missing: run \`pnpm run build\` before the live project`,
+    ).toBe(true);
+  }
+  const fixture = ['--filter', '@temporal-toolkit/temporal-fixture', 'run'];
+  const seeded = run('pnpm', [...fixture, 'seed', '--profile', 'standard']);
   const manifest = seeded.trim().split('\n').at(-1) ?? '';
   expect(
     existsSync(manifest),
     `the seed printed no manifest path:\n${seeded}`,
   ).toBe(true);
   // The seeded database is checked by the repository's own verifier before anything serves it.
-  run('pnpm', ['run', 'fixtures:verify', '--manifest', manifest]);
+  run('pnpm', [...fixture, 'verify', '--manifest', manifest]);
 
   const { ownership } = JSON.parse(readFileSync(manifest, 'utf8')) as {
     ownership: {

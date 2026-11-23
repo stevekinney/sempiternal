@@ -17,6 +17,8 @@ const preview = (port: number, profiles: string, dataDirectory: string) => ({
   env: {
     TEMPORAL_UI_PROFILES_FILE: profiles,
     TEMPORAL_UI_DATA_DIRECTORY: dataDirectory,
+    // Serves the harness-only host pages under /harness.
+    TEMPORAL_UI_HARNESS: '1',
   },
 });
 
