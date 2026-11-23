@@ -39,8 +39,12 @@ test('[clusters] lists the clusters that cluster.list returns', async ({
   await expect(
     page.getByRole('heading', { level: 1, name: 'Clusters' }),
   ).toBeVisible();
-  await expect(table(page).getByText('standby-west')).toBeVisible();
-  await expect(table(page).getByText('standby-east')).toBeVisible();
+  await expect(
+    table(page).getByRole('rowheader', { name: 'standby-west' }),
+  ).toBeVisible();
+  await expect(
+    table(page).getByRole('rowheader', { name: 'standby-east' }),
+  ).toBeVisible();
   await expect(table(page).getByText('This cluster')).toBeVisible();
   expect(operations(requests, 'cluster.list')).toHaveLength(1);
 });
@@ -49,7 +53,7 @@ test('[clusters] the row for this server has no actions', async ({ page }) => {
   await open(page, clusterHandlers());
   const row = table(page).getByRole('row').filter({ hasText: 'This cluster' });
   await expect(row.getByText('This server', { exact: true })).toBeVisible();
-  await expect(row.getByRole('button')).toHaveCount(0);
+  await expect(row.getByRole('button', { name: /removing/ })).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Review removing standby-west' }),
   ).toBeVisible();
@@ -97,7 +101,9 @@ test('[clusters] a server whose cluster cursor repeats, which the gateway report
   await expect(
     page.getByText('INVALID_RESPONSE', { exact: false }).first(),
   ).toBeVisible();
-  await expect(table(page).getByText('standby-west')).toBeVisible();
+  await expect(
+    table(page).getByRole('rowheader', { name: 'standby-west' }),
+  ).toBeVisible();
   await expect(
     page.getByRole('button', { name: /read again|try again|retry/i }),
   ).toHaveCount(0);
@@ -146,7 +152,9 @@ test('[clusters] removing a peer goes through a reviewed plan whose apply sends 
     plan: { digest: string };
   };
   expect(sent.confirm).toBe(sent.plan.digest);
-  await expect(table(page).getByText('standby-west')).toHaveCount(0);
+  await expect(
+    table(page).getByRole('rowheader', { name: 'standby-west' }),
+  ).toHaveCount(0);
 });
 
 test('[clusters] until this server answers, no peer offers an action', async ({

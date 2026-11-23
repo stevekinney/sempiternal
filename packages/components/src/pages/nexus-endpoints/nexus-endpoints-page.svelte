@@ -174,21 +174,25 @@
             <Badge size="sm" variant="neutral">Not known</Badge>
           {/if}
         {:else if key === 'target'}
-          <EndpointTarget target={endpoint.target} />
+          <span class="raised">
+            <EndpointTarget target={endpoint.target} />
+          </span>
         {:else if key === 'version'}
           <Badge size="sm" monospace>v{String(value)}</Badge>
         {:else if key === 'actions'}
-          <Button
-            variant="secondary"
-            size="sm"
-            label={`Review deleting ${endpoint.name}`}
-            onclick={() =>
-              (reviewing = {
-                id: endpoint.id,
-                name: endpoint.name,
-                version: endpoint.version,
-              })}
-          />
+          <span class="raised">
+            <Button
+              variant="secondary"
+              size="sm"
+              label={`Review deleting ${endpoint.name}`}
+              onclick={() =>
+                (reviewing = {
+                  id: endpoint.id,
+                  name: endpoint.name,
+                  version: endpoint.version,
+                })}
+            />
+          </span>
         {/if}
       {/snippet}
     </FitTable>
@@ -208,6 +212,12 @@
   .stack {
     display: grid;
     gap: var(--cinder-space-1);
+  }
+  /* A linked name stretches over its whole row when the table stacks, so the links and copy
+     controls in the other cells sit above it. */
+  .raised {
+    position: relative;
+    z-index: 1;
   }
   .name {
     font-family: var(--cinder-font-mono);

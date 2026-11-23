@@ -39,8 +39,12 @@ test('[nexus-endpoints] lists the endpoints that nexus-endpoint.list returns', a
     page.getByRole('heading', { level: 1, name: 'Nexus endpoints' }),
   ).toBeVisible();
   const table = page.getByRole('table', { name: 'Nexus endpoints' });
-  await expect(table.getByText('payments', { exact: true })).toBeVisible();
-  await expect(table.getByText('notifications', { exact: true })).toBeVisible();
+  await expect(
+    table.getByRole('rowheader', { name: /^payments/ }),
+  ).toBeVisible();
+  await expect(
+    table.getByRole('rowheader', { name: /^notifications/ }),
+  ).toBeVisible();
   await expect(table.getByText('Charges and refunds')).toBeVisible();
   expect(operations(requests, 'nexus-endpoint.list')).toHaveLength(1);
 });
@@ -53,7 +57,9 @@ test('[nexus-endpoints] a worker target and an external target each render their
   await expect(table.getByText('A worker')).toBeVisible();
   await expect(table.getByText('An external service')).toBeVisible();
   await expect(table.getByText('payments-nexus')).toBeVisible();
-  await expect(table.getByText('https://notify.internal/nexus')).toBeVisible();
+  await expect(
+    table.getByRole('row').filter({ hasText: 'notifications' }),
+  ).toContainText('https://notify.internal/nexus');
   await expect(
     table.getByRole('button', {
       name: 'Copy endpoint URL https://notify.internal/nexus',
@@ -236,7 +242,7 @@ test('[nexus-endpoints] deleting goes through a reviewed plan whose apply sends 
   await expect(
     page
       .getByRole('table', { name: 'Nexus endpoints' })
-      .getByText('payments', { exact: true }),
+      .getByRole('rowheader', { name: /^payments/ }),
   ).toHaveCount(0);
 });
 
