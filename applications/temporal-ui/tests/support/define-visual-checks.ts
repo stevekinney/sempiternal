@@ -1,0 +1,54 @@
+// Generates the four visual checks every route gets: 390x844 and 1280x800, each in light and dark.
+// A route's visual spec is a few lines, so layout feedback applies to every similar page.
+
+import { expect, test, type Page } from '@playwright/test';
+import { assertNoOverlap } from './layout-assertions.ts';
+
+export const visualViewports = [
+  { name: 'phone', width: 390, height: 844 },
+  { name: 'desktop', width: 1280, height: 800 },
+] as const;
+export const visualSchemes = ['light', 'dark'] as const;
+
+export type VisualCheckOptions = {
+  routeId: string;
+  path: string;
+  /** Installs the stubs the page reads, and may wait for the page to settle. */
+  fixture?: (page: Page) => Promise<void>;
+  /** A locator the page must show before it is measured. */
+  ready?: (page: Page) => Promise<void>;
+};
+
+export function defineVisualChecks({
+  routeId,
+  path,
+  fixture,
+  ready,
+}: VisualCheckOptions): void {
+  for (const viewport of visualViewports) {
+    for (const colorScheme of visualSchemes) {
+      test.describe(`[${routeId}] ${viewport.width}x${viewport.height} ${colorScheme}`, () => {
+        test.use({
+          viewport: { width: viewport.width, height: viewport.height },
+          colorScheme,
+        });
+        test(`[${routeId}] has no layout problems at ${viewport.width}x${viewport.height} in ${colorScheme}`, async ({
+          page,
+        }, testInfo) => {
+          await fixture?.(page);
+          await page.goto(path);
+          await ready?.(page);
+          await expect(page.locator('main')).toBeVisible();
+          await assertNoOverlap(page);
+          // Kept under test-results/ for the milestone's design review.
+          await page.screenshot({
+            path: testInfo.outputPath(
+              `${routeId}-${viewport.name}-${colorScheme}.png`,
+            ),
+            fullPage: true,
+          });
+        });
+      });
+    }
+  }
+}

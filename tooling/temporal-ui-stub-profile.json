@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "local": {
+      "address": "127.0.0.1:17234",
+      "namespace": "default"
+    },
+    "staging": {
+      "address": "127.0.0.1:17235",
+      "namespace": "orders"
+    }
+  }
+}
