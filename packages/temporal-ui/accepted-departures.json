@@ -1,0 +1,167 @@
+{
+  "departures": [
+    {
+      "id": "design-route-not-shipped",
+      "summary": "The prototype `design` page is explanatory and has no pattern, reads or gateway behavior, so it does not ship as a route. Its principles are carried as acceptance criteria. Flagged for the user to confirm because the request said all 26 pages."
+    },
+    {
+      "id": "root-signed-out-rule",
+      "summary": "The root page is a server-side redirect with four documented rules and a signed-out rule instead of the drawn scenarios; it has no kit page."
+    },
+    {
+      "id": "list-routes-added",
+      "summary": "The five required-parameter routes (nexus-endpoints, schedules, workers, deployments, batches) each gain a sibling list route, because the prototype draws the list without giving it a URL."
+    },
+    {
+      "id": "read-only-detail-views",
+      "summary": "Read-only detail views the prototype does not draw are added: worker.describe, nexus-endpoint.describe, the standalone pages and workflow-chain as reads."
+    },
+    {
+      "id": "recent-namespaces-from-namespace-list",
+      "summary": "The prototype Recent namespaces list is replaced by namespace.list on the connection."
+    },
+    {
+      "id": "example-controls-removed",
+      "summary": "Example controls and sample-only captions (the unfiltered-attributes caption and the Worker version, example label) are not shipped; the pages read real data."
+    },
+    {
+      "id": "kept-by-this-app-tab-local-history",
+      "summary": "Kept by this app is read as tab-local command history."
+    },
+    {
+      "id": "excluded-command:namespace.register",
+      "summary": "namespace.register is not built. The control is drawn but the inputs the operation needs are not: a specification the prototype does not show.",
+      "control": "Register namespace"
+    },
+    {
+      "id": "excluded-command:nexus-endpoint.create",
+      "summary": "nexus-endpoint.create is not built. The control is drawn but the inputs the operation needs are not: a specification the prototype does not show.",
+      "control": "New endpoint"
+    },
+    {
+      "id": "excluded-command:nexus-endpoint.update",
+      "summary": "nexus-endpoint.update is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:cluster.connect",
+      "summary": "cluster.connect is not built. The control is drawn but the inputs the operation needs are not: a specification the prototype does not show.",
+      "control": "Connect cluster"
+    },
+    {
+      "id": "excluded-command:workflow.signal-with-start",
+      "summary": "workflow.signal-with-start is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:attached-activity.pause",
+      "summary": "attached-activity.pause is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:attached-activity.resume",
+      "summary": "attached-activity.resume is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:attached-activity.reset",
+      "summary": "attached-activity.reset is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:attached-activity.update-options",
+      "summary": "attached-activity.update-options is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:workflow.update-with-start",
+      "summary": "workflow.update-with-start is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:workflow.resume",
+      "summary": "workflow.resume is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:workflow.change-priority",
+      "summary": "workflow.change-priority is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:standalone-activity.pause",
+      "summary": "standalone-activity.pause is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:standalone-activity.resume",
+      "summary": "standalone-activity.resume is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:standalone-activity.update-options",
+      "summary": "standalone-activity.update-options is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:schedule.create",
+      "summary": "schedule.create is not built. The control is drawn but the inputs the operation needs are not: a specification the prototype does not show.",
+      "control": "New schedule"
+    },
+    {
+      "id": "excluded-command:schedule.update",
+      "summary": "schedule.update is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:task-queue.change-configuration",
+      "summary": "task-queue.change-configuration is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:worker.update-configuration",
+      "summary": "worker.update-configuration is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:deployment.create",
+      "summary": "deployment.create is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:deployment.create-version",
+      "summary": "deployment.create-version is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:deployment.set-current",
+      "summary": "deployment.set-current is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:deployment.set-manager",
+      "summary": "deployment.set-manager is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:deployment.update-version-metadata",
+      "summary": "deployment.update-version-metadata is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:namespace.add-search-attributes",
+      "summary": "namespace.add-search-attributes is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:workflow-rule.create",
+      "summary": "workflow-rule.create is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:workflow-rule.trigger",
+      "summary": "workflow-rule.trigger is not built. The prototype draws no control for this command.",
+      "control": null
+    }
+  ]
+}

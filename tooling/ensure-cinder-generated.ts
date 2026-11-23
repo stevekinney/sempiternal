@@ -1,0 +1,118 @@
+// Cinder's generated files (token CSS, the token registry, `.metadata/` and `.types/`) are
+// gitignored, and Vite, svelte-check and Vitest all read them. A `link:` to Cinder's source
+// installs nothing from Cinder's own package, so nothing generates them. This script makes sure
+// they exist and are not older than Cinder's entry point, by running Cinder's own `metadata` and
+// `types` scripts with Bun. Needing Bun is a deliberate exception to the Node and pnpm toolchain,
+// limited to the phase where Cinder is linked from local source, and it goes away when the
+// dependency is pinned to a published version (the published package ships these files).
+//
+// Usage: node tooling/ensure-cinder-generated.ts [--cinder <directory>] [--check]
+
+import { spawnSync } from 'node:child_process';
+import { existsSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+export const defaultCinderDirectory =
+  '/Users/stevekinney/Developer/corvidae/components/cinder';
+
+/** Outputs of the `metadata` script, relative to the Cinder directory. */
+export const metadataOutputs = [
+  'src/styles/tokens-base.css',
+  'src/styles/token-utilities.css',
+  'src/tokens/registry.generated.json',
+  'src/tokens/registry.generated.ts',
+  '.metadata/components.json',
+];
+
+/** Outputs of the `types` script. */
+export const typeOutputs = ['.types/src/index.d.ts'];
+
+export type Staleness = { script: 'metadata' | 'types'; reason: string };
+
+/** Which scripts need to run, and why. An empty array means everything is present and fresh. */
+export function staleOutputs(cinderDirectory: string): Staleness[] {
+  const stale: Staleness[] = [];
+  const entry = join(cinderDirectory, 'src/index.ts');
+  const entryTime = existsSync(entry) ? statSync(entry).mtimeMs : 0;
+  const missingMetadata = metadataOutputs.find(
+    (path) => !existsSync(join(cinderDirectory, path)),
+  );
+  if (missingMetadata !== undefined) {
+    stale.push({ script: 'metadata', reason: `${missingMetadata} is missing` });
+  }
+  const missingTypes = typeOutputs.find(
+    (path) => !existsSync(join(cinderDirectory, path)),
+  );
+  if (missingTypes !== undefined) {
+    stale.push({ script: 'types', reason: `${missingTypes} is missing` });
+  } else {
+    const oldest = Math.min(
+      ...typeOutputs.map(
+        (path) => statSync(join(cinderDirectory, path)).mtimeMs,
+      ),
+    );
+    if (entryTime > oldest) {
+      stale.push({
+        script: 'types',
+        reason: 'src/index.ts is newer than .types/src/index.d.ts',
+      });
+    }
+  }
+  return stale;
+}
+
+/** Runs the stale scripts and returns the exit code (zero when nothing needed regenerating). */
+export function ensureCinderGenerated(
+  cinderDirectory: string,
+  run: (script: string, directory: string) => number = runBun,
+): number {
+  if (!existsSync(cinderDirectory)) {
+    console.error(
+      `Cinder is not at ${cinderDirectory}. Check out corvidae there, or pass --cinder <directory>. ` +
+        'The workspace links Cinder from local source until it is pinned to a published version.',
+    );
+    return 1;
+  }
+  for (const { script, reason } of staleOutputs(cinderDirectory)) {
+    console.error(
+      `Cinder generated files are stale (${reason}); running bun run ${script}.`,
+    );
+    const code = run(script, cinderDirectory);
+    if (code !== 0) {
+      console.error(
+        `bun run ${script} failed with exit code ${code} in ${cinderDirectory}.`,
+      );
+      return code;
+    }
+  }
+  return 0;
+}
+
+function runBun(script: string, directory: string): number {
+  const result = spawnSync('bun', ['run', script], {
+    cwd: directory,
+    stdio: 'inherit',
+  });
+  if (result.error !== undefined) {
+    console.error(
+      `Could not start Bun (${result.error.message}). Install Bun, which Cinder's generators need while Cinder is linked from local source.`,
+    );
+    return 1;
+  }
+  return result.status ?? 1;
+}
+
+if (import.meta.main) {
+  const flag = process.argv.indexOf('--cinder');
+  const directory = resolve(
+    flag === -1 ? defaultCinderDirectory : (process.argv[flag + 1] ?? ''),
+  );
+  if (process.argv.includes('--check')) {
+    const stale = existsSync(directory)
+      ? staleOutputs(directory)
+      : [{ script: 'metadata', reason: 'Cinder is missing' }];
+    for (const item of stale) console.error(`${item.script}: ${item.reason}`);
+    process.exit(stale.length === 0 ? 0 : 1);
+  }
+  process.exit(ensureCinderGenerated(directory));
+}

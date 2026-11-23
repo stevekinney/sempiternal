@@ -53,6 +53,7 @@
     "protobufjs": "catalog:",
     "svelte": "catalog:",
     "typescript": "catalog:",
+    "vite": "catalog:",
     "zod": "catalog:"
   }
 }

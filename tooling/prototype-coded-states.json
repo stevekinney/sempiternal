@@ -1,0 +1,484 @@
+{
+  "routes": {
+    "connections": {
+      "codedStates": [
+        {
+          "id": "advertises-schedules",
+          "text": "The server advertises Schedules",
+          "evidence": {
+            "file": "pages/connections.svelte",
+            "needle": "'Advertises Schedules'"
+          }
+        },
+        {
+          "id": "does-not-advertise-schedules",
+          "text": "The server does not advertise Schedules",
+          "evidence": {
+            "file": "pages/connections.svelte",
+            "needle": "'Does not advertise Schedules'"
+          }
+        },
+        {
+          "id": "recent-namespaces",
+          "text": "Recent namespaces are listed under the connection chooser",
+          "evidence": {
+            "file": "pages/connections.svelte",
+            "needle": "Recent namespaces"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "executions": {
+      "codedStates": [
+        {
+          "id": "no-results",
+          "text": "A query that matches no runs shows the table empty state",
+          "evidence": {
+            "file": "pages/executions.svelte",
+            "needle": "caption=\"Workflow executions\""
+          }
+        },
+        {
+          "id": "pinned-to-deployment-version",
+          "text": "A query on a Worker Deployment Version lists the open runs pinned to it",
+          "evidence": {
+            "file": "pages/executions.svelte",
+            "needle": "still pinned to orders {pinnedBuild}"
+          }
+        },
+        {
+          "id": "scheduled-runs",
+          "text": "A query on a schedule id lists every run that schedule started",
+          "evidence": {
+            "file": "pages/executions.svelte",
+            "needle": "lists every run {scheduledBy} started"
+          }
+        },
+        {
+          "id": "unfiltered-attributes-caption",
+          "text": "A caption names Search Attributes the captured runs do not carry",
+          "evidence": {
+            "file": "pages/executions.svelte",
+            "needle": "The captured runs carry no {unfiltered.join(', ')}"
+          }
+        },
+        {
+          "id": "server-rejected-query",
+          "text": "A query the server rejects shows the problem beside the filter, not an empty table",
+          "evidence": {
+            "file": "components/typed-filter.svelte",
+            "needle": "error={problem}"
+          }
+        },
+        {
+          "id": "start-request-sent",
+          "text": "A start request was sent, its Run ID is not known yet, and nothing proves it caused a run",
+          "evidence": {
+            "file": "pages/executions.svelte",
+            "needle": "Start request sent"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "run-now": {
+      "codedStates": [
+        {
+          "id": "versioning-rail",
+          "text": "A rail shows the run Worker Deployment Version, behavior and override",
+          "evidence": {
+            "file": "pages/run-now.svelte",
+            "needle": "Worker version, example"
+          }
+        },
+        {
+          "id": "frontier-now-marker",
+          "text": "The frontier draws a now marker across open items",
+          "evidence": {
+            "file": "components/frontier.svelte",
+            "needle": "The \"now\" line"
+          }
+        },
+        {
+          "id": "task-queue-backlog-unreported",
+          "text": "A server that reports no queue statistics says so instead of showing zero",
+          "evidence": {
+            "file": "pages/run-now.svelte",
+            "needle": "The server reports no statistics"
+          }
+        },
+        {
+          "id": "blocker-unknown",
+          "text": "The observations cannot say what the run is waiting for",
+          "evidence": {
+            "file": "pages/run-now.svelte",
+            "needle": "observations cannot say what the run is waiting for"
+          }
+        },
+        {
+          "id": "blocker-explained",
+          "text": "The headline names what the run is waiting for",
+          "evidence": {
+            "file": "pages/run-now.svelte",
+            "needle": "value={headline} status=\"pending\" statusLabel=\"Running\" />"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "run-actions": {
+      "codedStates": [
+        {
+          "id": "version-move-may-not-replay",
+          "text": "A version move may fail the next workflow task if the history does not replay",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "Its history must replay on the new build"
+          }
+        },
+        {
+          "id": "reset-consequences",
+          "text": "A reset plan lists what is known and unknown before it is applied",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "unknown: ['Whether the Workflow changes again"
+          }
+        },
+        {
+          "id": "closed-run-version",
+          "text": "A closed run cannot change version",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "A closed run's version cannot change"
+          }
+        },
+        {
+          "id": "closed-run-cancel",
+          "text": "A closed run has nothing left to cancel",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "There is nothing left to cancel"
+          }
+        },
+        {
+          "id": "closed-run-terminate",
+          "text": "A closed run has nothing left to terminate",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "There is nothing left to terminate"
+          }
+        },
+        {
+          "id": "open-run-delete",
+          "text": "Only a closed run can be deleted",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "Temporal deletes only a closed run"
+          }
+        },
+        {
+          "id": "version-no-worker",
+          "text": "No Worker on the target build is polling, so the move waits in the queue",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "is polling`}"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "attention": {
+      "codedStates": [
+        {
+          "id": "views-not-configured",
+          "text": "Saved views are not configured on this host",
+          "evidence": {
+            "file": "pages/attention.svelte",
+            "needle": "Saved views are not configured here"
+          }
+        },
+        {
+          "id": "enrichment",
+          "text": "A view can be run with exact-Run details",
+          "evidence": {
+            "file": "pages/attention.svelte",
+            "needle": "Look closer at the runs behind recent-failures"
+          }
+        },
+        {
+          "id": "visibility-lag",
+          "text": "Counts come from Visibility, which can lag the server",
+          "evidence": {
+            "file": "pages/attention.svelte",
+            "needle": "Counts come from Visibility, which can lag the server by a few seconds"
+          }
+        },
+        {
+          "id": "nothing-needs-you",
+          "text": "Nothing needs attention in the namespace",
+          "evidence": {
+            "file": "pages/attention.svelte",
+            "needle": "Nothing needs you in"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "command-journal": {
+      "codedStates": [
+        {
+          "id": "receipts-not-configured",
+          "text": "The host has no receipt store",
+          "evidence": {
+            "file": "pages/command-journal.svelte",
+            "needle": "Receipts are not configured here"
+          }
+        },
+        {
+          "id": "reconcile-observation-not-proof",
+          "text": "A reconcile result is what Temporal shows now and does not prove this request caused it",
+          "evidence": {
+            "file": "pages/command-journal.svelte",
+            "needle": "It does not prove that this request caused it"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "project-status": {
+      "codedStates": [
+        {
+          "id": "repeated-snapshots",
+          "text": "The browser takes repeated snapshots and does not watch",
+          "evidence": {
+            "file": "pages/project-status.svelte",
+            "needle": "The browser takes repeated snapshots"
+          }
+        },
+        {
+          "id": "snapshot-headline",
+          "text": "The snapshot headline carries its number and tone",
+          "evidence": {
+            "file": "pages/project-status.svelte",
+            "needle": "Snapshot ${snapshotNumber}"
+          }
+        },
+        {
+          "id": "doctor-not-installed",
+          "text": "The gateway has no doctor handler, which is not a failed check",
+          "evidence": {
+            "file": "pages/project-status.svelte",
+            "needle": "Connection diagnostics need host configuration"
+          }
+        },
+        {
+          "id": "doctor-failed",
+          "text": "Connection diagnostics did not answer",
+          "evidence": {
+            "file": "pages/project-status.svelte",
+            "needle": "Connection diagnostics did not answer"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "run-failure": {
+      "codedStates": [
+        {
+          "id": "did-not-fail",
+          "text": "The run did not fail",
+          "evidence": {
+            "file": "pages/run-failure.svelte",
+            "needle": "This run did not fail"
+          }
+        },
+        {
+          "id": "root-cause",
+          "text": "The root cause is the headline of a failed run",
+          "evidence": {
+            "file": "pages/run-failure.svelte",
+            "needle": "statusLabel=\"Root cause\""
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "task-queue": {
+      "codedStates": [
+        {
+          "id": "stuck-queue",
+          "text": "Tasks are waiting and nothing is polling",
+          "evidence": {
+            "file": "pages/task-queue.svelte",
+            "needle": "statusLabel=\"Stuck\""
+          }
+        },
+        {
+          "id": "healthy-queue",
+          "text": "Pollers keep up with the queue",
+          "evidence": {
+            "file": "pages/task-queue.svelte",
+            "needle": "statusLabel=\"Healthy\""
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "domain-view": {
+      "codedStates": [
+        {
+          "id": "head-of-queue",
+          "text": "The order at the head of the queue and its decision",
+          "evidence": {
+            "file": "pages/domain-view.svelte",
+            "needle": "waiting ${head.waiting}"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "run-messages": {
+      "codedStates": [
+        {
+          "id": "raw-json-unchecked",
+          "text": "Raw JSON is sent exactly as written with nothing checked",
+          "evidence": {
+            "file": "pages/run-messages.svelte",
+            "needle": "Nothing is checked"
+          }
+        },
+        {
+          "id": "no-application-manifest",
+          "text": "No application manifest is configured on the host",
+          "evidence": {
+            "file": "pages/run-messages.svelte",
+            "needle": "No application manifest is configured here"
+          }
+        },
+        {
+          "id": "metadata-query-rejected",
+          "text": "The worker rejected the metadata query",
+          "evidence": {
+            "file": "pages/run-messages.svelte",
+            "needle": "The worker rejected the metadata query"
+          }
+        },
+        {
+          "id": "metadata-needs-worker",
+          "text": "Handler names need a polling worker",
+          "evidence": {
+            "file": "pages/run-messages.svelte",
+            "needle": "Worker metadata cannot be read"
+          }
+        },
+        {
+          "id": "update-receipt-refusal",
+          "text": "A refused update names the update id and says nothing was sent",
+          "evidence": {
+            "file": "pages/run-messages.svelte",
+            "needle": "Nothing was sent by this request"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "schedules": {
+      "codedStates": [
+        {
+          "id": "failing-schedule",
+          "text": "A schedule whose recent runs failed",
+          "evidence": {
+            "file": "pages/schedules.svelte",
+            "needle": "runs failed`}"
+          }
+        },
+        {
+          "id": "schedule-next-run",
+          "text": "A healthy or paused schedule shows its next run",
+          "evidence": {
+            "file": "pages/schedules.svelte",
+            "needle": "statusLabel={selected.state}"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "standalone-activity": {
+      "codedStates": [
+        {
+          "id": "activity-retrying",
+          "text": "An activity retrying shows the attempt and last error",
+          "evidence": {
+            "file": "pages/standalone-activity.svelte",
+            "needle": "Attempt 3 of 5 starts in 8 s"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "batches": {
+      "codedStates": [
+        {
+          "id": "receipts-not-configured",
+          "text": "The host has no receipt store for batches",
+          "evidence": {
+            "file": "pages/batches.svelte",
+            "needle": "Batch receipts are not configured here"
+          }
+        },
+        {
+          "id": "repeated-request-refused",
+          "text": "A repeated start or stop request is refused by the receipt store",
+          "evidence": {
+            "file": "pages/batches.svelte",
+            "needle": "in namespace <code>default</code>"
+          }
+        },
+        {
+          "id": "query-too-large-to-freeze",
+          "text": "A query too large to freeze cannot be prepared",
+          "evidence": {
+            "file": "pages/batches.svelte",
+            "needle": "Freezing reads up to 10 pages of results"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "workflow-chain": {
+      "codedStates": [
+        {
+          "id": "trace-stopped-early",
+          "text": "The trace stopped before every run was read",
+          "evidence": {
+            "file": "pages/workflow-chain.svelte",
+            "needle": "The trace stopped early"
+          }
+        },
+        {
+          "id": "trace-complete",
+          "text": "Every run of the chain was read",
+          "evidence": {
+            "file": "pages/workflow-chain.svelte",
+            "needle": "The trace is complete"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "standalone-nexus": {
+      "codedStates": [
+        {
+          "id": "nexus-completed",
+          "text": "A completed standalone Nexus operation",
+          "evidence": {
+            "file": "pages/standalone-nexus.svelte",
+            "needle": "Completed in 1.4 s"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    }
+  }
+}

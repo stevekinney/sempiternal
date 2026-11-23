@@ -1,0 +1,139 @@
+{
+  "commands": [
+    {
+      "id": "namespace.register",
+      "control": "Register namespace",
+      "reason": "The control is drawn but the inputs the operation needs are not: a specification the prototype does not show."
+    },
+    {
+      "id": "nexus-endpoint.create",
+      "control": "New endpoint",
+      "reason": "The control is drawn but the inputs the operation needs are not: a specification the prototype does not show."
+    },
+    {
+      "id": "nexus-endpoint.update",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "cluster.connect",
+      "control": "Connect cluster",
+      "reason": "The control is drawn but the inputs the operation needs are not: a specification the prototype does not show."
+    },
+    {
+      "id": "workflow.signal-with-start",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "attached-activity.pause",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "attached-activity.resume",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "attached-activity.reset",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "attached-activity.update-options",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "workflow.update-with-start",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "workflow.resume",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "workflow.change-priority",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "standalone-activity.pause",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "standalone-activity.resume",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "standalone-activity.update-options",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "schedule.create",
+      "control": "New schedule",
+      "reason": "The control is drawn but the inputs the operation needs are not: a specification the prototype does not show."
+    },
+    {
+      "id": "schedule.update",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "task-queue.change-configuration",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "worker.update-configuration",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "deployment.create",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "deployment.create-version",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "deployment.set-current",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "deployment.set-manager",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "deployment.update-version-metadata",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "namespace.add-search-attributes",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "workflow-rule.create",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    },
+    {
+      "id": "workflow-rule.trigger",
+      "control": null,
+      "reason": "The prototype draws no control for this command."
+    }
+  ]
+}

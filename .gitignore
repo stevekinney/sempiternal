@@ -10,3 +10,4 @@ test-results/
 packages/temporal-ui/src/generated/
 applications/temporal-ui/src/lib/generated/
 packages/temporal-cli/ui/
+.vitest/
