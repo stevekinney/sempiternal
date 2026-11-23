@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@hono/node-server": "1.19.19",
     "@grpc/grpc-js": "1.14.7",
     "@modelcontextprotocol/sdk": "1.27.1",
     "@temporalio/activity": "catalog:",
@@ -27,6 +28,7 @@
     "long": "catalog:",
     "nexus-rpc": "catalog:",
     "protobufjs": "catalog:",
+    "temporal-mcp": "workspace:*",
     "temporal-web": "workspace:*",
     "zod": "catalog:"
   },

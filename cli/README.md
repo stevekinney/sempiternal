@@ -243,6 +243,8 @@ The first command leaves the bundled UI disabled. The second starts only the UI 
 
 Run `pnpm test:official-temporal` with Docker to verify the separately launched UI and MCP gateway against the official Temporal CLI image running headless. The fixture also starts the official Temporal UI image against the same frontend and removes its containers and network when it finishes. The regular development and CI server paths use the embedded server.
 
+Run `pnpm test:oidc` for the authenticated remote fixture. It starts the bundled UI separately, completes browser sign-in and refresh, and reads an exact Workflow Run from a JWT-protected Temporal server through an mTLS listener. The same fixture reads that Run from an HTTPS MCP client using a separate issuer and token audience.
+
 ## Serve remote MCP over HTTP
 
 ```sh

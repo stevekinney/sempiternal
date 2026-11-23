@@ -87,6 +87,8 @@ Map each JWT `scope` value to an `McpScopeGrant`. Grants allow exact operation I
 
 Send `McpHttpAuditEvent` records to your audit sink. Records include a request ID, timestamp, authenticated principal when available, HTTP status, and operation outcomes. They omit tokens, request arguments, and results. Use a sink that accepts records synchronously. Operation dispatch requires its start record to be accepted. Set `maxBodyBytes` and `maxConcurrentRequests` for the expected load. Defaults are 1 MiB and 32 in-flight requests per handler, with HTTP 429 when the concurrency limit is reached. Apply per-identity rate limits and store audit records at your deployment boundary.
 
+The `pnpm test:oidc` integration runs MCP discovery and a Workflow Describe over HTTPS with an OIDC-issued token for the MCP resource. The gateway reaches the JWT-protected Temporal frontend over mTLS with its own Temporal credential. The fixture verifies that neither endpoint accepts the other's token and that audit records omit both credentials.
+
 ## `temporal-mcp`
 
 | Export | Behavior |

@@ -3,6 +3,8 @@ import {
   createLocalOperatorHost,
   createOperationExecutor,
   installHostOperations,
+  readOperatorToken,
+  resolveOperatorConnection,
 } from 'temporal-web/server';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -31,6 +33,7 @@ import {
   toolkitExecutable,
 } from '../../tooling/temporal-server.ts';
 import { startTemporalServer } from './environment.ts';
+import { verifyRemoteOidc } from './remote-oidc.ts';
 import { cliInvoker, mcpInvoker } from './parity-transports.ts';
 import { fixtureTransport } from './workflow-assertions.ts';
 
@@ -56,36 +59,6 @@ async function reservePorts() {
   }
 }
 
-function updateCookies(cookies: Map<string, string>, response: Response) {
-  for (const header of response.headers.getSetCookie()) {
-    const first = header.split(';', 1)[0] ?? '';
-    const separator = first.indexOf('=');
-    if (separator > 0)
-      cookies.set(first.slice(0, separator), first.slice(separator + 1));
-  }
-}
-
-function cookieHeader(cookies: Map<string, string>) {
-  return [...cookies].map(([name, value]) => `${name}=${value}`).join('; ');
-}
-
-function webTokens(cookies: Map<string, string>) {
-  let encoded = '';
-  for (let index = 0; cookies.has(`user${index}`); index++) {
-    encoded += cookies.get(`user${index}`);
-  }
-  return z
-    .object({ AccessToken: z.string(), IDToken: z.string() })
-    .parse(JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')));
-}
-
-function redirected(response: Response, path: URL) {
-  assert.ok(response.status >= 300 && response.status < 400);
-  const location = response.headers.get('location');
-  assert.ok(location);
-  return new URL(location, path);
-}
-
 const sessionSchema = z.looseObject({
   token: z.looseObject({
     access_token: z.string(),
@@ -95,7 +68,8 @@ const sessionSchema = z.looseObject({
 });
 
 async function verifyOIDC() {
-  const binary = await toolkitExecutable();
+  const binary =
+    process.env.TEMPORAL_NATIVE_EXECUTABLE ?? (await toolkitExecutable());
   await mkdir(ownedRoot, { recursive: true });
   const directory = await mkdtemp(join(ownedRoot, 'oidc-parity-'));
   const namespace = `fixture-oidc-${randomUUID()}`;
@@ -141,8 +115,6 @@ async function verifyOIDC() {
     await using server = await startTemporalServer([namespace], {
       serverExecutable: binary,
       jwksFile,
-      uiPort,
-      uiOIDCConfig,
     });
     const login = execute(
       process.execPath,
@@ -196,45 +168,6 @@ async function verifyOIDC() {
     } finally {
       lines.close();
     }
-    const { stdout: status } = await execute(process.execPath, [
-      operatorEntry,
-      'auth',
-      'status',
-      '--session-file',
-      sessionFile,
-    ]);
-    assert.equal(
-      z.object({ subject: z.string() }).parse(JSON.parse(status)).subject,
-      'fixture-user',
-    );
-    assert.doesNotMatch(status, /access_token|refresh_token/);
-
-    if (process.platform !== 'win32') {
-      const linkedSession = join(directory, 'linked-session.json');
-      await symlink(sessionFile, linkedSession);
-      const statusFor = (path: string) =>
-        execute(process.execPath, [
-          operatorEntry,
-          'auth',
-          'status',
-          '--session-file',
-          path,
-        ]);
-      await assert.rejects(
-        statusFor(linkedSession),
-        /could not use the configured OIDC session/,
-      );
-      await chmod(sessionFile, 0o644);
-      try {
-        await assert.rejects(
-          statusFor(sessionFile),
-          /could not use the configured OIDC session/,
-        );
-      } finally {
-        await chmod(sessionFile, 0o600);
-      }
-    }
-
     const flags = [
       '--address',
       server.address,
@@ -312,41 +245,66 @@ async function verifyOIDC() {
         await connection.close();
       }
 
-      const cookies = new Map<string, string>();
-      const webStart = new URL('/auth/sso?returnUrl=/', uiBase);
-      const webAuthorization = await fetch(webStart, { redirect: 'manual' });
-      updateCookies(cookies, webAuthorization);
-      const webResponse = await authorizationRedirect(
-        redirected(webAuthorization, webStart),
-        webCallback,
-        cookies,
-      );
-      const signedIn = await fetch(webResponse, {
-        redirect: 'manual',
-        headers: { cookie: cookieHeader(cookies) },
-      });
-      assert.equal(redirected(signedIn, webResponse).href, uiBase.href);
-      updateCookies(cookies, signedIn);
-      const uiWorkflow = new URL(
-        `/api/v1/namespaces/${namespace}/workflows/${workflowId}`,
-        uiBase,
-      );
-      const session = webTokens(cookies);
-      const uiRead = await fetch(uiWorkflow, {
-        headers: {
-          cookie: cookieHeader(cookies),
-          authorization: `Bearer ${session.AccessToken}`,
-          'authorization-extras': session.IDToken,
+      await verifyRemoteOidc({
+        address: server.address,
+        binary,
+        directory,
+        namespace,
+        workflowId,
+        runId,
+        readTemporalToken: async () => {
+          const token = await readOperatorToken(
+            await resolveOperatorConnection({
+              address: server.address,
+              tls: false,
+              oidcSessionFile: sessionFile,
+            }),
+          );
+          assert.ok(token);
+          return token;
         },
+        uiPort,
+        uiOIDCConfig,
       });
-      assert.equal(uiRead.status, 200);
 
-      const webRefresh = await fetch(new URL('/auth/refresh', uiBase), {
-        headers: { cookie: cookieHeader(cookies) },
-      });
-      assert.equal(webRefresh.status, 200);
-      updateCookies(cookies, webRefresh);
-      assert.ok(webTokens(cookies).AccessToken !== session.AccessToken);
+      const { stdout: status } = await execute(process.execPath, [
+        operatorEntry,
+        'auth',
+        'status',
+        '--session-file',
+        sessionFile,
+      ]);
+      assert.equal(
+        z.object({ subject: z.string() }).parse(JSON.parse(status)).subject,
+        'fixture-user',
+      );
+      assert.doesNotMatch(status, /access_token|refresh_token/);
+
+      if (process.platform !== 'win32') {
+        const linkedSession = join(directory, 'linked-session.json');
+        await symlink(sessionFile, linkedSession);
+        const statusFor = (path: string) =>
+          execute(process.execPath, [
+            operatorEntry,
+            'auth',
+            'status',
+            '--session-file',
+            path,
+          ]);
+        await assert.rejects(
+          statusFor(linkedSession),
+          /could not use the configured OIDC session/,
+        );
+        await chmod(sessionFile, 0o644);
+        try {
+          await assert.rejects(
+            statusFor(sessionFile),
+            /could not use the configured OIDC session/,
+          );
+        } finally {
+          await chmod(sessionFile, 0o600);
+        }
+      }
 
       current.token.expiry = new Date(0).toISOString();
       current.token.refresh_token = 'invalid-fixture-refresh-token';
@@ -429,5 +387,5 @@ async function verifyOIDC() {
 
 await verifyOIDC();
 console.log(
-  'Verified OIDC browser login, Temporal JWT authorization, refresh, and logout through the CLI, MCP, gateway, and bundled Web UI.',
+  'Verified OIDC login, refresh, and logout, plus standalone UI and HTTPS MCP access to the same JWT-authenticated Temporal Run over mTLS.',
 );

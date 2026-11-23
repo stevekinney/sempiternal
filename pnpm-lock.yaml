@@ -458,6 +458,9 @@ importers:
       '@grpc/grpc-js':
         specifier: 1.14.7
         version: 1.14.7
+      '@hono/node-server':
+        specifier: 1.19.19
+        version: 1.19.19(hono@4.13.19)
       '@modelcontextprotocol/sdk':
         specifier: 1.27.1
         version: 1.27.1(supports-color@8.1.1)(zod@4.6.7)
@@ -497,6 +500,9 @@ importers:
       protobufjs:
         specifier: 'catalog:'
         version: 8.8.1
+      temporal-mcp:
+        specifier: workspace:*
+        version: link:../../packages/temporal-mcp
       temporal-web:
         specifier: workspace:*
         version: link:../../packages/temporal-web
