@@ -64,7 +64,7 @@ export function builtCommandsInPlan(plan: string): Set<string> {
 }
 
 export function checkScope(repositoryRoot: string): string[] {
-  const kit = join(repositoryRoot, 'packages/temporal-ui');
+  const kit = join(repositoryRoot, 'packages/components');
   const read = <T>(path: string) =>
     JSON.parse(readFileSync(join(kit, path), 'utf8')) as T;
   const manifest = read<{

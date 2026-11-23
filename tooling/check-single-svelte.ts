@@ -126,7 +126,7 @@ async function runCheck(options: {
     });
     const importers = {
       'application file': join(application, 'src/routes/+layout.svelte'),
-      'kit file': join(root, 'packages/temporal-ui/src/index.ts'),
+      'kit file': join(root, 'packages/components/src/index.ts'),
       'Cinder file': join(
         defaultCinderDirectory,
         'src/components/button/button.svelte',

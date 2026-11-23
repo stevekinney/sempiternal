@@ -15,13 +15,13 @@ const route = {
 
 function fixture(review: string): string {
   const root = mkdtempSync(join(tmpdir(), 'review-'));
-  mkdirSync(join(root, 'packages/temporal-ui'), { recursive: true });
+  mkdirSync(join(root, 'packages/components'), { recursive: true });
   writeFileSync(
-    join(root, 'packages/temporal-ui/route-manifest.json'),
+    join(root, 'packages/components/route-manifest.json'),
     JSON.stringify({ routes: [route] }),
   );
   writeFileSync(
-    join(root, 'packages/temporal-ui/accepted-departures.json'),
+    join(root, 'packages/components/accepted-departures.json'),
     JSON.stringify({ departures: [{ id: 'known-departure' }] }),
   );
   mkdirSync(join(root, 'documentation/temporal-ui/evidence/m1'), {

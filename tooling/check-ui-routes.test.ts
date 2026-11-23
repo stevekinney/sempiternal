@@ -20,9 +20,9 @@ const manifest = {
 
 function fixture(): string {
   const root = mkdtempSync(join(tmpdir(), 'routes-'));
-  mkdirSync(join(root, 'packages/temporal-ui/src/pages'), { recursive: true });
+  mkdirSync(join(root, 'packages/components/src/pages'), { recursive: true });
   writeFileSync(
-    join(root, 'packages/temporal-ui/route-manifest.json'),
+    join(root, 'packages/components/route-manifest.json'),
     JSON.stringify(manifest),
   );
   mkdirSync(join(root, 'applications/temporal-ui/src/routes/[...unbuilt]'), {
@@ -44,11 +44,11 @@ const page = (root: string, path: string) => {
   );
 };
 const built = (root: string, id: string) => {
-  mkdirSync(join(root, 'packages/temporal-ui/src/pages', id), {
+  mkdirSync(join(root, 'packages/components/src/pages', id), {
     recursive: true,
   });
   writeFileSync(
-    join(root, 'packages/temporal-ui/src/pages', id, 'index.ts'),
+    join(root, 'packages/components/src/pages', id, 'index.ts'),
     '',
   );
 };

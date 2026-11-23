@@ -33,7 +33,7 @@ export function loadManifest(repositoryRoot: string): ManifestRoute[] {
   return (
     JSON.parse(
       readFileSync(
-        join(repositoryRoot, 'packages/temporal-ui/route-manifest.json'),
+        join(repositoryRoot, 'packages/components/route-manifest.json'),
         'utf8',
       ),
     ) as { routes: ManifestRoute[] }
@@ -43,7 +43,7 @@ export function loadManifest(repositoryRoot: string): ManifestRoute[] {
 export function loadDepartureIds(repositoryRoot: string): Set<string> {
   const file = JSON.parse(
     readFileSync(
-      join(repositoryRoot, 'packages/temporal-ui/accepted-departures.json'),
+      join(repositoryRoot, 'packages/components/accepted-departures.json'),
       'utf8',
     ),
   ) as { departures: { id: string }[] };

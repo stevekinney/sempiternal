@@ -33,7 +33,7 @@ function* pageDirectories(
 }
 
 export function checkRoutes(repositoryRoot: string): string[] {
-  const kit = join(repositoryRoot, 'packages/temporal-ui');
+  const kit = join(repositoryRoot, 'packages/components');
   const routes = join(repositoryRoot, 'applications/temporal-ui/src/routes');
   const manifest = JSON.parse(
     readFileSync(join(kit, 'route-manifest.json'), 'utf8'),

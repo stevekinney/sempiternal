@@ -2,7 +2,7 @@
   import '../../../src/app.css';
   import '@lostgradient/cinder';
   import { SideNavigation } from '@lostgradient/cinder';
-  import { setTemporalUiHost } from 'temporal-ui';
+  import { setTemporalUiHost } from '@temporal-toolkit/components';
 
   // A kit consumer that renders Cinder components whose parts talk through Svelte context
   // (a navigation group provides context its items read). If the kit and Cinder resolved two

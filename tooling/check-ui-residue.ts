@@ -82,7 +82,7 @@ if (import.meta.main) {
     process.argv.slice(2).length > 0
       ? process.argv.slice(2)
       : [
-          join(root, 'packages/temporal-ui/src'),
+          join(root, 'packages/components/src'),
           join(root, 'applications/temporal-ui/src'),
         ];
   let failures = 0;

@@ -1,6 +1,6 @@
-// Generates the gitignored registry files from `packages/temporal-ui/route-manifest.json` and the
-// page folders that exist (`packages/temporal-ui/src/pages/<route-id>/index.ts`):
-//   packages/temporal-ui/src/generated/{pages,links,route-ids}.ts
+// Generates the gitignored registry files from `packages/components/route-manifest.json` and the
+// page folders that exist (`packages/components/src/pages/<route-id>/index.ts`):
+//   packages/components/src/generated/{pages,links,route-ids}.ts
 //   applications/temporal-ui/src/lib/generated/routes.ts
 // A route is built when its page folder exists. Every build, typecheck, dev and unit script runs
 // this first, so no workstream edits a shared registry file.
@@ -20,7 +20,7 @@ type ManifestRoute = {
 };
 
 const root = join(import.meta.dirname, '..');
-const kit = join(root, 'packages/temporal-ui');
+const kit = join(root, 'packages/components');
 const application = join(root, 'applications/temporal-ui');
 
 const camel = (identifier: string) =>

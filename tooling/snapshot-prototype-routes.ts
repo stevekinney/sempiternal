@@ -1,4 +1,4 @@
-// Writes `packages/temporal-ui/route-manifest.json` from the read-only prototype, or with
+// Writes `packages/components/route-manifest.json` from the read-only prototype, or with
 // `--check` re-reads the prototype and compares it with the committed manifest. The prototype
 // is a machine-local directory (override with TEMPORAL_UI_PROTOTYPE_DIRECTORY). It is read, never
 // written.
@@ -17,7 +17,7 @@ export const prototypeDirectory =
 const repositoryRoot = join(import.meta.dirname, '..');
 export const manifestPath = join(
   repositoryRoot,
-  'packages/temporal-ui/route-manifest.json',
+  'packages/components/route-manifest.json',
 );
 export const codedStatesPath = join(
   repositoryRoot,

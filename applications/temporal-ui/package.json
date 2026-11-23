@@ -1,5 +1,5 @@
 {
-  "name": "@temporal-toolkit/temporal-ui-app",
+  "name": "temporal-ui",
   "type": "module",
   "private": true,
   "imports": {
@@ -19,7 +19,7 @@
     "openid-client": "catalog:",
     "svelte": "catalog:",
     "temporal-svelte": "workspace:*",
-    "temporal-ui": "workspace:*",
+    "@temporal-toolkit/components": "workspace:*",
     "temporal-web": "workspace:*",
     "zod": "catalog:"
   },

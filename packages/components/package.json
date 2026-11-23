@@ -1,5 +1,5 @@
 {
-  "name": "temporal-ui",
+  "name": "@temporal-toolkit/components",
   "version": "0.1.0",
   "description": "Svelte 5 pages for operating Temporal OSS",
   "type": "module",

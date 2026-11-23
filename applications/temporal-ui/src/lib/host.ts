@@ -2,7 +2,11 @@
 // this application links every page to every other. A different host could pass fewer builders
 // (or none) and the pages would render plain text instead.
 
-import type { PageLinks, TemporalUiHost, TemporalUiSearch } from 'temporal-ui';
+import type {
+  PageLinks,
+  TemporalUiHost,
+  TemporalUiSearch,
+} from '@temporal-toolkit/components';
 import { routeRegistry } from './generated/routes.js';
 import { buildPath } from './route-registry.js';
 

@@ -2,13 +2,13 @@
 
 This plan turns the 26-route prototype at `~/Developer/corvidae/tmp/temporal-ui-design` into a publishable page kit and a SvelteKit app, wired to the real gateway in `temporal-web` and `temporal-svelte`. It is written for executors who have no memory outside this file, the repository and git history. Every criterion is binary and every milestone ends with commands that must exit 0.
 
-Notation used throughout: `kit/` means `packages/temporal-ui/`, `app/` means `applications/temporal-ui/`, and "the prototype" means the read-only directory above. All paths are relative to the worktree `/Users/stevekinney/.agent-worktrees/claude/temporal-toolkit-ui` on branch `temporal-ui`. Nothing is written to `~/Developer/temporal-toolkit`, and no branch is ever switched.
+"The prototype" means the read-only directory above. The kit is `packages/components/` (package `@temporal-toolkit/components`) and the app is `applications/temporal-ui/` (package `temporal-ui`). All paths are relative to the worktree `/Users/stevekinney/.agent-worktrees/claude/temporal-toolkit-ui` on branch `temporal-ui`. Nothing is written to `~/Developer/temporal-toolkit`, and no branch is ever switched.
 
 ## Goals
 
 - Implement every shipping prototype route as a real page that reads and writes through the gateway, never through sample data.
-- Ship the pages as a kit (`kit/`) whose pages are self-contained, whose cross-links are optional, and whose routing and connection scope come from the host.
-- Ship a SvelteKit app (`app/`) that assembles the kit, hosts the gateway for several connections under local trust, and adds a persistent connection switcher and namespace switcher to the shell.
+- Ship the pages as a kit (`packages/components/`) whose pages are self-contained, whose cross-links are optional, and whose routing and connection scope come from the host.
+- Ship a SvelteKit app (`applications/temporal-ui/`) that assembles the kit, hosts the gateway for several connections under local trust, and adds a persistent connection switcher and namespace switcher to the shell.
 - Launch it two ways: the app replaces the Go `ui-server` behind the CLI's existing `--ui` flag (reimplementing OIDC callback handling and `/healthz`), and a standalone `temporal ui` command points the same app at any server.
 - Consume Cinder from local source with a `link:` dependency during development, then pin a newly published Cinder version at the end.
 - Build only what the prototype draws. Commands named in route notes but not drawn are listed under "Needs design before build" and are not built.
@@ -30,13 +30,13 @@ The prototype's `src/routes.ts` has 26 route ids. They split as follows, and eve
 Three layers, each physically deletable:
 
 - `temporal-web` and `temporal-svelte` already exist: the gateway and its resources.
-- `kit/` (package name `temporal-ui`) holds pages and shared components. It knows nothing about SvelteKit routing, cookies or Node.
-- `app/` (package name `@temporal-toolkit/temporal-ui-app`, `private: true`) holds SvelteKit routes, the gateway mount, the connection registry, session, the shell and the launch entry. It knows nothing about page internals.
+- `packages/components/` (package name `@temporal-toolkit/components`) holds pages and shared components. It knows nothing about SvelteKit routing, cookies or Node.
+- `applications/temporal-ui/` (package name `temporal-ui`, `private: true`) holds SvelteKit routes, the gateway mount, the connection registry, session, the shell and the launch entry. It knows nothing about page internals.
 
 Kit build and layout follow `packages/temporal-svelte`: `svelte-package -i src`, `files: ["dist"]`, exports with `types`, `svelte` and `default` conditions, peer dependencies `svelte ~5.58.0`, `temporal-svelte`, `temporal-web` and `@lostgradient/cinder`, `sideEffects: ["**/*.css"]`. Exports use patterns (`"./pages/*"`) so no later workstream edits `package.json`.
 
 ```
-kit/
+packages/components/
   route-manifest.json         snapshot of prototype routes (frozen after M0)
   src/
     host/                     host contract (context, scope, links type)
@@ -49,7 +49,7 @@ kit/
     pages/<route-id>/         unit and component tests for that page only
 ```
 
-The host contract (`kit/src/host/`):
+The host contract (`packages/components/src/host/`):
 
 - `getTemporalUiHost` and `setTemporalUiHost` come from Svelte's `createContext`, storing a getter so scope changes stay reactive, mirroring `setTemporalTransport(() => transport)` in `temporal-svelte/src/context.ts`.
 - `scope`: `{ connectionId: string; namespace?: string }`. Connection-level pages need only `connectionId`. A page never takes scope as a prop, so it cannot be pointed at a scope the host did not grant.
@@ -63,11 +63,11 @@ Page props are only the route parameters the page owns, for example `{ workflowI
 
 This removes shared-file edits between parallel workstreams.
 
-- `kit/route-manifest.json` is written once by `tooling/snapshot-prototype-routes.ts` (reads the prototype, never writes to it) and committed. Per route id it holds `group`, `label`, `pattern` exactly as in the prototype, `listPattern` for the five required-parameter ids, `parameters`, `shipped`, `kitPage`, and the prototype `notes` (`reads`, `live`, `commands`, `states`). It is frozen after M0.
-- `tooling/generate-ui-registry.ts` reads the manifest and globs `kit/src/pages/*/index.ts`. It writes gitignored files: `kit/src/generated/{pages,links,route-ids}.ts` and `app/src/lib/generated/routes.ts` (patterns, built status, parameter names). A route is built when its page folder exists.
+- `packages/components/route-manifest.json` is written once by `tooling/snapshot-prototype-routes.ts` (reads the prototype, never writes to it) and committed. Per route id it holds `group`, `label`, `pattern` exactly as in the prototype, `listPattern` for the five required-parameter ids, `parameters`, `shipped`, `kitPage`, and the prototype `notes` (`reads`, `live`, `commands`, `states`). It is frozen after M0.
+- `tooling/generate-ui-registry.ts` reads the manifest and globs `packages/components/src/pages/*/index.ts`. It writes gitignored files: `packages/components/src/generated/{pages,links,route-ids}.ts` and `applications/temporal-ui/src/lib/generated/routes.ts` (patterns, built status, parameter names). A route is built when its page folder exists.
 - Every build, typecheck, dev and unit script runs the generator first as an explicit command in the script text (`node ../../tooling/generate-ui-registry.ts && ...`), so each script is self-contained and does not depend on `pre*` hooks.
-- Unbuilt route ids are served by one catch-all route, `app/src/routes/[...unbuilt]/+page.svelte` with `+page.server.ts`. It matches the generated patterns (both `pattern` and `listPattern`), renders a "This page is not built yet" state with `data-route-status="unbuilt"` and `data-route-id`, and returns 404 for paths that match no registry pattern. SvelteKit prefers any specific route, so a workstream adds its route directory and the placeholder disappears with no shared edit.
-- `tooling/check-ui-routes.ts` fails when a built kit page has no matching `+page.svelte` in `app/src/routes` at its `pattern` (and `listPattern`), or when a route file exists for an id the manifest does not know.
+- Unbuilt route ids are served by one catch-all route, `applications/temporal-ui/src/routes/[...unbuilt]/+page.svelte` with `+page.server.ts`. It matches the generated patterns (both `pattern` and `listPattern`), renders a "This page is not built yet" state with `data-route-status="unbuilt"` and `data-route-id`, and returns 404 for paths that match no registry pattern. SvelteKit prefers any specific route, so a workstream adds its route directory and the placeholder disappears with no shared edit.
+- `tooling/check-ui-routes.ts` fails when a built kit page has no matching `+page.svelte` in `applications/temporal-ui/src/routes` at its `pattern` (and `listPattern`), or when a route file exists for an id the manifest does not know.
 
 ### Route patterns
 
@@ -81,19 +81,19 @@ Patterns come from the prototype, with `:name` becoming `[name]`:
 
 ### Gateway host for several connections under local trust
 
-The gateway mount is `app/src/routes/temporal/[connectionId]/+server.ts`. Putting the connection in the URL path selects the executor with no body inspection, which removes the request-body peek the earlier proposal needed.
+The gateway mount is `applications/temporal-ui/src/routes/temporal/[connectionId]/+server.ts`. Putting the connection in the URL path selects the executor with no body inspection, which removes the request-body peek the earlier proposal needed.
 
-- `app/src/lib/server/connections.ts` holds a registry `Map<connectionId, { operator, connection, settings }>` built lazily from profiles via `resolveOperatorConnection` (`packages/temporal-web/src/operator-configuration.ts`). Profiles come from `TEMPORAL_UI_PROFILES_FILE` or the default profiles location the CLI uses.
-- `withConfiguredTemporalOperator` is callback-scoped and closes the connection on return, so it cannot be a long-lived host. `operator-factory.ts` replicates its body (`Connection.lazy`, `Client`, data converter via `configuredOperatorCodec`, `createTemporalOperator`, per-call bearer token read, `connection.withApiKey`) and keeps it open. A grep guard forbids importing `withConfiguredTemporalOperator` under `app/src/lib/server`.
+- `applications/temporal-ui/src/lib/server/connections.ts` holds a registry `Map<connectionId, { operator, connection, settings }>` built lazily from profiles via `resolveOperatorConnection` (`packages/temporal-web/src/operator-configuration.ts`). Profiles come from `TEMPORAL_UI_PROFILES_FILE` or the default profiles location the CLI uses.
+- `withConfiguredTemporalOperator` is callback-scoped and closes the connection on return, so it cannot be a long-lived host. `operator-factory.ts` replicates its body (`Connection.lazy`, `Client`, data converter via `configuredOperatorCodec`, `createTemporalOperator`, per-call bearer token read, `connection.withApiKey`) and keeps it open. A grep guard forbids importing `withConfiguredTemporalOperator` under `applications/temporal-ui/src/lib/server`.
 - `authenticate(request)` returns a `RequestContext` whose scope is `{ connectionId: <path parameter>, authorizationKey: <session cookie> }`. The cookie is an `httpOnly`, `sameSite=strict` random value issued by `session.ts` and rotated on sign-out.
-- `app/src/lib/server/authorization.ts` exports `localTrustAuthorization`, the only place the policy lives and the replaceable gateway authorization hook. It allows any namespace on a configured connection, allows connection-level resources only on the request's own `connectionId`, and allows resource kind `cluster` only when the profile permits it. This differs on purpose from `withConfiguredTemporalOperator`, which allows exactly one namespace, because the UI lists and switches namespaces.
+- `applications/temporal-ui/src/lib/server/authorization.ts` exports `localTrustAuthorization`, the only place the policy lives and the replaceable gateway authorization hook. It allows any namespace on a configured connection, allows connection-level resources only on the request's own `connectionId`, and allows resource kind `cluster` only when the profile permits it. This differs on purpose from `withConfiguredTemporalOperator`, which allows exactly one namespace, because the UI lists and switches namespaces.
 - M0-C first reads `packages/temporal-web/src/server/handler.ts`, `references.ts` and the executor to confirm how the envelope's claimed context is checked against the `RequestContext`, and records the result in a code comment and a test.
 - Optional operation groups are installed by supplying their options. Defaults for the local app, a decision made here and reported: `receiptStore`, `viewsDirectory` and artifacts live under `$TEMPORAL_UI_DATA_DIRECTORY` (default: the operating system's per-user data directory plus `temporal-ui`), in one subdirectory per connection id; `payloads` uses the profile's configured codec endpoint through a server-side resolver; `doctor`, `workflowStreams`, `host`, `workerFleet` and `applicationManifest` are configured from the profile. A page for an uninstalled group renders `CapabilityReason` with kind `not-installed` or `host-configuration`, and never hides.
 - Commands rely on the handler's Origin rule. The app passes `event.url.origin`. The launcher and any proxy must preserve the public origin, and a test posts a command without an Origin header and expects `FORBIDDEN`.
 
 ### Shell, connection switcher and namespace switcher
 
-- `app/src/routes/+layout.server.ts` loads the profile list (no gRPC call, connections are lazy). The shell renders the connection switcher from it and a namespace switcher from a client-side `namespace.list` read through the gateway.
+- `applications/temporal-ui/src/routes/+layout.server.ts` loads the profile list (no gRPC call, connections are lazy). The shell renders the connection switcher from it and a namespace switcher from a client-side `namespace.list` read through the gateway.
 - Both switchers drive the URL. Switching connection goes to `/connections/<id>/namespaces`. Switching namespace keeps the current route id when it has no namespace-specific parameters (executions, settings, schedules list, and so on) and otherwise goes to that namespace's attention page. Both are persisted by an `httpOnly` cookie `temporal-ui-last-namespace.<connectionId>` read by the root redirect.
 - Navigation renders the six prototype groups other than Design (Connection, Namespace, Executions, Workflow run, Platform, Namespace administration) as Cinder `SideNavigation` at 1280 px and a `Collapsible` labelled `All pages` at 390 px. Workflow run entries appear only when a run is in scope.
 
@@ -129,7 +129,7 @@ Always read `error.detail.outcome` and `retry`. `UNKNOWN_OUTCOME` routes to `rec
 | namespace-settings | `namespace.describe`, `namespace.search-attributes`, `workflow-rule.*` | none | `namespace.update`, `namespace.remove-search-attributes`, `workflow-rule.delete` |
 | domain-view | `workflow.search`, `workflow.query` | `workflow-stream.poll` | the signal or update the registered contract names |
 
-The table is the result of applying one scope rule to every command in the route notes. A command is built when a labelled control for it appears in the prototype page code and every input the operation needs is drawn or comes from the page's own context (an identity, never a typed value). Whether the prototype wired a handler to the button is irrelevant, because the kit supplies the operation and the shared outcome states (plan review, reconcile, capability reasons). Under this rule `Trigger now`, `Pause`, `Resume` (`schedules.svelte:70-71`), `Pause this run` (`run-actions.svelte:378`), both Export buttons (`run-actions.svelte:384,389`) and `Set ramp` (`deployments.svelte:56`, a drawn Slider) are built even though they are bare buttons in the prototype, and retention and archival (`namespace.update`) are built because their Select and Toggle are drawn. `Register namespace`, `New endpoint`, `Connect cluster` and `New schedule` are excluded because the inputs the operation needs (a namespace specification, an endpoint target, a cluster address, a schedule specification) are not drawn anywhere. `kit/drawn-commands.json` records `control`, `inputs` and prototype evidence per command, and `tooling/check-ui-scope.ts` fails when `drawn` disagrees with the rule, when the built set differs from the table, or when the `drawn: false` set differs from `kit/excluded-commands.json`.
+The table is the result of applying one scope rule to every command in the route notes. A command is built when a labelled control for it appears in the prototype page code and every input the operation needs is drawn or comes from the page's own context (an identity, never a typed value). Whether the prototype wired a handler to the button is irrelevant, because the kit supplies the operation and the shared outcome states (plan review, reconcile, capability reasons). Under this rule `Trigger now`, `Pause`, `Resume` (`schedules.svelte:70-71`), `Pause this run` (`run-actions.svelte:378`), both Export buttons (`run-actions.svelte:384,389`) and `Set ramp` (`deployments.svelte:56`, a drawn Slider) are built even though they are bare buttons in the prototype, and retention and archival (`namespace.update`) are built because their Select and Toggle are drawn. `Register namespace`, `New endpoint`, `Connect cluster` and `New schedule` are excluded because the inputs the operation needs (a namespace specification, an endpoint target, a cluster address, a schedule specification) are not drawn anywhere. `packages/components/drawn-commands.json` records `control`, `inputs` and prototype evidence per command, and `tooling/check-ui-scope.ts` fails when `drawn` disagrees with the rule, when the built set differs from the table, or when the `drawn: false` set differs from `packages/components/excluded-commands.json`.
 
 Every operation id in the table, and every other id this plan names (about 90), was grepped against `packages/temporal-web/src` and `packages/temporal-cli/src` and found, including `task-queue.diagnose`, `deployment.delete-version`, `deployment.delete`, `batch.stop`, `view.export` and `view.import`. In particular `server.system-info`, `server.cluster-info`, `server.health` and `server.index-search-attributes` are defined by `serverRead` in `packages/temporal-web/src/operations/administration.ts`. The earlier "server.* does not exist" gap is deleted. The id the prototype notes call `workflow.cancel` is `workflow.request-cancellation` in `packages/temporal-web/src/workflow.ts`; pages use that id.
 
@@ -142,7 +142,7 @@ Every command page supports both paths. `connection.capabilities` returns `dispa
 - One place names the dependency: the `pnpm-workspace.yaml` catalog entry `'@lostgradient/cinder': link:/Users/stevekinney/Developer/corvidae/components/cinder`, with both new packages declaring `"@lostgradient/cinder": "catalog:"`. The path is absolute because this worktree lives under `~/.agent-worktrees/claude`, where a relative link to the sibling `corvidae` checkout would point at the wrong place. M0-B tests that pnpm 12.21.0 accepts `link:` in a catalog. If it does not, the fallback is the same absolute spec in each package's `package.json` plus a workspace `overrides` entry, and the swap in M5 touches those places. Do not use `file:` or `workspace:`.
 - `link:` installs nothing from Cinder's own `package.json`, so its `catalog:` and `workspace:*` dependencies never reach pnpm. Cinder's own dependencies resolve through its real path into corvidae's Bun tree.
 - Duplicate Svelte runtime. Cinder resolves `svelte` from its own tree: `~/Developer/corvidae/components/cinder/node_modules/svelte` is 5.57.1 while the toolkit catalog pins 5.58.0. Through a `link:`, Vite follows the symlink to the real path, so Cinder's `.svelte` files can import a second runtime that breaks context and effect scheduling. The earlier spike measured only Vite's optimizer output on Node 26 and did not run a negative control, and `vite-plugin-svelte` already dedupes Svelte by default, so the explicit settings below are a belt-and-braces guard against bypassing resolvers and the check is written to prove the outcome rather than the settings:
-  - `app/vite.config.ts` sets `resolve: { dedupe: ['svelte'] }`, aliases `svelte` and `svelte/*` to the app's copy (regular expression alias on `^svelte(/.*)?$` resolved from the app's own `node_modules`), and sets `ssr: { noExternal: ['@lostgradient/cinder', '@lostgradient/markdown', 'temporal-ui'] }`.
+  - `applications/temporal-ui/vite.config.ts` sets `resolve: { dedupe: ['svelte'] }`, aliases `svelte` and `svelte/*` to the app's copy (regular expression alias on `^svelte(/.*)?$` resolved from the app's own `node_modules`), and sets `ssr: { noExternal: ['@lostgradient/cinder', '@lostgradient/markdown', '@temporal-toolkit/components'] }`.
   - The kit's own Vitest browser configuration repeats the dedupe and alias.
   - Proof is mechanical: `tooling/check-single-svelte.ts` (M0-B) builds the app to a scratch directory with `build.sourcemap: true`, reads every `.map` file, takes each `sources` entry that contains `/node_modules/svelte/`, resolves it against the map's directory and `realpath`s it, walks up to the package root and reads that `package.json` version, and asserts the set of distinct versions is exactly `{5.58.0}`. Reading the version from the package root works for pnpm and Bun layouts alike (`.pnpm/svelte@x` and `.bun/svelte@x`). It also runs a Vite `pluginContainer.resolveId('svelte/internal/client', importer)` probe for three importers (an app file, a kit file, and Cinder's real-path `src/components/button/button.svelte`) and asserts one identical resolved path. A browser test (below) proves a Cinder component that uses context renders inside a kit page.
   - The 5.57.1 versus 5.58.0 skew is recorded as a Cinder gap.
@@ -151,14 +151,14 @@ Every command page supports both paths. `connection.capabilities` returns `dispa
 - Generated, gitignored Cinder files (`src/styles/tokens-base.css`, `token-utilities.css`, the token registry, `.metadata/`, `.types/`) must exist before Vite starts and `.types` was stale on disk during research. `tooling/ensure-cinder-generated.ts` runs `bun run metadata` and `bun run types` inside the Cinder directory when an output is missing or older than `src/index.ts`, and fails with an actionable message when Bun or the directory is absent. Needing Bun for this step is a deliberate exception to the Node and pnpm toolchain in `tooling/toolchain.json`, limited to the local-source phase and removed by the M5 pin. Package scripts (`typecheck`, `build`, `dev`, `test:unit` of both packages) run it with `--check` only, which fails with instructions and never writes into the Cinder checkout. The root `cinder:prepare` script is the single place that generates, and the root `build` and `test:unit` run it first.
 - CI policy, a decision and not an open question: until M5-D the branch carries a machine-local `link:` and is not pushed to a ref that runs `.github/workflows/verify.yml`, so hosted CI never sees an uninstallable lockfile. `verify` and `typecheck` need Bun and the corvidae checkout at `/Users/stevekinney/Developer/corvidae` until M5-D, so they cannot run on hosted CI or another machine before then. M0-H adds the new checks to `verify` only after every script it names exists. M5-D is the gate for hosted CI, and it replaces the link with a published version. `verify` already includes every new check, so the existing workflow step needs no edit beyond what M5-C finds missing when it runs `pnpm verify`. Local gates run on this machine with the corvidae checkout present.
 - Cold SSR through the root barrel took about 56 s and a build about 25 s in the spike. Accepted for the local-source phase.
-- `guardThemeTransitions()` and `trackInputModality()` are called once from `app/src/lib/guards.ts` in the root layout's `onMount`.
-- The three prototype `:global` overrides (icon-only `.cinder-copy-button`, `.cinder-payload-inspector__title`, `.cinder-description-list__row[data-cinder-linked] dd`) live in `app/src/lib/shell/cinder-overrides.css` inside `@layer app.overrides`. `tooling/check-cinder-overrides.ts` compares the rule count to `app/src/lib/shell/cinder-overrides.budget.json` (value 3) and fails when it is exceeded.
+- `guardThemeTransitions()` and `trackInputModality()` are called once from `applications/temporal-ui/src/lib/guards.ts` in the root layout's `onMount`.
+- The three prototype `:global` overrides (icon-only `.cinder-copy-button`, `.cinder-payload-inspector__title`, `.cinder-description-list__row[data-cinder-linked] dd`) live in `applications/temporal-ui/src/lib/shell/cinder-overrides.css` inside `@layer app.overrides`. `tooling/check-cinder-overrides.ts` compares the rule count to `applications/temporal-ui/src/lib/shell/cinder-overrides.budget.json` (value 3) and fails when it is exceeded.
 - Cinder may be changed only when a milestone cannot proceed without it. Every change is recorded in `documentation/temporal-ui/cinder-changes.md` (path, reason, milestone) and reported separately.
 - Publish-time swap (M5-D): change the single catalog entry to the exact published version, delete `ensure-cinder-generated.ts` and the Bun requirement, drop the `@lostgradient/markdown` `noExternal` entry only if a test shows the published markdown loads on Node 22.23.2, and keep the dedupe and alias.
 
 ### Testing strategy
 
-Runner decision. The repository's `test:unit` scripts are `tsx --test 'test/*.unit.test.ts'`, and tsx cannot compile `.svelte` files or runes. Vitest is added to the catalog and used by `kit/` and `app/`:
+Runner decision. The repository's `test:unit` scripts are `tsx --test 'test/*.unit.test.ts'`, and tsx cannot compile `.svelte` files or runes. Vitest is added to the catalog and used by `packages/components/` and `applications/temporal-ui/`:
 
 - `vitest`, `@vitest/browser-playwright` and `vitest-browser-svelte` are added to `pnpm-workspace.yaml` (M0-E), at the newest releases that are at least two weeks old, confirmed with `pnpm view <name> time --json` and `pnpm view vitest-browser-svelte peerDependencies`. M0-E records the chosen versions in the commit message and fails if `vitest-browser-svelte` does not accept Svelte 5.58.0.
 - Two Vitest projects per package: `logic` (Node, files `test/**/*.unit.test.ts`, with the Svelte plugin so `.svelte.ts` rune files work) and `component` (real Chromium through the Playwright provider, files `test/**/*.component.test.ts`). Both are run by `test:unit` as `vitest run`, so the root `pnpm test:unit` picks them up. Component tests run in real Chromium, never a DOM shim.
@@ -167,17 +167,17 @@ Runner decision. The repository's `test:unit` scripts are `tsx --test 'test/*.un
 Layers:
 
 - Unit and component: status-word tone maps, link builders and encoding, query-to-criteria, run derivations, capability kind precedence, plan state machine, `CapabilityReason` rendering, link-or-text rendering.
-- Stubbed gateway (`temporal-ui-stubbed` Playwright project): every designed state is a test that intercepts `POST /temporal/<connectionId>` with `page.route` and returns typed envelopes. `app/tests/support/gateway-stub.ts` validates each stubbed response against the operation's output schema and throws when a stub drifts.
+- Stubbed gateway (`temporal-ui-stubbed` Playwright project): every designed state is a test that intercepts `POST /temporal/<connectionId>` with `page.route` and returns typed envelopes. `applications/temporal-ui/tests/support/gateway-stub.ts` validates each stubbed response against the operation's output schema and throws when a stub drifts.
 - Live (`temporal-ui-live` project): the real local Temporal server using the repository's tooling. A setup project starts the server the way `tooling/temporal-server.ts` does (embedded server built from `cli/`, namespaces `default` and `toolkit-development`, a dedicated port) and seeds it through `@temporal-toolkit/temporal-fixture` (`pnpm fixtures:seed`). Specs reuse the seeded workflows, schedules and queues and extend the seed only through that package. If the server cannot start, the setup project fails with a message naming the prerequisite (Go toolchain, native server build, free port). The live project is never silently skipped.
-- Visual (`temporal-ui-visual` project): real Chromium at 390x844 and 1280x800, each in light and dark (`colorScheme`), four combinations per route. `app/tests/support/layout-assertions.ts` exposes `assertNoOverlap(page)`: no horizontal page scroll (`scrollWidth <= clientWidth`), no intersecting sibling interactive rectangles larger than 1 px, no text clipped by an ancestor without a `title` or accessible expansion, and every `canvas` or `svg` chart has non-zero size and a text alternative. `defineVisualChecks({ routeId, path, fixture })` generates the four tests, so each route's visual spec is a few lines and layout feedback applies to every similar page. Screenshots are saved under `test-results/` for review.
-- Configuration. The existing `tooling/playwright.config.ts` is left untouched. `tooling/playwright.temporal-ui.config.ts` (M0-D) defines the projects with glob `testMatch` (`app/tests/stubbed/**/*.spec.ts`, `app/tests/live/**/*.spec.ts`, `app/tests/visual/**/*.spec.ts`), so later milestones add specs without editing configuration. Its web servers preview the built app on port 4175 (stub profile) and 4176 (live profile `tooling/temporal-ui-live-profile.json`), with `reuseExistingServer: false`. Playwright stops `webServer` entries only after every project and teardown finishes, so port release is asserted by `tooling/check-ui-ports-released.ts` after the run. Stubbed and visual tests keep the 20 s test timeout of the existing configuration. The live project's test timeout is 60 s because a live test starts a workflow and polls Visibility and history; individual waits stay bounded by `expect.poll` with explicit intervals and a 15 s ceiling, and the server cold start lives in the setup project, not in tests. This is a new project with its own design, not a raised limit on an existing one. The root `test:browser` (edited by M0-H) runs both configurations in sequence and then the port check.
-- Design state coverage. `kit/route-manifest.json` carries every prototype `notes.states` string and every page-coded state (`codedStates`, see M0-A), which the audit enforces equally. A design row is `<route-id>#<slug>` for each state, plus one `<route-id>#layout` row per route. `app/tests/design-audit/<route-id>.json` maps each row to a test title, `tooling/check-design-audit.ts --routes <ids>` fails on any unmapped row and on any mapped title that does not exist verbatim in a spec file, and each milestone's verification runs it for that milestone's routes. Test titles are prefixed `[<route-id>]`. A state replaced by a documented departure maps to its `kit/accepted-departures.json` id instead of a test.
-- Operation id guard. `tooling/check-ui-operation-ids.ts` extracts every string literal under `kit/src` and `app/src` whose first dotted segment is a first segment of a catalog id and requires it to be in the union of two sources it loads itself: the ids of `operatorCatalog()` from `packages/temporal-cli/dist/operator-catalog.js` (the source the reference generator uses) and `applicationManifestOperation.descriptor.id` from `packages/temporal-web/dist/index.js`. It therefore does not depend on M0-G finishing. It also fails when source references an operation the scope file marks `excluded`. It runs from M0 so a mistaken id is caught when written.
-- Residue guard. `tooling/check-ui-residue.ts` scans `.ts` and `.svelte` files in `kit/src` and `app/src` (tests excluded) and fails on these exact regular expressions. Each has a positive and a negative case in `tooling/check-ui-residue.test.ts`, and the bare words are matched only in URL-parameter position so prose such as "form sources" never matches:
+- Visual (`temporal-ui-visual` project): real Chromium at 390x844 and 1280x800, each in light and dark (`colorScheme`), four combinations per route. `applications/temporal-ui/tests/support/layout-assertions.ts` exposes `assertNoOverlap(page)`: no horizontal page scroll (`scrollWidth <= clientWidth`), no intersecting sibling interactive rectangles larger than 1 px, no text clipped by an ancestor without a `title` or accessible expansion, and every `canvas` or `svg` chart has non-zero size and a text alternative. `defineVisualChecks({ routeId, path, fixture })` generates the four tests, so each route's visual spec is a few lines and layout feedback applies to every similar page. Screenshots are saved under `test-results/` for review.
+- Configuration. The existing `tooling/playwright.config.ts` is left untouched. `tooling/playwright.temporal-ui.config.ts` (M0-D) defines the projects with glob `testMatch` (`applications/temporal-ui/tests/stubbed/**/*.spec.ts`, `applications/temporal-ui/tests/live/**/*.spec.ts`, `applications/temporal-ui/tests/visual/**/*.spec.ts`), so later milestones add specs without editing configuration. Its web servers preview the built app on port 4175 (stub profile) and 4176 (live profile `tooling/temporal-ui-live-profile.json`), with `reuseExistingServer: false`. Playwright stops `webServer` entries only after every project and teardown finishes, so port release is asserted by `tooling/check-ui-ports-released.ts` after the run. Stubbed and visual tests keep the 20 s test timeout of the existing configuration. The live project's test timeout is 60 s because a live test starts a workflow and polls Visibility and history; individual waits stay bounded by `expect.poll` with explicit intervals and a 15 s ceiling, and the server cold start lives in the setup project, not in tests. This is a new project with its own design, not a raised limit on an existing one. The root `test:browser` (edited by M0-H) runs both configurations in sequence and then the port check.
+- Design state coverage. `packages/components/route-manifest.json` carries every prototype `notes.states` string and every page-coded state (`codedStates`, see M0-A), which the audit enforces equally. A design row is `<route-id>#<slug>` for each state, plus one `<route-id>#layout` row per route. `applications/temporal-ui/tests/design-audit/<route-id>.json` maps each row to a test title, `tooling/check-design-audit.ts --routes <ids>` fails on any unmapped row and on any mapped title that does not exist verbatim in a spec file, and each milestone's verification runs it for that milestone's routes. Test titles are prefixed `[<route-id>]`. A state replaced by a documented departure maps to its `packages/components/accepted-departures.json` id instead of a test.
+- Operation id guard. `tooling/check-ui-operation-ids.ts` extracts every string literal under `packages/components/src` and `applications/temporal-ui/src` whose first dotted segment is a first segment of a catalog id and requires it to be in the union of two sources it loads itself: the ids of `operatorCatalog()` from `packages/temporal-cli/dist/operator-catalog.js` (the source the reference generator uses) and `applicationManifestOperation.descriptor.id` from `packages/temporal-web/dist/index.js`. It therefore does not depend on M0-G finishing. It also fails when source references an operation the scope file marks `excluded`. It runs from M0 so a mistaken id is caught when written.
+- Residue guard. `tooling/check-ui-residue.ts` scans `.ts` and `.svelte` files in `packages/components/src` and `applications/temporal-ui/src` (tests excluded) and fails on these exact regular expressions. Each has a positive and a negative case in `tooling/check-ui-residue.test.ts`, and the bare words are matched only in URL-parameter position so prose such as "form sources" never matches:
   - `\bsample[A-Z]\w*`, `data\.json`, `route-notes`, `\bdeepLink\(`, `\bUncapturedRun\b`, `\bchainWorkflowId\b`, `\brunChoices\b`, `\bresetRunId\b`, `\blocation\.hash\b`, `\bhostPolicy\b`, and `(["'`])design-notes\1`.
   - `\blabel=(["'])(?:Example|Scenario)\b[^"']*\1` (an Example or Scenario control label), and `\bExample\.(?=["'`])`(a description string ending in`Example.`).
   - Sample-only URL parameters, in four anchored forms, for the names `scenario|outcome|policy|source|receipts|bundle|pollers`: `(?:searchParams\.get|search\.get|readSearch)\(\s*(["'])(?:NAMES)\1`, `setSearch\(\s*\{[^}]*\b(?:NAMES)\s*:`, `[?&](?:NAMES)=`, and `\.parameters\.(?:NAMES)\b`. It does not ban `default` or `local`, which are legitimate namespace and profile names, and it does not ban `localStorage` wholesale.
-- Design review gate. The `design-review` skill in this environment is scoped to Interborough and a Claude Design canvas through its own `design-reviewer` agent. Nothing establishes that it accepts a read-only prototype directory or produces per-row verdicts, so it is not the gate and is not relied on. The gate is mechanical plus a recorded review. Mechanical: `tooling/check-design-audit.ts` (every design row mapped to an existing test, see above) and the visual project (four screenshots per route under `test-results/`). Recorded: at the end of each milestone the coordinator compares those screenshots with the published design (`https://claude.ai/artifact/T7vfvxjPuQdETSSM8XP3VT`) and the prototype page, and writes `documentation/temporal-ui/evidence/m<n>/design-review.md` with one line per design row of the milestone's routes: `<row id> | match | departure | not-applicable | <note>`. `tooling/check-design-review.ts --routes <ids>` fails when a row of those routes has no verdict, when a row id is unknown, or when a `departure` row id is not in `kit/accepted-departures.json`. Any other deviation is fixed in the milestone that introduced it. The review step itself is a human or coordinator judgment, and the checker only proves it was completed and recorded.
+- Design review gate. The `design-review` skill in this environment is scoped to Interborough and a Claude Design canvas through its own `design-reviewer` agent. Nothing establishes that it accepts a read-only prototype directory or produces per-row verdicts, so it is not the gate and is not relied on. The gate is mechanical plus a recorded review. Mechanical: `tooling/check-design-audit.ts` (every design row mapped to an existing test, see above) and the visual project (four screenshots per route under `test-results/`). Recorded: at the end of each milestone the coordinator compares those screenshots with the published design (`https://claude.ai/artifact/T7vfvxjPuQdETSSM8XP3VT`) and the prototype page, and writes `documentation/temporal-ui/evidence/m<n>/design-review.md` with one line per design row of the milestone's routes: `<row id> | match | departure | not-applicable | <note>`. `tooling/check-design-review.ts --routes <ids>` fails when a row of those routes has no verdict, when a row id is unknown, or when a `departure` row id is not in `packages/components/accepted-departures.json`. Any other deviation is fixed in the milestone that introduced it. The review step itself is a human or coordinator judgment, and the checker only proves it was completed and recorded.
 
 ### Design principles as criteria
 
@@ -191,7 +191,7 @@ Two launch paths share one launcher module, `packages/temporal-cli/src/ui-launch
 - Path two, `temporal ui`: a new command dispatched from `packages/temporal-cli/src/operator-cli.ts` that accepts the existing connection flags (`--profile`, `--profiles-file`, `--address`, `--tls*`, `--namespace`, `--bearer-token-file`, `--oidc-session-file`, `--codec-endpoint` and the rest of `connectionFlags`) plus `--ui-port` (default 8233, never 0) and `--ui-oidc-config` (the same existing flag and settings key as `--ui`; there is no native child, so the launcher uses it directly), builds the same profile, starts the same app, prints a ready line with `uiUrl`, and runs until interrupted. It points at any reachable server.
 - OIDC callback handling (replacing `webUIAuthentication` in `cli/server-ui.go`). The accepted file is the one the Go code accepts: a regular file of at most 64 KiB containing one provider as JSON or YAML (`providerUrl`, `clientId`, `clientSecret`, optional `issuerUrl`, optional `callbackUrl`, `scopes`, the field names `fixtures/temporal/oidc-authentication.ts` writes), the provider and issuer URLs must be `https` (or loopback `http` only when the provider URL is `http`), no credentials or fragments in them, `openid` is always prepended to scopes, and the callback must equal `http://127.0.0.1:<port>/auth/sso/callback`. The app implements `/auth/sso` (authorization-code flow with PKCE and `state`, using `openid-client`, already in the catalog) and `/auth/sso/callback` (state and nonce verification, token exchange, session establishment). When an OIDC file is supplied, the gateway's `authenticate` requires an established session and passes the access token as the call bearer; without one, local trust applies.
 - `/healthz` returns 503 until the registry can answer `server.health` for the launch profile, then 200.
-- The app must be distributable with the CLI: the CLI's `prepack` script copies `app/build` into `packages/temporal-cli/ui/` (the `pack:local` script already builds first), and the launcher resolves the entry from `TEMPORAL_UI_ENTRY`, then the packaged copy, then the repository build. This packaging choice is an assumption and is reported.
+- The app must be distributable with the CLI: the CLI's `prepack` script copies `applications/temporal-ui/build` into `packages/temporal-cli/ui/` (the `pack:local` script already builds first), and the launcher resolves the entry from `TEMPORAL_UI_ENTRY`, then the packaged copy, then the repository build. This packaging choice is an assumption and is reported.
 
 ### Tooling notes
 
@@ -202,9 +202,9 @@ Two launch paths share one launcher module, `packages/temporal-cli/src/ui-launch
 
 ### Ownership rules for parallel workstreams
 
-- Within a milestone, workstreams own disjoint paths. Page code lives only in `kit/src/pages/<route-id>/**` and `kit/test/pages/<route-id>/**`, app routes only in the route's own directory, and tests only in `app/tests/{stubbed,live,visual,design-audit,fixtures}/<route-id>/**`. A route-specific fixture lives in `app/tests/fixtures/<route-id>/`.
-- Shared files have one owner and are frozen after M0: `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.gitignore`, `kit/package.json` and `app/package.json` (M0-E), root `package.json` scripts (M0-H, after E), `kit/route-manifest.json`, `kit/drawn-commands.json`, `kit/excluded-commands.json`, `kit/src/host/**`, `kit/src/index.ts`, `kit/src/components/*.svelte` and `kit/src/resources/**` (M0), `fixtures/temporal/ui-scratch.ts` (M0-D), `app/src/routes/+layout*`, `app/src/lib/shell/**`, `app/src/lib/server/**` (M0-C, except where M5-A names the `authenticate` and bearer-path edits), `app/tests/support/**`, `tooling/**` created in M0. A later workstream that finds it needs a change in a frozen file stops and reports it to the coordinator, who assigns it as a named change to its M0 owner. M3-A owns `kit/src/components/run/**`, M5-B, M5-A and M5-D own the specific frozen files they name. M2-A owns `kit/src/lib/batch-selection.ts`, which M4-A imports without editing.
-- No new third-party dependency after M0 without coordinator approval, which is a named change to M0-E's files. The lockfile changes in M0-E and M5-D only (`openid-client` is declared in `app/package.json` by M0-E).
+- Within a milestone, workstreams own disjoint paths. Page code lives only in `packages/components/src/pages/<route-id>/**` and `packages/components/test/pages/<route-id>/**`, app routes only in the route's own directory, and tests only in `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/<route-id>/**`. A route-specific fixture lives in `applications/temporal-ui/tests/fixtures/<route-id>/`.
+- Shared files have one owner and are frozen after M0: `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.gitignore`, `packages/components/package.json` and `applications/temporal-ui/package.json` (M0-E), root `package.json` scripts (M0-H, after E), `packages/components/route-manifest.json`, `packages/components/drawn-commands.json`, `packages/components/excluded-commands.json`, `packages/components/src/host/**`, `packages/components/src/index.ts`, `packages/components/src/components/*.svelte` and `packages/components/src/resources/**` (M0), `fixtures/temporal/ui-scratch.ts` (M0-D), `applications/temporal-ui/src/routes/+layout*`, `applications/temporal-ui/src/lib/shell/**`, `applications/temporal-ui/src/lib/server/**` (M0-C, except where M5-A names the `authenticate` and bearer-path edits), `applications/temporal-ui/tests/support/**`, `tooling/**` created in M0. A later workstream that finds it needs a change in a frozen file stops and reports it to the coordinator, who assigns it as a named change to its M0 owner. M3-A owns `packages/components/src/components/run/**`, M5-B, M5-A and M5-D own the specific frozen files they name. M2-A owns `packages/components/src/lib/batch-selection.ts`, which M4-A imports without editing.
+- No new third-party dependency after M0 without coordinator approval, which is a named change to M0-E's files. The lockfile changes in M0-E and M5-D only (`openid-client` is declared in `applications/temporal-ui/package.json` by M0-E).
 - Scratch data for live specs (a namespace, schedule, workflow or worker control) comes from `fixtures/temporal/ui-scratch.ts`, owned by M0-D. A missing helper is a named change to M0-D, not an edit by the page workstream.
 - Every milestone's verification list below is run under Node 22.23.2 and must exit 0. `pnpm test:browser` builds first, then runs both Playwright configurations. The live setup project seeds the server it starts, so no verification step seeds separately.
 - Where two workstreams in one milestone need the same component, it lives in that milestone's workstream A and the others start after A merges. This is stated per milestone.
@@ -222,38 +222,38 @@ Order, written so that no acceptance criterion needs a file that a later workstr
 - D starts after B and C merge. The harness previews the built app (port 4175) and the built app with the gateway mount (port 4176), so both must exist.
 - H is last, after A to G merge. It owns every gate that needs the whole tree (root `lint`, `verify`, `pack:local`, `test:browser`, the `check-ui-*` scripts) and the Playwright specs for B, C and F, which cannot run before the harness (D) exists.
 
-Directory naming, because the names are easy to confuse: `app/test/` and `kit/test/` hold Vitest tests (`*.unit.test.ts` under the `logic` project, `*.component.test.ts` under the `component` project). `app/tests/` holds Playwright specs and their support code. A component test that needs a component with no page yet uses a fixture component under `kit/test/<area>/fixtures/`, never under `kit/src`.
+Directory naming, because the names are easy to confuse: `applications/temporal-ui/test/` and `packages/components/test/` hold Vitest tests (`*.unit.test.ts` under the `logic` project, `*.component.test.ts` under the `component` project). `applications/temporal-ui/tests/` holds Playwright specs and their support code. A component test that needs a component with no page yet uses a fixture component under `packages/components/test/<area>/fixtures/`, never under `packages/components/src`.
 
 ### M0-E: Workspace and manifests
 
-Files: root `package.json` (script edits limited to `test:unit` staying as is and no gate edits, which belong to H), `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.gitignore` (adds `kit/src/generated/`, `app/src/lib/generated/` and `packages/temporal-cli/ui/`), `packages/temporal-ui/package.json`, `applications/temporal-ui/package.json`.
+Files: root `package.json` (script edits limited to `test:unit` staying as is and no gate edits, which belong to H), `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.gitignore` (adds `packages/components/src/generated/`, `applications/temporal-ui/src/lib/generated/` and `packages/temporal-cli/ui/`), `packages/components/package.json`, `applications/temporal-ui/package.json`.
 
 Acceptance:
 
 - `pnpm-workspace.yaml` contains catalog entries for `vitest`, `@vitest/browser-playwright`, `vitest-browser-svelte` and for the `@lostgradient/cinder` link, and no version outside the catalog.
-- `kit/package.json` and `app/package.json` declare every script and dependency this plan needs (build, typecheck, `test:unit`, dev, preview), including `openid-client` in `app/package.json` (so M5-A edits no manifest and no lockfile), and use `catalog:` for every dependency. Later workstreams never edit them.
+- `packages/components/package.json` and `applications/temporal-ui/package.json` declare every script and dependency this plan needs (build, typecheck, `test:unit`, dev, preview), including `openid-client` in `applications/temporal-ui/package.json` (so M5-A edits no manifest and no lockfile), and use `catalog:` for every dependency. Later workstreams never edit them.
 - `pnpm install` exits 0, the lockfile is regenerated once, and `pnpm install --frozen-lockfile` then exits 0.
-- `git check-ignore kit/src/generated/x app/src/lib/generated/x packages/temporal-cli/ui/x` exits 0.
+- `git check-ignore packages/components/src/generated/x applications/temporal-ui/src/lib/generated/x packages/temporal-cli/ui/x` exits 0.
 - E's commit message records the chosen Vitest versions (see Testing strategy) and E fails if `vitest-browser-svelte` does not accept Svelte 5.58.0.
 - E does not claim `pnpm lint`, `pnpm run build` or `pnpm pack:local` exit 0. Those are H's.
 
 ### M0-A: Kit scaffold, host contract, registry and unit runner
 
-Files: `kit/tsconfig.json`, `kit/vitest.config.ts` (including the Svelte dedupe and alias), `kit/src/host/**`, `kit/src/index.ts`, `kit/route-manifest.json`, `kit/drawn-commands.json`, `kit/excluded-commands.json`, `kit/accepted-departures.json`, `kit/test/host/**` (including `kit/test/host/fixtures/link-or-text.svelte`), `tooling/prototype-coded-states.json`, `tooling/snapshot-prototype-routes.ts`, `tooling/generate-ui-registry.ts`.
+Files: `packages/components/tsconfig.json`, `packages/components/vitest.config.ts` (including the Svelte dedupe and alias), `packages/components/src/host/**`, `packages/components/src/index.ts`, `packages/components/route-manifest.json`, `packages/components/drawn-commands.json`, `packages/components/excluded-commands.json`, `packages/components/accepted-departures.json`, `packages/components/test/host/**` (including `packages/components/test/host/fixtures/link-or-text.svelte`), `tooling/prototype-coded-states.json`, `tooling/snapshot-prototype-routes.ts`, `tooling/generate-ui-registry.ts`.
 
 Acceptance:
 
-- `pnpm --filter temporal-ui run build` exits 0, and `kit/dist/index.js` and `kit/dist/index.d.ts` exist.
-- `kit/route-manifest.json` contains 26 ids, exactly one with `shipped: false` (`design`), exactly one with `kitPage: false` and `shipped: true` (`root`), and a `listPattern` on exactly the five required-parameter ids. `root-scenario` appears nowhere in the manifest. Per route it holds `states` (every prototype `notes.states` string, machine-read) and `codedStates` (see below).
+- `pnpm --filter @temporal-toolkit/components run build` exits 0, and `packages/components/dist/index.js` and `packages/components/dist/index.d.ts` exist.
+- `packages/components/route-manifest.json` contains 26 ids, exactly one with `shipped: false` (`design`), exactly one with `kitPage: false` and `shipped: true` (`root`), and a `listPattern` on exactly the five required-parameter ids. `root-scenario` appears nowhere in the manifest. Per route it holds `states` (every prototype `notes.states` string, machine-read) and `codedStates` (see below).
 - `codedStates` exist because the prototype codes states in page files that `notes.states` does not list. Each entry is `{ id, text, evidence: { file, needle } }`, curated in `tooling/prototype-coded-states.json` and copied into the manifest. It is seeded with: `connections` (`advertises-schedules`, `does-not-advertise-schedules`, `recent-namespaces`), `executions` (`no-results`, `pinned-to-deployment-version`, `scheduled-runs`, `unfiltered-attributes-caption`, plus the server-rejected query), `run-now` (`versioning-rail`, `frontier-now-marker`, `task-queue-backlog-unreported`), `run-actions` (`version-move-may-not-replay`, `reset-consequences`), and `attention` (`views-not-configured`, `enrichment`, `visibility-lag`). Every `<Callout`, `<EmptyState` and `<Spotlight` in a route's prototype page must be cited by some `states` or `codedStates` evidence needle, or be listed in `uncitedAllowed` with a reason; `snapshot-prototype-routes.ts --check` fails otherwise. This makes completeness mechanical instead of a reading exercise.
 - `node tooling/snapshot-prototype-routes.ts --check` exits 0. It re-reads the prototype and compares ids, groups, patterns, `states` and every `codedStates` evidence needle to the committed manifest. The prototype is a machine-local `tmp` directory: if it moves, the check fails with a message naming the missing directory, the M0 gate and M5-C fail with it, and the committed manifest then stands as the record until the coordinator names a replacement path. The check is not in `verify`.
-- `kit/drawn-commands.json` has an entry for every command in the manifest's notes, with `control` (the label of the control, or null), `inputs` (`none-required`, `drawn` or `missing`), `evidence` (prototype file and line) and `drawn` (boolean). The scope rule is: a command is built when a labelled control for it appears in the prototype page code and every input the operation needs is either drawn or taken from the page's own context (an identity, never a user-typed value). Whether the prototype wires a handler to the button does not matter, because the kit supplies the operation and the shared outcome states. A labelled control whose required inputs are not drawn is excluded. A `kit/test/host` unit test asserts that `drawn` equals (`control` is non-null and `inputs` is not `missing`), that every manifest command is classified, and that the `drawn: false` set equals `kit/excluded-commands.json`. H's `check-ui-scope.ts` runs the same rule from the command line.
-- `kit/accepted-departures.json` lists the deliberate differences from the prototype and is the only source the design-review checker accepts as a departure. It names: the `design` route (not shipped, flagged for the user's confirmation because the request said all 26 pages); the root page's signed-out rule and four documented rules; every excluded command and its control; the five added list routes; the read-only detail views the prototype does not draw (`worker.describe`, `nexus-endpoint.describe`, the standalone pages and `workflow-chain` as reads); the `Recent namespaces` list replaced by `namespace.list`; the `Example` controls and sample-only captions (the unfiltered-attributes caption and the `Worker version, example` label); and `Kept by this app` read as tab-local history.
-- The generator, run on an empty `kit/src/pages`, emits `generated/links.ts` typed for all 24 page ids, and `pnpm --filter temporal-ui run typecheck` exits 0.
-- A component test renders `kit/test/host/fixtures/link-or-text.svelte` (a fixture, because no page exists yet) and proves it renders a link only when `host.links[<id>]` returns a string and text otherwise.
-- `grep -rnE "location\.hash|\[\[" kit/src` exits 1.
-- A unit test reading `kit/package.json` asserts the peer dependencies `svelte` `~5.58.0`, `temporal-svelte`, `temporal-web` and `@lostgradient/cinder` and `sideEffects` equal to `["**/*.css"]`.
-- `pnpm --filter temporal-ui run test:unit` exits 0 and its report lists both Vitest projects `logic` and `component`.
+- `packages/components/drawn-commands.json` has an entry for every command in the manifest's notes, with `control` (the label of the control, or null), `inputs` (`none-required`, `drawn` or `missing`), `evidence` (prototype file and line) and `drawn` (boolean). The scope rule is: a command is built when a labelled control for it appears in the prototype page code and every input the operation needs is either drawn or taken from the page's own context (an identity, never a user-typed value). Whether the prototype wires a handler to the button does not matter, because the kit supplies the operation and the shared outcome states. A labelled control whose required inputs are not drawn is excluded. A `packages/components/test/host` unit test asserts that `drawn` equals (`control` is non-null and `inputs` is not `missing`), that every manifest command is classified, and that the `drawn: false` set equals `packages/components/excluded-commands.json`. H's `check-ui-scope.ts` runs the same rule from the command line.
+- `packages/components/accepted-departures.json` lists the deliberate differences from the prototype and is the only source the design-review checker accepts as a departure. It names: the `design` route (not shipped, flagged for the user's confirmation because the request said all 26 pages); the root page's signed-out rule and four documented rules; every excluded command and its control; the five added list routes; the read-only detail views the prototype does not draw (`worker.describe`, `nexus-endpoint.describe`, the standalone pages and `workflow-chain` as reads); the `Recent namespaces` list replaced by `namespace.list`; the `Example` controls and sample-only captions (the unfiltered-attributes caption and the `Worker version, example` label); and `Kept by this app` read as tab-local history.
+- The generator, run on an empty `packages/components/src/pages`, emits `generated/links.ts` typed for all 24 page ids, and `pnpm --filter @temporal-toolkit/components run typecheck` exits 0.
+- A component test renders `packages/components/test/host/fixtures/link-or-text.svelte` (a fixture, because no page exists yet) and proves it renders a link only when `host.links[<id>]` returns a string and text otherwise.
+- `grep -rnE "location\.hash|\[\[" packages/components/src` exits 1.
+- A unit test reading `packages/components/package.json` asserts the peer dependencies `svelte` `~5.58.0`, `temporal-svelte`, `temporal-web` and `@lostgradient/cinder` and `sideEffects` equal to `["**/*.css"]`.
+- `pnpm --filter @temporal-toolkit/components run test:unit` exits 0 and its report lists both Vitest projects `logic` and `component`.
 
 ### M0-G: Operator reference and catalog fixes
 
@@ -269,29 +269,29 @@ Acceptance:
 
 ### M0-B: App scaffold, Cinder link, shell and switchers
 
-Files: `app/vite.config.ts`, `app/tsconfig.json`, `app/vitest.config.ts`, `app/src/app.html`, `app/src/app.d.ts`, `app/src/app.css`, `app/src/routes/+layout.svelte`, `app/src/routes/+layout.server.ts`, `app/src/routes/[...unbuilt]/**`, `app/src/lib/shell/**`, `app/src/lib/guards.ts`, `app/src/lib/host.ts`, `app/test/shell/**`, `app/test/cinder/**`, `tooling/ensure-cinder-generated.ts`, `tooling/check-single-svelte.ts`, `tooling/check-cinder-overrides.ts`.
+Files: `applications/temporal-ui/vite.config.ts`, `applications/temporal-ui/tsconfig.json`, `applications/temporal-ui/vitest.config.ts`, `applications/temporal-ui/src/app.html`, `applications/temporal-ui/src/app.d.ts`, `applications/temporal-ui/src/app.css`, `applications/temporal-ui/src/routes/+layout.svelte`, `applications/temporal-ui/src/routes/+layout.server.ts`, `applications/temporal-ui/src/routes/[...unbuilt]/**`, `applications/temporal-ui/src/lib/shell/**`, `applications/temporal-ui/src/lib/guards.ts`, `applications/temporal-ui/src/lib/host.ts`, `applications/temporal-ui/test/shell/**`, `applications/temporal-ui/test/cinder/**`, `tooling/ensure-cinder-generated.ts`, `tooling/check-single-svelte.ts`, `tooling/check-cinder-overrides.ts`.
 
 The Playwright spec for the shell and switchers is H's, because the Playwright configuration and stub helper are D's. B proves the same behavior with Vitest tests and `curl`.
 
 Acceptance:
 
-- `pnpm install` exits 0 and `readlink -f app/node_modules/@lostgradient/cinder` prints `/Users/stevekinney/Developer/corvidae/components/cinder`.
-- `pnpm --filter @temporal-toolkit/temporal-ui-app run build` exits 0 under Node 22.23.2.
+- `pnpm install` exits 0 and `readlink -f applications/temporal-ui/node_modules/@lostgradient/cinder` prints `/Users/stevekinney/Developer/corvidae/components/cinder`.
+- `pnpm --filter @temporal-toolkit/components run build` exits 0 under Node 22.23.2.
 - `node tooling/check-single-svelte.ts` exits 0 (one Svelte version in the build's source maps, one resolved path for the three importers).
 - Negative control: `node tooling/check-single-svelte.ts --negative-control` builds a scratch variant in which a pre-enforced resolver plugin forces every import of `svelte` and `svelte/*` made from files under Cinder's real path to Cinder's own `node_modules/svelte` (5.57.1), so a second runtime is guaranteed, and the check exits non-zero on it. If the variant still reports one version, the check does not prove anything and the workstream stops and reports.
-- A Vitest component test in `app/test/cinder/` (using `app/vitest.config.ts` with the same dedupe and alias) renders a Cinder component that calls `getContext` or `createContext` (selected by grepping Cinder source and recorded in the test) inside a kit component and passes with zero console errors.
-- `pnpm --filter @temporal-toolkit/temporal-ui-app run dev` serves `/connections` (the placeholder) with HTTP 200 under Node 22.23.2; the first request may take up to 120 s and the check waits for it explicitly. SvelteKit dev SSR may inline CSS, so the stylesheet assertion runs against `vite preview` of the build: the document links a stylesheet whose text contains `@layer cinder.tokens` (curl and grep exit 0).
+- A Vitest component test in `applications/temporal-ui/test/cinder/` (using `applications/temporal-ui/vitest.config.ts` with the same dedupe and alias) renders a Cinder component that calls `getContext` or `createContext` (selected by grepping Cinder source and recorded in the test) inside a kit component and passes with zero console errors.
+- `pnpm --filter @temporal-toolkit/components run dev` serves `/connections` (the placeholder) with HTTP 200 under Node 22.23.2; the first request may take up to 120 s and the check waits for it explicitly. SvelteKit dev SSR may inline CSS, so the stylesheet assertion runs against `vite preview` of the build: the document links a stylesheet whose text contains `@layer cinder.tokens` (curl and grep exit 0).
 - A Vitest component test (real Chromium) asserts an override rule inside `@layer app.overrides` wins over its Cinder target and that a Cinder utility class computes its documented style (the first test fixes whether the extra `utilities.css` import is needed).
 - `node tooling/ensure-cinder-generated.ts` exits 0, and a scratch-copy test removes `tokens-base.css` from a temporary copy of Cinder and shows it is regenerated.
 - `node tooling/check-cinder-overrides.ts` exits 0.
-- Vitest tests in `app/test/shell/`: the connection switcher lists the profiles returned by `+layout.server.ts`; the namespace switcher lists a stubbed `namespace.list`; choosing a connection yields `/connections/<id>/namespaces`; choosing a namespace on a route with namespace-specific parameters yields that namespace's attention route and otherwise keeps the route id; the navigation model has the six groups and the `All pages` collapsible label at 390 px (the browser-level behavior is asserted by H).
+- Vitest tests in `applications/temporal-ui/test/shell/`: the connection switcher lists the profiles returned by `+layout.server.ts`; the namespace switcher lists a stubbed `namespace.list`; choosing a connection yields `/connections/<id>/namespaces`; choosing a namespace on a route with namespace-specific parameters yields that namespace's attention route and otherwise keeps the route id; the navigation model has the six groups and the `All pages` collapsible label at 390 px (the browser-level behavior is asserted by H).
 - Cookie ownership: `+layout.server.ts` writes `temporal-ui-last-namespace.<connectionId>` (the id passed through `encodeURIComponent`) with `cookies.set` whenever the route carries both `connectionId` and `namespace`, `httpOnly`, `sameSite: 'lax'`, `path: '/'`. A unit test calls the load function with and without a namespace parameter and asserts the `set` call and its absence. M1-A tests the read side.
 - The catch-all's `load` function, unit-tested for each of the 25 registry patterns and each `listPattern`, returns `data-route-status="unbuilt"` data with the route id, and returns 404 for an unknown path. `curl` against `vite preview` confirms three of them end to end.
-- `pnpm --filter @temporal-toolkit/temporal-ui-app run typecheck` exits 0.
+- `pnpm --filter @temporal-toolkit/components run typecheck` exits 0.
 
 ### M0-C: Gateway mount, connection registry and local trust
 
-Files: `app/src/hooks.server.ts`, `app/src/routes/temporal/[connectionId]/+server.ts`, `app/src/lib/server/**`, `app/test/server/**`. The live gateway spec under `app/tests/live/gateway/**` is H's, because it needs D's live setup project.
+Files: `applications/temporal-ui/src/hooks.server.ts`, `applications/temporal-ui/src/routes/temporal/[connectionId]/+server.ts`, `applications/temporal-ui/src/lib/server/**`, `applications/temporal-ui/test/server/**`. The live gateway spec under `applications/temporal-ui/tests/live/gateway/**` is H's, because it needs D's live setup project.
 
 Acceptance:
 
@@ -303,11 +303,11 @@ Acceptance:
 - A unit test posts a command without an `Origin` header and receives HTTP 403 with code `FORBIDDEN`, and a body above 1 MiB is rejected with `INVALID_INPUT` before any executor call.
 - The registry's `closeAll()` calls `close()` on every connection exactly once, asserted with an injected connection factory spy, and the app registers `closeAll` on adapter-node's `sveltekit:shutdown` event, asserted by a unit test on the hook registration. No timing-based process test is used.
 - A unit test shows that a claimed namespace not in the profile's reachable set is still allowed under local trust, so the permissive limit is explicit and tested.
-- `grep -rn withConfiguredTemporalOperator app/src/lib/server` exits 1.
+- `grep -rn withConfiguredTemporalOperator applications/temporal-ui/src/lib/server` exits 1.
 
 ### M0-F: Shared data layer and shared components
 
-Files: `kit/src/resources/**`, `kit/src/components/**`, `kit/test/resources/**`, `kit/test/components/**`. The stubbed `PlanReview` spec under `app/tests/stubbed/plan-review/**` is H's, because it needs D's harness and the app.
+Files: `packages/components/src/resources/**`, `packages/components/src/components/**`, `packages/components/test/resources/**`, `packages/components/test/components/**`. The stubbed `PlanReview` spec under `applications/temporal-ui/tests/stubbed/plan-review/**` is H's, because it needs D's harness and the app.
 
 Components: `address`, `status-badge`, `fit-table`, `status-text`, `capability-reason`, `plan-review`, `inline-confirm-flow`, `worker-presence`. Resources: `read-operation`, `command-operation`, `capability-resource`, `plan-resource`, `reconcile-policy`.
 
@@ -318,15 +318,15 @@ Acceptance:
 - A component test renders `CapabilityReason` for each kind whose prototype `capabilityCopy[kind].blocks` is true as a disabled control with the reason text and finds no `select` element.
 - A component test renders `PlanReview` against an in-memory transport: prepare, show, two-press confirm, then apply sends `confirm` equal to the digest; an expired plan, a changed target and a `FORBIDDEN` plan-required result each render their prototype copy; `UNKNOWN_OUTCOME` renders a link to the command journal host link and zero buttons with retry text.
 - `reconcile-policy` unit test: a command resolved as `UNKNOWN_OUTCOME` triggers `receipt.reconcile` exactly once and never an automatic second dispatch of the original command.
-- `grep -rnE "hostPolicy|planOnly" kit/src` exits 1.
+- `grep -rnE "hostPolicy|planOnly" packages/components/src` exits 1.
 
 ### M0-D: Test harness and live server setup
 
-Files: `tooling/playwright.temporal-ui.config.ts`, `tooling/temporal-ui-live-setup.ts`, `tooling/temporal-ui-live-teardown.ts`, `tooling/temporal-ui-live-profile.json`, `tooling/check-ui-ports-released.ts`, `fixtures/temporal/ui-scratch.ts`, `app/tests/support/**`, `app/tests/stubbed/harness/**`, `app/tests/live/harness/**`, `app/tests/visual/shell/**`.
+Files: `tooling/playwright.temporal-ui.config.ts`, `tooling/temporal-ui-live-setup.ts`, `tooling/temporal-ui-live-teardown.ts`, `tooling/temporal-ui-live-profile.json`, `tooling/check-ui-ports-released.ts`, `fixtures/temporal/ui-scratch.ts`, `applications/temporal-ui/tests/support/**`, `applications/temporal-ui/tests/stubbed/harness/**`, `applications/temporal-ui/tests/live/harness/**`, `applications/temporal-ui/tests/visual/shell/**`.
 
 The live setup starts the server with the `standard` feature profile of `tooling/toolchain.json`: `WorkflowPauseEnabled=true`, `workflowRulesAPIsEnabled=false`, `nexusoperation.enableStandalone=false`, standalone-activity operator commands enabled. The `preview` profile (rules and standalone Nexus enabled, pause disabled) is not used by any spec. Consequently workflow rules (M4-D) and standalone Nexus (M2-D) behavior, and every `not advertised` variant, are stubbed-only by design, while pause (M3-E) and standalone activities may be exercised live.
 
-Acceptance (every Playwright command is `env -u NO_COLOR -u FORCE_COLOR playwright test --config tooling/playwright.temporal-ui.config.ts` after `pnpm --filter @temporal-toolkit/temporal-ui-app run build`; the root `test:browser` edit is H's):
+Acceptance (every Playwright command is `env -u NO_COLOR -u FORCE_COLOR playwright test --config tooling/playwright.temporal-ui.config.ts` after `pnpm --filter @temporal-toolkit/components run build`; the root `test:browser` edit is H's):
 
 - `playwright test --config tooling/playwright.temporal-ui.config.ts --list` names the projects `temporal-ui-live-setup`, `temporal-ui-live`, `temporal-ui-live-teardown`, `temporal-ui-stubbed` and `temporal-ui-visual`, while the untouched `tooling/playwright.config.ts` still lists the two fixture suites.
 - `gateway-stub.ts` throws in a unit test when a stubbed response fails its operation's output schema.
@@ -339,19 +339,19 @@ Acceptance (every Playwright command is `env -u NO_COLOR -u FORCE_COLOR playwrig
 
 ### M0-H: Root gates, checkers and integrated specs
 
-Files: root `package.json` (`lint`, `verify`, `pack:local`, `test:browser`, `test:unit` extensions), `tooling/check-ui-residue.ts`, `tooling/check-ui-routes.ts`, `tooling/check-ui-scope.ts`, `tooling/check-ui-operation-ids.ts`, `tooling/check-design-audit.ts`, `tooling/check-design-review.ts`, a `tooling/check-ui-*.test.ts` unit test per checker (run with `tsx --test`, and added to `test:unit`), `app/tests/stubbed/shell/**`, `app/tests/live/gateway/**`, `app/tests/stubbed/plan-review/**`.
+Files: root `package.json` (`lint`, `verify`, `pack:local`, `test:browser`, `test:unit` extensions), `tooling/check-ui-residue.ts`, `tooling/check-ui-routes.ts`, `tooling/check-ui-scope.ts`, `tooling/check-ui-operation-ids.ts`, `tooling/check-design-audit.ts`, `tooling/check-design-review.ts`, a `tooling/check-ui-*.test.ts` unit test per checker (run with `tsx --test`, and added to `test:unit`), `applications/temporal-ui/tests/stubbed/shell/**`, `applications/temporal-ui/tests/live/gateway/**`, `applications/temporal-ui/tests/stubbed/plan-review/**`.
 
 Acceptance:
 
 - The root `lint` script text contains `applications/temporal-ui`, and `pnpm lint` exits 0. A probe of `oxlint` with a nonexistent path exited 0 in this plan's research, so lint does not fail on a missing directory, but the criterion runs after B, when the directory exists.
 - `verify` contains `node tooling/check-ui-residue.ts`, `check-ui-routes`, `check-ui-scope`, `check-ui-operation-ids`, `check-cinder-overrides`, `check-single-svelte` and the second Playwright configuration plus `node tooling/check-ui-ports-released.ts` (asserted by grep on `package.json`). Every script it names exists at H's start, so `pnpm verify` is never broken by an unwritten script. `verify` and `typecheck` need Bun and the corvidae checkout until M5-D, so hosted CI cannot run them before then (see CI policy).
 - `test:browser` runs both Playwright configurations in sequence and then `check-ui-ports-released.ts`.
-- The new `pack:local` script packs `temporal-ui` as well as the four existing packages (the script text contains `--dir packages/temporal-ui pack`), and `pnpm pack:local` exits 0, because kit and app now build.
-- `node tooling/check-ui-residue.ts` exits 0 on the clean tree and exits non-zero on a scratch file under `kit/src` containing `sampleRuns`. Its patterns are exact and each has a positive and a negative unit test (see Testing strategy, residue guard).
+- The new `pack:local` script packs `@temporal-toolkit/components` as well as the four existing packages (the script text contains `--dir packages/components pack`), and `pnpm pack:local` exits 0, because kit and app now build.
+- `node tooling/check-ui-residue.ts` exits 0 on the clean tree and exits non-zero on a scratch file under `packages/components/src` containing `sampleRuns`. Its patterns are exact and each has a positive and a negative unit test (see Testing strategy, residue guard).
 - `node tooling/check-ui-operation-ids.ts` exits 0, and exits non-zero on a scratch source containing `'workflow.cancel'`.
 - `node tooling/check-ui-scope.ts` exits 0 on the committed files and non-zero when a `drawn` value disagrees with the scope rule.
 - `node tooling/check-design-audit.ts --routes none` exits 0, and a unit test shows an unmapped design row and a mapped title absent from every spec each fail it.
-- `node tooling/check-design-review.ts --routes none` exits 0, and a unit test shows a missing verdict, a `departure` outside `kit/accepted-departures.json` and an unknown row id each fail it.
+- `node tooling/check-design-review.ts --routes none` exits 0, and a unit test shows a missing verdict, a `departure` outside `packages/components/accepted-departures.json` and an unknown row id each fail it.
 - Playwright (stubbed project): at 1280 px a `SideNavigation` lists the six groups and at 390 px a `Collapsible` labelled `All pages`; the connection switcher lists the profiles and the namespace switcher lists a stubbed `namespace.list`; choosing each changes the URL and a reload keeps the choice; a namespace choice on a namespace-parameter route lands on that namespace's attention route; the catch-all serves each of the 25 registry patterns and both pattern forms with `data-route-status="unbuilt"` and `data-route-id`, and returns 404 for an unknown path.
 - Playwright (live project, request only): `workflow.count` through the gateway mount against the seeded server returns a success envelope with a numeric count.
 - Playwright (stubbed project): the `PlanReview` flow through a placeholder host page: prepare, show, two-press confirm, then apply sends `confirm` equal to the digest taken from the intercepted request body, and `UNKNOWN_OUTCOME` renders no retry control.
@@ -379,7 +379,7 @@ Dependencies: all four workstreams start in parallel on M0's frozen shared code.
 
 ### M1-A: Root redirect, connections and doctor
 
-Files: `kit/src/pages/connections/**`, `kit/test/pages/connections/**`, `app/src/routes/+page.server.ts`, `app/src/routes/root-redirect.ts` (the redirect rules, kept outside the M0-C server directory), `app/src/routes/connections/+page.svelte`, `app/test/root/**`, `app/tests/{stubbed,live,visual,design-audit,fixtures}/connections/**`, `app/tests/{stubbed,design-audit}/root/**`.
+Files: `packages/components/src/pages/connections/**`, `packages/components/test/pages/connections/**`, `applications/temporal-ui/src/routes/+page.server.ts`, `applications/temporal-ui/src/routes/root-redirect.ts` (the redirect rules, kept outside the M0-C server directory), `applications/temporal-ui/src/routes/connections/+page.svelte`, `applications/temporal-ui/test/root/**`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/connections/**`, `applications/temporal-ui/tests/{stubbed,design-audit}/root/**`.
 
 Acceptance:
 
@@ -389,13 +389,13 @@ Acceptance:
 - Stubbed specs, one per prototype state (see `route-manifest.json` for `connections`): a failing doctor check names the check and skips later checks, skipped checks, a connection that cannot list namespaces shows `Not known until it answers`, the 20-check cap message, and each of the thirteen capability kinds renders its copy.
 - The page issues only `connection.doctor`, `connection.capabilities`, `namespace.list`, `server.health`, `server.system-info` and `server.cluster-info` (asserted from intercepted request bodies).
 - Capability rows render `Advertises Schedules` or `Does not advertise Schedules` from the capability entry's `serverSupport.state`, and the caption that server software support never overrides the host's own evidence is present (stubbed both ways).
-- The prototype's hard-coded `Recent namespaces` list is replaced by a GroupedList built from `namespace.list` of the selected connection, the remembered namespace (cookie written by M0-B) first; a test with two different stubbed lists shows no hard-coded name appears, and the replacement is in `kit/accepted-departures.json`.
+- The prototype's hard-coded `Recent namespaces` list is replaced by a GroupedList built from `namespace.list` of the selected connection, the remembered namespace (cookie written by M0-B) first; a test with two different stubbed lists shows no hard-coded name appears, and the replacement is in `packages/components/accepted-departures.json`.
 - Profile detail shows credential paths and never file contents (a stub whose token file contains a marker string: the page text contains the path and not the marker).
 - `node tooling/check-design-audit.ts --routes connections,root` exits 0; the visual project passes for `connections` at 390 and 1280, light and dark.
 
 ### M1-B: Namespaces
 
-Files: `kit/src/pages/namespaces/**`, `kit/test/pages/namespaces/**`, `app/src/routes/connections/[connectionId]/namespaces/+page.svelte`, `app/tests/{stubbed,live,visual,design-audit,fixtures}/namespaces/**`.
+Files: `packages/components/src/pages/namespaces/**`, `packages/components/test/pages/namespaces/**`, `applications/temporal-ui/src/routes/connections/[connectionId]/namespaces/+page.svelte`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/namespaces/**`.
 
 Acceptance:
 
@@ -407,7 +407,7 @@ Acceptance:
 
 ### M1-C: Nexus endpoints and clusters
 
-Files: `kit/src/pages/nexus-endpoints/**`, `kit/src/pages/clusters/**`, their `kit/test/pages/<id>/**`, `app/src/routes/connections/[connectionId]/nexus-endpoints/+page.svelte`, `app/src/routes/connections/[connectionId]/nexus-endpoints/[endpointId]/+page.svelte`, `app/src/routes/connections/[connectionId]/clusters/+page.svelte`, `app/tests/{stubbed,live,visual,design-audit,fixtures}/{nexus-endpoints,clusters}/**`.
+Files: `packages/components/src/pages/nexus-endpoints/**`, `packages/components/src/pages/clusters/**`, their `packages/components/test/pages/<id>/**`, `applications/temporal-ui/src/routes/connections/[connectionId]/nexus-endpoints/+page.svelte`, `applications/temporal-ui/src/routes/connections/[connectionId]/nexus-endpoints/[endpointId]/+page.svelte`, `applications/temporal-ui/src/routes/connections/[connectionId]/clusters/+page.svelte`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/{nexus-endpoints,clusters}/**`.
 
 Acceptance:
 
@@ -418,7 +418,7 @@ Acceptance:
 
 ### M1-D: Command journal
 
-Files: `kit/src/pages/command-journal/**`, `kit/test/pages/command-journal/**`, `app/src/routes/connections/[connectionId]/command-journal/+page.svelte`, `app/tests/{stubbed,live,visual,design-audit,fixtures}/command-journal/**`.
+Files: `packages/components/src/pages/command-journal/**`, `packages/components/test/pages/command-journal/**`, `applications/temporal-ui/src/routes/connections/[connectionId]/command-journal/+page.svelte`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/command-journal/**`.
 
 Acceptance:
 
@@ -442,7 +442,7 @@ Verification for M1:
 - `pnpm test:browser`
 - `node tooling/check-ui-residue.ts && node tooling/check-ui-routes.ts && node tooling/check-ui-scope.ts && node tooling/check-ui-operation-ids.ts && node tooling/check-single-svelte.ts && node tooling/check-cinder-overrides.ts`
 - `node tooling/check-design-audit.ts --routes root,connections,namespaces,nexus-endpoints,clusters,command-journal`
-- the recorded design review at `documentation/temporal-ui/evidence/m1/design-review.md`, checked by `node tooling/check-design-review.ts --routes <this milestone's routes>` (no `departure` outside `kit/accepted-departures.json`)
+- the recorded design review at `documentation/temporal-ui/evidence/m1/design-review.md`, checked by `node tooling/check-design-review.ts --routes <this milestone's routes>` (no `departure` outside `packages/components/accepted-departures.json`)
 
 ## M2: Namespace pages
 
@@ -452,7 +452,7 @@ Dependencies: all four workstreams parallel.
 
 ### M2-A: Executions
 
-Files: `kit/src/pages/executions/**` (including `components/` for saved views bar, typed filter and the start dialog), `kit/test/pages/executions/**`, `app/src/routes/connections/[connectionId]/namespaces/[namespace]/executions/**`, `app/tests/{stubbed,live,visual,design-audit,fixtures}/executions/**`.
+Files: `packages/components/src/pages/executions/**` (including `components/` for saved views bar, typed filter and the start dialog), `packages/components/test/pages/executions/**`, `applications/temporal-ui/src/routes/connections/[connectionId]/namespaces/[namespace]/executions/**`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/executions/**`.
 
 Acceptance:
 
@@ -466,12 +466,12 @@ Acceptance:
 - The enrichment toggle shows at most 20 exact-run rows with observed, forbidden, missing, other and skipped counters (stubbed).
 - The Standalone activities and Nexus operations segments show counts from `standalone-activity.count` and `standalone-nexus.count`, and the prototype's `separately enabled server feature` copy renders when the server does not enable them (stubbed both ways). Archive search and signal-with-start are not drawn and not built: zero requests to `archival.workflow-search` and `workflow.signal-with-start`.
 - Page-coded states (stubbed, one assertion each): a query the server rejects shows the server's message and keeps the typed query; no results renders the EmptyState; a `TemporalWorkerDeploymentVersion = '<name>:<build>'` query shows the pinned builds read from each row's attribute (two different builds in two stubs, never a literal build); a `TemporalScheduledById = '<id>'` query shows the schedule link when `host.links.schedules` exists and text otherwise; the sample-only `Example rows` caption does not exist (grep) and a clause on an attribute absent from `namespace.search-attributes` shows the typed filter's warning instead.
-- `kit/src/lib/batch-selection.ts` encodes and decodes the selected workflow ids for the batches URL, with a unit test for round trip, the 100-id cap and ids containing `/`, `%` and non-ASCII characters. The Start-a-batch link's `href` is asserted to decode to exactly the selected ids, which is the only M2 check of the plan side; M4-A asserts the `batch.start` plan body.
+- `packages/components/src/lib/batch-selection.ts` encodes and decodes the selected workflow ids for the batches URL, with a unit test for round trip, the 100-id cap and ids containing `/`, `%` and non-ASCII characters. The Start-a-batch link's `href` is asserted to decode to exactly the selected ids, which is the only M2 check of the plan side; M4-A asserts the `batch.start` plan body.
 - Design audit passes for `executions`; visual passes with a dense 25-row stub.
 
 ### M2-B: Attention and project status
 
-Files: `kit/src/pages/attention/**`, `kit/src/pages/project-status/**`, matching `kit/test/pages/**`, `app/src/routes/connections/[connectionId]/namespaces/[namespace]/+page.svelte`, `app/src/routes/connections/[connectionId]/namespaces/[namespace]/status/+page.svelte`, `app/tests/{stubbed,live,visual,design-audit,fixtures}/{attention,project-status}/**`.
+Files: `packages/components/src/pages/attention/**`, `packages/components/src/pages/project-status/**`, matching `packages/components/test/pages/**`, `applications/temporal-ui/src/routes/connections/[connectionId]/namespaces/[namespace]/+page.svelte`, `applications/temporal-ui/src/routes/connections/[connectionId]/namespaces/[namespace]/status/+page.svelte`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/{attention,project-status}/**`.
 
 Acceptance:
 
@@ -486,7 +486,7 @@ Acceptance:
 
 ### M2-C: Workflow chain
 
-Files: `kit/src/pages/workflow-chain/**`, `kit/test/pages/workflow-chain/**`, `app/src/routes/connections/[connectionId]/namespaces/[namespace]/workflows/[workflowId]/+page.svelte`, `app/tests/{stubbed,live,visual,design-audit,fixtures}/workflow-chain/**`.
+Files: `packages/components/src/pages/workflow-chain/**`, `packages/components/test/pages/workflow-chain/**`, `applications/temporal-ui/src/routes/connections/[connectionId]/namespaces/[namespace]/workflows/[workflowId]/+page.svelte`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/workflow-chain/**`.
 
 Acceptance:
 
@@ -498,7 +498,7 @@ Acceptance:
 
 ### M2-D: Standalone activity and Nexus operation
 
-Files: `kit/src/pages/standalone-activity/**`, `kit/src/pages/standalone-nexus/**`, their tests, `app/src/routes/connections/[connectionId]/namespaces/[namespace]/activities/[activityId]/runs/[runId]/+page.svelte`, `app/src/routes/connections/[connectionId]/namespaces/[namespace]/nexus-operations/[operationId]/runs/[runId]/+page.svelte`, `app/tests/{stubbed,live,visual,design-audit,fixtures}/{standalone-activity,standalone-nexus}/**`.
+Files: `packages/components/src/pages/standalone-activity/**`, `packages/components/src/pages/standalone-nexus/**`, their tests, `applications/temporal-ui/src/routes/connections/[connectionId]/namespaces/[namespace]/activities/[activityId]/runs/[runId]/+page.svelte`, `applications/temporal-ui/src/routes/connections/[connectionId]/namespaces/[namespace]/nexus-operations/[operationId]/runs/[runId]/+page.svelte`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/{standalone-activity,standalone-nexus}/**`.
 
 Acceptance:
 
@@ -521,7 +521,7 @@ Verification for M2:
 - `pnpm test:browser`
 - `node tooling/check-ui-residue.ts && node tooling/check-ui-routes.ts && node tooling/check-ui-scope.ts && node tooling/check-ui-operation-ids.ts && node tooling/check-single-svelte.ts && node tooling/check-cinder-overrides.ts`
 - `node tooling/check-design-audit.ts --routes attention,project-status,executions,workflow-chain,standalone-activity,standalone-nexus`
-- the recorded design review at `documentation/temporal-ui/evidence/m2/design-review.md`, checked by `node tooling/check-design-review.ts --routes <this milestone's routes>` (no `departure` outside `kit/accepted-departures.json`)
+- the recorded design review at `documentation/temporal-ui/evidence/m2/design-review.md`, checked by `node tooling/check-design-review.ts --routes <this milestone's routes>` (no `departure` outside `packages/components/accepted-departures.json`)
 
 ## M3: Run pages
 
@@ -531,7 +531,7 @@ Dependencies: M3-A first (the frame and shared run components). B to E start aft
 
 ### M3-A: Run frame and shared run components
 
-Files: `kit/src/components/run/**` (run frame, worker presence variants if needed, `closed-result`, `stack-trace`, `frontier`, `explanation-panel`), `kit/src/lib/run/**` (derivations ported from `run-analysis.ts`), `kit/test/run/**`, `app/src/routes/connections/[connectionId]/namespaces/[namespace]/workflows/[workflowId]/runs/[runId]/+layout.svelte`, `.../+layout.ts`, `app/tests/{stubbed,visual}/run-frame/**`.
+Files: `packages/components/src/components/run/**` (run frame, worker presence variants if needed, `closed-result`, `stack-trace`, `frontier`, `explanation-panel`), `packages/components/src/lib/run/**` (derivations ported from `run-analysis.ts`), `packages/components/test/run/**`, `applications/temporal-ui/src/routes/connections/[connectionId]/namespaces/[namespace]/workflows/[workflowId]/runs/[runId]/+layout.svelte`, `.../+layout.ts`, `applications/temporal-ui/tests/{stubbed,visual}/run-frame/**`.
 
 Acceptance:
 
@@ -542,7 +542,7 @@ Acceptance:
 
 ### M3-B: Run now and run history
 
-Files: `kit/src/pages/run-now/**`, `kit/src/pages/run-history/**`, tests, `.../runs/[runId]/+page.svelte`, `.../runs/[runId]/history/**`, `app/tests/{stubbed,live,visual,design-audit,fixtures}/{run-now,run-history}/**`.
+Files: `packages/components/src/pages/run-now/**`, `packages/components/src/pages/run-history/**`, tests, `.../runs/[runId]/+page.svelte`, `.../runs/[runId]/history/**`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/{run-now,run-history}/**`.
 
 Acceptance:
 
@@ -558,7 +558,7 @@ Acceptance:
 
 ### M3-C: Failure and payloads
 
-Files: `kit/src/pages/run-failure/**`, `kit/src/pages/run-payloads/**`, tests, `.../runs/[runId]/failure/**`, `.../runs/[runId]/payloads/**`, `app/tests/{stubbed,live,visual,design-audit,fixtures}/{run-failure,run-payloads}/**`.
+Files: `packages/components/src/pages/run-failure/**`, `packages/components/src/pages/run-payloads/**`, tests, `.../runs/[runId]/failure/**`, `.../runs/[runId]/payloads/**`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/{run-failure,run-payloads}/**`.
 
 Acceptance:
 
@@ -570,7 +570,7 @@ Acceptance:
 
 ### M3-D: Messages
 
-Files: `kit/src/pages/run-messages/**`, tests, `.../runs/[runId]/messages/**`, `app/tests/{stubbed,live,visual,design-audit,fixtures}/run-messages/**`.
+Files: `packages/components/src/pages/run-messages/**`, tests, `.../runs/[runId]/messages/**`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/run-messages/**`.
 
 Acceptance:
 
@@ -584,7 +584,7 @@ Acceptance:
 
 ### M3-E: Actions
 
-Files: `kit/src/pages/run-actions/**`, tests, `.../runs/[runId]/actions/**`, `app/tests/{stubbed,live,visual,design-audit,fixtures}/run-actions/**`.
+Files: `packages/components/src/pages/run-actions/**`, tests, `.../runs/[runId]/actions/**`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/run-actions/**`.
 
 Acceptance:
 
@@ -612,7 +612,7 @@ Verification for M3:
 - `pnpm test:browser`
 - `node tooling/check-ui-residue.ts && node tooling/check-ui-routes.ts && node tooling/check-ui-scope.ts && node tooling/check-ui-operation-ids.ts && node tooling/check-single-svelte.ts && node tooling/check-cinder-overrides.ts`
 - `node tooling/check-design-audit.ts --routes run-now,run-history,run-failure,run-messages,run-payloads,run-actions`
-- the recorded design review at `documentation/temporal-ui/evidence/m3/design-review.md`, checked by `node tooling/check-design-review.ts --routes <this milestone's routes>` (no `departure` outside `kit/accepted-departures.json`)
+- the recorded design review at `documentation/temporal-ui/evidence/m3/design-review.md`, checked by `node tooling/check-design-review.ts --routes <this milestone's routes>` (no `departure` outside `packages/components/accepted-departures.json`)
 
 ## M4: Platform and administration
 
@@ -622,7 +622,7 @@ Dependencies: all four workstreams parallel.
 
 ### M4-A: Schedules and batches
 
-Files: `kit/src/pages/{schedules,batches}/**`, tests, `app/src/routes/connections/[connectionId]/namespaces/[namespace]/schedules/+page.svelte` and `schedules/[scheduleId]/+page.svelte`, `.../batches/+page.svelte` and `batches/[jobId]/+page.svelte`, `app/tests/{stubbed,live,visual,design-audit,fixtures}/{schedules,batches}/**`.
+Files: `packages/components/src/pages/{schedules,batches}/**`, tests, `applications/temporal-ui/src/routes/connections/[connectionId]/namespaces/[namespace]/schedules/+page.svelte` and `schedules/[scheduleId]/+page.svelte`, `.../batches/+page.svelte` and `batches/[jobId]/+page.svelte`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/{schedules,batches}/**`.
 
 Acceptance:
 
@@ -634,7 +634,7 @@ Acceptance:
 
 ### M4-B: Task queues and workers
 
-Files: `kit/src/pages/{task-queue,workers}/**` (including `components/` for diagnosis, telemetry and fleet scaling), tests, `.../task-queues/[taskQueue]/[taskType]/+page.svelte`, `.../workers/+page.svelte`, `.../workers/[workerInstanceKey]/+page.svelte`, `app/tests/{stubbed,live,visual,design-audit,fixtures}/{task-queue,workers}/**`.
+Files: `packages/components/src/pages/{task-queue,workers}/**` (including `components/` for diagnosis, telemetry and fleet scaling), tests, `.../task-queues/[taskQueue]/[taskType]/+page.svelte`, `.../workers/+page.svelte`, `.../workers/[workerInstanceKey]/+page.svelte`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/{task-queue,workers}/**`.
 
 Acceptance:
 
@@ -649,7 +649,7 @@ Acceptance:
 
 ### M4-C: Deployments
 
-Files: `kit/src/pages/deployments/**`, tests, `.../deployments/+page.svelte`, `.../deployments/[deploymentName]/versions/[buildId]/+page.svelte`, `app/tests/{stubbed,live,visual,design-audit,fixtures}/deployments/**`.
+Files: `packages/components/src/pages/deployments/**`, tests, `.../deployments/+page.svelte`, `.../deployments/[deploymentName]/versions/[buildId]/+page.svelte`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/deployments/**`.
 
 Acceptance:
 
@@ -662,7 +662,7 @@ Acceptance:
 
 ### M4-D: Namespace settings and domain view
 
-Files: `kit/src/pages/{namespace-settings,domain-view}/**`, tests, `.../settings/+page.svelte`, `.../workflow-types/[workflowType]/+page.svelte`, `app/tests/{stubbed,live,visual,design-audit,fixtures}/{namespace-settings,domain-view}/**`.
+Files: `packages/components/src/pages/{namespace-settings,domain-view}/**`, tests, `.../settings/+page.svelte`, `.../workflow-types/[workflowType]/+page.svelte`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/{namespace-settings,domain-view}/**`.
 
 Acceptance:
 
@@ -684,7 +684,7 @@ Verification for M4:
 - `pnpm test:browser`
 - `node tooling/check-ui-residue.ts && node tooling/check-ui-routes.ts && node tooling/check-ui-scope.ts && node tooling/check-ui-operation-ids.ts && node tooling/check-single-svelte.ts && node tooling/check-cinder-overrides.ts`
 - `node tooling/check-design-audit.ts --routes schedules,task-queue,workers,deployments,batches,namespace-settings,domain-view`
-- the recorded design review at `documentation/temporal-ui/evidence/m4/design-review.md`, checked by `node tooling/check-design-review.ts --routes <this milestone's routes>` (no `departure` outside `kit/accepted-departures.json`)
+- the recorded design review at `documentation/temporal-ui/evidence/m4/design-review.md`, checked by `node tooling/check-design-review.ts --routes <this milestone's routes>` (no `departure` outside `packages/components/accepted-departures.json`)
 
 ## M5: Launch, authentication, packaging and final audit
 
@@ -692,7 +692,7 @@ Routes: all. Dependencies: B first (the launcher consumes nothing from the other
 
 ### M5-A: Authentication and readiness in the app
 
-Files: `app/src/routes/auth/sso/+server.ts`, `app/src/routes/auth/sso/callback/+server.ts`, `app/src/routes/healthz/+server.ts`, `app/src/lib/server/oidc/**`, and the named edits to frozen M0-C files `app/src/lib/server/session.ts` (session establishment from the callback), `app/src/lib/server/operator-factory.ts` (per-call bearer from the session's access token) and the `authenticate` function in `app/src/lib/server/**` (requires a session when an OIDC file is configured). No `app/package.json` or `pnpm-lock.yaml` edit: M0-E declared `openid-client`. `app/test/oidc/**`, `app/tests/live/auth/**`, and `fixtures/temporal/oidc-authentication.ts` (adjusted so the existing `pnpm test:oidc` drives the new UI through `--ui` instead of the Go UI).
+Files: `applications/temporal-ui/src/routes/auth/sso/+server.ts`, `applications/temporal-ui/src/routes/auth/sso/callback/+server.ts`, `applications/temporal-ui/src/routes/healthz/+server.ts`, `applications/temporal-ui/src/lib/server/oidc/**`, and the named edits to frozen M0-C files `applications/temporal-ui/src/lib/server/session.ts` (session establishment from the callback), `applications/temporal-ui/src/lib/server/operator-factory.ts` (per-call bearer from the session's access token) and the `authenticate` function in `applications/temporal-ui/src/lib/server/**` (requires a session when an OIDC file is configured). No `applications/temporal-ui/package.json` or `pnpm-lock.yaml` edit: M0-E declared `openid-client`. `applications/temporal-ui/test/oidc/**`, `applications/temporal-ui/tests/live/auth/**`, and `fixtures/temporal/oidc-authentication.ts` (adjusted so the existing `pnpm test:oidc` drives the new UI through `--ui` instead of the Go UI).
 
 Acceptance:
 
@@ -716,7 +716,7 @@ Acceptance:
 
 ### M5-C: Design audit, full link audit and packaging
 
-Files: `app/tests/stubbed/audit/**`, `app/tests/live/audit/**`, `app/tests/visual/audit/**`, `kit/README.md`, `kit/test/packaging/**`, `tooling/packed-consumers.ts`.
+Files: `applications/temporal-ui/tests/stubbed/audit/**`, `applications/temporal-ui/tests/live/audit/**`, `applications/temporal-ui/tests/visual/audit/**`, `packages/components/README.md`, `packages/components/test/packaging/**`, `tooling/packed-consumers.ts`.
 
 Acceptance:
 
@@ -724,19 +724,19 @@ Acceptance:
 - A live crawl of the seeded namespace follows every in-app link from every route fixture and asserts HTTP 200 with the target page's heading, no placeholder, and no console error.
 - `node tooling/check-design-audit.ts --routes all` exits 0: every prototype `states` string of all 25 route ids is mapped to an existing test title.
 - The visual project passes for every real route at 390x844 and 1280x800 in light and dark.
-- `pnpm pack:local` exits 0 and `node tooling/packed-consumers.ts` installs the packed `temporal-ui` into a clean consumer, imports `ExecutionsPage` and builds it, and the build output contains one Svelte version.
-- The whole-prototype drift audit: `node tooling/check-design-review.ts --routes all` exits 0 against a recorded `documentation/temporal-ui/evidence/m5/design-review.md` covering every design row of all 25 route ids, with no `departure` outside `kit/accepted-departures.json`.
+- `pnpm pack:local` exits 0 and `node tooling/packed-consumers.ts` installs the packed `@temporal-toolkit/components` into a clean consumer, imports `ExecutionsPage` and builds it, and the build output contains one Svelte version.
+- The whole-prototype drift audit: `node tooling/check-design-review.ts --routes all` exits 0 against a recorded `documentation/temporal-ui/evidence/m5/design-review.md` covering every design row of all 25 route ids, with no `departure` outside `packages/components/accepted-departures.json`.
 - The final report lists the `design` route as not shipped, the added list routes, the read-only detail views, and that `cli/server-ui.go` still serves the native binary run directly.
 
 ### M5-D: Cinder pin
 
-Files: `pnpm-workspace.yaml` (the Cinder catalog entry only), `pnpm-lock.yaml`, `app/vite.config.ts` (the `noExternal` list only), `app/package.json` and `kit/package.json` scripts (removing the generated-files step only), `tooling/ensure-cinder-generated.ts` (deleted), `documentation/temporal-ui/cinder-changes.md`.
+Files: `pnpm-workspace.yaml` (the Cinder catalog entry only), `pnpm-lock.yaml`, `applications/temporal-ui/vite.config.ts` (the `noExternal` list only), `applications/temporal-ui/package.json` and `packages/components/package.json` scripts (removing the generated-files step only), `tooling/ensure-cinder-generated.ts` (deleted), `documentation/temporal-ui/cinder-changes.md`.
 
 Precondition (external, not buildable here): a Cinder release that contains every Cinder change recorded in `cinder-changes.md`. If none was needed, any published version at or above the version built against. The workstream checks `npm view @lostgradient/cinder version`. If no suitable version is published, it stops and reports; it never publishes Cinder.
 
 Acceptance:
 
-- The catalog entry equals the exact published version string and `grep -rn "link:" pnpm-workspace.yaml kit/package.json app/package.json` exits 1.
+- The catalog entry equals the exact published version string and `grep -rn "link:" pnpm-workspace.yaml packages/components/package.json applications/temporal-ui/package.json` exits 1.
 - `pnpm install --frozen-lockfile` exits 0 in a fresh clone of the branch that has no corvidae checkout reachable (a scratch directory, with `HOME` pointing elsewhere).
 - `pnpm run build`, `pnpm run typecheck`, `node tooling/check-single-svelte.ts` and `pnpm test:browser` exit 0 against the published package.
 - No script calls Bun or `ensure-cinder-generated`, and the published package satisfies the kit's `@lostgradient/cinder` peer range.
@@ -754,7 +754,7 @@ Verification for M5:
 
 ## Needs design before build
 
-These commands are named in prototype route notes or by earlier research, but either no labelled control in the 26 pages triggers them or the control's required inputs are not drawn (the scope rule under "Data access per page"). They are not built, no kit page or app route issues them, and `tooling/check-ui-operation-ids.ts` fails if source references one. `kit/excluded-commands.json` is the machine copy, `kit/drawn-commands.json` carries the prototype evidence, and `tooling/check-ui-scope.ts` keeps all three in step.
+These commands are named in prototype route notes or by earlier research, but either no labelled control in the 26 pages triggers them or the control's required inputs are not drawn (the scope rule under "Data access per page"). They are not built, no kit page or app route issues them, and `tooling/check-ui-operation-ids.ts` fails if source references one. `packages/components/excluded-commands.json` is the machine copy, `packages/components/drawn-commands.json` carries the prototype evidence, and `tooling/check-ui-scope.ts` keeps all three in step.
 
 - `namespace.register`: the `Register namespace` button has no form.
 - `nexus-endpoint.create` and `nexus-endpoint.update`: the `New endpoint` button and the stale-version state have no create or edit form.
@@ -794,10 +794,10 @@ The four buttons the prototype renders without the inputs their operation needs 
 - The committed `link:` path is absolute and machine-local, so the branch does not install elsewhere until M5-D. Mitigation: the single catalog entry, and the M5-D fresh-clone criterion.
 - The catalog `link:` form is untested under pnpm 12.21.0. M0-B tests it and has a defined fallback.
 - Vitest and its browser provider are new to the repository. Mitigation: pinned versions chosen by M0-E with a Svelte 5.58.0 compatibility check, and both Vitest projects run by the existing `test:unit` script name.
-- Kit-local resources duplicate what `temporal-svelte` may later provide. They are isolated under `kit/src/resources` and per-page `resources/` folders so promotion is a move, not a rewrite.
-- The gateway host is app-owned. A long-lived multi-connection operator host is a candidate to promote into `temporal-web/server`. The local-trust `authorize` is wide on purpose: it must not leave `app/src/lib/server/authorization.ts` without a hosted-mode design (see Needs design).
+- Kit-local resources duplicate what `temporal-svelte` may later provide. They are isolated under `packages/components/src/resources` and per-page `resources/` folders so promotion is a move, not a rewrite.
+- The gateway host is app-owned. A long-lived multi-connection operator host is a candidate to promote into `temporal-web/server`. The local-trust `authorize` is wide on purpose: it must not leave `applications/temporal-ui/src/lib/server/authorization.ts` without a hosted-mode design (see Needs design).
 - Authorization defaults and data directories (receipts, views, artifacts, codec) are decisions made in this plan, not by the user, and are reported.
-- The UI process is a second Node process beside the native server. Packaging `app/build` inside the CLI tarball grows the package and is an assumption to confirm.
+- The UI process is a second Node process beside the native server. Packaging `applications/temporal-ui/build` inside the CLI tarball grows the package and is an assumption to confirm.
 - Reimplementing OIDC and `/healthz` loses the Go UI's tested behavior. Mitigation: the M5-A criteria mirror `webUIAuthentication` rule for rule and the existing `test:oidc` fixture provider is reused.
 - Prototype pages are Bun-built and use sample state in many places. Porting must derive state from gateway output, enforced by the residue guard and the per-route design audit, not by review alone.
 - Workflow identifiers with `/` in a path segment may not survive SvelteKit routing. Tested in M0-D before any page depends on it.

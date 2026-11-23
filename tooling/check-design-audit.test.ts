@@ -18,13 +18,13 @@ function fixture(
   options: { mapping?: Record<string, unknown>; spec?: string } = {},
 ): string {
   const root = mkdtempSync(join(tmpdir(), 'audit-'));
-  mkdirSync(join(root, 'packages/temporal-ui'), { recursive: true });
+  mkdirSync(join(root, 'packages/components'), { recursive: true });
   writeFileSync(
-    join(root, 'packages/temporal-ui/route-manifest.json'),
+    join(root, 'packages/components/route-manifest.json'),
     JSON.stringify({ routes: [route] }),
   );
   writeFileSync(
-    join(root, 'packages/temporal-ui/accepted-departures.json'),
+    join(root, 'packages/components/accepted-departures.json'),
     JSON.stringify({ departures: [{ id: 'known-departure' }] }),
   );
   mkdirSync(join(root, 'applications/temporal-ui/tests/design-audit'), {

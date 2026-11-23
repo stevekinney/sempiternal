@@ -33,7 +33,7 @@ export default defineConfig({
     noExternal: [
       '@lostgradient/cinder',
       '@lostgradient/markdown',
-      'temporal-ui',
+      '@temporal-toolkit/components',
     ],
   },
   build: { sourcemap: process.env.TEMPORAL_UI_BUILD_SOURCEMAP === 'true' },

@@ -6,7 +6,7 @@
 //
 // A `departure` verdict names an accepted departure in its note. The review itself is a judgment;
 // this proves it was completed and recorded: no row is missing a verdict, no row id is unknown, and
-// no departure is outside `packages/temporal-ui/accepted-departures.json`.
+// no departure is outside `packages/components/accepted-departures.json`.
 //
 // Usage: node tooling/check-design-review.ts --routes <ids|none> [--root <repository root>]
 

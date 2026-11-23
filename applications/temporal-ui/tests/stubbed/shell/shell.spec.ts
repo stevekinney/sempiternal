@@ -9,7 +9,7 @@ type Route = { id: string; pattern: string; listPattern?: string };
 const manifest = JSON.parse(
   readFileSync(
     new URL(
-      '../../../../../packages/temporal-ui/route-manifest.json',
+      '../../../../../packages/components/route-manifest.json',
       import.meta.url,
     ),
     'utf8',

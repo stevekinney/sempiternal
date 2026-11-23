@@ -16,14 +16,10 @@ const real = join(import.meta.dirname, '..');
 
 function copyOfCommittedFiles(): string {
   const root = mkdtempSync(join(tmpdir(), 'scope-'));
-  cpSync(
-    join(real, 'packages/temporal-ui'),
-    join(root, 'packages/temporal-ui'),
-    {
-      recursive: true,
-      filter: (source) => !/node_modules|\/dist|\/src\/generated/.test(source),
-    },
-  );
+  cpSync(join(real, 'packages/components'), join(root, 'packages/components'), {
+    recursive: true,
+    filter: (source) => !/node_modules|\/dist|\/src\/generated/.test(source),
+  });
   cpSync(
     join(real, 'documentation/temporal-ui'),
     join(root, 'documentation/temporal-ui'),
@@ -54,7 +50,7 @@ test('exits zero on the committed files', () => {
 test('exits non-zero when a drawn value disagrees with the rule', () => {
   const root = copyOfCommittedFiles();
   try {
-    const path = join(root, 'packages/temporal-ui/drawn-commands.json');
+    const path = join(root, 'packages/components/drawn-commands.json');
     const file = JSON.parse(readFileSync(path, 'utf8')) as {
       commands: { id: string; drawn: boolean }[];
     };
@@ -84,7 +80,7 @@ test('exits non-zero when a drawn value disagrees with the rule', () => {
 test('exits non-zero when the excluded set or the plan table disagrees', () => {
   const root = copyOfCommittedFiles();
   try {
-    const excluded = join(root, 'packages/temporal-ui/excluded-commands.json');
+    const excluded = join(root, 'packages/components/excluded-commands.json');
     writeFileSync(excluded, JSON.stringify({ commands: [] }));
     assert.match(
       checkScope(root).join('\n'),

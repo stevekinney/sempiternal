@@ -10,7 +10,7 @@ import {
 const root = fileURLToPath(new URL('../', import.meta.url));
 const preview = (port: number, profiles: string, dataDirectory: string) => ({
   cwd: root,
-  command: `pnpm --filter @temporal-toolkit/temporal-ui-app exec vite preview --host 127.0.0.1 --port ${port} --strictPort`,
+  command: `pnpm --filter temporal-ui exec vite preview --host 127.0.0.1 --port ${port} --strictPort`,
   url: `http://127.0.0.1:${port}/connections`,
   // A stale server on the port would serve a stale build, so a reused server is an error.
   reuseExistingServer: false,

@@ -3,7 +3,7 @@
     PlanReview,
     describeOperationPlan,
     operationPlanDriver,
-  } from 'temporal-ui';
+  } from '@temporal-toolkit/components';
 
   const driver = operationPlanDriver({
     request: {
