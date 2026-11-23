@@ -32,6 +32,15 @@ const commandSchema = z.object({
 });
 const commands = z.array(commandSchema).parse(await operatorCatalog());
 const asCode = (value: string) => '`' + value + '`';
+const flagList = (flags: string[]) =>
+  [...new Set(flags)].map(asCode).join(', ') || '—';
+const sharedCommands = commands.filter(
+  ({ contract, mcpTool }) => contract && mcpTool,
+);
+const commonFlags =
+  sharedCommands[0]?.flags.filter((flag) =>
+    sharedCommands.every(({ flags }) => flags.includes(flag)),
+  ) ?? [];
 const contents = [
   '# CLI and MCP reference',
   '',
@@ -43,25 +52,32 @@ const contents = [
   '',
   '## Shared operations',
   '',
-  '| CLI command | MCP tool | Effect | Required JSON fields |',
-  '| --- | --- | --- | --- |',
+  'Every shared command offers these common flags. The last column lists additional flags advertised for that command. MCP callers supply structured JSON matching the input schema.',
+  '',
+  flagList(commonFlags),
+  '',
+  '| CLI command | MCP tool | Effect | Required JSON fields | Additional flags |',
+  '| --- | --- | --- | --- | --- |',
 ];
 const cell = (value: string) => value.replaceAll('|', '\\|');
-for (const { path, contract, mcpTool } of commands) {
+for (const { path, contract, mcpTool, flags } of sharedCommands) {
   if (!contract || !mcpTool) continue;
   contents.push(
-    `| ${asCode(path)} | ${asCode(mcpTool)} | ${contract.descriptor.behavior} | ${contract.inputSchema.required?.map(asCode).join(', ') || 'See schema'} |`,
+    `| ${asCode(path)} | ${asCode(mcpTool)} | ${contract.descriptor.behavior} | ${contract.inputSchema.required?.map(asCode).join(', ') || 'See schema'} | ${flagList(flags.filter((flag) => !commonFlags.includes(flag)))} |`,
   );
 }
 contents.push(
   '',
   '## Local and discovery commands',
   '',
-  '| CLI command | Purpose |',
-  '| --- | --- |',
+  '| CLI command | Purpose | Flags |',
+  '| --- | --- | --- |',
 );
-for (const { path, contract, purpose } of commands) {
-  if (!contract) contents.push(`| ${asCode(path)} | ${cell(purpose)} |`);
+for (const { path, contract, purpose, flags } of commands) {
+  if (!contract)
+    contents.push(
+      `| ${asCode(path)} | ${cell(purpose)} | ${flagList(flags)} |`,
+    );
 }
 const generated = await format(contents.join('\n') + '\n', {
   ...(await resolveConfig(reference)),

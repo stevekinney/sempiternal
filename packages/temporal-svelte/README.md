@@ -6,6 +6,8 @@ The package declares a `~5.58.0` Svelte peer and an optional `~3.4.0` Kit peer. 
 
 For a Temporal endpoint that requires mutual TLS, configure the Node gateway’s SDK connection with the client certificate and key. Pass its HTTP transport to your Svelte resources as usual. The gateway keeps the private key and uses the same credentials for its diagnostics. [Gateway mTLS setup](../temporal-web/README.md#mutual-tls-gateways)
 
+Choose a resource based on who owns the data. Use a finite resource when the component owns the read, a loader resource when the route already owns the result, and a live query when you need a resumable observation. For an authenticated remote cluster, build the transport in your application and keep Temporal credentials on its Node gateway. [Remote deployment guide](../../documentation/integration.md#remote-deployment)
+
 ## `temporal-svelte`
 
 ### Finite reads

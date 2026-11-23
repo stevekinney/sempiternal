@@ -467,7 +467,9 @@ Use `spawnNativeTemporalUi` with the frontend `address`, a nonzero loopback HTTP
 
 Call `spawnNativeTemporalServer` with a `NativeTemporalServerConfiguration` and an optional executable path to get the native child process with pipes. It writes the configuration to stdin and leaves the pipe open. Read the readiness line from stdout and close stdin to request graceful shutdown. The adapter owns pipe consumption and child process error handling.
 
-Server adapters can use `resolveServerConfiguration(flags, env?, cwd?)` for the CLI's flag, environment, and project file precedence. Pass the resolved settings and the adapter's default port, namespaces, and optional SQLite path to `prepareTemporalServer`. It returns native launch settings, an optional Codec Server URL, and a `close()` function for the resources it prepares. Call `close()` after the native process exits or if startup fails.
+Use `resolveServerConfiguration` when implementing a launcher that should follow the CLI's flag, environment, and project file precedence. It accepts a flags object and optional environment and working directory overrides. Use `startTemporalServer` with its explicit `configuration` option when a test should control which file or object it reads.
+
+Pass the resolved settings and the adapter's default port, namespaces, and optional SQLite path to `prepareTemporalServer`. It returns native launch settings, an optional Codec Server URL, and a `close()` function for the resources it prepares. Call `close()` after the native process exits or if startup fails.
 
 ## Mutual TLS gateways
 

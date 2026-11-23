@@ -13,6 +13,8 @@ pnpm --filter @temporal-toolkit/playground exec vite preview
 
 Serve `applications/playground/dist` from a static HTTPS host. Localhost works for preview. The first run loads the engine on demand. The Worker prefers Brotli and uses gzip when it cannot read the Brotli stream. It handles hosts that provide the matching `Content-Encoding` and hosts that serve the compressed files unchanged. Visitors only need their browser.
 
+Use `pnpm --filter @temporal-toolkit/playground dev` to rebuild the engine and start the local development server. The playground owns its Temporal server and Worker inside the tab. To connect to an existing Temporal frontend, use the [standalone UI](../../cli/README.md#run-the-web-ui-separately).
+
 The browser engine uses the version of Temporal Server pinned by the CLI. The build copies that module into a temporary directory, applies the browser SQLite driver patch there, then builds and compresses the WASM. The generated `dist/engine/build.json` records the exact uncompressed, Brotli, and gzip sizes. The app runs the bundled Go example and keeps state for the lifetime of the tab.
 
 ## Verify

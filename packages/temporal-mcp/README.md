@@ -13,7 +13,23 @@ Install the local archives with `npm install ./temporal-mcp-0.1.0.tgz ./temporal
 | `temporal-mcp check` | Start a child server, verify the MCP handshake and Workflow Start schemas, and run the Temporal connection diagnostics. An unhealthy report exits with status 1. |
 | `temporal-mcp --help` | List the supported flags. |
 
-Both launchers support bearer token files, OIDC session files, and a Codec Server. For mutual TLS, use the same profile fields as the CLI or pass `--tls-cert-path`, `--tls-key-path`, and optional `--tls-ca-path` and `--tls-server-name` flags. Generated launch configuration omits TLS file paths unless you pass `--include-credential-paths`. Use `--module` to load trusted operator options, and `--receipt-directory`, `--views-directory`, or `--artifacts-directory` to configure host-owned storage. Set the deadline with `--timeout`, for example `15s`. See the [profiles and options guide](../../cli/README.md) and the [operation and MCP tool reference](../../documentation/operator-reference.md).
+The standalone launcher uses the same profile and connection settings as `temporal mcp`. [Profiles and configuration](../../cli/README.md#connection-profiles-and-doctor) · [Operation and MCP tool reference](../../documentation/operator-reference.md)
+
+| Option | Use |
+| --- | --- |
+| `--profile`, `--profiles-file` | Select a named connection and optionally the file that defines it. |
+| `--address`, `--namespace`, `--context`, `--cluster` | Set the frontend address, namespace, connection ID, or explicit cluster scope. |
+| `--tls`, `--tls-ca-path`, `--tls-server-name` | Enable TLS and optionally set a private CA or the name used to verify the frontend certificate. |
+| `--tls-cert-path`, `--tls-key-path` | Supply the client certificate and key for mTLS. |
+| `--bearer-token-file`, `--oidc-session-file` | Authenticate the upstream Temporal connection with a token file or saved OIDC session. |
+| `--codec-endpoint`, `--codec-bearer-token-file` | Configure the optional Codec Server and its own credential. |
+| `--module` | Load trusted operator options from a module on the host. |
+| `--receipt-directory`, `--views-directory`, `--artifacts-directory` | Set host-owned storage locations for receipts, saved views, and evidence artifacts. |
+| `--timeout` | Set the operation or readiness deadline, such as `15s`. |
+| `--include-credential-paths` | Include credential file references in `configuration` output. This option applies only to `configuration`. |
+| `--help` | Print launcher usage and options. |
+
+STDIO reserves standard output for MCP messages. Use standard error for host logs. The `configuration` and `check` commands emit a JSON document and exit.
 
 Use `temporal_host_server_start` with `{ "preset": "development" }` after the trusted operator module explicitly installs that preset. Set `options.configuration` on the preset to use the host's `temporal.config.yaml`. The MCP client selects the preset by name. [Host setup](../../cli/README.md#host-managed-commands)
 
@@ -91,11 +107,15 @@ The `pnpm test:oidc` integration runs MCP discovery and a Workflow Describe over
 
 Run `pnpm test:official-oidc` with a local Docker daemon to run the same checks against the official Temporal Server container. This fixture connects directly to the container's native mTLS frontend and enforces the configured Temporal JWT audience. The standalone UI and HTTPS MCP gateway run outside the container. The default OIDC CI job uses the embedded server.
 
+Use the [remote deployment guide](../../documentation/integration.md#remote-deployment) to check the four connection paths before exposing the UI and MCP gateway through your own ingress.
+
 ## `temporal-mcp`
 
 | Export | Behavior |
 | --- | --- |
 | `createMcpGateway`, `McpGatewayOptions`, `McpScopeGrant`, `McpHttpAuditEvent` | Serve an OAuth-protected MCP resource with a separately configured Temporal connection, scoped grants, and structured audit events. |
+| `createMcpHttpHandler`, `McpHttpHandlerOptions` | Mount a Fetch handler on an existing HTTP host. Supply its operator, namespace, and per-request authentication policy. Set request size, concurrency, allowed origins, and an audit callback independently. |
+| `startMcpHttpServer` | Start the same handler on an ephemeral or configured loopback port. Use its returned `url` for local connections and call `close()` or use asynchronous disposal at shutdown. |
 | `serveConfiguredOperator` | Start the process STDIO server using a resolved connection profile and shared Temporal operator options. The promise settles when the session ends. |
 | `operatorConnectionFlags`, `OperatorCommandFlags`, `operatorCommandConfiguration`, `resolveOperatorCommandConnection` | Parse the common launcher flags with Node’s `parseArgs`, resolve the named connection, and map the host options for a Temporal operator session. |
 | `runMcpBootstrap`, `McpLauncher` | Write launch configuration or run the readiness probe for a launcher command and entry point. The helper returns the process exit code. |

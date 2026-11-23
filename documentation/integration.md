@@ -27,6 +27,26 @@ const resolveResourceLink: ResolveResourceLink = (reference) => {
 };
 ```
 
+## Remote deployment
+
+Run Temporal Server, the standalone Web UI, and the MCP gateway as separate processes. The Temporal frontend exposes gRPC. The UI and the MCP gateway each connect to that frontend and own different HTTP interfaces.
+
+| Connection | Authentication and configuration |
+| --- | --- |
+| Browser to the standalone UI | Configure the UI’s OIDC client, callback URL, and session handling. If the UI sits behind public HTTPS ingress, use its public URL for the registered callback. |
+| Standalone UI to Temporal | Set the Temporal address and TLS trust. Set a client certificate and key when the frontend requires mTLS. Configure browser sign-in so the UI receives a token the Temporal frontend accepts. |
+| MCP client to the HTTPS gateway | Mount the MCP resource and its OAuth metadata endpoint. Validate access tokens for that resource and grant exact operation and namespace scopes. |
+| MCP gateway to Temporal | Give the gateway its own Temporal service credential and TLS configuration. Set a separate client certificate and key when required. The gateway validates the MCP token locally and uses its Temporal credential upstream. |
+
+Use `temporal ui start` for the bundled UI and `createMcpGateway` for the hosted MCP resource. Keep private keys and service credentials on the hosts that use them. Wire the gateway's audit callback into your audit sink and close the gateway with the host. [Standalone UI configuration](../cli/README.md#run-the-web-ui-separately) · [MCP gateway mounting and scope grants](../packages/temporal-mcp/README.md#deploy-the-mcp-gateway)
+
+| Check | What it exercises |
+| --- | --- |
+| `pnpm test:oidc` | The standalone UI signs in and refreshes through a fixture identity provider, then reads a seeded Workflow Run. The HTTPS MCP gateway reads the same Run. The test checks credential separation and MCP audit redaction. The Temporal server is embedded. |
+| `pnpm test:official-oidc` | The same checks against the official Temporal Server image’s native mTLS and JWT frontend. Run it explicitly with a local Docker daemon. |
+
+Both checks use loopback and disposable credentials. The standalone UI is reached over local HTTP and the MCP gateway over fixture HTTPS. Before a production rollout, repeat the sign-in, exact-run read, scope denial, and audit checks through your actual HTTPS ingress and identity provider. Confirm the public OIDC callback, OAuth metadata URL, and upstream credential rotation with the deployment configuration.
+
 ## Activity commands
 
 Standalone Activity commands use the namespace, Activity ID, and Activity run ID. Workflow-attached operator commands use an exact Workflow run and Activity ID. Option updates send a field mask for the fields present in `change.options`. Use `{ kind: 'restore-original' }` to explicitly restore the server's recorded options. A successful operator response acknowledges the command. Read the execution or pending Activity to observe its state.
