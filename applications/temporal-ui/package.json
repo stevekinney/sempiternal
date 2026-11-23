@@ -15,6 +15,7 @@
   "dependencies": {
     "@lostgradient/cinder": "catalog:",
     "@sveltejs/kit": "catalog:",
+    "@temporalio/client": "catalog:",
     "openid-client": "catalog:",
     "svelte": "catalog:",
     "temporal-svelte": "workspace:*",
