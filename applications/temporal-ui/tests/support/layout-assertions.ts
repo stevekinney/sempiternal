@@ -48,9 +48,20 @@ function findProblems(): Finding[] {
     }
   }
 
+  // Text hidden on purpose for assistive technology (the visually-hidden pattern, which Cinder uses
+  // for a stacked table's header row) is clipped by design, not by a layout fault.
+  const visuallyHidden = (element: Element, style: CSSStyleDeclaration) => {
+    const rectangle = element.getBoundingClientRect();
+    return (
+      style.clip === 'rect(0px, 0px, 0px, 0px)' ||
+      style.clipPath === 'inset(50%)' ||
+      (rectangle.width <= 1 && rectangle.height <= 1)
+    );
+  };
   for (const element of document.querySelectorAll('body *')) {
     const style = getComputedStyle(element);
     if (style.overflow === 'visible' || !element.textContent?.trim()) continue;
+    if (visuallyHidden(element, style)) continue;
     const clipped =
       element.scrollWidth > element.clientWidth + 1 &&
       ['hidden', 'clip'].includes(style.overflowX) &&
