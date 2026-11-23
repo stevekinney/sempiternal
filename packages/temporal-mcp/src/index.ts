@@ -17,6 +17,12 @@ export {
 } from './command-configuration.js';
 export { operatorToolDescription, operatorToolName } from './tool-metadata.js';
 
+export {
+  createMcpHttpHandler,
+  startMcpHttpServer,
+  type McpHttpHandlerOptions,
+} from './mcp-http.js';
+
 /** Run the configured Temporal operator as an MCP server over process STDIO. */
 export async function serveConfiguredOperator(
   settings: OperatorConnectionConfiguration,

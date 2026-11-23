@@ -37,6 +37,8 @@ export const operatorFlags = {
 } as const;
 
 export const serverFlags = {
+  'mcp-port': { type: 'string' },
+  'mcp-token-file': { type: 'string' },
   'native-executable': { type: 'string' },
   'codec-key-file': { type: 'string' },
   'codec-module': { type: 'string' },

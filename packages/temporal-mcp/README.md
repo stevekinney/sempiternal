@@ -1,6 +1,6 @@
 # Temporal MCP
 
-`temporal-mcp` serves typed Temporal operations over MCP on stdin and stdout. It uses the same connection profiles, credential files, and operation schemas as `temporal mcp`.
+`temporal-mcp` serves typed Temporal operations over MCP over STDIO or Streamable HTTP. It uses the same connection profiles, credential files, and operation schemas as `temporal mcp`.
 
 Install the local archives with `npm install ./temporal-mcp-0.1.0.tgz ./temporal-web-0.1.0.tgz`. Point the MCP client at the resulting `node_modules/.bin/temporal-mcp` executable. For example, use `temporal-mcp --profile development` when both the executable and profiles are available to your client. The server connects to the Temporal endpoint in that profile.
 
@@ -20,6 +20,36 @@ Use `temporal_host_server_start` with `{ "preset": "development" }` after the tr
 `temporal_task_queue_diagnose` returns structured findings, cited samples, and typed follow-up inputs. Pass the queue's connection ID, namespace, and name. Select a task type or use the default separate Workflow and Activity inspections. `temporal_incident_capture` accepts `includeQueueDiagnosis: true` to preserve a snapshot. `temporal_task_queue_telemetry` and `temporal_worker_fleet_prepare` and `temporal_worker_fleet_apply` appear in discovery when enabled through a trusted host module. Fleet apply requires a signed plan and explicit digest confirmation.
 
 Use `temporal_connection_capabilities` to check proposed calls and `temporal_connection_status` for one bounded observation. Repeat status calls to monitor the selected resources. A host with durable receipts or saved views also exposes `temporal_receipt_inspect_write`, `temporal_view_export`, and `temporal_view_import`.
+
+## Streamable HTTP
+
+Enable the standalone listener with `temporal server start --mcp-port PORT --mcp-token-file PATH` or mount `createMcpHttpHandler` at `/mcp` alongside the Web gateway's operation handler. Both use the same tool contracts as STDIO. See the [CLI listener setup](../../cli/README.md#serve-remote-mcp-over-http).
+
+```ts
+import { createMcpHttpHandler } from 'temporal-mcp';
+import { createHttpHandler } from 'temporal-web/server';
+
+const operations = createHttpHandler({
+  executor: operator.executor,
+  origin,
+  authenticate,
+});
+const mcp = createMcpHttpHandler({
+  operator,
+  namespace,
+  authenticate: authenticateMcpRequest,
+});
+
+export function handleRequest(request: Request) {
+  return new URL(request.url).pathname === '/mcp'
+    ? mcp(request)
+    : operations(request);
+}
+```
+
+`createMcpHttpHandler` requires the host's operator, namespace, and a per-request authenticator that returns the authorized `RequestContext`. Configure `allowedOrigins` for trusted browser origins when needed. Requests with no Origin header still require authentication. `maxBodyBytes` bounds incoming JSON and defaults to 1 MiB. The endpoint uses stateless Streamable HTTP with JSON responses.
+
+`startMcpHttpServer` takes the same options and an optional `port`, binds to loopback, and returns `url`, `close()`, and asynchronous disposal. Mount `createMcpHttpHandler` directly if your gateway already manages HTTPS and the server lifecycle.
 
 ## `temporal-mcp`
 

@@ -22,8 +22,7 @@ import { startReceiptSchema } from 'temporal-web/server';
 
 type Operations = ReturnType<typeof createTemporalOperator>['operations'];
 
-/** Serve installed Temporal operations over the process STDIO transport. */
-export async function serveOperator(
+export function createOperatorMcpServer(
   operations: Operations,
   execute: (
     operation: string,
@@ -142,6 +141,14 @@ export async function serveOperator(
       };
     },
   );
+  return server;
+}
+
+/** Serve installed Temporal operations over the process STDIO transport. */
+export async function serveOperator(
+  ...options: Parameters<typeof createOperatorMcpServer>
+) {
+  const server = createOperatorMcpServer(...options);
   const transport = new StdioServerTransport();
   const closed = new Promise<void>((resolve) => {
     server.onclose = resolve;

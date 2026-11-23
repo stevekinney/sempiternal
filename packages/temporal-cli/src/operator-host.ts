@@ -1,3 +1,7 @@
+import { Client, Connection } from '@temporalio/client';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { z } from 'zod';
+import { createTemporalOperator, readLocalFile } from 'temporal-web/server';
 import { serverFlags } from './operator-flags.js';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
@@ -9,6 +13,8 @@ import {
 
 const usage = `Usage: temporal server start [options]
   --port PORT                       Loopback gRPC port (default 7233, 0 picks a port)
+  --mcp-port PORT                   Enable the authenticated loopback MCP HTTP listener (0 picks a port)
+  --mcp-token-file PATH              Required bearer token file for --mcp-port
   --namespace NAME                  Provision a namespace (repeatable, default default)
   --database PATH                   SQLite file (defaults to a temporary database)
   --persistence-config PATH         Temporal persistence YAML for existing external databases
@@ -28,6 +34,80 @@ const usage = `Usage: temporal server start [options]
   --dynamic-config-value KEY=VALUE   Inline YAML dynamic configuration (repeatable)
   --shutdown-on-stdin-close          Stop when the parent closes stdin
   --native-executable PATH           Path to the embedded temporal-server executable`;
+
+const mcpPortSchema = z
+  .string()
+  .regex(/^\d+$/)
+  .transform(Number)
+  .pipe(z.number().int().min(0).max(65535));
+const readySchema = z
+  .object({
+    address: z.string().regex(/^127\.0\.0\.1:[1-9][0-9]*$/),
+    namespaces: z.array(z.string()).min(1),
+  })
+  .loose();
+
+async function prepareEmbeddedMcp(port: number, tokenFile: string) {
+  const token = (await readLocalFile(tokenFile, 8192)).trim();
+  if (token.length < 32 || !/^[-a-zA-Z0-9_.~+/]+=*$/.test(token))
+    throw new Error(
+      'The MCP token file must contain a bearer token of at least 32 characters.',
+    );
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  const expected = digest(token);
+  const { startMcpHttpServer } = await import('temporal-mcp');
+  return async (
+    { address, namespaces }: z.output<typeof readySchema>,
+    jwt: boolean,
+  ) => {
+    const namespace = namespaces[0]!;
+    const connection = Connection.lazy({
+      address,
+      apiKey: jwt ? token : undefined,
+    });
+    const scope = {
+      connectionId: 'embedded-temporal',
+      authorizationKey: randomUUID(),
+    };
+    try {
+      const client = new Client({ connection, namespace });
+      const mcp = await startMcpHttpServer({
+        port,
+        operator: createTemporalOperator(client, { identity: 'embedded-mcp' }),
+        namespace,
+        authenticate(request) {
+          const bearer = /^Bearer ([-a-zA-Z0-9_.~+/]+=*)$/i.exec(
+            request.headers.get('authorization') ?? '',
+          )?.[1];
+          if (!bearer || !timingSafeEqual(expected, digest(bearer))) return;
+          return {
+            principal: 'embedded-mcp',
+            scope,
+            authorize: ({ resource }) =>
+              resource.kind === 'connection' ||
+              ('namespace' in resource &&
+                namespaces.includes(resource.namespace))
+                ? 'allowed'
+                : 'forbidden',
+          };
+        },
+      });
+      return {
+        url: mcp.url,
+        async close() {
+          try {
+            await mcp.close();
+          } finally {
+            await connection.close();
+          }
+        },
+      };
+    } catch (error) {
+      await connection.close();
+      throw error;
+    }
+  };
+}
 
 export async function runOperatorHost(
   arguments_: readonly string[],
@@ -53,12 +133,19 @@ export async function runOperatorHost(
   } = values;
   if (flags.database !== undefined && flags['persistence-config'] !== undefined)
     throw new Error('Use either --database or --persistence-config.');
+  const mcpPort = mcpPortSchema.optional().parse(values['mcp-port']);
+  const mcpTokenFile = values['mcp-token-file'];
+  if ((mcpPort === undefined) !== (mcpTokenFile === undefined))
+    throw new Error(
+      '--mcp-port and --mcp-token-file must be supplied together.',
+    );
   const settings = await resolveServerConfiguration({
     ...flags,
     namespaces: namespace,
     dynamicConfigValues,
   });
   let prepared: Awaited<ReturnType<typeof prepareTemporalServer>> | undefined;
+  let remoteMcp: { url: string; close(): Promise<void> } | undefined;
   let stopped = false;
   let stopNative: (() => void) | undefined;
   const stop = () => {
@@ -89,9 +176,14 @@ export async function runOperatorHost(
         database: defaults?.database,
       },
     );
+    const launchMcp =
+      mcpPort !== undefined && mcpTokenFile !== undefined
+        ? await prepareEmbeddedMcp(mcpPort, mcpTokenFile)
+        : undefined;
     if (stopped) return 0;
+    const { configuration } = prepared;
     const child = spawnNativeTemporalServer(
-      prepared.configuration,
+      configuration,
       values['native-executable'],
     );
     stopNative = () => child.stdin.end();
@@ -113,25 +205,34 @@ export async function runOperatorHost(
       child.once('close', (code) => resolve(code ?? 1));
     });
     const { codecUrl } = prepared;
-    if (!codecUrl) {
+    if (!codecUrl && !launchMcp) {
       child.stdout.pipe(process.stdout, { end: false });
       return await exited;
     }
 
     const lines = createInterface({ input: child.stdout });
     let reportError: unknown;
+    let report: Promise<void> | undefined;
     lines.once('line', (line) => {
-      try {
-        process.stdout.write(
-          JSON.stringify({ ...JSON.parse(line), codecUrl }) + '\n',
+      report = (async () => {
+        const ready = readySchema.parse(JSON.parse(line));
+        remoteMcp = await launchMcp?.(
+          ready,
+          configuration.jwksFile !== undefined,
         );
-      } catch (error) {
+        if (!stopped)
+          process.stdout.write(
+            JSON.stringify({ ...ready, codecUrl, mcpUrl: remoteMcp?.url }) +
+              '\n',
+          );
+      })().catch((error: unknown) => {
         reportError = error;
         stop();
-      }
+      });
     });
     try {
       const code = await exited;
+      await report;
       if (reportError) throw reportError;
       return code;
     } finally {
@@ -144,6 +245,10 @@ export async function runOperatorHost(
       process.stdin.off('end', stop);
       process.stdin.pause();
     }
-    await prepared?.close();
+    try {
+      await remoteMcp?.close();
+    } finally {
+      await prepared?.close();
+    }
   }
 }

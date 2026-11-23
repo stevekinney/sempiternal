@@ -39,6 +39,7 @@ type WorkflowHandle = {
 type Connection = { close(): Promise<void> };
 type InstalledMcpClient = {
   connect(transport: unknown): Promise<void>;
+  listTools(): Promise<{ tools: { name: string }[] }>;
   callTool(input: {
     name: string;
     arguments: Record<string, unknown>;
@@ -122,7 +123,7 @@ async function waitForRefused(address: string) {
 async function waitForReady(
   child: ReturnType<typeof spawn>,
   diagnostics: string[],
-): Promise<{ address: string; namespaces: string[] }> {
+): Promise<{ address: string; namespaces: string[]; mcpUrl?: string }> {
   const output = createInterface({ input: child.stdout! });
   try {
     return await new Promise((resolve, reject) => {
@@ -135,10 +136,15 @@ async function waitForReady(
           const ready = JSON.parse(line) as {
             address?: string;
             namespaces?: string[];
+            mcpUrl?: string;
           };
           if (ready.address && ready.namespaces) {
             cleanup();
-            resolve({ address: ready.address, namespaces: ready.namespaces });
+            resolve({
+              address: ready.address,
+              namespaces: ready.namespaces,
+              mcpUrl: ready.mcpUrl,
+            });
           }
         } catch {
           diagnostics.push(line);
@@ -399,9 +405,22 @@ database: installed.sqlite
 `,
     { flag: 'wx' },
   );
+  const token = randomBytes(32).toString('hex');
+  const tokenFile = join(project, 'mcp-token');
+  writeFileSync(tokenFile, token, { mode: 0o600, flag: 'wx' });
   const child = spawn(
     temporalCli,
-    ['server', 'start', '--port', '0', '--shutdown-on-stdin-close'],
+    [
+      'server',
+      'start',
+      '--port',
+      '0',
+      '--shutdown-on-stdin-close',
+      '--mcp-port',
+      '0',
+      '--mcp-token-file',
+      tokenFile,
+    ],
     {
       cwd: project,
       env: { ...process.env, TEMPORAL_NATIVE_EXECUTABLE: undefined },
@@ -416,6 +435,72 @@ database: installed.sqlite
     .on('data', (chunk: string) => diagnostics.push(chunk));
   try {
     const ready = await waitForReady(child, diagnostics);
+    assert.ok(ready.mcpUrl);
+    assert.equal((await fetch(ready.mcpUrl)).status, 401);
+    const { Client: McpClient } = requireFromProject(
+      '@modelcontextprotocol/sdk/client/index.js',
+    ) as {
+      Client: new (identity: {
+        name: string;
+        version: string;
+      }) => InstalledMcpClient;
+    };
+    const { StreamableHTTPClientTransport } = requireFromProject(
+      '@modelcontextprotocol/sdk/client/streamableHttp.js',
+    ) as {
+      StreamableHTTPClientTransport: new (
+        url: URL,
+        options: { requestInit: RequestInit },
+      ) => unknown;
+    };
+    const remote = new McpClient({
+      name: 'installed-remote-mcp',
+      version: '1',
+    });
+    try {
+      await remote.connect(
+        new StreamableHTTPClientTransport(new URL(ready.mcpUrl), {
+          requestInit: { headers: { authorization: `Bearer ${token}` } },
+        }),
+      );
+      const { tools } = await remote.listTools();
+      assert.ok(
+        tools.some(({ name }) => name === 'temporal_workflow_describe'),
+      );
+      assert.ok(
+        !tools.some(({ name }) => name === 'temporal_host_server_start'),
+      );
+      const { client, connection } = await clientAt(ready.address, namespace);
+      try {
+        const workflowId = 'remote-mcp-probe';
+        const handle = await client.workflow.start('RemoteProbe', {
+          workflowId,
+          taskQueue: 'remote-probe',
+        });
+        const { runId } = await handle.describe();
+        const result = await remote.callTool({
+          name: 'temporal_workflow_describe',
+          arguments: {
+            selector: {
+              kind: 'workflow-execution',
+              connectionId: 'embedded-temporal',
+              namespace,
+              workflowId,
+              runId,
+            },
+          },
+        });
+        assert.equal(
+          (result as { structuredContent?: { data?: { status?: string } } })
+            .structuredContent?.data?.status,
+          'running',
+        );
+      } finally {
+        await connection.close();
+      }
+    } finally {
+      await remote.close();
+    }
     assert.deepEqual(ready.namespaces, [namespace]);
     assert.notEqual(ready.address.split(':').at(-1), '1');
     assert.ok(
@@ -432,12 +517,14 @@ database: installed.sqlite
     const [code] = (await closed) as [number | null];
     assert.equal(code, 0, diagnostics.join(''));
     await waitForRefused(ready.address);
+    await waitForRefused(new URL(ready.mcpUrl).host);
   } finally {
     child.stdin.destroy();
     if (child.exitCode === null && child.signalCode === null)
       child.kill('SIGTERM');
     await closed;
     rmSync(configurationPath);
+    rmSync(tokenFile);
   }
 });
 

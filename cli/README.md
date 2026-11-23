@@ -231,6 +231,17 @@ export default {
 
 The worktree's private control socket directs shutdown to its owner. The owner stops its Worker and server before acknowledging `down`. Hosts can opt in to `host.dev.up`, `host.dev.status`, and `host.dev.down` using preconfigured presets. [Development host API](../packages/temporal-web/README.md#temporal-webserver)
 
+## Serve remote MCP over HTTP
+
+```sh
+(umask 077 && openssl rand -hex 32 > mcp-token)
+temporal server start --mcp-port 8084 --mcp-token-file ./mcp-token
+```
+
+The startup JSON includes `mcpUrl`, such as `http://127.0.0.1:8084/mcp`. Configure your MCP client for Streamable HTTP with `Authorization: Bearer <token>`. Use `embedded-temporal` as the connection ID in operation references. Port `0` selects an available port. The listener stays on loopback and closes with the server. For a remote client, publish the route through your HTTPS reverse proxy or mount the handler in your Web gateway.
+
+The token grants the embedded MCP listener access to built-in operator tools for the server's configured namespaces and to connection-scoped tools. Host-only tools require a separately opted-in operator host. If you enabled server JWT authentication with `--jwks-file`, supply a JWT accepted by that server in the MCP token file. [Mount the endpoint in a gateway](../packages/temporal-mcp/README.md#streamable-http)
+
 ## Host-managed commands
 
 A trusted `--module` can explicitly install the operations in `hostOperations`. Use `createLocalOperatorHost` for named embedded servers, Codec Servers, local OIDC sessions, and replay jobs, or provide your own handlers with the same contract. Each invocation accepts a preset name. The host supplies the executable, settings, session paths, workflow bundle, and History sources.
