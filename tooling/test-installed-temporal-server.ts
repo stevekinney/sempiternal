@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import toolchain from './toolchain.json' with { type: 'json' };
@@ -108,7 +108,7 @@ if (prebuiltDirectory === undefined) {
 if (values.host) {
   const directory = mkdtempSync(join(tmpdir(), 'installed-temporal-server-'));
   const environment = {
-    PATH: [dirname(process.execPath), '/usr/bin', '/bin'].join(delimiter),
+    PATH: dirname(process.execPath),
     npm_config_cache: join(directory, '.npm-cache'),
     npm_config_userconfig: join(directory, '.npmrc'),
     npm_config_globalconfig: join(directory, 'global.npmrc'),
