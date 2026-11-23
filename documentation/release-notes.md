@@ -31,6 +31,8 @@ node tooling/test-installed-temporal-server.ts --host --artifacts-directory ./ar
 
 Look for `ok 1 - packed CLI, SDK Worker, and MCP complete an exact Workflow Run`. The suite also verifies server seeding and shutdown through the library and a separate STDIO MCP install. Save the `wsl --list --verbose` and kernel output with the test result. The smoke test uses Node and npm inside WSL. Go and pnpm belong on the build host.
 
+In GitHub Actions, open **WSL 2 smoke test** and select **Run workflow** once the workflow is on the default branch. The Ubuntu build job uploads the Linux x64 tarballs. The `windows-2025` job downloads them, installs Ubuntu 24.04 under WSL, and checks the WSL 2 kernel before running the packaged install. The workflow runs only on manual dispatch. [Workflow definition](../.github/workflows/wsl-smoke.yml) · [GitHub’s Windows runner image](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md)
+
 For day-to-day use, install the four tarballs into your Linux project and run `npx sempiternal server start --ui-port 8233` from Ubuntu. Open `http://localhost:8233` in a Windows browser. [Install command](../cli/README.md#start-a-local-server) · [WSL localhost forwarding](https://learn.microsoft.com/windows/wsl/networking#accessing-linux-networking-apps-from-windows-localhost)
 
 See the [coverage report](release-coverage.md) for verification commands and supported behavior.

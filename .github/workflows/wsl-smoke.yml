@@ -1,0 +1,90 @@
+name: WSL 2 smoke test
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/setup@fa36a5f7dcdefc3a7cb25655c122e00cf6e636e
+        with:
+          runtime: node@22.23.2
+          cache: true
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: cli/go.sum
+      - name: Pack the CLI and embedded Linux server
+        shell: bash
+        run: |
+          pnpm --filter temporal-cli... run build
+          mkdir -p artifacts
+          for package in temporal-cli temporal-mcp temporal-web; do
+            pnpm --dir "packages/$package" pack --pack-destination "$PWD/artifacts"
+          done
+          pnpm pack:server --platform linux --architecture x64
+      - name: Download Linux Node and verify its checksum
+        shell: bash
+        run: |
+          version="$(cat .node-version)"
+          archive="node-v${version}-linux-x64.tar.gz"
+          release="https://nodejs.org/dist/v${version}"
+          cd artifacts
+          curl -fsSLO "$release/$archive"
+          curl -fsSL "$release/SHASUMS256.txt" | grep -F "  $archive" | sha256sum --check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: wsl-linux-x64
+          path: |
+            artifacts/temporal-*.tgz
+            artifacts/node-*-linux-x64.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
+  smoke:
+    needs: package
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: wsl-linux-x64
+          path: artifacts
+      - name: Install a fresh Ubuntu distribution as WSL 2
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          wsl.exe --version
+          wsl.exe --set-default-version 2
+          wsl.exe --install --distribution Ubuntu-24.04 --web-download --no-launch
+          wsl.exe --list --verbose
+      - name: Complete a real Workflow with the prebuilt CLI
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $script = @'
+          set -euo pipefail
+          kernel="$(uname -r)"
+          printf 'Kernel: %s\n' "$kernel"
+          [[ "$kernel" == *microsoft-standard-WSL2* ]] || { echo 'Expected a WSL 2 kernel.' >&2; exit 1; }
+
+          directory="$(mktemp -d)"
+          trap 'rm -rf "$directory"' EXIT
+          mkdir -p "$directory/node" "$directory/packages/temporal-web" "$directory/tooling"
+          version="$(tr -d '\r\n' < .node-version)"
+          tar -xzf "artifacts/node-v${version}-linux-x64.tar.gz" --strip-components=1 -C "$directory/node"
+          cp packages/temporal-web/package.json "$directory/packages/temporal-web/"
+          cp tooling/{test-installed-temporal-server.ts,installed-temporal-server.test.ts,toolchain.json} "$directory/tooling/"
+          archives="$PWD/artifacts"
+          cd "$directory"
+          export PATH="$directory/node/bin:/usr/bin:/bin"
+          node --version
+          node tooling/test-installed-temporal-server.ts --host --artifacts-directory "$archives"
+          '@
+          $path = Join-Path $env:GITHUB_WORKSPACE 'wsl-smoke.sh'
+          Set-Content -LiteralPath $path -Value ($script.Replace("`r", '') + "`n") -Encoding utf8NoBOM -NoNewline
+          wsl.exe --distribution Ubuntu-24.04 --user root --cd $env:GITHUB_WORKSPACE --exec bash ./wsl-smoke.sh
