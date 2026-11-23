@@ -330,6 +330,8 @@ Open the displayed URL in your browser. Login uses PKCE and verifies the ID toke
 
 ## Start a local server
 
+On Windows, use a Linux distribution under WSL 2 and install the matching Linux tarball. [WSL 2 setup and smoke test](../documentation/release-notes.md#windows-development-with-wsl-2)
+
 On macOS or Linux with an arm64 or x64 CPU, `sempiternal` resolves the matching native npm dependency automatically. Install the release tarballs in your project, substituting the package for your operating system and CPU:
 
 ```sh
