@@ -12,7 +12,7 @@ export async function runCodecCommand(
     signal?: AbortSignal;
   } = {},
 ) {
-  const stdin = io.stdin ?? process.stdin;
+  const stdin: NodeJS.ReadableStream = io.stdin ?? process.stdin;
   const stdout = io.stdout ?? process.stdout;
   const stderr = io.stderr ?? process.stderr;
   const usage =

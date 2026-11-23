@@ -212,7 +212,7 @@ if (values.host) {
       `type=bind,source=${testFile},target=/acceptance.test.ts,readonly`,
       '--workdir',
       '/clean',
-      'node:22.23.2-bookworm-slim',
+      'node:26.13.1-bookworm-slim',
       'sh',
       '-ec',
       `
