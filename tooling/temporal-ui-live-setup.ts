@@ -18,6 +18,7 @@ import {
   liveTemporalPort,
   portAccepts,
   root,
+  scratchBundlePath,
   serverLogPath,
   stateDirectory,
   statePath,
@@ -109,6 +110,10 @@ test('starts and seeds the live Temporal server', async () => {
     address: string;
     namespaces: string[];
   };
+  // The scratch workflow is bundled once here, so a spec that runs a worker does not pay for bundling.
+  const { bundleScratchWorkflows } =
+    await import('../fixtures/temporal/ui-scratch.ts');
+  await bundleScratchWorkflows(scratchBundlePath);
   const state: LiveState = {
     pid: ready.pid,
     address: ready.address,

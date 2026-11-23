@@ -17,6 +17,7 @@ export const stubProfilePath = join(
 );
 export const stateDirectory = join(root, '.toolkit/temporal-ui');
 export const statePath = join(stateDirectory, 'live-state.json');
+export const scratchBundlePath = join(stateDirectory, 'scratch-workflows.json');
 export const serverLogPath = join(stateDirectory, 'live-server.log');
 
 /** The ports the UI Playwright configuration serves the built application on. */
