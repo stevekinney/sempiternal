@@ -12,6 +12,12 @@
     monospace?: boolean;
     /** Rendered by the `cell` snippet. */
     custom?: boolean;
+    /**
+     * Marks a column of form controls or buttons, passed to Cinder's `Table.Cell controls`. `true`
+     * stretches each control to the column's width; `'fit'` keeps a control's own size. Either one
+     * gives the controls a line of their own when the table stacks, so a row link cannot cover them.
+     */
+    controls?: boolean | 'fit';
   };
   let {
     caption,
@@ -57,7 +63,10 @@
       {#each rows as row, index (String(row.id ?? index))}
         {#snippet cells()}
           {#each columns as column (column.key)}
-            <Table.Cell as={column.rowHeader ? 'th' : 'td'}>
+            <Table.Cell
+              as={column.rowHeader ? 'th' : 'td'}
+              controls={column.controls ?? false}
+            >
               {#if cell && column.custom}{@render cell({
                   row,
                   key: column.key,
