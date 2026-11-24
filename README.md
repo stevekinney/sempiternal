@@ -88,7 +88,7 @@ This excerpt shows the probe record from a smoke seed. The full manifest include
 }
 ```
 
-`pnpm test:consumers` builds and inspects the tarballs, installs them in isolated plain Svelte and Kit projects, and verifies browser import boundaries.
+`pnpm test:consumers` builds and inspects the tarballs, checks browser import boundaries in isolated Svelte and Kit projects, and runs packaged Armorer tools against a local Temporal server.
 
 ## Packages
 
@@ -101,6 +101,7 @@ This excerpt shows the probe record from a smoke seed. The full manifest include
 | `temporal-web/server/replay` | Host-owned SDK replay against saved exact-run History |
 | `temporal-cli` | Node CLI for operator commands, local server startup, and Codec Server hosting. Includes `sempiternal mcp`. |
 | `temporal-mcp` | Standalone STDIO server and hosted Streamable HTTP gateway using the shared operator contracts |
+| `temporal-toolset` | In-process Armorer tools for the installed operator catalog |
 | `temporal-web/testing` | Deterministic transport fixtures |
 | `temporal-web/testing/server` | Disposable embedded servers with per-test seeding, persistence, and async disposal |
 | `temporal-svelte` | Read resources, workflow search, history, command tracking, and component-tree context |
@@ -119,6 +120,7 @@ See the [Kit integration guide](documentation/integration.md#resource-ownership)
 | Install the CLI, choose a profile, or run a local server | [CLI package](packages/temporal-cli/README.md) and [operator guide](cli/README.md) |
 | Look up a command, CLI flag, or MCP tool name | [Generated operator reference](documentation/operator-reference.md) |
 | Connect an MCP client over STDIO or deploy an HTTPS MCP resource | [MCP package](packages/temporal-mcp/README.md) |
+| Give an agent Temporal tools in-process | [Armorer toolset package](packages/temporal-toolset/README.md) |
 | Build a browser client, own a Node gateway, or seed a test server | [Web package API](packages/temporal-web/README.md) |
 | Add finite reads, exact-run state, or live queries to a Svelte or Kit app | [Svelte package API](packages/temporal-svelte/README.md) |
 | Connect a separately hosted UI and MCP gateway to authenticated Temporal | [Remote deployment and verification](documentation/integration.md#remote-deployment) |

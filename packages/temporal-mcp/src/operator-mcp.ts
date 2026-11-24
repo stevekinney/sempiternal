@@ -14,11 +14,14 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import type { createTemporalOperator } from 'temporal-web/server';
-import { operatorToolDescription, operatorToolName } from './tool-metadata.js';
 import type { OperationEnvelope } from 'temporal-web';
 import { failureSchema, successSchema } from 'temporal-web';
 
-import { startReceiptSchema } from 'temporal-web/server';
+import {
+  operatorToolDescription,
+  operatorToolName,
+  startReceiptSchema,
+} from 'temporal-web/server';
 
 type Operations = ReturnType<typeof createTemporalOperator>['operations'];
 
