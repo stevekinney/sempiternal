@@ -67,6 +67,18 @@ export default defineConfig({
       use: { baseURL: `http://127.0.0.1:${stubApplicationPort}` },
     },
     {
+      // The same stubbed specs on a 390x844 touch phone, so the phone layout (a closed navigation
+      // drawer, stacked tables) has a gate. A spec that sets its own viewport keeps it.
+      name: 'temporal-ui-stubbed-phone',
+      testMatch: 'applications/temporal-ui/tests/stubbed/**/*.spec.ts',
+      use: {
+        baseURL: `http://127.0.0.1:${stubApplicationPort}`,
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
+    {
       name: 'temporal-ui-visual',
       testMatch: 'applications/temporal-ui/tests/visual/**/*.spec.ts',
       use: { baseURL: `http://127.0.0.1:${stubApplicationPort}` },

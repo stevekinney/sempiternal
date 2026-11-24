@@ -147,11 +147,33 @@ test('the namespace menu keeps the current namespace choosable while the list lo
     .toEqual(['elsewhere', 'default', 'orders']);
 });
 
-test('the namespace segment is disabled until a connection is chosen', async () => {
+// Cinder draws the caret as an svg inside the trigger; it is the only sign a segment opens a menu.
+const hasCaret = (name: RegExp) =>
+  page.getByRole('button', { name }).element().querySelector('svg') !== null;
+
+test('with nothing chosen the control reads as an invitation to choose a connection', async () => {
   await render_({ connectionId: undefined, namespace: undefined }).mounted;
-  await expect
-    .element(page.getByRole('button', { name: 'Namespace: none chosen' }))
-    .toBeDisabled();
+  const trigger = page.getByRole('button', { name: 'Connection: none chosen' });
+  await expect.element(trigger).toHaveTextContent('Choose a connection');
+  expect(hasCaret(/^Connection:/)).toBe(true);
+  // No connection means no namespace list to offer, so the second segment is not drawn.
+  expect(page.getByRole('button', { name: /^Namespace:/ }).elements()).toEqual(
+    [],
+  );
+});
+
+test('with a connection but no namespace the second segment invites a choice', async () => {
+  await render_({ namespace: undefined }).mounted;
+  const trigger = page.getByRole('button', { name: 'Namespace: none chosen' });
+  await expect.element(trigger).toHaveTextContent('Choose a namespace');
+  await expect.element(trigger).toBeEnabled();
+  expect(hasCaret(/^Namespace:/)).toBe(true);
+});
+
+test('both segments carry a caret when both are chosen', async () => {
+  await render_({}).mounted;
+  expect(hasCaret(/^Connection:/)).toBe(true);
+  expect(hasCaret(/^Namespace:/)).toBe(true);
 });
 
 test('the namespace menu lists the new connection after the connection changes', async () => {

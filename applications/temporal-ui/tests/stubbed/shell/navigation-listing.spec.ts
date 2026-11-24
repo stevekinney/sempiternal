@@ -12,6 +12,11 @@ test('[shell] every page is listed, and one that cannot open yet is disabled wit
 }) => {
   await installGatewayStub(page, namespaceListHandler(['default']));
   await visit(page, '/connections/local/namespaces/default/executions');
+  // Under 900 px the pages live in a drawer behind the menu button, so the list is read once that
+  // drawer is open. At the desktop width the rail is always there.
+  const width = page.viewportSize()?.width ?? 1280;
+  if (width < 900)
+    await page.getByRole('button', { name: 'All pages' }).click();
   const navigation = page.getByRole('navigation', { name: 'Pages' });
   const taskQueue = navigation.getByRole('button', {
     name: 'Task queue, Open a task queue first',
