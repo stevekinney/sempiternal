@@ -140,3 +140,21 @@ export function namespaceListHandler(names: readonly string[]): StubHandlers {
     }),
   };
 }
+
+/** The `connection.capabilities` answer for one call: allowed, with the dispatch the host reports. */
+export const capabilityHandler =
+  (dispatch: 'direct' | 'review-plan-required'): StubHandlers[string] =>
+  (input) => ({
+    data: {
+      observedAt: Date.now(),
+      checks: (input as { checks: { operation: string }[] }).checks.map(
+        ({ operation }) => ({
+          operation,
+          installation: 'installed',
+          authorization: 'allowed',
+          capability: { state: 'supported' },
+          dispatch,
+        }),
+      ),
+    },
+  });

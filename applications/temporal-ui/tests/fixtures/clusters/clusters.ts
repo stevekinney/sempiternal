@@ -1,7 +1,10 @@
 // Stubbed clusters and the gateway handlers that serve them, validated against each operation's
 // output schema by the stub, so a drifting fixture throws.
 
-import type { StubHandlers } from '../../support/gateway-stub.ts';
+import {
+  capabilityHandler,
+  type StubHandlers,
+} from '../../support/gateway-stub.ts';
 
 const cluster = (
   name: string,
@@ -18,7 +21,7 @@ const cluster = (
   replicationEnabled,
 });
 
-export const thisCluster = cluster('active', 'id-active', false, false);
+export const thisCluster = cluster('active', 'id-active', true, true);
 export const notReplicating = cluster('standby-west', 'id-west', true, false);
 export const replicating = cluster('standby-east', 'id-east', true, true);
 
@@ -44,6 +47,7 @@ export const serverInformation = (clusterId = 'id-active') => ({
 export const clusterHandlers = (
   entries: object[] = [thisCluster, notReplicating, replicating],
 ): StubHandlers => ({
+  'connection.capabilities': capabilityHandler('direct'),
   'cluster.list': () => ({ data: listing(entries) }),
   'server.cluster-info': () => ({ data: serverInformation() }),
 });

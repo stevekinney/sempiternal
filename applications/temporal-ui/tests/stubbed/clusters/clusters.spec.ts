@@ -10,6 +10,7 @@ import {
   thisCluster,
 } from '../../fixtures/clusters/clusters.ts';
 import {
+  capabilityHandler,
   installGatewayStub,
   namespaceListHandler,
   type Envelope,
@@ -154,6 +155,54 @@ test('[clusters] removing a peer goes through a reviewed plan whose apply sends 
   expect(sent.confirm).toBe(sent.plan.digest);
   await expect(
     table(page).getByRole('rowheader', { name: 'standby-west' }),
+  ).toHaveCount(0);
+});
+
+test('[clusters] the review offers the direct command where the host allows it, and sends it with no plan', async ({
+  page,
+}) => {
+  const { requests } = await open(page, {
+    ...clusterHandlers(),
+    ...planHandlers(() => accepted()),
+    'cluster.remove': () => ({
+      data: { outcome: 'accepted', observation: {} },
+    }),
+  });
+  await page
+    .getByRole('button', { name: 'Review removing standby-west' })
+    .click();
+  await expect(
+    page.getByText('This host also runs cluster.remove directly', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Run it directly' }).click();
+  await page
+    .getByRole('button', { name: /press again to run it directly/i })
+    .click();
+  await expect(page.getByText('Sent without a review')).toBeVisible();
+  expect(operations(requests, 'cluster.remove')[0]?.input).toEqual({
+    clusterName: 'standby-west',
+  });
+  expect(operations(requests, 'plan.apply')).toHaveLength(0);
+});
+
+test('[clusters] a plan-only host offers no direct command and says so', async ({
+  page,
+}) => {
+  await open(page, {
+    ...clusterHandlers(),
+    'connection.capabilities': capabilityHandler('review-plan-required'),
+    ...planHandlers(() => accepted()),
+  });
+  await page
+    .getByRole('button', { name: 'Review removing standby-west' })
+    .click();
+  await expect(
+    page.getByText('cluster.remove is plan-only on this host'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Run it directly' }),
   ).toHaveCount(0);
 });
 

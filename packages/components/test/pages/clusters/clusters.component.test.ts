@@ -24,7 +24,7 @@ const cluster = (
   connectionEnabled: connection,
   replicationEnabled: replication,
 });
-const home = cluster('active', 'id-active', false, false);
+const home = cluster('active', 'id-active', true, true);
 const west = cluster('standby-west', 'id-west', true, false);
 const east = cluster('standby-east', 'id-east', true, true);
 const listing = (entries: object[], cursor?: string) => ({
@@ -85,11 +85,20 @@ describe('[clusters] list', () => {
       'server.cluster-info': () => thisServer(),
     });
     const view = await screen;
-    await expect.element(view.getByText('Not replicating')).toBeVisible();
+    const row = (name: string) =>
+      view.getByRole('row').filter({ hasText: name });
     await expect
-      .element(view.getByText('Replicating', { exact: true }))
+      .element(row('standby-west').getByText('Not replicating'))
       .toBeVisible();
-    expect(bodyText()).toContain('Connected');
+    await expect
+      .element(row('standby-west').getByText('Connected'))
+      .toBeVisible();
+    await expect
+      .element(row('standby-east').getByText('Replicating', { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(row('active').getByText('Replicating', { exact: true }))
+      .toBeVisible();
   });
 
   test('a repeating cursor keeps the first page, reports INVALID_RESPONSE and reads that cursor once', async () => {

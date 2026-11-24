@@ -1,7 +1,10 @@
 // Stubbed Nexus endpoints and the gateway handlers that serve them, validated against each
 // operation's output schema by the stub, so a drifting fixture throws.
 
-import type { StubHandlers } from '../../support/gateway-stub.ts';
+import {
+  capabilityHandler,
+  type StubHandlers,
+} from '../../support/gateway-stub.ts';
 
 const text = (value: string) => Buffer.from(value, 'utf8').toString('base64');
 
@@ -58,6 +61,7 @@ export const listing = (entries: object[], cursor?: string) => ({
 export const endpointHandlers = (
   entries: object[] = [workerEndpoint, externalEndpoint],
 ): StubHandlers => ({
+  'connection.capabilities': capabilityHandler('direct'),
   'nexus-endpoint.list': () => ({ data: listing(entries) }),
   'nexus-endpoint.describe': (input) => {
     const { endpointId } = input as { endpointId: string };

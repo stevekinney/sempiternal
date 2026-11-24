@@ -9,6 +9,7 @@ import {
   workerEndpoint,
 } from '../../fixtures/nexus-endpoints/endpoints.ts';
 import {
+  capabilityHandler,
   installGatewayStub,
   namespaceListHandler,
   type Envelope,
@@ -243,6 +244,51 @@ test('[nexus-endpoints] deleting goes through a reviewed plan whose apply sends 
     page
       .getByRole('table', { name: 'Nexus endpoints' })
       .getByRole('rowheader', { name: /^payments/ }),
+  ).toHaveCount(0);
+});
+
+test('[nexus-endpoints] the review offers the direct command where the host allows it, and sends it with no plan', async ({
+  page,
+}) => {
+  const { requests } = await open(page, {
+    ...endpointHandlers(),
+    ...planHandlers(() => accepted()),
+    'nexus-endpoint.delete': () => ({
+      data: { outcome: 'accepted', observation: {} },
+    }),
+  });
+  await page.getByRole('button', { name: 'Review deleting payments' }).click();
+  await expect(
+    page.getByText('This host also runs nexus-endpoint.delete directly', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Run it directly' }).click();
+  await page
+    .getByRole('button', { name: /press again to run it directly/i })
+    .click();
+  await expect(page.getByText('Sent without a review')).toBeVisible();
+  expect(operations(requests, 'nexus-endpoint.delete')[0]?.input).toEqual({
+    endpointId: workerEndpoint.id,
+    version: workerEndpoint.version,
+  });
+  expect(operations(requests, 'plan.apply')).toHaveLength(0);
+});
+
+test('[nexus-endpoints] a plan-only host offers no direct command and says so', async ({
+  page,
+}) => {
+  await open(page, {
+    ...endpointHandlers(),
+    'connection.capabilities': capabilityHandler('review-plan-required'),
+    ...planHandlers(() => accepted()),
+  });
+  await page.getByRole('button', { name: 'Review deleting payments' }).click();
+  await expect(
+    page.getByText('nexus-endpoint.delete is plan-only on this host'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Run it directly' }),
   ).toHaveCount(0);
 });
 

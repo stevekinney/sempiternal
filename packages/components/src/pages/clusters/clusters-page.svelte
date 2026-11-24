@@ -147,23 +147,15 @@
         {:else if key === 'address'}
           <Address value={String(value)} label="Copy address" />
         {:else if key === 'connection'}
-          {#if row.role === 'This cluster'}
-            <span class="muted">Not applicable</span>
-          {:else}
-            <StatusBadge
-              word={cluster.connectionEnabled ? 'Connected' : 'Disconnected'}
-            />
-          {/if}
+          <StatusBadge
+            word={cluster.connectionEnabled ? 'Connected' : 'Disconnected'}
+          />
         {:else if key === 'replication'}
-          {#if row.role === 'This cluster'}
-            <span class="muted">Not applicable</span>
-          {:else}
-            <StatusBadge
-              word={cluster.replicationEnabled
-                ? 'Replicating'
-                : 'Not replicating'}
-            />
-          {/if}
+          <StatusBadge
+            word={cluster.replicationEnabled
+              ? 'Replicating'
+              : 'Not replicating'}
+          />
         {:else if key === 'actions'}
           {#if row.role === 'This cluster'}
             <span class="muted">This server</span>

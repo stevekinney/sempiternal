@@ -1,16 +1,19 @@
 <script lang="ts">
   // The reviewed removal of one peer: `plan.prepare`, `plan.show`, a two-press confirmation and
   // `plan.apply`. The host re-reads the cluster and refuses a plan for the cluster it is connected to.
+  import { getTemporalTransport } from 'temporal-svelte';
   import type { OperationPlan } from 'temporal-web';
   import AfterApply from './after-apply.svelte';
   import PlanReview from '../../../components/plan-review.svelte';
+  import { getTemporalUiHost } from '../../../host/context.js';
   import {
     describeOperationPlan,
     type FactItem,
     type PlanFacts,
   } from '../../../lib/plan-facts.js';
+  import { createDirectDispatch } from '../../../resources/direct-dispatch.svelte.js';
   import { operationPlanDriver } from '../../../resources/plan-driver.js';
-  import type { Cluster } from '../operations.js';
+  import { removeCluster, type Cluster } from '../operations.js';
 
   let {
     cluster,
@@ -25,6 +28,16 @@
     /** Called once the apply is observed, so the page reads the list again. */
     onapplied: () => Promise<void>;
   } = $props();
+
+  const transport = getTemporalTransport();
+  const host = getTemporalUiHost();
+  const directDispatch = createDirectDispatch({
+    transport,
+    scope: () => host().scope,
+    operation: removeCluster,
+    input: () => ({ clusterName: cluster.name }),
+  });
+  $effect(() => directDispatch.activate());
 
   const driver = $derived(
     operationPlanDriver({
@@ -61,6 +74,7 @@
   <PlanReview
     {driver}
     {describe}
+    direct={directDispatch.direct}
     {onclose}
     copy={{
       title: `Remove cluster ${cluster.name}`,

@@ -4,6 +4,7 @@ import { nexusOperations } from 'temporal-web';
 import type { z } from 'zod';
 
 export const listEndpoints = nexusOperations.listEndpoints;
+export const deleteEndpoint = nexusOperations.deleteEndpoint;
 export const describeEndpoint = nexusOperations.describeEndpoint;
 
 export type NexusEndpoint = z.output<

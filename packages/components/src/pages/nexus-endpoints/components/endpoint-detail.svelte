@@ -16,7 +16,6 @@
 
   const description = $derived(describeDescription(endpoint.description));
   const items = $derived<DescriptionListItem[]>([
-    { term: 'Endpoint', definition: { type: 'code', value: endpoint.name } },
     { term: 'Endpoint ID', definition: { type: 'code', value: endpoint.id } },
     { term: 'Version', definition: `v${endpoint.version}` },
     {
@@ -78,13 +77,18 @@
     <Text variant="h4" as="h3">Routes to</Text>
     <EndpointTarget target={endpoint.target} />
   </div>
-  {#if description.state === 'text'}
-    <Text variant="caption" as="p">{description.text}</Text>
-  {:else if description.state === 'encoded'}
-    <Text variant="caption" as="p">
-      The description is encoded as <code>{description.encoding}</code> and is not
-      shown, because a payload is decoded on purpose.
-    </Text>
+  {#if description.state !== 'none'}
+    <div class="route">
+      <Text variant="h4" as="h3">Description</Text>
+      {#if description.state === 'text'}
+        <Text variant="body" as="p">{description.text}</Text>
+      {:else}
+        <Text variant="caption" as="p">
+          The description is encoded as <code>{description.encoding}</code> and is
+          not shown, because a payload is decoded on purpose.
+        </Text>
+      {/if}
+    </div>
   {/if}
 </section>
 
