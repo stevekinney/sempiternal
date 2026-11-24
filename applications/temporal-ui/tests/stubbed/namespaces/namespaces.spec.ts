@@ -5,6 +5,7 @@ import {
 } from '../../support/gateway-stub.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
+import { freezeTimers, thawTimers } from '../../support/two-press.ts';
 import {
   capabilityHandler,
   connectionNamespaces,
@@ -27,10 +28,12 @@ async function open(page: Page, handlers: StubHandlers) {
 
 async function reviewAndApply(page: Page, name: string) {
   await page.getByRole('button', { name: `Review delete of ${name}` }).click();
+  await freezeTimers(page);
   await page
     .getByRole('button', { name: 'Apply plan: Delete namespace' })
     .click();
   await page.getByRole('button', { name: /press again/i }).click();
+  await thawTimers(page);
 }
 
 test('[namespaces] lists the namespaces of the connection with state, retention and archival', async ({
@@ -97,10 +100,12 @@ test('[namespaces] a deletion plan that expired before apply says so and is neve
     page.getByRole('button', { name: 'Apply plan: Delete namespace' }),
   ).toBeVisible();
   await page.waitForTimeout(1_700);
+  await freezeTimers(page);
   await page
     .getByRole('button', { name: 'Apply plan: Delete namespace' })
     .click();
   await page.getByRole('button', { name: /press again/i }).click();
+  await thawTimers(page);
   await expect(
     page.getByText('The plan expired during validation.'),
   ).toBeVisible();

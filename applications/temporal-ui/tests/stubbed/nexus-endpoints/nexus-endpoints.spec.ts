@@ -16,6 +16,7 @@ import {
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
 import { visit } from '../../support/navigation.ts';
+import { freezeTimers, thawTimers } from '../../support/two-press.ts';
 
 const list = '/connections/local/nexus-endpoints';
 const shellHandlers = namespaceListHandler(['default', 'payments']);
@@ -220,11 +221,13 @@ test('[nexus-endpoints] deleting goes through a reviewed plan whose apply sends 
     }),
   });
   await page.getByRole('button', { name: 'Review deleting payments' }).click();
+  await freezeTimers(page);
   await page
     .getByRole('button', { name: 'Apply plan: Delete endpoint' })
     .click();
   expect(operations(requests, 'plan.apply')).toHaveLength(0);
   await page.getByRole('button', { name: /press again/i }).click();
+  await thawTimers(page);
   await expect(page.getByText('payments is no longer listed')).toBeVisible();
   const prepared = operations(requests, 'plan.prepare');
   expect(prepared[0]?.input).toEqual({
@@ -261,8 +264,10 @@ test('[nexus-endpoints] the review offers the direct command where the host allo
       exact: false,
     }),
   ).toBeVisible();
+  await freezeTimers(page);
   await page.getByRole('button', { name: 'Run it directly' }).click();
   await page.getByRole('button', { name: /press again/i }).click();
+  await thawTimers(page);
   await expect(page.getByText('Sent without a review')).toBeVisible();
   expect(operations(requests, 'nexus-endpoint.delete')[0]?.input).toEqual({
     endpointId: workerEndpoint.id,
@@ -304,10 +309,12 @@ test('[nexus-endpoints] an update rejected because the endpoint version changed 
   });
   await page.getByRole('button', { name: 'Review deleting payments' }).click();
   await expect(page.getByText('Temporal checks the version')).toBeVisible();
+  await freezeTimers(page);
   await page
     .getByRole('button', { name: 'Apply plan: Delete endpoint' })
     .click();
   await page.getByRole('button', { name: /press again/i }).click();
+  await thawTimers(page);
   await expect(
     page.getByText('The reviewed state changed before apply.'),
   ).toBeVisible();
@@ -335,10 +342,12 @@ test('[nexus-endpoints] an unknown outcome of the delete renders no retry contro
     })),
   });
   await page.getByRole('button', { name: 'Review deleting payments' }).click();
+  await freezeTimers(page);
   await page
     .getByRole('button', { name: 'Apply plan: Delete endpoint' })
     .click();
   await page.getByRole('button', { name: /press again/i }).click();
+  await thawTimers(page);
   await expect(
     page.getByText('The outcome of this request is not known'),
   ).toBeVisible();

@@ -17,6 +17,7 @@ import {
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
 import { visit } from '../../support/navigation.ts';
+import { freezeTimers, thawTimers } from '../../support/two-press.ts';
 
 const path = '/connections/local/clusters';
 
@@ -134,11 +135,13 @@ test('[clusters] removing a peer goes through a reviewed plan whose apply sends 
   await page
     .getByRole('button', { name: 'Review removing standby-west' })
     .click();
+  await freezeTimers(page);
   await page
     .getByRole('button', { name: 'Apply plan: Remove cluster' })
     .click();
   expect(operations(requests, 'plan.apply')).toHaveLength(0);
   await page.getByRole('button', { name: /press again/i }).click();
+  await thawTimers(page);
   await expect(
     page.getByText('standby-west is no longer listed'),
   ).toBeVisible();
@@ -176,8 +179,10 @@ test('[clusters] the review offers the direct command where the host allows it, 
       exact: false,
     }),
   ).toBeVisible();
+  await freezeTimers(page);
   await page.getByRole('button', { name: 'Run it directly' }).click();
   await page.getByRole('button', { name: /press again/i }).click();
+  await thawTimers(page);
   await expect(page.getByText('Sent without a review')).toBeVisible();
   expect(operations(requests, 'cluster.remove')[0]?.input).toEqual({
     clusterName: 'standby-west',

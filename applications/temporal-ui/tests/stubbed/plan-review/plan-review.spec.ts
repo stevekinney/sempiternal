@@ -5,6 +5,7 @@ import {
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
 import { visit } from '../../support/navigation.ts';
+import { freezeTimers, thawTimers } from '../../support/two-press.ts';
 
 const digest = 'b'.repeat(64);
 const now = Date.now();
@@ -33,10 +34,12 @@ function handlers(apply: StubHandlers[string]): StubHandlers {
 
 async function reviewAndApply(page: Page) {
   await visit(page, '/harness/plan-review');
+  await freezeTimers(page);
   await page
     .getByRole('button', { name: 'Apply plan: Delete schedule' })
     .click();
   await page.getByRole('button', { name: /press again/i }).click();
+  await thawTimers(page);
 }
 
 test('[plan-review] prepare, show, two-press confirm, then apply sends confirm equal to the reviewed digest', async ({

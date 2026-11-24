@@ -6,6 +6,7 @@ import {
   type CapabilityKind,
   type ConnectionStub,
 } from '../../fixtures/connections/stub.ts';
+import { animationsFinished } from '../../support/animation.ts';
 import { visit } from '../../support/navigation.ts';
 import {
   longestLineInCharacters,
@@ -458,6 +459,9 @@ test('[connections] a profile detail shows paths and never the file behind them'
   // Every read has landed, so a late answer cannot re-render the page under the clicks below.
   await expect(profileRow(page, 'local')).toContainText('1.32.2');
   await page.getByText('local: every check passed').click();
+  await animationsFinished(
+    page.getByRole('region', { name: 'local: every check passed' }),
+  );
   await page
     .getByText('Profile local: address, TLS, codec and credential')
     .click();
