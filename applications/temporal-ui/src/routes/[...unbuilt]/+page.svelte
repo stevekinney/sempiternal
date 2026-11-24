@@ -19,12 +19,17 @@
     title="This page is not built yet"
     description={`${data.label} is part of the design and has a place in the navigation, but its page has not been built.`}
   >
-    <code>{data.pattern}</code>
+    <!-- The path breaks only at its slashes, so a narrow screen never splits a segment. -->
+    <code>
+      {#each data.pattern.split('/') as segment, index (index)}{#if index > 0}/<wbr
+          />{/if}{segment}{/each}
+    </code>
   </EmptyState>
 </div>
 
 <style>
   code {
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
+    word-break: normal;
   }
 </style>
