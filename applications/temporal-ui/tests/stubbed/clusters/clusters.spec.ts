@@ -270,3 +270,77 @@ test('[clusters] no Connect cluster control exists and cluster.connect is not re
   ).toHaveCount(0);
   expect(operations(requests, 'cluster.connect')).toHaveLength(0);
 });
+
+// The row buttons take the same shape on Namespaces, Nexus endpoints and Clusters: a labelled
+// Actions row below the other values on a phone, and a short label the Actions column never cuts.
+test('[clusters] on a phone each row button sits in a labelled Actions row that nothing covers', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, clusterHandlers());
+  const table = page.getByRole('table', { name: 'Clusters' });
+  const buttons = table.getByRole('button', { name: /^Review removing/ });
+  await expect(buttons.first()).toBeVisible();
+  for (const button of await buttons.all()) {
+    const cell = button.locator('xpath=ancestor::td[1]');
+    await expect(cell).toHaveAttribute('data-cinder-stack-label', 'Actions');
+    await expect(cell).not.toHaveAttribute('data-cinder-controls', /.*/);
+    await button.scrollIntoViewIfNeeded();
+    const uncovered = await button.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        box.x + box.width / 2,
+        box.y + box.height / 2,
+      );
+      return hit !== null && element.contains(hit);
+    });
+    expect(uncovered).toBe(true);
+  }
+});
+
+test('[clusters] no row button label is cut at 1280 px', async ({ page }) => {
+  await open(page, clusterHandlers());
+  const table = page.getByRole('table', { name: 'Clusters' });
+  const buttons = table.getByRole('button', { name: /^Review removing/ });
+  await expect(buttons.first()).toBeVisible();
+  for (const button of await buttons.all()) {
+    await expect(button).toHaveText('Review removing');
+    const cut = await button.evaluate((element) => {
+      const room = element.closest('td')?.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      return (
+        [element, ...element.querySelectorAll('*')].some(
+          (node) => node.scrollWidth > node.clientWidth + 1,
+        ) ||
+        (room !== undefined && box.right > room.right + 1)
+      );
+    });
+    expect(cut).toBe(false);
+  }
+});
+
+test('[clusters] the removal review lists its facts in the order the namespaces review does, the resource in monospace', async ({
+  page,
+}) => {
+  await open(page, {
+    ...clusterHandlers(),
+    ...planHandlers(() => accepted()),
+  });
+  await page
+    .getByRole('button', { name: 'Review removing standby-west' })
+    .click();
+  const review = page.getByRole('region', {
+    name: /Review: Remove cluster standby-west/,
+  });
+  await expect(
+    review.locator('code', { hasText: 'cluster connection standby-west' }),
+  ).toBeVisible();
+  const terms = await review.locator('dt').allTextContents();
+  expect(terms.map((term) => term.trim())).toEqual([
+    'Acts on',
+    'Resource',
+    'State',
+    'Prepared',
+    'Digest',
+  ]);
+});

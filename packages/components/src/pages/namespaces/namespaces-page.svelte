@@ -113,12 +113,7 @@
     { key: 'retention', label: 'Keeps closed runs for' },
     { key: 'archival', label: 'Archives history to', custom: true },
     { key: 'description', label: 'Description', custom: true },
-    {
-      key: 'actions',
-      label: 'Actions',
-      custom: true,
-      controls: 'fit' as const,
-    },
+    { key: 'actions', label: 'Actions', custom: true },
   ];
 
   const authorizationFailed = $derived(
@@ -242,14 +237,16 @@
           {/if}
         {:else if key === 'actions'}
           {#if canReviewDelete(row as NamespaceRow)}
-            <Button
-              variant="secondary"
-              size="sm"
-              label="Review delete"
-              aria-label={`Review delete of ${row.name}`}
-              disabled={held(String(row.name))}
-              onclick={() => (reviewing = String(row.name))}
-            />
+            <span class="action">
+              <Button
+                variant="secondary"
+                size="sm"
+                label="Review delete"
+                aria-label={`Review delete of ${row.name}`}
+                disabled={held(String(row.name))}
+                onclick={() => (reviewing = String(row.name))}
+              />
+            </span>
           {:else if row.state === 'Deleting'}
             <span class="muted">Already deleting</span>
           {:else}
@@ -285,6 +282,13 @@
   .reasons {
     display: grid;
     gap: var(--cinder-space-2);
+  }
+  /* A linked name stretches over its whole row when the table stacks, so the button sits above it,
+     in a labelled Actions row like the Nexus endpoints and Clusters routes. */
+  .action {
+    position: relative;
+    z-index: 1;
+    display: block;
   }
   .muted {
     color: var(--cinder-text-muted);

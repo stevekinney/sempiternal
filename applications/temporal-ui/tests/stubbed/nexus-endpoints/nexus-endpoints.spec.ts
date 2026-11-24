@@ -369,3 +369,53 @@ test('[nexus-endpoints] no New endpoint control exists and neither nexus-endpoin
     ),
   ).toHaveLength(0);
 });
+
+// The row buttons take the same shape on Namespaces, Nexus endpoints and Clusters: a labelled
+// Actions row below the other values on a phone, and a short label the Actions column never cuts.
+test('[nexus-endpoints] on a phone each row button sits in a labelled Actions row that nothing covers', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, endpointHandlers());
+  const table = page.getByRole('table', { name: 'Nexus endpoints' });
+  const buttons = table.getByRole('button', { name: /^Review deleting/ });
+  await expect(buttons.first()).toBeVisible();
+  for (const button of await buttons.all()) {
+    const cell = button.locator('xpath=ancestor::td[1]');
+    await expect(cell).toHaveAttribute('data-cinder-stack-label', 'Actions');
+    await expect(cell).not.toHaveAttribute('data-cinder-controls', /.*/);
+    await button.scrollIntoViewIfNeeded();
+    const uncovered = await button.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        box.x + box.width / 2,
+        box.y + box.height / 2,
+      );
+      return hit !== null && element.contains(hit);
+    });
+    expect(uncovered).toBe(true);
+  }
+});
+
+test('[nexus-endpoints] no row button label is cut at 1280 px', async ({
+  page,
+}) => {
+  await open(page, endpointHandlers());
+  const table = page.getByRole('table', { name: 'Nexus endpoints' });
+  const buttons = table.getByRole('button', { name: /^Review deleting/ });
+  await expect(buttons.first()).toBeVisible();
+  for (const button of await buttons.all()) {
+    await expect(button).toHaveText('Review deleting');
+    const cut = await button.evaluate((element) => {
+      const room = element.closest('td')?.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      return (
+        [element, ...element.querySelectorAll('*')].some(
+          (node) => node.scrollWidth > node.clientWidth + 1,
+        ) ||
+        (room !== undefined && box.right > room.right + 1)
+      );
+    });
+    expect(cut).toBe(false);
+  }
+});

@@ -217,6 +217,37 @@ describe('[nexus-endpoints] detail', () => {
     );
   });
 
+  test('the detail states every fact as one row of one list, a worker target as Namespace and Task queue rows', async () => {
+    const { screen } = mount(
+      {
+        'nexus-endpoint.list': () => listing([worker, external]),
+        'nexus-endpoint.describe': () => ({
+          endpoint: worker,
+          observation: {},
+        }),
+      },
+      { endpointId: 'ep-payments', links },
+    );
+    const view = await screen;
+    await expect
+      .element(view.getByRole('heading', { name: 'Endpoint payments' }))
+      .toBeVisible();
+    const detail = document.querySelector('[data-endpoint-detail]');
+    const terms = [...(detail?.querySelectorAll('dt') ?? [])].map((term) =>
+      (term.textContent ?? '').trim(),
+    );
+    expect(terms).toEqual(
+      expect.arrayContaining(['Handled by', 'Namespace', 'Task queue']),
+    );
+    expect(terms).not.toContain('Routes to');
+    // No second key-value style: the target is not drawn as its own small inline label pairs.
+    expect(detail?.querySelector('[data-target]')).toBeNull();
+    const queue = [...(detail?.querySelectorAll('dt') ?? [])].find(
+      (term) => (term.textContent ?? '').trim() === 'Task queue',
+    );
+    expect(queue?.nextElementSibling?.textContent).toContain('payments-nexus');
+  });
+
   test('an empty identifier is the list and reads no endpoint', async () => {
     const { screen, calls } = mount(
       { 'nexus-endpoint.list': () => listing([worker]) },

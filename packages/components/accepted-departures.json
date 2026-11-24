@@ -50,7 +50,7 @@
     },
     {
       "id": "row-action-label-is-short",
-      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label, and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin…', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
+      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin…', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
     },
     {
       "id": "kept-by-this-app-tab-local-history",
@@ -67,10 +67,6 @@
     {
       "id": "namespaces-states-not-drawn",
       "summary": "The prototype draws neither the listing-forbidden state nor the empty list, nor the 'Not offered while the state is unknown' row for a namespace the server has not described. They use the page's existing warning band, empty state and muted text."
-    },
-    {
-      "id": "namespaces-phone-actions-at-trailing-edge",
-      "summary": "On a phone the Review delete button sits at the trailing edge of each namespace's title line, as Cinder's stacked fit table draws a control that keeps its size, and the Actions row carries no label. The prototype draws a labelled Actions row below the other values, but Cinder stacks a labelled field under the title's row link, which then covers the button, so a control stays clickable only as a fit control. The button is also 44px tall there, not the 28px of size sm: Cinder's stacked table sets a minimum block size of 44px on every button in a control cell, a fit control included, where the Button itself paints 28px and reaches 44px through its hit area. That is a Cinder gap, and no local override is added."
     },
     {
       "id": "namespaces-review-delete-label-is-short",

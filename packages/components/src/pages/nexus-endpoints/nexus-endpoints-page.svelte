@@ -214,8 +214,10 @@
     display: grid;
     gap: var(--cinder-space-1);
   }
-  /* A linked name stretches over its whole row when the table stacks, so the button sits above it. */
-  .action {
+  /* A linked name stretches over its whole row when the table stacks, so the controls and links in
+     the other cells sit above it: the button, and the namespace and task queue the target links to. */
+  .action,
+  .raised {
     position: relative;
     z-index: 1;
     display: block;
