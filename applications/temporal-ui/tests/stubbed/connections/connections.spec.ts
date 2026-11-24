@@ -124,7 +124,7 @@ test('[connections] a skipped check, such as a profile with no codec, reads as s
   await expect(report.getByText('Fail', { exact: true })).toHaveCount(0);
 });
 
-test('[connections] a connection you can reach but cannot list namespaces on says they are not known until it answers', async ({
+test('[connections] a connection you can reach but cannot list namespaces says it answered and does not allow listing them', async ({
   page,
 }) => {
   await installConnectionsStub(page, {
@@ -134,9 +134,68 @@ test('[connections] a connection you can reach but cannot list namespaces on say
   await visit(page, '/connections');
   await expect(profileRow(page, 'local')).toContainText('Healthy');
   await expect(profileRow(page, 'local')).toContainText(
+    'This server answered but does not allow listing them',
+  );
+  await expect(profileRow(page, 'local')).not.toContainText(
     'Not known until it answers',
   );
   await expect(profileRow(page, 'staging')).not.toContainText(
+    'does not allow listing them',
+  );
+  // No namespace can be opened, and the section says so in plain text.
+  await expect(
+    page.getByText(
+      'This connection has not listed a namespace you can open yet.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByText('No namespaces to show')).toHaveCount(0);
+});
+
+test('[connections] a connection the host cannot reach words its failure once per place and explains the capability error', async ({
+  page,
+}) => {
+  await installConnectionsStub(page, { staging: healthy });
+  await visit(page, '/connections');
+  await expect(profileRow(page, 'local')).toContainText('Unknown');
+  await expect(page.getByText('Doctor did not answer')).toHaveCount(1);
+  await expect(
+    page.getByText('local: could not be checked', { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('The doctor could not run its checks'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('The request that checks them did not complete', {
+      exact: false,
+    }),
+  ).toBeVisible();
+});
+
+test('[connections] a server that reports it is not serving is Failed and says so in words', async ({
+  page,
+}) => {
+  await installConnectionsStub(page, {
+    local: healthy,
+    staging: { ...healthy, health: 'not-serving' },
+  });
+  await visit(page, '/connections');
+  await expect(profileRow(page, 'staging')).toContainText('Failed');
+  await expect(profileRow(page, 'staging')).toContainText(
+    'Reports it is not serving',
+  );
+  await expect(profileRow(page, 'staging')).not.toContainText('not-serving');
+});
+
+test('[connections] a server that answers with no registered namespace says none are registered', async ({
+  page,
+}) => {
+  await installConnectionsStub(page, {
+    local: { ...healthy, namespaces: [] },
+    staging: healthy,
+  });
+  await visit(page, '/connections');
+  await expect(profileRow(page, 'local')).toContainText('None registered');
+  await expect(profileRow(page, 'local')).not.toContainText(
     'Not known until it answers',
   );
 });

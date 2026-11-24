@@ -142,8 +142,19 @@ describe('tab commands', () => {
       }),
     );
     expect(rejected.detail).toBe(
-      'Rejected by the workflow\'s validator: "too big". No event records this; only this app does.',
+      'Rejected by the workflow\'s validator: "too big". A rejected write leaves no receipt and no event; only this app records it.',
     );
+    const stopped = entryFromTabCommand(
+      command({
+        operation: 'workflow.update',
+        status: 'error',
+        error: { ...error('INVALID_INPUT', 'rejected'), message: 'too big.' },
+      }),
+    );
+    // A message that ends in a full stop must not double it after the closing quote.
+    expect(stopped.detail).toContain('"too big". A rejected');
+    expect(stopped.detail).not.toContain('..');
+    expect(stopped.detail).not.toContain('."');
     const unknown = entryFromTabCommand(
       command({
         status: 'error',

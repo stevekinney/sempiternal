@@ -145,17 +145,34 @@ function stateOfCommand(command: TabCommand): string {
   return 'Failed';
 }
 
+/** The sentence after a quoted message closes the quote, so the message gives up its own full stop. */
+const withoutFinalStop = (message: string) => message.replace(/\.+$/, '');
+
 function detailOfCommand(command: TabCommand, state: string): string {
   if (command.status === 'pending')
     return 'Sent. Waiting for Temporal to answer.';
-  if (command.status === 'success')
+  const kept = command.receipt;
+  if (command.status === 'success') {
+    if (command.operation === 'workflow.update' && kept !== undefined)
+      return 'Accepted by the workflow. The host kept a receipt for this exact-Run Update before it sent it, and updated the receipt once Temporal accepted it.';
+    if (command.operation === 'batch.start' && kept !== undefined)
+      return 'Applied from a reviewed plan. The host kept a receipt for this batch start before it sent it, and updated it once Temporal accepted it.';
+    if (command.operation === 'workflow.signal')
+      return "Accepted. Waiting to see the signal in the run's history. Signals have no receipt, so only this app remembers it.";
     return 'Accepted. Waiting to see the effect in Temporal. Only this app remembers it, so a different browser will not see it.';
+  }
   const message = command.error?.message ?? 'The command failed.';
-  if (state === 'Unknown')
+  if (state === 'Unknown') {
+    if (
+      command.operation === 'batch.start' ||
+      command.operation === 'batch.stop'
+    )
+      return `Outcome unknown: ${message} The host journaled the write before it sent it, and the receipt was never marked accepted. Reconcile before sending it again.`;
     return `Outcome unknown: ${message} Check what Temporal shows before retrying.`;
+  }
   if (state === 'Rejected')
     return command.operation === 'workflow.update'
-      ? `Rejected by the workflow's validator: "${message}". No event records this; only this app does.`
+      ? `Rejected by the workflow's validator: "${withoutFinalStop(message)}". A rejected write leaves no receipt and no event; only this app records it.`
       : `Rejected: ${message} A rejected command can leave no event, so only this app records it.`;
   return `Failed: ${message}`;
 }
@@ -221,7 +238,7 @@ function writeOf(receipt: RecoveryReceipt | undefined): JournalEntry['write'] {
       receipt,
       identity: [
         { term: 'Namespace', definition: receipt.namespace },
-        { term: 'Batch job ID', definition: receipt.jobId },
+        { term: 'Job ID', definition: receipt.jobId },
       ],
     };
   return undefined;

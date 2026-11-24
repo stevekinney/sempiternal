@@ -58,12 +58,12 @@ export const tabCommands = [
     connectionId,
     namespace: 'default',
     operation: 'workflow.update',
-    title: 'Update amend(9) on contract-1',
+    title: 'Update amend(9) on contract-mwocu55m',
     status: 'success',
     receipt: {
       operation: 'workflow.update',
       updateId: 'amend-9',
-      execution: execution('contract-1', updateRunId),
+      execution: execution('contract-mwocu55m', updateRunId),
     },
   },
   {
@@ -95,18 +95,18 @@ export const tabCommands = [
     connectionId,
     namespace: 'default',
     operation: 'workflow.update',
-    title: 'Update amend(15) on contract-1',
+    title: 'Update amend(15) on contract-mwocu55m',
     status: 'error',
     error: tabError(
       'INVALID_INPUT',
       'rejected',
       'do-not-retry',
-      'The validator refused it: amount exceeds limit.',
+      'amount exceeds limit.',
     ),
     receipt: {
       operation: 'workflow.update',
       updateId: 'amend-15',
-      execution: execution('contract-1', updateRunId),
+      execution: execution('contract-mwocu55m', updateRunId),
     },
   },
   {
@@ -115,17 +115,37 @@ export const tabCommands = [
     connectionId,
     namespace: 'default',
     operation: 'workflow.terminate',
-    title: 'Terminate order-ord-047',
+    title: 'Terminate order-mwocumce-ord-047',
     status: 'error',
     error: tabError(
       'UNKNOWN_OUTCOME',
       'unknown',
       'reconcile-first',
-      'The request timed out.',
+      'the request timed out.',
     ),
     receipt: {
       operation: 'workflow.terminate',
-      execution: execution('order-ord-047', terminatedRunId),
+      execution: execution('order-mwocumce-ord-047', terminatedRunId),
+    },
+  },
+  {
+    id: 'batch-stop',
+    at: Date.UTC(2026, 10, 20, 21, 45, 50),
+    connectionId,
+    namespace: 'default',
+    operation: 'batch.stop',
+    title: 'Stop batch signal-reprice',
+    status: 'error',
+    error: tabError(
+      'UNKNOWN_OUTCOME',
+      'unknown',
+      'reconcile-first',
+      'the request timed out.',
+    ),
+    receipt: {
+      operation: 'batch.stop',
+      namespace: 'default',
+      jobId: 'signal-reprice',
     },
   },
 ];
@@ -146,10 +166,12 @@ export type JournalStubOptions = {
   reconcile?: StubHandlers[string];
   inspect?: StubHandlers[string];
   list?: StubHandlers[string];
+  /** Replaces the namespace listing, such as with a refusal. */
+  namespaceList?: StubHandlers[string];
 };
 
 const describeTerminated = {
-  execution: execution('order-ord-047', terminatedRunId),
+  execution: execution('order-mwocumce-ord-047', terminatedRunId),
   status: 'terminated',
   statusCode: 5,
   workflowType: 'order',
@@ -184,7 +206,23 @@ export const defaultReconcile: StubHandlers[string] = (input) => {
         update: {
           stage: 'accepted',
           updateId: 'amend-9',
-          execution: execution('contract-1', updateRunId),
+          execution: execution('contract-mwocu55m', updateRunId),
+          observation: {},
+        },
+      },
+    };
+  if (receipt.operation === 'batch.stop')
+    return {
+      data: {
+        state: 'observed-batch',
+        batch: {
+          jobId: 'signal-reprice',
+          state: 'completed',
+          stateCode: 2,
+          totalOperationCount: '1204',
+          completeOperationCount: '1204',
+          failureOperationCount: '0',
+          target: { type: 'unreported' },
           observation: {},
         },
       },
@@ -215,6 +253,9 @@ export function journalHandlers(
   const installed = options.installed ?? true;
   return {
     ...namespaceListHandler(options.namespaces ?? ['default']),
+    ...(options.namespaceList === undefined
+      ? {}
+      : { 'namespace.list': options.namespaceList }),
     'connection.capabilities': () => ({
       data: {
         observedAt: Date.UTC(2026, 10, 20, 21, 50),
@@ -238,7 +279,18 @@ export function journalHandlers(
     'receipt.inspect-write':
       options.inspect ??
       ((input) => {
-        const { receipt } = input as { receipt: { updateId?: string } };
+        const { receipt } = input as {
+          receipt: { updateId?: string; operation?: string };
+        };
+        // A stop that timed out was journaled before it was sent and never marked accepted.
+        if (receipt.operation === 'batch.stop')
+          return {
+            data: {
+              state: 'prepared',
+              observedAt: Date.UTC(2026, 10, 20, 21, 45, 50),
+              evidence: 'local-receipt',
+            },
+          };
         // A rejected update is refused before it is sent, so the host holds no receipt for it.
         if (receipt.updateId === 'amend-15')
           return { data: { state: 'not-found' } };

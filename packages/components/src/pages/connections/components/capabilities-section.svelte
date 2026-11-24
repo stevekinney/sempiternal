@@ -70,7 +70,8 @@
 >
   {#if capabilities.resource.initialError !== undefined}
     <Callout variant="warning" title="The host could not check these calls">
-      {capabilities.resource.initialError.message}
+      The request that checks them did not complete: {capabilities.resource
+        .initialError.message}
     </Callout>
   {:else if report === undefined}
     <Text variant="caption" as="p" aria-busy="true">
