@@ -95,8 +95,10 @@
 </div>
 
 <style>
-  /* The row a link named reads as selected, the way a selected row does elsewhere in Cinder. */
-  .fit :global(tr[data-linked] > *) {
+  /* The row a link named reads as selected, the way a selected row does elsewhere in Cinder. The
+     fill is on the row, not its cells: on a phone each cell is its own block, and filling them
+     leaves unpainted gaps between them and starts inside the row's own edges. */
+  .fit :global(tr[data-linked]) {
     background: var(--cinder-selected-background);
   }
   .value {

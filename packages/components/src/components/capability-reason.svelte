@@ -11,7 +11,7 @@
     type CapabilityEntry,
     type CapabilityKind,
   } from '../lib/capability.js';
-  import { utcTime } from '../lib/time.js';
+  import { localTime } from '../lib/time.js';
 
   let {
     kind,
@@ -77,7 +77,7 @@
           {hostEnables(operation)}
         </span>{/if}
       <span class="proposed">
-        Proposed call: <code>{operation}</code>{#if observedAt}, checked {utcTime(
+        Proposed call: <code>{operation}</code>{#if observedAt}, checked {localTime(
             observedAt,
             false,
           )}{/if}.

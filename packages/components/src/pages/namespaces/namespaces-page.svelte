@@ -21,7 +21,7 @@
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
   import { capabilityCopy, type CapabilityKind } from '../../lib/capability.js';
-  import { utcTime } from '../../lib/time.js';
+  import { localTime } from '../../lib/time.js';
   import { createCommandOperation } from '../../resources/command-operation.svelte.js';
   import { canReviewDelete, type NamespaceRow } from './namespace-rows.js';
   import {
@@ -207,7 +207,7 @@
   {#if listing.refreshError}
     <Callout variant="warning" title="The list could not be refreshed">
       {listing.refreshError.code}. This is the last list the host returned, read
-      at {utcTime(listing.result.receivedAt)}.
+      at {localTime(listing.result.receivedAt)}.
     </Callout>
   {/if}
   {#if rows.length === 0}

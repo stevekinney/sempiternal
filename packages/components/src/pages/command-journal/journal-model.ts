@@ -1,6 +1,6 @@
 import type { RecoveryReceipt, StoredStartReceipt } from 'temporal-web';
 import type { StatusTextSegment } from '../../components/status-text.svelte';
-import { utcTime } from '../../lib/time.js';
+import { localTime } from '../../lib/time.js';
 import type { TabCommand } from '../../resources/tab-command-history.svelte.js';
 
 /** Where a journal entry leads. Each is resolved through the host's link builders, or shown as text. */
@@ -296,7 +296,7 @@ export function timeLabels(entry: JournalEntry): {
     ? { datetime: '', timestamp: 'Time not recorded' }
     : {
         datetime: new Date(entry.at).toISOString(),
-        timestamp: utcTime(entry.at, false),
+        timestamp: localTime(entry.at, false),
       };
 }
 

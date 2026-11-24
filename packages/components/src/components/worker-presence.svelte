@@ -7,7 +7,7 @@
   import type { WorkerPresence } from 'temporal-web';
   import { getTemporalUiHost } from '../host/context.js';
   import { resolveLink } from '../host/links.js';
-  import { utcTime } from '../lib/time.js';
+  import { localTime } from '../lib/time.js';
 
   let {
     presence,
@@ -43,7 +43,7 @@
         {presence.recentPollers === 1 ? 'worker polls' : 'workers poll'}
         {#if taskQueueHref}<Link href={taskQueueHref}>
             <code>{presence.taskQueue}</code>
-          </Link>{:else}<code>{presence.taskQueue}</code>{/if}, reported {utcTime(
+          </Link>{:else}<code>{presence.taskQueue}</code>{/if}, reported {localTime(
           presence.observedAt,
         )}.
       </Text>
@@ -62,7 +62,7 @@
         worker polls. Queries and updates need a worker to run the workflow's
         code, so they are held back.
       {/if}
-      Temporal reported 0 recent pollers on <code>{presence.taskQueue}</code> at {utcTime(
+      Temporal reported 0 recent pollers on <code>{presence.taskQueue}</code> at {localTime(
         presence.observedAt,
       )}. That is an observation, not a guarantee, and a run pinned to a build
       also needs a worker on that build.
