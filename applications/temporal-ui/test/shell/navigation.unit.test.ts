@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { routeRegistry } from '../../src/lib/generated/routes.js';
 import {
   buildNavigation,
-  collapsedNavigationLabel,
+  phoneNavigationLabel,
   navigationGroupNames,
 } from '../../src/lib/shell/navigation-model.js';
 import { scopeOf } from '../../src/lib/shell/scope.js';
@@ -20,7 +20,7 @@ test('the navigation model has the six groups and the collapsed label', () => {
     'Platform',
     'Namespace administration',
   ]);
-  expect(collapsedNavigationLabel).toBe('All pages');
+  expect(phoneNavigationLabel).toBe('All pages');
   const groups = buildNavigation(
     scopeOf('/connections/local/namespaces/default'),
   );

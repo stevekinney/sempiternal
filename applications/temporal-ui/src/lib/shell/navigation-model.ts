@@ -28,8 +28,8 @@ export type NavigationGroup = {
   disabled: boolean;
 };
 
-/** The label of the collapsible that holds the navigation at phone width. */
-export const collapsedNavigationLabel = 'All pages';
+/** The name of the menu button and the drawer that hold the navigation at phone width. */
+export const phoneNavigationLabel = 'All pages';
 
 /** What the person has to open first, by the route parameter that is missing. */
 const missingParameterReasons: Record<string, string> = {

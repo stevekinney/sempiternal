@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import {
   capabilityHandler,
@@ -7,7 +7,13 @@ import {
 } from '../../support/gateway-stub.ts';
 import { visit, reload } from '../../support/navigation.ts';
 
-type Route = { id: string; pattern: string; listPattern?: string };
+type Route = {
+  id: string;
+  label: string;
+  pattern: string;
+  listPattern?: string;
+  kitPage: boolean;
+};
 const manifest = JSON.parse(
   readFileSync(
     new URL(
@@ -46,50 +52,102 @@ test.describe('1280 px', () => {
     await expect(page.getByRole('button', { name: 'All pages' })).toHaveCount(
       0,
     );
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });
 
 test.describe('390 px', () => {
   test.use({ viewport: { width: 390, height: 844 } });
-  test('[shell] the navigation folds into a Collapsible labelled All pages', async ({
+  const drawer = (page: Page) =>
+    page.getByRole('dialog', { name: 'All pages' });
+
+  test('[shell] the navigation is an overlay drawer that lists every page, closes on choosing a page and on Escape', async ({
     page,
   }) => {
     await visit(page, `${base}/executions`);
-    const trigger = page.getByRole('button', { name: 'All pages' });
-    await expect(trigger).toBeVisible();
-    await trigger.click();
+    // No inline navigation pushes the content down: the pages live behind the menu button.
+    await expect(page.getByRole('navigation', { name: 'Pages' })).toHaveCount(
+      0,
+    );
+    const menu = page.getByRole('button', { name: 'All pages' });
+    await menu.click();
+    await expect(drawer(page)).toBeVisible();
+    const navigation = drawer(page).getByRole('navigation', { name: 'Pages' });
     for (const group of groups)
       await expect(
-        page
-          .getByRole('navigation', { name: 'Pages' })
-          .getByText(group, { exact: true })
-          .first(),
+        navigation.getByText(group, { exact: true }).first(),
       ).toBeVisible();
+    // Every page the design lists is in the drawer, as a link or as a disabled row.
+    for (const route of manifest.routes.filter((entry) => entry.kitPage))
+      await expect(
+        navigation
+          .locator('a, button')
+          .filter({ hasText: route.label })
+          .first(),
+        route.label,
+      ).toBeVisible();
+
+    // A disabled page says why and leaves the drawer open.
+    await navigation
+      .getByRole('button', { name: /Open a task queue first/ })
+      .click({ force: true });
+    await expect(drawer(page)).toBeVisible();
+
+    await navigation.getByRole('link', { name: 'Attention' }).click();
+    await expect(page).toHaveURL(`${base}`);
+    await expect(drawer(page)).toBeHidden();
+
+    await menu.click();
+    await expect(drawer(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drawer(page)).toBeHidden();
+    await expect(menu).toBeFocused();
   });
 });
 
-test('[shell] the connection switcher lists the profiles, and a choice changes the URL and survives a reload', async ({
+async function choose(
+  page: Page,
+  segment: 'Connection' | 'Namespace',
+  name: string,
+) {
+  await page.getByRole('button', { name: new RegExp(`^${segment}:`) }).click();
+  await page.getByRole('menuitemradio', { name }).click();
+}
+
+test('[shell] the connection menu lists the profiles, and a choice changes the URL and survives a reload', async ({
   page,
 }) => {
   await visit(page, `${base}/executions`);
-  const connection = page.getByRole('combobox', { name: 'Connection' });
-  await expect(connection.locator('option')).toHaveText(['local', 'staging']);
-  await connection.selectOption('staging');
+  await expect(
+    page
+      .locator('header.top')
+      .getByText('Connection', { exact: true })
+      .filter({ visible: true }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: /^Connection:/ }).click();
+  await expect(page.getByRole('menuitemradio')).toHaveText([
+    'local',
+    'staging',
+  ]);
+  await page.getByRole('menuitemradio', { name: 'staging' }).click();
   await expect(page).toHaveURL(/\/connections\/staging\/namespaces$/);
   await reload(page);
   await expect(page).toHaveURL(/\/connections\/staging\/namespaces$/);
-  await expect(page.getByRole('combobox', { name: 'Connection' })).toHaveValue(
-    'staging',
-  );
+  await expect(
+    page.getByRole('button', { name: 'Connection: staging' }),
+  ).toBeVisible();
 });
 
-test('[shell] the namespace switcher lists namespace.list, keeps a route without namespace parameters, and survives a reload', async ({
+test('[shell] the namespace menu lists namespace.list, keeps a route without namespace parameters, and survives a reload', async ({
   page,
 }) => {
   await visit(page, `${base}/executions`);
-  const namespace = page.getByRole('combobox', { name: 'Namespace' });
-  await expect(namespace.locator('option')).toHaveText(['default', 'orders']);
-  await namespace.selectOption('orders');
+  await page.getByRole('button', { name: /^Namespace:/ }).click();
+  await expect(page.getByRole('menuitemradio')).toHaveText([
+    'default',
+    'orders',
+  ]);
+  await page.getByRole('menuitemradio', { name: 'orders' }).click();
   await expect(page).toHaveURL(
     '/connections/local/namespaces/orders/executions',
   );
@@ -97,18 +155,16 @@ test('[shell] the namespace switcher lists namespace.list, keeps a route without
   await expect(page).toHaveURL(
     '/connections/local/namespaces/orders/executions',
   );
-  await expect(page.getByRole('combobox', { name: 'Namespace' })).toHaveValue(
-    'orders',
-  );
+  await expect(
+    page.getByRole('button', { name: 'Namespace: orders' }),
+  ).toBeVisible();
 });
 
 test('[shell] a namespace choice on a route with a namespace parameter lands on that namespace attention route', async ({
   page,
 }) => {
   await visit(page, `${base}/schedules/nightly`);
-  await page
-    .getByRole('combobox', { name: 'Namespace' })
-    .selectOption('orders');
+  await choose(page, 'Namespace', 'orders');
   await expect(page).toHaveURL('/connections/local/namespaces/orders');
   await expect(page.locator('[data-route-id]')).toHaveAttribute(
     'data-route-id',
