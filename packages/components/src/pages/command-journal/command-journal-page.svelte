@@ -74,6 +74,13 @@
     return 'info';
   }
 
+  /** Whether receipts may exist that this page could not read, so an empty list proves nothing. */
+  const receiptsUnread = $derived(
+    receiptState.phase === 'failed' ||
+      receiptState.phase === 'held-back' ||
+      (receiptState.phase === 'ready' && receiptState.failures.length > 0),
+  );
+
   const byId = (id: string): JournalEntry | undefined =>
     entries.find((entry) => entry.id === id);
 </script>
@@ -105,8 +112,7 @@
   />
 {:else if receiptState.phase === 'failed'}
   <Callout variant="warning" title="Receipts could not be read">
-    The namespaces of this connection could not be listed ({receiptState.error
-      .code}):
+    The namespaces of this connection could not be listed:
     {receiptState.error.message} Commands this tab sent are still shown.
   </Callout>
 {:else}
@@ -123,7 +129,7 @@
         variant="warning"
         title={`Receipts for ${failure.namespace} could not be read`}
       >
-        {failure.error.message} ({failure.error.code})
+        {failure.error.message}
       </Callout>
     {/each}
   {/if}
@@ -136,10 +142,16 @@
 {#if shown.length === 0 && receiptState.phase !== 'loading'}
   <EmptyState
     headingLevel={2}
-    title={filter === 'all' ? 'No commands yet' : 'Nothing matches this filter'}
-    description={filter === 'all'
-      ? 'Commands you send from this app appear here, with what Temporal shows about each.'
-      : 'Choose All to see every command.'}
+    title={filter !== 'all'
+      ? 'Nothing matches this filter'
+      : receiptsUnread
+        ? 'No commands from this tab'
+        : 'No commands yet'}
+    description={filter !== 'all'
+      ? 'Choose All to see every command.'
+      : receiptsUnread
+        ? 'This tab has sent none. Workflow starts the host keeps receipts for may exist, but they could not be read.'
+        : 'Commands you send from this app appear here, with what Temporal shows about each.'}
   />
 {:else}
   <Timeline entries={shown} label="Commands">

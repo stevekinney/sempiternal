@@ -93,7 +93,7 @@
       return `${profile.id}: the profile could not be read`;
     const doctor = reads.get(profile.id)?.doctor;
     if (doctor?.initialError !== undefined)
-      return `${profile.id}: doctor did not answer`;
+      return `${profile.id}: could not be checked`;
     const report = doctor?.result?.data;
     if (report === undefined) return `${profile.id}: checking`;
     const failing = failingCheck(report);
@@ -133,7 +133,10 @@
               {profile.error}
             </Callout>
           {:else if doctor?.initialError !== undefined}
-            <Callout variant="warning" title="Doctor did not answer">
+            <Callout
+              variant="warning"
+              title="The doctor could not run its checks"
+            >
               {doctor.initialError.message}
             </Callout>
           {:else if report === undefined}
@@ -164,7 +167,9 @@
                     tone={tone(value as Status)}
                   />
                 {:else if key === 'code'}
-                  <code class="wrap">{String(value)}</code>
+                  {#if value}<code class="wrap">
+                      {String(value)}
+                    </code>{:else}<span class="muted">None</span>{/if}
                 {:else}
                   <span class="wrap">{String(value)}</span>
                 {/if}
@@ -206,5 +211,8 @@
   }
   .wrap {
     overflow-wrap: anywhere;
+  }
+  .muted {
+    color: var(--cinder-text-muted);
   }
 </style>

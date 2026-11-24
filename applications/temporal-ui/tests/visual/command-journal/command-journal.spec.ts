@@ -15,6 +15,6 @@ defineVisualChecks({
     await seedTabCommands(page);
   },
   ready: async (page) => {
-    await expect(page.locator('[data-journal-entry]')).toHaveCount(7);
+    await expect(page.locator('[data-journal-entry]')).toHaveCount(8);
   },
 });

@@ -39,9 +39,29 @@
       };
     }
     const health = profileReads?.health.result?.data;
-    return health !== undefined && health.status !== 'serving'
-      ? { word: 'Unknown', detail: `Health check: ${health.status}` }
-      : { word: 'Healthy', detail: '' };
+    if (health === undefined || health.status === 'serving')
+      return { word: 'Healthy', detail: '' };
+    if (health.status === 'not-serving')
+      return { word: 'Failed', detail: 'Reports it is not serving' };
+    return {
+      word: 'Unknown',
+      detail:
+        health.status === 'service-unknown'
+          ? 'Does not know its health service'
+          : 'Did not report its health',
+    };
+  }
+
+  // Why a row has no namespaces to list. A refusal is a different answer from a server that has
+  // not answered, and from one that answered with none.
+  function namespacesNote(profileReads: ProfileReads | undefined): string {
+    const failure = profileReads?.namespaces.initialError;
+    if (failure !== undefined)
+      return failure.code === 'FORBIDDEN'
+        ? 'This server answered but does not allow listing them'
+        : 'This server answered but could not list them';
+    if (profileReads?.namespaces.result !== undefined) return 'None registered';
+    return 'Not known until it answers';
   }
 
   const versionOf = (profileReads: ProfileReads | undefined) =>
@@ -67,6 +87,7 @@
         health: health.word,
         healthDetail: health.detail,
         version: versionOf(profileReads),
+        namespacesNote: namespacesNote(profileReads),
         namespaces: entries.map((entry) => ({
           name: entry.namespaceInfo.name,
           state: entry.namespaceInfo.state,
@@ -131,7 +152,7 @@
             {/each}
           </span>
         {:else}
-          <span class="muted">Not known until it answers</span>
+          <span class="muted">{row.namespacesNote}</span>
         {/if}
       {/if}
     {/snippet}

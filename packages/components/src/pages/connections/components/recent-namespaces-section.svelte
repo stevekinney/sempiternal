@@ -1,9 +1,9 @@
 <script lang="ts">
   import {
-    EmptyState,
     GroupedList,
     GroupedListItem,
     Section,
+    Text,
   } from '@lostgradient/cinder';
   import { getTemporalUiHost, resolveLink } from '../../../host/index.js';
   import type { ProfileReads } from '../profile-reads.svelte.js';
@@ -39,10 +39,9 @@
 
 <Section title="Recent namespaces" level={2}>
   {#if profile === undefined || entries.length === 0}
-    <EmptyState
-      title="No namespaces to show"
-      description="This connection has not listed a namespace you can open yet."
-    />
+    <Text variant="caption" as="p">
+      This connection has not listed a namespace you can open yet.
+    </Text>
   {:else}
     <GroupedList>
       {#each entries as info (info.name)}

@@ -204,6 +204,22 @@
       "control": null
     },
     {
+      "id": "journal-times-are-utc-24-hour",
+      "summary": "Journal entry times and the Local evidence time read as 24-hour UTC, such as '21:45 UTC', where the prototype draws '9:45 PM'. The host and a browser in another zone must agree on what a time means, and the page does not know the viewer's zone."
+    },
+    {
+      "id": "journal-observed-entries-not-recorded",
+      "summary": "The prototype's Reset and Deployment ramp entries read Observed. This app records no observation of a command's effect, so a Reset or a ramp sent from here reads Not yet observed, and the Observed word is used only where an observation is recorded."
+    },
+    {
+      "id": "journal-receipts-unread-states-not-drawn",
+      "summary": "The prototype draws no state where the namespaces could not be listed or a namespace's receipts could not be read. The page says receipts could not be read and, with no commands from this tab, does not claim that none exist."
+    },
+    {
+      "id": "connections-unreachable-and-unlisted-states-not-drawn",
+      "summary": "The prototype draws no connection that is unreachable, that denies namespace listing, or that has no namespace to open. The Servers row says why its namespaces are not listed, the doctor and capability messages are worded once each, and Recent namespaces says so in plain text and not in a centered empty state."
+    },
+    {
       "id": "journal-host-receipt-time-not-recorded",
       "summary": "A Workflow start the host keeps a receipt for shows 'Time not recorded' where the prototype draws a time. The receipt store records no time, and the page does not invent one."
     }

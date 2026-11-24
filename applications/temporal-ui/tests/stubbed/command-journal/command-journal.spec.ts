@@ -35,15 +35,15 @@ test('[command-journal] the All, Not yet observed and Rejected filters each chan
   page,
 }) => {
   await open(page);
-  await expect(entries(page)).toHaveCount(7);
+  await expect(entries(page)).toHaveCount(8);
   await page.getByRole('radio', { name: 'Not yet observed' }).check();
-  await expect(entries(page)).toHaveCount(5);
+  await expect(entries(page)).toHaveCount(6);
   await expect(page.locator('[data-journal-state="Rejected"]')).toHaveCount(0);
   await page.getByRole('radio', { name: 'Rejected' }).check();
   await expect(entries(page)).toHaveCount(1);
   await expect(entryTitled(page, 'amend(15)')).toHaveCount(1);
   await page.getByRole('radio', { name: 'All' }).check();
-  await expect(entries(page)).toHaveCount(7);
+  await expect(entries(page)).toHaveCount(8);
 });
 
 test('[command-journal] an unconfirmed start without a run ID shows Unresolved: no run ID and an Executions link', async ({
@@ -75,7 +75,7 @@ test('[command-journal] an unknown outcome offers reconcile before retry and no 
   page,
 }) => {
   const stub = await open(page);
-  const entry = entryTitled(page, 'Terminate order-ord-047');
+  const entry = entryTitled(page, 'Terminate order-mwocumce-ord-047');
   await expect(entry).toContainText('Unknown');
   await expect(entry).toContainText(
     'Check what Temporal shows before retrying',
@@ -183,7 +183,7 @@ test('[command-journal] an update and a batch start show their write identity an
   ).toBeVisible();
   await expect(entry).toContainText('the host’s own record, not Temporal’s');
   const batch = entryTitled(page, 'Start batch terminate-stuck-approvals');
-  await expect(batch).toContainText('Batch job ID');
+  await expect(batch).toContainText('Job ID');
 });
 
 test('[command-journal] a start receipt from the host shows its run and links it', async ({
@@ -232,7 +232,36 @@ test('[command-journal] receipts are read for every registered namespace and a f
     .filter((request) => request.operation === 'receipt.list')
     .map((request) => (request.input as { namespace: string }).namespace);
   expect(namespaces).toEqual(['default', 'orders']);
-  await expect(page.getByText('No commands yet')).toBeVisible();
+  // Receipts may exist that could not be read, so an empty list is not 'No commands yet'.
+  await expect(page.getByText('No commands from this tab')).toBeVisible();
+  await expect(page.getByText('No commands yet')).toHaveCount(0);
+  await expect(page.getByText('(FORBIDDEN)')).toHaveCount(0);
+});
+
+test('[command-journal] a namespace listing the host refuses says receipts could not be read and does not claim there are no commands', async ({
+  page,
+}) => {
+  await open(
+    page,
+    {
+      namespaceList: () => ({
+        error: {
+          code: 'FORBIDDEN',
+          message: 'This caller may not list namespaces.',
+          retry: 'do-not-retry',
+          outcome: 'not-dispatched',
+        },
+      }),
+    },
+    [],
+  );
+  await expect(page.getByText('Receipts could not be read')).toBeVisible();
+  await expect(
+    page.getByText('This caller may not list namespaces.'),
+  ).toBeVisible();
+  await expect(page.getByText('(FORBIDDEN)')).toHaveCount(0);
+  await expect(page.getByText('No commands from this tab')).toBeVisible();
+  await expect(page.getByText('No commands yet')).toHaveCount(0);
 });
 
 test('[command-journal] commands sent to another connection are not shown', async ({
@@ -242,4 +271,42 @@ test('[command-journal] commands sent to another connection are not shown', asyn
   await expect(page.getByText('Signal approve to order-ord-061')).toHaveCount(
     0,
   );
+});
+
+test('[command-journal] entries read as the design words them, and a rejection quote has one full stop', async ({
+  page,
+}) => {
+  await open(page);
+  const rejected = entryTitled(page, 'amend(15)');
+  await expect(rejected).toContainText(
+    'Rejected by the workflow\'s validator: "amount exceeds limit". A rejected write leaves no receipt and no event; only this app records it.',
+  );
+  await expect(rejected).not.toContainText('limit."."');
+  await expect(rejected).not.toContainText('limit.".');
+  await expect(entryTitled(page, 'Update amend(9)')).toContainText(
+    'Accepted by the workflow. The host kept a receipt for this exact-Run Update before it sent it, and updated the receipt once Temporal accepted it.',
+  );
+  await expect(entryTitled(page, 'Signal approve')).toContainText(
+    "Accepted. Waiting to see the signal in the run's history. Signals have no receipt, so only this app remembers it.",
+  );
+  await expect(entryTitled(page, 'Terminate order')).toContainText(
+    'Outcome unknown: the request timed out. Check what Temporal shows before retrying; the run may already be Terminated.',
+  );
+});
+
+test('[command-journal] an unknown batch stop shows its prepared receipt and reconciles to the batch', async ({
+  page,
+}) => {
+  await open(page);
+  const entry = entryTitled(page, 'Stop batch signal-reprice');
+  await expect(entry).toContainText('Unknown');
+  await expect(entry).toContainText('Local receipt: prepared');
+  await expect(entry).toContainText('Job ID');
+  await entry
+    .getByRole('button', { name: /Check what Temporal shows/ })
+    .click();
+  await expect(
+    entry.getByText('Temporal shows the batch completed'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /retry/i })).toHaveCount(0);
 });
