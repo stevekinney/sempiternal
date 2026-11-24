@@ -1,14 +1,13 @@
 <script lang="ts">
-  import { Text } from '@lostgradient/cinder';
+  import { Button, Drawer } from '@lostgradient/cinder';
   import type { Snippet } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import type { ConnectionProfile } from '#lib/server/profiles.js';
-  import ConnectionSwitcher from './connection-switcher.svelte';
   import Navigation from './navigation.svelte';
-  import NamespaceSwitcher from './namespace-switcher.svelte';
-  import { buildNavigation } from './navigation-model.js';
+  import { buildNavigation, phoneNavigationLabel } from './navigation-model.js';
+  import ScopeSwitcher from './scope-switcher.svelte';
   import { scopeOf } from './scope.js';
   import { connectionTarget, namespaceTarget } from './switching.js';
-  import { MediaQuery } from 'svelte/reactivity';
 
   let {
     profiles,
@@ -26,31 +25,102 @@
   const scope = $derived(scopeOf(pathname));
   const groups = $derived(buildNavigation(scope));
   const narrow = new MediaQuery('max-width: 899px', false);
+
+  let drawerOpen = $state(false);
+  let menuAnchor = $state<HTMLElement | null>(null);
+
+  // Opening a page closes the drawer, and so does widening the window past the phone layout.
+  $effect(() => {
+    void pathname;
+    drawerOpen = false;
+  });
+  $effect(() => {
+    if (!narrow.current) drawerOpen = false;
+  });
+
+  // A page link closes the drawer so the page it opens is what the person sees. A disabled page is
+  // a button, not a link, and leaves the drawer open.
+  function closeOnPageChoice(event: MouseEvent): void {
+    if ((event.target as Element).closest('a')) drawerOpen = false;
+  }
 </script>
 
 <div class="shell">
-  <header class="top">
+  <header class="top" class:narrow={narrow.current}>
     <div class="brand">
-      <Text variant="h4" as="span">Temporal</Text>
+      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+        <circle
+          cx="12"
+          cy="12"
+          r="9"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+        />
+        <circle cx="12" cy="12" r="3.5" fill="currentColor" />
+      </svg>
+      <span class="wordmark">Temporal</span>
     </div>
-    <div class="switchers">
-      <ConnectionSwitcher
-        {profiles}
-        connectionId={scope.connectionId}
-        onChoose={(id) => navigate(connectionTarget(id))}
-      />
-      <NamespaceSwitcher
-        connectionId={scope.connectionId}
-        namespace={scope.namespace}
-        onChoose={(name) =>
-          scope.connectionId !== undefined &&
-          navigate(namespaceTarget(pathname, scope.connectionId, name))}
-      />
-    </div>
+    <ScopeSwitcher
+      {profiles}
+      connectionId={scope.connectionId}
+      namespace={scope.namespace}
+      onChooseConnection={(id) => navigate(connectionTarget(id))}
+      onChooseNamespace={(name) =>
+        scope.connectionId !== undefined &&
+        navigate(namespaceTarget(pathname, scope.connectionId, name))}
+    />
+    {#if narrow.current}
+      <span bind:this={menuAnchor} class="menu-anchor">
+        <Button
+          iconOnly
+          variant="ghost"
+          size="lg"
+          label={phoneNavigationLabel}
+          aria-haspopup="dialog"
+          aria-expanded={drawerOpen}
+          onclick={() => (drawerOpen = true)}
+        >
+          {#snippet leadingIcon()}
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          {/snippet}
+        </Button>
+      </span>
+    {/if}
   </header>
 
   <div class="body" class:narrow={narrow.current}>
-    <div class="rail"><Navigation {groups} /></div>
+    {#if narrow.current}
+      <Drawer
+        bind:open={drawerOpen}
+        title={phoneNavigationLabel}
+        placement="left"
+        size="md"
+        triggerRef={menuAnchor?.querySelector('button') ?? null}
+        closeIconLabel="Close navigation"
+      >
+        <div
+          class="drawer-body"
+          role="presentation"
+          onclick={closeOnPageChoice}
+        >
+          <Navigation {groups} />
+        </div>
+      </Drawer>
+    {:else}
+      <div class="rail"><Navigation {groups} /></div>
+    {/if}
     <main id="main">{@render children()}</main>
   </div>
 </div>
@@ -60,29 +130,55 @@
     max-inline-size: 1320px;
     margin-inline: auto;
     padding: var(--cinder-space-4) var(--cinder-space-4) var(--cinder-space-8);
-    display: grid;
+    /* A column, not a grid, so the phone header can stay in view for the whole page. */
+    display: flex;
+    flex-direction: column;
     gap: var(--cinder-space-5);
   }
+  /* One row of app chrome. Every item centres on the row, so the brand, the scope control and the
+     menu button share one centre line at every pointer. */
   .top {
     display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    justify-content: space-between;
-    gap: var(--cinder-space-3);
+    align-items: center;
+    gap: var(--cinder-space-4);
+    min-block-size: calc(
+      var(--cinder-control-height-lg) + var(--cinder-space-3) +
+        var(--cinder-border-width)
+    );
+    padding-block-end: var(--cinder-space-3);
+    border-block-end: var(--cinder-border-width) solid
+      var(--cinder-border-muted);
   }
-  /* The switchers stack a label above each control and end on the control row, so the brand takes
-     the control's height and centres in it. The token follows Cinder's touch sizing, so the brand
-     stays on the controls' centre line at every pointer. */
+  .top.narrow {
+    gap: var(--cinder-space-2);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--cinder-surface-canvas);
+    padding-block-start: var(--cinder-space-2);
+    margin-block-start: calc(var(--cinder-space-2) * -1);
+  }
+  .top.narrow .menu-anchor {
+    margin-inline-start: auto;
+  }
   .brand {
     display: flex;
     align-items: center;
-    min-block-size: var(--cinder-control-height-sm);
+    gap: var(--cinder-space-2);
+    color: var(--cinder-accent-text);
+    flex: none;
   }
-  .switchers {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--cinder-space-3);
-    min-inline-size: 0;
+  .mark {
+    inline-size: 24px;
+    block-size: 24px;
+    flex: none;
+  }
+  .wordmark {
+    font-size: var(--cinder-text-xl);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    color: var(--cinder-text-default);
   }
   .body {
     display: grid;
@@ -100,9 +196,8 @@
     max-block-size: calc(100vh - var(--cinder-space-8));
     overflow: auto;
   }
-  .narrow .rail {
-    position: static;
-    max-block-size: none;
+  .drawer-body {
+    min-inline-size: 0;
   }
   main {
     min-inline-size: 0;
