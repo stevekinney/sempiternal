@@ -44,15 +44,18 @@
   );
 </script>
 
-<nav class="scope" aria-label="Scope">
+<nav
+  class="scope"
+  class:with-namespace={connectionId !== undefined}
+  aria-label="Scope"
+>
   <Dropdown id="scope-connection">
     <Dropdown.Trigger
       variant="ghost"
       size="sm"
-      caretVisible={false}
       aria-label={`Connection: ${connectionId ?? 'none chosen'}`}
     >
-      {connectionId ?? 'Connection'}
+      <span class="label">{connectionId ?? 'Choose a connection'}</span>
     </Dropdown.Trigger>
     <Dropdown.Menu>
       <Dropdown.Label id="scope-connection-label">Connection</Dropdown.Label>
@@ -79,33 +82,33 @@
       {/each}
     </Dropdown.Menu>
   </Dropdown>
-  <Text variant="body" as="span" class="separator" aria-hidden="true">/</Text>
-  <Dropdown id="scope-namespace">
-    <Dropdown.Trigger
-      variant="ghost"
-      size="sm"
-      disabled={connectionId === undefined}
-      caretVisible={connectionId !== undefined}
-      aria-label={`Namespace: ${namespace ?? 'none chosen'}`}
-    >
-      {namespace ?? 'Namespace'}
-    </Dropdown.Trigger>
-    <Dropdown.Menu>
-      <Dropdown.Label id="scope-namespace-label">Namespace</Dropdown.Label>
-      {#each names as name (name)}
-        <Dropdown.Item
-          itemRole="menuitemradio"
-          checked={name === namespace}
-          onclick={() => name !== namespace && onChooseNamespace(name)}
-        >
-          {name}
-        </Dropdown.Item>
-      {/each}
-      {#if status !== undefined}
-        <Dropdown.Item disabled>{status}</Dropdown.Item>
-      {/if}
-    </Dropdown.Menu>
-  </Dropdown>
+  {#if connectionId !== undefined}
+    <Text variant="body" as="span" class="separator" aria-hidden="true">/</Text>
+    <Dropdown id="scope-namespace">
+      <Dropdown.Trigger
+        variant="ghost"
+        size="sm"
+        aria-label={`Namespace: ${namespace ?? 'none chosen'}`}
+      >
+        <span class="label">{namespace ?? 'Choose a namespace'}</span>
+      </Dropdown.Trigger>
+      <Dropdown.Menu>
+        <Dropdown.Label id="scope-namespace-label">Namespace</Dropdown.Label>
+        {#each names as name (name)}
+          <Dropdown.Item
+            itemRole="menuitemradio"
+            checked={name === namespace}
+            onclick={() => name !== namespace && onChooseNamespace(name)}
+          >
+            {name}
+          </Dropdown.Item>
+        {/each}
+        {#if status !== undefined}
+          <Dropdown.Item disabled>{status}</Dropdown.Item>
+        {/if}
+      </Dropdown.Menu>
+    </Dropdown>
+  {/if}
 </nav>
 
 <style>
@@ -115,7 +118,29 @@
     gap: 0;
     min-inline-size: 0;
   }
+  /* On a phone the brand and the menu button leave about 190 px, which "Choose a namespace" plus a
+     connection does not fit. The namespace segment gives way and ends in an ellipsis, so the scope
+     never runs under the menu button; the connection keeps its name up to half the control. */
+  .scope.with-namespace :global(#scope-connection) {
+    flex: 0 0 auto;
+    min-inline-size: 0;
+    max-inline-size: 50%;
+  }
+  .scope :global(#scope-namespace) {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+  }
+  .scope :global(.cinder-dropdown-trigger) {
+    max-inline-size: 100%;
+  }
+  .label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .scope :global(.separator) {
+    flex: none;
     color: var(--cinder-text-muted);
     /* The slash sits flush between the two trigger faces, so each word is one trigger padding away
        from it on either side. Pulling it in further would make the two triggers overlap. */

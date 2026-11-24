@@ -21,14 +21,15 @@
   } = $props();
 
   // Mirrors the layout: the connection comes from the route and the transport follows it.
-  let current = $state(connectionId);
+  let switched = $state<string | undefined>();
+  const current = $derived(switched ?? connectionId);
   const transport = $derived(
     transports[current ?? 'local'] as OperationTransport,
   );
   setTemporalTransport(() => transport);
 </script>
 
-<button type="button" onclick={() => (current = 'second')}>
+<button type="button" onclick={() => (switched = 'second')}>
   Switch connection
 </button>
 <ScopeSwitcher
