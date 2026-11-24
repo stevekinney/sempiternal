@@ -10,7 +10,7 @@
       "test": "[connections] a skipped check, such as a profile with no codec, reads as skipped and not as failed"
     },
     "connections#a-connection-you-can-reach-but-cannot-list": {
-      "test": "[connections] a connection you can reach but cannot list namespaces on says they are not known until it answers"
+      "test": "[connections] a connection you can reach but cannot list namespaces says it answered and does not allow listing them"
     },
     "connections#a-server-that-supports-a-feature-only-in": {
       "test": "[connections] a server that supports a feature only in preview shows the preview result"
