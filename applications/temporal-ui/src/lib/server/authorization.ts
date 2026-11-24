@@ -9,6 +9,12 @@
 import { historyCompareOperation } from 'temporal-web';
 import type { AuthorizationCheck, RequestContext } from 'temporal-web/server';
 
+/**
+ * The one principal of local trust. The gateway puts it on every request and the receipt store is
+ * created for it, because the store refuses a request whose principal is not its owner.
+ */
+export const localTrustPrincipal = 'local';
+
 export type AuthorizationContext = {
   /** The connection this request is for, taken from the URL path. */
   connectionId: string;

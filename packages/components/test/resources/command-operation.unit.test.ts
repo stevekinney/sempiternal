@@ -6,6 +6,7 @@ import {
   type RecoveryReceipt,
 } from 'temporal-web';
 import { createCommandOperation } from '../../src/resources/command-operation.svelte.js';
+import { tabCommandHistory } from '../../src/resources/tab-command-history.svelte.js';
 
 const receipt = {
   operation: 'batch.start',
@@ -54,4 +55,38 @@ test('an unknown outcome reconciles once and never dispatches the command a seco
   expect(operation.reconciliation).toMatchObject({ state: 'reconciled' });
   expect(invalidated).toEqual([]);
   operation.dispose();
+});
+
+test("a command is recorded in this tab's history as it is sent and again with its outcome", async () => {
+  tabCommandHistory.clear();
+  const operation = createCommandOperation({
+    transport: () => transportRecording([]),
+    scope: () => ({ connectionId: 'local', namespace: 'default' }),
+  });
+  const target = {
+    kind: 'namespace',
+    connectionId: 'local',
+    namespace: 'default',
+  } as const;
+  await expect(
+    operation.run(
+      batchOperations.start,
+      {} as never,
+      target,
+      () => receipt,
+      'Start batch job-1',
+    ),
+  ).rejects.toBeInstanceOf(TemporalOperationError);
+  expect(tabCommandHistory.commands).toHaveLength(1);
+  expect(tabCommandHistory.commands[0]).toMatchObject({
+    connectionId: 'local',
+    namespace: 'default',
+    operation: 'batch.start',
+    title: 'Start batch job-1',
+    status: 'error',
+    error: { code: 'UNKNOWN_OUTCOME', outcome: 'unknown' },
+    receipt,
+  });
+  operation.dispose();
+  tabCommandHistory.clear();
 });
