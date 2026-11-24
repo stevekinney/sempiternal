@@ -180,6 +180,19 @@
     line-height: 1;
     color: var(--cinder-text-default);
   }
+  /* Below 480px the brand and the menu button leave too little room for both scope segments in
+     full, so the wordmark steps aside and the mark alone stands for the brand. The word stays in
+     the page for assistive technology. */
+  @media (max-width: 479px) {
+    .wordmark {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
   .body {
     display: grid;
     grid-template-columns: 250px minmax(0, 1fr);
