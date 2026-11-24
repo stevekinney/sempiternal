@@ -79,13 +79,7 @@
       names.push(name);
       byKind.set(verdict.kind, names);
     }
-    return [...byKind].map(([kind, names]) => ({
-      kind,
-      names,
-      observedAt: Math.max(
-        ...names.map((name) => verdicts[name]?.observedAt ?? 0),
-      ),
-    }));
+    return [...byKind].map(([kind, names]) => ({ kind, names }));
   });
 
   /** A namespace the host leaves available needs no words, so it takes no space. */
@@ -142,11 +136,7 @@
 {#if shownReasons.length > 0}
   <div class="reasons">
     {#each shownReasons as reason (reason.kind)}
-      <CapabilityReason
-        kind={reason.kind}
-        operation="namespace.delete"
-        observedAt={reason.observedAt}
-      />
+      <CapabilityReason kind={reason.kind} operation="namespace.delete" />
       {#if reasons.length > 1 || reason.names.length < deletable.length}
         <Text variant="caption" as="p">
           Applies to: {reason.names.join(', ')}.

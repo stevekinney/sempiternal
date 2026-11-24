@@ -228,6 +228,12 @@ test('[namespaces] an action held back by a capability result is disabled and gi
   await expect(
     page.getByRole('button', { name: 'Review delete of default' }),
   ).toBeEnabled();
+  // The reason names the proposed call and no time it was checked, as the design draws it. Only
+  // orders is held, so the page says which namespace the reason is about.
+  const reason = page.locator('[data-capability-kind]').first();
+  await expect(reason).toContainText('Proposed call: namespace.delete');
+  await expect(reason).not.toContainText(/checked \d/);
+  await expect(page.getByText('Applies to: orders.')).toBeVisible();
 });
 
 test('[namespaces] a plan-only host keeps the review open and says every apply starts from a plan', async ({
