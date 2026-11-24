@@ -151,7 +151,8 @@ describe('PlanReview', () => {
     await pressApply(screen);
     await expect.poll(() => bodyText()).toContain(planErrors.expired);
     expect(bodyText()).toContain('Prepare a new plan and review it again.');
-    expect(bodyText()).not.toContain('CONFLICT');
+    // The design prints the code before Nothing was sent, as the changed copy does.
+    expect(bodyText()).toContain('CONFLICT');
     expect(
       document.querySelectorAll('[aria-label="Apply progress"]').length,
     ).toBe(0);
