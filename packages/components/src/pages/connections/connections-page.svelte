@@ -35,32 +35,53 @@
   );
 </script>
 
-<PageHeader
-  headingLevel={1}
-  title="Connections"
-  description="Choose a Temporal server."
-/>
-
-{#each profiles as profile (profile.id)}
-  <ProfileProbe
-    {profile}
-    transport={transportFor(profile.id)}
-    onreads={(created) => reads.set(profile.id, created)}
+<div class="connections">
+  <PageHeader
+    headingLevel={1}
+    title="Connections"
+    description="Choose a Temporal server."
   />
-{/each}
 
-<ServersSection {profiles} {reads} />
+  {#each profiles as profile (profile.id)}
+    <ProfileProbe
+      {profile}
+      transport={transportFor(profile.id)}
+      onreads={(created) => reads.set(profile.id, created)}
+    />
+  {/each}
 
-{#if selected !== undefined}
-  <CapabilitiesSection
+  <ServersSection {profiles} {reads} />
+
+  {#if selected !== undefined}
+    <CapabilitiesSection
+      profile={selected}
+      transport={transportFor(selected.id)}
+    />
+  {/if}
+
+  <DoctorSection {profiles} {reads} {selected} {profilesFile} />
+
+  <RecentNamespacesSection
     profile={selected}
-    transport={transportFor(selected.id)}
+    reads={selected === undefined ? undefined : reads.get(selected.id)}
   />
-{/if}
+</div>
 
-<DoctorSection {profiles} {reads} {selected} {profilesFile} />
+<style>
+  /* The page keeps its place in the layout: the wrapper only gives the rules below a scope. */
+  .connections {
+    display: contents;
+  }
 
-<RecentNamespacesSection
-  profile={selected}
-  reads={selected === undefined ? undefined : reads.get(selected.id)}
-/>
+  /* A phone shows each table row as a plain row between two hairlines, with no surface. Cinder
+     insets the row's text 16px from those hairlines, which left it 16px in from the heading above
+     it. The text takes the heading's edge and the hairlines run from the heading's edge. */
+  .connections
+    :global(
+      .cinder-table[data-cinder-stack-card]
+        .cinder-table__body
+        .cinder-table__row
+    ) {
+    padding-inline: 0;
+  }
+</style>

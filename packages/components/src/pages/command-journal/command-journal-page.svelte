@@ -67,9 +67,14 @@
       })),
   );
 
-  function toneOfState(word: string): 'info' | 'success' | 'warning' | 'error' {
+  function toneOfState(
+    word: string,
+  ): 'info' | 'success' | 'warning' | 'error' | 'pending' {
     if (word === 'Accepted' || word === 'Observed') return 'success';
-    if (word === 'Rejected' || word === 'Failed') return 'error';
+    // A rejection is neutral, like the prototype's: the Rejected badge already carries the colour,
+    // and a rejected command is a record to read, not an alarm on the rail.
+    if (word === 'Rejected') return 'pending';
+    if (word === 'Failed') return 'error';
     if (word === 'Unknown' || word === 'Unconfirmed') return 'warning';
     return 'info';
   }
@@ -91,11 +96,13 @@
   description="Every command you sent, its outcome, and what Temporal shows about it."
 />
 
-<SegmentedControl id="journal-filter" label="Show" bind:value={filter}>
-  <Segment value="all">All</Segment>
-  <Segment value="open">Not yet observed</Segment>
-  <Segment value="rejected">Rejected</Segment>
-</SegmentedControl>
+<div class="filter">
+  <SegmentedControl id="journal-filter" label="Show" bind:value={filter}>
+    <Segment value="all">All</Segment>
+    <Segment value="open">Not yet observed</Segment>
+    <Segment value="rejected">Rejected</Segment>
+  </SegmentedControl>
+</div>
 
 {#if receiptState.phase === 'missing'}
   <Callout variant="neutral" title="Receipts are not configured here">
@@ -116,13 +123,15 @@
     {receiptState.error.message} Commands this tab sent are still shown.
   </Callout>
 {:else}
-  <Text variant="caption" as="p">
-    Workflow starts, exact-Run Workflow Updates, and batch starts and stops are
-    backed by a receipt the host keeps. Signals, terminations and the rest are
-    kept only by this app, so a different browser will not see them. A receipt
-    store belongs to one principal on one connection. Another caller's writes
-    are not journaled by it, and inspecting it is refused as forbidden.
-  </Text>
+  <div class="measure">
+    <Text variant="caption" as="p">
+      Workflow starts, exact-Run Workflow Updates, and batch starts and stops
+      are backed by a receipt the host keeps. Signals, terminations and the rest
+      are kept only by this app, so a different browser will not see them. A
+      receipt store belongs to one principal on one connection. Another caller's
+      writes are not journaled by it, and inspecting it is refused as forbidden.
+    </Text>
+  </div>
   {#if receiptState.phase === 'ready'}
     {#each receiptState.failures as failure (failure.namespace)}
       <Callout
@@ -154,12 +163,52 @@
         : 'Commands you send from this app appear here, with what Temporal shows about each.'}
   />
 {:else}
-  <Timeline entries={shown} label="Commands">
-    {#snippet children(timelineEntry)}
-      {@const item = byId(timelineEntry.id)}
-      {#if item}
-        <JournalEntryView entry={item} {receiptsAvailable} />
-      {/if}
-    {/snippet}
-  </Timeline>
+  <div class="journal">
+    <Timeline entries={shown} label="Commands">
+      {#snippet children(timelineEntry)}
+        {@const item = byId(timelineEntry.id)}
+        {#if item}
+          <JournalEntryView entry={item} {receiptsAvailable} />
+        {/if}
+      {/snippet}
+    </Timeline>
+  </div>
 {/if}
+
+<style>
+  .filter {
+    display: contents;
+  }
+  /* On a touch screen each choice is a 44px target on its own face, like the buttons under each
+     entry, and not a smaller face with a hit region drawn around it. */
+  @media (any-pointer: coarse) {
+    .filter :global([role='radio']) {
+      min-block-size: var(--cinder-touch-target-min, 2.75rem);
+    }
+  }
+
+  /* A line of running text holds to the measure of a section description: sixty characters of the
+     description's own size, which is about eighty of a caption's. The width is set here, in the
+     description's font, and the caption inside keeps its own. */
+  .measure {
+    max-inline-size: 60ch;
+    font-size: var(--cinder-text-sm);
+  }
+
+  /* The entry's title is the loudest line: the timeline draws it at the size of the entry's own
+     text, so it is raised one step and made semibold, and the entry's text is lowered below it. */
+  .journal :global(.cinder-timeline-item__title) {
+    font-size: var(--cinder-text-md);
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  /* On a narrow screen the time always takes the line above the title. Left to wrap, it sat beside
+     a short title and above a long one, so the headers did not line up. */
+  @media (max-width: 640px) {
+    .journal :global(.cinder-timeline-item__header) {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0;
+    }
+  }
+</style>

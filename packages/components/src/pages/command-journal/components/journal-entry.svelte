@@ -177,7 +177,7 @@
     <StatusBadge word={entry.state} />
     <Badge size="sm" variant="neutral">{receiptBadge}</Badge>
   </span>
-  <Text>
+  <Text as="p" class="detail">
     {#if entry.detailSegments}<StatusText
         segments={entry.detailSegments}
       />{:else}{entry.detail}{/if}
@@ -304,6 +304,17 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--cinder-space-2);
+  }
+  /* The entry's own text sits below the title in size, so the title is the loudest line. */
+  .entry :global(.detail) {
+    font-size: var(--cinder-text-sm);
+  }
+  /* A touch screen needs the follow-up reads to be 44px targets, not a small face with a hit region
+     drawn around it. */
+  @media (any-pointer: coarse) {
+    .checks :global(.cinder-button) {
+      min-block-size: var(--cinder-touch-target-min, 2.75rem);
+    }
   }
   .targets {
     display: flex;
