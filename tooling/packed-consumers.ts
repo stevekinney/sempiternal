@@ -235,6 +235,14 @@ for (const name of packageNames) {
 const temporary = mkdtempSync(join(tmpdir(), 'temporal-packed-'));
 try {
   const workspace = readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8');
+  // A packed consumer installs the published tarballs without this
+  // repository's dependency patches, so its workspace keeps the install
+  // policy but not `patchedDependencies`.
+  const installPolicy = workspace
+    .slice(workspace.indexOf('allowBuilds:'))
+    .replace(/^patchedDependencies:\n(?:[ \t]+.*\n?)*/m, '')
+    .trimEnd();
+  assert.doesNotMatch(installPolicy, /patchedDependencies/);
   const catalog = JSON.parse(
     run('pnpm', ['config', 'get', 'catalog', '--json'], root),
   ) as Record<string, string>;
@@ -278,7 +286,8 @@ try {
       join(directory, 'pnpm-workspace.yaml'),
       `overrides:
   temporal-web: 'file:${tarballs.get('temporal-web')}'
-${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
+${installPolicy}
+`,
     );
     if (fixture === 'svelte') {
       cpSync(
