@@ -297,6 +297,78 @@ describe('reconciliation copy', () => {
     expect(view.title).toBe('Temporal shows the run closed');
     expect(view.body).toContainEqual({ status: 'Terminated' });
   });
+  const execution = {
+    kind: 'workflow-execution' as const,
+    connectionId: 'local',
+    namespace: 'default',
+    workflowId: 'contract-mwocu55m',
+    runId,
+  };
+  test('an observed update leads to the run it was sent to', () => {
+    const view = describeReconciliation(
+      {
+        state: 'observed-update',
+        update: {
+          stage: 'accepted',
+          updateId: 'amend-9',
+          execution: { workflowId: 'contract-mwocu55m' },
+        },
+      },
+      { operation: 'workflow.update', updateId: 'amend-9', execution },
+    );
+    expect(view.link).toMatchObject({
+      label: 'Open the run',
+      page: 'run-now',
+      namespace: 'default',
+      workflowId: 'contract-mwocu55m',
+      runId,
+    });
+  });
+  const batchAnswer = (
+    state: string,
+    complete: string,
+    total: string,
+    failed: string,
+  ) => ({
+    state: 'observed-batch',
+    batch: {
+      jobId: 'signal-reprice',
+      state,
+      totalOperationCount: total,
+      completeOperationCount: complete,
+      failureOperationCount: failed,
+    },
+  });
+  const batchReceipt = (operation: 'batch.start' | 'batch.stop') => ({
+    operation,
+    namespace: 'default',
+    jobId: 'signal-reprice',
+  });
+  test('batch counts take thousands separators and a failure count appears only when there is one', () => {
+    const view = describeReconciliation(
+      batchAnswer('completed', '1204', '1204', '0'),
+      batchReceipt('batch.start'),
+    );
+    expect(view.body.join('')).toBe(
+      'Batch signal-reprice is completed: 1,204 of 1,204 handled.',
+    );
+    const running = describeReconciliation(
+      batchAnswer('running', '40', '60', '1'),
+      batchReceipt('batch.start'),
+    );
+    expect(running.body.join('')).toBe(
+      'Batch signal-reprice is running: 40 of 60 handled, 1 failed.',
+    );
+  });
+  test('a stop that finds the batch already completed says the stop may have had nothing to do', () => {
+    const view = describeReconciliation(
+      batchAnswer('completed', '1204', '1204', '0'),
+      batchReceipt('batch.stop'),
+    );
+    expect(view.body.join('')).toBe(
+      'Batch signal-reprice is completed: 1,204 of 1,204 handled. It had already finished before the stop was journaled, so the stop may have had nothing to do.',
+    );
+  });
   test('statusWord and the store test', () => {
     expect(statusWord('timed-out')).toBe('Timed out');
     expect(receiptStoreMissing('host-configuration')).toBe(true);

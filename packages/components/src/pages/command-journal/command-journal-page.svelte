@@ -202,13 +202,16 @@
     font-weight: var(--cinder-font-semibold);
   }
 
-  /* On a narrow screen the time always takes the line above the title. Left to wrap, it sat beside
-     a short title and above a long one, so the headers did not line up. */
-  @media (max-width: 640px) {
-    .journal :global(.cinder-timeline-item__header) {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0;
-    }
+  /* The time always sits beside the title, as the prototype draws it, at every width. The timeline
+     lets its header wrap, so at the louder title size a long title dropped the time onto its own
+     line while a short one kept it beside, and the headers did not line up. The header stays on one
+     line and the title wraps inside its own column instead. */
+  .journal :global(.cinder-timeline-item__header) {
+    flex-wrap: nowrap;
+    align-items: baseline;
+  }
+  .journal :global(.cinder-timeline-item__title) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 </style>

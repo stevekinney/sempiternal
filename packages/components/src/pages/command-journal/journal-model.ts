@@ -337,6 +337,28 @@ type ReconcileResult = {
   };
 };
 
+const count = (value: string): string => {
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed.toLocaleString('en-US') : value;
+};
+
+/**
+ * What a batch read shows: the counts with thousands separators, a failure count only when there
+ * is one, and, for a stop that finds the batch already completed, that the stop may have had
+ * nothing to do.
+ */
+function batchSentence(
+  batch: NonNullable<ReconcileResult['batch']>,
+  stopped: boolean,
+): string {
+  const failed = Number(batch.failureOperationCount);
+  const counts = `${count(batch.completeOperationCount)} of ${count(batch.totalOperationCount)} handled${failed > 0 ? `, ${count(batch.failureOperationCount)} failed` : ''}`;
+  const sentence = `Batch ${batch.jobId} is ${batch.state}: ${counts}.`;
+  return stopped && batch.state === 'completed'
+    ? `${sentence} It had already finished before the stop was journaled, so the stop may have had nothing to do.`
+    : sentence;
+}
+
 /** The words for a `receipt.reconcile` answer: what Temporal shows now, never proof of cause. */
 export function describeReconciliation(
   result: ReconcileResult,
@@ -392,15 +414,24 @@ export function describeReconciliation(
     return {
       title: `Temporal shows the update ${stage}`,
       body: [`Update ${updateId} on ${execution.workflowId} is ${stage}.`],
+      ...(receipt.operation === 'workflow.update'
+        ? {
+            link: {
+              label: 'Open the run',
+              page: 'run-now' as const,
+              namespace: receipt.execution.namespace,
+              workflowId: receipt.execution.workflowId,
+              runId: receipt.execution.runId,
+            },
+          }
+        : {}),
     };
   }
   if (result.state === 'observed-batch' && result.batch !== undefined) {
     const { batch } = result;
     return {
       title: `Temporal shows the batch ${batch.state}`,
-      body: [
-        `Batch ${batch.jobId} is ${batch.state}: ${batch.completeOperationCount} of ${batch.totalOperationCount} handled, ${batch.failureOperationCount} failed.`,
-      ],
+      body: [batchSentence(batch, receipt.operation === 'batch.stop')],
       ...(receipt.operation === 'batch.start' ||
       receipt.operation === 'batch.stop'
         ? {

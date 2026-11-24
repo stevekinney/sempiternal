@@ -312,7 +312,29 @@ test('[command-journal] an unknown batch stop shows its prepared receipt and rec
   await expect(
     entry.getByText('Temporal shows the batch completed'),
   ).toBeVisible();
+  await expect(entry).toContainText(
+    'Batch signal-reprice is completed: 1,204 of 1,204 handled. It had already finished before the stop was journaled, so the stop may have had nothing to do.',
+  );
   await expect(page.getByRole('button', { name: /retry/i })).toHaveCount(0);
+});
+
+test('[command-journal] the observation of an update leads to the run it was sent to', async ({
+  page,
+}) => {
+  await open(page);
+  const entry = entryTitled(page, 'Update amend(9)');
+  await entry
+    .getByRole('button', { name: /Check what Temporal shows/ })
+    .click();
+  await expect(
+    entry.getByText('Temporal shows the update accepted'),
+  ).toBeVisible();
+  await expect(
+    entry.getByRole('link', { name: 'Open the run' }),
+  ).toHaveAttribute(
+    'href',
+    /\/connections\/local\/namespaces\/default\/workflows\/contract-mwocu55m/,
+  );
 });
 
 const checkButtons = (page: Page) =>
