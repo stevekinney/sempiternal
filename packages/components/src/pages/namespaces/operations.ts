@@ -50,7 +50,7 @@ const stateWords: Record<number, string> = {
 };
 
 /**
- * What the review shows for a delete: the target and the state the plan was prepared against, then
+ * What the review shows for a delete: the selection, then the target and the state the plan was prepared against, then
  * the plan's own limits followed by the one this operation adds, which no plan carries.
  */
 export function describeDeletePlan(plan: OperationPlan): PlanFacts {
@@ -60,12 +60,17 @@ export function describeDeletePlan(plan: OperationPlan): PlanFacts {
     (precondition) => precondition.stateCode !== undefined,
   )?.stateCode;
   const state = stateCode === undefined ? undefined : stateWords[stateCode];
+  const prepared = facts.items.findIndex((item) => item.term === 'Prepared');
   return {
     ...facts,
     items: [
-      { term: 'Resource', definition: `namespace ${input.namespace}` },
+      ...facts.items.slice(0, prepared),
+      {
+        term: 'Resource',
+        definition: { type: 'code', value: `namespace ${input.namespace}` },
+      },
       ...(state === undefined ? [] : [{ term: 'State', definition: state }]),
-      ...facts.items,
+      ...facts.items.slice(prepared),
     ],
     limitations: [
       ...(facts.limitations ?? []),

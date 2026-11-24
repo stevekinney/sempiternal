@@ -159,6 +159,31 @@ describe('namespaces page', () => {
       .toContain('Listing needs a connection-level grant you do not have');
   });
 
+  test('a failed listing says what could not be done and keeps the server message in the body', async () => {
+    const { transport } = scriptedTransport({
+      list: () => error('UNAVAILABLE', 'namespace.list', 'Temporal is down.'),
+    });
+    const screen = await render(NamespacesHost, { transport });
+    await expect
+      .poll(() => bodyText())
+      .toContain('Namespaces could not be read');
+    expect(bodyText()).toContain('UNAVAILABLE. Temporal is down.');
+    await expect
+      .element(screen.getByRole('button', { name: 'Read again' }))
+      .toBeVisible();
+  });
+
+  test('a refused listing does not print the raw error code in its sentence', async () => {
+    const { transport } = scriptedTransport({
+      list: () => error('FORBIDDEN', 'namespace.list', 'Not allowed.'),
+    });
+    await render(NamespacesHost, { transport });
+    await expect
+      .poll(() => bodyText())
+      .toContain('The host refused to list them.');
+    expect(bodyText()).not.toContain('(FORBIDDEN)');
+  });
+
   test('a delete is reviewed, applied with the digest, and the list is read again', async () => {
     const { calls, transport } = scriptedTransport();
     const screen = await render(NamespacesHost, { transport });
@@ -212,7 +237,8 @@ describe('namespaces page', () => {
     const screen = await render(NamespacesHost, { transport });
     await expect
       .poll(() => bodyText())
-      .toContain('This action already goes through a reviewed plan');
+      .toContain('This host sends it only from a reviewed plan');
+    expect(bodyText()).not.toContain('Nothing here is held back');
     const button = screen
       .getByRole('button', { name: 'Review delete of default' })
       .element() as HTMLButtonElement;

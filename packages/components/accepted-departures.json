@@ -65,8 +65,24 @@
       "summary": "The prototype draws neither the listing-forbidden state nor the empty list, nor the 'Not offered while the state is unknown' row for a namespace the server has not described. They use the page's existing warning band, empty state and muted text."
     },
     {
-      "id": "namespaces-phone-actions-line",
-      "summary": "On a phone each namespace's actions sit on a line of their own at full width, with no 'Actions' label, because Cinder's controls column stacks that way and a row link would otherwise cover the button. The prototype draws a labelled Actions row with a small button."
+      "id": "namespaces-phone-actions-at-trailing-edge",
+      "summary": "On a phone the Review delete button sits at the trailing edge of each namespace's title line, as Cinder's stacked fit table draws a control that keeps its size, and the Actions row carries no label. The prototype draws a labelled Actions row below the other values, but Cinder stacks a labelled field under the title's row link, which then covers the button, so a control stays clickable only as a fit control. The button is also 44px tall there, not the 28px of size sm: Cinder's stacked table sets a minimum block size of 44px on every button in a control cell, a fit control included, where the Button itself paints 28px and reaches 44px through its hit area. That is a Cinder gap, and no local override is added."
+    },
+    {
+      "id": "namespaces-review-delete-label-is-short",
+      "summary": "The visible label of the Review delete button is 'Review delete', and the namespace name is in its accessible name ('Review delete of orders'). The prototype's full label is cut to 'Review delete o...' by the Actions column at 1280 px, in the prototype as well, and the row already names the namespace beside it."
+    },
+    {
+      "id": "namespaces-breadcrumb-scope-is-unselected",
+      "summary": "On this connection-level route no namespace is selected, so the breadcrumb's namespace control reads its placeholder 'Namespace' where the prototype shows the sample value 'default'. The prototype never draws an unselected scope."
+    },
+    {
+      "id": "plan-review-no-direct-try-on-plan-only-host",
+      "summary": "A plan-only host's review shows the plan-only band and no 'Try the direct command' button. In the prototype that button only simulates a refusal. Here it would send the real delete, unreviewed, on the strength of a capability reading that may be stale, so the review never offers a path that could dispatch without a digest."
+    },
+    {
+      "id": "plan-review-checks-shown-only-as-proven",
+      "summary": "The apply checklist marks a check done only when the outcome proves it: all five after an apply, the digest and authorization after a changed state. An expired plan is refused before anything is sent, and an unconfirmed or other refusal does not say how far the apply got, so those show no checklist. The prototype draws the first two checks as done for an expired plan too."
     },
     {
       "id": "excluded-command:namespace.register",

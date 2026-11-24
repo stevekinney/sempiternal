@@ -64,6 +64,15 @@ function inMemoryTransport(script: Script = {}) {
   return { calls, transport: transport as unknown as OperationTransport };
 }
 
+async function pressApplyWhenReady(screen: Awaited<ReturnType<typeof render>>) {
+  await expect
+    .element(
+      screen.getByRole('button', { name: 'Apply plan: Delete schedule' }),
+    )
+    .toBeVisible();
+  await pressApply(screen);
+}
+
 async function pressApply(screen: Awaited<ReturnType<typeof render>>) {
   await screen
     .getByRole('button', { name: 'Apply plan: Delete schedule' })
@@ -98,6 +107,28 @@ describe('PlanReview', () => {
       .toMatch(/does not prove that this request caused it/);
   });
 
+  test('an applied plan lists every check that held, each marked done', async () => {
+    const { transport } = inMemoryTransport();
+    const screen = await render(PlanReviewHost, { transport });
+    await pressApplyWhenReady(screen);
+    await expect.poll(() => bodyText()).toContain('Sent to Temporal');
+    const text = bodyText();
+    for (const row of [
+      'Digest matches the reviewed plan',
+      'Authorization checked again',
+      'Current state compared with the plan',
+    ])
+      expect(text).toContain(row);
+    expect(
+      document.querySelectorAll('[aria-label="Apply progress"] li').length,
+    ).toBe(5);
+    expect(
+      document.querySelectorAll(
+        '[aria-label="Apply progress"] li[data-cinder-state="complete"]',
+      ).length,
+    ).toBe(5);
+  });
+
   test('an expired plan renders the expired copy and is never sent', async () => {
     const { calls, transport } = inMemoryTransport({
       expiresAt: Date.now() + 250,
@@ -112,6 +143,10 @@ describe('PlanReview', () => {
     await pressApply(screen);
     await expect.poll(() => bodyText()).toContain(planErrors.expired);
     expect(bodyText()).toContain('Prepare a new plan and review it again.');
+    expect(bodyText()).not.toContain('CONFLICT');
+    expect(
+      document.querySelectorAll('[aria-label="Apply progress"]').length,
+    ).toBe(0);
     expect(calls.map((call) => call.id)).not.toContain('plan.apply');
   });
 
@@ -133,6 +168,10 @@ describe('PlanReview', () => {
     await expect
       .element(screen.getByRole('button', { name: 'Prepare a new plan' }))
       .toBeVisible();
+    expect(bodyText()).toContain('CONFLICT. Nothing was sent to Temporal');
+    expect(bodyText()).toContain('Digest matches the reviewed plan');
+    expect(bodyText()).toContain('Authorization checked again');
+    expect(bodyText()).not.toContain('Sent to Temporal');
   });
 
   test('a FORBIDDEN plan-required refusal of the direct command renders the refusal copy', async () => {

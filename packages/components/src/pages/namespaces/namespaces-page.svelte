@@ -111,18 +111,13 @@
     { key: 'name', label: 'Namespace', rowHeader: true },
     { key: 'state', label: 'State', custom: true },
     { key: 'retention', label: 'Keeps closed runs for' },
-    {
-      key: 'archival',
-      label: 'Archives history to',
-      custom: true,
-      controls: true,
-    },
+    { key: 'archival', label: 'Archives history to', custom: true },
     { key: 'description', label: 'Description', custom: true },
     {
       key: 'actions',
       label: 'Actions',
       custom: true,
-      controls: true,
+      controls: 'fit' as const,
     },
   ];
 
@@ -155,7 +150,6 @@
       <CapabilityReason
         kind={reason.kind}
         operation="namespace.delete"
-        viaPlan
         observedAt={reason.observedAt}
       />
       {#if reasons.length > 1 || reason.names.length < deletable.length}
@@ -182,26 +176,26 @@
       title="Listing needs a connection-level grant you do not have"
     >
       Namespaces are listed for the whole connection, not for one namespace, so
-      a grant on a single namespace does not cover it. The host refused the list
-      ({listing.initialError.code}). Ask whoever manages access to this
-      connection, or open a namespace you know the name of.
+      a grant on a single namespace does not cover it. The host refused to list
+      them. Ask whoever manages access to this connection, or open a namespace
+      you know the name of.
       {#snippet action()}
         <Button
           variant="secondary"
           size="sm"
-          label="Read the list again"
+          label="Read again"
           onclick={() => void listing.refresh().catch(() => undefined)}
         />
       {/snippet}
     </Callout>
   {:else}
-    <Callout variant="warning" title={listing.initialError.message}>
-      {listing.initialError.code}. The namespace list could not be read.
+    <Callout variant="warning" title="Namespaces could not be read">
+      {listing.initialError.code}. {listing.initialError.message}
       {#snippet action()}
         <Button
           variant="secondary"
           size="sm"
-          label="Read the list again"
+          label="Read again"
           onclick={() => void listing.refresh().catch(() => undefined)}
         />
       {/snippet}
@@ -251,7 +245,8 @@
             <Button
               variant="secondary"
               size="sm"
-              label={`Review delete of ${row.name}`}
+              label="Review delete"
+              aria-label={`Review delete of ${row.name}`}
               disabled={held(String(row.name))}
               onclick={() => (reviewing = String(row.name))}
             />
@@ -290,7 +285,6 @@
   .reasons {
     display: grid;
     gap: var(--cinder-space-2);
-    margin-block-end: var(--cinder-space-4);
   }
   .muted {
     color: var(--cinder-text-muted);

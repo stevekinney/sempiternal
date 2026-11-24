@@ -9,6 +9,7 @@
     Button,
     Callout,
     DescriptionList,
+    Steps,
     Text,
   } from '@lostgradient/cinder';
   import { getTemporalTransport } from 'temporal-svelte';
@@ -16,7 +17,10 @@
   import { resolveLink } from '../host/links.js';
   import type { PlanFacts } from '../lib/plan-facts.js';
   import type { PlanDriver } from '../resources/plan-driver.js';
-  import { createPlanResource } from '../resources/plan-resource.svelte.js';
+  import {
+    createPlanResource,
+    planErrors,
+  } from '../resources/plan-resource.svelte.js';
   import InlineConfirmFlow from './inline-confirm-flow.svelte';
 
   type Copy = {
@@ -87,6 +91,50 @@
     }),
   );
   const directLabel = $derived(copy.reset ? 'reset' : copy.operation);
+
+  /**
+   * What an apply verifies, in the order the host does it. The checks are only shown as done when
+   * the outcome proves them: a plan that applied passed all five, and a changed state is refused
+   * at the comparison, after the digest and the authorization held. Any other refusal, an expired
+   * plan included, does not say how far the apply got, so no row claims a check.
+   */
+  const checks = $derived([
+    {
+      id: 'digest',
+      label: 'Digest matches the reviewed plan',
+      description: 'The confirmation you send is the digest above',
+    },
+    {
+      id: 'authorize',
+      label: 'Authorization checked again',
+      description: 'The host decides again whether you may do this',
+    },
+    {
+      id: 'recheck',
+      label: 'Current state compared with the plan',
+      description: copy.nativeRecheck
+        ? 'The reviewed version goes to Temporal with the command'
+        : 'Read just before dispatch',
+    },
+    { id: 'dispatch', label: 'Sent to Temporal' },
+    {
+      id: 'observed',
+      label: copy.observed.label,
+      description: copy.observed.detail,
+    },
+  ]);
+  const checksDone = $derived(
+    planning.stage === 'applied'
+      ? checks.length
+      : planning.stage === 'failed' && error?.message === planErrors.changed
+        ? 2
+        : 0,
+  );
+  const showChecks = $derived(
+    planning.stage === 'applying' ||
+      planning.stage === 'applied' ||
+      (planning.stage === 'failed' && error?.message === planErrors.changed),
+  );
 
   async function runDirect() {
     directState = 'sending';
@@ -245,6 +293,17 @@
       </Text>
     {/if}
 
+    {#if showChecks}
+      <Steps
+        variant="status"
+        orientation="vertical"
+        label="Apply progress"
+        steps={(planning.stage === 'failed' ? checks.slice(0, 2) : checks).map(
+          (step, index) => ({ ...step, done: index < checksDone }),
+        )}
+      />
+    {/if}
+
     {#if planning.stage === 'unconfirmed' && error}
       <Callout
         variant="warning"
@@ -262,9 +321,8 @@
 
     {#if planning.stage === 'failed' && error}
       <Callout variant="warning" title={error.message}>
-        {error.code}.
-        {#if error.outcome === 'not-dispatched'}Nothing was sent to Temporal
-          (outcome: not-dispatched). {expired
+        {#if !expired}{error.code}.{' '}{/if}{#if error.outcome === 'not-dispatched'}Nothing
+          was sent to Temporal (outcome: not-dispatched). {expired
             ? 'Prepare a new plan and review it again.'
             : 'Prepare a new plan to review the state as it is now.'}{:else}The
           host reported the outcome {error.outcome}.{/if}
