@@ -15,7 +15,7 @@ export {
   resolveOperatorCommandConnection,
   type OperatorCommandFlags,
 } from './command-configuration.js';
-export { operatorToolDescription, operatorToolName } from './tool-metadata.js';
+export { operatorToolDescription, operatorToolName } from 'temporal-web/server';
 
 export {
   createMcpHttpHandler,

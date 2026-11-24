@@ -1,4 +1,4 @@
-import type { OperationDescriptor } from 'temporal-web';
+import type { OperationDescriptor } from '../operation.js';
 
 const operationPurposes: Record<string, string> = {
   'batch.start':
@@ -58,7 +58,7 @@ const operationPurposes: Record<string, string> = {
     'Send a Workflow Update and wait for its requested lifecycle stage.',
 };
 
-/** The MCP tool description for an operation, including when it needs a running worker. */
+/** The agent tool description for an operation, including when it needs a running worker. */
 export function operatorToolDescription(descriptor: OperationDescriptor) {
   const base =
     operationPurposes[descriptor.id] ??
@@ -68,7 +68,7 @@ export function operatorToolDescription(descriptor: OperationDescriptor) {
     : base;
 }
 
-/** Convert a shared operation identifier into its MCP tool name. */
+/** Convert a shared operation identifier into its agent tool name. */
 export function operatorToolName(operationId: string) {
   return `temporal_${operationId.replaceAll(/[.-]/g, '_')}`;
 }

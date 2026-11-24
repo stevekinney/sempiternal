@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { toolkitExecutable } from './temporal-server.ts';
 import toolchain from './toolchain.json' with { type: 'json' };
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -138,6 +139,7 @@ const packageNames = [
   'temporal-mcp',
   'temporal-cli',
   'temporal-svelte',
+  'temporal-toolset',
 ];
 const tarballs = new Map<string, string>();
 mkdirSync(artifacts, { recursive: true });
@@ -210,6 +212,12 @@ for (const name of packageNames) {
     assert.equal(packed.dependencies?.['@modelcontextprotocol/sdk'], undefined);
     for (const entry of ['operator-cli', 'operator-mcp', 'mcp-bootstrap'])
       assert.ok(!contents.includes(`package/dist/${entry}.js`));
+  }
+  if (name === 'temporal-toolset') {
+    assert.deepEqual(packed.dependencies, {
+      'temporal-web': manifest(join(root, 'packages', 'temporal-web')).version,
+    });
+    assert.equal(packed.peerDependencies?.armorer, '^2.5.0');
   }
   if (name === 'temporal-svelte') {
     assert.equal(
@@ -364,6 +372,78 @@ ${installPolicy}
     console.log(`Packed ${fixture} consumer verified`);
   }
   console.log(`Tarballs are in ${resolve(artifacts)}`);
+  const toolset = join(temporary, 'toolset');
+  mkdirSync(toolset);
+  const development = manifest(join(root, 'packages', 'temporal-toolset'));
+  writeFileSync(
+    join(toolset, 'package.json'),
+    JSON.stringify({
+      private: true,
+      type: 'module',
+      packageManager: `pnpm@${toolchain.pnpm}`,
+      dependencies: {
+        'temporal-web': `file:${tarballs.get('temporal-web')}`,
+        'temporal-toolset': `file:${tarballs.get('temporal-toolset')}`,
+        armorer: development.devDependencies?.armorer,
+        '@openai/agents': development.devDependencies?.['@openai/agents'],
+      },
+    }),
+  );
+  writeFileSync(
+    join(toolset, 'pnpm-workspace.yaml'),
+    `overrides:\n  temporal-web: 'file:${tarballs.get('temporal-web')}'\n${installPolicy}\n`,
+  );
+  run('pnpm', ['install'], toolset);
+  run(
+    process.execPath,
+    [
+      '--input-type=module',
+      '--eval',
+      `
+      import assert from 'node:assert/strict';
+      import { randomUUID } from 'node:crypto';
+      import { RunContext } from '@openai/agents';
+      import { createToolbox } from 'armorer';
+      import { toTemporalOpenAIAgentTools } from 'temporal-toolset/open-ai/agents';
+      import { createTemporalTools } from 'temporal-toolset';
+      import { resolveOperatorConnection, withConfiguredTemporalOperator } from 'temporal-web/server';
+      import { startTemporalServer } from 'temporal-web/testing/server';
+
+      const namespace = 'default';
+      const server = await startTemporalServer([namespace], { serverExecutable: process.argv[1] });
+      try {
+        const settings = await resolveOperatorConnection({ address: server.address, namespace });
+        await withConfiguredTemporalOperator(settings, { receiptDirectory: './receipts' }, async (operator) => {
+          const toolbox = createToolbox(createTemporalTools(operator, ['workflow.start', 'workflow.describe']));
+          const workflowId = 'packed-toolset';
+          const requestId = randomUUID();
+          const tools = await toTemporalOpenAIAgentTools(toolbox);
+          const start = tools.find(({ name }) => name === 'temporal_workflow_start');
+          assert.ok(start?.type === 'function');
+          const started = await start.invoke(new RunContext(), JSON.stringify({
+            namespace, workflowId, requestId,
+            workflowType: 'probeWorkflow', taskQueue: 'toolset',
+            arguments: { encoding: 'application', values: [{ customer: { id: '42' } }] },
+          }));
+          assert.equal(started?.ok, true, JSON.stringify(started));
+          assert.equal(started.receipt?.requestId, requestId);
+          const runId = started.data.execution.runId;
+          const describe = tools.find(({ name }) => name === 'temporal_workflow_describe');
+          assert.ok(describe?.type === 'function');
+          const selector = { kind: 'workflow-execution', connectionId: operator.scope.connectionId, namespace, workflowId, runId };
+          const described = await describe.invoke(new RunContext(), JSON.stringify({ selector }));
+          assert.equal(described?.ok, true, JSON.stringify(described));
+          assert.equal(described.data.execution.runId, runId);
+        });
+      } finally {
+        await server.close();
+      }
+      `,
+      await toolkitExecutable(),
+    ],
+    toolset,
+  );
+  console.log('Packed Armorer consumer verified against Temporal');
 } finally {
   rmSync(temporary, { recursive: true, force: true });
 }
