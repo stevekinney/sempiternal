@@ -329,8 +329,8 @@
 
     {#if planning.stage === 'failed' && error}
       <Callout variant="warning" title={error.message}>
-        {error.code}.{' '}{#if error.outcome === 'not-dispatched'}Nothing
-          was sent to Temporal (outcome: not-dispatched). {expired
+        {error.code}.{' '}{#if error.outcome === 'not-dispatched'}Nothing was
+          sent to Temporal (outcome: not-dispatched). {expired
             ? 'Prepare a new plan and review it again.'
             : 'Prepare a new plan to review the state as it is now.'}{:else}The
           host reported the outcome {error.outcome}.{/if}

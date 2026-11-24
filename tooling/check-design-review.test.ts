@@ -97,7 +97,10 @@ test('a departure may name several accepted departures and each must exist', () 
   try {
     const problems = checkDesignReview(root, 'demo');
     assert.equal(problems.length, 1);
-    assert.match(problems[0], /demo#extra-state .*"invented-departure"/);
+    assert.match(
+      problems.join('\n'),
+      /demo#extra-state .*"invented-departure"/,
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
