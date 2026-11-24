@@ -297,6 +297,14 @@ test('[namespaces] the page reads only namespace.list and connection.capabilitie
 }) => {
   const stub = await open(page, {});
   await expect(page.getByRole('table')).toBeVisible();
+  // The capability read starts once the list has rendered, so the set is read after it arrives.
+  await expect
+    .poll(() =>
+      stub.requests.some(
+        (request) => request.operation === 'connection.capabilities',
+      ),
+    )
+    .toBe(true);
   const operations = new Set(stub.requests.map((request) => request.operation));
   expect([...operations].sort()).toEqual([
     'connection.capabilities',
@@ -382,4 +390,58 @@ test('[namespaces] on a phone each namespace is a labelled stacked row and a rea
     page.getByRole('region', { name: /Review: Delete namespace lab/ }),
   ).toBeVisible();
   await assertNoOverlap(page);
+});
+
+// The row buttons take the same shape on Namespaces, Nexus endpoints and Clusters: a labelled
+// Actions row below the other values on a phone, and a short label the Actions column never cuts.
+test('[namespaces] on a phone each row button sits in a labelled Actions row that nothing covers', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(
+    page,
+    planHandlers(() => ({ data: { outcome: 'accepted' } })),
+  );
+  const table = page.getByRole('table', { name: 'Namespaces on this server' });
+  const buttons = table.getByRole('button', { name: /^Review delete of/ });
+  await expect(buttons.first()).toBeVisible();
+  for (const button of await buttons.all()) {
+    const cell = button.locator('xpath=ancestor::td[1]');
+    await expect(cell).toHaveAttribute('data-cinder-stack-label', 'Actions');
+    await expect(cell).not.toHaveAttribute('data-cinder-controls', /.*/);
+    await button.scrollIntoViewIfNeeded();
+    const uncovered = await button.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        box.x + box.width / 2,
+        box.y + box.height / 2,
+      );
+      return hit !== null && element.contains(hit);
+    });
+    expect(uncovered).toBe(true);
+  }
+});
+
+test('[namespaces] no row button label is cut at 1280 px', async ({ page }) => {
+  await open(
+    page,
+    planHandlers(() => ({ data: { outcome: 'accepted' } })),
+  );
+  const table = page.getByRole('table', { name: 'Namespaces on this server' });
+  const buttons = table.getByRole('button', { name: /^Review delete of/ });
+  await expect(buttons.first()).toBeVisible();
+  for (const button of await buttons.all()) {
+    await expect(button).toHaveText('Review delete');
+    const cut = await button.evaluate((element) => {
+      const room = element.closest('td')?.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      return (
+        [element, ...element.querySelectorAll('*')].some(
+          (node) => node.scrollWidth > node.clientWidth + 1,
+        ) ||
+        (room !== undefined && box.right > room.right + 1)
+      );
+    });
+    expect(cut).toBe(false);
+  }
 });

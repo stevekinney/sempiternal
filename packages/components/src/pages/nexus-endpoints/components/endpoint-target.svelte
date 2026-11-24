@@ -5,29 +5,14 @@
   import { Link } from '@lostgradient/cinder';
   import Address from '../../../components/address.svelte';
   import { getTemporalUiHost } from '../../../host/context.js';
-  import { resolveLink } from '../../../host/links.js';
+  import { targetLinks } from '../lib/target-links.js';
   import type { NexusEndpointTarget } from '../operations.js';
 
   let { target }: { target: NexusEndpointTarget } = $props();
   const host = getTemporalUiHost();
-  const namespaceHref = $derived(
-    target.type === 'worker'
-      ? resolveLink(host().links, 'attention', {
-          connectionId: host().scope.connectionId,
-          namespace: target.namespace,
-        })
-      : undefined,
-  );
-  const queueHref = $derived(
-    target.type === 'worker'
-      ? resolveLink(host().links, 'task-queue', {
-          connectionId: host().scope.connectionId,
-          namespace: target.namespace,
-          taskQueue: target.taskQueue,
-          taskType: 'nexus',
-        })
-      : undefined,
-  );
+  const links = $derived(targetLinks(host(), target));
+  const namespaceHref = $derived(links.namespaceHref);
+  const queueHref = $derived(links.queueHref);
 </script>
 
 {#if target.type === 'worker'}
