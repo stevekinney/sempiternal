@@ -52,7 +52,7 @@
       caretVisible={false}
       aria-label={`Connection: ${connectionId ?? 'none chosen'}`}
     >
-      {connectionId ?? 'Choose a connection'}
+      {connectionId ?? 'Connection'}
     </Dropdown.Trigger>
     <Dropdown.Menu>
       <Dropdown.Label id="scope-connection-label">Connection</Dropdown.Label>
@@ -85,6 +85,7 @@
       variant="ghost"
       size="sm"
       disabled={connectionId === undefined}
+      caretVisible={connectionId !== undefined}
       aria-label={`Namespace: ${namespace ?? 'none chosen'}`}
     >
       {namespace ?? 'Namespace'}
