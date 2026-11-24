@@ -519,6 +519,26 @@ test.describe('[command-journal] a phone with a touch screen', () => {
     );
   });
 
+  test('[command-journal] the time sits beside the title on one line at 390', async ({
+    page,
+  }) => {
+    await open(page);
+    await expect(entries(page)).toHaveCount(8);
+    const times = await page.evaluate(() =>
+      [...document.querySelectorAll('.cinder-timeline-item__time')].map(
+        (time) => ({
+          height: time.getBoundingClientRect().height,
+          line: parseFloat(getComputedStyle(time).lineHeight),
+        }),
+      ),
+    );
+    expect(times.length).toBeGreaterThan(0);
+    for (const { height, line } of times)
+      expect(height, 'a time that wraps is taller than one line').toBeLessThan(
+        line * 1.5,
+      );
+  });
+
   test('[command-journal] Inspect, Check and Show are 44px targets on a touch screen', async ({
     page,
   }) => {

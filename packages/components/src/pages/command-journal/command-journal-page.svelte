@@ -210,6 +210,10 @@
     flex-wrap: nowrap;
     align-items: baseline;
   }
+  .journal :global(.cinder-timeline-item__time) {
+    flex: none;
+    white-space: nowrap;
+  }
   .journal :global(.cinder-timeline-item__title) {
     min-inline-size: 0;
     overflow-wrap: anywhere;
