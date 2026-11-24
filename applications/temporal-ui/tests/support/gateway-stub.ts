@@ -152,7 +152,7 @@ export const capabilityHandler =
           operation,
           installation: 'installed',
           authorization: 'allowed',
-          capability: { state: 'supported' },
+          capability: { state: 'supported', maturity: 'stable' },
           dispatch,
         }),
       ),

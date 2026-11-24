@@ -264,9 +264,7 @@ test('[nexus-endpoints] the review offers the direct command where the host allo
     }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Run it directly' }).click();
-  await page
-    .getByRole('button', { name: /press again to run it directly/i })
-    .click();
+  await page.getByRole('button', { name: /press again/i }).click();
   await expect(page.getByText('Sent without a review')).toBeVisible();
   expect(operations(requests, 'nexus-endpoint.delete')[0]?.input).toEqual({
     endpointId: workerEndpoint.id,

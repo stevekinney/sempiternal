@@ -1,7 +1,9 @@
+import { namespaceOperations } from 'temporal-web';
 import type { Operation, OperationTransport } from 'temporal-web';
 import type { z } from 'zod';
 import type { TemporalUiScope } from '../host/types.js';
 import { createCapabilityResource } from './capability-resource.svelte.js';
+import { createReadOperation } from './read-operation.svelte.js';
 
 /**
  * What a plan review offers beside the reviewed path, from what `connection.capabilities` reports
@@ -18,16 +20,40 @@ export function createDirectDispatch<
   operation: Operation<Input, Output>;
   input: () => z.input<Input>;
 }) {
-  const capabilities = createCapabilityResource({
+  // `connection.capabilities` names a namespace, and a connection-level page has none. Which
+  // namespace is asked about does not change the verdict for a connection-level operation, so
+  // the first namespace the connection lists stands in for it.
+  const namespaces = createReadOperation({
+    operation: namespaceOperations.list,
     transport: options.transport,
     scope: options.scope,
+    readInput: () => ({ pageSize: 1 }),
+    enabled: () => options.scope().namespace === undefined,
+  });
+  const scope = (): TemporalUiScope => {
+    const current = options.scope();
+    const first = namespaces.result?.data.entries[0]?.namespaceInfo.name;
+    return current.namespace === undefined && first !== undefined
+      ? { ...current, namespace: first }
+      : current;
+  };
+  const capabilities = createCapabilityResource({
+    transport: options.transport,
+    scope,
     calls: () => [
       { operation: options.operation.descriptor.id, input: options.input() },
     ],
   });
   return {
     /** Starts the read; call it from an effect and return the result as its cleanup. */
-    activate: () => capabilities.resource.activate(),
+    activate: () => {
+      const stopNamespaces = namespaces.activate();
+      const stopCapabilities = capabilities.resource.activate();
+      return () => {
+        stopNamespaces();
+        stopCapabilities();
+      };
+    },
     get direct():
       | {
           dispatch: 'direct' | 'review-plan-required';

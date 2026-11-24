@@ -177,9 +177,7 @@ test('[clusters] the review offers the direct command where the host allows it, 
     }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Run it directly' }).click();
-  await page
-    .getByRole('button', { name: /press again to run it directly/i })
-    .click();
+  await page.getByRole('button', { name: /press again/i }).click();
   await expect(page.getByText('Sent without a review')).toBeVisible();
   expect(operations(requests, 'cluster.remove')[0]?.input).toEqual({
     clusterName: 'standby-west',
