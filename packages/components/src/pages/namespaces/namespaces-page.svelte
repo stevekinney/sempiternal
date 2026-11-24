@@ -8,25 +8,27 @@
     Button,
     Callout,
     EmptyState,
-    Link,
     PageHeader,
-    Table,
     Text,
   } from '@lostgradient/cinder';
   import { getTemporalTransport } from 'temporal-svelte';
   import { namespaceOperations } from 'temporal-web';
   import Address from '../../components/address.svelte';
+  import FitTable from '../../components/fit-table.svelte';
   import CapabilityReason from '../../components/capability-reason.svelte';
   import PlanReview from '../../components/plan-review.svelte';
   import StatusBadge from '../../components/status-badge.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
   import { capabilityCopy, type CapabilityKind } from '../../lib/capability.js';
-  import { describeOperationPlan } from '../../lib/plan-facts.js';
   import { utcTime } from '../../lib/time.js';
   import { createCommandOperation } from '../../resources/command-operation.svelte.js';
-  import { canReviewDelete } from './namespace-rows.js';
-  import { deletePlanCopy, deletePlanDriver } from './operations.js';
+  import { canReviewDelete, type NamespaceRow } from './namespace-rows.js';
+  import {
+    deletePlanCopy,
+    deletePlanDriver,
+    describeDeletePlan,
+  } from './operations.js';
   import { createDeleteCapabilities } from './resources/delete-capabilities.svelte.js';
   import { createNamespaceListing } from './resources/namespace-list.svelte.js';
 
@@ -86,6 +88,11 @@
     }));
   });
 
+  /** A namespace the host leaves available needs no words, so it takes no space. */
+  const shownReasons = $derived(
+    reasons.filter((reason) => reason.kind !== 'available'),
+  );
+
   const connectionId = $derived(host().scope.connectionId);
   const tableRows = $derived(
     rows.map((row) => ({
@@ -99,6 +106,25 @@
           : '',
     })),
   );
+
+  const columns = [
+    { key: 'name', label: 'Namespace', rowHeader: true },
+    { key: 'state', label: 'State', custom: true },
+    { key: 'retention', label: 'Keeps closed runs for' },
+    {
+      key: 'archival',
+      label: 'Archives history to',
+      custom: true,
+      controls: true,
+    },
+    { key: 'description', label: 'Description', custom: true },
+    {
+      key: 'actions',
+      label: 'Actions',
+      custom: true,
+      controls: true,
+    },
+  ];
 
   const authorizationFailed = $derived(
     listing.initialError?.code === 'FORBIDDEN' ||
@@ -123,21 +149,23 @@
   description={`On connection ${connectionId}. Open one to see what needs you there.`}
 />
 
-{#each reasons as reason (reason.kind)}
-  <div class="reason">
-    <CapabilityReason
-      kind={reason.kind}
-      operation="namespace.delete"
-      viaPlan
-      observedAt={reason.observedAt}
-    />
-    {#if reasons.length > 1 || reason.names.length < deletable.length}
-      <Text variant="caption" as="p">
-        Applies to: {reason.names.join(', ')}.
-      </Text>
-    {/if}
+{#if shownReasons.length > 0}
+  <div class="reasons">
+    {#each shownReasons as reason (reason.kind)}
+      <CapabilityReason
+        kind={reason.kind}
+        operation="namespace.delete"
+        viaPlan
+        observedAt={reason.observedAt}
+      />
+      {#if reasons.length > 1 || reason.names.length < deletable.length}
+        <Text variant="caption" as="p">
+          Applies to: {reason.names.join(', ')}.
+        </Text>
+      {/if}
+    {/each}
   </div>
-{/each}
+{/if}
 
 {#if unchecked.length > 0}
   <Text variant="caption" as="p">
@@ -195,77 +223,46 @@
       description="The server returned an empty list."
     />
   {:else}
-    <!-- FitTable has no way to mark a column of controls, so this table composes Cinder's Table. -->
-    <Table caption="Namespaces on this server" fit stackBelow="640px">
-      <Table.Header>
-        <Table.Row>
-          <Table.HeaderCell>Namespace</Table.HeaderCell>
-          <Table.HeaderCell>State</Table.HeaderCell>
-          <Table.HeaderCell>Keeps closed runs for</Table.HeaderCell>
-          <Table.HeaderCell>Archives history to</Table.HeaderCell>
-          <Table.HeaderCell>Description</Table.HeaderCell>
-          <Table.HeaderCell style="inline-size: 14rem">
-            Actions
-          </Table.HeaderCell>
-        </Table.Row>
-      </Table.Header>
-      <Table.Body>
-        {#each tableRows as item (item.id)}
-          <Table.Row>
-            <Table.Cell as="th">
-              {#if item.nameHref !== ''}<Link href={item.nameHref}>
-                  {item.name}
-                </Link>{:else}{item.name}{/if}
-            </Table.Cell>
-            <Table.Cell><StatusBadge word={item.state} /></Table.Cell>
-            <Table.Cell>{item.retention}</Table.Cell>
-            <Table.Cell>
-              {#if item.archival === 'on' && item.archivalUri !== ''}
-                <span class="controls">
-                  <Address
-                    value={item.archivalUri}
-                    label="Copy archive address"
-                  />
-                </span>
-              {:else if item.archival === 'on'}
-                <span class="muted">On, no address reported</span>
-              {:else if item.archival === 'off'}
-                <span><Badge size="sm">Off</Badge></span>
-              {:else}
-                <span class="muted">Not reported</span>
-              {/if}
-            </Table.Cell>
-            <Table.Cell>
-              {#if item.description === ''}
-                <span class="muted">No description</span>
-              {:else}
-                {item.description}
-              {/if}
-            </Table.Cell>
-            <Table.Cell controls="fit">
-              {#if canReviewDelete(item)}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  label={`Review delete of ${item.name}`}
-                  disabled={held(item.name)}
-                  onclick={() => (reviewing = item.name)}
-                />
-              {:else if item.state === 'Deleting'}
-                <span class="muted">Already deleting</span>
-              {:else}
-                <span class="muted">
-                  Not offered while the state is unknown
-                </span>
-              {/if}
-            </Table.Cell>
-          </Table.Row>
-        {/each}
-      </Table.Body>
-    </Table>
-    <Text variant="caption" as="p">
-      Read from namespace.list at {utcTime(listing.result.receivedAt)} UTC.
-    </Text>
+    <FitTable caption="Namespaces on this server" {columns} rows={tableRows}>
+      {#snippet cell({ row, key, value })}
+        {#if key === 'state'}
+          <StatusBadge word={String(value)} />
+        {:else if key === 'archival'}
+          {#if row.archival === 'on' && row.archivalUri !== ''}
+            <Address
+              value={String(row.archivalUri)}
+              label="Copy archive address"
+            />
+          {:else if row.archival === 'on'}
+            <span class="muted">On, no address reported</span>
+          {:else if row.archival === 'off'}
+            <span><Badge size="sm">Off</Badge></span>
+          {:else}
+            <span class="muted">Not reported</span>
+          {/if}
+        {:else if key === 'description'}
+          {#if row.description === ''}
+            <span class="muted">No description</span>
+          {:else}
+            {row.description}
+          {/if}
+        {:else if key === 'actions'}
+          {#if canReviewDelete(row as NamespaceRow)}
+            <Button
+              variant="secondary"
+              size="sm"
+              label={`Review delete of ${row.name}`}
+              disabled={held(String(row.name))}
+              onclick={() => (reviewing = String(row.name))}
+            />
+          {:else if row.state === 'Deleting'}
+            <span class="muted">Already deleting</span>
+          {:else}
+            <span class="muted">Not offered while the state is unknown</span>
+          {/if}
+        {/if}
+      {/snippet}
+    </FitTable>
   {/if}
 {/if}
 
@@ -276,7 +273,7 @@
         reviewing,
         () => void listing.refresh().catch(() => undefined),
       )}
-      describe={describeOperationPlan}
+      describe={describeDeletePlan}
       copy={deletePlanCopy(reviewing)}
       direct={verdicts[reviewing]?.entry.dispatch === undefined
         ? undefined
@@ -290,20 +287,12 @@
 {/if}
 
 <style>
-  .reason {
+  .reasons {
     display: grid;
     gap: var(--cinder-space-2);
     margin-block-end: var(--cinder-space-4);
   }
   .muted {
     color: var(--cinder-text-muted);
-  }
-  /* On a narrow screen the namespace link stretches over its whole row, above the text and below
-   * the controls. A control in a custom cell must sit above that link or a press on it follows the
-   * link instead. */
-  .controls {
-    position: relative;
-    z-index: 1;
-    display: inline-block;
   }
 </style>

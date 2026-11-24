@@ -253,3 +253,30 @@ test('[namespaces] has no layout problems on the connection namespaces route', a
   await expect(page.getByRole('table')).toBeVisible();
   await assertNoOverlap(page);
 });
+
+test('[namespaces] the delete review names the resource and its state and lists what the plan does not cover', async ({
+  page,
+}) => {
+  await open(
+    page,
+    planHandlers(() => ({ data: { outcome: 'accepted' } })),
+  );
+  await page.getByRole('button', { name: 'Review delete of lab' }).click();
+  const review = page.getByRole('region', {
+    name: /Review: Delete namespace lab/,
+  });
+  await expect(
+    review.getByText('namespace lab', { exact: true }),
+  ).toBeVisible();
+  await expect(review.getByText('Registered', { exact: true })).toBeVisible();
+  const uncovered = review.locator('.list', {
+    hasText: 'What this plan does not cover',
+  });
+  await expect(uncovered).toContainText('Apply is not atomic.');
+  await expect(uncovered).toContainText(
+    'Deleting a namespace cannot be undone.',
+  );
+  await expect(
+    review.locator('.list', { hasText: 'If you apply it' }),
+  ).not.toContainText('cannot be undone');
+});

@@ -102,10 +102,20 @@ export function planFor(
     connectionId: 'local',
     request: { operation: 'namespace.delete', input: { namespace } },
     selection: { type: 'exact', count: 1 },
-    preconditions: [],
+    // What the gateway records for namespace.delete: the namespace it read, with its state code
+    // (1 is registered), and the one limitation every plan carries.
+    preconditions: [
+      {
+        resource: { kind: 'namespace', connectionId: 'local', namespace },
+        namespaceId: `id-${namespace}`,
+        stateCode: 1,
+      },
+    ],
     preparedAt,
     expiresAt: preparedAt + (options.expiresInMs ?? 5 * 60_000),
-    limitations: [],
+    limitations: [
+      'Temporal can change a target after this precondition check. Apply is not atomic.',
+    ],
     digest: 'd'.repeat(64),
   };
 }

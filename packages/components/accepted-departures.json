@@ -29,6 +29,22 @@
       "summary": "Kept by this app is read as tab-local command history."
     },
     {
+      "id": "namespaces-description-names-the-connection",
+      "summary": "The Namespaces description reads 'On connection <id>.' where the prototype says 'On the local development server.', because the page can be opened on any connection."
+    },
+    {
+      "id": "namespaces-sorted-by-name",
+      "summary": "Namespace rows are sorted by name, not kept in the prototype's drawn order, because the order the server returns is not guaranteed. A row being deleted sits among the others instead of last."
+    },
+    {
+      "id": "namespaces-states-not-drawn",
+      "summary": "The prototype draws neither the listing-forbidden state nor the empty list, nor the 'Not offered while the state is unknown' row for a namespace the server has not described. They use the page's existing warning band, empty state and muted text."
+    },
+    {
+      "id": "namespaces-phone-actions-line",
+      "summary": "On a phone each namespace's actions sit on a line of their own at full width, with no 'Actions' label, because Cinder's controls column stacks that way and a row link would otherwise cover the button. The prototype draws a labelled Actions row with a small button."
+    },
+    {
       "id": "excluded-command:namespace.register",
       "summary": "namespace.register is not built. The control is drawn but the inputs the operation needs are not: a specification the prototype does not show.",
       "control": "Register namespace"

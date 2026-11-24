@@ -1,4 +1,5 @@
 import type { OperationPlan } from 'temporal-web';
+import { describeOperationPlan, type PlanFacts } from '../../lib/plan-facts.js';
 import {
   operationPlanDriver,
   type PlanDriver,
@@ -12,7 +13,6 @@ export function deletePlanCopy(name: string) {
     operation: 'namespace.delete',
     effects: [
       `Removes ${name} and, after the deletion runs, every workflow, schedule and history in it.`,
-      'Deleting a namespace cannot be undone.',
     ],
     observed: {
       label: 'Seen in Temporal',
@@ -39,5 +39,37 @@ export function deletePlanDriver(
       onApplied();
       return outcome;
     },
+  };
+}
+
+/** Temporal's namespace state codes, as the plan records them in its precondition. */
+const stateWords: Record<number, string> = {
+  1: 'Registered',
+  2: 'Deprecated',
+  3: 'Deleting',
+};
+
+/**
+ * What the review shows for a delete: the target and the state the plan was prepared against, then
+ * the plan's own limits followed by the one this operation adds, which no plan carries.
+ */
+export function describeDeletePlan(plan: OperationPlan): PlanFacts {
+  const facts = describeOperationPlan(plan);
+  const input = plan.request.input as { namespace: string };
+  const stateCode = plan.preconditions.find(
+    (precondition) => precondition.stateCode !== undefined,
+  )?.stateCode;
+  const state = stateCode === undefined ? undefined : stateWords[stateCode];
+  return {
+    ...facts,
+    items: [
+      { term: 'Resource', definition: `namespace ${input.namespace}` },
+      ...(state === undefined ? [] : [{ term: 'State', definition: state }]),
+      ...facts.items,
+    ],
+    limitations: [
+      ...(facts.limitations ?? []),
+      'Deleting a namespace cannot be undone.',
+    ],
   };
 }
