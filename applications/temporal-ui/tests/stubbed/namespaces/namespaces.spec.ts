@@ -107,6 +107,10 @@ test('[namespaces] a deletion plan that expired before apply says so and is neve
   await expect(
     page.getByText('Prepare a new plan and review it again.'),
   ).toBeVisible();
+  await expect(page.getByText('CONFLICT')).toHaveCount(0);
+  await expect(
+    page.getByRole('status', { name: 'Apply progress' }),
+  ).toHaveCount(0);
   expect(stub.requests.map((request) => request.operation)).not.toContain(
     'plan.apply',
   );
@@ -136,6 +140,10 @@ test('[namespaces] a deletion plan whose namespace changed before apply asks for
   await expect(
     page.getByRole('button', { name: 'Prepare a new plan' }),
   ).toBeVisible();
+  const progress = page.getByRole('status', { name: 'Apply progress' });
+  await expect(progress).toContainText('Digest matches the reviewed plan');
+  await expect(progress).toContainText('Authorization checked again');
+  await expect(progress).not.toContainText('Sent to Temporal');
 });
 
 test('[namespaces] applying a reviewed delete sends the digest as the confirmation and reads the list again', async ({
@@ -168,6 +176,14 @@ test('[namespaces] applying a reviewed delete sends the digest as the confirmati
   await expect(
     page.getByText('does not prove that this request caused it'),
   ).toBeVisible();
+  const progress = page.getByRole('status', { name: 'Apply progress' });
+  await expect(progress).toContainText('Digest matches the reviewed plan');
+  await expect(progress).toContainText('Authorization checked again');
+  await expect(progress).toContainText('Current state compared with the plan');
+  await expect(progress).toContainText('Sent to Temporal');
+  await expect(
+    progress.locator('li[data-cinder-state="complete"]'),
+  ).toHaveCount(5);
   const body = stub.requests.find(
     (request) => request.operation === 'plan.apply',
   )?.input as { confirm: string; plan: { digest: string } };
@@ -211,11 +227,53 @@ test('[namespaces] a plan-only host keeps the review open and says every apply s
     capabilityHandler(() => ({ dispatch: 'review-plan-required' })),
   );
   await expect(
-    page.getByText('This action already goes through a reviewed plan'),
+    page.getByText('This host sends it only from a reviewed plan'),
   ).toBeVisible();
+  await expect(page.getByText('Nothing here is held back')).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Review delete of default' }),
   ).toBeEnabled();
+});
+
+test('[namespaces] a namespace.delete the host has not installed is held back with its reason', async ({
+  page,
+}) => {
+  await open(
+    page,
+    capabilityHandler(() => ({ installation: 'unknown-operation' })),
+  );
+  await expect(
+    page.locator('[data-capability-kind="not-installed"]'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Review delete of orders' }),
+  ).toBeDisabled();
+});
+
+test('[namespaces] a failed listing says what could not be read and keeps the server message in the body', async ({
+  page,
+}) => {
+  await open(page, {
+    'namespace.list': () => ({
+      error: {
+        code: 'UNAVAILABLE',
+        message: 'Temporal is down.',
+        retry: 'safe-to-retry',
+        outcome: 'not-dispatched',
+      },
+    }),
+  });
+  await expect(page.getByText('Namespaces could not be read')).toBeVisible();
+  await expect(page.getByText('UNAVAILABLE. Temporal is down.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Read again' })).toBeVisible();
+});
+
+test('[namespaces] each row offers a short Review delete label that names its namespace', async ({
+  page,
+}) => {
+  await open(page, {});
+  const button = page.getByRole('button', { name: 'Review delete of orders' });
+  await expect(button).toHaveText('Review delete');
 });
 
 test('[namespaces] there is no Register namespace control and namespace.register is never requested', async ({
