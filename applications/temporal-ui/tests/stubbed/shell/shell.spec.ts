@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import {
   installGatewayStub,
   namespaceListHandler,
@@ -112,7 +112,20 @@ test('[shell] a namespace choice on a route with a namespace parameter lands on 
   );
 });
 
-test('[shell] the catch-all serves every registry pattern and both pattern forms as unbuilt, and 404s an unknown path', async ({
+// A route is built once its page exists: a kit page folder, or for the root redirect the app's own
+// root route. A built route is served by that page, so only the rest still reach the catch-all.
+const packagePages = new URL(
+  '../../../../../packages/components/src/pages/',
+  import.meta.url,
+);
+const applicationRoutes = new URL('../../../src/routes/', import.meta.url);
+function isBuilt(id: string): boolean {
+  return id === 'root'
+    ? existsSync(new URL('+page.server.ts', applicationRoutes))
+    : existsSync(new URL(`${id}/index.ts`, packagePages));
+}
+
+test('[shell] the catch-all serves every unbuilt registry pattern and both pattern forms as unbuilt, and 404s an unknown path', async ({
   page,
 }) => {
   const forms = manifest.routes.flatMap((route) =>
@@ -126,7 +139,7 @@ test('[shell] the catch-all serves every registry pattern and both pattern forms
         ],
   );
   expect(forms).toHaveLength(30);
-  for (const { id, pattern } of forms) {
+  for (const { id, pattern } of forms.filter((form) => !isBuilt(form.id))) {
     const path = pattern.replace(
       /:([A-Za-z]+)/g,
       (_, name: string) => `sample-${name}`,
