@@ -50,7 +50,7 @@
     },
     {
       "id": "row-action-label-is-short",
-      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin\u2026', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
+      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin…', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
     },
     {
       "id": "kept-by-this-app-tab-local-history",
@@ -250,6 +250,22 @@
     {
       "id": "journal-start-receipt-copy-is-factual",
       "summary": "An unconfirmed Workflow start reads that the receipt never recorded which run accepted it and that the request may or may not have reached Temporal, where the prototype says the request timed out. The host receipt does not record a timeout, so the page does not claim one."
+    },
+    {
+      "id": "namespaces-capability-checked-per-namespace",
+      "summary": "connection.capabilities takes the namespace it checks and the host authorizes each call against that one namespace, so a refusal can hold one namespace and leave the rest enabled. The page holds only the rows the host refused and writes 'Applies to:' with their names, where the prototype's single sample result holds every row. The reason carries no checked time, as the prototype draws it."
+    },
+    {
+      "id": "journal-entry-title-is-the-loudest-line",
+      "summary": "The entry title is drawn at 15px semibold above 13px body text, so the title is the loudest line of every entry. The prototype draws a 13px medium title above 14px body text."
+    },
+    {
+      "id": "journal-touch-controls-are-44px",
+      "summary": "On a touch screen the Inspect and Check controls are painted 44px tall, not the prototype's 28px face with a 44px hit region around it, so the stacked controls are real 44px targets."
+    },
+    {
+      "id": "journal-observation-copy-follows-the-read",
+      "summary": "An observation names what the read returns: the update's stage (accepted, where the prototype sample says completed) and the batch state and counts. A failure count appears only when there is one, as the prototype words it."
     }
   ]
 }

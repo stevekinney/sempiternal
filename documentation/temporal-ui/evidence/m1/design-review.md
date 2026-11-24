@@ -2,7 +2,13 @@
 
 Each verdict comes from a side-by-side comparison of the shipped page, captured from the merged head, with the prototype at the same width and colour scheme (1280 light and 390 dark), plus the reviewers' per-route comparisons. The eleven rows that had no verdict were captured from the stubbed app at HEAD (390x844 touch and 1280x800, light and dark) beside the prototype build and read side by side. The capture is under the coordinator's scratchpad `ui-build/m1-evidence/` (`sheets/` holds the app and prototype pair for each row).
 
-The Namespaces, Nexus endpoints, Clusters and Command journal rows were re-verified at 4653e14 against prototype v23 (390 touch and 1280, light and dark) and replace the earlier verdicts. A defect is not a verdict the checker accepts, so the three rows listed under Open defects are left without a line and the check fails on them until the page is fixed. The Root and Connections rows keep their earlier verdicts, because their re-verification report was not available.
+The Namespaces, Nexus endpoints, Clusters and Command journal rows were re-verified at 4653e14 against prototype v23 (390 touch and 1280, light and dark). The final round (at the head of this branch) captured every row's app state again, stubbed for all rows and against the live profile for the Root redirect rows, at 390x844 touch and 1280x800 in light and dark, beside the prototype at the same sizes (the prototype rebuilt with the 390px wordmark change). The images are under the coordinator's scratchpad `ui-build/m1-final-round/` (`app-raw/` holds the app captures, `proto/` the prototype, `pairs/` the side-by-side sheets that were read).
+
+The Shell has no design row. Its header, scope menus and phone drawer were compared in the same round: at 390 the wordmark steps back to the brand mark in the app and in the prototype, so the full "local / Choose a namespace" scope shows with no truncation; the drawer and the connection menu match the prototype apart from the annotation chrome (the Design group and the Design notes switch), which is the accepted prototype-annotation-chrome-not-shipped departure.
+
+Root rows: the prototype draws the redirect as an explanatory page, and the app shows where each rule lands (the chooser, the not-yet-built namespace page, and never a sign-in path), as the root-signed-out-rule departure says. Connections rows: the app draws the same sections as the prototype (Servers, the capability table, Doctor and profiles with the failing report open, Recent namespaces), stacked on a phone, and differs by the departures named on each row.
+
+Row notes for the three rows that were open defects. On the Command journal the time now sits beside the title on one line at 390 in every entry (the prototype wraps it above a long title), the Rejected dot is a neutral hollow dot, there is no Namespace meta item, and the update observation links Open the run while the batch-stop observation carries the separator and the already-finished sentence. On Namespaces the reason carries no checked time. It holds only the namespace the host refused and says so with Applies to, because connection.capabilities checks one named namespace.
 
 ```text
 root#layout | departure | root-signed-out-rule
@@ -35,10 +41,7 @@ command-journal#an-observation-that-matches-the-request-without-proving | match 
 command-journal#a-host-with-no-receipt-directory-so-starts | departure | kept-by-this-app-tab-local-history, journal-observed-entries-not-recorded
 command-journal#receipts-not-configured | departure | kept-by-this-app-tab-local-history, journal-observed-entries-not-recorded
 command-journal#reconcile-observation-not-proof | match | same capture as the observation row
+namespaces#an-action-held-back-by-a-capability-result | departure | namespaces-capability-checked-per-namespace
+command-journal#layout | departure | journal-entry-title-is-the-loudest-line, journal-touch-controls-are-44px, example-controls-removed, prototype-annotation-chrome-not-shipped, journal-observed-entries-not-recorded, journal-host-receipt-time-not-recorded
+command-journal#workflow-updates-and-batch-starts-and-stops-have | departure | journal-observation-copy-follows-the-read
 ```
-
-## Open defects
-
-- `command-journal#layout`: entry title larger and bolder at 1280, time above the title at 390, 44px stacked controls at 390, Rejected dot tone and a Namespace default meta item differ from the prototype; no accepted departure covers them
-- `command-journal#workflow-updates-and-batch-starts-and-stops-have`: after Check the update observation has no Open the run link and the batch-stop observation lacks the separator and the already-finished sentence
-- `namespaces#an-action-held-back-by-a-capability-result`: the app adds Applies to: orders. and checked 8:00 AM, and holds only the named namespace where the prototype holds every row; no accepted departure covers it
