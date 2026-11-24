@@ -110,97 +110,103 @@
   level={2}
   description={`Each server comes from a named profile${profilesFile === undefined ? '' : ` in ${profilesFile}`}. Doctor runs five read-only checks against it. Paths are shown as the profile writes them, and the files' contents are never read here.`}
 >
-  <Text variant="caption">
-    To read this connection together with the queues and runs you care about,
-    open
-    {#if statusHref}<Link href={statusHref}>project status</Link>{:else}project
-      status{/if}.
-  </Text>
-  <div class="reports">
-    {#each profiles as profile (profile.id)}
-      {@const doctor = reads.get(profile.id)?.doctor}
-      {@const report = doctor?.result?.data}
-      <Collapsible
-        variant="flat"
-        open={profile.error !== undefined ||
-          doctor?.initialError !== undefined ||
-          report?.ok === false}
-        trigger={triggerOf(profile)}
-      >
-        <div class="report">
-          {#if profile.error !== undefined}
-            <Callout variant="warning" title="This profile could not be read">
-              {profile.error}
-            </Callout>
-          {:else if doctor?.initialError !== undefined}
-            <Callout
-              variant="warning"
-              title="The doctor could not run its checks"
-            >
-              {doctor.initialError.message}
-            </Callout>
-          {:else if report === undefined}
-            <Text variant="caption" as="p" aria-busy="true">
-              Running the five checks…
-            </Text>
-          {:else}
-            <FitTable
-              caption={`Doctor checks for ${profile.id}`}
-              columns={[
-                { key: 'check', label: 'Check', rowHeader: true },
-                { key: 'status', label: 'Result', custom: true },
-                { key: 'message', label: 'What it found', custom: true },
-                { key: 'code', label: 'Code', custom: true },
-              ]}
-              rows={doctorChecks.map((check) => ({
-                id: `${profile.id}-${check.key}`,
-                check: check.label,
-                status: report.checks[check.key].status,
-                message: report.checks[check.key].message,
-                code: report.checks[check.key].code ?? '',
-              }))}
-            >
-              {#snippet cell({ key, value })}
-                {#if key === 'status'}
-                  <StatusBadge
-                    word={word(value as Status)}
-                    tone={tone(value as Status)}
-                  />
-                {:else if key === 'code'}
-                  {#if value}<code class="wrap">
-                      {String(value)}
-                    </code>{:else}<span class="muted">None</span>{/if}
-                {:else}
-                  <span class="wrap">{String(value)}</span>
-                {/if}
-              {/snippet}
-            </FitTable>
-            {#if !report.ok}
-              <Text variant="caption">
-                A failed check also fails the command: <code>
-                  temporal doctor --profile {profile.id}
-                </code> exits with status 1. Checks that depend on it are skipped,
-                not failed.
+  <div class="stack">
+    <Text variant="caption">
+      To read this connection together with the queues and runs you care about,
+      open
+      {#if statusHref}<Link href={statusHref}>
+          project status
+        </Link>{:else}project status{/if}.
+    </Text>
+    <div class="reports">
+      {#each profiles as profile (profile.id)}
+        {@const doctor = reads.get(profile.id)?.doctor}
+        {@const report = doctor?.result?.data}
+        <Collapsible
+          variant="flat"
+          open={profile.error !== undefined ||
+            doctor?.initialError !== undefined ||
+            report?.ok === false}
+          trigger={triggerOf(profile)}
+        >
+          <div class="report">
+            {#if profile.error !== undefined}
+              <Callout variant="warning" title="This profile could not be read">
+                {profile.error}
+              </Callout>
+            {:else if doctor?.initialError !== undefined}
+              <Callout
+                variant="warning"
+                title="The doctor could not run its checks"
+              >
+                {doctor.initialError.message}
+              </Callout>
+            {:else if report === undefined}
+              <Text variant="caption" as="p" aria-busy="true">
+                Running the five checks…
               </Text>
+            {:else}
+              <FitTable
+                caption={`Doctor checks for ${profile.id}`}
+                columns={[
+                  { key: 'check', label: 'Check', rowHeader: true },
+                  { key: 'status', label: 'Result', custom: true },
+                  { key: 'message', label: 'What it found', custom: true },
+                  { key: 'code', label: 'Code', custom: true },
+                ]}
+                rows={doctorChecks.map((check) => ({
+                  id: `${profile.id}-${check.key}`,
+                  check: check.label,
+                  status: report.checks[check.key].status,
+                  message: report.checks[check.key].message,
+                  code: report.checks[check.key].code ?? '',
+                }))}
+              >
+                {#snippet cell({ key, value })}
+                  {#if key === 'status'}
+                    <StatusBadge
+                      word={word(value as Status)}
+                      tone={tone(value as Status)}
+                    />
+                  {:else if key === 'code'}
+                    {#if value}<code class="wrap">
+                        {String(value)}
+                      </code>{:else}<span class="muted">None</span>{/if}
+                  {:else}
+                    <span class="wrap">{String(value)}</span>
+                  {/if}
+                {/snippet}
+              </FitTable>
+              {#if !report.ok}
+                <Text variant="caption">
+                  A failed check also fails the command: <code>
+                    temporal doctor --profile {profile.id}
+                  </code> exits with status 1. Checks that depend on it are skipped,
+                  not failed.
+                </Text>
+              {/if}
             {/if}
-          {/if}
-          <Collapsible
-            variant="flat"
-            trigger={`Profile ${profile.id}: address, TLS, codec and credential`}
-          >
-            <DescriptionList items={detail(profile)} stack />
-          </Collapsible>
-        </div>
-      </Collapsible>
-    {/each}
+            <Collapsible
+              variant="flat"
+              trigger={`Profile ${profile.id}: address, TLS, codec and credential`}
+            >
+              <DescriptionList items={detail(profile)} stack />
+            </Collapsible>
+          </div>
+        </Collapsible>
+      {/each}
+    </div>
+    <Text variant="caption">
+      Without a profiles file the local defaults apply: 127.0.0.1:7233, no TLS,
+      namespace default.
+    </Text>
   </div>
-  <Text variant="caption">
-    Without a profiles file the local defaults apply: 127.0.0.1:7233, no TLS,
-    namespace default.
-  </Text>
 </Section>
 
 <style>
+  /* The lead-in line, each profile's report and the closing line keep the same 16px between them,
+     and a report keeps it between its callout, its table and its details. */
+  .stack,
   .reports,
   .report {
     display: grid;

@@ -7,6 +7,10 @@ import {
   type ConnectionStub,
 } from '../../fixtures/connections/stub.ts';
 import { visit } from '../../support/navigation.ts';
+import {
+  longestLineInCharacters,
+  widthInCharacters,
+} from '../../fixtures/connections/measure.ts';
 
 // The stub profile names two connections, `local` and `staging`. The page is scoped to the first.
 const healthy: ConnectionStub = { namespaces: ['default'] };
@@ -313,12 +317,14 @@ test('[connections] each of the thirteen capability kinds renders its own copy',
   expect(allCapabilityKinds).toHaveLength(13);
   for (const kind of allCapabilityKinds) {
     const { label, title } = kindCopy[kind];
+    // A stacked row prints each column's name before its value, so a cell's name is not its value
+    // alone: match the value's own text, which reads the same in the table and in the stack.
     await expect(
-      table.getByRole('cell', { name: label, exact: true }).first(),
+      table.getByText(label, { exact: true }).first(),
       kind,
     ).toBeVisible();
     await expect(
-      table.getByRole('cell', { name: title, exact: true }).first(),
+      table.getByText(title, { exact: true }).first(),
       kind,
     ).toBeVisible();
   }
@@ -481,4 +487,141 @@ test('[connections] long namespace names wrap instead of overflowing the page', 
       document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('[connections] the capability footnote holds to the measure of the section descriptions', async ({
+  page,
+}) => {
+  await installConnectionsStub(page, { local: healthy, staging: healthy });
+  await visit(page, '/connections');
+  const section = page.getByRole('region', {
+    name: 'What this connection can do here',
+  });
+  const footnote = section.getByText(
+    /^Checked \d+ of at most 20 proposed calls/,
+  );
+  await expect(footnote).toBeVisible();
+  const { characters } = await widthInCharacters(footnote);
+  expect(characters).toBeLessThanOrEqual(longestLineInCharacters + 1);
+});
+
+test('[connections] the doctor section spaces its callout, its profile reports and its closing line evenly', async ({
+  page,
+}) => {
+  // `local` has no stub, so its doctor could not run and its report opens on a callout.
+  await installConnectionsStub(page, { staging: healthy });
+  await visit(page, '/connections');
+  const callout = page
+    .getByRole('region', { name: 'Doctor and profiles' })
+    .locator('[data-cinder-callout], .cinder-callout')
+    .filter({ hasText: 'The doctor could not run its checks' });
+  await expect(callout).toBeVisible();
+  const closing = page.getByText(
+    'Without a profiles file the local defaults apply',
+  );
+  // The last profile's report is the last child of the list of reports, trigger and body together.
+  const lastReport = page.locator('.reports > *').last();
+  const box = async (locator: typeof callout) => {
+    const rectangle = await locator.boundingBox();
+    if (rectangle === null) throw new Error('not rendered');
+    return rectangle;
+  };
+  // A report that opens by itself animates its height, so the gaps are read once it holds still.
+  await expect(async () => {
+    const closingBox = await box(closing);
+    const lastBox = await box(lastReport);
+    const calloutBox = await box(callout);
+    const nextTrigger = await box(
+      page.getByRole('button', {
+        name: 'Profile local: address, TLS, codec and credential',
+      }),
+    );
+    // The line that closes the section keeps the same 16px the reports keep between themselves.
+    expect(closingBox.y - (lastBox.y + lastBox.height)).toBeGreaterThanOrEqual(
+      16,
+    );
+    expect(
+      nextTrigger.y - (calloutBox.y + calloutBox.height),
+    ).toBeGreaterThanOrEqual(12);
+  }).toPass();
+});
+
+test.describe('[connections] a phone with a touch screen', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test('[connections] stacked rows share the heading edge instead of insetting 16px', async ({
+    page,
+  }) => {
+    await installConnectionsStub(page, { local: healthy, staging: healthy });
+    await visit(page, '/connections');
+    for (const name of ['Servers', 'What this connection can do here']) {
+      const heading = await page
+        .getByRole('heading', { level: 2, name })
+        .boundingBox();
+      const first = await page
+        .getByRole('table', { name })
+        .getByRole('rowheader')
+        .first()
+        .boundingBox();
+      expect(heading, name).not.toBeNull();
+      expect(first, name).not.toBeNull();
+      expect(first?.x, name).toBeCloseTo(heading?.x ?? -1, 0);
+    }
+  });
+
+  test('[connections] the Temporal column label stays on one line in a stacked row', async ({
+    page,
+  }) => {
+    await installConnectionsStub(page, { local: healthy, staging: healthy });
+    await visit(page, '/connections');
+    const label = page
+      .getByRole('table', { name: 'What this connection can do here' })
+      .locator('[data-cinder-stack-label^="Temporal"]')
+      .first();
+    await expect(label).toBeVisible();
+    const lines = await label.evaluate((cell) => {
+      const style = getComputedStyle(cell);
+      return cell.getBoundingClientRect().height / parseFloat(style.lineHeight);
+    });
+    // A value that is one short line next to a label that wraps would read as two lines.
+    expect(lines).toBeLessThan(1.5);
+  });
+
+  test('[connections] each of the thirteen capability kinds renders at 390 on a touch screen', async ({
+    page,
+  }) => {
+    const operations: string[] = [];
+    await installConnectionsStub(page, {
+      local: {
+        ...healthy,
+        capability: (operation) => {
+          if (!operations.includes(operation)) operations.push(operation);
+          return allCapabilityKinds[
+            operations.indexOf(operation) % allCapabilityKinds.length
+          ] as CapabilityKind;
+        },
+      },
+      staging: healthy,
+    });
+    await visit(page, '/connections');
+    const table = page.getByRole('table', {
+      name: 'What this connection can do here',
+    });
+    await expect(table.getByRole('row')).toHaveCount(16);
+    for (const kind of allCapabilityKinds) {
+      const { label, title } = kindCopy[kind];
+      await expect(
+        table.getByText(label, { exact: true }).first(),
+        kind,
+      ).toBeVisible();
+      await expect(
+        table.getByText(title, { exact: true }).first(),
+        kind,
+      ).toBeVisible();
+    }
+  });
 });

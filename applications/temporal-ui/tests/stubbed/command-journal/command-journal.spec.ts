@@ -9,6 +9,10 @@ import {
 } from '../../fixtures/command-journal/journal-stubs.ts';
 import { installGatewayStub } from '../../support/gateway-stub.ts';
 import { visit } from '../../support/navigation.ts';
+import {
+  longestLineInCharacters,
+  widthInCharacters,
+} from '../../fixtures/connections/measure.ts';
 
 async function open(
   page: Page,
@@ -287,7 +291,7 @@ test('[command-journal] entries read as the design words them, and a rejection q
     'Accepted by the workflow. The host kept a receipt for this exact-Run Update before it sent it, and updated the receipt once Temporal accepted it.',
   );
   await expect(entryTitled(page, 'Signal approve')).toContainText(
-    "Accepted. Waiting to see the signal in the run's history. Signals have no receipt, so only this app remembers it.",
+    "Accepted. Waiting to see the signal in the run's history.",
   );
   await expect(entryTitled(page, 'Terminate order')).toContainText(
     'Outcome unknown: the request timed out. Check what Temporal shows before retrying; the run may already be Terminated.',
@@ -309,4 +313,222 @@ test('[command-journal] an unknown batch stop shows its prepared receipt and rec
     entry.getByText('Temporal shows the batch completed'),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: /retry/i })).toHaveCount(0);
+});
+
+const checkButtons = (page: Page) =>
+  page.getByRole('button', { name: /^Check what Temporal shows for / });
+
+test('[command-journal] the entry title is the loudest line of its entry', async ({
+  page,
+}) => {
+  await open(page);
+  await expect(entries(page)).toHaveCount(8);
+  const sizes = await page.evaluate(() =>
+    [...document.querySelectorAll('li:has([data-journal-entry])')].map(
+      (item) => {
+        const title = item.querySelector('.cinder-timeline-item__title');
+        const size = (element: Element) =>
+          parseFloat(getComputedStyle(element).fontSize);
+        const weight = (element: Element) =>
+          parseInt(getComputedStyle(element).fontWeight, 10);
+        const others: number[] = [];
+        for (const element of item.querySelectorAll('*')) {
+          if (title?.contains(element) || element === title) continue;
+          const direct = [...element.childNodes].some(
+            (node) =>
+              node.nodeType === Node.TEXT_NODE &&
+              (node.textContent ?? '').trim() !== '',
+          );
+          if (direct) others.push(size(element));
+        }
+        return {
+          title: title?.textContent ?? '',
+          titleSize: title === null ? 0 : size(title),
+          titleWeight: title === null ? 0 : weight(title),
+          largestOther: Math.max(...others),
+        };
+      },
+    ),
+  );
+  expect(sizes).toHaveLength(8);
+  for (const entry of sizes) {
+    expect(entry.titleSize, entry.title).toBeGreaterThan(entry.largestOther);
+    expect(entry.titleWeight, entry.title).toBeGreaterThanOrEqual(600);
+  }
+});
+
+test('[command-journal] the intro holds to the measure of the section descriptions', async ({
+  page,
+}) => {
+  await open(page);
+  const intro = page.getByText(/^Workflow starts, exact-Run Workflow Updates/);
+  await expect(intro).toBeVisible();
+  const { characters } = await widthInCharacters(intro);
+  expect(characters).toBeLessThanOrEqual(longestLineInCharacters + 1);
+});
+
+test('[command-journal] the page says only this app keeps a command once, in the intro', async ({
+  page,
+}) => {
+  await open(page);
+  await expect(page.getByText('kept only by this app')).toHaveCount(1);
+  await expect(page.getByText(/only this app remembers/i)).toHaveCount(0);
+});
+
+test('[command-journal] a rejected entry has a neutral dot, not the colour of the Rejected badge', async ({
+  page,
+}) => {
+  await open(page);
+  const colours = await page.evaluate(() => {
+    const border = (item: Element | null) => {
+      const marker = item?.querySelector('.cinder-timeline-item__marker');
+      return marker === null || marker === undefined
+        ? ''
+        : getComputedStyle(marker).borderTopColor;
+    };
+    const resolve = (token: string) => {
+      const probe = document.createElement('span');
+      probe.style.color = `var(${token})`;
+      document.body.append(probe);
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    };
+    const entries = [
+      ...document.querySelectorAll('li:has([data-journal-entry])'),
+    ];
+    const stateOf = (item: Element) =>
+      item
+        .querySelector('[data-journal-entry]')
+        ?.getAttribute('data-journal-state');
+    return {
+      rejected: border(
+        entries.find((item) => stateOf(item) === 'Rejected') ?? null,
+      ),
+      unknown: border(
+        entries.find((item) => stateOf(item) === 'Unknown') ?? null,
+      ),
+      danger: resolve('--cinder-status-danger-text'),
+      neutral: resolve('--cinder-border-contrast'),
+    };
+  });
+  expect(colours.rejected).not.toBe('');
+  expect(colours.rejected).not.toBe(colours.danger);
+  expect(colours.rejected).toBe(colours.neutral);
+  // The other dots keep their tone.
+  expect(colours.unknown).not.toBe(colours.neutral);
+});
+
+test('[command-journal] checking every entry shows an observation under each entry that can be checked', async ({
+  page,
+}) => {
+  await open(page);
+  await expect(entries(page)).toHaveCount(8);
+  await expect(checkButtons(page)).toHaveCount(7);
+  for (let remaining = 7; remaining > 0; remaining -= 1)
+    await checkButtons(page).first().click();
+  await expect(checkButtons(page)).toHaveCount(0);
+  const callouts = page.locator('[data-journal-entry] .cinder-callout');
+  await expect(callouts).toHaveCount(7);
+  for (const title of [
+    'Temporal shows the batch running',
+    'Temporal shows the update accepted',
+    'Temporal shows the run closed',
+    'Temporal shows the run open',
+    'Unresolved: no run ID',
+    'Unresolved: not found',
+    'Temporal shows the batch completed',
+  ])
+    await expect(page.getByText(title), title).toHaveCount(1);
+  // A signal has no receipt, so there is nothing to check and the entry says so.
+  await expect(entryTitled(page, 'Signal approve')).toContainText(
+    'No receipt covers this kind of command',
+  );
+});
+
+test('[command-journal] every entry puts its time and title in the same arrangement at 1280', async ({
+  page,
+}) => {
+  await open(page);
+  await expect(entries(page)).toHaveCount(8);
+  const arrangements = await timeArrangements(page);
+  expect(arrangements).toHaveLength(8);
+  expect(new Set(arrangements.map((entry) => entry.arrangement)).size).toBe(1);
+});
+
+async function timeArrangements(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('li:has([data-journal-entry])')].map(
+      (item) => {
+        const time = item.querySelector('.cinder-timeline-item__time');
+        const title = item.querySelector('.cinder-timeline-item__title');
+        const t = time?.getBoundingClientRect();
+        const h = title?.getBoundingClientRect();
+        return {
+          title: title?.textContent ?? '',
+          arrangement:
+            t === undefined || h === undefined
+              ? 'missing'
+              : h.top >= t.bottom - 1
+                ? 'time above title'
+                : 'time beside title',
+        };
+      },
+    ),
+  );
+}
+
+test.describe('[command-journal] a phone with a touch screen', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test('[command-journal] every entry puts its time and title in the same arrangement at 390', async ({
+    page,
+  }) => {
+    await open(page);
+    await expect(entries(page)).toHaveCount(8);
+    const arrangements = await timeArrangements(page);
+    expect(arrangements).toHaveLength(8);
+    expect(new Set(arrangements.map((entry) => entry.arrangement)).size).toBe(
+      1,
+    );
+  });
+
+  test('[command-journal] Inspect, Check and Show are 44px targets on a touch screen', async ({
+    page,
+  }) => {
+    await open(page);
+    const controls = [
+      page
+        .getByRole('button', { name: /^Inspect the local receipt for / })
+        .first(),
+      checkButtons(page).first(),
+      page.getByRole('radio', { name: 'Not yet observed' }),
+    ];
+    for (const control of controls) {
+      await control.scrollIntoViewIfNeeded();
+      const reach = await control.evaluate((element) => {
+        const rectangle = element.getBoundingClientRect();
+        const x = rectangle.left + rectangle.width / 2;
+        const y = rectangle.top + rectangle.height / 2;
+        const hits = (offset: number) => {
+          const found = document.elementFromPoint(x, y + offset);
+          return found !== null && element.contains(found);
+        };
+        // The painted face and the hit region the control draws around it, in px above and below.
+        let above = 0;
+        let below = 0;
+        while (hits(-(above + 1)) && above < 60) above += 1;
+        while (hits(below + 1) && below < 60) below += 1;
+        return { painted: rectangle.height, hit: above + below + 1 };
+      });
+      expect(reach.hit, await control.innerText()).toBeGreaterThanOrEqual(44);
+      expect(reach.painted, await control.innerText()).toBeGreaterThanOrEqual(
+        44,
+      );
+    }
+  });
 });

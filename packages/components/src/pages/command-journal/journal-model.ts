@@ -158,8 +158,8 @@ function detailOfCommand(command: TabCommand, state: string): string {
     if (command.operation === 'batch.start' && kept !== undefined)
       return 'Applied from a reviewed plan. The host kept a receipt for this batch start before it sent it, and updated it once Temporal accepted it.';
     if (command.operation === 'workflow.signal')
-      return "Accepted. Waiting to see the signal in the run's history. Signals have no receipt, so only this app remembers it.";
-    return 'Accepted. Waiting to see the effect in Temporal. Only this app remembers it, so a different browser will not see it.';
+      return "Accepted. Waiting to see the signal in the run's history.";
+    return 'Accepted. Waiting to see the effect in Temporal.';
   }
   const message = command.error?.message ?? 'The command failed.';
   if (state === 'Unknown') {
