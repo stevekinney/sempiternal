@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Client } from '@temporalio/client';
 import proto from '@temporalio/proto';
-import { namespaceOperations, workflowOperations } from 'temporal-web';
+import {
+  namespaceOperations,
+  TemporalOperationError,
+  workflowOperations,
+} from 'temporal-web';
 import { createHttpTransport } from 'temporal-web/http';
 import {
   createAdministrationOperations,
@@ -111,13 +115,25 @@ export async function verifyArchival(
   const history = await until(
     'the exact Workflow history is retrieved from the file archive',
     (signal) =>
-      transport.execute(
-        workflows.history,
-        { execution, source: 'allow-archive' },
-        { signal },
-      ),
-    (result) => result.source === 'archival',
+      transport
+        .execute(
+          workflows.history,
+          { execution, source: 'allow-archive' },
+          { signal },
+        )
+        .catch((error: unknown) => {
+          // Between retention deleting the run and the archive becoming readable,
+          // Temporal reports the history as not found; keep polling.
+          if (
+            error instanceof TemporalOperationError &&
+            error.detail.code === 'NOT_FOUND'
+          )
+            return undefined;
+          throw error;
+        }),
+    (result) => result?.source === 'archival',
   );
+  assert.ok(history);
   assert.deepEqual(history.execution, execution);
   assert.equal(history.entries[0]?.eventId, primary.entries[0]?.eventId);
   assert.equal(
