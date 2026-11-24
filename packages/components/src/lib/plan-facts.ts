@@ -1,5 +1,5 @@
 import type { OperationPlan } from 'temporal-web';
-import { utcTime } from './time.js';
+import { localTime } from './time.js';
 
 export type FactItem = {
   term: string;
@@ -58,7 +58,7 @@ export function describeOperationPlan(plan: OperationPlan): PlanFacts {
       ...selectionItems,
       {
         term: 'Prepared',
-        definition: `${utcTime(plan.preparedAt)}, expires ${utcTime(plan.expiresAt)}: plans last five minutes`,
+        definition: `${localTime(plan.preparedAt)}, expires ${localTime(plan.expiresAt)}: plans last five minutes`,
       },
       { term: 'Digest', definition: { type: 'code', value: plan.digest } },
     ],

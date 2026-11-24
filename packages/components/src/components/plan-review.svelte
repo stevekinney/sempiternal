@@ -90,6 +90,11 @@
       connectionId: host().scope.connectionId,
     }),
   );
+  const showDirect = $derived(
+    direct?.dispatch === 'direct' &&
+      directState !== 'forbidden' &&
+      directState !== 'sent',
+  );
   const directLabel = $derived(copy.reset ? 'reset' : copy.operation);
 
   /**
@@ -264,23 +269,26 @@
             This host also runs {directLabel} directly, without a review. Reviewing
             is the way to see what it acts on first.
           </Text>
-          <div>
-            <InlineConfirmFlow
-              label="Run it directly"
-              armedHint="Skips this review"
-              requestKey={`direct-${copy.operation}`}
-              disabled={directState === 'sending'}
-              onConfirm={() => void runDirect()}
-            />
-          </div>
         {/if}
       </div>
     {/if}
 
     {#if planning.stage === 'review'}
-      <div class="apply">
+      <div class="actions">
+        {#if showDirect}
+          <InlineConfirmFlow
+            quiet
+            label="Run it directly"
+            armedLabel="Press again to run it directly"
+            armedHint="Skips this review"
+            requestKey={`direct-${copy.operation}`}
+            disabled={directState === 'sending'}
+            onConfirm={() => void runDirect()}
+          />
+        {/if}
         <InlineConfirmFlow
           label={`Apply plan: ${copy.action}`}
+          armedLabel="Press again to apply"
           armedHint="Sends the reviewed digest as the confirmation"
           requestKey={`apply-${copy.operation}`}
           destructive
@@ -395,6 +403,27 @@
     display: grid;
     gap: var(--cinder-space-3);
     justify-items: start;
+  }
+  /* One action row: the primary trails on desktop and comes first in the stack on a phone, so the
+     quiet direct command never competes with it. The direct command comes first in the source so
+     keyboard order follows the desktop reading order. */
+  .actions {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-3) var(--cinder-space-5);
+    align-items: center;
+    justify-content: flex-end;
+  }
+  @media (max-width: 40rem) {
+    .actions {
+      flex-direction: column-reverse;
+      align-items: stretch;
+    }
+    .actions :global(.cinder-button),
+    .actions :global(.cinder-inline-confirm__two-press > button) {
+      inline-size: 100%;
+    }
   }
   .follow {
     display: flex;

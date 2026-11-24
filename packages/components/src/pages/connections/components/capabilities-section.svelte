@@ -4,7 +4,7 @@
   import type { OperationTransport } from 'temporal-web';
   import FitTable from '../../../components/fit-table.svelte';
   import { capabilityCopy, capabilityKind } from '../../../lib/capability.js';
-  import { utcTime } from '../../../lib/time.js';
+  import { localTime } from '../../../lib/time.js';
   import { createCapabilityResource } from '../../../resources/capability-resource.svelte.js';
   import { advertisedFeature, proposedActions } from '../operations.js';
   import type { ConnectionProfile } from '../types.js';
@@ -113,7 +113,7 @@
       {/snippet}
     </FitTable>
     <Text variant="caption">
-      Checked {report.checks.length} of at most 20 proposed calls at {utcTime(
+      Checked {report.checks.length} of at most 20 proposed calls at {localTime(
         report.observedAt,
       )}. Nothing was sent. What Temporal advertises describes the server
       software. It can coexist with a disabled namespace or a denied action, so

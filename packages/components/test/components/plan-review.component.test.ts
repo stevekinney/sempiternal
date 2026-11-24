@@ -73,6 +73,14 @@ async function pressApplyWhenReady(screen: Awaited<ReturnType<typeof render>>) {
   await pressApply(screen);
 }
 
+async function applyReady(screen: Awaited<ReturnType<typeof render>>) {
+  await expect
+    .element(
+      screen.getByRole('button', { name: 'Apply plan: Delete schedule' }),
+    )
+    .toBeVisible();
+}
+
 async function pressApply(screen: Awaited<ReturnType<typeof render>>) {
   await screen
     .getByRole('button', { name: 'Apply plan: Delete schedule' })
@@ -172,6 +180,88 @@ describe('PlanReview', () => {
     expect(bodyText()).toContain('Digest matches the reviewed plan');
     expect(bodyText()).toContain('Authorization checked again');
     expect(bodyText()).not.toContain('Sent to Temporal');
+  });
+
+  test('the review has one filled primary: Apply plan trails, the direct command is quiet', async () => {
+    await page.viewport(1280, 800);
+    const { transport } = inMemoryTransport();
+    const screen = await render(PlanReviewHost, {
+      transport,
+      direct: { dispatch: 'direct' as const, run: async () => ({}) },
+    });
+    await applyReady(screen);
+    const apply = screen
+      .getByRole('button', { name: 'Apply plan: Delete schedule' })
+      .element() as HTMLElement;
+    const directButton = screen
+      .getByRole('button', { name: 'Run it directly' })
+      .element() as HTMLElement;
+    expect(apply.className).toContain('button-variant-primary');
+    expect(directButton.className).toContain('button-variant-secondary');
+    expect(
+      document.querySelectorAll('.review .button-variant-primary'),
+    ).toHaveLength(1);
+    expect(apply.getBoundingClientRect().left).toBeGreaterThan(
+      directButton.getBoundingClientRect().left,
+    );
+    expect(apply.getBoundingClientRect().top).toBeCloseTo(
+      directButton.getBoundingClientRect().top,
+      -1,
+    );
+  });
+
+  test('on a phone the primary is on top of the stack', async () => {
+    await page.viewport(390, 844);
+    const { transport } = inMemoryTransport();
+    const screen = await render(PlanReviewHost, {
+      transport,
+      direct: { dispatch: 'direct' as const, run: async () => ({}) },
+    });
+    await applyReady(screen);
+    const apply = screen
+      .getByRole('button', { name: 'Apply plan: Delete schedule' })
+      .element()
+      .getBoundingClientRect();
+    const directRect = screen
+      .getByRole('button', { name: 'Run it directly' })
+      .element()
+      .getBoundingClientRect();
+    expect(apply.bottom).toBeLessThanOrEqual(directRect.top);
+    expect(apply.width).toBeCloseTo(directRect.width, 0);
+  });
+
+  test('the armed labels say what the second press does', async () => {
+    const { transport } = inMemoryTransport();
+    const screen = await render(PlanReviewHost, {
+      transport,
+      direct: { dispatch: 'direct' as const, run: async () => ({}) },
+    });
+    await applyReady(screen);
+    await screen.getByRole('button', { name: 'Run it directly' }).click();
+    await expect
+      .element(
+        screen.getByRole('button', {
+          name: 'Press again to run it directly',
+        }),
+      )
+      .toBeVisible();
+    await screen
+      .getByRole('button', { name: 'Apply plan: Delete schedule' })
+      .click();
+    await expect
+      .element(screen.getByRole('button', { name: 'Press again to apply' }))
+      .toBeVisible();
+    expect(bodyText()).not.toContain('Press again to confirm');
+  });
+
+  test('the prepared and expiry times read as local 12-hour times without a zone', async () => {
+    const { transport } = inMemoryTransport();
+    const screen = await render(PlanReviewHost, { transport });
+    await applyReady(screen);
+    expect(bodyText()).toMatch(
+      /\d{1,2}:\d{2} [AP]M, expires \d{1,2}:\d{2} [AP]M/,
+    );
+    expect(bodyText()).not.toContain('UTC');
   });
 
   test('a FORBIDDEN plan-required refusal of the direct command renders the refusal copy', async () => {

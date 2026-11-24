@@ -20,7 +20,7 @@
   import StatusText from '../../../components/status-text.svelte';
   import { getTemporalUiHost } from '../../../host/context.js';
   import { resolveLink } from '../../../host/links.js';
-  import { utcTime } from '../../../lib/time.js';
+  import { localTime } from '../../../lib/time.js';
   import {
     describeReconciliation,
     digestNote,
@@ -213,7 +213,7 @@
             inspection.status === 'done'
               ? inspection.state === 'not-found'
                 ? 'None'
-                : `${writeReceiptCopy[inspection.state].label}${inspection.observedAt === undefined ? '' : `, ${utcTime(inspection.observedAt, false)}`}`
+                : `${writeReceiptCopy[inspection.state].label}${inspection.observedAt === undefined ? '' : `, ${localTime(inspection.observedAt, false)}`}`
               : inspection.status === 'failed'
                 ? 'Could not be read'
                 : 'Reading the host’s receipt',

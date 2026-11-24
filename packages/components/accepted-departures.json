@@ -81,6 +81,10 @@
       "summary": "On this connection-level route no namespace is selected, so the breadcrumb's namespace control reads its placeholder 'Namespace' where the prototype shows the sample value 'default'. The prototype never draws an unselected scope."
     },
     {
+      "id": "plan-review-direct-command-is-quiet",
+      "summary": "In the review's one action row, 'Apply plan' is the only filled button and 'Run it directly' is a secondary button to its left; the prototype draws both as filled. The row trails on a desktop and stacks with 'Apply plan' on top on a phone. Cinder's two-press InlineConfirm has no variant, so the quiet button keeps the same two-press behavior itself, and its armed label reads 'Press again to run it directly' as in the prototype."
+    },
+    {
       "id": "plan-review-no-direct-try-on-plan-only-host",
       "summary": "A plan-only host's review shows the plan-only band and no 'Try the direct command' button. In the prototype that button only simulates a refusal. Here it would send the real delete, unreviewed, on the strength of a capability reading that may be stale, so the review never offers a path that could dispatch without a digest."
     },
@@ -222,10 +226,6 @@
       "id": "excluded-command:workflow-rule.trigger",
       "summary": "workflow-rule.trigger is not built. The prototype draws no control for this command.",
       "control": null
-    },
-    {
-      "id": "journal-times-are-utc-24-hour",
-      "summary": "Journal entry times and the Local evidence time read as 24-hour UTC, such as '21:45 UTC', where the prototype draws '9:45 PM'. The host and a browser in another zone must agree on what a time means, and the page does not know the viewer's zone."
     },
     {
       "id": "journal-observed-entries-not-recorded",
