@@ -267,6 +267,9 @@ catalogs:
       specifier: 4.6.7
       version: 4.6.7
 
+patchedDependencies:
+  '@grpc/grpc-js@1.14.7': 219881534d4b4f450fafc992a99ba07a8647223de3b96a0aff5d1da782414628
+
 importers:
 
   .:
@@ -457,7 +460,7 @@ importers:
     dependencies:
       '@grpc/grpc-js':
         specifier: 1.14.7
-        version: 1.14.7
+        version: 1.14.7(patch_hash=219881534d4b4f450fafc992a99ba07a8647223de3b96a0aff5d1da782414628)
       '@hono/node-server':
         specifier: 1.19.19
         version: 1.19.19(hono@4.13.19)
@@ -571,7 +574,7 @@ importers:
     devDependencies:
       '@grpc/grpc-js':
         specifier: 1.14.7
-        version: 1.14.7
+        version: 1.14.7(patch_hash=219881534d4b4f450fafc992a99ba07a8647223de3b96a0aff5d1da782414628)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -2868,7 +2871,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@grpc/grpc-js@1.14.7':
+  '@grpc/grpc-js@1.14.7(patch_hash=219881534d4b4f450fafc992a99ba07a8647223de3b96a0aff5d1da782414628)':
     dependencies:
       '@grpc/proto-loader': 0.8.1
       '@js-sdsl/ordered-map': 4.4.2
@@ -3347,7 +3350,7 @@ snapshots:
 
   '@temporalio/client@1.26.0(long@5.3.2)(protobufjs@8.8.1)':
     dependencies:
-      '@grpc/grpc-js': 1.14.7
+      '@grpc/grpc-js': 1.14.7(patch_hash=219881534d4b4f450fafc992a99ba07a8647223de3b96a0aff5d1da782414628)
       '@temporalio/common': 1.26.0(long@5.3.2)(protobufjs@8.8.1)
       '@temporalio/proto': 1.26.0
       long: 5.3.2
@@ -3365,7 +3368,7 @@ snapshots:
 
   '@temporalio/core-bridge@1.26.0(long@5.3.2)(protobufjs@8.8.1)':
     dependencies:
-      '@grpc/grpc-js': 1.14.7
+      '@grpc/grpc-js': 1.14.7(patch_hash=219881534d4b4f450fafc992a99ba07a8647223de3b96a0aff5d1da782414628)
       '@temporalio/common': 1.26.0(long@5.3.2)(protobufjs@8.8.1)
       long: 5.3.2
       protobufjs: 8.8.1
@@ -3416,7 +3419,7 @@ snapshots:
 
   '@temporalio/worker@1.26.0(esbuild@0.28.2)(lightningcss@1.33.0)(long@5.3.2)(postcss@8.5.33)(protobufjs@8.8.1)':
     dependencies:
-      '@grpc/grpc-js': 1.14.7
+      '@grpc/grpc-js': 1.14.7(patch_hash=219881534d4b4f450fafc992a99ba07a8647223de3b96a0aff5d1da782414628)
       '@swc/core': 1.16.22
       '@temporalio/activity': 1.26.0(long@5.3.2)(protobufjs@8.8.1)
       '@temporalio/client': 1.26.0(long@5.3.2)(protobufjs@8.8.1)
