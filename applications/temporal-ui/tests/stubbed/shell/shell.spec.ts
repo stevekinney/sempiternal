@@ -25,6 +25,9 @@ const groups = [
   'Namespace administration',
 ];
 const base = '/connections/local/namespaces/default';
+// Routes a milestone has built, or has made a redirect. The catch-all serves only the routes
+// nobody has built yet.
+const builtRouteIds = new Set(['connections', 'root']);
 
 test.beforeEach(async ({ page }) => {
   await installGatewayStub(page, namespaceListHandler(['default', 'orders']));
@@ -116,7 +119,7 @@ test('[shell] the catch-all serves every registry pattern and both pattern forms
   page,
 }) => {
   const forms = manifest.routes.flatMap((route) =>
-    route.pattern === ''
+    route.pattern === '' || builtRouteIds.has(route.id)
       ? []
       : [
           { id: route.id, pattern: route.pattern },
@@ -125,7 +128,7 @@ test('[shell] the catch-all serves every registry pattern and both pattern forms
             : [{ id: route.id, pattern: route.listPattern }]),
         ],
   );
-  expect(forms).toHaveLength(30);
+  expect(forms).toHaveLength(30 - builtRouteIds.size);
   for (const { id, pattern } of forms) {
     const path = pattern.replace(
       /:([A-Za-z]+)/g,

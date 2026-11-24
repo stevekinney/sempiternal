@@ -51,6 +51,10 @@ function findProblems(): Finding[] {
   for (const element of document.querySelectorAll('body *')) {
     const style = getComputedStyle(element);
     if (style.overflow === 'visible' || !element.textContent?.trim()) continue;
+    // A visually hidden element (a table header a stacked table keeps for assistive technology) is
+    // clipped to a pixel on purpose, and nobody is meant to read it.
+    const box = element.getBoundingClientRect();
+    if (box.width <= 1 || box.height <= 1) continue;
     const clipped =
       element.scrollWidth > element.clientWidth + 1 &&
       ['hidden', 'clip'].includes(style.overflowX) &&

@@ -21,6 +21,22 @@
       "summary": "The prototype Recent namespaces list is replaced by namespace.list on the connection."
     },
     {
+      "id": "connections-recency-order-not-tracked",
+      "summary": "The Connections description no longer says most recently used first, because the host remembers a namespace per connection and no time of use."
+    },
+    {
+      "id": "connections-sections-follow-scoped-connection",
+      "summary": "The capability table and the namespace list describe the one connection the host scoped the page to, and the prototype's Example host control is not shipped, so no chooser the design does not draw is added."
+    },
+    {
+      "id": "connections-names-are-profile-names",
+      "summary": "The Servers table and the doctor triggers show the profile name, which is the connection id in every URL, because a profile has no display name. The prototype's display names (Local development server, Staging, Work) are sample data."
+    },
+    {
+      "id": "connections-copy-follows-real-data",
+      "summary": "The Capabilities description names the scoped connection and says the calls carry the shape of input their page would send, because the inputs are proposed from the connection's namespace and not examples. The Doctor description says paths are shown as the profile writes them, because the host does not resolve them against the profiles file."
+    },
+    {
       "id": "example-controls-removed",
       "summary": "Example controls and sample-only captions (the unfiltered-attributes caption and the Worker version, example label) are not shipped; the pages read real data."
     },

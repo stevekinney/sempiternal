@@ -12,15 +12,20 @@
     onChoose: (connectionId: string) => void;
   } = $props();
 
-  const options = $derived(
-    profiles.map((profile) => ({
+  // A native select ignores `placeholder`, so with no connection in scope (the chooser) the empty
+  // value gets an option of its own, and the control says what to do instead of reading as blank.
+  const options = $derived([
+    ...(connectionId === undefined
+      ? [{ value: '', label: 'Choose a connection', disabled: true }]
+      : []),
+    ...profiles.map((profile) => ({
       value: profile.id,
       label: profile.id,
       ...(profile.error === undefined
         ? { suffix: profile.address }
         : { suffix: 'Unavailable', disabled: true }),
     })),
-  );
+  ]);
 </script>
 
 <Select
