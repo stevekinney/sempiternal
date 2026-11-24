@@ -62,9 +62,7 @@ test('[nexus-endpoints] deleting a live scratch endpoint through a reviewed plan
     .getByRole('button', { name: 'Apply plan: Delete endpoint' })
     .click();
   await page.getByRole('button', { name: /press again/i }).click();
-  await expect(
-    page.getByText(`Temporal's list no longer shows ${name}.`),
-  ).toBeVisible();
+  await expect(page.getByText(`${name} is no longer listed`)).toBeVisible();
   await expect
     .poll(async () => (await endpointsNamed(call, name)).length, {
       intervals: [250],

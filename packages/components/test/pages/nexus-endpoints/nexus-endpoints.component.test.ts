@@ -142,7 +142,12 @@ describe('[nexus-endpoints] list', () => {
       .element(view.getByText('The endpoint list stopped partway'))
       .toBeVisible();
     expect(bodyText()).toContain('INVALID_RESPONSE');
+    expect(bodyText()).toContain('The endpoint below is the only one read');
     expect(bodyText()).toContain('payments-nexus');
+    // The gateway marks this failure do-not-retry, so the band offers no second read.
+    expect(
+      view.getByRole('button', { name: 'Read again' }).elements(),
+    ).toHaveLength(0);
   });
 
   test('a refusal of access renders the not-authorized reason and no table', async () => {
@@ -235,6 +240,10 @@ describe('[nexus-endpoints] detail', () => {
     await expect
       .element(view.getByText('This endpoint could not be read'))
       .toBeVisible();
+    // A second read cannot find what is not there, so only the list offers one.
+    expect(
+      view.getByRole('button', { name: 'Read again' }).elements(),
+    ).toHaveLength(0);
     await expect.element(view.getByText('Charges and refunds')).toBeVisible();
   });
 
@@ -315,7 +324,7 @@ describe('[nexus-endpoints] delete', () => {
     await view.getByRole('button', { name: /press again/i }).click();
     await expect
       .poll(() => bodyText())
-      .toContain("Temporal's list no longer shows payments.");
+      .toContain('payments is no longer listed');
     expect(ofOperation(calls, 'plan.apply')[0]?.input).toMatchObject({
       confirm: 'c'.repeat(64),
     });

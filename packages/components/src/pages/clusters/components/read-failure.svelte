@@ -1,7 +1,8 @@
 <script lang="ts">
   // A read that failed. A refusal of access renders the capability reason that names whose
   // decision it was, because each kind has its own remedy; anything else renders the failure with
-  // a way to read again, which is safe for a read.
+  // a way to read again, which is safe for a read. A thing that is not there is not read again,
+  // because a second read cannot find it.
   import { Button, Callout } from '@lostgradient/cinder';
   import type { OperationError } from 'temporal-web';
   import CapabilityReason from '../../../components/capability-reason.svelte';
@@ -35,7 +36,7 @@
     <Callout variant="warning" title={`${heading} could not be read`}>
       {error.code}. {error.message}
       {#snippet action()}
-        {#if onretry !== undefined}
+        {#if onretry !== undefined && error.code !== 'NOT_FOUND'}
           <Button
             variant="secondary"
             size="sm"
@@ -47,3 +48,10 @@
     </Callout>
   {/if}
 </div>
+
+<style>
+  /* A refusal of access takes the width of the other bands on the page, not the reason's own cap. */
+  [data-read-failure] :global([data-capability-kind]) {
+    max-inline-size: none;
+  }
+</style>

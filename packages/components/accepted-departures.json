@@ -49,6 +49,10 @@
       "summary": "The endpoint name in the Nexus endpoints list is a link to the read-only detail view the read-only-detail-views departure adds, so it takes Cinder's link style instead of the prototype's bold monospace text. The detail view shows the identity, version, handler, address, timestamps and a labelled description, and sits above the list."
     },
     {
+      "id": "row-action-label-is-short",
+      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label, and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin…', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
+    },
+    {
       "id": "kept-by-this-app-tab-local-history",
       "summary": "Kept by this app is read as tab-local command history."
     },

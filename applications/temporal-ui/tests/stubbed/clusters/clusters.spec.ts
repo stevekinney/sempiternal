@@ -140,7 +140,7 @@ test('[clusters] removing a peer goes through a reviewed plan whose apply sends 
   expect(operations(requests, 'plan.apply')).toHaveLength(0);
   await page.getByRole('button', { name: /press again/i }).click();
   await expect(
-    page.getByText("Temporal's list no longer shows standby-west."),
+    page.getByText('standby-west is no longer listed'),
   ).toBeVisible();
   expect(operations(requests, 'plan.prepare')[0]?.input).toEqual({
     request: {
@@ -219,7 +219,7 @@ test('[clusters] until this server answers, no peer offers an action', async ({
     }),
   });
   await expect(
-    page.getByText('Which cluster is this server is not known'),
+    page.getByText('This server has not said which cluster it is'),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: /removing/ })).toHaveCount(0);
 });

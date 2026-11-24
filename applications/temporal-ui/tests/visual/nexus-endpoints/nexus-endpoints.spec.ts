@@ -101,6 +101,20 @@ const bands: { state: string; handlers: StubHandlers; text: string }[] = [
     text: 'Nexus endpoints could not be read',
   },
   {
+    state: 'forbidden',
+    handlers: {
+      'nexus-endpoint.list': () => ({
+        error: {
+          code: 'FORBIDDEN',
+          message: 'No access.',
+          retry: 'do-not-retry',
+          outcome: 'not-dispatched',
+        },
+      }),
+    },
+    text: 'You are not allowed to do this here',
+  },
+  {
     state: 'partway',
     handlers: {
       'nexus-endpoint.list': (input: unknown) =>
@@ -139,6 +153,20 @@ for (const { state, handlers, text } of bands) {
           fullPage: true,
         });
         await assertNoOverlap(page);
+        // Every band, a refusal of access included, takes the width of the content column. The
+        // empty state is not a band.
+        if (state !== 'empty') {
+          const column = await page.locator('main').boundingBox();
+          const band = await page
+            .getByText(text)
+            .locator(
+              'xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " cinder-callout ")][1]',
+            )
+            .boundingBox();
+          expect(band?.width).toBeGreaterThan(
+            (column?.width ?? Infinity) * 0.9,
+          );
+        }
       });
     });
   }

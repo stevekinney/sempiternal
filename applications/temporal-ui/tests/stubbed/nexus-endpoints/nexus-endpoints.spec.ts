@@ -225,9 +225,7 @@ test('[nexus-endpoints] deleting goes through a reviewed plan whose apply sends 
     .click();
   expect(operations(requests, 'plan.apply')).toHaveLength(0);
   await page.getByRole('button', { name: /press again/i }).click();
-  await expect(
-    page.getByText("Temporal's list no longer shows payments."),
-  ).toBeVisible();
+  await expect(page.getByText('payments is no longer listed')).toBeVisible();
   const prepared = operations(requests, 'plan.prepare');
   expect(prepared[0]?.input).toEqual({
     request: {

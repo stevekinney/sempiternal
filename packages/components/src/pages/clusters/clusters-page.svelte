@@ -96,9 +96,10 @@
   {#if list.status === 'failed' && list.error}
     <Callout variant="warning" title="The cluster list stopped partway">
       {list.error.code}. {list.error.message}
-      The {list.entries.length === 1 ? 'cluster' : 'clusters'} below
-      {list.entries.length === 1 ? 'is' : 'are'} the {list.entries.length}
-      read before it stopped, so the list may be incomplete.
+      {list.entries.length === 1
+        ? 'The cluster below is the only one'
+        : `The ${list.entries.length} clusters below are the ones`} read before it
+      stopped, so the list may be incomplete.
     </Callout>
   {/if}
   {#if list.truncated}
@@ -109,8 +110,8 @@
   {/if}
   {#if thisServer.initialError}
     <Callout
-      variant="neutral"
-      title="Which cluster is this server is not known"
+      variant="warning"
+      title="This server has not said which cluster it is"
     >
       {thisServer.initialError.code}. {thisServer.initialError.message}
       Until this server answers, no cluster offers an action.
@@ -131,7 +132,7 @@
         { key: 'address', label: 'Frontend address', custom: true },
         { key: 'connection', label: 'Connection', custom: true },
         { key: 'replication', label: 'Replication', custom: true },
-        { key: 'actions', label: 'Actions', custom: true, controls: 'fit' },
+        { key: 'actions', label: 'Actions', custom: true },
       ]}
       {rows}
     >
@@ -157,14 +158,13 @@
           />
         {:else if key === 'actions'}
           {#if row.role === 'This cluster'}
-            <span class="muted note">This server</span>
-          {:else if row.role === undefined}
-            <span class="muted note">Not known until this server answers</span>
-          {:else}
+            <span class="muted">This server</span>
+          {:else if row.role !== undefined}
             <Button
               variant="secondary"
               size="sm"
-              label={`Review removing ${cluster.name}`}
+              label="Review removing"
+              aria-label={`Review removing ${cluster.name}`}
               onclick={() =>
                 (reviewing = {
                   name: cluster.name,
@@ -190,12 +190,5 @@
 <style>
   .muted {
     color: var(--cinder-text-muted);
-  }
-  /* The words that stand in for a button take a button's height, so the row is as tall as the
-     rows that have one, and sit on the same baseline. */
-  .note {
-    display: flex;
-    align-items: center;
-    min-block-size: var(--cinder-control-height-sm);
   }
 </style>
