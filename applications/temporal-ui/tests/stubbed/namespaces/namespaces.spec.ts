@@ -266,9 +266,18 @@ test('[namespaces] the delete review names the resource and its state and lists 
     name: /Review: Delete namespace lab/,
   });
   await expect(
-    review.getByText('namespace lab', { exact: true }),
+    review.locator('code', { hasText: 'namespace lab' }),
   ).toBeVisible();
   await expect(review.getByText('Registered', { exact: true })).toBeVisible();
+  // The order the prototype draws: what it acts on, the resource, its state, then the lifetime.
+  const terms = await review.locator('dt').allTextContents();
+  expect(terms.map((term) => term.trim())).toEqual([
+    'Acts on',
+    'Resource',
+    'State',
+    'Prepared',
+    'Digest',
+  ]);
   const uncovered = review.locator('.list', {
     hasText: 'What this plan does not cover',
   });
@@ -279,4 +288,40 @@ test('[namespaces] the delete review names the resource and its state and lists 
   await expect(
     review.locator('.list', { hasText: 'If you apply it' }),
   ).not.toContainText('cannot be undone');
+});
+
+test('[namespaces] on a phone each namespace is a labelled stacked row and a reachable action', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(
+    page,
+    planHandlers(() => ({ data: { outcome: 'accepted' } })),
+  );
+  const table = page.getByRole('table', { name: 'Namespaces on this server' });
+  await expect(table.getByRole('link', { name: 'orders' })).toBeVisible();
+  // The table stacks with a label beside each value, the way the prototype draws it.
+  const stacked = await table.evaluate((element) =>
+    element.hasAttribute('data-cinder-stacked'),
+  );
+  expect(stacked).toBe(true);
+  const labelled = await table
+    .locator('td[data-cinder-stack-label]')
+    .evaluateAll((cells) =>
+      cells.map((cell) => cell.getAttribute('data-cinder-stack-label')),
+    );
+  expect(labelled).toEqual(
+    expect.arrayContaining([
+      'State',
+      'Keeps closed runs for',
+      'Archives history to',
+      'Description',
+    ]),
+  );
+  // The row's link does not cover the action: it opens the review.
+  await page.getByRole('button', { name: 'Review delete of lab' }).click();
+  await expect(
+    page.getByRole('region', { name: /Review: Delete namespace lab/ }),
+  ).toBeVisible();
+  await assertNoOverlap(page);
 });

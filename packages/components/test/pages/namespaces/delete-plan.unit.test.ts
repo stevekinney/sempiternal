@@ -27,12 +27,19 @@ function plan(stateCode: number | undefined): OperationPlan {
 }
 
 describe('describeDeletePlan', () => {
-  test('leads with the resource and the state the plan recorded', () => {
+  test('follows the prototype order with a monospace resource', () => {
     const { items } = describeDeletePlan(plan(1));
-    expect(items.slice(0, 2)).toEqual([
-      { term: 'Resource', definition: 'namespace lab' },
-      { term: 'State', definition: 'Registered' },
+    expect(items.map((item) => item.term)).toEqual([
+      'Acts on',
+      'Resource',
+      'State',
+      'Prepared',
+      'Digest',
     ]);
+    expect(items[1]).toEqual({
+      term: 'Resource',
+      definition: { type: 'code', value: 'namespace lab' },
+    });
   });
 
   test('omits the state when the plan recorded none or an unknown one', () => {

@@ -111,18 +111,13 @@
     { key: 'name', label: 'Namespace', rowHeader: true },
     { key: 'state', label: 'State', custom: true },
     { key: 'retention', label: 'Keeps closed runs for' },
-    {
-      key: 'archival',
-      label: 'Archives history to',
-      custom: true,
-      controls: true,
-    },
+    { key: 'archival', label: 'Archives history to', custom: true },
     { key: 'description', label: 'Description', custom: true },
     {
       key: 'actions',
       label: 'Actions',
       custom: true,
-      controls: true,
+      controls: 'fit' as const,
     },
   ];
 
