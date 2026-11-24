@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  defaultReconcile,
   journalHandlers,
   journalPath,
   seedTabCommands,
@@ -61,7 +60,11 @@ test('[command-journal] an unconfirmed start without a run ID shows Unresolved: 
     .getByRole('button', { name: /Check what Temporal shows/ })
     .click();
   await expect(entry.getByText('Unresolved: no run ID')).toBeVisible();
-  const link = entry.getByRole('link', { name: /Open Executions/ });
+  const link = entry.getByRole('link', { name: 'Search order-ord-064' });
+  await expect(link).toHaveAttribute(
+    'href',
+    /\/namespaces\/default\/executions\?query=WorkflowId%20%3D%20'order-ord-064'$/,
+  );
   await link.click();
   await expect(
     page.locator('[data-route-status="unbuilt"][data-route-id="executions"]'),
@@ -92,13 +95,15 @@ test('[command-journal] an unknown outcome offers reconcile before retry and no 
   );
 });
 
-test('[command-journal] a rejected update is kept by this app and has no event to find', async ({
+test('[command-journal] a rejected update has no host receipt and no event to find', async ({
   page,
 }) => {
   await open(page);
   const entry = entryTitled(page, 'amend(15)');
   await expect(entry).toContainText('Rejected');
-  await expect(entry).toContainText('Kept by this app');
+  await expect(entry).toContainText('Local receipt: no receipt');
+  await expect(entry).toContainText('None');
+  await expect(entry).not.toContainText('Kept by the host with the receipt');
   await entry
     .getByRole('button', { name: /Check what Temporal shows/ })
     .click();
@@ -109,28 +114,7 @@ test('[command-journal] a rejected update is kept by this app and has no event t
 test('[command-journal] a reconcile result is what Temporal shows now and does not prove that this request caused it', async ({
   page,
 }) => {
-  await open(page, {
-    reconcile: (input) => {
-      const { receipt } = input as { receipt: { operation: string } };
-      return receipt.operation === 'batch.start'
-        ? {
-            data: {
-              state: 'observed-batch',
-              batch: {
-                jobId: 'terminate-stuck-approvals',
-                state: 'running',
-                stateCode: 1,
-                totalOperationCount: '60',
-                completeOperationCount: '40',
-                failureOperationCount: '1',
-                target: { type: 'unreported' },
-                observation: {},
-              },
-            },
-          }
-        : defaultReconcile(input);
-    },
-  });
+  await open(page);
   const entry = entryTitled(page, 'Start batch terminate-stuck-approvals');
   await entry
     .getByRole('button', { name: /Check what Temporal shows/ })
@@ -150,7 +134,7 @@ test('[command-journal] a reconcile result is what Temporal shows now and does n
   );
 });
 
-test('[command-journal] a host without a receipt store shows the Callout and disables inspect', async ({
+test('[command-journal] a host without a receipt store shows the Callout and offers no inspect control', async ({
   page,
 }) => {
   const stub = await open(page, { installed: false });
@@ -161,7 +145,10 @@ test('[command-journal] a host without a receipt store shows the Callout and dis
   const entry = entryTitled(page, 'Update amend(9)');
   await expect(
     entry.getByRole('button', { name: /Inspect the local receipt/ }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
+  await expect(
+    entry.getByRole('button', { name: /Check what Temporal shows/ }),
+  ).toBeVisible();
   await expect(entry).toContainText('Kept by this app');
   // Start receipts cannot be read, so only this tab's commands are shown.
   await expect(entries(page)).toHaveCount(tabCommands.length);
@@ -177,11 +164,23 @@ test('[command-journal] an update and a batch start show their write identity an
   const entry = entryTitled(page, 'Update amend(9)');
   await expect(entry).toContainText('Update ID');
   await expect(entry).toContainText('amend-9');
-  await expect(entry).toContainText('Not inspected yet');
+  // The host's receipt is read when the entry shows, so its state is there before any click.
+  await expect(entry).toContainText('Local receipt: accepted');
+  await expect(entry).toContainText('Accepted, ');
+  await expect(entry).toContainText('Kept by the host with the receipt');
+  await expect(entry).not.toContainText(
+    'the host’s own record, not Temporal’s',
+  );
   await entry
     .getByRole('button', { name: /Inspect the local receipt/ })
     .click();
-  await expect(entry).toContainText('Local receipt: accepted');
+  await expect(entry).toContainText('the host’s own record, not Temporal’s');
+  await entry
+    .getByRole('button', { name: /Check what Temporal shows/ })
+    .click();
+  await expect(
+    entry.getByText('Temporal shows the update accepted'),
+  ).toBeVisible();
   await expect(entry).toContainText('the host’s own record, not Temporal’s');
   const batch = entryTitled(page, 'Start batch terminate-stuck-approvals');
   await expect(batch).toContainText('Batch job ID');

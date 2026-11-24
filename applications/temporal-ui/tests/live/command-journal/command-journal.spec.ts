@@ -76,7 +76,7 @@ async function startsWorkflow(
   expect(envelope.ok, JSON.stringify(envelope)).toBe(true);
 }
 
-test('[command-journal] a workflow.start through the gateway appears as an accepted entry after reload and survives a restart of the preview server', async ({
+test('[command-journal] a workflow.start through the gateway appears as an accepted entry after reload and a second preview process over the same data directory lists it', async ({
   page,
   baseURL,
 }) => {

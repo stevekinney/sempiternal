@@ -39,6 +39,6 @@ test('receipt.list through the gateway and the real operator factory is not refu
       data: { receipts: [] },
     });
   } finally {
-    await registry.close?.();
+    await registry.closeAll();
   }
 });

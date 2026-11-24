@@ -162,6 +162,10 @@
       "id": "excluded-command:workflow-rule.trigger",
       "summary": "workflow-rule.trigger is not built. The prototype draws no control for this command.",
       "control": null
+    },
+    {
+      "id": "journal-host-receipt-time-not-recorded",
+      "summary": "A Workflow start the host keeps a receipt for shows 'Time not recorded' where the prototype draws a time. The receipt store records no time, and the page does not invent one."
     }
   ]
 }

@@ -3,7 +3,7 @@ import {
   tabCommandHistory,
   tabCommandHistoryKey,
   type TabCommand,
-} from '../../../src/pages/command-journal/tab-command-history.svelte.js';
+} from '../../src/resources/tab-command-history.svelte.js';
 
 const store = new Map<string, string>();
 Object.defineProperty(globalThis, 'sessionStorage', {

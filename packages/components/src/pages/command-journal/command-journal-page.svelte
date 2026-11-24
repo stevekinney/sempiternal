@@ -26,7 +26,7 @@
     type JournalFilter,
   } from './journal-model.js';
   import { createReceiptJournal } from './resources/receipt-journal.svelte.js';
-  import { tabCommandHistory } from './tab-command-history.svelte.js';
+  import { tabCommandHistory } from '../../resources/tab-command-history.svelte.js';
 
   const host = getTemporalUiHost();
   const transport = getTemporalTransport();

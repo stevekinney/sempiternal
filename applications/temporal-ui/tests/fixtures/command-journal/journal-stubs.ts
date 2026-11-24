@@ -157,12 +157,54 @@ const describeTerminated = {
   versioningOverride: { type: 'none' },
 };
 
+const describeRunning = {
+  ...describeTerminated,
+  execution: execution(acceptedWorkflowId, acceptedRunId),
+  status: 'running',
+  statusCode: 1,
+};
+
+/** What Temporal shows for each receipt: an open run, a closed run, an update, a batch, or nothing. */
 export const defaultReconcile: StubHandlers[string] = (input) => {
-  const { receipt } = input as { receipt: { operation: string } };
-  if (receipt.operation === 'workflow.start')
-    return { data: { state: 'unresolved', reason: 'missing-run-id' } };
+  const { receipt } = input as {
+    receipt: { operation: string; updateId?: string };
+  };
+  if (receipt.operation === 'workflow.start') {
+    const { execution: run } = receipt as { execution?: unknown };
+    return run === undefined
+      ? { data: { state: 'unresolved', reason: 'missing-run-id' } }
+      : { data: { state: 'observed-run', workflow: describeRunning } };
+  }
   if (receipt.operation === 'workflow.terminate')
     return { data: { state: 'observed-run', workflow: describeTerminated } };
+  if (receipt.operation === 'workflow.update' && receipt.updateId === 'amend-9')
+    return {
+      data: {
+        state: 'observed-update',
+        update: {
+          stage: 'accepted',
+          updateId: 'amend-9',
+          execution: execution('contract-1', updateRunId),
+          observation: {},
+        },
+      },
+    };
+  if (receipt.operation === 'batch.start')
+    return {
+      data: {
+        state: 'observed-batch',
+        batch: {
+          jobId: 'terminate-stuck-approvals',
+          state: 'running',
+          stateCode: 1,
+          totalOperationCount: '60',
+          completeOperationCount: '40',
+          failureOperationCount: '1',
+          target: { type: 'unreported' },
+          observation: {},
+        },
+      },
+    };
   return { data: { state: 'unresolved', reason: 'not-found' } };
 };
 
@@ -195,13 +237,19 @@ export function journalHandlers(
     'receipt.reconcile': options.reconcile ?? defaultReconcile,
     'receipt.inspect-write':
       options.inspect ??
-      (() => ({
-        data: {
-          state: 'accepted',
-          observedAt: Date.UTC(2026, 10, 20, 21, 45, 13),
-          evidence: 'local-receipt',
-        },
-      })),
+      ((input) => {
+        const { receipt } = input as { receipt: { updateId?: string } };
+        // A rejected update is refused before it is sent, so the host holds no receipt for it.
+        if (receipt.updateId === 'amend-15')
+          return { data: { state: 'not-found' } };
+        return {
+          data: {
+            state: 'accepted',
+            observedAt: Date.UTC(2026, 10, 20, 21, 45, 13),
+            evidence: 'local-receipt',
+          },
+        };
+      }),
   };
 }
 

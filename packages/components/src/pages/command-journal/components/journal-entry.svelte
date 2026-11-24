@@ -60,6 +60,19 @@
 
   let check = $state.raw<Check>({ status: 'idle' });
   let inspection = $state.raw<Inspection>({ status: 'idle' });
+  /** Whether the person asked to inspect the receipt, which shows what the inspection means. */
+  let inspectionRequested = $state(false);
+
+  // The host's receipt for a write is local and read-only, so it is read as soon as the entry shows
+  // and the badge and evidence say what the host recorded before anyone clicks.
+  $effect(() => {
+    if (
+      receiptsAvailable &&
+      entry.write !== undefined &&
+      inspection.status === 'idle'
+    )
+      void runInspection();
+  });
 
   function hrefOf(link: JournalLink | undefined): string | undefined {
     if (link === undefined) return undefined;
@@ -73,11 +86,15 @@
           workflowId: link.workflowId,
           runId: link.runId,
         });
-      case 'executions':
-        return resolveLink(links, 'executions', {
+      case 'executions': {
+        const href = resolveLink(links, 'executions', {
           connectionId,
           namespace: link.namespace,
         });
+        return href === undefined || link.query === undefined
+          ? href
+          : `${href}?query=${encodeURIComponent(link.query)}`;
+      }
       case 'batches':
         return resolveLink(links, 'batches', {
           connectionId,
@@ -105,6 +122,11 @@
       const error = operationErrorOf(cause, 'receipt.reconcile');
       check = { status: 'failed', message: error.message, code: error.code };
     }
+  }
+
+  function requestInspection() {
+    inspectionRequested = true;
+    void runInspection();
   }
 
   async function runInspection() {
@@ -155,7 +177,11 @@
     <StatusBadge word={entry.state} />
     <Badge size="sm" variant="neutral">{receiptBadge}</Badge>
   </span>
-  <Text>{entry.detail}</Text>
+  <Text>
+    {#if entry.detailSegments}<StatusText
+        segments={entry.detailSegments}
+      />{:else}{entry.detail}{/if}
+  </Text>
   {#if entry.targets.length > 0}
     <span class="targets">
       {#each entry.targets as target (target.label)}
@@ -188,8 +214,18 @@
               ? inspection.state === 'not-found'
                 ? 'None'
                 : `${writeReceiptCopy[inspection.state].label}${inspection.observedAt === undefined ? '' : `, ${utcTime(inspection.observedAt, false)}`}`
-              : 'Not inspected yet',
+              : inspection.status === 'failed'
+                ? 'Could not be read'
+                : 'Reading the host’s receipt',
         },
+        ...(inspection.status === 'done' && inspection.state !== 'not-found'
+          ? [
+              {
+                term: 'Input digest',
+                definition: 'Kept by the host with the receipt',
+              },
+            ]
+          : []),
       ]}
     />
   {/if}
@@ -199,7 +235,7 @@
       in the run's history.
     </Text>
   {:else}
-    {#if inspection.status === 'done'}
+    {#if inspection.status === 'done' && (inspectionRequested || check.status === 'done')}
       <Text variant="caption" as="p">
         {writeReceiptCopy[inspection.state].label}: {writeReceiptCopy[
           inspection.state
@@ -224,17 +260,14 @@
       </Callout>
     {:else}
       <div class="checks">
-        {#if entry.write !== undefined}
+        {#if entry.write !== undefined && receiptsAvailable}
           <Button
             variant="secondary"
             size="sm"
             label="Inspect the local receipt"
             aria-label={`Inspect the local receipt for ${entry.title}`}
-            disabled={!receiptsAvailable || inspection.status === 'loading'}
-            title={receiptsAvailable
-              ? undefined
-              : 'This host keeps no receipts, so there is nothing to inspect.'}
-            onclick={runInspection}
+            disabled={inspection.status === 'loading'}
+            onclick={requestInspection}
           />
         {/if}
         <Button

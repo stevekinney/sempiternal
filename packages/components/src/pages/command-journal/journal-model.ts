@@ -1,12 +1,12 @@
 import type { RecoveryReceipt, StoredStartReceipt } from 'temporal-web';
 import type { StatusTextSegment } from '../../components/status-text.svelte';
 import { utcTime } from '../../lib/time.js';
-import type { TabCommand } from './tab-command-history.svelte.js';
+import type { TabCommand } from '../../resources/tab-command-history.svelte.js';
 
 /** Where a journal entry leads. Each is resolved through the host's link builders, or shown as text. */
 export type JournalLink =
   | { page: 'run-now'; namespace: string; workflowId: string; runId: string }
-  | { page: 'executions'; namespace: string }
+  | { page: 'executions'; namespace: string; query?: string }
   | { page: 'batches'; namespace: string; jobId: string }
   | { page: 'attention'; namespace: string };
 
@@ -25,6 +25,8 @@ export type JournalEntry = {
   /** The status word the badge shows. */
   state: string;
   detail: string;
+  /** The same sentence with status words as inline badges, when it names one. */
+  detailSegments?: StatusTextSegment[];
   /** Who keeps this record: a receipt the host holds, or only this tab. */
   source: 'host-receipt' | 'this-app';
   /** Set for a start the host holds a receipt for, and whether the receipt names the run. */
@@ -59,6 +61,10 @@ export function matchesFilter(
   return entry.state === 'Rejected';
 }
 
+/** The Executions search that finds one Workflow by its ID. */
+export const workflowIdQuery = (workflowId: string) =>
+  `WorkflowId = '${workflowId.replaceAll("'", "\\'")}'`;
+
 const lastSix = (runId: string) => `…${runId.slice(-6)}`;
 
 export function entryFromStartReceipt(
@@ -88,7 +94,7 @@ export function entryFromStartReceipt(
       accepted
         ? {
             label: 'Run',
-            code: `${receipt.workflowId} ${lastSix(runId)}`,
+            code: receipt.workflowId,
             link: {
               page: 'run-now',
               namespace: receipt.namespace,
@@ -99,7 +105,11 @@ export function entryFromStartReceipt(
         : {
             label: 'Workflow',
             code: receipt.workflowId,
-            link: { page: 'executions', namespace: receipt.namespace },
+            link: {
+              page: 'executions',
+              namespace: receipt.namespace,
+              query: workflowIdQuery(receipt.workflowId),
+            },
           },
     ],
     namespace: receipt.namespace,
@@ -144,7 +154,9 @@ function detailOfCommand(command: TabCommand, state: string): string {
   if (state === 'Unknown')
     return `Outcome unknown: ${message} Check what Temporal shows before retrying.`;
   if (state === 'Rejected')
-    return `Rejected: ${message} A rejected command can leave no event, so only this app records it.`;
+    return command.operation === 'workflow.update'
+      ? `Rejected by the workflow's validator: "${message}". No event records this; only this app does.`
+      : `Rejected: ${message} A rejected command can leave no event, so only this app records it.`;
   return `Failed: ${message}`;
 }
 
@@ -157,7 +169,11 @@ function targetsOfReceipt(
       {
         label: 'Workflow',
         code: receipt.workflowId,
-        link: { page: 'executions', namespace: receipt.namespace },
+        link: {
+          page: 'executions',
+          namespace: receipt.namespace,
+          query: workflowIdQuery(receipt.workflowId),
+        },
       },
     ];
   if (receipt.operation === 'batch.start' || receipt.operation === 'batch.stop')
@@ -176,7 +192,7 @@ function targetsOfReceipt(
   return [
     {
       label: 'Run',
-      code: `${execution.workflowId} ${lastSix(execution.runId)}`,
+      code: execution.workflowId,
       link: {
         page: 'run-now',
         namespace: execution.namespace,
@@ -228,6 +244,15 @@ export function entryFromTabCommand(command: TabCommand): JournalEntry {
     title: command.title,
     state,
     detail: detailOfCommand(command, state),
+    ...(state === 'Unknown' && command.operation === 'workflow.terminate'
+      ? {
+          detailSegments: [
+            `Outcome unknown: ${command.error?.message ?? 'The command failed.'} Check what Temporal shows before retrying; the run may already be `,
+            { status: 'Terminated' },
+            '.',
+          ],
+        }
+      : {}),
     source: 'this-app',
     targets: targetsOfReceipt(receipt),
     ...(receipt === undefined ? {} : { reconcile: receipt }),
@@ -311,9 +336,10 @@ export function describeReconciliation(
           'The receipt never recorded which run accepted the start, so there is no exact run to read. Search the Workflow ID in Executions to see whether a run exists.',
         ],
         link: {
-          label: `Open Executions to look for ${receipt.workflowId}`,
+          label: `Search ${receipt.workflowId}`,
           page: 'executions',
           namespace: receipt.namespace,
+          query: workflowIdQuery(receipt.workflowId),
         },
       };
     return {

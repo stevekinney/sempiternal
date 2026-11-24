@@ -9,7 +9,7 @@ import {
   statusWord,
   timeLabels,
 } from '../../../src/pages/command-journal/journal-model.js';
-import type { TabCommand } from '../../../src/pages/command-journal/tab-command-history.svelte.js';
+import type { TabCommand } from '../../../src/resources/tab-command-history.svelte.js';
 
 const runId = '01a1f6d2-91ab-4c4e-8d20-5b7e13f9c0a2';
 const start = (acceptance: object) => ({
@@ -133,6 +133,47 @@ describe('tab commands', () => {
     expect(entry.namespace).toBe('default');
   });
 
+  test('a rejected update names the validator and a terminate that may have landed shows the status badge', () => {
+    const rejected = entryFromTabCommand(
+      command({
+        operation: 'workflow.update',
+        status: 'error',
+        error: { ...error('INVALID_INPUT', 'rejected'), message: 'too big' },
+      }),
+    );
+    expect(rejected.detail).toBe(
+      'Rejected by the workflow\'s validator: "too big". No event records this; only this app does.',
+    );
+    const unknown = entryFromTabCommand(
+      command({
+        status: 'error',
+        error: error('UNKNOWN_OUTCOME', 'unknown', 'reconcile-first'),
+      }),
+    );
+    expect(unknown.detailSegments).toContainEqual({ status: 'Terminated' });
+  });
+
+  test('a run target names the workflow alone and the link keeps the exact run', () => {
+    const entry = entryFromTabCommand(
+      command({
+        receipt: {
+          operation: 'workflow.terminate',
+          execution: {
+            kind: 'workflow-execution',
+            connectionId: 'local',
+            namespace: 'default',
+            workflowId: 'order-1',
+            runId,
+          },
+        },
+      }),
+    );
+    expect(entry.targets[0]).toMatchObject({
+      code: 'order-1',
+      link: { runId },
+    });
+  });
+
   test('a command without an identity has nothing to reconcile', () => {
     expect(
       entryFromTabCommand(command({ operation: 'workflow.signal' })).reconcile,
@@ -207,7 +248,11 @@ describe('reconciliation copy', () => {
       startReceipt,
     );
     expect(view.title).toBe('Unresolved: no run ID');
-    expect(view.link?.page).toBe('executions');
+    expect(view.link).toMatchObject({
+      page: 'executions',
+      label: 'Search order-ord-064',
+      query: "WorkflowId = 'order-ord-064'",
+    });
   });
   test('an update that is not found fits a validator rejection', () => {
     const view = describeReconciliation(
