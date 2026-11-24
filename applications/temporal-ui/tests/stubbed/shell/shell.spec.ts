@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import {
+  capabilityHandler,
   installGatewayStub,
   namespaceListHandler,
 } from '../../support/gateway-stub.ts';
@@ -27,7 +28,10 @@ const groups = [
 const base = '/connections/local/namespaces/default';
 
 test.beforeEach(async ({ page }) => {
-  await installGatewayStub(page, namespaceListHandler(['default', 'orders']));
+  await installGatewayStub(page, {
+    ...namespaceListHandler(['default', 'orders']),
+    'connection.capabilities': capabilityHandler('review-plan-required'),
+  });
 });
 
 test.describe('1280 px', () => {
