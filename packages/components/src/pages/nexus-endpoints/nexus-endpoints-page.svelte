@@ -120,9 +120,10 @@
   {#if list.status === 'failed' && list.error}
     <Callout variant="warning" title="The endpoint list stopped partway">
       {list.error.code}. {list.error.message}
-      The {list.entries.length === 1 ? 'endpoint' : 'endpoints'} below
-      {list.entries.length === 1 ? 'is' : 'are'} the {list.entries.length}
-      read before it stopped, so the list may be incomplete.
+      {list.entries.length === 1
+        ? 'The endpoint below is the only one'
+        : `The ${list.entries.length} endpoints below are the ones`} read before it
+      stopped, so the list may be incomplete.
     </Callout>
   {/if}
   {#if list.truncated}
@@ -136,7 +137,6 @@
       headingLevel={2}
       title="This server has no Nexus endpoints"
       description="A Nexus call needs an endpoint to route it. None is registered on this connection."
-      kind="first-use"
     />
   {:else}
     <FitTable
@@ -180,11 +180,12 @@
         {:else if key === 'version'}
           <Badge size="sm" monospace>v{String(value)}</Badge>
         {:else if key === 'actions'}
-          <span class="raised">
+          <span class="action">
             <Button
               variant="secondary"
               size="sm"
-              label={`Review deleting ${endpoint.name}`}
+              label="Review deleting"
+              aria-label={`Review deleting ${endpoint.name}`}
               onclick={() =>
                 (reviewing = {
                   id: endpoint.id,
@@ -213,11 +214,11 @@
     display: grid;
     gap: var(--cinder-space-1);
   }
-  /* A linked name stretches over its whole row when the table stacks, so the links and copy
-     controls in the other cells sit above it. */
-  .raised {
+  /* A linked name stretches over its whole row when the table stacks, so the button sits above it. */
+  .action {
     position: relative;
     z-index: 1;
+    display: block;
   }
   .name {
     font-family: var(--cinder-font-mono);

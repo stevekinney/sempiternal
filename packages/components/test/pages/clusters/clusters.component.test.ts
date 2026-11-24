@@ -118,7 +118,12 @@ describe('[clusters] list', () => {
       .element(view.getByText('The cluster list stopped partway'))
       .toBeVisible();
     expect(bodyText()).toContain('INVALID_RESPONSE');
+    expect(bodyText()).toContain('The 2 clusters below are the ones read');
     expect(bodyText()).toContain('standby-west');
+    // The gateway marks this failure do-not-retry, so the band offers no second read.
+    expect(
+      view.getByRole('button', { name: 'Read again' }).elements(),
+    ).toHaveLength(0);
     expect(
       ofOperation(calls, 'cluster.list').map((call) => call.input),
     ).toEqual([{}, { cursor: 'same' }]);
@@ -132,12 +137,13 @@ describe('[clusters] list', () => {
     });
     const view = await screen;
     await expect
-      .element(view.getByText('Which cluster is this server is not known'))
+      .element(view.getByText('This server has not said which cluster it is'))
       .toBeVisible();
     expect(
       view.getByRole('button', { name: /removing/ }).elements(),
     ).toHaveLength(0);
-    expect(bodyText()).toContain('Not known until this server answers');
+    // The banner says it once; no row repeats it in its Actions cell.
+    expect(bodyText()).not.toContain('Not known until this server answers');
   });
 
   test('a refusal of access renders the not-authorized reason', async () => {
@@ -212,7 +218,7 @@ describe('[clusters] remove', () => {
     await view.getByRole('button', { name: /press again/i }).click();
     await expect
       .poll(() => bodyText())
-      .toContain("Temporal's list no longer shows standby-west.");
+      .toContain('standby-west is no longer listed');
     expect(ofOperation(calls, 'plan.apply')[0]?.input).toMatchObject({
       confirm: 'c'.repeat(64),
     });

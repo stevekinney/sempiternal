@@ -1,12 +1,14 @@
 <script lang="ts">
   // What `nexus-endpoint.describe` reports for the endpoint a link named: identity, version,
   // target, the address Temporal gives it and when it was created and last changed. Read-only.
+  // Every fact is one row of one list, so the keys and values share a style, and the version is
+  // said once, in its own row.
   import {
-    Badge,
     DescriptionList,
     Text,
     type DescriptionListItem,
   } from '@lostgradient/cinder';
+  import type { Snippet } from 'svelte';
   import { approximateMilliseconds } from 'temporal-web';
   import { describeDescription } from '../lib/endpoint-facts.js';
   import type { NexusEndpoint } from '../operations.js';
@@ -15,8 +17,14 @@
   let { endpoint }: { endpoint: NexusEndpoint } = $props();
 
   const description = $derived(describeDescription(endpoint.description));
+  // A snippet declared in the markup is typed by svelte2tsx as a function, so it is named a Snippet
+  // where the list takes one.
   const items = $derived<DescriptionListItem[]>([
-    { term: 'Endpoint ID', definition: { type: 'code', value: endpoint.id } },
+    {
+      term: 'Endpoint ID',
+      definition: { type: 'code', value: endpoint.id },
+      wide: true,
+    },
     { term: 'Version', definition: `v${endpoint.version}` },
     {
       term: 'Handled by',
@@ -27,15 +35,6 @@
             ? 'An external service'
             : 'Not known',
     },
-    ...(endpoint.urlPrefix
-      ? [
-          {
-            term: 'Address Temporal gives it',
-            definition: { type: 'code' as const, value: endpoint.urlPrefix },
-            wide: true,
-          },
-        ]
-      : []),
     ...(endpoint.createdAt
       ? [
           {
@@ -58,54 +57,52 @@
           },
         ]
       : []),
+    { term: 'Routes to', definition: routes as Snippet, wide: true },
+    ...(endpoint.urlPrefix
+      ? [
+          {
+            term: 'Address Temporal gives it',
+            definition: { type: 'code' as const, value: endpoint.urlPrefix },
+            wide: true,
+          },
+        ]
+      : []),
+    ...(description.state === 'text'
+      ? [{ term: 'Description', definition: description.text, wide: true }]
+      : description.state === 'encoded'
+        ? [{ term: 'Description', definition: encoded as Snippet, wide: true }]
+        : []),
   ]);
 </script>
+
+{#snippet routes()}
+  <EndpointTarget target={endpoint.target} />
+{/snippet}
+
+{#snippet encoded()}
+  {#if description.state === 'encoded'}
+    <Text variant="caption" as="span">
+      The description is encoded as <code>{description.encoding}</code> and is not
+      shown, because a payload is decoded on purpose.
+    </Text>
+  {/if}
+{/snippet}
 
 <section
   class="detail"
   aria-labelledby="endpoint-detail-title"
   data-endpoint-detail={endpoint.id}
 >
-  <header class="head">
-    <Text variant="h3" as="h2" id="endpoint-detail-title">
-      Endpoint {endpoint.name}
-    </Text>
-    <Badge size="sm" monospace>v{endpoint.version}</Badge>
-  </header>
-  <DescriptionList stack {items} />
-  <div class="route">
-    <Text variant="h4" as="h3">Routes to</Text>
-    <EndpointTarget target={endpoint.target} />
-  </div>
-  {#if description.state !== 'none'}
-    <div class="route">
-      <Text variant="h4" as="h3">Description</Text>
-      {#if description.state === 'text'}
-        <Text variant="body" as="p">{description.text}</Text>
-      {:else}
-        <Text variant="caption" as="p">
-          The description is encoded as <code>{description.encoding}</code> and is
-          not shown, because a payload is decoded on purpose.
-        </Text>
-      {/if}
-    </div>
-  {/if}
+  <Text variant="h3" as="h2" id="endpoint-detail-title">
+    Endpoint {endpoint.name}
+  </Text>
+  <DescriptionList variant="grid" {items} />
 </section>
 
 <style>
   .detail {
     display: grid;
-    gap: var(--cinder-space-4);
-    margin-block-end: var(--cinder-space-6);
-  }
-  .head {
-    display: flex;
-    flex-wrap: wrap;
     gap: var(--cinder-space-3);
-    align-items: center;
-  }
-  .route {
-    display: grid;
-    gap: var(--cinder-space-2);
+    margin-block-end: var(--cinder-space-5);
   }
 </style>
