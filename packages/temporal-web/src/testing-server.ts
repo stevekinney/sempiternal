@@ -1,4 +1,4 @@
-import { Client, Connection } from '@temporalio/client';
+import { Client } from '@temporalio/client';
 import type { ConnectionOptions } from '@temporalio/client';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -9,6 +9,7 @@ import {
   loadServerConfiguration,
   prepareTemporalServer,
 } from './server-configuration.js';
+import { lazyTemporalConnection } from './server/connection.js';
 import type { TemporalServerConfiguration } from './server-configuration.js';
 
 export {
@@ -305,7 +306,7 @@ async function startPreparedTemporalServer(
 
     if (options.seed) {
       phase = 'seed';
-      const connection = Connection.lazy({
+      const connection = lazyTemporalConnection({
         ...options.seedConnection,
         address: ready.address,
       });

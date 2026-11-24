@@ -1,4 +1,4 @@
-import { Client, Connection, type ConnectionOptions } from '@temporalio/client';
+import { Client, type ConnectionOptions } from '@temporalio/client';
 import { createHash } from 'node:crypto';
 import {
   createLocalJWKSet,
@@ -7,6 +7,7 @@ import {
   type JSONWebKeySet,
 } from 'jose';
 import {
+  connectTemporalConnection,
   createTemporalOperator,
   type TemporalOperatorOptions,
 } from 'temporal-web/server';
@@ -73,7 +74,7 @@ export async function createMcpGateway(options: McpGatewayOptions) {
       },
     ]),
   );
-  const connection = await Connection.connect({
+  const connection = await connectTemporalConnection({
     interceptors: [],
     ...options.temporal,
   });

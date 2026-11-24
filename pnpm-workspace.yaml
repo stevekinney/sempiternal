@@ -47,6 +47,3 @@ minimumReleaseAgeExclude:
   - '@sveltejs/adapter-node@6.0.5'
   - '@sveltejs/adapter-server@0.1.0'
   - armorer@2.5.0
-
-patchedDependencies:
-  '@grpc/grpc-js@1.14.7': patches/@grpc__grpc-js@1.14.7.patch
