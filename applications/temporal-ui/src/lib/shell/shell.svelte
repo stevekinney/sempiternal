@@ -70,6 +70,14 @@
     justify-content: space-between;
     gap: var(--cinder-space-3);
   }
+  /* The switchers stack a label above each control and end on the control row, so the brand takes
+     the control's height and centres in it. The token follows Cinder's touch sizing, so the brand
+     stays on the controls' centre line at every pointer. */
+  .brand {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--cinder-control-height-sm);
+  }
   .switchers {
     display: flex;
     flex-wrap: wrap;
