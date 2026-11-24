@@ -1,0 +1,282 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  installGatewayStub,
+  type StubHandlers,
+} from '../../support/gateway-stub.ts';
+import { assertNoOverlap } from '../../support/layout-assertions.ts';
+import { visit } from '../../support/navigation.ts';
+import {
+  capabilityHandler,
+  connectionNamespaces,
+  description,
+  listHandler,
+  planHandlers,
+} from '../../fixtures/namespaces/stub-data.ts';
+
+const path = '/connections/local/namespaces';
+
+async function open(page: Page, handlers: StubHandlers) {
+  const stub = await installGatewayStub(page, {
+    ...listHandler(),
+    ...capabilityHandler(),
+    ...handlers,
+  });
+  await visit(page, path);
+  return stub;
+}
+
+async function reviewAndApply(page: Page, name: string) {
+  await page.getByRole('button', { name: `Review delete of ${name}` }).click();
+  await page
+    .getByRole('button', { name: 'Apply plan: Delete namespace' })
+    .click();
+  await page.getByRole('button', { name: /press again/i }).click();
+}
+
+test('[namespaces] lists the namespaces of the connection with state, retention and archival', async ({
+  page,
+}) => {
+  await open(page, {});
+  const table = page.getByRole('table', { name: 'Namespaces on this server' });
+  await expect(table.getByRole('link', { name: 'orders' })).toHaveAttribute(
+    'href',
+    '/connections/local/namespaces/orders',
+  );
+  await expect(table).toContainText('30 days');
+  await expect(table).toContainText('file://archive/orders');
+  await expect(table).toContainText('Order fulfillment');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Namespaces' }),
+  ).toBeVisible();
+});
+
+test('[namespaces] listing needs a connection-level grant you do not have', async ({
+  page,
+}) => {
+  await open(page, {
+    'namespace.list': () => ({
+      error: {
+        code: 'FORBIDDEN',
+        message: 'The host refused the call.',
+        retry: 'do-not-retry',
+        outcome: 'not-dispatched',
+      },
+    }),
+  });
+  await expect(
+    page.getByText('Listing needs a connection-level grant you do not have'),
+  ).toBeVisible();
+  await expect(page.getByRole('table')).toHaveCount(0);
+});
+
+test('[namespaces] a namespace being deleted shows Already deleting and no action', async ({
+  page,
+}) => {
+  await open(page, {});
+  const row = page.getByRole('row', { name: /legacy-billing/ });
+  await expect(row).toContainText('Deleting');
+  await expect(row).toContainText('Already deleting');
+  await expect(row.getByRole('button')).toHaveCount(0);
+  await expect(row.getByRole('link')).toHaveCount(0);
+  await expect(
+    page.getByRole('row', { name: /^lab/ }).getByRole('link', { name: 'lab' }),
+  ).toBeVisible();
+});
+
+test('[namespaces] a deletion plan that expired before apply says so and is never sent', async ({
+  page,
+}) => {
+  const stub = await open(
+    page,
+    planHandlers(() => ({ data: { outcome: 'accepted', observation: {} } }), {
+      expiresInMs: 1_500,
+    }),
+  );
+  await page.getByRole('button', { name: 'Review delete of lab' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Apply plan: Delete namespace' }),
+  ).toBeVisible();
+  await page.waitForTimeout(1_700);
+  await page
+    .getByRole('button', { name: 'Apply plan: Delete namespace' })
+    .click();
+  await page.getByRole('button', { name: /press again/i }).click();
+  await expect(
+    page.getByText('The plan expired during validation.'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Prepare a new plan and review it again.'),
+  ).toBeVisible();
+  expect(stub.requests.map((request) => request.operation)).not.toContain(
+    'plan.apply',
+  );
+});
+
+test('[namespaces] a deletion plan whose namespace changed before apply asks for a new plan', async ({
+  page,
+}) => {
+  await open(
+    page,
+    planHandlers(() => ({
+      error: {
+        code: 'CONFLICT',
+        message: 'The reviewed state changed before apply.',
+        retry: 'do-not-retry',
+        outcome: 'not-dispatched',
+      },
+    })),
+  );
+  await reviewAndApply(page, 'lab');
+  await expect(
+    page.getByText('The reviewed state changed before apply.'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Prepare a new plan to review the state as it is now.'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Prepare a new plan' }),
+  ).toBeVisible();
+});
+
+test('[namespaces] applying a reviewed delete sends the digest as the confirmation and reads the list again', async ({
+  page,
+}) => {
+  let applied = false;
+  const stub = await installGatewayStub(page, {
+    ...listHandler(),
+    'namespace.list': () => ({
+      data: {
+        entries: applied
+          ? [
+              ...connectionNamespaces.filter(
+                (entry) => entry.namespaceInfo.name !== 'lab',
+              ),
+              description('lab', { state: 'deleted' }),
+            ]
+          : connectionNamespaces,
+        observation: {},
+      },
+    }),
+    ...capabilityHandler(),
+    ...planHandlers(() => {
+      applied = true;
+      return { data: { outcome: 'accepted', observation: {} } };
+    }),
+  });
+  await visit(page, path);
+  await reviewAndApply(page, 'lab');
+  await expect(
+    page.getByText('does not prove that this request caused it'),
+  ).toBeVisible();
+  const body = stub.requests.find(
+    (request) => request.operation === 'plan.apply',
+  )?.input as { confirm: string; plan: { digest: string } };
+  expect(body.confirm).toBe(body.plan.digest);
+  await expect(page.getByRole('row', { name: /^lab/ })).toContainText(
+    'Already deleting',
+  );
+});
+
+test('[namespaces] an action held back by a capability result is disabled and gives the reason', async ({
+  page,
+}) => {
+  await open(
+    page,
+    capabilityHandler((namespace) =>
+      namespace === 'orders'
+        ? {
+            authorization: 'forbidden',
+            capability: undefined,
+            dispatch: undefined,
+          }
+        : {},
+    ),
+  );
+  await expect(
+    page.getByText('You are not allowed to do this here'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Review delete of orders' }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: 'Review delete of default' }),
+  ).toBeEnabled();
+});
+
+test('[namespaces] a plan-only host keeps the review open and says every apply starts from a plan', async ({
+  page,
+}) => {
+  await open(
+    page,
+    capabilityHandler(() => ({ dispatch: 'review-plan-required' })),
+  );
+  await expect(
+    page.getByText('This action already goes through a reviewed plan'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Review delete of default' }),
+  ).toBeEnabled();
+});
+
+test('[namespaces] there is no Register namespace control and namespace.register is never requested', async ({
+  page,
+}) => {
+  const stub = await open(page, {});
+  await expect(page.getByRole('table')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /register namespace/i }),
+  ).toHaveCount(0);
+  await expect(page.getByText(/register namespace/i)).toHaveCount(0);
+  expect(
+    stub.requests.filter(
+      (request) => request.operation === 'namespace.register',
+    ),
+  ).toHaveLength(0);
+});
+
+test('[namespaces] the page reads only namespace.list and connection.capabilities until a review is opened', async ({
+  page,
+}) => {
+  const stub = await open(page, {});
+  await expect(page.getByRole('table')).toBeVisible();
+  const operations = new Set(stub.requests.map((request) => request.operation));
+  expect([...operations].sort()).toEqual([
+    'connection.capabilities',
+    'namespace.list',
+  ]);
+});
+
+test('[namespaces] has no layout problems on the connection namespaces route', async ({
+  page,
+}) => {
+  await open(page, {});
+  await expect(page.getByRole('table')).toBeVisible();
+  await assertNoOverlap(page);
+});
+
+test('[namespaces] the delete review names the resource and its state and lists what the plan does not cover', async ({
+  page,
+}) => {
+  await open(
+    page,
+    planHandlers(() => ({ data: { outcome: 'accepted' } })),
+  );
+  await page.getByRole('button', { name: 'Review delete of lab' }).click();
+  const review = page.getByRole('region', {
+    name: /Review: Delete namespace lab/,
+  });
+  await expect(
+    review.getByText('namespace lab', { exact: true }),
+  ).toBeVisible();
+  await expect(review.getByText('Registered', { exact: true })).toBeVisible();
+  const uncovered = review.locator('.list', {
+    hasText: 'What this plan does not cover',
+  });
+  await expect(uncovered).toContainText('Apply is not atomic.');
+  await expect(uncovered).toContainText(
+    'Deleting a namespace cannot be undone.',
+  );
+  await expect(
+    review.locator('.list', { hasText: 'If you apply it' }),
+  ).not.toContainText('cannot be undone');
+});
