@@ -7,6 +7,7 @@ export {
   createCommandOperation,
   type CommandOperationOptions,
 } from './command-operation.svelte.js';
+export { createDirectDispatch } from './direct-dispatch.svelte.js';
 export {
   operationPlanDriver,
   resetPlanDriver,

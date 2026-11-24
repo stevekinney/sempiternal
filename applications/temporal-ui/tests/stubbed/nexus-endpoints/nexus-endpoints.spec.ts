@@ -1,0 +1,373 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  accepted,
+  awkwardEndpoint,
+  endpointHandlers,
+  externalEndpoint,
+  listing,
+  planHandlers,
+  workerEndpoint,
+} from '../../fixtures/nexus-endpoints/endpoints.ts';
+import {
+  capabilityHandler,
+  installGatewayStub,
+  namespaceListHandler,
+  type Envelope,
+  type StubHandlers,
+} from '../../support/gateway-stub.ts';
+import { visit } from '../../support/navigation.ts';
+
+const list = '/connections/local/nexus-endpoints';
+const shellHandlers = namespaceListHandler(['default', 'payments']);
+
+async function open(page: Page, handlers: StubHandlers, path = list) {
+  const stub = await installGatewayStub(page, {
+    ...shellHandlers,
+    ...handlers,
+  });
+  await visit(page, path);
+  return stub;
+}
+
+const operations = (requests: Envelope[], id: string) =>
+  requests.filter((request) => request.operation === id);
+
+test('[nexus-endpoints] lists the endpoints that nexus-endpoint.list returns', async ({
+  page,
+}) => {
+  const { requests } = await open(page, endpointHandlers());
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Nexus endpoints' }),
+  ).toBeVisible();
+  const table = page.getByRole('table', { name: 'Nexus endpoints' });
+  await expect(
+    table.getByRole('rowheader', { name: /^payments/ }),
+  ).toBeVisible();
+  await expect(
+    table.getByRole('rowheader', { name: /^notifications/ }),
+  ).toBeVisible();
+  await expect(table.getByText('Charges and refunds')).toBeVisible();
+  expect(operations(requests, 'nexus-endpoint.list')).toHaveLength(1);
+});
+
+test('[nexus-endpoints] a worker target and an external target each render their own facts', async ({
+  page,
+}) => {
+  await open(page, endpointHandlers());
+  const table = page.getByRole('table', { name: 'Nexus endpoints' });
+  await expect(table.getByText('A worker')).toBeVisible();
+  await expect(table.getByText('An external service')).toBeVisible();
+  await expect(table.getByText('payments-nexus')).toBeVisible();
+  await expect(
+    table.getByRole('row').filter({ hasText: 'notifications' }),
+  ).toContainText('https://notify.internal/nexus');
+  await expect(
+    table.getByRole('button', {
+      name: 'Copy endpoint URL https://notify.internal/nexus',
+    }),
+  ).toBeVisible();
+});
+
+test('[nexus-endpoints] the namespace and task queue of a worker target link to pages that are not built yet', async ({
+  page,
+}) => {
+  await open(page, endpointHandlers());
+  await page.getByRole('link', { name: 'payments-nexus' }).click();
+  await expect(page.locator('[data-route-status="unbuilt"]')).toHaveAttribute(
+    'data-route-id',
+    'task-queue',
+  );
+  await page.goBack();
+  await expect(
+    page.getByRole('table', { name: 'Nexus endpoints' }),
+  ).toBeVisible();
+  await page
+    .getByRole('table', { name: 'Nexus endpoints' })
+    .getByRole('link', { name: 'payments', exact: true })
+    .last()
+    .click();
+  await expect(page.locator('[data-route-status="unbuilt"]')).toHaveAttribute(
+    'data-route-id',
+    'attention',
+  );
+});
+
+test('[nexus-endpoints] the detail route reads nexus-endpoint.describe with the endpointId parameter', async ({
+  page,
+}) => {
+  const { requests } = await open(
+    page,
+    endpointHandlers(),
+    `${list}/endpoint-payments`,
+  );
+  await expect(
+    page.getByRole('heading', { name: 'Endpoint payments' }),
+  ).toBeVisible();
+  const described = operations(requests, 'nexus-endpoint.describe');
+  expect(described).toHaveLength(1);
+  expect(described[0]?.input).toEqual({ endpointId: 'endpoint-payments' });
+  await expect(page.locator('tr[data-linked]')).toContainText('payments');
+});
+
+test('[nexus-endpoints] an identifier with a slash, a percent sign, a space and a non-ASCII character round-trips through the route', async ({
+  page,
+}) => {
+  const { requests } = await open(
+    page,
+    endpointHandlers([workerEndpoint, awkwardEndpoint]),
+  );
+  const link = page.getByRole('link', { name: 'awkward' });
+  await expect(link).toHaveAttribute(
+    'href',
+    `${list}/${encodeURIComponent('team/100% é ep')}`,
+  );
+  await link.click();
+  await expect(
+    page.getByRole('heading', { name: 'Endpoint awkward' }),
+  ).toBeVisible();
+  expect(
+    operations(requests, 'nexus-endpoint.describe').map(
+      (request) => request.input,
+    ),
+  ).toEqual([{ endpointId: 'team/100% é ep' }]);
+});
+
+test('[nexus-endpoints] the list route and the detail route both resolve, and an empty parameter is the list', async ({
+  page,
+}) => {
+  const { requests } = await open(page, endpointHandlers());
+  await expect(
+    page.getByRole('table', { name: 'Nexus endpoints' }),
+  ).toBeVisible();
+  expect(operations(requests, 'nexus-endpoint.describe')).toHaveLength(0);
+  await visit(page, `${list}/endpoint-notifications`);
+  await expect(
+    page.getByRole('heading', { name: 'Endpoint notifications' }),
+  ).toBeVisible();
+  await visit(page, `${list}/`);
+  await expect(
+    page.getByRole('table', { name: 'Nexus endpoints' }),
+  ).toBeVisible();
+  await expect(page.locator('[data-endpoint-detail]')).toHaveCount(0);
+  await expect(page.locator('[data-route-status="unbuilt"]')).toHaveCount(0);
+});
+
+test('[nexus-endpoints] an empty list renders the empty state', async ({
+  page,
+}) => {
+  await open(page, {
+    'nexus-endpoint.list': () => ({ data: listing([]) }),
+  });
+  await expect(
+    page.getByText('This server has no Nexus endpoints'),
+  ).toBeVisible();
+});
+
+test('[nexus-endpoints] a refused list renders the not-authorized reason', async ({
+  page,
+}) => {
+  await open(page, {
+    'nexus-endpoint.list': () => ({
+      error: {
+        code: 'FORBIDDEN',
+        message: 'No access.',
+        retry: 'do-not-retry',
+        outcome: 'not-dispatched',
+      },
+    }),
+  });
+  await expect(
+    page.getByText('You are not allowed to do this here'),
+  ).toBeVisible();
+});
+
+test('[nexus-endpoints] a page that fails after the first keeps the rows it read', async ({
+  page,
+}) => {
+  await open(page, {
+    'nexus-endpoint.list': (input) =>
+      (input as { cursor?: string }).cursor === undefined
+        ? { data: listing([workerEndpoint], 'next') }
+        : {
+            error: {
+              code: 'INVALID_RESPONSE',
+              message: 'The cursor did not advance.',
+              retry: 'do-not-retry',
+              outcome: 'rejected',
+            },
+          },
+  });
+  await expect(
+    page.getByText('The endpoint list stopped partway'),
+  ).toBeVisible();
+  await expect(page.getByText('Charges and refunds')).toBeVisible();
+});
+
+test('[nexus-endpoints] deleting goes through a reviewed plan whose apply sends the reviewed digest', async ({
+  page,
+}) => {
+  let applied = false;
+  const { requests } = await open(page, {
+    ...endpointHandlers(),
+    'nexus-endpoint.list': () => ({
+      data: listing(
+        applied ? [externalEndpoint] : [workerEndpoint, externalEndpoint],
+      ),
+    }),
+    ...planHandlers(() => {
+      applied = true;
+      return accepted();
+    }),
+  });
+  await page.getByRole('button', { name: 'Review deleting payments' }).click();
+  await page
+    .getByRole('button', { name: 'Apply plan: Delete endpoint' })
+    .click();
+  expect(operations(requests, 'plan.apply')).toHaveLength(0);
+  await page.getByRole('button', { name: /press again/i }).click();
+  await expect(
+    page.getByText("Temporal's list no longer shows payments."),
+  ).toBeVisible();
+  const prepared = operations(requests, 'plan.prepare');
+  expect(prepared[0]?.input).toEqual({
+    request: {
+      operation: 'nexus-endpoint.delete',
+      input: { endpointId: 'endpoint-payments', version: '4' },
+    },
+  });
+  const sent = operations(requests, 'plan.apply')[0]?.input as {
+    confirm: string;
+    plan: { digest: string };
+  };
+  expect(sent.confirm).toBe(sent.plan.digest);
+  await expect(
+    page
+      .getByRole('table', { name: 'Nexus endpoints' })
+      .getByRole('rowheader', { name: /^payments/ }),
+  ).toHaveCount(0);
+});
+
+test('[nexus-endpoints] the review offers the direct command where the host allows it, and sends it with no plan', async ({
+  page,
+}) => {
+  const { requests } = await open(page, {
+    ...endpointHandlers(),
+    ...planHandlers(() => accepted()),
+    'nexus-endpoint.delete': () => ({
+      data: { outcome: 'accepted', observation: {} },
+    }),
+  });
+  await page.getByRole('button', { name: 'Review deleting payments' }).click();
+  await expect(
+    page.getByText('This host also runs nexus-endpoint.delete directly', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Run it directly' }).click();
+  await page.getByRole('button', { name: /press again/i }).click();
+  await expect(page.getByText('Sent without a review')).toBeVisible();
+  expect(operations(requests, 'nexus-endpoint.delete')[0]?.input).toEqual({
+    endpointId: workerEndpoint.id,
+    version: workerEndpoint.version,
+  });
+  expect(operations(requests, 'plan.apply')).toHaveLength(0);
+});
+
+test('[nexus-endpoints] a plan-only host offers no direct command and says so', async ({
+  page,
+}) => {
+  await open(page, {
+    ...endpointHandlers(),
+    'connection.capabilities': capabilityHandler('review-plan-required'),
+    ...planHandlers(() => accepted()),
+  });
+  await page.getByRole('button', { name: 'Review deleting payments' }).click();
+  await expect(
+    page.getByText('nexus-endpoint.delete is plan-only on this host'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Run it directly' }),
+  ).toHaveCount(0);
+});
+
+test('[nexus-endpoints] an update rejected because the endpoint version changed underneath you renders the changed copy', async ({
+  page,
+}) => {
+  const { requests } = await open(page, {
+    ...endpointHandlers(),
+    ...planHandlers(() => ({
+      error: {
+        code: 'CONFLICT',
+        message: 'The reviewed state changed before apply.',
+        retry: 'do-not-retry',
+        outcome: 'not-dispatched',
+      },
+    })),
+  });
+  await page.getByRole('button', { name: 'Review deleting payments' }).click();
+  await expect(page.getByText('Temporal checks the version')).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Apply plan: Delete endpoint' })
+    .click();
+  await page.getByRole('button', { name: /press again/i }).click();
+  await expect(
+    page.getByText('The reviewed state changed before apply.'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Prepare a new plan to review the state as it is now.'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Prepare a new plan' }),
+  ).toBeVisible();
+  expect(operations(requests, 'plan.apply')).toHaveLength(1);
+});
+
+test('[nexus-endpoints] an unknown outcome of the delete renders no retry control', async ({
+  page,
+}) => {
+  await open(page, {
+    ...endpointHandlers(),
+    ...planHandlers(() => ({
+      error: {
+        code: 'UNKNOWN_OUTCOME',
+        message: 'The answer was lost.',
+        retry: 'reconcile-first',
+        outcome: 'unknown',
+      },
+    })),
+  });
+  await page.getByRole('button', { name: 'Review deleting payments' }).click();
+  await page
+    .getByRole('button', { name: 'Apply plan: Delete endpoint' })
+    .click();
+  await page.getByRole('button', { name: /press again/i }).click();
+  await expect(
+    page.getByText('The outcome of this request is not known'),
+  ).toBeVisible();
+  const review = page.locator('section[aria-labelledby="review-title"]');
+  await expect(
+    review.getByRole('button', { name: /retry|try again/i }),
+  ).toHaveCount(0);
+});
+
+test('[nexus-endpoints] no New endpoint control exists and neither nexus-endpoint.create nor nexus-endpoint.update is requested', async ({
+  page,
+}) => {
+  const { requests } = await open(page, endpointHandlers());
+  await expect(
+    page.getByRole('table', { name: 'Nexus endpoints' }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /new endpoint/i })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole('link', { name: /new endpoint/i })).toHaveCount(
+    0,
+  );
+  expect(
+    requests.filter((request) =>
+      ['nexus-endpoint.create', 'nexus-endpoint.update'].includes(
+        request.operation,
+      ),
+    ),
+  ).toHaveLength(0);
+});

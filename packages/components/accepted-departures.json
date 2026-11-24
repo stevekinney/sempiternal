@@ -41,6 +41,14 @@
       "summary": "Example controls and sample-only captions (the unfiltered-attributes caption and the Worker version, example label) are not shipped; the pages read real data."
     },
     {
+      "id": "plan-review-endpoint-evidence",
+      "summary": "The Nexus endpoint delete review words the Version row with the real version (v4, the version you reviewed) and adds an Endpoint ID row, because the review carries the data it acts on instead of the prototype's sample wording."
+    },
+    {
+      "id": "nexus-endpoint-name-links-to-detail",
+      "summary": "The endpoint name in the Nexus endpoints list is a link to the read-only detail view the read-only-detail-views departure adds, so it takes Cinder's link style instead of the prototype's bold monospace text. The detail view shows the identity, version, handler, address, timestamps and a labelled description, and sits above the list."
+    },
+    {
       "id": "kept-by-this-app-tab-local-history",
       "summary": "Kept by this app is read as tab-local command history."
     },
