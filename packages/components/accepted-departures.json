@@ -50,7 +50,7 @@
     },
     {
       "id": "row-action-label-is-short",
-      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin…', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
+      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin\u2026', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
     },
     {
       "id": "kept-by-this-app-tab-local-history",
@@ -74,7 +74,7 @@
     },
     {
       "id": "namespaces-breadcrumb-scope-is-unselected",
-      "summary": "On this connection-level route no namespace is selected, so the breadcrumb's namespace control reads its placeholder 'Namespace' where the prototype shows the sample value 'default'. The prototype never draws an unselected scope."
+      "summary": "On a connection-level route (Namespaces, Nexus endpoints, Clusters) no namespace is selected, so the breadcrumb's namespace control reads its placeholder 'Choose a namespace' (cut short on a phone) where the prototype shows the sample value 'default'. The prototype never draws an unselected scope."
     },
     {
       "id": "plan-review-direct-command-is-quiet",
@@ -238,6 +238,18 @@
     {
       "id": "journal-host-receipt-time-not-recorded",
       "summary": "A Workflow start the host keeps a receipt for shows 'Time not recorded' where the prototype draws a time. The receipt store records no time, and the page does not invent one."
+    },
+    {
+      "id": "prototype-annotation-chrome-not-shipped",
+      "summary": "The prototype's annotation chrome (the Route line, the Design prototype banner, the Design notes switch and the Design navigation group) documents the design and is not part of the product, so no shipped page draws it."
+    },
+    {
+      "id": "clusters-cursor-repeat-state-not-drawn",
+      "summary": "The prototype does not draw the state where the server's cluster cursor repeats. The app keeps the first page behind a warning callout, 'The cluster list stopped partway', in the style of the page's other warnings, and offers no retry."
+    },
+    {
+      "id": "journal-start-receipt-copy-is-factual",
+      "summary": "An unconfirmed Workflow start reads that the receipt never recorded which run accepted it and that the request may or may not have reached Temporal, where the prototype says the request timed out. The host receipt does not record a timeout, so the page does not claim one."
     }
   ]
 }

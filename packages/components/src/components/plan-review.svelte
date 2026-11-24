@@ -234,7 +234,7 @@
     >
       {#if copy.nativeRecheck}
         Applying sends the version you reviewed to Temporal with the delete, so
-        Temporal itself refuses it if the target changed since you looked.
+        Temporal itself refuses it if the endpoint changed since you looked.
       {:else}
         Applying checks the digest, asks the host for authorization again, and
         compares the current state with the evidence above. The state can still
@@ -329,7 +329,7 @@
 
     {#if planning.stage === 'failed' && error}
       <Callout variant="warning" title={error.message}>
-        {#if !expired}{error.code}.{' '}{/if}{#if error.outcome === 'not-dispatched'}Nothing
+        {error.code}.{' '}{#if error.outcome === 'not-dispatched'}Nothing
           was sent to Temporal (outcome: not-dispatched). {expired
             ? 'Prepare a new plan and review it again.'
             : 'Prepare a new plan to review the state as it is now.'}{:else}The

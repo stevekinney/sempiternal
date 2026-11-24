@@ -90,6 +90,19 @@ test('fails an unknown row id and an unknown verdict', () => {
   }
 });
 
+test('a departure may name several accepted departures and each must exist', () => {
+  const root = fixture(
+    'demo#layout | departure | known-departure, known-departure\ndemo#extra-state | departure | known-departure, invented-departure\n',
+  );
+  try {
+    const problems = checkDesignReview(root, 'demo');
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /demo#extra-state .*"invented-departure"/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('passes with a verdict for every row and an accepted departure', () => {
   const root = fixture(
     'demo#layout | match | ok\ndemo#extra-state | departure | known-departure\n',

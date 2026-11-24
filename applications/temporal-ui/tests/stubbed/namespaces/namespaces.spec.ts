@@ -107,7 +107,13 @@ test('[namespaces] a deletion plan that expired before apply says so and is neve
   await expect(
     page.getByText('Prepare a new plan and review it again.'),
   ).toBeVisible();
-  await expect(page.getByText('CONFLICT')).toHaveCount(0);
+  await expect(
+    page.getByRole('complementary', {
+      name: 'The plan expired during validation.',
+    }),
+  ).toContainText(
+    'CONFLICT. Nothing was sent to Temporal (outcome: not-dispatched).',
+  );
   await expect(
     page.getByRole('status', { name: 'Apply progress' }),
   ).toHaveCount(0);

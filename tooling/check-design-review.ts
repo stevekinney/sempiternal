@@ -4,7 +4,7 @@
 //
 //   <row id> | match | departure | not-applicable | <note>
 //
-// A `departure` verdict names an accepted departure in its note. The review itself is a judgment;
+// A `departure` verdict names its accepted departures in its note, comma-separated. The review itself is a judgment;
 // this proves it was completed and recorded: no row is missing a verdict, no row id is unknown, and
 // no departure is outside `packages/components/accepted-departures.json`.
 //
@@ -55,10 +55,14 @@ export function checkDesignReview(
     if (!known.has(row)) problems.push(`${row} is not a design row`);
     if (!verdicts.has(verdict))
       problems.push(`${row} has the unknown verdict "${verdict}"`);
-    if (verdict === 'departure' && !departures.has(note))
-      problems.push(
-        `${row} is a departure ("${note}") that is not in accepted-departures.json`,
-      );
+    if (verdict === 'departure') {
+      for (const id of note.split(',').map((part) => part.trim())) {
+        if (!departures.has(id))
+          problems.push(
+            `${row} is a departure ("${id}") that is not in accepted-departures.json`,
+          );
+      }
+    }
   }
   const recorded = new Set(lines.map((line) => line.row));
   for (const route of selected) {
