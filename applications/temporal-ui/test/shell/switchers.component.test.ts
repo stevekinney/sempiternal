@@ -137,3 +137,34 @@ test('the namespace switcher lists the new connection after the connection chang
     .toEqual(['billing', 'default']);
   expect(second.reads).toContain('namespace.list');
 });
+
+const shownText = (id: string) => {
+  const select = page
+    .getByRole('combobox', { name: id })
+    .element() as HTMLSelectElement;
+  return select.selectedOptions[0]?.textContent?.trim();
+};
+
+test('with no connection in scope the connection switcher says to choose one instead of reading blank', async () => {
+  await render(ConnectionSwitcher, {
+    profiles,
+    connectionId: undefined,
+    onChoose: () => {},
+  });
+  expect(shownText('Connection')).toBe('Choose a connection');
+  expect(
+    (
+      page
+        .getByRole('combobox', { name: 'Connection' })
+        .element() as HTMLSelectElement
+    )
+      .querySelector('option[value=""]')
+      ?.hasAttribute('disabled'),
+  ).toBe(true);
+});
+
+test('with a connection but no namespace in scope the namespace switcher says to choose one', async () => {
+  const { transport } = stubbedTransport(['default']);
+  await render(NamespaceSwitcherHost, { transport, onChoose: () => {} });
+  await expect.poll(() => shownText('Namespace')).toBe('Choose a namespace');
+});

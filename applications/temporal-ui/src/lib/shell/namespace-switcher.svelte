@@ -48,7 +48,18 @@
   placeholder={status ?? 'Choose a namespace'}
   disabled={connectionId === undefined}
   value={namespace ?? ''}
-  options={names.map((name) => ({ value: name, label: name }))}
+  options={[
+    ...(namespace === undefined
+      ? [
+          {
+            value: '',
+            label: status ?? 'Choose a namespace',
+            disabled: true,
+          },
+        ]
+      : []),
+    ...names.map((name) => ({ value: name, label: name })),
+  ]}
   onValueChange={(next: string) =>
     next !== '' && next !== namespace && onChoose(next)}
 />

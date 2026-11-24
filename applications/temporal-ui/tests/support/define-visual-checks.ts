@@ -39,6 +39,23 @@ export function defineVisualChecks({
           await fixture?.(page);
           await visit(page, path);
           await ready?.(page);
+          // A section that opens by itself animates its height, so the page is measured only once
+          // its height has held still for ten frames.
+          await page.evaluate(
+            () =>
+              new Promise<void>((resolve) => {
+                let height = -1;
+                let still = 0;
+                const frame = () => {
+                  const next = document.documentElement.scrollHeight;
+                  still = next === height ? still + 1 : 0;
+                  height = next;
+                  if (still >= 10) resolve();
+                  else requestAnimationFrame(frame);
+                };
+                frame();
+              }),
+          );
           await expect(page.locator('main')).toBeVisible();
           await assertNoOverlap(page);
           // Kept under test-results/ for the milestone's design review.
