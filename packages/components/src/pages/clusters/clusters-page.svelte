@@ -121,7 +121,6 @@
       headingLevel={2}
       title="No clusters are listed"
       description="Temporal listed no cluster, not even this server, so there is nothing to review."
-      kind="first-use"
     />
   {:else}
     <FitTable
@@ -132,7 +131,7 @@
         { key: 'address', label: 'Frontend address', custom: true },
         { key: 'connection', label: 'Connection', custom: true },
         { key: 'replication', label: 'Replication', custom: true },
-        { key: 'actions', label: 'Actions', custom: true },
+        { key: 'actions', label: 'Actions', custom: true, controls: 'fit' },
       ]}
       {rows}
     >
@@ -158,9 +157,9 @@
           />
         {:else if key === 'actions'}
           {#if row.role === 'This cluster'}
-            <span class="muted">This server</span>
+            <span class="muted note">This server</span>
           {:else if row.role === undefined}
-            <span class="muted">Not known until this server answers</span>
+            <span class="muted note">Not known until this server answers</span>
           {:else}
             <Button
               variant="secondary"
@@ -191,5 +190,12 @@
 <style>
   .muted {
     color: var(--cinder-text-muted);
+  }
+  /* The words that stand in for a button take a button's height, so the row is as tall as the
+     rows that have one, and sit on the same baseline. */
+  .note {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--cinder-control-height-sm);
   }
 </style>

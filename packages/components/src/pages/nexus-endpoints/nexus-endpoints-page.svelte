@@ -136,7 +136,6 @@
       headingLevel={2}
       title="This server has no Nexus endpoints"
       description="A Nexus call needs an endpoint to route it. None is registered on this connection."
-      kind="first-use"
     />
   {:else}
     <FitTable
@@ -146,7 +145,7 @@
         { key: 'kind', label: 'Handled by', custom: true },
         { key: 'target', label: 'Routes to', custom: true },
         { key: 'version', label: 'Version', custom: true },
-        { key: 'actions', label: 'Actions', custom: true },
+        { key: 'actions', label: 'Actions', custom: true, controls: 'fit' },
       ]}
       {rows}
       {...selected === undefined ? {} : { linkedId: selected }}
@@ -180,19 +179,17 @@
         {:else if key === 'version'}
           <Badge size="sm" monospace>v{String(value)}</Badge>
         {:else if key === 'actions'}
-          <span class="raised">
-            <Button
-              variant="secondary"
-              size="sm"
-              label={`Review deleting ${endpoint.name}`}
-              onclick={() =>
-                (reviewing = {
-                  id: endpoint.id,
-                  name: endpoint.name,
-                  version: endpoint.version,
-                })}
-            />
-          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            label={`Review deleting ${endpoint.name}`}
+            onclick={() =>
+              (reviewing = {
+                id: endpoint.id,
+                name: endpoint.name,
+                version: endpoint.version,
+              })}
+          />
         {/if}
       {/snippet}
     </FitTable>
