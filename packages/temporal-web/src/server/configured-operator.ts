@@ -1,4 +1,4 @@
-import { Client, Connection } from '@temporalio/client';
+import { Client } from '@temporalio/client';
 import { createHash, randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -25,6 +25,7 @@ import {
 } from '../operator-receipts.js';
 import type { RequestContext } from './authorization.js';
 import { createRemotePayloadCodec } from './codec-server.js';
+import { lazyTemporalConnection } from './connection.js';
 import { diagnoseTemporalConnection } from './doctor.js';
 import {
   createTemporalOperator,
@@ -68,7 +69,7 @@ export async function withConfiguredTemporalOperator<Result>(
     ? { payloadCodecs: [createRemotePayloadCodec(codec)] }
     : undefined;
   const tls = await readOperatorTls(settings);
-  const connection = Connection.lazy({
+  const connection = lazyTemporalConnection({
     address: settings.address,
     tls,
     // The operation envelope reports ambiguous dispatches to the caller for reconciliation.

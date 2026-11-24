@@ -2,7 +2,7 @@
 
 `temporal-web` lets an application expose a scoped subset of self-hosted Temporal to browser clients. The core defines operation schemas and normalization. Your server owns the official SDK client, authorization, and the operations it installs. Use Node for the server entry point. The browser can use the root, HTTP, and codec entry points.
 
-Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. Install `temporal-cli` for the `sempiternal` command or `temporal-mcp` for the standalone STDIO server. The integration fixtures use Node 22.23.2, the Temporal TypeScript SDK 1.26.0, and Temporal Server 1.32.2. [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
+Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. Install `temporal-cli` for the `sempiternal` command or `temporal-mcp` for the standalone STDIO server. The integration fixtures use Node 26.13.1, the Temporal TypeScript SDK 1.26.0, and Temporal Server 1.32.2. [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
 
 ## `temporal-web`
 
@@ -372,6 +372,7 @@ export function readWorkflowPage(
 | Export | Contract |
 | --- | --- |
 | `connectTemporal`, `TemporalConnection`, `scopedCall` | Create and close a Node SDK connection, use its service client, and propagate one operation's deadline and cancellation signal. |
+| `lazyTemporalConnection`, `connectTemporalConnection` | Create a lazy or connected Node SDK `Connection` that also works over TLS to an IP-literal address on Node.js 26. Node.js 26 rejects an IP address as the TLS ServerName, so these connections send the reserved name `ip-address.invalid` and verify the certificate against the IP address. Other connections pass to the SDK unchanged. |
 | `Access`, `AuthorizationCheck`, `RequestContext`, `createAuthorizationScopes` | Derive the trusted principal, grant or deny actions against resource references, and create or revoke opaque session scope identifiers. |
 | `createSessionRefresh` | Coalesce a host-supplied refresh callback per session. Use `current`, `replace`, `refresh`, and `logout` to own the state and invalidate previous sessions with `onReplace`. |
 | `installWorkerDiagnosis` | Wrap installed operations so that each one with `requiresWorker` reports the task queue's recent pollers when it times out. It holds back up to a quarter of the deadline, at most 2 seconds, for the diagnosis. `createTemporalOperator` applies it. |

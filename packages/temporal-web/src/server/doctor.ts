@@ -1,12 +1,12 @@
 import { createConnection, isIP } from 'node:net';
 import type { Socket } from 'node:net';
 import { checkServerIdentity, connect as connectTLS } from 'node:tls';
-import { Connection } from '@temporalio/client';
 import type { TLSConfig } from '@temporalio/client';
 import type { createHttpCodec } from '../codecs.js';
 import type { DoctorCheck, DoctorReport } from '../doctor.js';
 import { TemporalOperationError } from '../protocol.js';
 import { isLiteralLoopback } from '../operator-configuration.js';
+import { lazyTemporalConnection } from './connection.js';
 
 export type DoctorConnectionOptions = {
   address: string;
@@ -200,7 +200,7 @@ async function checkTemporal(
     };
   }
 
-  const connection = Connection.lazy({
+  const connection = lazyTemporalConnection({
     address: options.address,
     tls: options.tls,
     apiKey: token,
