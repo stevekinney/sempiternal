@@ -48,7 +48,7 @@
   <Dropdown id="scope-connection">
     <Dropdown.Trigger
       variant="ghost"
-      size="md"
+      size="sm"
       caretVisible={false}
       aria-label={`Connection: ${connectionId ?? 'none chosen'}`}
     >
@@ -83,7 +83,7 @@
   <Dropdown id="scope-namespace">
     <Dropdown.Trigger
       variant="ghost"
-      size="md"
+      size="sm"
       disabled={connectionId === undefined}
       aria-label={`Namespace: ${namespace ?? 'none chosen'}`}
     >
@@ -116,7 +116,8 @@
   }
   .scope :global(.separator) {
     color: var(--cinder-text-muted);
-    /* The slash sits between the two trigger faces, which keep their own padding. */
+    /* The slash sits flush between the two trigger faces, so each word is one trigger padding away
+       from it on either side. Pulling it in further would make the two triggers overlap. */
     user-select: none;
   }
 </style>
