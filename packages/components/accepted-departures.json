@@ -50,7 +50,7 @@
     },
     {
       "id": "row-action-label-is-short",
-      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin…', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
+      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin\u2026', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
     },
     {
       "id": "kept-by-this-app-tab-local-history",
@@ -266,6 +266,26 @@
     {
       "id": "journal-observation-copy-follows-the-read",
       "summary": "An observation names what the read returns: the update's stage (accepted, where the prototype sample says completed) and the batch state and counts. A failure count appears only when there is one, as the prototype words it."
+    },
+    {
+      "id": "workflow-chain-description-is-plain",
+      "summary": "The page description reads 'Every run of this workflow id, newest first.' where the prototype describes the sample account entity ('An account entity that continues as new after each batch of deposits'). A workflow id carries no description, so the line says what the page lists."
+    },
+    {
+      "id": "workflow-chain-build-reasons-not-derived",
+      "summary": "The runs on the rail carry no Kept its pin, Upgraded or Ramped badge and no sentence about why a run is on its build. The prototype draws them for sample runs; the reads the page makes (workflow.describe, workflow.trace, workflow.search) do not say whether a run kept a pin, upgraded or was ramped, so the shipped rail shows the build and the separator where it changed."
+    },
+    {
+      "id": "workflow-chain-sample-copy-removed",
+      "summary": "The sample-only copy is not shipped: the 'Builds are an example' caption under Runs, the Example parent and child row at the end of the relations table and the caption that explains it. The relations table lists only the edges the trace returned, with one caption saying where a successor and a parent and child relation are read from."
+    },
+    {
+      "id": "workflow-chain-states-from-the-read",
+      "summary": "The page says what each read established where the prototype draws sample runs only: a neutral callout when earlier runs aged out of retention, a line under a run whose description was not found, refused or whose workflow task has not completed, a line when the trace could not be read, and a warning when Visibility could not list the runs. The runs and the trace still draw as in the prototype."
+    },
+    {
+      "id": "workflow-chain-rail-follows-the-read",
+      "summary": "The rail's Runs value names the earlier runs' statuses when they are not all Continued as new, Events across all runs says how many runs report a count when some do not, and the Build changes and Builds rows are absent for a chain that reported no build. The prototype's sample chain always shows the same three values."
     }
   ]
 }

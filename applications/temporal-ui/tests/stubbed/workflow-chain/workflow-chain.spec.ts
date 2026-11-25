@@ -1,0 +1,436 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  installGatewayStub,
+  type StubHandlers,
+} from '../../support/gateway-stub.ts';
+import { assertNoOverlap } from '../../support/layout-assertions.ts';
+import { visit } from '../../support/navigation.ts';
+import {
+  buildMoves,
+  chainHandlers,
+  chainPath,
+  runIdOf,
+  shortChain,
+  shortOf,
+  workflowId,
+  type ChainOptions,
+} from '../../fixtures/workflow-chain/stub-data.ts';
+
+async function open(
+  page: Page,
+  options: ChainOptions,
+  handlers: StubHandlers = {},
+  path = chainPath,
+) {
+  const stub = await installGatewayStub(page, {
+    ...chainHandlers(options),
+    ...handlers,
+  });
+  await visit(page, path);
+  await expect(
+    page.getByRole('heading', { level: 1, name: workflowId }),
+  ).toBeVisible();
+  return stub;
+}
+
+const timeline = (page: Page) =>
+  page.getByRole('list', { name: 'Runs in this chain' });
+
+test('[workflow-chain] reads the chain, the runs, the trace and each run description', async ({
+  page,
+}) => {
+  const stub = await open(page, { runs: shortChain });
+  await expect(timeline(page).getByText(`Run ${shortOf(3)}`)).toBeVisible();
+  await expect
+    .poll(() => new Set(stub.requests.map((request) => request.operation)).size)
+    .toBeGreaterThanOrEqual(4);
+  const operations = new Set(stub.requests.map((request) => request.operation));
+  expect([...operations].sort()).toEqual([
+    'namespace.list',
+    'workflow.describe',
+    'workflow.search',
+    'workflow.trace',
+  ]);
+  const chainRead = stub.requests.find(
+    (request) =>
+      request.operation === 'workflow.describe' &&
+      (request.input as { selector: { kind: string } }).selector.kind ===
+        'workflow-chain',
+  );
+  expect(chainRead?.input).toEqual({
+    selector: {
+      kind: 'workflow-chain',
+      connectionId: 'local',
+      namespace: 'default',
+      workflowId,
+    },
+  });
+  const search = stub.requests.find(
+    (request) => request.operation === 'workflow.search',
+  );
+  expect(search?.input).toMatchObject({
+    criteria: { namespace: 'default', query: `WorkflowId = '${workflowId}'` },
+  });
+});
+
+test('[workflow-chain] a trace that stopped at its run limit names maxRuns and maxEventsPerRun and says which runs were not read', async ({
+  page,
+}) => {
+  await open(page, { runs: buildMoves });
+  const callout = page.getByRole('complementary', {
+    name: 'The trace stopped early',
+  });
+  await expect(callout).toContainText('It inspected 8 of 9 runs');
+  await expect(callout).toContainText('maxRuns is 8');
+  await expect(callout).toContainText('The oldest run is not inspected');
+  await expect(callout).toContainText('maxRuns');
+  await expect(callout).toContainText('maxEventsPerRun');
+  await expect(
+    timeline(page).getByText(
+      'Not inspected: the trace stopped before this run',
+    ),
+  ).toHaveCount(1);
+});
+
+test('[workflow-chain] a trace read to the end of every run says it is complete', async ({
+  page,
+}) => {
+  await open(page, { runs: shortChain });
+  await expect(page.getByText('The trace is complete')).toBeVisible();
+  await expect(page.getByText('The trace stopped early')).toHaveCount(0);
+  await expect(
+    page.getByText('within maxRuns 8 and maxEventsPerRun 500'),
+  ).toBeVisible();
+});
+
+test('[workflow-chain] choosing tighter limits reads the trace again with them and keeps the choice in the address', async ({
+  page,
+}) => {
+  const stub = await open(page, { runs: shortChain });
+  await page.getByLabel('Trace limits').selectOption('tight');
+  await expect(page.getByText('The trace stopped early')).toBeVisible();
+  await expect(page).toHaveURL(/trace=tight/);
+  const traces = stub.requests.filter(
+    (request) => request.operation === 'workflow.trace',
+  );
+  expect(traces.at(-1)?.input).toMatchObject({
+    maxRuns: 8,
+    maxEventsPerRun: 10,
+  });
+  await expect(
+    timeline(page)
+      .getByText(/History partial: 10 of 11 events inspected/)
+      .first(),
+  ).toBeVisible();
+});
+
+test('[workflow-chain] a chain that is still running shows its Current run and a build that is not yet known', async ({
+  page,
+}) => {
+  await open(page, {
+    runs: [
+      {
+        number: 1,
+        events: 11,
+        build: { deployment: 'accounts', buildId: '2026.11.13' },
+      },
+      { number: 2, status: 'running', events: 3 },
+    ],
+  });
+  const newest = timeline(page).locator(`[data-run-id="${runIdOf(2)}"]`);
+  await expect(newest).toContainText('Running');
+  await expect(newest).toContainText('Current run');
+  await expect(newest).toContainText('3 events');
+  await expect(newest).toContainText(
+    'Build not known yet: this run has not completed a workflow task',
+  );
+  await expect(newest).toContainText('Still open');
+  await expect(
+    timeline(page).locator(`[data-run-id="${runIdOf(1)}"]`),
+  ).not.toContainText('Current run');
+});
+
+test('[workflow-chain] a run that has not completed a workflow task says its build is not known and draws no build change', async ({
+  page,
+}) => {
+  await open(page, {
+    runs: [
+      {
+        number: 1,
+        events: 11,
+        build: { deployment: 'accounts', buildId: '2026.11.13' },
+      },
+      { number: 2, status: 'running', events: 2 },
+    ],
+  });
+  await expect(page.getByText('Build not known yet')).toHaveCount(1);
+  await expect(page.getByText(/Build changed from/)).toHaveCount(0);
+});
+
+test('[workflow-chain] a separator marks only the places where neighbouring builds differ, and the builds come from the descriptions', async ({
+  page,
+}) => {
+  await open(page, { runs: buildMoves });
+  await expect(page.getByText(/^Build changed from/)).toHaveCount(2);
+  await expect(
+    page.getByText('Build changed from 2026.11.13 to 2026.11.20'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Build changed from 2026.11.06 to 2026.11.13'),
+  ).toBeVisible();
+  const rail = page.getByRole('complementary', { name: 'Chain details' });
+  await expect(rail).toContainText(
+    '2026.11.06 for 3 runs, then 2026.11.13 for 4 runs, then 2026.11.20 for 2 runs',
+  );
+  await expect(rail.getByText('Build changes')).toBeVisible();
+});
+
+test('[workflow-chain] other builds in the descriptions give other separators and other labels', async ({
+  page,
+}) => {
+  await open(page, {
+    runs: [
+      {
+        number: 1,
+        events: 11,
+        build: { deployment: 'accounts', buildId: 'alpha' },
+      },
+      {
+        number: 2,
+        events: 11,
+        build: { deployment: 'accounts', buildId: 'alpha' },
+      },
+      {
+        number: 3,
+        status: 'completed',
+        events: 11,
+        build: { deployment: 'accounts', buildId: 'beta' },
+      },
+    ],
+  });
+  await expect(
+    page.getByText('Build changed from alpha to beta'),
+  ).toBeVisible();
+  await expect(page.getByText(/^Build changed from/)).toHaveCount(1);
+  await expect(page.getByText('2026.11')).toHaveCount(0);
+});
+
+test('[workflow-chain] a chain whose earlier runs aged out of retention says where the build changed is not known', async ({
+  page,
+}) => {
+  await open(page, {
+    runs: [
+      { number: 1, agedOut: true },
+      { number: 2, agedOut: true },
+      {
+        number: 3,
+        events: 11,
+        build: { deployment: 'accounts', buildId: '2026.11.13' },
+      },
+      {
+        number: 4,
+        status: 'completed',
+        events: 11,
+        build: { deployment: 'accounts', buildId: '2026.11.20' },
+      },
+    ],
+  });
+  await expect(
+    page.getByText('Earlier runs aged out of retention'),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      '2 runs have no History left, so where the build changed before it is not known.',
+    ),
+  ).toBeVisible();
+  const oldest = timeline(page).locator(`[data-run-id="${runIdOf(1)}"]`);
+  await expect(oldest).toContainText('Build not known: its History is gone');
+  await expect(oldest).toContainText('History aged out of retention');
+  // Only the two runs whose builds were read are compared.
+  await expect(page.getByText(/^Build changed from/)).toHaveCount(1);
+});
+
+test('[workflow-chain] a chain that never used worker versioning shows no builds at all', async ({
+  page,
+}) => {
+  await open(page, {
+    runs: [
+      { number: 1, events: 11 },
+      { number: 2, events: 11 },
+      { number: 3, status: 'completed', events: 11 },
+    ],
+  });
+  await expect(
+    page.getByText(
+      'No run of this chain reported a worker build, so none is shown.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(/Build changed from/)).toHaveCount(0);
+  const rail = page.getByRole('complementary', { name: 'Chain details' });
+  await expect(rail.getByText('Build changes')).toHaveCount(0);
+  await expect(rail.getByText('Builds, oldest first')).toHaveCount(0);
+  await expect(page.getByText('Build not known')).toHaveCount(0);
+});
+
+test('[workflow-chain] each edge links to the run and Event that established it, and the history route is not built yet', async ({
+  page,
+}) => {
+  await open(page, { runs: shortChain });
+  const table = page.getByRole('table', { name: 'Relations between runs' });
+  const link = table.getByRole('link', {
+    name: `Event 11 in run ${shortOf(1)}`,
+  });
+  const base = `${chainPath}/runs/${runIdOf(1)}/history`;
+  await expect(link).toHaveAttribute('href', `${base}?event=11`);
+  await expect(
+    table.getByRole('link', { name: `Event 11 in run ${shortOf(2)}` }),
+  ).toHaveAttribute('href', `${chainPath}/runs/${runIdOf(2)}/history?event=11`);
+  await visit(page, `${base}?event=11`);
+  await expect(page.locator('[data-route-id="run-history"]')).toBeVisible();
+  await expect(page.locator('[data-route-status="unbuilt"]')).toBeVisible();
+});
+
+test('[workflow-chain] the runs in the relations table link to their run page, which is not built yet', async ({
+  page,
+}) => {
+  await open(page, { runs: shortChain });
+  const table = page.getByRole('table', { name: 'Relations between runs' });
+  const from = table.getByRole('link', { name: shortOf(1), exact: true });
+  await expect(from).toHaveAttribute('href', `${chainPath}/runs/${runIdOf(1)}`);
+  await visit(page, `${chainPath}/runs/${runIdOf(1)}`);
+  await expect(page.locator('[data-route-id="run-now"]')).toBeVisible();
+});
+
+test('[workflow-chain] the rail links the workflow type and the runs to Executions filtered by what they share', async ({
+  page,
+}) => {
+  await open(page, { runs: shortChain });
+  const rail = page.getByRole('complementary', { name: 'Chain details' });
+  const typeLink = rail.getByRole('link', { name: /Workflow type/ });
+  await expect(typeLink).toHaveAttribute(
+    'href',
+    `/connections/local/namespaces/default/executions?query=${encodeURIComponent("WorkflowType = 'account'")}`,
+  );
+  await expect(rail.getByRole('link', { name: /Runs/ })).toHaveAttribute(
+    'href',
+    `/connections/local/namespaces/default/executions?query=${encodeURIComponent(`WorkflowId = '${workflowId}'`)}`,
+  );
+  await expect(rail).toContainText('3, each one but the last');
+  await expect(rail).toContainText('Events across all runs');
+  await expect(rail).toContainText('33');
+});
+
+test('[workflow-chain] a workflow id that has no run says so instead of drawing an empty chain', async ({
+  page,
+}) => {
+  await installGatewayStub(page, {
+    ...chainHandlers({ runs: shortChain }),
+    'workflow.describe': () => ({
+      error: {
+        code: 'NOT_FOUND',
+        message: 'Workflow execution not found.',
+        retry: 'do-not-retry',
+        outcome: 'not-dispatched',
+      },
+    }),
+  });
+  await visit(page, chainPath);
+  await expect(
+    page.getByText(`No workflow with the id ${workflowId}`),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Read again' })).toHaveCount(0);
+});
+
+test('[workflow-chain] a trace that could not be read keeps the runs and says what failed', async ({
+  page,
+}) => {
+  await open(page, { runs: shortChain, traceFails: 'UNAVAILABLE' });
+  await expect(
+    page.getByRole('complementary', { name: 'The trace could not be read' }),
+  ).toBeVisible();
+  await expect(timeline(page).getByText(`Run ${shortOf(3)}`)).toBeVisible();
+  await expect(
+    timeline(page)
+      .getByText('Not inspected: the trace could not be read')
+      .first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('table', { name: 'Relations between runs' }),
+  ).toHaveCount(0);
+});
+
+test('[workflow-chain] a listing that failed keeps the newest run and says what failed', async ({
+  page,
+}) => {
+  await open(page, { runs: shortChain, listingFails: 'UNAVAILABLE' });
+  await expect(
+    page.getByRole('complementary', {
+      name: 'The list of runs could not be read',
+    }),
+  ).toBeVisible();
+  await expect(timeline(page).getByText(`Run ${shortOf(3)}`)).toBeVisible();
+});
+
+test('[workflow-chain] a run whose description is refused says its build is not known and why', async ({
+  page,
+}) => {
+  await open(
+    page,
+    { runs: shortChain },
+    {
+      'workflow.describe': (input) => {
+        const { selector } = input as {
+          selector: { kind: string; runId?: string };
+        };
+        if (
+          selector.kind === 'workflow-execution' &&
+          selector.runId === runIdOf(2)
+        )
+          return {
+            error: {
+              code: 'UNAVAILABLE',
+              message: 'Temporal is down.',
+              retry: 'safe-to-retry',
+              outcome: 'not-dispatched',
+            },
+          };
+        return chainHandlers({ runs: shortChain })['workflow.describe']?.(
+          input,
+        ) as never;
+      },
+    },
+  );
+  await expect(
+    timeline(page).locator(`[data-run-id="${runIdOf(2)}"]`),
+  ).toContainText(
+    'Build not known: the run could not be described (UNAVAILABLE)',
+  );
+});
+
+test('[workflow-chain] has no layout problems on the workflow chain route', async ({
+  page,
+}) => {
+  await open(page, { runs: buildMoves });
+  await expect(
+    page.getByRole('table', { name: 'Relations between runs' }),
+  ).toBeVisible();
+  await assertNoOverlap(page);
+});
+
+test('[workflow-chain] on a phone each relation is a labelled stacked row', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, { runs: shortChain });
+  const table = page.getByRole('table', { name: 'Relations between runs' });
+  await expect(table).toBeVisible();
+  const labelled = await table
+    .locator('td[data-cinder-stack-label]')
+    .evaluateAll((cells) =>
+      cells.map((cell) => cell.getAttribute('data-cinder-stack-label')),
+    );
+  expect(labelled).toEqual(
+    expect.arrayContaining(['From run', 'To run', 'Established by']),
+  );
+  await assertNoOverlap(page);
+});
