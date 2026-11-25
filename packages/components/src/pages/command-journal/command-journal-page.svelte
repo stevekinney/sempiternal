@@ -172,8 +172,8 @@
     // An entry is a title, a line of badges, a sentence and a few facts, so each placeholder is a
     // short card and the three together read as the first entries of the list.
     spaced: true,
-    blocks: Array.from({ length: 3 }, () => ({
-      height: [200, 240] as [number, number],
+    blocks: Array.from({ length: 4 }, () => ({
+      height: [140, 140] as [number, number],
       lines: 4,
       as: 'card' as const,
     })),
