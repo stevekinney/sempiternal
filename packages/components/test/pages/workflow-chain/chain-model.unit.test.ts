@@ -7,7 +7,10 @@ import {
   usesBuilds,
   type DescriptionResult,
 } from '../../../src/pages/workflow-chain/lib/chain-model.js';
-import { traceStoppedCopy } from '../../../src/pages/workflow-chain/lib/trace-copy.js';
+import {
+  limitsCanReadFurther,
+  traceStoppedCopy,
+} from '../../../src/pages/workflow-chain/lib/trace-copy.js';
 import {
   historyNote,
   buildNote,
@@ -191,6 +194,30 @@ suite('trace facts and copy', () => {
     );
   });
 
+  test('a run whose History aged out is unreadable, not inspected', () => {
+    const trace = {
+      root: execution(3),
+      nodes: [
+        { execution: execution(2), history: 'unavailable' as const },
+        {
+          execution: execution(3),
+          history: 'complete' as const,
+          inspectedEvents: 5,
+        },
+      ],
+      edges: [],
+      partial: true,
+      limits,
+      observation: {},
+    };
+    const facts = traceFacts(
+      trace as never,
+      chainOf([{ number: 2 }, { number: 3 }]) as never,
+      { workflowId: 'account-1', namespace: 'default' },
+    );
+    expect(facts).toMatchObject({ inspected: 1, total: 2, unreadable: 1 });
+  });
+
   test('says how many runs were cut off at the event limit', () => {
     expect(
       traceStoppedCopy({
@@ -204,6 +231,25 @@ suite('trace facts and copy', () => {
         limits: { maxRuns: 8, maxEventsPerRun: 10 },
       }),
     ).toBe('It inspected 8 of 8 runs. 5 runs were cut off at 10 events.');
+  });
+
+  test('runs whose History aged out are not counted as inspected, and no limit reads them', () => {
+    const facts = {
+      inspected: 2,
+      total: 4,
+      notReached: 0,
+      cutOff: 0,
+      unreadable: 2,
+      atRunLimit: false,
+      partial: true,
+      limits: { maxRuns: 8, maxEventsPerRun: 500 },
+    };
+    expect(traceStoppedCopy(facts)).toBe(
+      'It inspected 2 of 4 runs. 2 runs have no readable History, because it aged out of retention.',
+    );
+    expect(limitsCanReadFurther(facts)).toBe(false);
+    expect(limitsCanReadFurther({ ...facts, notReached: 1 })).toBe(true);
+    expect(limitsCanReadFurther({ ...facts, cutOff: 1 })).toBe(true);
   });
 });
 

@@ -54,4 +54,10 @@
   [data-read-failure] :global([data-capability-kind]) {
     max-inline-size: none;
   }
+  /* On a touch screen the button to read again is a 44px target, like the select above it. */
+  @media (any-pointer: coarse) {
+    [data-read-failure] :global(button) {
+      min-block-size: var(--cinder-touch-target-min, 2.75rem);
+    }
+  }
 </style>

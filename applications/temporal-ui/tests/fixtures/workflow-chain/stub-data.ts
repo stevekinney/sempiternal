@@ -19,6 +19,9 @@ export const runIdOf = (number: number) =>
   `c0ffee00-0000-4000-8000-c0ffee${String(number).padStart(6, '0')}`;
 export const shortOf = (number: number) =>
   `…${String(number).padStart(6, '0')}`;
+/** The same short id inside a sentence, where a word joiner holds the ellipsis to its digits. */
+export const inlineShortOf = (number: number) =>
+  `…\u2060${String(number).padStart(6, '0')}`;
 
 export type StubRun = {
   number: number;
@@ -193,7 +196,10 @@ export function chainHandlers(options: ChainOptions): StubHandlers {
                 .map((run) => ({ ...infoOf(run), observation: {} })),
             },
           }
-        : failure(options.listingFails, 'Visibility could not list the runs.'),
+        : failure(
+            options.listingFails,
+            'Visibility did not answer before the deadline.',
+          ),
     'workflow.trace': (input) =>
       options.traceFails === undefined
         ? {
@@ -202,7 +208,10 @@ export function chainHandlers(options: ChainOptions): StubHandlers {
               input as { maxRuns: number; maxEventsPerRun: number },
             ),
           }
-        : failure(options.traceFails, 'The trace could not be read.'),
+        : failure(
+            options.traceFails,
+            'The Temporal service did not answer before the deadline.',
+          ),
   };
 }
 

@@ -251,7 +251,7 @@ export function buildSpans(runsNewestFirst: readonly ChainRun[]): BuildSpan[] {
 }
 
 export type TraceFacts = {
-  /** Runs of this chain the trace read, and the runs the chain holds. */
+  /** Runs of this chain whose History the trace read, and the runs the chain holds. */
   inspected: number;
   total: number;
   notReached: number;
@@ -270,7 +270,7 @@ export function traceFacts(
 ): TraceFacts {
   const nodes = trace.nodes.filter((node) => sameChain(node.execution, input));
   return {
-    inspected: nodes.length,
+    inspected: nodes.filter((node) => node.history !== 'unavailable').length,
     total: runs.length,
     notReached: runs.filter((run) => run.history === 'not-inspected').length,
     cutOff: nodes.filter((node) => node.history === 'partial').length,
@@ -300,6 +300,9 @@ export function orderEdges(
 }
 
 export const shortRun = (runId: string) => `…${runId.slice(-6)}`;
+
+/** A short run id inside a sentence: a word joiner keeps the ellipsis on the same line as the digits. */
+export const shortRunInline = (runId: string) => `…\u2060${runId.slice(-6)}`;
 
 const statusWords: Record<WorkflowDescription['status'], string> = {
   unspecified: 'Unknown',

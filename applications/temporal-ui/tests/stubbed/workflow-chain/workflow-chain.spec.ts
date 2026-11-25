@@ -11,6 +11,7 @@ import {
   chainPath,
   runIdOf,
   shortChain,
+  inlineShortOf,
   shortOf,
   workflowId,
   type ChainOptions,
@@ -244,8 +245,19 @@ test('[workflow-chain] a chain whose earlier runs aged out of retention says whe
     ),
   ).toBeVisible();
   const oldest = timeline(page).locator(`[data-run-id="${runIdOf(1)}"]`);
-  await expect(oldest).toContainText('Build not known: its History is gone');
-  await expect(oldest).toContainText('History aged out of retention');
+  await expect(oldest).toContainText(
+    'History aged out of retention, so how this run ended and its build are not known',
+  );
+  await expect(oldest.getByText('Build not known')).toHaveCount(0);
+  // The trace callout counts only the runs it read, and offers no limit that would read an aged-out run.
+  const callout = page.getByRole('complementary', {
+    name: 'The trace could not read every run',
+  });
+  await expect(callout).toContainText('It inspected 2 of 4 runs');
+  await expect(callout).toContainText(
+    '2 runs have no readable History, because it aged out of retention',
+  );
+  await expect(callout).not.toContainText('Raise');
   // Only the two runs whose builds were read are compared.
   await expect(page.getByText(/^Build changed from/)).toHaveCount(1);
 });
@@ -278,12 +290,12 @@ test('[workflow-chain] each edge links to the run and Event that established it,
   await open(page, { runs: shortChain });
   const table = page.getByRole('table', { name: 'Relations between runs' });
   const link = table.getByRole('link', {
-    name: `Event 11 in run ${shortOf(1)}`,
+    name: `Event 11 in run ${inlineShortOf(1)}`,
   });
   const base = `${chainPath}/runs/${runIdOf(1)}/history`;
   await expect(link).toHaveAttribute('href', `${base}?event=11`);
   await expect(
-    table.getByRole('link', { name: `Event 11 in run ${shortOf(2)}` }),
+    table.getByRole('link', { name: `Event 11 in run ${inlineShortOf(2)}` }),
   ).toHaveAttribute('href', `${chainPath}/runs/${runIdOf(2)}/history?event=11`);
   await visit(page, `${base}?event=11`);
   await expect(page.locator('[data-route-id="run-history"]')).toBeVisible();
@@ -357,6 +369,12 @@ test('[workflow-chain] a trace that could not be read keeps the runs and says wh
   await expect(
     page.getByRole('table', { name: 'Relations between runs' }),
   ).toHaveCount(0);
+  // On a touch screen the button to read again and the copy button are 44px targets.
+  if (await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches))
+    for (const name of ['Read again', 'Copy Current run']) {
+      const box = await page.getByRole('button', { name }).boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
 });
 
 test('[workflow-chain] a listing that failed keeps the newest run and says what failed', async ({

@@ -28,6 +28,7 @@
     buildSpans,
     orderEdges,
     shortRun,
+    shortRunInline,
     statusWord,
     traceFacts,
     usesBuilds,
@@ -37,7 +38,11 @@
     workflowTypeQuery,
     withSearch,
   } from './lib/query.js';
-  import { traceStoppedAdvice, traceStoppedCopy } from './lib/trace-copy.js';
+  import {
+    limitsCanReadFurther,
+    traceStoppedAdvice,
+    traceStoppedCopy,
+  } from './lib/trace-copy.js';
   import {
     traceLimitChoices,
     traceLimitOf,
@@ -167,7 +172,7 @@
             fromHref: link('run-now', edge.from) ?? '',
             to: shortRun(edge.to.runId),
             toHref: link('run-now', edge.to) ?? '',
-            seen: `Event ${edge.eventId} in run ${shortRun(seenIn.runId)}`,
+            seen: `Event ${edge.eventId} in run ${shortRunInline(seenIn.runId)}`,
             seenHref:
               eventLink === undefined
                 ? ''
@@ -259,11 +264,7 @@
   ];
 </script>
 
-<PageHeader
-  headingLevel={1}
-  title={workflowId}
-  description="Every run of this workflow id, newest first."
-/>
+<PageHeader headingLevel={1} title={workflowId} />
 
 {#if namespace === undefined}
   <Callout variant="warning" title="This page needs a namespace">
@@ -292,9 +293,6 @@
       {localTime(reading.result?.receivedAt ?? 0)}.
     </Callout>
   {/if}
-  {#if data.listingError}
-    <ReadFailure error={data.listingError} heading="The list of runs" />
-  {/if}
   <div class="detail">
     <div class="content">
       <Section
@@ -305,6 +303,13 @@
           : 'No run of this chain reported a worker build, so none is shown.'}
       >
         <div class="runs">
+          {#if data.listingError}
+            <ReadFailure
+              error={data.listingError}
+              heading="The list of runs"
+              onretry={() => void reading.refresh().catch(() => undefined)}
+            />
+          {/if}
           {#if agedOut.length > 0}
             <Callout
               variant="neutral"
@@ -361,10 +366,18 @@
               onretry={() => void reading.refresh().catch(() => undefined)}
             />
           {:else if facts?.partial}
-            <Callout variant="warning" title="The trace stopped early">
+            <Callout
+              variant="warning"
+              title={limitsCanReadFurther(facts)
+                ? 'The trace stopped early'
+                : 'The trace could not read every run'}
+            >
               {traceStoppedCopy(facts)}
-              {traceStoppedAdvice} Raise <code>maxRuns</code> up to 32, or
-              <code>maxEventsPerRun</code> up to 2000, to read further.
+              {traceStoppedAdvice}
+              {#if limitsCanReadFurther(facts)}
+                Raise <code>maxRuns</code> up to 32, or
+                <code>maxEventsPerRun</code> up to 2000, to read further.
+              {/if}
             </Callout>
           {:else if facts}
             <Callout variant="neutral" title="The trace is complete">
@@ -427,6 +440,13 @@
   .trace {
     display: grid;
     gap: var(--cinder-space-4);
+  }
+  /* On a touch screen the copy button beside an identifier is a 44px target, like the buttons. */
+  @media (any-pointer: coarse) {
+    .rail :global(button) {
+      min-block-size: var(--cinder-touch-target-min, 2.75rem);
+      min-inline-size: var(--cinder-touch-target-min, 2.75rem);
+    }
   }
   code {
     font-family: var(--cinder-font-mono);
