@@ -118,7 +118,9 @@ describe('[standalone-nexus] scope', () => {
     });
     await expect
       .element(view.getByRole('status'))
-      .toHaveTextContent('This page needs a namespace');
+      .toHaveTextContent(
+        'This page needs a namespace, and the host gave it none.',
+      );
     expect(
       ofOperation(scripted.calls, 'standalone-nexus.describe'),
     ).toHaveLength(0);

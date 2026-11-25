@@ -381,17 +381,19 @@
             Temporal has not reported when this operation was scheduled.
           </Text>
         {:else}
-          <Timeline
-            label="Operation history"
-            variant="list"
-            entries={entries.map((entry) => ({
-              id: entry.id,
-              datetime: new Date(entry.at).toISOString(),
-              timestamp: localTime(entry.at),
-              title: entry.title,
-              tone: entry.tone,
-            }))}
-          />
+          <div class="entries">
+            <Timeline
+              label="Operation history"
+              variant="list"
+              entries={entries.map((entry) => ({
+                id: entry.id,
+                datetime: new Date(entry.at).toISOString(),
+                timestamp: localTime(entry.at),
+                title: entry.title,
+                tone: entry.tone,
+              }))}
+            />
+          </div>
           <Text variant="caption" as="p">
             Temporal does not record when a handler started the operation, so no
             entry says so.
@@ -445,5 +447,22 @@
     .detail {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+  /* An entry's title is the loudest line of it, so it is raised one step and made semibold, and
+     its time stays beside it on one line: the timeline lets its header wrap, which dropped
+     'PM' onto a line of its own at 390. The title wraps inside its own column instead. */
+  .entries :global(.cinder-timeline-item__header) {
+    flex-wrap: nowrap;
+    align-items: baseline;
+  }
+  .entries :global(.cinder-timeline-item__time) {
+    flex: none;
+    white-space: nowrap;
+  }
+  .entries :global(.cinder-timeline-item__title) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--cinder-text-md);
+    font-weight: var(--cinder-font-semibold);
   }
 </style>

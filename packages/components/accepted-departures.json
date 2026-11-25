@@ -310,6 +310,10 @@
     {
       "id": "standalone-touch-action-rows-sit-44px-apart",
       "summary": "On a touch screen the header actions of the standalone pages that wrap onto a second row sit 20px apart (24px buttons, a 44px pitch) where the prototype wraps them 8px apart, so the 44px touch region around each button does not overlap its neighbour's. The prototype's 390 wrap puts Review delete on its own line with the same short gap."
+    },
+    {
+      "id": "standalone-history-title-is-the-loudest-line",
+      "summary": "In the Attempts and History lists the entry title is drawn at 15px semibold with its time beside it on one line, so the title is the loudest line of each entry and the time never wraps onto a second line at 390. The prototype draws the bold time louder than a muted title and wraps '9:33 PM' over two lines on a phone."
     }
   ]
 }

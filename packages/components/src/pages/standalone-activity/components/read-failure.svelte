@@ -60,6 +60,10 @@
 </div>
 
 <style>
+  [data-read-failure] {
+    display: grid;
+    gap: var(--cinder-space-2);
+  }
   /* A refusal of access takes the width of the other bands on the page, not the reason's own cap. */
   [data-read-failure] :global([data-capability-kind]) {
     max-inline-size: none;

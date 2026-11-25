@@ -129,7 +129,9 @@ describe('[standalone-activity] props', () => {
     const view = await screen;
     await expect
       .element(view.getByRole('status'))
-      .toHaveTextContent('This page needs a namespace');
+      .toHaveTextContent(
+        'This page needs a namespace, and the host gave it none.',
+      );
     expect(ofOperation(calls, 'standalone-activity.describe')).toHaveLength(0);
   });
 });
