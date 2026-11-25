@@ -13,7 +13,7 @@ const forms = routeRegistry.flatMap((entry) => [
 ]);
 
 test('the catch-all load serves every registry pattern and every list pattern', () => {
-  expect(forms).toHaveLength(30);
+  expect(forms).toHaveLength(31);
   for (const { id, form, pattern } of forms) {
     const parameters = Object.fromEntries(
       [...pattern.matchAll(/:([A-Za-z]+)/g)].map((match) => [
@@ -59,11 +59,12 @@ test('identifiers with slashes, percent signs, spaces and non-ASCII characters s
   expect(loadUnbuilt(path!).parameters.workflowId).toBe(identifier);
 });
 
-test('a deployment named versions is addressable and the bare versions path is not', () => {
+test('a deployment named versions is addressable, the bare versions path is not, and the list is its own page', () => {
   const base = '/connections/c/namespaces/n';
   expect(loadUnbuilt(`${base}/deployments/versions/versions/b1`)).toMatchObject(
     { routeId: 'deployments' },
   );
   expect(() => loadUnbuilt(`${base}/deployments/versions`)).toThrow();
-  expect(loadUnbuilt(`${base}/deployments`).routeId).toBe('deployments');
+  expect(loadUnbuilt(`${base}/deployments`).routeId).toBe('deployment-list');
+  expect(loadUnbuilt(`${base}/task-queues`).routeId).toBe('task-queues');
 });

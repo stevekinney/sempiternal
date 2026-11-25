@@ -9,3 +9,7 @@ export {
   type StatusTextSegment,
 } from './status-text.svelte';
 export { default as WorkerPresence } from './worker-presence.svelte';
+export { default as ErrorMessage } from './error-message.svelte';
+export { default as Footnote } from './footnote.svelte';
+export { default as ReadFailure } from './read-failure.svelte';
+export { default as StateGate } from './state-gate.svelte';

@@ -93,6 +93,7 @@ function transports(answers: Answers, options: { delayMs?: number } = {}) {
 }
 
 const links: PageLinks = {
+  namespaces: ({ connectionId }) => `/c/${connectionId}/namespaces`,
   attention: ({ connectionId, namespace }) =>
     `/c/${connectionId}/n/${namespace}`,
 };
@@ -107,7 +108,7 @@ test('the page asks only the six reads it names, each of the connection it is ab
     transportFor,
     links,
   });
-  await expect.element(page.getByText('orders').first()).toBeVisible();
+  await expect.element(page.getByText('1 namespace').first()).toBeVisible();
   expect(new Set(asked.map((entry) => entry.operation))).toEqual(
     new Set([
       'connection.doctor',
@@ -138,7 +139,13 @@ test('reads that wait for the doctor are not abandoned when the doctor answers',
   });
   const servers = page.getByRole('table', { name: 'Servers' });
   await expect.element(servers.getByText('1.2.3')).toBeVisible();
-  await expect.element(servers.getByText('orders')).toBeVisible();
+  // A server's namespaces are a count that links to its Namespaces page, never the list itself.
+  const count = servers.getByRole('link', { name: '2 namespaces' });
+  await expect.element(count).toBeVisible();
+  expect((count.element() as HTMLAnchorElement).getAttribute('href')).toBe(
+    '/c/local/namespaces',
+  );
+  expect(servers.element().textContent).not.toContain('orders');
 });
 
 test('the recent namespaces are the connection’s own list, and two different lists show different names', async () => {

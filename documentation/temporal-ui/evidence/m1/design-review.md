@@ -16,32 +16,32 @@ root#signed-out-hosted-only | not-applicable | Not applicable under local trust
 root#one-connection-and-one-namespace | departure | root-signed-out-rule
 root#a-remembered-namespace-that-still-exists-and-still | departure | root-signed-out-rule
 root#anything-else-which-shows-the-connection-chooser | departure | root-signed-out-rule
-connections#layout | departure | example-controls-removed
+connections#layout | departure | example-controls-removed, loading-reserves-a-typical-row-count
 connections#a-doctor-check-that-fails-such-as-tls | match
 connections#a-skipped-check-such-as-a-profile-with | match
 connections#a-connection-you-can-reach-but-cannot-list | match
 connections#a-server-that-supports-a-feature-only-in | match
 connections#recent-namespaces | departure | recent-namespaces-from-namespace-list
-namespaces#layout | departure | example-controls-removed, namespaces-description-names-the-connection, namespaces-sorted-by-name, namespaces-review-delete-label-is-short, namespaces-breadcrumb-scope-is-unselected, excluded-command:namespace.register
+namespaces#layout | departure | example-controls-removed, namespaces-description-names-the-connection, namespaces-sorted-by-name, namespaces-review-delete-label-is-short, namespaces-breadcrumb-scope-is-unselected, excluded-command:namespace.register, empty-states-have-no-create-action, loading-reserves-a-typical-row-count, plan-review-row-stays-after-apply, plan-review-direct-command-is-quiet
 namespaces#listing-needs-a-connection-level-grant-you-do | departure | namespaces-states-not-drawn
 namespaces#a-namespace-being-deleted | departure | namespaces-sorted-by-name
-nexus-endpoints#layout | departure | excluded-command:nexus-endpoint.create, row-action-label-is-short, nexus-endpoint-name-links-to-detail, example-controls-removed, namespaces-breadcrumb-scope-is-unselected, prototype-annotation-chrome-not-shipped
-clusters#layout | departure | example-controls-removed, namespaces-breadcrumb-scope-is-unselected, prototype-annotation-chrome-not-shipped
+nexus-endpoints#layout | departure | empty-states-have-no-create-action, loading-reserves-a-typical-row-count, plan-review-row-stays-after-apply, excluded-command:nexus-endpoint.create, row-action-label-is-short, nexus-endpoint-name-links-to-detail, example-controls-removed, namespaces-breadcrumb-scope-is-unselected, prototype-annotation-chrome-not-shipped
+clusters#layout | departure | empty-states-have-no-create-action, loading-reserves-a-typical-row-count, plan-review-row-stays-after-apply, excluded-command:cluster.connect, example-controls-removed, namespaces-breadcrumb-scope-is-unselected, prototype-annotation-chrome-not-shipped
 clusters#a-peer-that-is-connected-but-not-replicating | match | connected peer with no replication drawn as in the prototype
 command-journal#a-workflow-start-whose-receipt-is-unconfirmed-because | departure | journal-host-receipt-time-not-recorded, journal-start-receipt-copy-is-factual
 command-journal#an-unknown-outcome-that-must-be-reconciled-before | match | Unknown badge, no retry control, Temporal shows the run closed with Open the run
 command-journal#a-rejected-update-which-leaves-no-event-anywhere | match | Rejected entry, no receipt, Unresolved: not found callout, no retry
-connections#a-result-per-proposed-call-up-to-20 | match | 15 of at most 20 calls with the nothing-was-sent caption; the missing Register a namespace row is the accepted excluded-command:namespace.register
-connections#advertises-schedules | match | Schedules rows read Advertises Schedules in the server column
-connections#does-not-advertise-schedules | match | Schedules rows read Does not advertise Schedules; the prototype draws only the advertising case
-namespaces#a-deletion-plan-that-expired-or-whose-namespace | match | expired callout now prints CONFLICT before Nothing was sent, as the changed callout does; the unproven check steps are not drawn (plan-review-checks-shown-only-as-proven)
+connections#a-result-per-proposed-call-up-to-20 | match | the table lists only the actions that are not plainly available, the plainly available ones are counted under one disclosure, and one footnote says 15 of at most 20 calls were checked and nothing was sent; the missing Register a namespace row is the accepted excluded-command:namespace.register
+connections#advertises-schedules | match | the footnote reads that Temporal advertises Schedules, which describes its software and not your access, as the prototype's footnote does
+connections#does-not-advertise-schedules | match | the footnote reads that Temporal does not advertise Schedules; the prototype draws only the advertising case
+namespaces#a-deletion-plan-that-expired-or-whose-namespace | match | the expired callout leads with the plain sentence and ends with CONFLICT as a small monospace suffix, as the changed callout does; the unproven check steps are not drawn (plan-review-checks-shown-only-as-proven)
 nexus-endpoints#an-update-rejected-because-the-endpoint-version-changed | departure | plan-review-endpoint-evidence, example-controls-removed, namespaces-breadcrumb-scope-is-unselected, prototype-annotation-chrome-not-shipped
 clusters#a-server-whose-cluster-cursor-repeats-which-the | departure | clusters-cursor-repeat-state-not-drawn
-command-journal#an-observation-that-matches-the-request-without-proving | match | the Temporal shows now callout says it does not prove this request caused it
+command-journal#an-observation-that-matches-the-request-without-proving | match | the page intro says once that what Temporal shows is evidence now and not proof that the command caused it, and no entry repeats it
 command-journal#a-host-with-no-receipt-directory-so-starts | departure | kept-by-this-app-tab-local-history, journal-observed-entries-not-recorded
 command-journal#receipts-not-configured | departure | kept-by-this-app-tab-local-history, journal-observed-entries-not-recorded
 command-journal#reconcile-observation-not-proof | match | same capture as the observation row
 namespaces#an-action-held-back-by-a-capability-result | departure | namespaces-capability-checked-per-namespace
-command-journal#layout | departure | journal-entry-title-is-the-loudest-line, journal-touch-controls-are-44px, example-controls-removed, prototype-annotation-chrome-not-shipped, journal-observed-entries-not-recorded, journal-host-receipt-time-not-recorded
+command-journal#layout | departure | journal-measure-is-eighty-small-characters, loading-reserves-a-typical-row-count, journal-entry-title-is-the-loudest-line, journal-touch-controls-are-44px, example-controls-removed, prototype-annotation-chrome-not-shipped, journal-observed-entries-not-recorded, journal-host-receipt-time-not-recorded
 command-journal#workflow-updates-and-batch-starts-and-stops-have | departure | journal-observation-copy-follows-the-read
 ```

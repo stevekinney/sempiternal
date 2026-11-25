@@ -19,7 +19,7 @@
       "test": "[connections] a result per proposed call is shown, up to 20, with the caption that nothing was sent"
     },
     "connections#advertises-schedules": {
-      "test": "[connections] the server advertises Schedules when System Info says so, and the caption says that never overrides the host"
+      "test": "[connections] the server advertises Schedules when System Info says so, and the caption says that is its software and not your access"
     },
     "connections#does-not-advertise-schedules": {
       "test": "[connections] the server does not advertise Schedules when System Info omits it, and the host evidence still decides"

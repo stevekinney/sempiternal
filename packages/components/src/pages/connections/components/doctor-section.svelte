@@ -7,7 +7,11 @@
     Section,
     Text,
   } from '@lostgradient/cinder';
+  import Address from '../../../components/address.svelte';
+  import ErrorMessage from '../../../components/error-message.svelte';
   import FitTable from '../../../components/fit-table.svelte';
+  import Footnote from '../../../components/footnote.svelte';
+  import StateGate from '../../../components/state-gate.svelte';
   import StatusBadge from '../../../components/status-badge.svelte';
   import { getTemporalUiHost, resolveLink } from '../../../host/index.js';
   import { doctorChecks, failingCheck } from '../operations.js';
@@ -108,9 +112,15 @@
 <Section
   title="Doctor and profiles"
   level={2}
-  description={`Each server comes from a named profile${profilesFile === undefined ? '' : ` in ${profilesFile}`}. Doctor runs five read-only checks against it. Paths are shown as the profile writes them, and the files' contents are never read here.`}
+  description="Each server comes from a named profile. Doctor runs five read-only checks against it, and never reads the files a profile points to."
 >
   <div class="stack">
+    {#if profilesFile !== undefined}
+      <div class="file">
+        <Text variant="caption" as="span">Profiles file</Text>
+        <Address value={profilesFile} label="Copy path" path />
+      </div>
+    {/if}
     <Text variant="caption">
       To read this connection together with the queues and runs you care about,
       open
@@ -139,52 +149,62 @@
                 variant="warning"
                 title="The doctor could not run its checks"
               >
-                {doctor.initialError.message}
+                <ErrorMessage
+                  message={doctor.initialError.message}
+                  code={doctor.initialError.code}
+                />
               </Callout>
-            {:else if report === undefined}
-              <Text variant="caption" as="p" aria-busy="true">
-                Running the five checks…
-              </Text>
             {:else}
-              <FitTable
-                caption={`Doctor checks for ${profile.id}`}
-                columns={[
-                  { key: 'check', label: 'Check', rowHeader: true },
-                  { key: 'status', label: 'Result', custom: true },
-                  { key: 'message', label: 'What it found', custom: true },
-                  { key: 'code', label: 'Code', custom: true },
-                ]}
-                rows={doctorChecks.map((check) => ({
-                  id: `${profile.id}-${check.key}`,
-                  check: check.label,
-                  status: report.checks[check.key].status,
-                  message: report.checks[check.key].message,
-                  code: report.checks[check.key].code ?? '',
-                }))}
+              <StateGate
+                state={report === undefined ? 'loading' : 'loaded'}
+                noun="the five checks"
+                shape={{
+                  kind: 'table',
+                  labels: ['Check', 'Result', 'What it found', 'Code'],
+                  rows: 5,
+                  row: [51, 130],
+                }}
               >
-                {#snippet cell({ key, value })}
-                  {#if key === 'status'}
-                    <StatusBadge
-                      word={word(value as Status)}
-                      tone={tone(value as Status)}
-                    />
-                  {:else if key === 'code'}
-                    {#if value}<code class="wrap">
-                        {String(value)}
-                      </code>{:else}<span class="muted">None</span>{/if}
-                  {:else}
-                    <span class="wrap">{String(value)}</span>
-                  {/if}
-                {/snippet}
-              </FitTable>
-              {#if !report.ok}
-                <Text variant="caption">
-                  A failed check also fails the command: <code>
-                    temporal doctor --profile {profile.id}
-                  </code> exits with status 1. Checks that depend on it are skipped,
-                  not failed.
-                </Text>
-              {/if}
+                {#if report !== undefined}<FitTable
+                    caption={`Doctor checks for ${profile.id}`}
+                    columns={[
+                      { key: 'check', label: 'Check', rowHeader: true },
+                      { key: 'status', label: 'Result', custom: true },
+                      { key: 'message', label: 'What it found', custom: true },
+                      { key: 'code', label: 'Code', custom: true },
+                    ]}
+                    rows={doctorChecks.map((check) => ({
+                      id: `${profile.id}-${check.key}`,
+                      check: check.label,
+                      status: report.checks[check.key].status,
+                      message: report.checks[check.key].message,
+                      code: report.checks[check.key].code ?? '',
+                    }))}
+                  >
+                    {#snippet cell({ key, value })}
+                      {#if key === 'status'}
+                        <StatusBadge
+                          word={word(value as Status)}
+                          tone={tone(value as Status)}
+                        />
+                      {:else if key === 'code'}
+                        {#if value}<code class="wrap">
+                            {String(value)}
+                          </code>{:else}<span class="muted">None</span>{/if}
+                      {:else}
+                        <span class="wrap">{String(value)}</span>
+                      {/if}
+                    {/snippet}
+                  </FitTable>
+                  {#if !report.ok}
+                    <Text variant="caption">
+                      A failed check also fails the command: <code>
+                        temporal doctor --profile {profile.id}
+                      </code> exits with status 1. Checks that depend on it are skipped,
+                      not failed.
+                    </Text>
+                  {/if}{/if}
+              </StateGate>
             {/if}
             <Collapsible
               variant="flat"
@@ -196,16 +216,18 @@
         </Collapsible>
       {/each}
     </div>
-    <Text variant="caption">
-      Without a profiles file the local defaults apply: 127.0.0.1:7233, no TLS,
-      namespace default.
-    </Text>
   </div>
+  <Footnote>
+    Without a profiles file the local defaults apply: <code>
+      127.0.0.1:7233
+    </code>, no TLS, namespace <code>default</code>.
+  </Footnote>
 </Section>
 
 <style>
-  /* The lead-in line, each profile's report and the closing line keep the same 16px between them,
-     and a report keeps it between its callout, its table and its details. */
+  /* The lead-in line and each profile's report keep the same 16px between them, and a report keeps
+     it between its callout, its table and its details. The closing line is the shared footnote, the
+     same step under the reports as under every other table. */
   .stack,
   .reports,
   .report {
@@ -217,6 +239,12 @@
   }
   .wrap {
     overflow-wrap: anywhere;
+  }
+  .file {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-1) var(--cinder-space-3);
+    align-items: baseline;
   }
   .muted {
     color: var(--cinder-text-muted);

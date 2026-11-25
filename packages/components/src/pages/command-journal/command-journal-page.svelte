@@ -1,11 +1,11 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   // Every command sent through this app and what Temporal shows about it. Workflow starts come from
   // the receipts the host keeps; everything else comes from this tab's own command history.
   import { onMount } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
   import {
     Callout,
-    EmptyState,
     PageHeader,
     Segment,
     SegmentedControl,
@@ -13,6 +13,8 @@
     Timeline,
   } from '@lostgradient/cinder';
   import CapabilityReason from '../../components/capability-reason.svelte';
+  import ErrorMessage from '../../components/error-message.svelte';
+  import StateGate from '../../components/state-gate.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
   import { hostEnables } from '../../lib/capability.js';
   import JournalEntryView from './components/journal-entry.svelte';
@@ -119,17 +121,21 @@
   />
 {:else if receiptState.phase === 'failed'}
   <Callout variant="warning" title="Receipts could not be read">
-    The namespaces of this connection could not be listed:
-    {receiptState.error.message} Commands this tab sent are still shown.
+    <ErrorMessage
+      message={receiptState.error.message}
+      code={receiptState.error.code}
+    >
+      The namespaces of this connection could not be listed. Commands this tab
+      sent are still shown.
+    </ErrorMessage>
   </Callout>
 {:else}
   <div class="measure">
     <Text variant="caption" as="p">
-      Workflow starts, exact-Run Workflow Updates, and batch starts and stops
-      are backed by a receipt the host keeps. Signals, terminations and the rest
-      are kept only by this app, so a different browser will not see them. A
-      receipt store belongs to one principal on one connection. Another caller's
-      writes are not journaled by it, and inspecting it is refused as forbidden.
+      A receipt backs Workflow starts, exact-Run Updates, and batch starts and
+      stops. Everything else is kept only by this app, so a different browser
+      will not see it. What Temporal shows is evidence now, not proof that the
+      command caused it.
     </Text>
   </div>
   {#if receiptState.phase === 'ready'}
@@ -138,31 +144,47 @@
         variant="warning"
         title={`Receipts for ${failure.namespace} could not be read`}
       >
-        {failure.error.message}
+        <ErrorMessage
+          message={failure.error.message}
+          code={failure.error.code}
+        />
       </Callout>
     {/each}
   {/if}
 {/if}
 
-{#if receiptState.phase === 'loading'}
-  <Text variant="caption" as="p">Reading the receipts this host keeps.</Text>
-{/if}
-
-{#if shown.length === 0 && receiptState.phase !== 'loading'}
-  <EmptyState
-    headingLevel={2}
-    title={filter !== 'all'
-      ? 'Nothing matches this filter'
-      : receiptsUnread
-        ? 'No commands from this tab'
-        : 'No commands yet'}
-    description={filter !== 'all'
-      ? 'Choose All to see every command.'
-      : receiptsUnread
-        ? 'This tab has sent none. Workflow starts the host keeps receipts for may exist, but they could not be read.'
-        : 'Commands you send from this app appear here, with what Temporal shows about each.'}
-  />
-{:else}
+<StateGate
+  state={receiptState.phase === 'loading'
+    ? 'loading'
+    : shown.length === 0
+      ? 'empty'
+      : 'loaded'}
+  noun="commands"
+  shape={{
+    kind: 'blocks',
+    blocks: Array.from({ length: 4 }, () => ({
+      height: [268, 323] as [number, number],
+      lines: 3,
+    })),
+  }}
+  empty={{
+    title:
+      filter !== 'all'
+        ? 'Nothing matches this filter'
+        : receiptsUnread
+          ? 'No commands from this tab'
+          : 'No commands yet',
+    description:
+      filter !== 'all'
+        ? 'Commands exist, but none of them has this outcome.'
+        : receiptsUnread
+          ? 'This tab has sent none. Workflow starts the host keeps receipts for may exist, but they could not be read.'
+          : 'A signal, a batch or any other command you send from this app appears here with its outcome.',
+    kind: filter !== 'all' ? 'filtered' : 'first-use',
+    onClearFilters: () => (filter = 'all'),
+    icon: emptyIcon as Snippet,
+  }}
+>
   <div class="journal">
     <Timeline entries={shown} label="Commands">
       {#snippet children(timelineEntry)}
@@ -173,7 +195,21 @@
       {/snippet}
     </Timeline>
   </div>
-{/if}
+</StateGate>
+
+{#snippet emptyIcon()}
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="m5 8 4 4-4 4M12 17h7" />
+  </svg>
+{/snippet}
 
 <style>
   .filter {
@@ -187,11 +223,11 @@
     }
   }
 
-  /* A line of running text holds to the measure of a section description: sixty characters of the
-     description's own size, which is about eighty of a caption's. The width is set here, in the
-     description's font, and the caption inside keeps its own. */
+  /* The page's one line of running text holds to the measure of the entries under it, the same
+     80 characters of the page's small text, which is about ninety of a caption's. The width is set
+     here, in that font, and the caption inside keeps its own. */
   .measure {
-    max-inline-size: 60ch;
+    max-inline-size: 80ch;
     font-size: var(--cinder-text-sm);
   }
 

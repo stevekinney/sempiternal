@@ -89,9 +89,6 @@ test('[command-journal] an unknown outcome offers reconcile before retry and no 
     .getByRole('button', { name: /Check what Temporal shows/ })
     .click();
   await expect(entry.getByText('Temporal shows the run closed')).toBeVisible();
-  await expect(entry).toContainText(
-    'does not prove that this request caused it',
-  );
   await expect(page.getByRole('button', { name: /retry/i })).toHaveCount(0);
   // Only receipt.reconcile was sent for it. The terminate itself was never dispatched again.
   expect(stub.requests.map((request) => request.operation)).not.toContain(
@@ -127,9 +124,11 @@ test('[command-journal] a reconcile result is what Temporal shows now and does n
     entry.getByText('Temporal shows the batch running'),
   ).toBeVisible();
   await expect(entry).toContainText('40 of 60 handled, 1 failed');
-  await expect(entry).toContainText(
-    'This is what Temporal shows now. It does not prove that this request caused it.',
-  );
+  // The caveat is said once, in the page intro, and not under every result.
+  await expect(
+    page.getByText('not proof that the command caused it'),
+  ).toHaveCount(1);
+  await expect(entry).not.toContainText('does not prove');
   await expect(
     entry.getByRole('link', { name: 'Open the batch' }),
   ).toHaveAttribute(
@@ -383,7 +382,7 @@ test('[command-journal] the intro holds to the measure of the section descriptio
   page,
 }) => {
   await open(page);
-  const intro = page.getByText(/^Workflow starts, exact-Run Workflow Updates/);
+  const intro = page.getByText(/^A receipt backs Workflow starts/);
   await expect(intro).toBeVisible();
   const { characters } = await widthInCharacters(intro);
   expect(characters).toBeLessThanOrEqual(longestLineInCharacters + 1);
@@ -401,6 +400,7 @@ test('[command-journal] a rejected entry has a neutral dot, not the colour of th
   page,
 }) => {
   await open(page);
+  await expect(entries(page)).toHaveCount(8);
   const colours = await page.evaluate(() => {
     const border = (item: Element | null) => {
       const marker = item?.querySelector('.cinder-timeline-item__marker');
@@ -462,9 +462,12 @@ test('[command-journal] checking every entry shows an observation under each ent
     'Temporal shows the batch completed',
   ])
     await expect(page.getByText(title), title).toHaveCount(1);
-  // A signal has no receipt, so there is nothing to check and the entry says so.
+  // A signal has no receipt, so there is nothing to check; its badge says who keeps it, once.
   await expect(entryTitled(page, 'Signal approve')).toContainText(
-    'No receipt covers this kind of command',
+    'Kept by this app',
+  );
+  await expect(entryTitled(page, 'Signal approve')).not.toContainText(
+    'No receipt covers',
   );
 });
 

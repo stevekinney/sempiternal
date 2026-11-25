@@ -1,38 +1,42 @@
 <script lang="ts">
+  // The navigation for the level the person is on, from `navigation-model.ts`. The side rail and the
+  // phone drawer both draw it, so the two never differ.
   import { SideNavigation } from '@lostgradient/cinder';
-  import type { NavigationGroup } from './navigation-model.js';
+  import type { NavigationModel } from './navigation-model.js';
 
-  let { groups }: { groups: NavigationGroup[] } = $props();
-
-  function ignoreDisabledClick(): void {}
+  let { model }: { model: NavigationModel } = $props();
 </script>
 
 <SideNavigation ariaLabel="Pages">
-  {#each groups as group (group.name)}
-    <SideNavigation.Group label={group.name} disabled={group.disabled}>
-      {#each group.items as item (item.id)}
-        {#if item.href === undefined}
-          <!-- The page is listed, as the design lists every page, and says why it cannot open.
-                 Cinder's button-form item requires a click handler even when disabled, and a
-                 disabled item never calls it. -->
-          <SideNavigation.Item
-            disabled
-            onclick={ignoreDisabledClick}
-            label={item.label}
-            emptyLabel={item.unavailableReason}
-          >
-            {item.label}
-          </SideNavigation.Item>
-        {:else}
-          <SideNavigation.Item
-            href={item.href}
-            active={item.active}
-            current={item.active ? 'page' : undefined}
-          >
-            {item.label}
-          </SideNavigation.Item>
-        {/if}
-      {/each}
-    </SideNavigation.Group>
-  {/each}
+  {#if model.up}
+    <SideNavigation.Item href={model.up.href}>
+      {#snippet icon()}
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+      {/snippet}
+      {model.up.label}
+    </SideNavigation.Item>
+  {/if}
+  <SideNavigation.Group label={model.heading} collapsible={false}>
+    {#each model.items as item (item.id)}
+      <SideNavigation.Item
+        href={item.href}
+        active={item.active}
+        current={item.active ? 'page' : undefined}
+      >
+        {item.label}
+      </SideNavigation.Item>
+    {/each}
+  </SideNavigation.Group>
 </SideNavigation>

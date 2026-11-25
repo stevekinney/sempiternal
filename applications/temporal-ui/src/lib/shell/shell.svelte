@@ -23,7 +23,7 @@
   } = $props();
 
   const scope = $derived(scopeOf(pathname));
-  const groups = $derived(buildNavigation(scope));
+  const model = $derived(buildNavigation(scope, profiles));
   const narrow = new MediaQuery('max-width: 899px', false);
 
   let drawerOpen = $state(false);
@@ -38,8 +38,7 @@
     if (!narrow.current) drawerOpen = false;
   });
 
-  // A page link closes the drawer so the page it opens is what the person sees. A disabled page is
-  // a button, not a link, and leaves the drawer open.
+  // A page link closes the drawer so the page it opens is what the person sees.
   function closeOnPageChoice(event: MouseEvent): void {
     if ((event.target as Element).closest('a')) drawerOpen = false;
   }
@@ -115,11 +114,11 @@
           role="presentation"
           onclick={closeOnPageChoice}
         >
-          <Navigation {groups} />
+          <Navigation {model} />
         </div>
       </Drawer>
     {:else}
-      <div class="rail"><Navigation {groups} /></div>
+      <div class="rail"><Navigation {model} /></div>
     {/if}
     <main id="main">{@render children()}</main>
   </div>

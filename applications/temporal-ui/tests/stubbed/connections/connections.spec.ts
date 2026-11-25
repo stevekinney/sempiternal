@@ -15,12 +15,41 @@ import {
 
 // The stub profile names two connections, `local` and `staging`. The page is scoped to the first.
 const healthy: ConnectionStub = { namespaces: ['default'] };
+const exceptionsTable = (page: Page) =>
+  page.getByRole('table', { name: 'Actions that are not plainly available' });
+const availableDisclosure = (page: Page) =>
+  page.getByRole('button', { name: /actions? (is|are) available$/ });
 const profileRow = (page: Page, name: string) =>
   page
     .getByRole('table', { name: 'Servers' })
     .getByRole('row')
     .filter({ hasText: name })
     .first();
+
+/**
+ * The thirteen kinds cycle over fifteen calls, so `available` and `preview` appear twice. Twelve
+ * kinds are rows of the exceptions table, thirteen rows with `preview` twice and the header; the
+ * two plainly available calls are counted under the disclosure.
+ */
+async function expectEveryKind(page: Page) {
+  const table = exceptionsTable(page);
+  await expect(table.getByRole('row')).toHaveCount(14);
+  await expect(availableDisclosure(page)).toHaveText('2 actions are available');
+  for (const kind of allCapabilityKinds) {
+    if (kind === 'available') continue;
+    const { label, title } = kindCopy[kind];
+    // A stacked row prints each column's name before its value, so a cell's name is not its value
+    // alone: match the value's own text, which reads the same in the table and in the stack.
+    await expect(
+      table.getByText(label, { exact: true }).first(),
+      kind,
+    ).toBeVisible();
+    await expect(
+      table.getByText(title, { exact: true }).first(),
+      kind,
+    ).toBeVisible();
+  }
+}
 
 // Every capability kind and the label and explanation the page must show for it.
 const kindCopy: Record<CapabilityKind, { label: string; title: string }> = {
@@ -87,7 +116,8 @@ test('[connections] a failing doctor check names the check and skips the checks 
   });
   await visit(page, '/connections');
   await expect(profileRow(page, 'local')).toContainText('Failed');
-  await expect(profileRow(page, 'local')).toContainText('TLS check');
+  // The row is one badge. What failed is said once, in the doctor report below.
+  await expect(profileRow(page, 'local')).not.toContainText('TLS check');
   const report = page.getByRole('table', { name: 'Doctor checks for local' });
   // A failing profile opens its report without a click.
   await expect(report).toBeVisible();
@@ -141,9 +171,6 @@ test('[connections] a connection you can reach but cannot list namespaces says i
   await expect(profileRow(page, 'local')).toContainText(
     'This server answered but does not allow listing them',
   );
-  await expect(profileRow(page, 'local')).not.toContainText(
-    'Not known until it answers',
-  );
   await expect(profileRow(page, 'staging')).not.toContainText(
     'does not allow listing them',
   );
@@ -162,7 +189,7 @@ test('[connections] a connection the host cannot reach words its failure once pe
   await installConnectionsStub(page, { staging: healthy });
   await visit(page, '/connections');
   await expect(profileRow(page, 'local')).toContainText('Unknown');
-  await expect(page.getByText('Doctor did not answer')).toHaveCount(1);
+  await expect(page.getByText('Doctor did not answer')).toHaveCount(0);
   await expect(
     page.getByText('local: could not be checked', { exact: false }),
   ).toBeVisible();
@@ -185,9 +212,6 @@ test('[connections] a server that reports it is not serving is Failed and says s
   });
   await visit(page, '/connections');
   await expect(profileRow(page, 'staging')).toContainText('Failed');
-  await expect(profileRow(page, 'staging')).toContainText(
-    'Reports it is not serving',
-  );
   await expect(profileRow(page, 'staging')).not.toContainText('not-serving');
 });
 
@@ -199,10 +223,8 @@ test('[connections] a server that answers with no registered namespace says none
     staging: healthy,
   });
   await visit(page, '/connections');
-  await expect(profileRow(page, 'local')).toContainText('None registered');
-  await expect(profileRow(page, 'local')).not.toContainText(
-    'Not known until it answers',
-  );
+  await expect(profileRow(page, 'local')).toContainText('0 namespaces');
+  await expect(profileRow(page, 'local')).not.toContainText('Not known');
 });
 
 test('[connections] a server that supports a feature only in preview shows the preview result', async ({
@@ -217,8 +239,7 @@ test('[connections] a server that supports a feature only in preview shows the p
     staging: healthy,
   });
   await visit(page, '/connections');
-  const row = page
-    .getByRole('table', { name: 'What this connection can do here' })
+  const row = exceptionsTable(page)
     .getByRole('row')
     .filter({ hasText: 'Set a deployment’s ramp' });
   await expect(row).toContainText('Available, preview');
@@ -233,14 +254,19 @@ test('[connections] a result per proposed call is shown, up to 20, with the capt
     staging: healthy,
   });
   await visit(page, '/connections');
-  const table = page.getByRole('table', {
-    name: 'What this connection can do here',
-  });
-  await expect(table.getByRole('row')).toHaveCount(16);
+  // Every call is plainly available, so none is a row of the exceptions table: they are counted
+  // once, under a disclosure that lists them.
+  await expect(availableDisclosure(page)).toHaveText(
+    '15 actions are available',
+  );
+  await expect(exceptionsTable(page)).toHaveCount(0);
+  await availableDisclosure(page).click();
+  const available = page.getByRole('table', { name: 'Available actions' });
+  await expect(available.getByRole('row')).toHaveCount(16);
   await expect(
-    page.getByText('Checked 15 of at most 20 proposed calls at'),
+    page.getByText('15 of at most 20 proposed calls checked at'),
   ).toBeVisible();
-  await expect(page.getByText('Nothing was sent.')).toBeVisible();
+  await expect(page.getByText('and nothing was sent.')).toBeVisible();
   const asked = requests.find(
     (request) => request.operation === 'connection.capabilities',
   );
@@ -252,7 +278,7 @@ test('[connections] a result per proposed call is shown, up to 20, with the capt
   expect(JSON.stringify(checks)).not.toContain('namespace.register');
 });
 
-test('[connections] the server advertises Schedules when System Info says so, and the caption says that never overrides the host', async ({
+test('[connections] the server advertises Schedules when System Info says so, and the caption says that is its software and not your access', async ({
   page,
 }) => {
   await installConnectionsStub(page, {
@@ -260,18 +286,14 @@ test('[connections] the server advertises Schedules when System Info says so, an
     staging: healthy,
   });
   await visit(page, '/connections');
-  const row = page
-    .getByRole('table', { name: 'What this connection can do here' })
-    .getByRole('row')
-    .filter({ hasText: 'Trigger or pause a schedule' });
-  await expect(row).toContainText('Advertises Schedules');
-  await expect(row).not.toContainText('Does not advertise Schedules');
-  await expect(
-    page.getByRole('columnheader', { name: 'Temporal 1.32.2 says' }),
-  ).toBeVisible();
-  await expect(
-    page.getByText("it never overrides your access or the host's own evidence"),
-  ).toBeVisible();
+  const footnote = page
+    .getByRole('region', { name: 'What this connection can do here' })
+    .locator('[data-footnote]');
+  await expect(footnote).toContainText('Temporal 1.32.2 advertises Schedules');
+  await expect(footnote).not.toContainText('does not advertise');
+  await expect(footnote).toContainText(
+    'which describes its software and not your access',
+  );
 });
 
 test('[connections] the server does not advertise Schedules when System Info omits it, and the host evidence still decides', async ({
@@ -282,15 +304,19 @@ test('[connections] the server does not advertise Schedules when System Info omi
     staging: healthy,
   });
   await visit(page, '/connections');
-  const row = page
-    .getByRole('table', { name: 'What this connection can do here' })
-    .getByRole('row')
-    .filter({ hasText: 'Trigger or pause a schedule' });
-  await expect(row).toContainText('Does not advertise Schedules');
-  await expect(row).toContainText('Available');
-  await expect(
-    page.getByText("it never overrides your access or the host's own evidence"),
-  ).toBeVisible();
+  const footnote = page
+    .getByRole('region', { name: 'What this connection can do here' })
+    .locator('[data-footnote]');
+  await expect(footnote).toContainText(
+    'Temporal 1.32.2 does not advertise Schedules',
+  );
+  // The host's own evidence still decides: the call is listed as available all the same.
+  await expect(availableDisclosure(page)).toHaveText(
+    '15 actions are available',
+  );
+  await expect(footnote).toContainText(
+    'which describes its software and not your access',
+  );
 });
 
 test('[connections] each of the thirteen capability kinds renders its own copy', async ({
@@ -311,24 +337,7 @@ test('[connections] each of the thirteen capability kinds renders its own copy',
     staging: healthy,
   });
   await visit(page, '/connections');
-  const table = page.getByRole('table', {
-    name: 'What this connection can do here',
-  });
-  await expect(table.getByRole('row')).toHaveCount(16);
-  expect(allCapabilityKinds).toHaveLength(13);
-  for (const kind of allCapabilityKinds) {
-    const { label, title } = kindCopy[kind];
-    // A stacked row prints each column's name before its value, so a cell's name is not its value
-    // alone: match the value's own text, which reads the same in the table and in the stack.
-    await expect(
-      table.getByText(label, { exact: true }).first(),
-      kind,
-    ).toBeVisible();
-    await expect(
-      table.getByText(title, { exact: true }).first(),
-      kind,
-    ).toBeVisible();
-  }
+  await expectEveryKind(page);
 });
 
 test('[connections] the page issues only the six reads it names', async ({
@@ -340,9 +349,7 @@ test('[connections] the page issues only the six reads it names', async ({
   });
   await visit(page, '/connections');
   await expect(profileRow(page, 'staging')).toContainText('Healthy');
-  await expect(
-    page.getByRole('table', { name: 'What this connection can do here' }),
-  ).toBeVisible();
+  await expect(availableDisclosure(page)).toBeVisible();
   expect(new Set(requests.map((request) => request.operation))).toEqual(
     new Set([
       'connection.doctor',
@@ -378,10 +385,8 @@ test('[connections] a server that is down is asked one question and not six', as
     staging: { doctor: down },
   });
   await visit(page, '/connections');
-  await expect(profileRow(page, 'staging')).toContainText('Connectivity check');
-  await expect(profileRow(page, 'staging')).toContainText(
-    'Not known until it answers',
-  );
+  await expect(profileRow(page, 'staging')).toContainText('Failed');
+  await expect(profileRow(page, 'staging')).toContainText('Not known');
   const forStaging = requests.filter(
     (request) => request.context.connectionId === 'staging',
   );
@@ -484,7 +489,9 @@ test('[connections] long namespace names wrap instead of overflowing the page', 
     staging: healthy,
   });
   await visit(page, '/connections');
-  await expect(profileRow(page, 'local')).toContainText('short');
+  // A server's namespaces are a count, so no name, however long, can widen or wrap its row.
+  await expect(profileRow(page, 'local')).toContainText('3 namespaces');
+  await expect(profileRow(page, 'local')).not.toContainText('short');
   const overflow = await page.evaluate(
     () =>
       document.documentElement.scrollWidth -
@@ -501,9 +508,7 @@ test('[connections] the capability footnote holds to the measure of the section 
   const section = page.getByRole('region', {
     name: 'What this connection can do here',
   });
-  const footnote = section.getByText(
-    /^Checked \d+ of at most 20 proposed calls/,
-  );
+  const footnote = section.locator('[data-footnote]');
   await expect(footnote).toBeVisible();
   const { characters } = await widthInCharacters(footnote);
   expect(characters).toBeLessThanOrEqual(longestLineInCharacters + 1);
@@ -540,9 +545,10 @@ test('[connections] the doctor section spaces its callout, its profile reports a
         name: 'Profile local: address, TLS, codec and credential',
       }),
     );
-    // The line that closes the section keeps the same 16px the reports keep between themselves.
+    // The line that closes the section is the shared footnote, the same 12px under the reports as
+    // under every other table.
     expect(closingBox.y - (lastBox.y + lastBox.height)).toBeGreaterThanOrEqual(
-      16,
+      12,
     );
     expect(
       nextTrigger.y - (calloutBox.y + calloutBox.height),
@@ -560,39 +566,35 @@ test.describe('[connections] a phone with a touch screen', () => {
   test('[connections] stacked rows share the heading edge instead of insetting 16px', async ({
     page,
   }) => {
-    await installConnectionsStub(page, { local: healthy, staging: healthy });
+    // One action is held back, so the exceptions table is on the page as well as the servers.
+    await installConnectionsStub(page, {
+      local: {
+        ...healthy,
+        capability: (operation) =>
+          operation === 'workflow.reset' ? 'forbidden' : 'available',
+      },
+      staging: healthy,
+    });
     await visit(page, '/connections');
-    for (const name of ['Servers', 'What this connection can do here']) {
-      const heading = await page
-        .getByRole('heading', { level: 2, name })
+    for (const [heading, table] of [
+      ['Servers', 'Servers'],
+      [
+        'What this connection can do here',
+        'Actions that are not plainly available',
+      ],
+    ] as const) {
+      const box = await page
+        .getByRole('heading', { level: 2, name: heading })
         .boundingBox();
       const first = await page
-        .getByRole('table', { name })
+        .getByRole('table', { name: table })
         .getByRole('rowheader')
         .first()
         .boundingBox();
-      expect(heading, name).not.toBeNull();
-      expect(first, name).not.toBeNull();
-      expect(first?.x, name).toBeCloseTo(heading?.x ?? -1, 0);
+      expect(box, heading).not.toBeNull();
+      expect(first, table).not.toBeNull();
+      expect(first?.x, table).toBeCloseTo(box?.x ?? -1, 0);
     }
-  });
-
-  test('[connections] the Temporal column label stays on one line in a stacked row', async ({
-    page,
-  }) => {
-    await installConnectionsStub(page, { local: healthy, staging: healthy });
-    await visit(page, '/connections');
-    const label = page
-      .getByRole('table', { name: 'What this connection can do here' })
-      .locator('[data-cinder-stack-label^="Temporal"]')
-      .first();
-    await expect(label).toBeVisible();
-    const lines = await label.evaluate((cell) => {
-      const style = getComputedStyle(cell);
-      return cell.getBoundingClientRect().height / parseFloat(style.lineHeight);
-    });
-    // A value that is one short line next to a label that wraps would read as two lines.
-    expect(lines).toBeLessThan(1.5);
   });
 
   test('[connections] each of the thirteen capability kinds renders at 390 on a touch screen', async ({
@@ -612,20 +614,24 @@ test.describe('[connections] a phone with a touch screen', () => {
       staging: healthy,
     });
     await visit(page, '/connections');
-    const table = page.getByRole('table', {
-      name: 'What this connection can do here',
-    });
-    await expect(table.getByRole('row')).toHaveCount(16);
-    for (const kind of allCapabilityKinds) {
-      const { label, title } = kindCopy[kind];
-      await expect(
-        table.getByText(label, { exact: true }).first(),
-        kind,
-      ).toBeVisible();
-      await expect(
-        table.getByText(title, { exact: true }).first(),
-        kind,
-      ).toBeVisible();
-    }
+    await expectEveryKind(page);
   });
+});
+
+test('[connections] every footnote sits the same 12px step under what it follows', async ({
+  page,
+}) => {
+  await installConnectionsStub(page, { local: healthy, staging: healthy });
+  await visit(page, '/connections');
+  const footnotes = page.locator('[data-footnote]');
+  await expect(footnotes).toHaveCount(2);
+  // The capability footnote and the doctor footnote are the same shared element, so the gap does
+  // not depend on the section: it was about 9px under one table and 22px under the other.
+  const gaps = await footnotes.evaluateAll((elements) =>
+    elements.map((element) => {
+      const above = element.previousElementSibling?.getBoundingClientRect();
+      return element.getBoundingClientRect().top - (above?.bottom ?? 0);
+    }),
+  );
+  for (const gap of gaps) expect(gap).toBeCloseTo(12, 0);
 });

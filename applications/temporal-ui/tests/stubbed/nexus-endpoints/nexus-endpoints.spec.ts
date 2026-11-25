@@ -241,11 +241,19 @@ test('[nexus-endpoints] deleting goes through a reviewed plan whose apply sends 
     plan: { digest: string };
   };
   expect(sent.confirm).toBe(sent.plan.digest);
+  // The row under review stays where it was, marked as no longer listed, so its review does not
+  // move (and is not mounted again to prepare a second plan for an endpoint that is gone).
+  const row = page
+    .getByRole('table', { name: 'Nexus endpoints' })
+    .getByRole('rowheader', { name: /^payments/ });
+  await expect(row).toHaveCount(1);
   await expect(
     page
       .getByRole('table', { name: 'Nexus endpoints' })
-      .getByRole('rowheader', { name: /^payments/ }),
-  ).toHaveCount(0);
+      .getByText('No longer listed', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('payments is no longer listed')).toBeVisible();
+  expect(operations(requests, 'plan.prepare')).toHaveLength(1);
 });
 
 test('[nexus-endpoints] the review offers the direct command where the host allows it, and sends it with no plan', async ({

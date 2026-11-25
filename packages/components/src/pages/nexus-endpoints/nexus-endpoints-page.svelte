@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   // Where a Nexus call to each endpoint is routed: the endpoint list and, when a link names an
   // endpoint, that endpoint's detail. Deleting goes through a reviewed plan. Creating and updating
   // are not here, because the design draws no form for either.
@@ -6,23 +7,24 @@
     Badge,
     Button,
     Callout,
-    EmptyState,
-    InlineLoading,
     Link,
     PageHeader,
     Text,
   } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
+  import ErrorMessage from '../../components/error-message.svelte';
   import FitTable from '../../components/fit-table.svelte';
+  import ReadFailure from '../../components/read-failure.svelte';
+  import StateGate from '../../components/state-gate.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
+  import { withReviewedRow } from '../../lib/reviewed-row.js';
   import { createReadOperation } from '../../resources/read-operation.svelte.js';
   import { scopeKeyOf } from '../../resources/scope-key.js';
   import DeleteEndpoint from './components/delete-endpoint.svelte';
   import EndpointDetail from './components/endpoint-detail.svelte';
   import EndpointTarget from './components/endpoint-target.svelte';
-  import ReadFailure from './components/read-failure.svelte';
   import { describeDescription } from './lib/endpoint-facts.js';
   import {
     describeEndpoint,
@@ -82,6 +84,30 @@
     })),
   );
 
+  /** The row as it was when the review opened, kept under the review once the list drops it. */
+  let reviewedSnapshot = $state.raw<(typeof rows)[number]>();
+  function openReview(row: Record<string, unknown>) {
+    const endpoint = row.endpoint as NexusEndpoint;
+    reviewing = {
+      id: endpoint.id,
+      name: endpoint.name,
+      version: endpoint.version,
+    };
+    reviewedSnapshot = row as (typeof rows)[number];
+  }
+  function closeReview() {
+    reviewing = undefined;
+    reviewedSnapshot = undefined;
+  }
+  const shownRows = $derived(withReviewedRow(rows, reviewedSnapshot));
+  const loadingList = $derived(
+    list.status === 'idle' ||
+      (list.status === 'loading' && list.entries.length === 0),
+  );
+  const gateState = $derived(
+    loadingList ? 'loading' : shownRows.length === 0 ? 'empty' : 'loaded',
+  );
+
   const stillListed = () =>
     reviewing === undefined
       ? undefined
@@ -104,13 +130,18 @@
       onretry={() => void detail.refresh().catch(() => undefined)}
     />
   {:else}
-    <InlineLoading status="active" description="Reading the endpoint" />
+    <StateGate
+      state="loading"
+      noun="the endpoint"
+      shape={{
+        kind: 'blocks',
+        blocks: [{ height: [208, 288], lines: 4, as: 'card' }],
+      }}
+    />
   {/if}
 {/if}
 
-{#if list.status === 'idle' || (list.status === 'loading' && list.entries.length === 0)}
-  <InlineLoading status="active" description="Reading Nexus endpoints" />
-{:else if list.status === 'failed' && list.entries.length === 0 && list.error}
+{#if list.status === 'failed' && list.entries.length === 0 && list.error}
   <ReadFailure
     error={list.error}
     heading="Nexus endpoints"
@@ -119,11 +150,12 @@
 {:else}
   {#if list.status === 'failed' && list.error}
     <Callout variant="warning" title="The endpoint list stopped partway">
-      {list.error.code}. {list.error.message}
-      {list.entries.length === 1
-        ? 'The endpoint below is the only one'
-        : `The ${list.entries.length} endpoints below are the ones`} read before it
-      stopped, so the list may be incomplete.
+      <ErrorMessage message={list.error.message} code={list.error.code}>
+        {list.entries.length === 1
+          ? 'The endpoint below is the only one'
+          : `The ${list.entries.length} endpoints below are the ones`} read before
+        it stopped, so the list may be incomplete.
+      </ErrorMessage>
     </Callout>
   {/if}
   {#if list.truncated}
@@ -132,13 +164,22 @@
       {list.pagesRead} of them.
     </Callout>
   {/if}
-  {#if rows.length === 0}
-    <EmptyState
-      headingLevel={2}
-      title="This server has no Nexus endpoints"
-      description="A Nexus call needs an endpoint to route it. None is registered on this connection."
-    />
-  {:else}
+  <StateGate
+    state={gateState}
+    noun="Nexus endpoints"
+    shape={{
+      kind: 'table',
+      labels: ['Endpoint', 'Handled by', 'Routes to', 'Version', 'Actions'],
+      rows: 3,
+      row: [69, 192],
+    }}
+    empty={{
+      title: 'This server has no Nexus endpoints',
+      description:
+        'A Nexus call needs an endpoint to route it. None is registered on this connection.',
+      icon: emptyIcon as Snippet,
+    }}
+  >
     <FitTable
       caption="Nexus endpoints"
       columns={[
@@ -148,7 +189,9 @@
         { key: 'version', label: 'Version', custom: true },
         { key: 'actions', label: 'Actions', custom: true },
       ]}
-      {rows}
+      rows={shownRows}
+      reviewId={reviewing?.id ?? null}
+      review={reviewPanel as Snippet}
       {...selected === undefined ? {} : { linkedId: selected }}
     >
       {#snippet cell({ row, key, value })}
@@ -180,34 +223,52 @@
         {:else if key === 'version'}
           <Badge size="sm" monospace>v{String(value)}</Badge>
         {:else if key === 'actions'}
-          <span class="action">
-            <Button
-              variant="secondary"
-              size="sm"
-              label="Review deleting"
-              aria-label={`Review deleting ${endpoint.name}`}
-              onclick={() =>
-                (reviewing = {
-                  id: endpoint.id,
-                  name: endpoint.name,
-                  version: endpoint.version,
-                })}
-            />
-          </span>
+          {#if row.ghost}
+            <span class="muted">No longer listed</span>
+          {:else}
+            <span class="action">
+              <Button
+                variant="secondary"
+                size="sm"
+                label="Review deleting"
+                aria-label={`Review deleting ${endpoint.name}`}
+                onclick={() => openReview(row)}
+              />
+            </span>
+          {/if}
         {/if}
       {/snippet}
     </FitTable>
-  {/if}
+  </StateGate>
 {/if}
 
-{#if reviewing}
-  <DeleteEndpoint
-    endpoint={reviewing}
-    {stillListed}
-    onclose={() => (reviewing = undefined)}
-    onapplied={() => list.load()}
-  />
-{/if}
+{#snippet emptyIcon()}
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <circle cx="6" cy="12" r="2" />
+    <circle cx="18" cy="6" r="2" />
+    <circle cx="18" cy="18" r="2" />
+    <path d="M8 12h4l4-6M12 12l4 6" />
+  </svg>
+{/snippet}
+
+{#snippet reviewPanel()}
+  {#if reviewing}
+    <DeleteEndpoint
+      endpoint={reviewing}
+      {stillListed}
+      onclose={closeReview}
+      onapplied={() => list.load()}
+    />
+  {/if}
+{/snippet}
 
 <style>
   .stack {
@@ -221,6 +282,9 @@
     position: relative;
     z-index: 1;
     display: block;
+  }
+  .muted {
+    color: var(--cinder-text-muted);
   }
   .name {
     font-family: var(--cinder-font-mono);

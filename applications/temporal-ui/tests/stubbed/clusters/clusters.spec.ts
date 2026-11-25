@@ -156,9 +156,15 @@ test('[clusters] removing a peer goes through a reviewed plan whose apply sends 
     plan: { digest: string };
   };
   expect(sent.confirm).toBe(sent.plan.digest);
+  // The row under review stays where it was, marked as no longer listed, so its review does not
+  // move (and is not mounted again to prepare a second plan for a peer that is gone).
   await expect(
     table(page).getByRole('rowheader', { name: 'standby-west' }),
-  ).toHaveCount(0);
+  ).toHaveCount(1);
+  await expect(
+    table(page).getByText('No longer listed', { exact: true }),
+  ).toBeVisible();
+  expect(operations(requests, 'plan.prepare')).toHaveLength(1);
 });
 
 test('[clusters] the review offers the direct command where the host allows it, and sends it with no plan', async ({
@@ -335,7 +341,7 @@ test('[clusters] the removal review lists its facts in the order the namespaces 
     .getByRole('button', { name: 'Review removing standby-west' })
     .click();
   const review = page.getByRole('region', {
-    name: /Review: Remove cluster standby-west/,
+    name: /^Remove cluster standby-west$/,
   });
   await expect(
     review.locator('code', { hasText: 'cluster connection standby-west' }),
@@ -348,4 +354,20 @@ test('[clusters] the removal review lists its facts in the order the namespaces 
     'Prepared',
     'Digest',
   ]);
+});
+
+test('[clusters] the address column is named Address so its stacked label stays on one line', async ({
+  page,
+}) => {
+  await open(page, clusterHandlers());
+  await expect(
+    table(page).getByRole('columnheader', { name: 'Address' }),
+  ).toBeVisible();
+  // The label a stacked row prints is the column's own name, so the short name is the fix.
+  const labels = await table(page)
+    .locator('td[data-cinder-stack-label]')
+    .evaluateAll((cells) =>
+      cells.map((cell) => cell.getAttribute('data-cinder-stack-label')),
+    );
+  if (labels.length > 0) expect(labels).toContain('Address');
 });

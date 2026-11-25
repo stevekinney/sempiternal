@@ -116,9 +116,15 @@ test('[namespaces] a deletion plan that expired before apply says so and is neve
     page.getByRole('complementary', {
       name: 'The plan expired during validation.',
     }),
-  ).toContainText(
-    'CONFLICT. Nothing was sent to Temporal (outcome: not-dispatched).',
-  );
+  ).toContainText('Nothing was sent to Temporal (outcome: not-dispatched).');
+  // The code is a small suffix after the sentence, never the sentence's first word.
+  await expect(
+    page
+      .getByRole('complementary', {
+        name: 'The plan expired during validation.',
+      })
+      .locator('[data-error-code="CONFLICT"]'),
+  ).toHaveText('CONFLICT');
   await expect(
     page.getByRole('status', { name: 'Apply progress' }),
   ).toHaveCount(0);
@@ -231,7 +237,9 @@ test('[namespaces] an action held back by a capability result is disabled and gi
   // The reason names the proposed call and no time it was checked, as the design draws it. Only
   // orders is held, so the page says which namespace the reason is about.
   const reason = page.locator('[data-capability-kind]').first();
-  await expect(reason).toContainText('Proposed call: namespace.delete');
+  await expect(
+    reason.locator('[data-capability-call="namespace.delete"]'),
+  ).toHaveText('namespace.delete');
   await expect(reason).not.toContainText(/checked \d/);
   await expect(page.getByText('Applies to: orders.')).toBeVisible();
 });
@@ -281,7 +289,12 @@ test('[namespaces] a failed listing says what could not be read and keeps the se
     }),
   });
   await expect(page.getByText('Namespaces could not be read')).toBeVisible();
-  await expect(page.getByText('UNAVAILABLE. Temporal is down.')).toBeVisible();
+  // A plain sentence first, with the raw code after it as a small monospace suffix.
+  await expect(page.getByText('Temporal is down.')).toBeVisible();
+  await expect(page.locator('[data-error-code="UNAVAILABLE"]')).toHaveText(
+    'UNAVAILABLE',
+  );
+  await expect(page.getByText('UNAVAILABLE. ')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Read again' })).toBeVisible();
 });
 
@@ -346,7 +359,7 @@ test('[namespaces] the delete review names the resource and its state and lists 
   );
   await page.getByRole('button', { name: 'Review delete of lab' }).click();
   const review = page.getByRole('region', {
-    name: /Review: Delete namespace lab/,
+    name: /^Delete namespace lab$/,
   });
   await expect(
     review.locator('code', { hasText: 'namespace lab' }),
@@ -361,13 +374,13 @@ test('[namespaces] the delete review names the resource and its state and lists 
     'Prepared',
     'Digest',
   ]);
-  const uncovered = review.locator('.list', {
-    hasText: 'What this plan does not cover',
-  });
+  // What the plan does not cover and how apply checks are one list, said once.
+  const uncovered = review.locator('.list', { hasText: 'Before you apply' });
   await expect(uncovered).toContainText('Apply is not atomic.');
   await expect(uncovered).toContainText(
     'Deleting a namespace cannot be undone.',
   );
+  await expect(uncovered).toContainText('the state can still change');
   await expect(
     review.locator('.list', { hasText: 'If you apply it' }),
   ).not.toContainText('cannot be undone');
@@ -396,15 +409,15 @@ test('[namespaces] on a phone each namespace is a labelled stacked row and a rea
   expect(labelled).toEqual(
     expect.arrayContaining([
       'State',
-      'Keeps closed runs for',
-      'Archives history to',
+      'Keeps runs',
+      'Archives to',
       'Description',
     ]),
   );
   // The row's link does not cover the action: it opens the review.
   await page.getByRole('button', { name: 'Review delete of lab' }).click();
   await expect(
-    page.getByRole('region', { name: /Review: Delete namespace lab/ }),
+    page.getByRole('region', { name: /^Delete namespace lab$/ }),
   ).toBeVisible();
   await assertNoOverlap(page);
 });

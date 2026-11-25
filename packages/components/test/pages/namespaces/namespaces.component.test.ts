@@ -167,7 +167,11 @@ describe('namespaces page', () => {
     await expect
       .poll(() => bodyText())
       .toContain('Namespaces could not be read');
-    expect(bodyText()).toContain('UNAVAILABLE. Temporal is down.');
+    expect(bodyText()).toContain('Temporal is down.');
+    expect(bodyText()).not.toContain('UNAVAILABLE. ');
+    expect(
+      document.querySelector('[data-error-code="UNAVAILABLE"]')?.textContent,
+    ).toBe('UNAVAILABLE');
     await expect
       .element(screen.getByRole('button', { name: 'Read again' }))
       .toBeVisible();
