@@ -135,10 +135,15 @@
       A receipt backs Workflow starts, exact-Run Updates, and batch starts and
       stops. Everything else is kept only by this app, so a different browser
       will not see it. What Temporal shows is evidence now, not proof that the
-      command caused it. A write's local evidence is the host's own record, not
-      Temporal's: Prepared was written before the send, Accepted once Temporal
-      acknowledged it. The host also keeps an input digest with each receipt.
+      command caused it.
     </Text>
+    {#if shown.some((entry) => entry.entry.write !== undefined)}
+      <Text variant="caption" as="p">
+        A write's local evidence is the host's own record, not Temporal's:
+        Prepared was written before the send, Accepted once Temporal
+        acknowledged it. The host also keeps an input digest with each receipt.
+      </Text>
+    {/if}
   </div>
   {#if receiptState.phase === 'ready'}
     {#each receiptState.failures as failure (failure.namespace)}
@@ -233,6 +238,8 @@
      80 characters of the page's small text, which is about ninety of a caption's. The width is set
      here, in that font, and the caption inside keeps its own. */
   .measure {
+    display: grid;
+    gap: var(--cinder-space-2);
     max-inline-size: 80ch;
     font-size: var(--cinder-text-sm);
   }

@@ -196,30 +196,34 @@
     </span>
   {/if}
   {#if entry.write !== undefined && receiptsAvailable}
-    <DescriptionList
-      variant="two-column"
-      items={[
-        {
-          term: 'Write',
-          definition: { type: 'code', value: entry.write.receipt.operation },
-        },
-        ...entry.write.identity.map((part) => ({
-          term: part.term,
-          definition: { type: 'code' as const, value: part.definition },
-        })),
-        {
-          term: 'Local evidence',
-          definition:
-            inspection.status === 'done'
-              ? inspection.state === 'not-found'
-                ? 'None'
-                : `${writeReceiptCopy[inspection.state].label}${inspection.observedAt === undefined ? '' : `, ${localTime(inspection.observedAt, false)}`}`
-              : inspection.status === 'failed'
-                ? 'Could not be read'
-                : 'Reading the host’s receipt',
-        },
-      ]}
-    />
+    <!-- The entry centres its children at their own width, so the facts take the whole entry:
+         the terms sit beside their values wherever there is room for both. -->
+    <div class="facts">
+      <DescriptionList
+        variant="two-column"
+        items={[
+          {
+            term: 'Write',
+            definition: { type: 'code', value: entry.write.receipt.operation },
+          },
+          ...entry.write.identity.map((part) => ({
+            term: part.term,
+            definition: { type: 'code' as const, value: part.definition },
+          })),
+          {
+            term: 'Local evidence',
+            definition:
+              inspection.status === 'done'
+                ? inspection.state === 'not-found'
+                  ? 'None'
+                  : `${writeReceiptCopy[inspection.state].label}${inspection.observedAt === undefined ? '' : `, ${localTime(inspection.observedAt, false)}`}`
+                : inspection.status === 'failed'
+                  ? 'Could not be read'
+                  : 'Reading the host’s receipt',
+          },
+        ]}
+      />
+    </div>
   {/if}
   {#if entry.reconcile === undefined}
     <!-- Nothing to check: the "Kept by this app" badge already says so, once. -->
@@ -311,6 +315,9 @@
     .checks :global(.cinder-button) {
       min-block-size: var(--cinder-touch-target-min, 2.75rem);
     }
+  }
+  .facts {
+    inline-size: 100%;
   }
   .targets {
     display: flex;
