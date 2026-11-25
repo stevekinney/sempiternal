@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import { createRawSnippet } from 'svelte';
 import FitTable from '../../src/components/fit-table.svelte';
 
 const rows = [{ id: 'one', name: 'orders', action: 'Delete' }];
@@ -30,6 +31,10 @@ test('a column without controls stays a plain cell', async () => {
       ?.hasAttribute('data-cinder-controls'),
   ).toBe(false);
 });
+
+const reviewSnippet = createRawSnippet(() => ({
+  render: () => '<p>Review of payments</p>',
+}));
 
 test('the linked row is one continuous fill on the row, not on each stacked cell', async () => {
   const screen = await render(FitTable, {
@@ -71,8 +76,51 @@ test('the linked row is one continuous fill on the row, not on each stacked cell
   }
   const other = screen.container.querySelectorAll('tbody tr')[1] as HTMLElement;
   expect(getComputedStyle(other).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-  expect(row.getBoundingClientRect().width).toBeCloseTo(
-    other.getBoundingClientRect().width,
-    0,
+  // The row is as wide as every other and its text stays on the heading's edge. The tint grows
+  // one space-3 step (12px) out to each side as a shadow, which takes no room.
+  const rowBox = row.getBoundingClientRect();
+  const otherBox = other.getBoundingClientRect();
+  expect(rowBox.width).toBeCloseTo(otherBox.width, 0);
+  expect(rowBox.left).toBeCloseTo(otherBox.left, 0);
+  expect(getComputedStyle(row).boxShadow).toContain('-12px 0px 0px 0px');
+  expect(getComputedStyle(row).boxShadow).toContain('12px 0px 0px 0px');
+  expect(getComputedStyle(other).boxShadow).toBe('none');
+  // The table has no overflow of its own, so the tint cannot be clipped as clipped text.
+  const table = screen.container.querySelector('table') as HTMLElement;
+  expect(table.scrollWidth).toBeLessThanOrEqual(table.clientWidth);
+});
+
+test('a review opens as a child row under the highlighted row, with no rule between them', async () => {
+  const screen = await render(FitTable, {
+    caption: 'Endpoints',
+    columns: [
+      { key: 'name', label: 'Name', rowHeader: true },
+      { key: 'version', label: 'Version' },
+    ],
+    rows: [
+      { id: 'one', name: 'payments', version: '3' },
+      { id: 'two', name: 'refunds', version: '1' },
+    ],
+    reviewId: 'one',
+    review: reviewSnippet,
+  });
+  const rows = [...screen.container.querySelectorAll('tbody tr')];
+  expect(rows.map((row) => row.hasAttribute('data-reviewing'))).toEqual([
+    true,
+    false,
+    false,
+  ]);
+  expect(rows[0]?.getAttribute('aria-current')).toBe('true');
+  expect(rows[1]?.hasAttribute('data-review')).toBe(true);
+  expect(rows[1]?.textContent).toContain('Review of payments');
+  // The review row spans every column, and the row it belongs to has no line under it.
+  expect(rows[1]?.querySelector('td')?.getAttribute('colspan')).toBe('2');
+  expect(
+    getComputedStyle(rows[0]?.querySelector('th, td') as HTMLElement)
+      .borderBlockEndColor,
+  ).toBe('rgba(0, 0, 0, 0)');
+  expect(getComputedStyle(rows[0] as HTMLElement).backgroundColor).toBe(
+    getComputedStyle(rows[1] as HTMLElement).backgroundColor,
   );
+  expect(rows[2]?.hasAttribute('data-review')).toBe(false);
 });

@@ -76,12 +76,11 @@
       {#if kind === 'host-configuration'}<span class="enables">
           {hostEnables(operation)}
         </span>{/if}
-      <span class="proposed">
-        Proposed call: <code>{operation}</code>{#if observedAt}, checked {localTime(
-            observedAt,
-            false,
-          )}{/if}.
-      </span>
+      <code class="error-code" data-capability-call={operation}>
+        {operation}
+      </code>{#if observedAt}
+        <span class="error-code">checked {localTime(observedAt, false)}</span>
+      {/if}
     </Callout>
   {/if}
   {#if serverSupport}
@@ -100,15 +99,21 @@
 </div>
 
 <style>
+  /* The notice runs the column's width, like the heading and the table beside it, so it shares
+     their start edge and their end edge. */
   .reason {
     display: grid;
     gap: var(--cinder-space-2);
-    max-inline-size: 44rem;
   }
   .reason:empty {
     display: none;
   }
   code {
     font-family: var(--cinder-font-mono);
+  }
+  /* The call a result is about, and when it was checked, follow the sentence as a small suffix. */
+  .error-code {
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-text-muted);
   }
 </style>

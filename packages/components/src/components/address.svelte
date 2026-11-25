@@ -3,12 +3,26 @@
   // values break only after a dot, colon, slash or hyphen, never mid-word or inside a scheme's //.
   import { CopyButton } from '@lostgradient/cinder';
 
-  let { value, label = 'Copy' }: { value: string; label?: string } = $props();
+  let {
+    value,
+    label = 'Copy',
+    nowrap = false,
+    path = false,
+  }: {
+    value: string;
+    label?: string;
+    /** Keeps the whole value on one line, for a cell that must stay one line tall. */
+    nowrap?: boolean;
+    /** A file path: it breaks only after a slash, so a segment is never split. */
+    path?: boolean;
+  } = $props();
   // Split after each break point; <wbr> adds no text, so selecting and copying give the exact value.
-  const parts = $derived(value.split(/(?<=[.\-@]|:(?!\/)|\/(?!\/))/));
+  const parts = $derived(
+    path ? value.split(/(?<=\/)/) : value.split(/(?<=[.\-@]|:(?!\/)|\/(?!\/))/),
+  );
 </script>
 
-<span class="address">
+<span class="address" class:nowrap>
   <code class="value">
     {#each parts.slice(0, -1) as part, index (index)}{part}<wbr />{/each}<span
       class="tail"
@@ -25,6 +39,12 @@
 <style>
   .address {
     display: inline;
+  }
+  /* Where the table is a table, not stacked, a value that must stay one line keeps it. */
+  @media (min-width: 640px) {
+    .nowrap {
+      white-space: nowrap;
+    }
   }
   /* The value's last part and the icon never split across lines. */
   .tail {
