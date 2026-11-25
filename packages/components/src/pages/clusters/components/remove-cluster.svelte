@@ -77,7 +77,8 @@
     direct={directDispatch.direct}
     {onclose}
     copy={{
-      title: `Remove cluster ${cluster.name}`,
+      title: 'Remove cluster',
+      resource: cluster.name,
       action: 'Remove cluster',
       operation: 'cluster.remove',
       effects: [

@@ -177,6 +177,11 @@ export type ConnectionStub = {
   /** The kind every proposed call reports, or a function that picks one per operation. */
   capability?: CapabilityKind | ((operation: string) => CapabilityKind);
   advertised?: 'advertised' | 'not-advertised';
+  /**
+   * Operations whose answer waits until the promise settles, so a spec can look at the page while a
+   * read is still in flight and then release it. Keyed by operation id.
+   */
+  hold?: Record<string, Promise<unknown>>;
 };
 
 const failure = (
@@ -187,6 +192,19 @@ const failure = (
 });
 
 function handlersFor(stub: ConnectionStub): StubHandlers {
+  const answers = answersFor(stub);
+  return Object.fromEntries(
+    Object.entries(answers).map(([operation, answer]) => [
+      operation,
+      async (input: unknown) => {
+        await stub.hold?.[operation];
+        return answer(input);
+      },
+    ]),
+  );
+}
+
+function answersFor(stub: ConnectionStub): StubHandlers {
   const version = stub.version ?? '1.32.2';
   return {
     'connection.doctor': () => ({ data: stub.doctor ?? healthyDoctor }),

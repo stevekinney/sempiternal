@@ -2,6 +2,8 @@
 // points at, never the contents of a file behind one. The gateway cannot list profiles, so the
 // server load reads them and hands the page this summary.
 
+import { homedir } from 'node:os';
+import { sep } from 'node:path';
 import type { ConnectionProfile } from '@temporal-toolkit/components/pages/connections';
 import type { OperatorConnectionConfiguration } from 'temporal-web/server';
 import type { ConnectionProfile as ListedProfile } from '#lib/server/profiles.js';
@@ -60,4 +62,11 @@ export async function describeProfiles(
       };
     }),
   );
+}
+
+/** The path with the home directory written as `~`, so a long prefix does not fill the line. */
+export function withTildeHome(path: string, home = homedir()): string {
+  return path === home || path.startsWith(`${home}${sep}`)
+    ? `~${path.slice(home.length)}`
+    : path;
 }

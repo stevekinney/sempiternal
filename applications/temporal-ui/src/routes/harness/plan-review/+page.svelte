@@ -17,7 +17,8 @@
   {driver}
   describe={describeOperationPlan}
   copy={{
-    title: 'Delete schedule nightly-reconcile',
+    title: 'Delete schedule',
+    resource: 'nightly-reconcile',
     action: 'Delete schedule',
     operation: 'schedule.delete',
     effects: ['The schedule stops starting runs.'],

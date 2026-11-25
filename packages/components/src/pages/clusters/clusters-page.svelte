@@ -1,23 +1,21 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   // This server and its replication peers. Removing a peer goes through a reviewed plan. Connecting
   // a cluster is not here, because the design draws no form for its address and flags. Which row is
   // this server comes from `server.cluster-info`, and until that answers no row offers an action.
-  import {
-    Button,
-    Callout,
-    EmptyState,
-    InlineLoading,
-    PageHeader,
-  } from '@lostgradient/cinder';
+  import { Button, Callout, PageHeader } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
   import Address from '../../components/address.svelte';
+  import ErrorMessage from '../../components/error-message.svelte';
   import FitTable from '../../components/fit-table.svelte';
+  import ReadFailure from '../../components/read-failure.svelte';
+  import StateGate from '../../components/state-gate.svelte';
   import StatusBadge from '../../components/status-badge.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
+  import { withReviewedRow } from '../../lib/reviewed-row.js';
   import { createReadOperation } from '../../resources/read-operation.svelte.js';
   import { scopeKeyOf } from '../../resources/scope-key.js';
-  import ReadFailure from './components/read-failure.svelte';
   import RemoveCluster from './components/remove-cluster.svelte';
   import {
     describeThisServer,
@@ -72,6 +70,29 @@
     })),
   );
 
+  /** The row as it was when the review opened, kept under the review once the list drops it. */
+  let reviewedSnapshot = $state.raw<(typeof rows)[number]>();
+  function openReview(row: Record<string, unknown>) {
+    const cluster = row.cluster as Cluster;
+    reviewing = {
+      name: cluster.name,
+      connectionEnabled: cluster.connectionEnabled,
+    };
+    reviewedSnapshot = row as (typeof rows)[number];
+  }
+  function closeReview() {
+    reviewing = undefined;
+    reviewedSnapshot = undefined;
+  }
+  const shownRows = $derived(withReviewedRow(rows, reviewedSnapshot));
+  const loadingList = $derived(
+    list.status === 'idle' ||
+      (list.status === 'loading' && list.entries.length === 0),
+  );
+  const gateState = $derived(
+    loadingList ? 'loading' : shownRows.length === 0 ? 'empty' : 'loaded',
+  );
+
   const stillListed = () =>
     reviewing === undefined
       ? undefined
@@ -84,9 +105,7 @@
   description="This server and its replication peers."
 />
 
-{#if list.status === 'idle' || (list.status === 'loading' && list.entries.length === 0)}
-  <InlineLoading status="active" description="Reading clusters" />
-{:else if list.status === 'failed' && list.entries.length === 0 && list.error}
+{#if list.status === 'failed' && list.entries.length === 0 && list.error}
   <ReadFailure
     error={list.error}
     heading="Clusters"
@@ -95,11 +114,12 @@
 {:else}
   {#if list.status === 'failed' && list.error}
     <Callout variant="warning" title="The cluster list stopped partway">
-      {list.error.code}. {list.error.message}
-      {list.entries.length === 1
-        ? 'The cluster below is the only one'
-        : `The ${list.entries.length} clusters below are the ones`} read before it
-      stopped, so the list may be incomplete.
+      <ErrorMessage message={list.error.message} code={list.error.code}>
+        {list.entries.length === 1
+          ? 'The cluster below is the only one'
+          : `The ${list.entries.length} clusters below are the ones`} read before
+        it stopped, so the list may be incomplete.
+      </ErrorMessage>
     </Callout>
   {/if}
   {#if list.truncated}
@@ -113,28 +133,50 @@
       variant="warning"
       title="This server has not said which cluster it is"
     >
-      {thisServer.initialError.code}. {thisServer.initialError.message}
-      Until this server answers, no cluster offers an action.
+      <ErrorMessage
+        message={thisServer.initialError.message}
+        code={thisServer.initialError.code}
+      >
+        Until this server answers, no cluster offers an action.
+      </ErrorMessage>
     </Callout>
   {/if}
-  {#if rows.length === 0}
-    <EmptyState
-      headingLevel={2}
-      title="No clusters are listed"
-      description="Temporal listed no cluster, not even this server, so there is nothing to review."
-    />
-  {:else}
+  <StateGate
+    state={gateState}
+    noun="clusters"
+    shape={{
+      kind: 'table',
+      labels: [
+        'Cluster',
+        'Role',
+        'Address',
+        'Connection',
+        'Replication',
+        'Actions',
+      ],
+      rows: 3,
+      row: [56, 190],
+    }}
+    empty={{
+      title: 'No clusters are listed',
+      description:
+        'Temporal listed no cluster, not even this server, so there is nothing to review.',
+      icon: emptyIcon as Snippet,
+    }}
+  >
     <FitTable
       caption="Clusters"
       columns={[
         { key: 'name', label: 'Cluster', rowHeader: true, monospace: true },
         { key: 'role', label: 'Role', custom: true },
-        { key: 'address', label: 'Frontend address', custom: true },
+        { key: 'address', label: 'Address', custom: true },
         { key: 'connection', label: 'Connection', custom: true },
         { key: 'replication', label: 'Replication', custom: true },
         { key: 'actions', label: 'Actions', custom: true },
       ]}
-      {rows}
+      rows={shownRows}
+      reviewId={reviewing === undefined ? null : (reviewedSnapshot?.id ?? null)}
+      review={reviewPanel as Snippet}
     >
       {#snippet cell({ row, key, value })}
         {@const cluster = row.cluster as Cluster}
@@ -157,7 +199,9 @@
               : 'Not replicating'}
           />
         {:else if key === 'actions'}
-          {#if row.role === 'This cluster'}
+          {#if row.ghost}
+            <span class="muted">No longer listed</span>
+          {:else if row.role === 'This cluster'}
             <span class="muted">This server</span>
           {:else if row.role !== undefined}
             <Button
@@ -165,27 +209,40 @@
               size="sm"
               label="Review removing"
               aria-label={`Review removing ${cluster.name}`}
-              onclick={() =>
-                (reviewing = {
-                  name: cluster.name,
-                  connectionEnabled: cluster.connectionEnabled,
-                })}
+              onclick={() => openReview(row)}
             />
           {/if}
         {/if}
       {/snippet}
     </FitTable>
-  {/if}
+  </StateGate>
 {/if}
 
-{#if reviewing}
-  <RemoveCluster
-    cluster={reviewing}
-    {stillListed}
-    onclose={() => (reviewing = undefined)}
-    onapplied={() => list.load()}
-  />
-{/if}
+{#snippet emptyIcon()}
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <rect x="3" y="4" width="18" height="6" rx="1" />
+    <rect x="3" y="14" width="18" height="6" rx="1" />
+  </svg>
+{/snippet}
+
+{#snippet reviewPanel()}
+  {#if reviewing}
+    <RemoveCluster
+      cluster={reviewing}
+      {stillListed}
+      onclose={closeReview}
+      onapplied={() => list.load()}
+    />
+  {/if}
+{/snippet}
 
 <style>
   .muted {

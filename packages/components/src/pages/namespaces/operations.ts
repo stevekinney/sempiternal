@@ -8,7 +8,8 @@ import {
 /** The review's words for deleting one namespace, from the prototype's `namespace.delete` plan. */
 export function deletePlanCopy(name: string) {
   return {
-    title: `Delete namespace ${name}`,
+    title: 'Delete namespace',
+    resource: name,
     action: 'Delete namespace',
     operation: 'namespace.delete',
     effects: [

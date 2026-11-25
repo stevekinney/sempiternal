@@ -37,7 +37,7 @@ for (const viewport of viewports) {
         header.getByRole('button', { name: /^Namespace:/ }),
       ];
       if (viewport.touch) {
-        items.push(header.getByRole('button', { name: 'All pages' }));
+        items.push(header.getByRole('button', { name: 'Pages' }));
         // Cinder draws a coarse-pointer control up to 40 px and extends its hit area to 44 px, so a
         // press 21 px above or below the centre still lands on the control.
         for (const item of items.slice(1)) {

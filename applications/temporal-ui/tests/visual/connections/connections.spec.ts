@@ -28,7 +28,7 @@ defineVisualChecks({
   },
   ready: async (page) => {
     await expect(
-      page.getByRole('table', { name: 'What this connection can do here' }),
+      page.getByRole('button', { name: /actions? (is|are) available$/ }),
     ).toBeVisible();
     await expect(
       page.getByRole('table', { name: 'Doctor checks for staging' }),

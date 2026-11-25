@@ -22,6 +22,17 @@ async function mount() {
   return { controls, requests, screen };
 }
 
+// The button is pressed through the DOM, not through Playwright's actionability checks. Those wait
+// for the element to hold still across animation frames, and a browser page that is not in front
+// (vitest runs several files at once) is starved of frames: the click then waited 9 to 16 seconds
+// for a button that never moves, and sometimes outlasted the 15 second test limit. The test is
+// about what the resource does with the press, so the press does not need the frames.
+function pressRefresh(screen: Awaited<ReturnType<typeof mount>>['screen']) {
+  (
+    screen.getByRole('button', { name: 'Refresh' }).element() as HTMLElement
+  ).click();
+}
+
 test('a scope change drops the previous result', async () => {
   const { controls } = await mount();
   await expect.poll(read('result')).toMatch(/"count":1/);
@@ -50,7 +61,7 @@ test('an authorization failure wipes the result', async () => {
   const { controls, screen } = await mount();
   await expect.poll(read('result')).toMatch(/"count":1/);
   controls.mode = 'forbidden';
-  await screen.getByRole('button', { name: 'Refresh' }).click();
+  await pressRefresh(screen);
   await expect.poll(read('result')).toMatch(/^none$/);
 });
 
@@ -58,7 +69,7 @@ test('a read error with a prior result becomes a refresh error and keeps the res
   const { controls, screen } = await mount();
   await expect.poll(read('result')).toMatch(/"count":1/);
   controls.mode = 'internal';
-  await screen.getByRole('button', { name: 'Refresh' }).click();
+  await pressRefresh(screen);
   await expect.poll(read('refresh-error')).toMatch(/INTERNAL/);
   expect(read('result')()).toMatch(/"count":1/);
   expect(read('initial-error')()).toMatch(/none/);

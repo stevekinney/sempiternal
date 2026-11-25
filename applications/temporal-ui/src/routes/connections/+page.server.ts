@@ -5,7 +5,7 @@ import {
   profilesFilePath,
   resolveProfile,
 } from '#lib/server/profiles.js';
-import { describeProfiles } from './profile-details.js';
+import { describeProfiles, withTildeHome } from './profile-details.js';
 
 // The gateway answers for one connection at a time and cannot list profiles, so this load reads
 // them (paths only) and the remembered namespace, which lives in an `httpOnly` cookie.
@@ -15,5 +15,5 @@ export const load: PageServerLoad = async ({ cookies }) => ({
     resolveProfile: (id) => resolveProfile(id),
     rememberedNamespace: (id) => cookies.get(lastNamespaceCookieName(id)),
   }),
-  profilesFile: profilesFilePath(),
+  profilesFile: withTildeHome(profilesFilePath()),
 });
