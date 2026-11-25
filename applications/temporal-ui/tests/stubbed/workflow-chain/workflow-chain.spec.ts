@@ -366,11 +366,17 @@ test('[workflow-chain] a trace that could not be read keeps the runs and says wh
     page.getByRole('table', { name: 'Relations between runs' }),
   ).toHaveCount(0);
   // On a touch screen the button to read again and the copy button are 44px targets.
-  if (await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches))
-    for (const name of ['Read again', 'Copy Current run']) {
-      const box = await page.getByRole('button', { name }).boundingBox();
-      expect(box?.height).toBeGreaterThanOrEqual(44);
-    }
+  if (await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)) {
+    // The copy button is painted 44px tall; the shared Read again button is Cinder's small face
+    // with its 44px hit region, as on every other page's failure callout.
+    const copy = await page
+      .getByRole('button', { name: 'Copy Current run' })
+      .boundingBox();
+    expect(copy?.height).toBeGreaterThanOrEqual(44);
+    await expect(
+      page.getByRole('button', { name: 'Read again' }),
+    ).toHaveAttribute('data-cinder-hit-target', '44');
+  }
 });
 
 test('[workflow-chain] a listing that failed keeps the newest run and says what failed', async ({

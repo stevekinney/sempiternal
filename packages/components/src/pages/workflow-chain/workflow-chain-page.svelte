@@ -95,10 +95,18 @@
     });
     return href === undefined ? undefined : withSearch(href, { query });
   };
+  const executionsHref = $derived(
+    namespace === undefined
+      ? undefined
+      : resolveLink(host().links, 'executions', { connectionId, namespace }),
+  );
   const deploymentsLink = $derived(
     namespace === undefined
       ? undefined
-      : resolveLink(host().links, 'deployments', { connectionId, namespace }),
+      : resolveLink(host().links, 'deployment-list', {
+          connectionId,
+          namespace,
+        }),
   );
 
   const chain = $derived(
@@ -316,9 +324,9 @@
           title: 'No workflow with this id',
           description: `${namespace} has no run of ${workflowId}, open or closed.`,
           actions:
-            executionsLink('') === undefined
+            executionsHref === undefined
               ? undefined
-              : [{ label: 'Open Executions', href: executionsLink('') }],
+              : [{ label: 'Open Executions', href: executionsHref }],
         }}
       >
         {#if data}

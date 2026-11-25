@@ -50,7 +50,7 @@
     },
     {
       "id": "row-action-label-is-short",
-      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin\u2026', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
+      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin…', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
     },
     {
       "id": "kept-by-this-app-tab-local-history",
@@ -310,6 +310,18 @@
     {
       "id": "empty-states-have-no-create-action",
       "summary": "The Namespaces, Nexus endpoints and Clusters empty states draw no 'Register namespace', 'New endpoint' or 'Connect cluster' button, because none of those commands is built (excluded-command:namespace.register, excluded-command:nexus-endpoint.create, excluded-command:cluster.connect). The state says what is missing and that nothing can be added from here."
+    },
+    {
+      "id": "workflow-chain-identifiers-monospace",
+      "summary": "The workflow id in the page heading and each run's title on the rail (the word Run and its shortened id) are set in monospace, and the run id in each Established by cell is monospace too. The prototype sets them in the proportional face; the owner's rule is that every identifier the UI prints is monospace, and Cinder's Timeline takes the entry title as one string, so the word Run is monospace with its id."
+    },
+    {
+      "id": "workflow-chain-loading-heading-is-the-id",
+      "summary": "While the chain is read the heading is the workflow id, which the route already carries, where the prototype's loading state heads the page 'Workflow chain'. The placeholders below it are the prototype's: two description lines and two cards."
+    },
+    {
+      "id": "workflow-chain-not-found-state",
+      "summary": "A workflow id with no run shows Cinder's not-found empty state ('No workflow with this id', a sentence naming the namespace and id, and an Open Executions button). The prototype draws no such state for this route; the page would otherwise show an empty chain."
     }
   ]
 }
