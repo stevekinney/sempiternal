@@ -76,16 +76,17 @@ test('the linked row is one continuous fill on the row, not on each stacked cell
   }
   const other = screen.container.querySelectorAll('tbody tr')[1] as HTMLElement;
   expect(getComputedStyle(other).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-  // The row is as wide as every other and its text stays on the heading's edge. The tint grows
-  // one space-3 step (12px) out to each side as a shadow, which takes no room.
+  // The row is as wide as every other. It has a surface, so its text steps in one space-3 step
+  // (12px) off the tint's edge, while a plain row's text stays on the heading's edge.
   const rowBox = row.getBoundingClientRect();
   const otherBox = other.getBoundingClientRect();
   expect(rowBox.width).toBeCloseTo(otherBox.width, 0);
   expect(rowBox.left).toBeCloseTo(otherBox.left, 0);
-  expect(getComputedStyle(row).boxShadow).toContain('-12px 0px 0px 0px');
-  expect(getComputedStyle(row).boxShadow).toContain('12px 0px 0px 0px');
-  expect(getComputedStyle(other).boxShadow).toBe('none');
-  // The table has no overflow of its own, so the tint cannot be clipped as clipped text.
+  const text = row.querySelector('th, td')?.getBoundingClientRect();
+  expect(text?.left).toBeCloseTo(otherBox.left + 12, 0);
+  const plain = other.querySelector('th, td')?.getBoundingClientRect();
+  expect(plain?.left).toBeCloseTo(otherBox.left, 0);
+  // The table has no overflow of its own.
   const table = screen.container.querySelector('table') as HTMLElement;
   expect(table.scrollWidth).toBeLessThanOrEqual(table.clientWidth);
 });

@@ -135,8 +135,8 @@
 
   /* On a phone the rows are flat lines between hairlines. Cinder insets each row's text 16px from
      its hairlines, which left the text 16px in from the page heading above it. The text takes the
-     heading's edge in every table that stacks, and a highlighted row grows its tint out past that
-     edge so the text stays on it. */
+     heading's edge in every table that stacks. A highlighted row has a surface, so it keeps a step
+     of padding and its review runs edge to edge under it. */
   .fit
     :global(
       .cinder-table[data-cinder-stack-card]
@@ -146,23 +146,13 @@
     padding-inline: 0;
   }
   .fit
-    :global(.cinder-table-scroll:has(> .cinder-table[data-cinder-stack-card])) {
-    margin-inline: calc(var(--cinder-space-3) * -1);
-    inline-size: calc(100% + var(--cinder-space-3) * 2);
-    padding-inline: var(--cinder-space-3);
-    box-sizing: border-box;
-  }
-  .fit
     :global(
       .cinder-table[data-cinder-stack-card]
         .cinder-table__body
-        .cinder-table__row:is([data-linked], [data-reviewing], [data-review])
+        .cinder-table__row:is([data-linked], [data-reviewing])
     ) {
-    /* The tint is drawn one step out to each side with a shadow, which takes no room and so moves
-       nothing: the text stays on the heading's edge and the scroll box's padding holds the tint. */
-    box-shadow:
-      calc(var(--cinder-space-3) * -1) 0 0 0 var(--cinder-selected-background),
-      var(--cinder-space-3) 0 0 0 var(--cinder-selected-background);
+    /* A highlighted row has a visible surface, so its text steps in off the tint's edge. */
+    padding-inline: var(--cinder-space-3);
   }
   .fit
     :global(
