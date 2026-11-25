@@ -72,16 +72,4 @@
   .connections {
     display: contents;
   }
-
-  /* A phone shows each table row as a plain row between two hairlines, with no surface. Cinder
-     insets the row's text 16px from those hairlines, which left it 16px in from the heading above
-     it. The text takes the heading's edge and the hairlines run from the heading's edge. */
-  .connections
-    :global(
-      .cinder-table[data-cinder-stack-card]
-        .cinder-table__body
-        .cinder-table__row
-    ) {
-    padding-inline: 0;
-  }
 </style>

@@ -50,7 +50,7 @@
     },
     {
       "id": "row-action-label-is-short",
-      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin…', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
+      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin\u2026', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
     },
     {
       "id": "kept-by-this-app-tab-local-history",
@@ -78,7 +78,7 @@
     },
     {
       "id": "plan-review-direct-command-is-quiet",
-      "summary": "In the review's one action row, 'Apply plan' is the only filled button and 'Run it directly' is a secondary button to its left; the prototype draws both as filled. The row trails on a desktop and stacks with 'Apply plan' on top on a phone. Cinder's two-press InlineConfirm has no variant, so the quiet button keeps the same two-press behavior itself, and its armed label reads 'Press again to run it directly' as in the prototype."
+      "summary": "In the review's one action row, 'Apply plan' is the only filled button and 'Run it directly' is a ghost button to its left, so it can never out-weigh the apply control; the prototype draws it as a secondary button beside Apply. The row trails on a desktop and stacks with 'Apply plan' on top on a phone. Cinder's two-press InlineConfirm has no variant, so the quiet button keeps the same two-press behavior (arm, three seconds to confirm, Escape disarms) on a ghost button."
     },
     {
       "id": "plan-review-no-direct-try-on-plan-only-host",
@@ -310,6 +310,30 @@
     {
       "id": "project-status-snapshot-failure-callout",
       "summary": "When connection.status itself fails (not one of its children), a warning Callout names the code and offers Try again. The prototype only draws children failing."
+    },
+    {
+      "id": "navigation-up-row-names-the-profile",
+      "summary": "Inside a namespace the way back up reads 'Connection local', with the profile name, where the prototype shows the connection's display name (Local development server). A profile has no display name (connections-names-are-profile-names), and the word Connection says which level it returns to."
+    },
+    {
+      "id": "navigation-chooser-uses-the-first-profile",
+      "summary": "At /connections, before a connection is chosen, the navigation lists the connection pages of the first profile, the connection the chooser and its transport already read, and only Connections when no profile exists or the first one could not be read. The app keeps no remembered connection (only a namespace per connection), so the prototype's remembered connection is the first profile."
+    },
+    {
+      "id": "loading-reserves-a-typical-row-count",
+      "summary": "A list's loading placeholder reserves three rows at the height measured from loaded rows, where the prototype reserves the sample's row count: the real count is not known until the read ends. The Servers table, whose rows come from the profiles, reserves its exact count, and the capability section reserves the one disclosure line a host that allows every action answers with. A host that holds actions back, or a list of another length, changes the height below the placeholder and never above it."
+    },
+    {
+      "id": "plan-review-row-stays-after-apply",
+      "summary": "A row whose apply removes it (a Nexus endpoint or a cluster) stays in the table under its review, marked 'No longer listed', until the review is closed. The prototype's apply never changes the list. Without it the review would move out of the table when the row left, be mounted again and prepare a second plan for something that is gone."
+    },
+    {
+      "id": "journal-measure-is-eighty-small-characters",
+      "summary": "The journal's intro and every entry hold to 80 characters of the page's small text, about 90 of a caption's, where the prototype sets entries at 90 characters of its body text, about 110 of the same caption's."
+    },
+    {
+      "id": "empty-states-have-no-create-action",
+      "summary": "The Namespaces, Nexus endpoints and Clusters empty states draw no 'Register namespace', 'New endpoint' or 'Connect cluster' button, because none of those commands is built (excluded-command:namespace.register, excluded-command:nexus-endpoint.create, excluded-command:cluster.connect). The state says what is missing and that nothing can be added from here."
     }
   ]
 }

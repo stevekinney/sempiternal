@@ -55,7 +55,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       // The scope ends before the menu button begins, and nothing in the header overlaps.
       const scopeBox = await namespace.boundingBox();
       const menuBox = await header
-        .getByRole('button', { name: 'All pages' })
+        .getByRole('button', { name: 'Pages' })
         .boundingBox();
       expect((scopeBox?.x ?? 0) + (scopeBox?.width ?? 0)).toBeLessThanOrEqual(
         menuBox?.x ?? 0,

@@ -42,7 +42,8 @@
   describe={describeOperationPlan}
   {direct}
   copy={{
-    title: 'Delete schedule nightly',
+    title: 'Delete schedule',
+    resource: 'nightly',
     action: 'Delete schedule',
     operation: 'schedule.delete',
     effects: ['The schedule stops starting runs.'],

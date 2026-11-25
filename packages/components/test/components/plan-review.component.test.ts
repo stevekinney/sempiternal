@@ -177,7 +177,14 @@ describe('PlanReview', () => {
     await expect
       .element(screen.getByRole('button', { name: 'Prepare a new plan' }))
       .toBeVisible();
-    expect(bodyText()).toContain('CONFLICT. Nothing was sent to Temporal');
+    // The sentence leads and the code follows it as a suffix, never the other way round.
+    expect(bodyText()).toContain('Nothing was sent to Temporal');
+    expect(bodyText()).not.toContain('CONFLICT. ');
+    const code = document.querySelector('[data-error-code="CONFLICT"]');
+    expect(code?.textContent).toBe('CONFLICT');
+    expect(bodyText().indexOf('Nothing was sent to Temporal')).toBeLessThan(
+      bodyText().indexOf('CONFLICT'),
+    );
     expect(bodyText()).toContain('Digest matches the reviewed plan');
     expect(bodyText()).toContain('Authorization checked again');
     expect(bodyText()).not.toContain('Sent to Temporal');
@@ -197,10 +204,14 @@ describe('PlanReview', () => {
     const directButton = screen
       .getByRole('button', { name: 'Run it directly' })
       .element() as HTMLElement;
-    expect(apply.className).toContain('button-variant-primary');
-    expect(directButton.className).toContain('button-variant-secondary');
+    // Apply is the one filled button: the destructive two-press face (Cinder draws it soft at rest
+    // and solid once armed). The direct command is a ghost button, so it can never out-weigh it.
+    expect(apply.className).toMatch(/button-variant-(soft-danger|danger)/);
+    expect(directButton.className).toContain('button-variant-ghost');
     expect(
-      document.querySelectorAll('.review .button-variant-primary'),
+      document.querySelectorAll(
+        '.review .button-variant-primary, .review .button-variant-danger, .review .button-variant-soft-danger',
+      ),
     ).toHaveLength(1);
     expect(apply.getBoundingClientRect().left).toBeGreaterThan(
       directButton.getBoundingClientRect().left,
@@ -282,12 +293,13 @@ describe('PlanReview', () => {
       .toBeVisible();
     await screen.getByRole('button', { name: 'Run it directly' }).click();
     await screen.getByRole('button', { name: /press again/i }).click();
-    await expect
-      .poll(() => bodyText())
-      .toContain('FORBIDDEN: direct call refused');
+    await expect.poll(() => bodyText()).toContain('Direct call refused');
     expect(bodyText()).toContain(
-      'Outcome: not-dispatched. Nothing was sent to Temporal.',
+      'Nothing was sent to Temporal (outcome: not-dispatched).',
     );
+    expect(
+      document.querySelector('[data-error-code="FORBIDDEN"]')?.textContent,
+    ).toBe('FORBIDDEN');
   });
 
   test('UNKNOWN_OUTCOME links to the command journal and offers no button and no retry', async () => {

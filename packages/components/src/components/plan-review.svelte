@@ -9,6 +9,8 @@
     Button,
     Callout,
     DescriptionList,
+    InlineLoading,
+    Skeleton,
     Steps,
     Text,
   } from '@lostgradient/cinder';
@@ -24,8 +26,13 @@
   import InlineConfirmFlow from './inline-confirm-flow.svelte';
 
   type Copy = {
-    /** The heading, such as `Delete schedule nightly-reconcile`. */
+    /**
+     * The heading's words before the resource, such as `Delete schedule`. The resource follows in
+     * monospace, so the heading reads "Delete schedule `nightly-reconcile`".
+     */
     title: string;
+    /** The resource the plan acts on, such as `nightly-reconcile`. */
+    resource: string;
     /** The apply control's label, such as `Delete schedule`. */
     action: string;
     /** The operation being planned, such as `schedule.delete`. */
@@ -162,25 +169,47 @@
 >
   <header class="head">
     <div class="title">
-      <h3 id="review-title">Review: {copy.title}</h3>
       <Badge size="sm" variant="neutral">
         {copy.reset ? 'Reset plan' : 'Plan'}
       </Badge>
+      <h3 id="review-title">
+        {copy.title} <code>{copy.resource}</code>
+      </h3>
     </div>
-    {#if onclose}<Button
-        variant="secondary"
+    {#if onclose}
+      <Button
+        iconOnly
+        variant="ghost"
         size="sm"
         label="Close review"
         onclick={onclose}
-      />{/if}
+      >
+        {#snippet leadingIcon()}
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        {/snippet}
+      </Button>
+    {/if}
   </header>
 
   {#if planning.stage === 'preparing' || planning.stage === 'idle'}
-    <Text variant="caption" as="p">
-      Reading the current state to prepare the plan. Nothing is changed yet.
-    </Text>
+    <InlineLoading
+      status="active"
+      description="Preparing the plan. Nothing changes yet"
+    />
+    <Skeleton lines={5} />
   {:else if facts !== undefined}
-    <DescriptionList stack items={facts.items} />
+    <DescriptionList variant="two-column" items={facts.items} />
 
     {#if facts.liveQuery}
       <Callout variant="warning" title="A live query is not a list of runs">
@@ -217,31 +246,21 @@
       </ul>
     </div>
 
-    {#if facts.limitations?.length}
-      <div class="list">
-        <Text variant="h4" as="h4">What this plan does not cover</Text>
-        <ul>
-          {#each facts.limitations as line (line)}<li>{line}</li>{/each}
-        </ul>
-      </div>
-    {/if}
-
-    <Callout
-      variant="neutral"
-      title={copy.nativeRecheck
-        ? 'Temporal checks the version'
-        : 'The state can still change'}
-    >
-      {#if copy.nativeRecheck}
-        Applying sends the version you reviewed to Temporal with the delete, so
-        Temporal itself refuses it if the endpoint changed since you looked.
-      {:else}
-        Applying checks the digest, asks the host for authorization again, and
-        compares the current state with the evidence above. The state can still
-        change between that last check and the dispatch, so a review lowers the
-        risk and does not remove it.
-      {/if}
-    </Callout>
+    <div class="list">
+      <Text variant="h4" as="h4">Before you apply</Text>
+      <ul>
+        {#each facts.limitations ?? [] as line (line)}<li>{line}</li>{/each}
+        <li>
+          {#if copy.nativeRecheck}
+            Temporal checks the version you reviewed and refuses the delete if
+            it changed since.
+          {:else}
+            The digest, your access and the current state are checked again when
+            you apply, but the state can still change before the dispatch.
+          {/if}
+        </li>
+      </ul>
+    </div>
 
     {#if direct !== undefined && (planning.stage === 'review' || planning.stage === 'applying' || planning.stage === 'failed')}
       <div class="policy" aria-live="polite">
@@ -250,14 +269,16 @@
             variant="neutral"
             title={`${directLabel} is plan-only on this host`}
           >
-            A direct call is refused with FORBIDDEN and the outcome
-            not-dispatched, so applying this reviewed plan is the only way to do
-            it here.
+            A direct call is refused and nothing is dispatched, so applying this
+            reviewed plan is the only way to do it here.
           </Callout>
         {:else if directState === 'forbidden'}
-          <Callout variant="warning" title="FORBIDDEN: direct call refused">
-            The host requires a reviewed plan for {directLabel}. Outcome:
-            not-dispatched. Nothing was sent to Temporal.
+          <Callout variant="warning" title="Direct call refused">
+            The host requires a reviewed plan for {directLabel}. Nothing was
+            sent to Temporal (outcome: not-dispatched).
+            <code class="error-code" data-error-code="FORBIDDEN">
+              FORBIDDEN
+            </code>
           </Callout>
         {:else if directState === 'sent'}
           <Callout variant="neutral" title="Sent without a review">
@@ -317,10 +338,12 @@
         variant="warning"
         title="The outcome of this request is not known"
       >
-        {error.code}. The request was sent and the answer was lost, so this page
-        cannot say whether it ran. It does not prove that this request caused
-        anything you may see. Check what Temporal shows now before doing
-        anything else.
+        The request was sent and the answer was lost, so this page cannot say
+        whether it ran. Check what Temporal shows now before doing anything
+        else.
+        <code class="error-code" data-error-code={error.code}>
+          {error.code}
+        </code>
         {#snippet action()}{#if journalHref}<a href={journalHref}>
               See it in the command journal
             </a>{/if}{/snippet}
@@ -329,11 +352,14 @@
 
     {#if planning.stage === 'failed' && error}
       <Callout variant="warning" title={error.message}>
-        {error.code}.{' '}{#if error.outcome === 'not-dispatched'}Nothing was
-          sent to Temporal (outcome: not-dispatched). {expired
+        {#if error.outcome === 'not-dispatched'}Nothing was sent to Temporal
+          (outcome: not-dispatched). {expired
             ? 'Prepare a new plan and review it again.'
             : 'Prepare a new plan to review the state as it is now.'}{:else}The
           host reported the outcome {error.outcome}.{/if}
+        <code class="error-code" data-error-code={error.code}>
+          {error.code}
+        </code>
         {#snippet action()}{#if error.outcome === 'not-dispatched'}<Button
               variant="secondary"
               size="sm"
@@ -352,36 +378,54 @@
     {/if}
   {:else if error}
     <Callout variant="warning" title={error.message}>
-      {error.code}. The plan could not be prepared, so nothing was changed.
+      The plan could not be prepared, so nothing was changed.
+      <code class="error-code" data-error-code={error.code}>{error.code}</code>
     </Callout>
   {/if}
 </section>
 
 <style>
+  /* The review is the child of the row or section it belongs to: a panel in the same selected tone
+     as that row, with no rule above it and no frame of its own, so it never reads as a card beside
+     the table. */
   .review {
     display: grid;
     gap: var(--cinder-space-4);
-    padding-block-start: var(--cinder-space-5);
-    border-block-start: 1px solid var(--cinder-border-faint);
-    margin-block-start: var(--cinder-space-5);
+    padding: var(--cinder-space-5);
+    background: var(--cinder-selected-background);
+    border-radius: var(--cinder-radius-md);
+    margin-block-start: var(--cinder-space-4);
+    max-inline-size: 100%;
   }
   .head {
     display: flex;
-    flex-wrap: wrap;
     gap: var(--cinder-space-3);
     align-items: center;
     justify-content: space-between;
   }
+  /* The badge comes first and holds its own line, so a long title wraps beside it, not under it. */
   .title {
     display: flex;
-    flex-wrap: wrap;
     gap: var(--cinder-space-3);
     align-items: center;
+    min-inline-size: 0;
   }
   h3 {
     margin: 0;
-    font-size: var(--cinder-font-size-lg, 1.1rem);
+    font-size: var(--cinder-text-lg);
     font-weight: 600;
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+  h3 code {
+    font-family: var(--cinder-font-mono);
+    font-size: 0.95em;
+    font-weight: 600;
+  }
+  .error-code {
+    font-family: var(--cinder-font-mono);
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-text-muted);
     overflow-wrap: anywhere;
   }
   .list {

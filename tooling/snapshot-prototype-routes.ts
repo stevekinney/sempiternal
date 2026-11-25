@@ -24,12 +24,15 @@ export const codedStatesPath = join(
   'tooling/prototype-coded-states.json',
 );
 
-/** The five ids whose prototype pattern ends in required parameters; each also gets a list route. */
+/**
+ * The four ids whose prototype pattern ends in required parameters; each also gets a list route.
+ * Deployments is not one of them any more: the prototype draws its list as its own page,
+ * `deployment-list`, so the version page has no list route to share a path with.
+ */
 export const listRouteParents: Record<string, string> = {
   'nexus-endpoints': 'nexus-endpoints',
   schedules: 'schedules',
   workers: 'workers',
-  deployments: 'deployments',
   batches: 'batches',
 };
 const listRouteResources = listRouteParents;
@@ -40,9 +43,18 @@ export type CodedState = {
   evidence: { file: string; needle: string };
 };
 export type UncitedAllowed = { file: string; needle: string; reason: string };
+/** Where a page sits, which decides the navigation it shows (one level at a time). */
+export type RouteLevel = 'design' | 'connection' | 'namespace';
 export type ManifestRoute = {
   id: string;
-  group: string;
+  level: RouteLevel;
+  /** True when the page is a row in the navigation of its level. */
+  menu?: boolean;
+  /** For a page outside the menu: the menu page it belongs under, which the navigation marks as current. */
+  parent?: string;
+  /** What reaches a page that is not in the menu. */
+  reachedFrom?: string;
+  shape?: 'collection' | 'detail';
   label: string;
   pattern: string;
   listPattern?: string;
@@ -63,7 +75,11 @@ export type Manifest = { routes: ManifestRoute[] };
 
 type PrototypeRoute = {
   id: string;
-  group: string;
+  level: RouteLevel;
+  menu?: boolean;
+  parent?: string;
+  reachedFrom?: string;
+  shape?: 'collection' | 'detail';
   label: string;
   pattern: string;
   notes?: {
@@ -177,7 +193,13 @@ export async function buildManifest(): Promise<Manifest> {
         route.id in listRouteParents ? listPatternOf(route.pattern) : undefined;
       return {
         id: route.id,
-        group: route.group,
+        level: route.level,
+        ...(route.menu === true ? { menu: true } : {}),
+        ...(route.parent === undefined ? {} : { parent: route.parent }),
+        ...(route.reachedFrom === undefined
+          ? {}
+          : { reachedFrom: route.reachedFrom }),
+        ...(route.shape === undefined ? {} : { shape: route.shape }),
         label: route.label,
         pattern: route.pattern,
         ...(listPattern === undefined ? {} : { listPattern }),
@@ -226,7 +248,11 @@ export function compareManifests(
     );
     if (other === undefined) continue;
     for (const field of [
-      'group',
+      'level',
+      'menu',
+      'parent',
+      'reachedFrom',
+      'shape',
       'pattern',
       'listPattern',
       'states',

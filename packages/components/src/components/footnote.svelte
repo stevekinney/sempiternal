@@ -1,0 +1,19 @@
+<script lang="ts">
+  // A caption or footnote after a table, list or card. Every one sits the same step under what it
+  // follows and holds the measure of running text, so the gap does not depend on the page.
+  import { Text } from '@lostgradient/cinder';
+  import type { Snippet } from 'svelte';
+
+  let { children }: { children: Snippet } = $props();
+</script>
+
+<div class="footnote" data-footnote>
+  <Text variant="caption" as="p">{@render children()}</Text>
+</div>
+
+<style>
+  .footnote {
+    margin-block-start: var(--cinder-space-3);
+    max-inline-size: 90ch;
+  }
+</style>
