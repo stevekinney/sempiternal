@@ -149,7 +149,7 @@
       labels: [
         'Cluster',
         'Role',
-        'Frontend address',
+        'Address',
         'Connection',
         'Replication',
         'Actions',
@@ -169,7 +169,7 @@
       columns={[
         { key: 'name', label: 'Cluster', rowHeader: true, monospace: true },
         { key: 'role', label: 'Role', custom: true },
-        { key: 'address', label: 'Frontend address', custom: true },
+        { key: 'address', label: 'Address', custom: true },
         { key: 'connection', label: 'Connection', custom: true },
         { key: 'replication', label: 'Replication', custom: true },
         { key: 'actions', label: 'Actions', custom: true },
