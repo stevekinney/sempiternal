@@ -266,6 +266,50 @@
     {
       "id": "journal-observation-copy-follows-the-read",
       "summary": "An observation names what the read returns: the update's stage (accepted, where the prototype sample says completed) and the batch state and counts. A failure count appears only when there is one, as the prototype words it."
+    },
+    {
+      "id": "standalone-delete-offered-only-when-closed",
+      "summary": "On a retrying activity the prototype draws Review delete enabled beside Review cancel, Review terminate and Review reset. Here Review delete is disabled while the activity is open, with a line under the header that says an open activity cannot be deleted and to cancel or terminate it first, and a closed activity disables the other three with the matching line. The host's plan refuses a delete of an open run and a cancel, terminate or reset of a closed one, and the prototype's own Nexus page already draws the closed case this way."
+    },
+    {
+      "id": "standalone-next-attempt-shown-as-a-time",
+      "summary": "The retrying focal value and the result placeholder read 'Attempt 3 of 5 starts at 9:34 PM' where the prototype counts down 'starts in 8 s'. A page that reads the activity once has no countdown it can keep true, so it names the time Temporal reports as the next attempt, in the viewer's local 12-hour time, with the date when that is not today."
+    },
+    {
+      "id": "standalone-attempts-list-last-failure-only",
+      "summary": "Attempts lists the one failed attempt Temporal still reports, and the attempt that is running, with a line under the list saying Temporal keeps the last failed attempt and not one record for each. The prototype draws attempts 1 and 2 as two rows."
+    },
+    {
+      "id": "standalone-started-names-its-day",
+      "summary": "The Started row reads 'Today at 9:31 PM' when the activity was scheduled today and 'Nov 20 at 9:31 PM' on another day, where the prototype always says Today."
+    },
+    {
+      "id": "standalone-run-id-row-added",
+      "summary": "The details rail of both standalone pages ends with a Run ID row, in code. The prototype draws no run id, but the page shows one run and its address names it, so the identity stays exact."
+    },
+    {
+      "id": "standalone-states-beyond-the-drawn-ones",
+      "summary": "The prototype draws a retrying activity and a completed Nexus operation. The other states a real activity or operation can be in (waiting for a worker, running, paused, failed, canceled, terminated, timed out; scheduled, running, backing off, blocked, failed) use the same layout with the focal value, caution and enabled actions the data names, an open Nexus operation reads Review cancel and Review terminate where the completed one reads a disabled Cancel and Terminate, and a result that failed or could not be read, or a payload that is not plain text, is a card shaped like the prototype's Not yet card."
+    },
+    {
+      "id": "standalone-nexus-handler-start-not-recorded",
+      "summary": "History lists Scheduled, a failed attempt and the close, with no 'Handler started the operation' row, because Temporal reports no time for it. A line under the list says so."
+    },
+    {
+      "id": "standalone-nexus-task-queue-not-reported",
+      "summary": "The details rail of a standalone Nexus operation has no Task queue row. The operation names its endpoint, service and operation and no task queue, and the page does not invent one."
+    },
+    {
+      "id": "standalone-nexus-endpoint-links-to-the-list",
+      "summary": "The Endpoint row links to the Nexus endpoints list, not to that endpoint's detail as the prototype does. The operation names its endpoint by name, and the detail address takes an endpoint id, so a link to the detail would be a guess."
+    },
+    {
+      "id": "standalone-gate-states-not-drawn",
+      "summary": "The prototype names, but does not draw, the state where the server does not enable standalone activities or standalone Nexus operations. Each page shows one line naming that separately enabled feature, above the host's capability reason, in the same band every other page uses for a refusal."
+    },
+    {
+      "id": "standalone-touch-action-rows-sit-44px-apart",
+      "summary": "On a touch screen the header actions of the standalone pages that wrap onto a second row sit 20px apart (24px buttons, a 44px pitch) where the prototype wraps them 8px apart, so the 44px touch region around each button does not overlap its neighbour's. The prototype's 390 wrap puts Review delete on its own line with the same short gap."
     }
   ]
 }
