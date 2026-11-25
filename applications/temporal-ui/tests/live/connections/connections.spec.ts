@@ -36,15 +36,28 @@ test('[connections] the doctor passes five checks it can run against the seeded 
   ).toContainText('Skipped');
 });
 
-test('[connections] the capability table answers for the seeded connection with a result for every proposed call', async ({
+test('[connections] the capability section answers for the seeded connection with a result for every proposed call', async ({
   page,
 }) => {
   await visit(page, '/connections');
-  const table = page.getByRole('table', {
-    name: 'What this connection can do here',
-  });
-  await expect(table.getByRole('row')).toHaveCount(16);
   await expect(
-    page.getByText('Checked 15 of at most 20 proposed calls'),
+    page.getByText(/^15 of at most 20 proposed calls checked at/),
   ).toBeVisible();
+  // Every call is either a row of the exceptions table or counted under the disclosure of the
+  // plainly available ones, so the two add up to the fifteen that were proposed.
+  const exceptions = page.getByRole('table', {
+    name: 'Actions that are not plainly available',
+  });
+  const disclosure = page.getByRole('button', {
+    name: /^\d+ actions? (is|are) available$/,
+  });
+  const held =
+    (await exceptions.count()) === 0
+      ? 0
+      : (await exceptions.getByRole('row').count()) - 1;
+  const available =
+    (await disclosure.count()) === 0
+      ? 0
+      : Number(/^\d+/.exec(await disclosure.innerText())?.[0]);
+  expect(held + available).toBe(15);
 });

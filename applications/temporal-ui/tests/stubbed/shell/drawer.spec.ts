@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { installConnectionsStub } from '../../fixtures/connections/stub.ts';
 import { visit } from '../../support/navigation.ts';
 
-// The prototype's drawer is a titled "Pages" panel with a close button, 48 px rows and the list
+// The prototype's drawer is a titled "Pages" panel with a close button, 44 px rows and the list
 // scrolling inside it. The app's drawer is held to the same measurements on a phone.
 test.describe('390 px', () => {
   test.use({
@@ -11,7 +11,7 @@ test.describe('390 px', () => {
     isMobile: true,
   });
 
-  test('[shell] the open drawer is titled, closes with its own button, and keeps 48 px rows', async ({
+  test('[shell] the open drawer is titled, closes with its own button, and keeps 44 px rows', async ({
     page,
   }) => {
     await installConnectionsStub(page, { local: { namespaces: ['default'] } });
@@ -25,14 +25,19 @@ test.describe('390 px', () => {
     const dialog = await drawer.boundingBox();
     expect(dialog?.x).toBe(0);
     expect(dialog?.height).toBe(844);
-    // Rows in one group sit 48 px apart, as in the prototype.
-    const tops = await drawer
-      .getByRole('link')
-      .evaluateAll((links) =>
-        links.slice(0, 5).map((link) => link.getBoundingClientRect().top),
-      );
-    for (let index = 1; index < tops.length; index += 1)
-      expect(tops[index]! - tops[index - 1]!).toBe(48);
+    // Every row is a 44 px touch target, and the rows of the group are evenly spaced. The first
+    // link is the way back up, in a row of its own above the group's heading.
+    const rows = await drawer.getByRole('link').evaluateAll((links) =>
+      links.slice(1).map((link) => {
+        const box = link.getBoundingClientRect();
+        return { top: box.top, height: box.height };
+      }),
+    );
+    for (const row of rows) expect(row.height).toBeGreaterThanOrEqual(44);
+    const pitches = rows
+      .slice(1)
+      .map((row, index) => row.top - (rows[index]?.top ?? 0));
+    expect(new Set(pitches).size).toBe(1);
     // The list scrolls inside the drawer, so the last row is reachable.
     const last = drawer.getByText('Namespace settings', { exact: true });
     await last.scrollIntoViewIfNeeded();

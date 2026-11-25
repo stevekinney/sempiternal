@@ -194,7 +194,7 @@ test('[shell] the catch-all serves every unbuilt registry pattern and both patte
             : [{ id: route.id, pattern: route.listPattern }]),
         ],
   );
-  expect(forms).toHaveLength(30);
+  expect(forms).toHaveLength(31);
   for (const { id, pattern } of forms.filter((form) => !isBuilt(form.id))) {
     const path = pattern.replace(
       /:([A-Za-z]+)/g,

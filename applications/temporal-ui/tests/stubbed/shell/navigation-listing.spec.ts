@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { installConnectionsStub } from '../../fixtures/connections/stub.ts';
 import {
+  capabilityHandler,
   installGatewayStub,
   namespaceListHandler,
 } from '../../support/gateway-stub.ts';
@@ -56,7 +58,11 @@ test('[shell] inside a namespace the menu lists that namespace pages and a way b
 test('[shell] on a connection page the menu lists the connection pages, and the current one is marked', async ({
   page,
 }) => {
-  await visit(page, '/connections/local/clusters');
+  await installGatewayStub(page, {
+    ...namespaceListHandler(['default']),
+    'connection.capabilities': capabilityHandler('direct'),
+  });
+  await visit(page, '/connections/local/namespaces');
   const navigation = await navigationOf(page);
   await expect(navigation.getByRole('link')).toHaveText([
     'Connections',
@@ -66,7 +72,7 @@ test('[shell] on a connection page the menu lists the connection pages, and the 
     'Command journal',
   ]);
   await expect(
-    navigation.getByRole('link', { name: 'Clusters' }),
+    navigation.getByRole('link', { name: 'Namespaces' }),
   ).toHaveAttribute('aria-current', 'page');
   await expect(
     navigation.getByRole('link', { name: 'Namespaces' }),
@@ -76,6 +82,7 @@ test('[shell] on a connection page the menu lists the connection pages, and the 
 test('[shell] before a connection is chosen the menu lists the first profile pages, which the chooser already reads', async ({
   page,
 }) => {
+  await installConnectionsStub(page, { local: { namespaces: ['default'] } });
   await visit(page, '/connections');
   const navigation = await navigationOf(page);
   await expect(navigation.getByRole('link')).toHaveText([
