@@ -1,22 +1,17 @@
 <script lang="ts">
   // The runs behind a view, each with what its own exact-Run read said. A row that read as not
   // authorized or not found stays a row of the view, so one refusal never hides the others.
-  import { Badge, Text } from '@lostgradient/cinder';
+  import { Badge } from '@lostgradient/cinder';
   import FitTable from '../../../components/fit-table.svelte';
-  import {
-    enrichmentMaximum,
-    type EnrichedRow,
-  } from '../resources/attention-views.svelte.js';
+  import { type EnrichedRow } from '../resources/attention-views.svelte.js';
 
   let {
     view,
     rows,
-    pageSize,
     runHref,
   }: {
     view: string;
     rows: EnrichedRow[];
-    pageSize: number;
     runHref: (row: EnrichedRow) => string | undefined;
   } = $props();
 
@@ -67,13 +62,6 @@
     {/if}
   {/snippet}
 </FitTable>
-<Text variant="caption" as="p">
-  The view run describes up to {enrichmentMaximum} rows of its page, one exact Run
-  at a time, so a row can be not authorized or not found on its own and stays a row
-  of the view. This shows the first {rows.length}{pageSize > rows.length
-    ? ` of ${pageSize}`
-    : ''}. The page and its continuation are the same without details.
-</Text>
 
 <style>
   .muted {

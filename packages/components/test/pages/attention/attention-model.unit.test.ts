@@ -159,8 +159,44 @@ describe('findings', () => {
     ).toMatchObject({
       deployment: 'orders',
       target: '2026.11.20',
+      buildId: '2026.11.20',
       percentage: 25,
     });
+    expect(
+      rampFinding(
+        routing({
+          type: 'active',
+          percentage: 25,
+          target: { type: 'unversioned' },
+        }),
+      )?.buildId,
+    ).toBeUndefined();
+  });
+
+  test('a ramping deployment links to its version when the target is a build, and to the list otherwise', () => {
+    const target = (
+      ramps: Parameters<typeof attentionRows>[0]['deployments'],
+    ) => attentionRows({ deployments: ramps, now })[0]?.target;
+    expect(
+      target([
+        { deployment: 'orders', target: '1', buildId: '1', percentage: 25 },
+      ]),
+    ).toEqual({ page: 'deployments', deploymentName: 'orders', buildId: '1' });
+    expect(
+      target([
+        {
+          deployment: 'orders',
+          target: 'the unversioned workers',
+          percentage: 25,
+        },
+      ]),
+    ).toEqual({ page: 'deployment-list' });
+    expect(
+      target([
+        { deployment: 'a', target: '1', buildId: '1', percentage: 5 },
+        { deployment: 'b', target: '2', buildId: '2', percentage: 5 },
+      ]),
+    ).toEqual({ page: 'deployment-list' });
   });
 
   test('a batch carries its progress only when both counts are numbers', () => {

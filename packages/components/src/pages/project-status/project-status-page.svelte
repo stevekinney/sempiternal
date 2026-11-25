@@ -14,13 +14,17 @@
     Spotlight,
     Text,
   } from '@lostgradient/cinder';
+  import type { Snippet } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
   import {
     projectStatusOperation,
     TemporalOperationError,
     type ProjectStatus,
   } from 'temporal-web';
+  import ErrorMessage from '../../components/error-message.svelte';
   import FitTable from '../../components/fit-table.svelte';
+  import Footnote from '../../components/footnote.svelte';
+  import StateGate from '../../components/state-gate.svelte';
   import StatusBadge from '../../components/status-badge.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
@@ -54,6 +58,12 @@
   const runReads = createRunChoices({ transport, scope });
   $effect(() => queueReads.activate());
   $effect(() => runReads.activate());
+
+  const choicesSettled = $derived(
+    (queueReads.result !== undefined ||
+      queueReads.initialError !== undefined) &&
+      (runReads.result !== undefined || runReads.initialError !== undefined),
+  );
 
   const queueNames = $derived([
     ...new Set(
@@ -246,10 +256,15 @@
   );
 </script>
 
+{#snippet description()}
+  Namespace <code class="identifier">{namespace}</code>. One snapshot of the
+  connection, the Task Queues you pick and the exact Runs you pick.
+{/snippet}
+
 <PageHeader
   headingLevel={1}
   title="Project status"
-  description={`Namespace ${namespace}. One snapshot of the connection, the Task Queues you pick and the exact Runs you pick.`}
+  description={description as Snippet}
 >
   {#snippet actions()}
     <Button
@@ -263,16 +278,14 @@
 </PageHeader>
 
 <Callout variant="neutral" title="The browser takes repeated snapshots">
-  Each time you refresh, this page asks for a new snapshot. Between refreshes it
-  is not watching anything. The command line can stream samples instead:
-  <code>temporal connection status --watch</code> prints a versioned NDJSON record
-  for each sample and one when it ends. That stream is the CLI's, and this page does
-  not have it.
+  This page takes a new snapshot each time you refresh and does not watch in
+  between. <code>temporal connection status --watch</code> streams versioned NDJSON
+  samples instead; that stream is the CLI's, and this page does not have it.
 </Callout>
 
 {#if failure}
   <Callout variant="warning" title="The snapshot could not be taken">
-    <code>{failure.code}</code>. {failure.message}
+    <ErrorMessage message={failure.message} code={failure.code} />
     {#snippet action()}
       <Button
         variant="secondary"
@@ -286,9 +299,20 @@
 
 {#if snapshot === undefined}
   {#if failure === undefined}
-    <Text variant="caption" as="p" role="status">
-      Taking the first snapshot.
-    </Text>
+    <StateGate
+      state="loading"
+      noun="the first snapshot"
+      shape={{
+        kind: 'blocks',
+        spaced: true,
+        blocks: [
+          { height: [100, 130], lines: 3 },
+          { height: [345, 632], lines: 5, as: 'grouped' },
+          { height: [370, 555], lines: 3, as: 'grouped' },
+          { height: [375, 728], lines: 5, as: 'grouped' },
+        ],
+      }}
+    />
   {/if}
 {:else}
   <div class="focal">
@@ -301,8 +325,7 @@
       Started {clock(snapshot.startedAt)}, finished {clock(
         snapshot.completedAt,
       )}, {snapshot.completedAt - snapshot.startedAt} ms later. Each read below has
-      its own time, so the page is a set of observations that are close together,
-      not one moment.
+      its own time.
       {#if stale}<strong class="stale">
           The selection has changed since this snapshot. Refresh to include it.
         </strong>{/if}
@@ -321,17 +344,18 @@
         title="Connection diagnostics need host configuration"
       >
         The gateway behind this page has no doctor handler, so it cannot run
-        connection diagnostics. This is not a failed check. The rest of the
-        snapshot is unaffected. Whoever runs the host installs a doctor handler,
-        as the CLI and the STDIO MCP server do when started with a profile.
-        Checked {clock(connection.observedAt)}.
+        connection diagnostics. This is not a failed check, and the rest of the
+        snapshot is unaffected. Checked {clock(connection.observedAt)}.
       </Callout>
     {:else if connection.state !== 'observed'}
       <Callout variant="warning" title="Connection diagnostics did not answer">
-        {connection.code ?? 'UNKNOWN'}. {codeSentence(connection.code)}.
-        Observed
-        {clock(connection.observedAt)}. The Task Queues and Runs below were read
-        separately.
+        <ErrorMessage
+          message={codeSentence(connection.code)}
+          code={connection.code ?? 'UNKNOWN'}
+        >
+          Observed {clock(connection.observedAt)}. The Task Queues and Runs
+          below were read separately.
+        </ErrorMessage>
       </Callout>
     {:else if connection.state === 'observed'}
       <div class="verdict">
@@ -404,11 +428,12 @@
           {:else if key === 'found'}
             {#if row.code !== ''}
               <span class="wrap">
-                <code>{String(row.code)}</code>. {row.code ===
-                'HOST_CONFIGURATION'
-                  ? 'The host needs configuration to read it'
-                  : codeSentence(row.unavailableCode as string | undefined)}.
-                Nothing is known about this queue from this snapshot.
+                <ErrorMessage
+                  message={row.code === 'HOST_CONFIGURATION'
+                    ? 'The host needs configuration to read it'
+                    : codeSentence(row.unavailableCode as string | undefined)}
+                  code={String(row.code)}
+                />
               </span>
             {:else}
               {@const found = row.found as ReturnType<typeof queueFindings>}
@@ -471,9 +496,12 @@
           {:else if key === 'status'}
             {#if !row.observed}
               <span class="wrap">
-                <code>{String(row.unavailableCode ?? 'UNKNOWN')}</code>. {codeSentence(
-                  row.unavailableCode as string | undefined,
-                )}. This Run's status is not known from this snapshot.
+                <ErrorMessage
+                  message={codeSentence(
+                    row.unavailableCode as string | undefined,
+                  )}
+                  code={String(row.unavailableCode ?? 'UNKNOWN')}
+                />
               </span>
             {:else}
               <span class="wrap">
@@ -497,50 +525,63 @@
   level={2}
   description="Picks apply to the next snapshot. All selections must belong to the namespace above."
 >
-  <div class="picks">
-    <CheckboxGroup
-      label="Task Queues"
-      description={`Up to ${maxStatusQueues}. ${queues.length} selected.${queueFull ? ' That is the limit; clear one to pick another.' : ''}`}
-    >
-      {#each queueNames as name (name)}
-        <Checkbox
-          id={`pick-queue-${name}`}
-          label={name}
-          bind:checked={
-            () => !!queueChoice[name], (value) => (queueChoice[name] = value)
-          }
-          disabled={queueFull && !queueChoice[name]}
-        />
-      {/each}
-    </CheckboxGroup>
-    <CheckboxGroup
-      label="Exact Runs"
-      description={`Up to ${maxStatusRuns}. ${runs.length} selected.${runFull ? ' That is the limit; clear one to pick another.' : ''}`}
-    >
-      {#each offeredRuns as item (item.runId)}
-        <Checkbox
-          id={`pick-run-${item.runId}`}
-          label={`${item.workflowId}, ${statusWord(item.status)}`}
-          bind:checked={
-            () => !!runChoice[item.runId],
-            (value) => (runChoice[item.runId] = value)
-          }
-          disabled={runFull && !runChoice[item.runId]}
-        />
-      {/each}
-    </CheckboxGroup>
-  </div>
+  <StateGate
+    state={choicesSettled ? 'loaded' : 'loading'}
+    noun="what to sample"
+    shape={{
+      kind: 'blocks',
+      blocks: [{ height: [330, 700], lines: 6 }],
+    }}
+  >
+    <div class="picks">
+      <CheckboxGroup
+        label="Task Queues"
+        description={`Up to ${maxStatusQueues}. ${queues.length} selected.${queueFull ? ' That is the limit; clear one to pick another.' : ''}`}
+      >
+        {#each queueNames as name (name)}
+          <Checkbox
+            id={`pick-queue-${name}`}
+            label={name}
+            bind:checked={
+              () => !!queueChoice[name], (value) => (queueChoice[name] = value)
+            }
+            disabled={queueFull && !queueChoice[name]}
+          />
+        {/each}
+      </CheckboxGroup>
+      <CheckboxGroup
+        label="Exact Runs"
+        description={`Up to ${maxStatusRuns}. ${runs.length} selected.${runFull ? ' That is the limit; clear one to pick another.' : ''}`}
+      >
+        {#each offeredRuns as item (item.runId)}
+          <Checkbox
+            id={`pick-run-${item.runId}`}
+            label={`${item.workflowId}, ${statusWord(item.status)}`}
+            bind:checked={
+              () => !!runChoice[item.runId],
+              (value) => (runChoice[item.runId] = value)
+            }
+            disabled={runFull && !runChoice[item.runId]}
+          />
+        {/each}
+      </CheckboxGroup>
+    </div>
+  </StateGate>
   {#if queueReads.initialError}
-    <Text variant="caption" as="p">
-      Task Queue choices could not be read ({queueReads.initialError.code}), so
-      none are offered.
-    </Text>
+    <Footnote>
+      <ErrorMessage
+        message="Task Queue choices could not be read, so none are offered"
+        code={queueReads.initialError.code}
+      />
+    </Footnote>
   {/if}
   {#if runReads.initialError}
-    <Text variant="caption" as="p">
-      Run choices could not be read ({runReads.initialError.code}), so none are
-      offered.
-    </Text>
+    <Footnote>
+      <ErrorMessage
+        message="Run choices could not be read, so none are offered"
+        code={runReads.initialError.code}
+      />
+    </Footnote>
   {/if}
   <div class="example">
     <Button
@@ -550,11 +591,10 @@
       onclick={() => void take()}
     />
   </div>
-  <Text variant="caption">
-    Each Task Queue and Run is read with its own permission, so a connection can
-    see some and not others. Task Queues cannot be listed, so the ones offered
-    are those the namespace's workers report.
-  </Text>
+  <Footnote>
+    Each is read with its own permission, so a connection can see some and not
+    others. The Task Queues offered are the ones the namespace's workers report.
+  </Footnote>
 </Section>
 
 <style>
@@ -573,6 +613,11 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
     gap: var(--cinder-space-6);
     align-items: start;
+  }
+  /* Queue names and workflow IDs are identifiers; Cinder takes a checkbox label as a string. */
+  .picks :global(label) {
+    font-family: var(--cinder-font-mono);
+    font-size: 0.95em;
   }
   .example {
     margin-block-start: var(--cinder-space-4);

@@ -4,6 +4,7 @@ import {
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
+import { hold } from '../../support/hold.ts';
 import { visit } from '../../support/navigation.ts';
 import {
   attentionStub,
@@ -191,7 +192,17 @@ test('[attention] a source that fails is named and is not counted as zero, and t
     }),
   });
   await expect(page.getByText('Some counts could not be read')).toBeVisible();
-  await expect(page.getByText('Deployments (UNAVAILABLE)')).toBeVisible();
+  const callout = page.locator('.cinder-callout', {
+    hasText: 'Some counts could not be read',
+  });
+  // The failure reads as a sentence first, with the raw code after it as a monospace suffix.
+  await expect(callout).toContainText(
+    'Deployments: The server is busy. UNAVAILABLE',
+  );
+  await expect(callout.locator('[data-error-code="UNAVAILABLE"]')).toHaveCSS(
+    'font-family',
+    /mono/i,
+  );
   await expect(row(page, /Batch terminate-stuck-approvals/)).toBeVisible();
   await expect(page.getByText('Nothing needs you')).toHaveCount(0);
 });
@@ -283,7 +294,9 @@ test('[attention] enrichment shows at most 20 rows when the view returns 30', as
     name: 'First runs of the view recent-failures, with exact-Run details',
   });
   await expect(table.getByRole('row')).toHaveCount(21);
-  await expect(page.getByText('This shows the first 20 of 30.')).toBeVisible();
+  await expect(
+    page.getByText('The first 20 of 30 rows of the view'),
+  ).toBeVisible();
 });
 
 test('[attention] a not authorized run stays a row of the enriched view and the other rows show', async ({
@@ -328,7 +341,7 @@ test('[attention] a not found run stays a row of the enriched view and the capti
   await expect(table.getByRole('row', { name: /still-open/ })).toContainText(
     'Open, no close time yet',
   );
-  await expect(page.getByText('This shows the first 3.')).toBeVisible();
+  await expect(page.getByText('The first 3 rows of the view')).toBeVisible();
 });
 
 test('[attention] has no layout problems on the namespace attention route', async ({
@@ -337,4 +350,167 @@ test('[attention] has no layout problems on the namespace attention route', asyn
   await open(page, busyState());
   await expect(page.getByText('5 things need you')).toBeVisible();
   await assertNoOverlap(page);
+});
+
+/** Wraps a handler so it waits for the release before it answers. */
+function held(
+  handlers: StubHandlers,
+  operation: string,
+  released: Promise<void>,
+): StubHandlers {
+  const answer = handlers[operation];
+  if (answer === undefined) throw new Error(`No handler for ${operation}`);
+  return {
+    ...handlers,
+    [operation]: async (input) => {
+      await released;
+      return answer(input);
+    },
+  };
+}
+
+test('[attention] while the counts are read it shows a placeholder in the shape of the rows, never a line of text, and the heading stays', async ({
+  page,
+}) => {
+  const gate = hold();
+  await installGatewayStub(
+    page,
+    held(attentionStub(busyState()), 'workflow.count', gate.released),
+  );
+  await visit(page, path);
+  const loading = page.locator('[data-state-gate="loading"]').first();
+  await expect(loading).toBeVisible();
+  await expect(loading).toContainText('Loading what needs you');
+  await expect(page.getByText(/^Reading /)).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'default' }),
+  ).toBeVisible();
+  await expect(page.getByText('Nothing needs you')).toHaveCount(0);
+  // The rows that have answered are held back until the last source answers, so none moves later.
+  await expect(page.getByText(/things? needs? you/)).toHaveCount(0);
+  const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+  gate.release();
+  await expect(page.getByText('5 things need you')).toBeVisible();
+  const after = await page.getByRole('heading', { level: 1 }).boundingBox();
+  expect(after?.y, 'nothing above the content moves').toBeCloseTo(
+    heading?.y ?? -1,
+    0,
+  );
+});
+
+test('[attention] the calm state is an empty state in the content column with its own action', async ({
+  page,
+}) => {
+  await open(page, calmState(), {}, '/connections/local/namespaces/orders');
+  const state = page.locator('[data-state-gate="empty"] .cinder-empty-state');
+  await expect(state).toBeVisible();
+  const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+  const box = await state.boundingBox();
+  const main = await page.locator('main').boundingBox();
+  expect(box?.x).toBeCloseTo(heading?.x ?? -1, 0);
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeCloseTo(
+    (main?.x ?? 0) + (main?.width ?? 0),
+    0,
+  );
+  const action = state.getByRole('link', { name: 'See every execution' });
+  await expect(action).toHaveAttribute(
+    'href',
+    '/connections/local/namespaces/orders/executions',
+  );
+  // A calm page asks for nothing, so its one action is quieter than a filled primary.
+  await expect(
+    page.locator(
+      'main .cinder-button[data-cinder-variant="primary"], main .button-variant-primary',
+    ),
+  ).toHaveCount(0);
+});
+
+test('[attention] the identifiers in a row are monospace', async ({ page }) => {
+  await open(page, busyState());
+  for (const name of [
+    'billing',
+    'nightly-reconcile',
+    'orders',
+    '2026.11.20',
+    'terminate-stuck-approvals',
+  ]) {
+    await expect(
+      page.locator('main .cinder-grouped-list code', { hasText: name }).first(),
+      name,
+    ).toHaveCSS('font-family', /mono/i);
+  }
+});
+
+test('[attention] a view list that cannot be read says so as a sentence with its code, and the rows stay', async ({
+  page,
+}) => {
+  await open(page, busyState(), {
+    'view.list': () => ({
+      error: {
+        code: 'UNAVAILABLE',
+        message: 'The views directory is unreadable.',
+        retry: 'safe-to-retry',
+        outcome: 'not-dispatched',
+      },
+    }),
+  });
+  const failure = page.locator('[data-read-failure="UNAVAILABLE"]');
+  await expect(failure).toContainText(
+    'The views directory is unreadable. UNAVAILABLE',
+  );
+  await expect(
+    failure.getByRole('button', { name: 'Read again' }),
+  ).toBeVisible();
+  await expect(page.getByText('5 things need you')).toBeVisible();
+});
+
+test('[attention] a read of the enriched view that is held shows a table placeholder, then the rows', async ({
+  page,
+}) => {
+  const gate = hold();
+  await installGatewayStub(
+    page,
+    held(attentionStub(busyState()), 'view.run', gate.released),
+  );
+  await visit(page, path);
+  await lookCloser(page);
+  const loading = page.locator('[data-state-gate="loading"]');
+  await expect(loading).toContainText(
+    'Loading the runs behind recent-failures',
+  );
+  await expect(page.getByText(/^Running the view/)).toHaveCount(0);
+  gate.release();
+  await expect(
+    page.getByRole('table', {
+      name: 'First runs of the view recent-failures, with exact-Run details',
+    }),
+  ).toBeVisible();
+});
+
+test('[attention] the callout shares the heading start edge and the list end edge', async ({
+  page,
+}) => {
+  await open(page, busyState(), {
+    'deployment.list': () => ({
+      error: {
+        code: 'UNAVAILABLE',
+        message: 'The server is busy.',
+        retry: 'safe-to-retry',
+        outcome: 'not-dispatched',
+      },
+    }),
+  });
+  const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+  const callout = await page
+    .locator('.cinder-callout', { hasText: 'Some counts could not be read' })
+    .boundingBox();
+  const list = await page
+    .locator('main .cinder-grouped-list')
+    .first()
+    .boundingBox();
+  expect(callout?.x).toBeCloseTo(heading?.x ?? -1, 0);
+  expect((callout?.x ?? 0) + (callout?.width ?? 0)).toBeCloseTo(
+    (list?.x ?? 0) + (list?.width ?? 0),
+    0,
+  );
 });

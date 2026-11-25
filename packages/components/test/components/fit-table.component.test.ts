@@ -32,6 +32,21 @@ test('a column without controls stays a plain cell', async () => {
   ).toBe(false);
 });
 
+test('a monospace column that links keeps its link and sets the value in the monospace face', async () => {
+  const screen = await render(FitTable, {
+    caption: 'Task Queues',
+    columns: [
+      { key: 'name', label: 'Task Queue', rowHeader: true, monospace: true },
+    ],
+    rows: [{ id: 'one', name: 'orders', nameHref: '/queues/orders' }],
+  });
+  const link = screen.container.querySelector('tbody a');
+  expect(link?.getAttribute('href')).toBe('/queues/orders');
+  const value = link?.querySelector('code');
+  expect(value?.textContent?.trim()).toBe('orders');
+  expect(getComputedStyle(value as Element).fontFamily).toMatch(/mono/i);
+});
+
 const reviewSnippet = createRawSnippet(() => ({
   render: () => '<p>Review of payments</p>',
 }));

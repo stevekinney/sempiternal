@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installGatewayStub } from '../../support/gateway-stub.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
+import { hold } from '../../support/hold.ts';
 import { visit } from '../../support/navigation.ts';
 import {
   scenario,
@@ -67,7 +68,7 @@ test('[project-status] one child fails and the rest still show, each with its ow
   const lab = queueTable(page).getByRole('row', { name: /lab/ });
   await expect(lab).toContainText('Unavailable');
   await expect(lab).toContainText(
-    'DEADLINE_EXCEEDED. The read ran out of time.',
+    'The read ran out of time. DEADLINE_EXCEEDED',
   );
   await expect(lab).toContainText(/\d{1,2}:\d{2}:\d{2} [AP]M/);
   await expect(
@@ -75,10 +76,10 @@ test('[project-status] one child fails and the rest still show, each with its ow
   ).toContainText('Observed');
   await expect(
     runTable(page).getByRole('row', { name: /run-2/ }),
-  ).toContainText('FORBIDDEN. This connection is not allowed to read it.');
+  ).toContainText('This connection is not allowed to read it. FORBIDDEN');
   await expect(
     runTable(page).getByRole('row', { name: /run-4/ }),
-  ).toContainText('NOT_FOUND. The server does not know this run.');
+  ).toContainText('The server does not know this run. NOT_FOUND');
   await expect(
     runTable(page).getByRole('row', { name: /run-1/ }),
   ).toContainText('Completed');
@@ -118,7 +119,7 @@ test('[project-status] the host has no doctor handler, so connection diagnostics
   await expect(
     page.getByText('Connection diagnostics need host configuration'),
   ).toBeVisible();
-  await expect(page.getByText('This is not a failed check.')).toBeVisible();
+  await expect(page.getByText(/This is not a failed check/)).toBeVisible();
   await expect(
     page.getByText('Connection diagnostics did not answer'),
   ).toHaveCount(0);
@@ -153,7 +154,7 @@ test('[project-status] a doctor read that does not answer is named with its code
     page.getByText('Connection diagnostics did not answer'),
   ).toBeVisible();
   await expect(
-    page.getByText('DEADLINE_EXCEEDED. The read ran out of time.').first(),
+    page.getByText('The read ran out of time.').first(),
   ).toBeVisible();
   await expect(queueTable(page)).toBeVisible();
 });
@@ -264,7 +265,7 @@ test('[project-status] the browser takes repeated snapshots and the NDJSON watch
     page.getByText('The browser takes repeated snapshots'),
   ).toBeVisible();
   await expect(page.getByText('--watch')).toBeVisible();
-  await expect(page.getByText('That stream is the CLI')).toBeVisible();
+  await expect(page.getByText(/that stream is the CLI/)).toBeVisible();
 });
 
 test('[project-status] the snapshot headline carries its number and tone', async ({
@@ -303,4 +304,109 @@ test('[project-status] has no layout problems on the namespace status route', as
     runFailures: { 'run-2': 'FORBIDDEN' },
   });
   await assertNoOverlap(page);
+});
+
+test('[project-status] while the first snapshot is taken it shows a placeholder in the shape of the page, never a line of text, and nothing above it moves', async ({
+  page,
+}) => {
+  const gate = hold();
+  const handlers = statusHandlers(scenario());
+  const answer = handlers['connection.status'];
+  if (answer === undefined) throw new Error('No connection.status handler');
+  await installGatewayStub(page, {
+    ...handlers,
+    'connection.status': async (input) => {
+      await gate.released;
+      return answer(input);
+    },
+  });
+  await visit(page, path);
+  const loading = page.locator('[data-state-gate="loading"]', {
+    hasText: 'Loading the first snapshot',
+  });
+  await expect(loading).toBeVisible();
+  await expect(page.getByText(/^Taking the first snapshot/)).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Project status' }),
+  ).toBeVisible();
+  const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+  const notice = await page
+    .locator('.cinder-callout', {
+      hasText: 'The browser takes repeated snapshots',
+    })
+    .boundingBox();
+  gate.release();
+  await expect(page.getByText('9 of 9 reads answered')).toBeVisible();
+  const after = await page.getByRole('heading', { level: 1 }).boundingBox();
+  const noticeAfter = await page
+    .locator('.cinder-callout', {
+      hasText: 'The browser takes repeated snapshots',
+    })
+    .boundingBox();
+  expect(after?.y).toBeCloseTo(heading?.y ?? -1, 0);
+  expect(noticeAfter?.y).toBeCloseTo(notice?.y ?? -1, 0);
+});
+
+test('[project-status] a snapshot that cannot be taken says so as a sentence with its code', async ({
+  page,
+}) => {
+  const handlers = statusHandlers(scenario());
+  await installGatewayStub(page, {
+    ...handlers,
+    'connection.status': () => ({
+      error: {
+        code: 'UNAVAILABLE',
+        message: 'Temporal is down.',
+        retry: 'safe-to-retry',
+        outcome: 'not-dispatched',
+      },
+    }),
+  });
+  await visit(page, path);
+  const callout = page.locator('.cinder-callout', {
+    hasText: 'The snapshot could not be taken',
+  });
+  await expect(callout).toContainText('Temporal is down. UNAVAILABLE');
+  await expect(callout.locator('[data-error-code="UNAVAILABLE"]')).toHaveCSS(
+    'font-family',
+    /mono/i,
+  );
+  await expect(
+    callout.getByRole('button', { name: 'Try again' }),
+  ).toBeVisible();
+});
+
+test('[project-status] queue names, workflow IDs and the code of an error are monospace', async ({
+  page,
+}) => {
+  await open(page, { queueFailures: { lab: 'DEADLINE_EXCEEDED' } });
+  await expect(page.locator('label[for="pick-queue-orders"]')).toHaveCSS(
+    'font-family',
+    /mono/i,
+  );
+  await expect(page.locator('[data-error-code="DEADLINE_EXCEEDED"]')).toHaveCSS(
+    'font-family',
+    /mono/i,
+  );
+  await expect(
+    queueTable(page).getByRole('link', { name: 'orders' }).locator('code'),
+  ).toHaveCSS('font-family', /mono/i);
+});
+
+test('[project-status] the callout shares the heading start edge and the table end edge', async ({
+  page,
+}) => {
+  await open(page);
+  const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+  const callout = await page
+    .locator('.cinder-callout', {
+      hasText: 'The browser takes repeated snapshots',
+    })
+    .boundingBox();
+  const table = await page.locator('main .fit').first().boundingBox();
+  expect(callout?.x).toBeCloseTo(heading?.x ?? -1, 0);
+  expect((callout?.x ?? 0) + (callout?.width ?? 0)).toBeCloseTo(
+    (table?.x ?? 0) + (table?.width ?? 0),
+    0,
+  );
 });

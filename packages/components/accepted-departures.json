@@ -285,7 +285,7 @@
     },
     {
       "id": "attention-source-failure-and-reading-states",
-      "summary": "Attention adds a warning Callout that names a source that could not be read (so a failed read is never counted as zero) with a Read again button, and a quiet 'Reading what needs you.' line while the first answers arrive. The prototype draws neither."
+      "summary": "Attention adds a warning Callout that names a source that could not be read, as a sentence with its code after it (so a failed read is never counted as zero), with a Read again button. The prototype draws no such state."
     },
     {
       "id": "attention-enrichment-shows-first-twenty",
@@ -334,6 +334,34 @@
     {
       "id": "empty-states-have-no-create-action",
       "summary": "The Namespaces, Nexus endpoints and Clusters empty states draw no 'Register namespace', 'New endpoint' or 'Connect cluster' button, because none of those commands is built (excluded-command:namespace.register, excluded-command:nexus-endpoint.create, excluded-command:cluster.connect). The state says what is missing and that nothing can be added from here."
+    },
+    {
+      "id": "attention-namespace-title-is-monospace",
+      "summary": "The page title on Attention, the namespace name, is set in the monospace face at the heading's own size, where the prototype sets it in the proportional face, because the interface prints every identifier in monospace."
+    },
+    {
+      "id": "attention-view-captions-said-once",
+      "summary": "The caption under the Look closer toggle reads 'Looking closer reads the first 20 rows of the view, each as its own exact Run.' and the caption under the exact-Run details table reads 'The first N of M rows of the view, each read as its own exact Run, so one can be refused without hiding the others.' once each, where the prototype's single sentence is longer and repeats what the table already shows."
+    },
+    {
+      "id": "attention-identifiers-in-rows-are-monospace",
+      "summary": "A queue, schedule, deployment build or batch name inside a row's sentence is monospace (Task queue billing, Batch terminate-stuck-approvals), where the prototype sets the whole sentence in the proportional face."
+    },
+    {
+      "id": "project-status-errors-read-sentence-first",
+      "summary": "A child that did not answer reads as a plain sentence first with its raw code after it as a small monospace suffix (The read ran out of time. DEADLINE_EXCEEDED), where the prototype puts the code first and adds a second sentence, 'Nothing is known about this queue from this snapshot', to every failed row. The Unavailable badge already says it."
+    },
+    {
+      "id": "project-status-caveats-said-once",
+      "summary": "The notice about repeated snapshots, the line under the snapshot headline, the Connection callouts and the footnote under What to sample each say their caveat once and shorter than the prototype's text, which repeated that each read has its own time and that the page is a set of near observations."
+    },
+    {
+      "id": "project-status-identifiers-are-monospace",
+      "summary": "Task Queue names and workflow IDs in the What to sample choices, and the namespace in the description, are monospace, where the prototype sets them in the proportional face."
+    },
+    {
+      "id": "project-status-no-selection-lines",
+      "summary": "With nothing picked, the Task Queues and Runs sections draw the prototype's one plain sentence each. They are not empty collections, so they use no EmptyState."
     }
   ]
 }

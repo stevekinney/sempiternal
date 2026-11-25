@@ -86,7 +86,9 @@
                   href={String(row[`${column.key}Href`])}
                   onclick={() => onLinkClick?.(row, column.key)}
                 >
-                  {String(row[column.key] ?? '')}
+                  {#if column.monospace}<code class="value">
+                      {String(row[column.key] ?? '')}
+                    </code>{:else}{String(row[column.key] ?? '')}{/if}
                 </Link>{:else if column.monospace}<code class="value">
                   {String(row[column.key] ?? '')}
                 </code>{:else}{String(row[column.key] ?? '')}{/if}

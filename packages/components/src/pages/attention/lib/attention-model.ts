@@ -23,7 +23,8 @@ export type AttentionTarget =
   | { page: 'executions'; view: string; query: string }
   | { page: 'task-queue'; taskQueue: string; taskType: string }
   | { page: 'schedules'; scheduleId?: string }
-  | { page: 'deployments'; deploymentName?: string }
+  | { page: 'deployments'; deploymentName?: string; buildId?: string }
+  | { page: 'deployment-list' }
   | { page: 'batches'; jobId?: string };
 
 export type AttentionTone = 'danger' | 'warning' | 'info' | 'pending';
@@ -57,6 +58,8 @@ export type ScheduleFinding = {
 export type RampFinding = {
   deployment: string;
   target: string;
+  /** The build the ramp targets, when it is a deployment version (the detail page needs one). */
+  buildId?: string;
   percentage: number;
   /** When routing last changed, in milliseconds. */
   updatedAt?: number;
@@ -154,11 +157,14 @@ export function attentionRows(input: {
     rows.push({
       kind: 'stuck-queues',
       count: queues.length,
-      title: [
+      title:
         queues.length === 1
-          ? `Task queue ${first?.queue ?? ''} has a backlog and no pollers`
-          : `${queues.length} task queues have a backlog and no pollers`,
-      ],
+          ? [
+              'Task queue ',
+              { code: first?.queue ?? '' },
+              ' has a backlog and no pollers',
+            ]
+          : [`${queues.length} task queues have a backlog and no pollers`],
       tone: 'danger',
       toneLabel:
         queues.length === 1
@@ -188,7 +194,9 @@ export function attentionRows(input: {
       title:
         schedules.length === 1
           ? [
-              `Schedule ${first?.scheduleId ?? ''}: its last 2 runs `,
+              'Schedule ',
+              { code: first?.scheduleId ?? '' },
+              ': its last 2 runs ',
               { status: 'Failed' },
             ]
           : [
@@ -211,11 +219,16 @@ export function attentionRows(input: {
     rows.push({
       kind: 'ramping-deployments',
       count: deployments.length,
-      title: [
+      title:
         deployments.length === 1
-          ? `Deployment ${first?.deployment ?? ''} is ramping ${first?.target ?? ''} to ${first?.percentage ?? 0}%`
-          : `${deployments.length} deployments are ramping a new build`,
-      ],
+          ? [
+              'Deployment ',
+              { code: first?.deployment ?? '' },
+              ' is ramping ',
+              { code: first?.target ?? '' },
+              ` to ${first?.percentage ?? 0}%`,
+            ]
+          : [`${deployments.length} deployments are ramping a new build`],
       tone: 'info',
       toneLabel: 'Waiting on you to promote',
       trailing:
@@ -223,9 +236,13 @@ export function attentionRows(input: {
           ? ageText(now - updated)
           : '',
       target:
-        deployments.length === 1
-          ? { page: 'deployments', deploymentName: first?.deployment ?? '' }
-          : { page: 'deployments' },
+        deployments.length === 1 && first?.buildId !== undefined
+          ? {
+              page: 'deployments',
+              deploymentName: first.deployment,
+              buildId: first.buildId,
+            }
+          : { page: 'deployment-list' },
     });
   }
 
@@ -237,7 +254,12 @@ export function attentionRows(input: {
       count: batches.length,
       title:
         batches.length === 1
-          ? [`Batch ${first?.jobId ?? ''} is `, { status: 'Running' }]
+          ? [
+              'Batch ',
+              { code: first?.jobId ?? '' },
+              ' is ',
+              { status: 'Running' },
+            ]
           : [`${batches.length} batches are `, { status: 'Running' }],
       tone: 'pending',
       toneLabel:

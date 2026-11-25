@@ -43,7 +43,13 @@
     /** For a `filtered` state: the one action, which puts the filters back. */
     onClearFilters?: () => void;
     icon?: Snippet;
-    actions?: { label: string; href?: string; onclick?: () => void }[];
+    actions?: {
+      label: string;
+      href?: string;
+      onclick?: () => void;
+      /** The first action is primary by default; a state that is done, not blocked, asks for less. */
+      variant?: 'primary' | 'secondary';
+    }[];
   };
 
   let {

@@ -7,18 +7,20 @@
   import {
     Button,
     Callout,
-    EmptyState,
     GroupedList,
     GroupedListItem,
-    Link,
     PageHeader,
     Section,
     Spotlight,
     StatusDot,
-    Text,
     Toggle,
   } from '@lostgradient/cinder';
+  import type { Snippet } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
+  import ErrorMessage from '../../components/error-message.svelte';
+  import Footnote from '../../components/footnote.svelte';
+  import ReadFailure from '../../components/read-failure.svelte';
+  import StateGate from '../../components/state-gate.svelte';
   import StatusText from '../../components/status-text.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
@@ -130,7 +132,13 @@
   const failedSources = $derived(
     Object.entries(sources).flatMap(([name, source]) =>
       source.result === undefined && source.initialError !== undefined
-        ? [{ name, code: source.initialError.code }]
+        ? [
+            {
+              name,
+              code: source.initialError.code,
+              message: source.initialError.message,
+            },
+          ]
         : [],
     ),
   );
@@ -138,8 +146,16 @@
     sources['Task queues'].result?.data.unread ?? 0,
   );
   const calm = $derived(answered && rows.length === 0 && unreadQueues === 0);
-  const reading = $derived(
-    !answered && failedSources.length === 0 && rows.length === 0,
+  // The rows appear together, once every source has answered or failed, so a count arriving late
+  // never moves the rows that are already on screen.
+  const settled = $derived(
+    Object.values(sources).every(
+      (source) =>
+        source.result !== undefined || source.initialError !== undefined,
+    ),
+  );
+  const gateState = $derived(
+    !settled ? 'loading' : calm ? 'empty' : ('loaded' as const),
   );
   const readAgain = () =>
     Object.values(sources).forEach((source) => {
@@ -179,10 +195,11 @@
       case 'deployments':
         return resolveLink(host().links, 'deployments', {
           ...base,
-          ...(target.deploymentName === undefined
-            ? {}
-            : { deploymentName: target.deploymentName }),
+          deploymentName: target.deploymentName ?? '',
+          buildId: target.buildId ?? '',
         });
+      case 'deployment-list':
+        return resolveLink(host().links, 'deployment-list', base);
       case 'batches':
         return resolveLink(host().links, 'batches', {
           ...base,
@@ -201,23 +218,36 @@
   );
 </script>
 
+{#snippet namespaceTitle()}<code class="namespace">{namespace}</code>{/snippet}
+
 <PageHeader
   headingLevel={1}
-  title={namespace}
+  title={namespaceTitle as Snippet}
+  titleText={namespace}
   description={namespaceDescription === '' ? undefined : namespaceDescription}
 >
   {#snippet actions()}
     {#if projectStatusHref !== undefined}
-      <Link href={projectStatusHref}>Project status</Link>
+      <Button
+        variant="secondary"
+        size="sm"
+        href={projectStatusHref}
+        label="Project status"
+      />
     {/if}
   {/snippet}
 </PageHeader>
 
 {#if failedSources.length > 0}
   <Callout variant="warning" title="Some counts could not be read">
-    {failedSources.map((item) => `${item.name} (${item.code})`).join(', ')}. The
-    rows below come from the reads that answered, and a row that could not be
-    read is not counted as zero.
+    {#each failedSources as item (item.name)}
+      <p class="failed-source">
+        {item.name}: <ErrorMessage message={item.message} code={item.code} />
+      </p>
+    {/each}
+    <p class="failed-source">
+      A row that could not be read is not counted as zero.
+    </p>
     {#snippet action()}
       <Button
         variant="secondary"
@@ -228,58 +258,76 @@
     {/snippet}
   </Callout>
 {/if}
-{#if unreadQueues > 0}
-  <Text variant="caption" as="p">
-    {unreadQueues} Task {unreadQueues === 1 ? 'Queue' : 'Queues'} could not be read,
-    so
-    {unreadQueues === 1 ? 'it is' : 'they are'} not counted.
-  </Text>
-{/if}
 
-{#if calm}
-  <EmptyState
-    headingLevel={2}
-    title={`Nothing needs you in ${namespace}`}
-    description="No failed runs in the last day, no stuck task queues, and no rollouts or batches waiting on you."
-    kind="done"
-  >
-    {#snippet action()}
-      {#if executionsHref !== undefined}<Link href={executionsHref}>
-          See every execution
-        </Link>{/if}
-    {/snippet}
-  </EmptyState>
-{:else if reading}
-  <Text variant="caption" as="p" role="status">Reading what needs you.</Text>
-{:else if rows.length > 0}
-  <Spotlight
-    value={attentionHeadline(rows)}
-    status="warning"
-    statusLabel="Attention"
-  >
-    {#snippet caveat()}Counts come from Visibility, which can lag the server by
-      a few seconds{/snippet}
-  </Spotlight>
+<StateGate
+  state={gateState}
+  noun="what needs you"
+  shape={{
+    kind: 'blocks',
+    spaced: true,
+    blocks: [
+      { height: [120, 120], lines: 3 },
+      { height: [330, 420], lines: 5, as: 'grouped' },
+    ],
+  }}
+  empty={{
+    kind: 'done',
+    title: `Nothing needs you in ${namespace}`,
+    description:
+      'No failed runs in the last day, no stuck task queues, and no rollouts or batches waiting on you.',
+    actions:
+      executionsHref === undefined
+        ? []
+        : [
+            {
+              label: 'See every execution',
+              href: executionsHref,
+              variant: 'secondary',
+            },
+          ],
+  }}
+>
+  {#if rows.length > 0}
+    <Spotlight
+      value={attentionHeadline(rows)}
+      status="warning"
+      statusLabel="Attention"
+    >
+      {#snippet caveat()}Counts come from Visibility, which can lag the server
+        by a few seconds{/snippet}
+    </Spotlight>
+  {/if}
+  {#if rows.length > 0 || unreadQueues > 0}
+    <div>
+      {#if rows.length > 0}
+        <GroupedList header="Needs you">
+          {#each rows as row (row.kind)}
+            <GroupedListItem href={hrefOf(row.target)} titleLines={2}>
+              {#snippet title()}<StatusText segments={row.title} />{/snippet}
+              {#snippet subtitle()}
+                <StatusDot
+                  status={row.tone}
+                  label={row.toneLabel}
+                  labelVisible
+                  size="sm"
+                />
+              {/snippet}
+              {#snippet trailing()}{row.trailing}{/snippet}
+            </GroupedListItem>
+          {/each}
+        </GroupedList>
+      {/if}
+      {#if unreadQueues > 0}
+        <Footnote>
+          {unreadQueues} Task {unreadQueues === 1 ? 'Queue' : 'Queues'} could not
+          be read and {unreadQueues === 1 ? 'is' : 'are'} not counted.
+        </Footnote>
+      {/if}
+    </div>
+  {/if}
+</StateGate>
 
-  <GroupedList header="Needs you">
-    {#each rows as row (row.kind)}
-      <GroupedListItem href={hrefOf(row.target)} titleLines={2}>
-        {#snippet title()}<StatusText segments={row.title} />{/snippet}
-        {#snippet subtitle()}
-          <StatusDot
-            status={row.tone}
-            label={row.toneLabel}
-            labelVisible
-            size="sm"
-          />
-        {/snippet}
-        {#snippet trailing()}{row.trailing}{/snippet}
-      </GroupedListItem>
-    {/each}
-  </GroupedList>
-{/if}
-
-{#if rows.length > 0}
+{#if gateState === 'loaded' && rows.length > 0}
   <Section
     title="Views behind these"
     level={2}
@@ -287,9 +335,11 @@
   >
     {#if configured === true}
       {#if views.initialError}
-        <Callout variant="warning" title="Views could not be read">
-          {views.initialError.code}. {views.initialError.message}
-        </Callout>
+        <ReadFailure
+          error={views.initialError}
+          heading="Views"
+          onretry={() => void views.refresh().catch(() => undefined)}
+        />
       {:else}
         <GroupedList>
           {#each viewRows as view (view.name)}
@@ -312,34 +362,56 @@
               label="Look closer at the runs behind recent-failures"
               bind:checked={enrich}
             />
-            {#if enrich}
-              {#if enriched.initialError}
-                <Callout variant="warning" title="The view could not be run">
-                  {enriched.initialError.code}. {enriched.initialError.message}
-                </Callout>
-              {:else if enriched.result === undefined}
-                <Text variant="caption" as="p" role="status">
-                  Running the view with details.
-                </Text>
-              {:else}
-                <EnrichmentTable
-                  view={recentFailuresView}
-                  rows={enriched.result.data.rows}
-                  pageSize={enriched.result.data.pageSize}
-                  runHref={(row) =>
-                    resolveLink(host().links, 'run-now', {
-                      connectionId,
-                      namespace,
-                      workflowId: row.workflowId,
-                      runId: row.runId,
-                    })}
-                />
-              {/if}
+            {#if !enrich}
+              <Footnote>
+                Looking closer reads the first 20 rows of the view, each as its
+                own exact Run.
+              </Footnote>
             {:else}
-              <Text variant="caption" as="p">
-                Running the view with details also describes the first 20 rows
-                of its page, each as its own exact-Run read.
-              </Text>
+              <div class="enriched">
+                {#if enriched.initialError}
+                  <ReadFailure
+                    error={enriched.initialError}
+                    heading="The view"
+                    onretry={() =>
+                      void enriched.refresh().catch(() => undefined)}
+                  />
+                {:else}
+                  <StateGate
+                    state={enriched.result === undefined ? 'loading' : 'loaded'}
+                    noun="the runs behind recent-failures"
+                    shape={{
+                      kind: 'table',
+                      labels: ['Workflow ID', 'Type', 'Exact-Run details'],
+                      rows: 3,
+                      row: [69, 120],
+                    }}
+                  >
+                    {#if enriched.result !== undefined}
+                      <EnrichmentTable
+                        view={recentFailuresView}
+                        rows={enriched.result.data.rows}
+                        runHref={(row) =>
+                          resolveLink(host().links, 'run-now', {
+                            connectionId,
+                            namespace,
+                            workflowId: row.workflowId,
+                            runId: row.runId,
+                          })}
+                      />
+                    {/if}
+                  </StateGate>
+                  {#if enriched.result !== undefined}
+                    <Footnote>
+                      The first {enriched.result.data.rows.length}{enriched
+                        .result.data.pageSize > enriched.result.data.rows.length
+                        ? ` of ${enriched.result.data.pageSize}`
+                        : ''} rows of the view, each read as its own exact Run, so
+                      one can be refused without hiding the others.
+                    </Footnote>
+                  {/if}
+                {/if}
+              </div>
             {/if}
           </div>
         {/if}
@@ -351,14 +423,17 @@
         it.
       </Callout>
     {:else if viewsConfigured.initialError}
-      <Callout variant="warning" title="Saved views could not be checked">
-        {viewsConfigured.initialError.code}. {viewsConfigured.initialError
-          .message}
-      </Callout>
+      <ReadFailure
+        error={viewsConfigured.initialError}
+        heading="Saved views"
+        onretry={() => void viewsConfigured.refresh().catch(() => undefined)}
+      />
     {:else}
-      <Text variant="caption" as="p" role="status">
-        Checking for saved views.
-      </Text>
+      <StateGate
+        state="loading"
+        noun="saved views"
+        shape={{ kind: 'grouped', rows: 2 }}
+      />
     {/if}
   </Section>
 {/if}
@@ -366,9 +441,20 @@
 <style>
   .enrich {
     display: grid;
-    gap: var(--cinder-space-3);
+    margin-block-start: var(--cinder-space-4);
+  }
+  .enriched {
+    margin-block-start: var(--cinder-space-3);
+  }
+  .failed-source {
+    margin: 0;
   }
   code {
     font-family: var(--cinder-font-mono);
+  }
+  /* The namespace is an identifier, so the page title is monospace at the heading's own size. */
+  .namespace {
+    font-size: inherit;
+    font-weight: inherit;
   }
 </style>

@@ -150,6 +150,9 @@ export function rampFinding(entry: {
   return {
     deployment: entry.name,
     target: targetWords(entry.routing.ramp.target),
+    ...(entry.routing.ramp.target.type === 'version'
+      ? { buildId: entry.routing.ramp.target.buildId }
+      : {}),
     percentage: entry.routing.ramp.percentage,
     ...(entry.routing.updatedAt === undefined
       ? {}

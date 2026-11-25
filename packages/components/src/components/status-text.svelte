@@ -1,6 +1,10 @@
 <script lang="ts" module>
-  /** One piece of a sentence: plain text, or a status word that renders as the inline badge. */
-  export type StatusTextSegment = string | { status: string };
+  /**
+   * One piece of a sentence: plain text, a status word that renders as the inline badge, or an
+   * identifier (a queue, a schedule, a batch) that renders in monospace.
+   */
+  export type StatusTextSegment =
+    string | { status: string } | { code: string };
 </script>
 
 <script lang="ts">
@@ -14,6 +18,15 @@
   let { segments }: { segments: StatusTextSegment[] } = $props();
 </script>
 
-{#each segments as segment, index (index)}{#if typeof segment === 'string'}{segment}{:else}<StatusBadge
-      word={segment.status}
-    />{/if}{/each}
+{#each segments as segment, index (index)}{#if typeof segment === 'string'}{segment}{:else if 'code' in segment}<code
+      class="identifier"
+    >
+      {segment.code}
+    </code>{:else}<StatusBadge word={segment.status} />{/if}{/each}
+
+<style>
+  .identifier {
+    font-family: var(--cinder-font-mono);
+    font-size: 0.95em;
+  }
+</style>
