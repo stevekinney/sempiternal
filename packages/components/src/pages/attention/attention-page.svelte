@@ -279,7 +279,7 @@
   </GroupedList>
 {/if}
 
-{#if rows.length > 0 || calm}
+{#if rows.length > 0}
   <Section
     title="Views behind these"
     level={2}

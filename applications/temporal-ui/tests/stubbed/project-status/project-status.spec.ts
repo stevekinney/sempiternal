@@ -1,0 +1,306 @@
+import { expect, test, type Page } from '@playwright/test';
+import { installGatewayStub } from '../../support/gateway-stub.ts';
+import { assertNoOverlap } from '../../support/layout-assertions.ts';
+import { visit } from '../../support/navigation.ts';
+import {
+  scenario,
+  statusHandlers,
+  workflowIds,
+  type Scenario,
+} from '../../fixtures/project-status/stubs.ts';
+
+const path = '/connections/local/namespaces/default/status';
+
+type StatusRequest = {
+  namespace: string;
+  queues: { taskQueue: string }[];
+  executions: { workflowId: string }[];
+};
+
+async function open(page: Page, state: Partial<Scenario> = {}) {
+  const stub = await installGatewayStub(page, statusHandlers(scenario(state)));
+  await visit(page, path);
+  await expect(page.getByText(/\d+ of \d+ reads answered/)).toBeVisible();
+  return {
+    snapshots: () =>
+      stub.requests
+        .filter((request) => request.operation === 'connection.status')
+        .map((request) => request.input as StatusRequest),
+  };
+}
+
+const queueTable = (page: Page) =>
+  page.getByRole('table', { name: 'Task Queues in this snapshot' });
+const runTable = (page: Page) =>
+  page.getByRole('table', { name: 'Exact Runs in this snapshot' });
+const box = (page: Page, name: string) =>
+  page.getByRole('checkbox', { name, exact: true });
+
+test('[project-status] the first snapshot samples three queues and five runs and every child answers', async ({
+  page,
+}) => {
+  const stub = await open(page);
+  const [request] = stub.snapshots();
+  expect(request?.namespace).toBe('default');
+  expect(request?.queues.map((queue) => queue.taskQueue)).toEqual([
+    'orders',
+    'billing',
+    'lab',
+  ]);
+  expect(request?.executions.map((run) => run.workflowId)).toEqual(
+    workflowIds.slice(0, 5),
+  );
+  await expect(page.getByText('9 of 9 reads answered')).toBeVisible();
+  await expect(page.getByText('Snapshot 1')).toBeVisible();
+  await expect(page.getByText('3 of 4 selected.')).toBeVisible();
+  await expect(page.getByText('5 of 8 selected.')).toBeVisible();
+});
+
+test('[project-status] one child fails and the rest still show, each with its own time or error', async ({
+  page,
+}) => {
+  await open(page, {
+    queueFailures: { lab: 'DEADLINE_EXCEEDED' },
+    runFailures: { 'run-2': 'FORBIDDEN', 'run-4': 'NOT_FOUND' },
+  });
+  await expect(page.getByText('6 of 9 reads answered')).toBeVisible();
+  const lab = queueTable(page).getByRole('row', { name: /lab/ });
+  await expect(lab).toContainText('Unavailable');
+  await expect(lab).toContainText(
+    'DEADLINE_EXCEEDED. The read ran out of time.',
+  );
+  await expect(lab).toContainText(/\d{1,2}:\d{2}:\d{2} [AP]M/);
+  await expect(
+    queueTable(page).getByRole('row', { name: /orders/ }),
+  ).toContainText('Observed');
+  await expect(
+    runTable(page).getByRole('row', { name: /run-2/ }),
+  ).toContainText('FORBIDDEN. This connection is not allowed to read it.');
+  await expect(
+    runTable(page).getByRole('row', { name: /run-4/ }),
+  ).toContainText('NOT_FOUND. The server does not know this run.');
+  await expect(
+    runTable(page).getByRole('row', { name: /run-1/ }),
+  ).toContainText('Completed');
+});
+
+test('[project-status] a FORBIDDEN child says this connection is not allowed to read it', async ({
+  page,
+}) => {
+  await open(page, { runFailures: { 'run-1': 'FORBIDDEN' } });
+  await expect(
+    runTable(page).getByRole('row', { name: /run-1/ }),
+  ).toContainText('This connection is not allowed to read it');
+});
+
+test('[project-status] a NOT_FOUND child says the server does not know this run', async ({
+  page,
+}) => {
+  await open(page, { runFailures: { 'run-1': 'NOT_FOUND' } });
+  await expect(
+    runTable(page).getByRole('row', { name: /run-1/ }),
+  ).toContainText('The server does not know this run');
+});
+
+test('[project-status] a DEADLINE_EXCEEDED child says the read ran out of time', async ({
+  page,
+}) => {
+  await open(page, { queueFailures: { orders: 'DEADLINE_EXCEEDED' } });
+  await expect(
+    queueTable(page).getByRole('row', { name: /orders/ }),
+  ).toContainText('The read ran out of time');
+});
+
+test('[project-status] the host has no doctor handler, so connection diagnostics need host configuration and not a failure', async ({
+  page,
+}) => {
+  await open(page, { doctor: 'none' });
+  await expect(
+    page.getByText('Connection diagnostics need host configuration'),
+  ).toBeVisible();
+  await expect(page.getByText('This is not a failed check.')).toBeVisible();
+  await expect(
+    page.getByText('Connection diagnostics did not answer'),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('table', { name: 'Connection checks' }),
+  ).toHaveCount(0);
+  await expect(page.getByText('8 of 9 reads answered')).toBeVisible();
+});
+
+test('[project-status] doctor answers and a check fails, which is observed, not unavailable', async ({
+  page,
+}) => {
+  await open(page, { doctor: 'failed' });
+  await expect(page.getByText('9 of 9 reads answered')).toBeVisible();
+  await expect(
+    page.getByText('Doctor answered, and a check failed.'),
+  ).toBeVisible();
+  const checks = page.getByRole('table', { name: 'Connection checks' });
+  await expect(checks.getByRole('row', { name: /Connectivity/ })).toContainText(
+    'Fail',
+  );
+  await expect(checks.getByRole('row', { name: /Namespace/ })).toContainText(
+    'Skipped',
+  );
+});
+
+test('[project-status] a doctor read that does not answer is named with its code and the rest is read separately', async ({
+  page,
+}) => {
+  await open(page, { doctor: 'DEADLINE_EXCEEDED' });
+  await expect(
+    page.getByText('Connection diagnostics did not answer'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('DEADLINE_EXCEEDED. The read ran out of time.').first(),
+  ).toBeVisible();
+  await expect(queueTable(page)).toBeVisible();
+});
+
+test('[project-status] every child fails and the page still reports each failure with its own time', async ({
+  page,
+}) => {
+  await open(page, {
+    doctor: 'DEADLINE_EXCEEDED',
+    queueFailures: {
+      orders: 'UNAVAILABLE',
+      billing: 'UNAVAILABLE',
+      lab: 'UNAVAILABLE',
+    },
+    runFailures: Object.fromEntries(
+      workflowIds.slice(0, 5).map((id) => [id, 'UNAVAILABLE']),
+    ),
+  });
+  await expect(page.getByText('0 of 9 reads answered')).toBeVisible();
+  await expect(
+    queueTable(page).getByText('The server did not answer'),
+  ).toHaveCount(3);
+  await expect(
+    runTable(page).getByText('The server did not answer'),
+  ).toHaveCount(5);
+});
+
+test('[project-status] an empty selection is valid and sends a snapshot with no queues and no runs', async ({
+  page,
+}) => {
+  const stub = await open(page);
+  for (const name of ['orders', 'billing', 'lab'])
+    await box(page, name).uncheck();
+  for (const id of workflowIds.slice(0, 5)) {
+    await page
+      .getByRole('checkbox', { name: new RegExp(`^${id}, `) })
+      .uncheck();
+  }
+  await page.getByRole('button', { name: 'Take a new snapshot' }).click();
+  await expect(page.getByText('Snapshot 2')).toBeVisible();
+  const last = stub.snapshots().at(-1);
+  expect(last?.queues).toEqual([]);
+  expect(last?.executions).toEqual([]);
+  await expect(
+    page.getByText(
+      'No Task Queue is selected. The snapshot still reports the connection and any Runs.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByText('No Run is selected.')).toBeVisible();
+  await expect(page.getByText('1 of 1 reads answered')).toBeVisible();
+});
+
+test('[project-status] four queues and eight runs is the limit and the checkbox is disabled at it', async ({
+  page,
+}) => {
+  await open(page);
+  await box(page, 'notifications').check();
+  await expect(box(page, 'compliance')).toBeDisabled();
+  await expect(box(page, 'search')).toBeDisabled();
+  await expect(box(page, 'notifications')).toBeEnabled();
+  await expect(
+    page.getByText('That is the limit; clear one to pick another.').first(),
+  ).toBeVisible();
+  for (const id of workflowIds.slice(5, 8)) {
+    await page.getByRole('checkbox', { name: new RegExp(`^${id}, `) }).check();
+  }
+  await expect(page.getByRole('checkbox', { name: /^run-9, / })).toBeDisabled();
+  await expect(
+    page.getByRole('checkbox', { name: /^run-10, / }),
+  ).toBeDisabled();
+  await expect(page.getByText('8 of 8 selected.')).toBeVisible();
+});
+
+test('[project-status] a changed selection says Refresh to include it until the next snapshot', async ({
+  page,
+}) => {
+  const stub = await open(page);
+  await expect(page.getByText('Refresh to include it.')).toHaveCount(0);
+  await box(page, 'search').check();
+  await expect(page.getByText('Refresh to include it.')).toBeVisible();
+  await page.getByRole('button', { name: 'Take a new snapshot' }).click();
+  await expect(page.getByText('Snapshot 2')).toBeVisible();
+  await expect(page.getByText('Refresh to include it.')).toHaveCount(0);
+  expect(
+    stub
+      .snapshots()
+      .at(-1)
+      ?.queues.map((queue) => queue.taskQueue),
+  ).toContain('search');
+});
+
+test('[project-status] Take a new snapshot is one button and no scenario Select exists', async ({
+  page,
+}) => {
+  await open(page);
+  await expect(
+    page.getByRole('button', { name: 'Take a new snapshot' }),
+  ).toHaveCount(1);
+  await expect(page.getByRole('combobox')).toHaveCount(0);
+  await expect(page.getByText(/Example/)).toHaveCount(0);
+});
+
+test('[project-status] the browser takes repeated snapshots and the NDJSON watch stream is the CLI’s', async ({
+  page,
+}) => {
+  await open(page);
+  await expect(
+    page.getByText('The browser takes repeated snapshots'),
+  ).toBeVisible();
+  await expect(page.getByText('--watch')).toBeVisible();
+  await expect(page.getByText('That stream is the CLI')).toBeVisible();
+});
+
+test('[project-status] the snapshot headline carries its number and tone', async ({
+  page,
+}) => {
+  await open(page, { runFailures: { 'run-1': 'NOT_FOUND' } });
+  await expect(page.getByText('Snapshot 1')).toBeVisible();
+  await page.getByRole('button', { name: 'Refresh snapshot' }).click();
+  await expect(page.getByText('Snapshot 2')).toBeVisible();
+  await expect(page.getByText('8 of 9 reads answered')).toBeVisible();
+});
+
+test('[project-status] a task queue links to its page when the host links it and a run shows the placeholder link', async ({
+  page,
+}) => {
+  await open(page);
+  await expect(
+    queueTable(page).getByRole('link', { name: 'orders' }),
+  ).toHaveAttribute(
+    'href',
+    '/connections/local/namespaces/default/task-queues/orders/workflow',
+  );
+  await expect(
+    runTable(page).getByRole('link', { name: 'run-1' }),
+  ).toHaveAttribute(
+    'href',
+    /\/connections\/local\/namespaces\/default\/workflows\/run-1\/runs\/00000000-0000-4000-8000-000000000001$/,
+  );
+});
+
+test('[project-status] has no layout problems on the namespace status route', async ({
+  page,
+}) => {
+  await open(page, {
+    queueFailures: { lab: 'DEADLINE_EXCEEDED' },
+    runFailures: { 'run-2': 'FORBIDDEN' },
+  });
+  await assertNoOverlap(page);
+});

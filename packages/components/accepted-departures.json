@@ -266,6 +266,50 @@
     {
       "id": "journal-observation-copy-follows-the-read",
       "summary": "An observation names what the read returns: the update's stage (accepted, where the prototype sample says completed) and the batch state and counts. A failure count appears only when there is one, as the prototype words it."
+    },
+    {
+      "id": "attention-namespace-description-from-server",
+      "summary": "The line under the namespace name on Attention is the description the namespace itself carries (namespace.describe) and is left out when it has none, where the prototype writes 'Local development server' for the default namespace."
+    },
+    {
+      "id": "attention-ages-come-from-responses",
+      "summary": "Each row's right edge is worded from a time in its own response: the stuck queue row reads 'Oldest 14 min' (its backlog age) where the prototype reads 'Now', the Visibility row reads 'Visibility, just now' right after the count arrives where the prototype shows '2 min', and the schedule time is the start of its latest failed run in the viewer's local 12-hour time."
+    },
+    {
+      "id": "attention-task-issues-example-count-removed",
+      "summary": "The task-issues view line reads 'open runs the server reports a task problem for' without the prototype's 'an example count of 2', because the page does not count it."
+    },
+    {
+      "id": "attention-calm-copy-has-no-example-sentence",
+      "summary": "The calm state reads 'No failed runs in the last day, no stuck task queues, and no rollouts or batches waiting on you.' without the prototype's 'Example: the captured runs all live in default.' sentence."
+    },
+    {
+      "id": "attention-source-failure-and-reading-states",
+      "summary": "Attention adds a warning Callout that names a source that could not be read (so a failed read is never counted as zero) with a Read again button, and a quiet 'Reading what needs you.' line while the first answers arrive. The prototype draws neither."
+    },
+    {
+      "id": "attention-enrichment-shows-first-twenty",
+      "summary": "The exact-Run details table shows up to the first 20 rows the view run describes, from the real page, where the prototype's sample shows 6, and its caption says 'the first N of M' when the page held more."
+    },
+    {
+      "id": "project-status-times-are-local",
+      "summary": "Project status shows every read time as a local 12-hour time with seconds and no zone (for example 9:45:03 PM) where the prototype prints UTC with milliseconds, to follow the house rule for times."
+    },
+    {
+      "id": "project-status-choices-from-the-namespace",
+      "summary": "The Task Queues and Exact Runs offered under What to sample come from the namespace: the queues its workers report (worker.list) and its twelve most recent runs, where the prototype lists sample queues and runs. Task Queues cannot be listed, so a queue with no workers is not offered. The first three queues and five runs are picked for the first snapshot, which is taken when the page opens."
+    },
+    {
+      "id": "project-status-found-text-from-the-diagnosis",
+      "summary": "What each Task Queue and Run found is worded from the real diagnosis and describe answers (the diagnosis summary, its poller count and backlog, the run's status, type and close time) where the prototype prints sample sentences."
+    },
+    {
+      "id": "project-status-description-drops-examples",
+      "summary": "The description reads 'Namespace default. One snapshot of the connection, the Task Queues you pick and the exact Runs you pick.' without the prototype's trailing 'Examples.', and the caption under the picks drops the sentence about the example scenario."
+    },
+    {
+      "id": "project-status-snapshot-failure-callout",
+      "summary": "When connection.status itself fails (not one of its children), a warning Callout names the code and offers Try again. The prototype only draws children failing."
     }
   ]
 }

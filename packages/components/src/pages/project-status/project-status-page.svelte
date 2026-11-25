@@ -1,0 +1,598 @@
+<script lang="ts">
+  // connection.status: one timestamped snapshot of a namespace, up to four Task Queues and up to
+  // eight exact Runs. Each child is its own read, so each carries its own time or its own error,
+  // and one failing child never blanks the page. The browser repeats the snapshot; it does not
+  // stream. A host with no doctor handler says it needs host configuration, which is not a failure.
+  import {
+    Badge,
+    Button,
+    Callout,
+    Checkbox,
+    CheckboxGroup,
+    PageHeader,
+    Section,
+    Spotlight,
+    Text,
+  } from '@lostgradient/cinder';
+  import { getTemporalTransport } from 'temporal-svelte';
+  import {
+    projectStatusOperation,
+    TemporalOperationError,
+    type ProjectStatus,
+  } from 'temporal-web';
+  import FitTable from '../../components/fit-table.svelte';
+  import StatusBadge from '../../components/status-badge.svelte';
+  import { getTemporalUiHost } from '../../host/context.js';
+  import { resolveLink } from '../../host/links.js';
+  import { localTime } from '../../lib/time.js';
+  import {
+    checkLabels,
+    checkWord,
+    closedText,
+    codeSentence,
+    defaultQueues,
+    defaultRuns,
+    headline,
+    maxStatusQueues,
+    maxStatusRuns,
+    queueFindings,
+    statusWord,
+    tally,
+  } from './lib/status-model.js';
+  import {
+    createQueueChoices,
+    createRunChoices,
+  } from './resources/status-choices.svelte.js';
+
+  const transport = getTemporalTransport();
+  const host = getTemporalUiHost();
+  const scope = () => host().scope;
+  const namespace = $derived(host().scope.namespace ?? '');
+  const connectionId = $derived(host().scope.connectionId);
+
+  const queueReads = createQueueChoices({ transport, scope });
+  const runReads = createRunChoices({ transport, scope });
+  $effect(() => queueReads.activate());
+  $effect(() => runReads.activate());
+
+  const queueNames = $derived([
+    ...new Set(
+      (queueReads.result?.data.entries ?? [])
+        .map((entry) => entry.taskQueue)
+        .filter((name) => name !== ''),
+    ),
+  ]);
+  const offeredRuns = $derived(
+    (runReads.result?.data.entries ?? []).map((entry) => ({
+      runId: entry.execution.runId,
+      workflowId: entry.execution.workflowId,
+      status: entry.status,
+    })),
+  );
+
+  let queueChoice = $state<Record<string, boolean>>({});
+  let runChoice = $state<Record<string, boolean>>({});
+  const queues = $derived(queueNames.filter((name) => queueChoice[name]));
+  const runs = $derived(offeredRuns.filter((item) => runChoice[item.runId]));
+  const selectionKey = $derived(
+    `${queues.join()}|${runs.map((item) => item.runId).join()}`,
+  );
+
+  let snapshot = $state.raw<ProjectStatus>();
+  let snapshotNumber = $state(0);
+  let sampled = $state('');
+  let taking = $state(false);
+  let failure = $state<{ code: string; message: string }>();
+
+  async function take() {
+    taking = true;
+    failure = undefined;
+    const taken = selectionKey;
+    try {
+      snapshot = await transport().execute(projectStatusOperation, {
+        namespace,
+        queues: queues.map((taskQueue) => ({
+          kind: 'task-queue' as const,
+          connectionId,
+          namespace,
+          taskQueue,
+        })),
+        executions: runs.map((item) => ({
+          kind: 'workflow-execution' as const,
+          connectionId,
+          namespace,
+          workflowId: item.workflowId,
+          runId: item.runId,
+        })),
+      });
+      snapshotNumber += 1;
+      sampled = taken;
+    } catch (error) {
+      failure =
+        error instanceof TemporalOperationError
+          ? { code: error.detail.code, message: error.detail.message }
+          : { code: 'INTERNAL', message: 'The snapshot could not be taken.' };
+    } finally {
+      taking = false;
+    }
+  }
+
+  // The first snapshot is taken once both choice lists have answered or failed, with the first few
+  // of each selected. A different namespace starts over.
+  let started = $state('');
+  $effect(() => {
+    const settled = (read: { result?: unknown; initialError?: unknown }) =>
+      read.result !== undefined || read.initialError !== undefined;
+    if (!settled(queueReads) || !settled(runReads)) return;
+    const mark = `${connectionId}|${namespace}`;
+    if (started === mark) return;
+    started = mark;
+    queueChoice = Object.fromEntries(
+      queueNames.slice(0, defaultQueues).map((name) => [name, true]),
+    );
+    runChoice = Object.fromEntries(
+      offeredRuns.slice(0, defaultRuns).map((item) => [item.runId, true]),
+    );
+    void take();
+  });
+  $effect(() => {
+    // Leaving a namespace drops its snapshot and its picks.
+    const mark = `${connectionId}|${namespace}`;
+    if (started !== '' && started !== mark) {
+      snapshot = undefined;
+      snapshotNumber = 0;
+      queueChoice = {};
+      runChoice = {};
+    }
+  });
+
+  const stale = $derived(snapshot !== undefined && sampled !== selectionKey);
+  const queueFull = $derived(queues.length >= maxStatusQueues);
+  const runFull = $derived(runs.length >= maxStatusRuns);
+
+  const children = $derived(
+    snapshot === undefined
+      ? []
+      : [
+          snapshot.connection,
+          ...snapshot.queues.map((item) => item.observation),
+          ...snapshot.executions.map((item) => item.observation),
+        ],
+  );
+  const counts = $derived(tally(children));
+  const failingCheck = $derived(
+    snapshot?.connection.state === 'observed' && !snapshot.connection.data.ok,
+  );
+  const tone = $derived(
+    counts.failed > 0 || counts.needsHost > 0 || failingCheck
+      ? ('warning' as const)
+      : ('online' as const),
+  );
+
+  const clock = (milliseconds: number) => localTime(milliseconds, true);
+
+  const checkRows = $derived(
+    snapshot?.connection.state === 'observed'
+      ? Object.entries(snapshot.connection.data.checks).map(([key, check]) => ({
+          id: key,
+          check: checkLabels[key] ?? key,
+          status: check.status,
+          message: check.message,
+        }))
+      : [],
+  );
+  const queueRows = $derived(
+    (snapshot?.queues ?? []).map((item) => {
+      const found =
+        item.observation.state === 'observed'
+          ? queueFindings(item.observation.data)
+          : undefined;
+      return {
+        id: item.queue.taskQueue,
+        queue: item.queue.taskQueue,
+        queueHref:
+          resolveLink(host().links, 'task-queue', {
+            connectionId,
+            namespace,
+            taskQueue: item.queue.taskQueue,
+            taskType: 'workflow',
+          }) ?? '',
+        at: clock(item.observation.observedAt),
+        observed: item.observation.state === 'observed',
+        code:
+          item.observation.state === 'observed'
+            ? ''
+            : item.observation.state === 'unavailable'
+              ? (item.observation.code ?? 'UNKNOWN')
+              : 'HOST_CONFIGURATION',
+        unavailableCode:
+          item.observation.state === 'unavailable'
+            ? item.observation.code
+            : undefined,
+        found,
+      };
+    }),
+  );
+  const runRows = $derived(
+    (snapshot?.executions ?? []).map((item) => ({
+      id: item.execution.runId,
+      run: item.execution.workflowId,
+      runHref:
+        resolveLink(host().links, 'run-now', {
+          connectionId,
+          namespace,
+          workflowId: item.execution.workflowId,
+          runId: item.execution.runId,
+        }) ?? '',
+      at: clock(item.observation.observedAt),
+      observed: item.observation.state === 'observed',
+      status:
+        item.observation.state === 'observed'
+          ? statusWord(item.observation.data.status)
+          : '',
+      type:
+        item.observation.state === 'observed'
+          ? (item.observation.data.workflowType ?? '')
+          : '',
+      closed:
+        item.observation.state === 'observed'
+          ? closedText(item.observation.data.closeTime)
+          : '',
+      unavailableCode:
+        item.observation.state === 'unavailable'
+          ? item.observation.code
+          : undefined,
+    })),
+  );
+</script>
+
+<PageHeader
+  headingLevel={1}
+  title="Project status"
+  description={`Namespace ${namespace}. One snapshot of the connection, the Task Queues you pick and the exact Runs you pick.`}
+>
+  {#snippet actions()}
+    <Button
+      variant="primary"
+      size="sm"
+      label="Refresh snapshot"
+      disabled={taking}
+      onclick={() => void take()}
+    />
+  {/snippet}
+</PageHeader>
+
+<Callout variant="neutral" title="The browser takes repeated snapshots">
+  Each time you refresh, this page asks for a new snapshot. Between refreshes it
+  is not watching anything. The command line can stream samples instead:
+  <code>temporal connection status --watch</code> prints a versioned NDJSON record
+  for each sample and one when it ends. That stream is the CLI's, and this page does
+  not have it.
+</Callout>
+
+{#if failure}
+  <Callout variant="warning" title="The snapshot could not be taken">
+    <code>{failure.code}</code>. {failure.message}
+    {#snippet action()}
+      <Button
+        variant="secondary"
+        size="sm"
+        label="Try again"
+        onclick={() => void take()}
+      />
+    {/snippet}
+  </Callout>
+{/if}
+
+{#if snapshot === undefined}
+  {#if failure === undefined}
+    <Text variant="caption" as="p" role="status">
+      Taking the first snapshot.
+    </Text>
+  {/if}
+{:else}
+  <div class="focal">
+    <Spotlight
+      value={headline(counts.answered, counts.total)}
+      status={tone}
+      statusLabel={`Snapshot ${snapshotNumber}`}
+    />
+    <Text variant="caption">
+      Started {clock(snapshot.startedAt)}, finished {clock(
+        snapshot.completedAt,
+      )}, {snapshot.completedAt - snapshot.startedAt} ms later. Each read below has
+      its own time, so the page is a set of observations that are close together,
+      not one moment.
+      {#if stale}<strong class="stale">
+          The selection has changed since this snapshot. Refresh to include it.
+        </strong>{/if}
+    </Text>
+  </div>
+
+  {@const connection = snapshot.connection}
+  <Section
+    title="Connection"
+    level={2}
+    description="Doctor's five read-only checks, as one child of the snapshot."
+  >
+    {#if connection.state === 'host-configuration-required'}
+      <Callout
+        variant="neutral"
+        title="Connection diagnostics need host configuration"
+      >
+        The gateway behind this page has no doctor handler, so it cannot run
+        connection diagnostics. This is not a failed check. The rest of the
+        snapshot is unaffected. Whoever runs the host installs a doctor handler,
+        as the CLI and the STDIO MCP server do when started with a profile.
+        Checked {clock(connection.observedAt)}.
+      </Callout>
+    {:else if connection.state !== 'observed'}
+      <Callout variant="warning" title="Connection diagnostics did not answer">
+        {connection.code ?? 'UNKNOWN'}. {codeSentence(connection.code)}.
+        Observed
+        {clock(connection.observedAt)}. The Task Queues and Runs below were read
+        separately.
+      </Callout>
+    {:else if connection.state === 'observed'}
+      <div class="verdict">
+        <StatusBadge word={connection.data.ok ? 'Healthy' : 'Failed'} />
+        <Text variant="caption" as="span">
+          Observed {clock(connection.observedAt)}. {connection.data.ok
+            ? 'Every check that ran passed.'
+            : 'Doctor answered, and a check failed. The checks that depend on it were skipped, not failed.'}
+        </Text>
+      </div>
+      <FitTable
+        caption="Connection checks"
+        columns={[
+          { key: 'check', label: 'Check', rowHeader: true },
+          { key: 'status', label: 'Result', custom: true },
+          { key: 'message', label: 'What it found', custom: true },
+        ]}
+        rows={checkRows}
+      >
+        {#snippet cell({ key, value })}
+          {#if key === 'status'}
+            <StatusBadge
+              word={checkWord(value as 'pass' | 'fail' | 'skip')}
+              tone={value === 'pass'
+                ? 'success'
+                : value === 'fail'
+                  ? 'danger'
+                  : 'neutral'}
+            />
+          {:else}
+            <span class="wrap">{String(value)}</span>
+          {/if}
+        {/snippet}
+      </FitTable>
+    {/if}
+  </Section>
+
+  <Section
+    title="Task Queues"
+    level={2}
+    description={`${queues.length} of ${maxStatusQueues} selected.`}
+  >
+    {#if queueRows.length === 0}
+      <Text>
+        No Task Queue is selected. The snapshot still reports the connection and
+        any Runs.
+      </Text>
+    {:else}
+      <FitTable
+        caption="Task Queues in this snapshot"
+        columns={[
+          {
+            key: 'queue',
+            label: 'Task Queue',
+            rowHeader: true,
+            monospace: true,
+          },
+          { key: 'result', label: 'Result', custom: true },
+          { key: 'found', label: 'What it found', custom: true },
+          { key: 'at', label: 'Time of read', custom: true },
+        ]}
+        rows={queueRows}
+      >
+        {#snippet cell({ row, key, value })}
+          {#if key === 'result'}
+            <StatusBadge
+              word={row.observed ? 'Observed' : 'Unavailable'}
+              tone={row.observed ? 'success' : 'danger'}
+            />
+          {:else if key === 'found'}
+            {#if row.code !== ''}
+              <span class="wrap">
+                <code>{String(row.code)}</code>. {row.code ===
+                'HOST_CONFIGURATION'
+                  ? 'The host needs configuration to read it'
+                  : codeSentence(row.unavailableCode as string | undefined)}.
+                Nothing is known about this queue from this snapshot.
+              </span>
+            {:else}
+              {@const found = row.found as ReturnType<typeof queueFindings>}
+              <span class="wrap">
+                {found.summary}
+                {#if found.pollers !== undefined}
+                  <Badge
+                    size="sm"
+                    variant={found.pollers === 0 ? 'warning' : 'neutral'}
+                  >
+                    {found.pollers}
+                    {found.pollers === 1 ? 'poller' : 'pollers'}
+                  </Badge>
+                {/if}
+                {#if found.backlog !== undefined}
+                  <Text variant="caption" as="span">{found.backlog}</Text>
+                {/if}
+              </span>
+            {/if}
+          {:else}
+            <span class="when">{String(value)}</span>
+          {/if}
+        {/snippet}
+      </FitTable>
+    {/if}
+  </Section>
+
+  <Section
+    title="Runs"
+    level={2}
+    description={`${runs.length} of ${maxStatusRuns} selected. Each is read as one exact Run.`}
+  >
+    {#if runRows.length === 0}
+      <Text>
+        No Run is selected. Pick exact Runs below to see each one's status in
+        the next snapshot.
+      </Text>
+    {:else}
+      <FitTable
+        caption="Exact Runs in this snapshot"
+        columns={[
+          {
+            key: 'run',
+            label: 'Workflow ID',
+            rowHeader: true,
+            monospace: true,
+          },
+          { key: 'result', label: 'Result', custom: true },
+          { key: 'status', label: 'What it found', custom: true },
+          { key: 'at', label: 'Time of read', custom: true },
+        ]}
+        rows={runRows}
+      >
+        {#snippet cell({ row, key, value })}
+          {#if key === 'result'}
+            <StatusBadge
+              word={row.observed ? 'Observed' : 'Unavailable'}
+              tone={row.observed ? 'success' : 'danger'}
+            />
+          {:else if key === 'status'}
+            {#if !row.observed}
+              <span class="wrap">
+                <code>{String(row.unavailableCode ?? 'UNKNOWN')}</code>. {codeSentence(
+                  row.unavailableCode as string | undefined,
+                )}. This Run's status is not known from this snapshot.
+              </span>
+            {:else}
+              <span class="wrap">
+                <StatusBadge word={String(value)} />
+                {#if row.type !== ''}<code>
+                    {String(row.type)}
+                  </code>{', '}{/if}{String(row.closed)}
+              </span>
+            {/if}
+          {:else}
+            <span class="when">{String(value)}</span>
+          {/if}
+        {/snippet}
+      </FitTable>
+    {/if}
+  </Section>
+{/if}
+
+<Section
+  title="What to sample"
+  level={2}
+  description="Picks apply to the next snapshot. All selections must belong to the namespace above."
+>
+  <div class="picks">
+    <CheckboxGroup
+      label="Task Queues"
+      description={`Up to ${maxStatusQueues}. ${queues.length} selected.${queueFull ? ' That is the limit; clear one to pick another.' : ''}`}
+    >
+      {#each queueNames as name (name)}
+        <Checkbox
+          id={`pick-queue-${name}`}
+          label={name}
+          bind:checked={
+            () => !!queueChoice[name], (value) => (queueChoice[name] = value)
+          }
+          disabled={queueFull && !queueChoice[name]}
+        />
+      {/each}
+    </CheckboxGroup>
+    <CheckboxGroup
+      label="Exact Runs"
+      description={`Up to ${maxStatusRuns}. ${runs.length} selected.${runFull ? ' That is the limit; clear one to pick another.' : ''}`}
+    >
+      {#each offeredRuns as item (item.runId)}
+        <Checkbox
+          id={`pick-run-${item.runId}`}
+          label={`${item.workflowId}, ${statusWord(item.status)}`}
+          bind:checked={
+            () => !!runChoice[item.runId],
+            (value) => (runChoice[item.runId] = value)
+          }
+          disabled={runFull && !runChoice[item.runId]}
+        />
+      {/each}
+    </CheckboxGroup>
+  </div>
+  {#if queueReads.initialError}
+    <Text variant="caption" as="p">
+      Task Queue choices could not be read ({queueReads.initialError.code}), so
+      none are offered.
+    </Text>
+  {/if}
+  {#if runReads.initialError}
+    <Text variant="caption" as="p">
+      Run choices could not be read ({runReads.initialError.code}), so none are
+      offered.
+    </Text>
+  {/if}
+  <div class="example">
+    <Button
+      variant="secondary"
+      label="Take a new snapshot"
+      disabled={taking}
+      onclick={() => void take()}
+    />
+  </div>
+  <Text variant="caption">
+    Each Task Queue and Run is read with its own permission, so a connection can
+    see some and not others. Task Queues cannot be listed, so the ones offered
+    are those the namespace's workers report.
+  </Text>
+</Section>
+
+<style>
+  .focal {
+    display: grid;
+    gap: var(--cinder-space-2);
+  }
+  .verdict {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-3);
+    align-items: center;
+  }
+  .picks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: var(--cinder-space-6);
+    align-items: start;
+  }
+  .example {
+    margin-block-start: var(--cinder-space-4);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-3);
+    align-items: end;
+  }
+  .when {
+    font-family: var(--cinder-font-mono);
+    font-size: 0.9em;
+    white-space: nowrap;
+  }
+  .wrap {
+    overflow-wrap: anywhere;
+  }
+  .stale {
+    font-weight: 600;
+  }
+  code {
+    font-family: var(--cinder-font-mono);
+  }
+</style>
