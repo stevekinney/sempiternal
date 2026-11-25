@@ -22,6 +22,7 @@ import {
 import {
   asOf,
   baseHandlers,
+  countHandler,
   entry,
   manifestHandler,
   namespace,
@@ -93,6 +94,42 @@ const states: State[] = [
   {
     name: 'default',
     handlers: () => searchPages([orders(25), orders(25, 26)]),
+  },
+  {
+    name: 'loading',
+    // The read never answers, so the placeholder is what the page shows.
+    handlers: () => ({
+      'workflow.search': () => new Promise<never>(() => undefined),
+    }),
+    act: async (page) => {
+      await expect(
+        page.locator('[data-state-gate="loading"]').first(),
+      ).toContainText('Loading workflow runs');
+    },
+  },
+  {
+    name: 'first-use-empty',
+    handlers: () => searchBy(() => ({ data: { entries: [] } })),
+    act: async (page) => {
+      await expect(
+        page.getByRole('heading', { level: 2, name: 'No executions yet' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'read-failed',
+    handlers: () =>
+      searchBy(() => ({
+        error: {
+          code: 'UNAVAILABLE',
+          message: 'Temporal is not reachable',
+          retry: 'safe-to-retry',
+          outcome: 'not-dispatched',
+        },
+      })),
+    act: async (page) => {
+      await expect(page.locator('[data-read-failure]')).toBeVisible();
+    },
   },
   {
     name: 'view-built-in',
@@ -188,7 +225,10 @@ const states: State[] = [
   },
   {
     name: 'no-results',
-    handlers: () => searchBy(() => ({ data: { entries: [] } })),
+    handlers: () => ({
+      ...searchBy(() => ({ data: { entries: [] } })),
+      ...countHandler((query) => (query === '' ? 42 : 0)),
+    }),
     at: `${path}?query=${encodeURIComponent("WorkflowType = 'ghost'")}`,
   },
   {

@@ -14,6 +14,7 @@ import {
   viewStore,
 } from '../../fixtures/executions/stub-data.ts';
 import { installGatewayStub } from '../../support/gateway-stub.ts';
+import { hold } from '../../support/hold.ts';
 import { visit } from '../../support/navigation.ts';
 import {
   chooseSegment,
@@ -75,7 +76,7 @@ test('[executions] a query with no results shows the empty state and a way to cl
   await typeQuery(page, "WorkflowType = 'ghost'");
   await expect(page.getByText('No workflow runs match')).toBeVisible();
   await expect(table(page)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Clear the filter' }).click();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(rowCount(page)).toHaveCount(3);
   await expectQuery(page, '');
 });
@@ -241,13 +242,11 @@ test('[executions] a standalone segment with none says so, and enabled features 
   });
   await chooseSegment(page, /Standalone activities/);
   await expect(
-    page.getByText('No standalone activities exist in this namespace yet.'),
+    page.getByRole('heading', { name: 'No standalone activities yet' }),
   ).toBeVisible();
   await chooseSegment(page, /Nexus operations/);
   await expect(
-    page.getByText(
-      'No standalone Nexus operations exist in this namespace yet.',
-    ),
+    page.getByRole('heading', { name: 'No standalone Nexus operations yet' }),
   ).toBeVisible();
   await expect(page.getByText('separately enabled server feature')).toHaveCount(
     0,
@@ -414,3 +413,124 @@ test('[executions] a host with no views directory shows the Callout naming --vie
 });
 
 void namespace;
+
+// A page that is still reading shows placeholders in the shape of what is coming, never a line that
+// says it is reading, and the heading and the filters above it do not move when the rows arrive.
+test('[executions] while the runs are read it shows a table-shaped placeholder and nothing above the rows moves', async ({
+  page,
+}) => {
+  const release = hold();
+  const answer = searchPages([orders(25)])['workflow.search'];
+  if (answer === undefined) throw new Error('No workflow.search handler');
+  await installGatewayStub(
+    page,
+    baseHandlers({
+      'workflow.search': async (input) => {
+        await release.released;
+        return answer(input);
+      },
+    }),
+  );
+  await visit(page, path);
+  const gate = page.locator('[data-state-gate="loading"]').first();
+  await expect(gate).toContainText('Loading workflow runs');
+  await expect(
+    page.getByRole('table', { name: 'Loading workflow runs' }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('table', { name: 'Loading workflow runs' })
+      .getByRole('columnheader'),
+  ).toHaveText(['Workflow ID', 'Run', 'Type', 'Status', 'Duration']);
+  await expect(page.getByText(/^Reading /)).toHaveCount(0);
+  const top = (selector: string) =>
+    page.evaluate(
+      (value) => document.querySelector(value)?.getBoundingClientRect().top,
+      selector,
+    );
+  const before = {
+    heading: await top('h1'),
+    gate: await top('[data-state-gate]'),
+    filters: await top('[aria-label="Execution filters"]'),
+  };
+  release.release();
+  await expect(rowCount(page)).toHaveCount(25);
+  expect(await top('h1')).toBe(before.heading);
+  expect(await top('[aria-label="Execution filters"]')).toBe(before.filters);
+});
+
+test('[executions] a namespace with no runs is an empty state in the content column that carries the one Start action', async ({
+  page,
+}) => {
+  await open(
+    page,
+    searchBy(() => ({ data: { entries: [] } })),
+  );
+  const state = page.locator('[data-state-gate="empty"] .cinder-empty-state');
+  await expect(
+    state.getByRole('heading', { level: 2, name: 'No executions yet' }),
+  ).toBeVisible();
+  // The page header gives its Start action to the empty state, so the region has one primary.
+  await expect(
+    page.getByRole('button', { name: 'Start workflow' }),
+  ).toHaveCount(1);
+  const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+  const box = await state.boundingBox();
+  expect(box?.x).toBeCloseTo(heading?.x ?? -1, 0);
+  await state.getByRole('button', { name: 'Start workflow' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
+test('[executions] a read that fails says what happened in a sentence with its code after it, and a callout shares the heading edges', async ({
+  page,
+}) => {
+  await open(
+    page,
+    searchBy(() => ({
+      error: {
+        code: 'UNAVAILABLE',
+        message: 'Temporal is down',
+        retry: 'safe-to-retry',
+        outcome: 'not-dispatched',
+      },
+    })),
+  );
+  const failure = page.locator('[data-read-failure="UNAVAILABLE"]');
+  await expect(failure).toContainText('Temporal is down.');
+  const code = failure.locator('code[data-error-code="UNAVAILABLE"]');
+  await expect(code).toHaveText('UNAVAILABLE');
+  expect(
+    await code.evaluate((node) => getComputedStyle(node).fontFamily),
+  ).toMatch(/mono/i);
+  const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+  const callout = await failure.locator('.cinder-callout').boundingBox();
+  const main = await page.locator('main').boundingBox();
+  expect(callout?.x).toBeCloseTo(heading?.x ?? -1, 0);
+  expect((callout?.x ?? 0) + (callout?.width ?? 0)).toBeCloseTo(
+    (main?.x ?? 0) + (main?.width ?? 0),
+    0,
+  );
+});
+
+test('[executions] every column of a row sits inside the content column, on a phone as on a wide screen', async ({
+  page,
+}) => {
+  await open(page, searchPages([orders(3)]));
+  await expect(rowCount(page)).toHaveCount(3);
+  const clipped = await page.evaluate(() => {
+    const edge = document.querySelector('main')?.getBoundingClientRect();
+    const cells = document.querySelectorAll('main tbody tr:first-child > *');
+    return {
+      count: cells.length,
+      outside: [...cells].filter((cell) => {
+        const box = cell.getBoundingClientRect();
+        return (
+          edge !== undefined &&
+          (box.right > edge.right + 1 || box.left < edge.left - 1)
+        );
+      }).length,
+    };
+  });
+  expect(clipped.count).toBeGreaterThan(0);
+  expect(clipped.outside).toBe(0);
+});

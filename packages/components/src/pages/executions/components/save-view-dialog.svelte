@@ -11,6 +11,7 @@
     Text,
   } from '@lostgradient/cinder';
   import { TemporalOperationError } from 'temporal-web';
+  import ErrorMessage from '../../../components/error-message.svelte';
   import { getTemporalUiHost } from '../../../host/context.js';
   import type { createCommandOperation } from '../../../resources/command-operation.svelte.js';
   import { saveView } from '../operations.js';
@@ -131,7 +132,7 @@
     />
     {#if failure}
       <Callout variant="warning" title="The view was not saved">
-        {failure.code}. {failure.message}
+        <ErrorMessage message={failure.message} code={failure.code} />
       </Callout>
     {/if}
   </form>

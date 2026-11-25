@@ -15,6 +15,7 @@
   } from '@lostgradient/cinder';
   import { getTemporalTransport } from 'temporal-svelte';
   import { TemporalOperationError } from 'temporal-web';
+  import ErrorMessage from '../../../components/error-message.svelte';
   import { getTemporalUiHost } from '../../../host/context.js';
   import { exportViews, type ViewBundle } from '../operations.js';
   import {
@@ -145,8 +146,10 @@
       </Text>
     {/if}
     {#if failure}
-      <Callout variant="warning" title={failure.message}>
-        {failure.code}. Nothing was exported.
+      <Callout variant="warning" title="The views were not exported">
+        <ErrorMessage message={failure.message} code={failure.code}>
+          Nothing was exported.
+        </ErrorMessage>
       </Callout>
     {/if}
     {#if sealed}

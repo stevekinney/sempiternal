@@ -7,13 +7,14 @@
     Button,
     Callout,
     InlineConfirm,
-    InlineLoading,
     Select,
     Text,
     Toggle,
   } from '@lostgradient/cinder';
   import { TemporalOperationError, type OperationError } from 'temporal-web';
   import CapabilityReason from '../../../components/capability-reason.svelte';
+  import ErrorMessage from '../../../components/error-message.svelte';
+  import StateGate from '../../../components/state-gate.svelte';
   import { getTemporalUiHost } from '../../../host/context.js';
   import { localTime } from '../../../lib/time.js';
   import type { createCommandOperation } from '../../../resources/command-operation.svelte.js';
@@ -123,17 +124,24 @@
     <Callout variant="neutral" title="Saved views are not configured here">
       Views live in a directory the host shares between the CLI and MCP. Start
       both with
-      <code>--views-directory PATH</code> to list, save, run, delete, export and import
-      them. Until then, the filter below works as usual.
+      <code class="flag">--views-directory PATH</code> to list, save, run, delete,
+      export and import them. Until then, the filter below works as usual.
     </Callout>
   {:else if views.held()}
     {@const kind = views.kind()}
     {#if kind}<CapabilityReason {kind} operation="view.list" />{/if}
   {:else if views.pending}
-    <InlineLoading status="active" description="Reading saved views" />
+    <StateGate
+      state="loading"
+      noun="saved views"
+      shape={{ kind: 'blocks', blocks: [{ height: [56, 56], lines: 1 }] }}
+    />
   {:else if views.names.initialError}
     <Callout variant="warning" title="Saved views could not be listed">
-      {views.names.initialError.code}. {views.names.initialError.message}
+      <ErrorMessage
+        message={views.names.initialError.message}
+        code={views.names.initialError.code}
+      />
     </Callout>
   {:else}
     <div class="row">
@@ -182,7 +190,10 @@
     />
     {#if deleteFailure}
       <Callout variant="warning" title="The view was not deleted">
-        {deleteFailure.code}. {deleteFailure.message}
+        <ErrorMessage
+          message={deleteFailure.message}
+          code={deleteFailure.code}
+        />
       </Callout>
     {/if}
     {#if active !== undefined}
@@ -283,5 +294,9 @@
   code {
     font-family: var(--cinder-font-mono);
     overflow-wrap: anywhere;
+  }
+  /* A command-line flag is read whole, so it never breaks at its dashes. */
+  code.flag {
+    white-space: nowrap;
   }
 </style>

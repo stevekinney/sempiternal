@@ -110,8 +110,7 @@
   >
     The query names <code>{unreported.join(', ')}</code>, which
     {unreported.length === 1 ? 'is' : 'are'} not in the Search Attributes this namespace
-    reports, so the server will refuse it or match nothing. The filter below offers
-    only attributes the namespace reports.
+    reports, so the server will refuse it or match nothing.
   </Callout>
 {/if}
 

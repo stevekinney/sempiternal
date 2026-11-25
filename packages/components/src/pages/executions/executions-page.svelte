@@ -8,9 +8,7 @@
     Callout,
     DataTable,
     DockedActionBar,
-    EmptyState,
     FilterBar,
-    InlineLoading,
     Link,
     LoadMore,
     PageHeader,
@@ -21,12 +19,17 @@
     DataTableColumn,
     DataTableRow,
   } from '@lostgradient/cinder';
-  import { untrack } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import {
     createWorkflowSearchResource,
     getTemporalTransport,
   } from 'temporal-svelte';
   import { referenceKey, type OperationError } from 'temporal-web';
+  import ErrorMessage from '../../components/error-message.svelte';
+  import Footnote from '../../components/footnote.svelte';
+  import ReadFailure from '../../components/read-failure.svelte';
+  import StateGate from '../../components/state-gate.svelte';
   import StatusBadge from '../../components/status-badge.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
@@ -39,7 +42,6 @@
   import { createReadOperation } from '../../resources/read-operation.svelte.js';
   import { createGatedRead } from './resources/gated-read.svelte.js';
   import EnrichmentCell from './components/enrichment-cell.svelte';
-  import ReadFailure from './components/read-failure.svelte';
   import SavedViewsBar from './components/saved-views-bar.svelte';
   import StartWorkflowDialog from './components/start-workflow-dialog.svelte';
   import TypedFilter from './components/typed-filter.svelte';
@@ -150,6 +152,8 @@
   const reading = $derived(
     source === 'pending' || (!loaded && readError === undefined),
   );
+  /** Whether the list is the whole namespace, so an empty one means nothing has run here yet. */
+  const unfiltered = $derived((effectiveQuery ?? '') === '');
 
   // Counts come from Visibility, which can lag the server by a few seconds.
   const matching = createGatedRead({
@@ -262,6 +266,9 @@
       };
     }),
   );
+  // A phone gets stacked cards; a wide screen keeps the plain table, whose columns size to their
+  // content. Cinder's fit table shares the width evenly, which would wrap a long Workflow ID.
+  const phone = new MediaQuery('max-width: 699px');
   const columns = $derived<DataTableColumn[]>([
     {
       key: 'workflowId',
@@ -276,6 +283,16 @@
     ...(enriching ? [{ key: 'details', label: 'Exact-Run details' }] : []),
   ]);
   const detailCounts = $derived(countDetails(rows.map((row) => row.details)));
+  const gateState = $derived<'loading' | 'empty' | 'loaded'>(
+    reading ? 'loading' : rows.length === 0 ? 'empty' : 'loaded',
+  );
+  /** A namespace with no runs at all: the empty state carries the one Start action. */
+  const firstUse = $derived(
+    segment === 'workflows' &&
+      readError === undefined &&
+      gateState === 'empty' &&
+      unfiltered,
+  );
 
   const runHref = (row: ExecutionRow) =>
     resolveLink(links, 'run-now', {
@@ -413,12 +430,14 @@
     {...description === undefined ? {} : { description }}
   >
     {#snippet actions()}
-      <Button
-        variant="primary"
-        size="sm"
-        label="Start workflow"
-        onclick={() => (startOpen = true)}
-      />
+      {#if !firstUse}
+        <Button
+          variant="primary"
+          size="sm"
+          label="Start workflow"
+          onclick={() => (startOpen = true)}
+        />
+      {/if}
     {/snippet}
   </PageHeader>
 
@@ -428,12 +447,12 @@
       title="Start request sent"
       onDismiss={() => (started = undefined)}
     >
-      {started.workflowType} on {started.taskQueue}, workflow ID
-      <code>{started.workflowId}</code>{started.checked === 'manifest'
+      <code>{started.workflowType}</code> on <code>{started.taskQueue}</code>,
+      workflow ID <code>{started.workflowId}</code>{started.checked ===
+      'manifest'
         ? ', checked against the manifest'
         : ', sent without checking'}. The server accepts a start before the run
-      exists, so its Run ID is not known yet. A run that later appears under
-      this ID does not prove that this request caused it.
+      exists, so its Run ID is not known yet.
       {@const findHref = queryHref(
         `WorkflowId = ${quoted(started.workflowId)}`,
       )}
@@ -496,7 +515,7 @@
       <Text variant="caption">
         This query lists every run the schedule
         {#if scheduleHref}<Link href={scheduleHref}>
-            {scheduledBy}
+            <code>{scheduledBy}</code>
           </Link>{:else}<code>{scheduledBy}</code>{/if}
         started.
       </Text>
@@ -517,10 +536,11 @@
 
     {#if readError}
       {#if readError.code === 'INVALID_INPUT'}
-        <Callout variant="warning" title={readError.message}>
-          {readError.code}. The server did not accept this query, so no rows are
-          shown. Your query is still in the filter above: change it and press
-          Enter.
+        <Callout variant="warning" title="The server did not accept this query">
+          <ErrorMessage message={readError.message} code={readError.code}>
+            No rows are shown. Your query is still in the filter above: change
+            it and press Enter.
+          </ErrorMessage>
         </Callout>
       {:else}
         <ReadFailure
@@ -532,89 +552,102 @@
             ).catch(() => undefined)}
         />
       {/if}
-    {:else if reading}
-      <InlineLoading
-        status="active"
-        description="Reading workflow executions"
-      />
     {:else}
       {#if refreshError}
         <Callout variant="warning" title="The list could not be refreshed">
-          {refreshError.code}. {refreshError.message} The rows below are from the
-          last successful read.
+          <ErrorMessage message={refreshError.message} code={refreshError.code}>
+            The rows below are from the last successful read.
+          </ErrorMessage>
         </Callout>
       {/if}
-      {#if rows.length === 0}
-        <EmptyState
-          headingLevel={2}
-          kind={(effectiveQuery ?? '') === '' ? 'first-use' : 'filtered'}
-          title="No workflow runs match"
-          description={(effectiveQuery ?? '') === ''
-            ? `${namespace} has no workflow runs that Visibility lists.`
-            : 'Nothing in this namespace matches the query. Check the attribute names and values, or clear the filter.'}
-          {...(effectiveQuery ?? '') === ''
-            ? {}
-            : {
-                onClearFilters: () => {
-                  draft = '';
-                  commit('');
-                },
-                clearFiltersLabel: 'Clear the filter',
-              }}
-        />
-      {:else}
-        <DataTable
-          caption="Workflow executions"
-          {columns}
-          rows={rows as unknown as DataTableRow[]}
-          selectable="multiple"
-          bind:selectedRowIds={selected}
-          rowSelectionLabel={(row) => `Select ${String(row.workflowId)}`}
-          stackBelow="640px"
-        >
-          {#snippet cell(context: DataTableCellContext)}
-            {@const row = context.row as unknown as ExecutionRow & {
-              details: ReturnType<typeof describeDetail>;
+      <StateGate
+        state={gateState}
+        noun="workflow runs"
+        shape={{
+          kind: 'table',
+          labels: ['Workflow ID', 'Run', 'Type', 'Status', 'Duration'],
+          rows: 12,
+          row: [41, 167],
+        }}
+        empty={unfiltered
+          ? {
+              title: 'No executions yet',
+              description:
+                'A workflow you start in this namespace appears here.',
+              icon: emptyIcon as Snippet,
+              actions: [
+                { label: 'Start workflow', onclick: () => (startOpen = true) },
+              ],
+            }
+          : {
+              kind: 'filtered',
+              title: 'No workflow runs match',
+              description:
+                'Nothing in this namespace matches the query. Check the attribute names and values, or clear the filter.',
+              onClearFilters: () => {
+                draft = '';
+                commit('');
+              },
             }}
-            {@const href = runHref(row)}
-            {#if context.column.key === 'workflowId' || context.column.key === 'run'}
-              {#if href}<Link {href}>
-                  {String(context.value)}
-                </Link>{:else}{String(context.value)}{/if}
-            {:else if context.column.key === 'type'}
-              {@const typeHref = queryHref(
-                `WorkflowType = ${quoted(row.type)}`,
-              )}
-              {#if typeHref && row.type !== ''}<Link href={typeHref}>
-                  {row.type}
-                </Link>{:else}{row.type}{/if}
-            {:else if context.column.key === 'details'}
-              <EnrichmentCell detail={row.details} />
-            {:else if context.column.key === 'status'}
-              <StatusBadge word={String(context.value)} />
-            {:else}
-              {String(context.value ?? '')}
-            {/if}
-          {/snippet}
-        </DataTable>
-        {#if enriching}
-          <Text variant="caption" as="p">
-            Exact-Run details cover the first {enrichmentMaximum} rows of each page
-            of
-            {pageSize}: {detailCounts.observed} described, {detailCounts.forbidden}
-            not authorized, {detailCounts.missing} not found{#if detailCounts.other},
-              {detailCounts.other}
-              unavailable{/if}, {detailCounts.skipped} not requested. A row that is
-            not authorized or not found is still a row of the view. The rows and the
-            next-page cursor are the same as without details, and Load more reads
-            the next page and describes its first {enrichmentMaximum}.
-          </Text>
-        {/if}
-        {#if paginationError}
-          <Text variant="caption" as="p">
-            The next page could not be read: {paginationError.code}. {paginationError.message}
-          </Text>
-        {/if}
+      >
+        <div class="results">
+          <DataTable
+            caption="Workflow executions"
+            {columns}
+            rows={rows as unknown as DataTableRow[]}
+            selectable="multiple"
+            bind:selectedRowIds={selected}
+            rowSelectionLabel={(row) => `Select ${String(row.workflowId)}`}
+            fit={phone.current}
+            stackBelow="640px"
+          >
+            {#snippet cell(context: DataTableCellContext)}
+              {@const row = context.row as unknown as ExecutionRow & {
+                details: ReturnType<typeof describeDetail>;
+              }}
+              {@const href = runHref(row)}
+              {#if context.column.key === 'workflowId' || context.column.key === 'run'}
+                {#if href}<Link {href}>
+                    {String(context.value)}
+                  </Link>{:else}{String(context.value)}{/if}
+              {:else if context.column.key === 'type'}
+                {@const typeHref = queryHref(
+                  `WorkflowType = ${quoted(row.type)}`,
+                )}
+                {#if typeHref && row.type !== ''}<Link href={typeHref}>
+                    {row.type}
+                  </Link>{:else}{row.type}{/if}
+              {:else if context.column.key === 'details'}
+                <EnrichmentCell detail={row.details} />
+              {:else if context.column.key === 'status'}
+                <StatusBadge word={String(context.value)} />
+              {:else}
+                {String(context.value ?? '')}
+              {/if}
+            {/snippet}
+          </DataTable>
+          {#if enriching}
+            <Footnote>
+              Exact-Run details cover the first {enrichmentMaximum} rows of each page
+              of
+              {pageSize}: {detailCounts.observed} described, {detailCounts.forbidden}
+              not authorized, {detailCounts.missing} not found{#if detailCounts.other},
+                {detailCounts.other}
+                unavailable{/if}, {detailCounts.skipped} not requested. A row that
+              is not authorized or not found is still a row of the view.
+            </Footnote>
+          {/if}
+          {#if paginationError}
+            <Footnote>
+              <ErrorMessage
+                message="The next page could not be read"
+                code={paginationError.code}
+              >
+                {paginationError.message}
+              </ErrorMessage>
+            </Footnote>
+          {/if}
+        </div>
         <LoadMore
           hasMore={cursor !== undefined}
           loadedCount={rows.length}
@@ -625,7 +658,7 @@
           itemLabel="runs"
           onLoadMore={loadMore}
         />
-      {/if}
+      </StateGate>
     {/if}
   {:else}
     {@const activity = segment === 'activities'}
@@ -633,35 +666,61 @@
     {@const count = activity ? activityCount : nexusCount}
     {@const state = standaloneState(read, count)}
     {@const noun = activity ? 'activities' : 'Nexus operations'}
-    {#if state === 'not-enabled'}
-      <Text>
-        Standalone {noun} are a separately enabled server feature. This server does
-        not enable it.
-      </Text>
-    {:else if state === 'failed' && read.initialError}
+    {#if state === 'failed' && read.initialError}
       <Callout
         variant="warning"
         title={`Standalone ${noun} could not be counted`}
       >
-        {read.initialError.code}. {read.initialError.message}
+        <ErrorMessage
+          message={read.initialError.message}
+          code={read.initialError.code}
+        />
       </Callout>
-    {:else if state === 'loading'}
-      <InlineLoading
-        status="active"
-        description={`Counting standalone ${noun}`}
-      />
-    {:else if state === 'none'}
-      <Text>No standalone {noun} exist in this namespace yet.</Text>
     {:else}
-      <Text>
-        {format(count ?? 0)} standalone {noun}
-        {count === 1 ? 'exists' : 'exist'} in this namespace. This page lists workflow
-        runs; a standalone {activity ? 'activity' : 'Nexus operation'} opens from
-        a link to it.
-      </Text>
+      <StateGate
+        state={state === 'loading'
+          ? 'loading'
+          : state === 'none'
+            ? 'empty'
+            : 'loaded'}
+        noun={`standalone ${noun}`}
+        shape={{ kind: 'blocks', blocks: [{ height: [24, 24], lines: 1 }] }}
+        empty={{
+          title: `No standalone ${noun} yet`,
+          description: `None exist in this namespace.`,
+          icon: emptyIcon as Snippet,
+        }}
+      >
+        {#if state === 'not-enabled'}
+          <Text>
+            Standalone {noun} are a separately enabled server feature. This server
+            does not enable it.
+          </Text>
+        {:else}
+          <Text>
+            {format(count ?? 0)} standalone {noun}
+            {count === 1 ? 'exists' : 'exist'} in this namespace. Each opens from
+            a link to it.
+          </Text>
+        {/if}
+      </StateGate>
     {/if}
   {/if}
 </div>
+
+{#snippet emptyIcon()}
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </svg>
+{/snippet}
 
 {#if selected.length > 0}
   <DockedActionBar label="Selected runs">
@@ -697,6 +756,21 @@
 {/if}
 
 <style>
+  .results {
+    min-inline-size: 0;
+  }
+  /* A stacked row stretches its title link over the whole row, and the selection checkbox's 44px
+     hit area sits on the link's last line, so on a phone a press on the checkbox landed on the
+     link. The checkbox sits above the link and clear of its text. Cinder owns the stacked layout;
+     this goes when its selection cell does the same. */
+  .results
+    :global(
+      .cinder-table[data-cinder-stack-card] .cinder-table__cell--selection
+    ) {
+    position: relative;
+    z-index: 1;
+    margin-block-start: var(--cinder-space-2);
+  }
   .page {
     display: grid;
     gap: var(--cinder-space-4);

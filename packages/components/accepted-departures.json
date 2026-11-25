@@ -290,6 +290,26 @@
     {
       "id": "empty-states-have-no-create-action",
       "summary": "The Namespaces, Nexus endpoints and Clusters empty states draw no 'Register namespace', 'New endpoint' or 'Connect cluster' button, because none of those commands is built (excluded-command:namespace.register, excluded-command:nexus-endpoint.create, excluded-command:cluster.connect). The state says what is missing and that nothing can be added from here."
+    },
+    {
+      "id": "executions-archive-search-not-built",
+      "summary": "The prototype's archive results state (rows from the archive instead of Visibility) is not built: the design draws no control that starts an archive search, so archival.workflow-search is never requested."
+    },
+    {
+      "id": "executions-example-captions-read-real-data",
+      "summary": "The prototype's 'Example rows' captions for a schedule, a deployment version and unfiltered attributes are sample-only. The app keeps the sentence that is true of a real server (the runs a schedule started, the open runs still pinned to a version read from the rows' own builds) and drops the sample clause; a clause on an attribute the namespace does not report shows the typed filter's warning instead."
+    },
+    {
+      "id": "executions-workflow-id-links-the-run",
+      "summary": "The Workflow ID cell links to the run, as the Run cell does. The prototype links a continuing workflow to its chain page; that rule needs workflow.trace and belongs to the workflow chain page."
+    },
+    {
+      "id": "executions-standalone-segments-from-counts",
+      "summary": "The Standalone activities and Nexus operations segments show the count read from standalone-activity.count and standalone-nexus.count, the shared empty state when none exist, and the separately enabled server feature copy only when the server says it does not enable them; the prototype shows one fixed sentence."
+    },
+    {
+      "id": "executions-no-results-uses-the-empty-state",
+      "summary": "A query that matches no runs shows Cinder's EmptyState in the content column with the one Clear filters action, under the filter that is still on the page; the prototype keeps the table's header row above a 'Showing 0 of 0 runs' line. An empty list is framed as an empty state, never a bare table header."
     }
   ]
 }

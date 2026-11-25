@@ -38,4 +38,19 @@ describe('what the Executions page does not draw', () => {
       expect(text, path).not.toMatch(/workflow\.signal-with-start/);
     }
   });
+
+  it('loads and empties through the shared state gate, with no bare reading line', () => {
+    for (const { path, text } of files) {
+      expect(text, path).not.toMatch(/InlineLoading/);
+      expect(text, path).not.toMatch(/Reading (workflow|saved|the project)/);
+      expect(text, path).not.toMatch(/<EmptyState/);
+    }
+  });
+
+  it('never leads an error with its code, and keeps no copy of the shared read failure', () => {
+    for (const { path, text } of files) {
+      expect(text, path).not.toMatch(/\.code\}\.\s/);
+      expect(path).not.toMatch(/components\/read-failure\.svelte$/);
+    }
+  });
 });

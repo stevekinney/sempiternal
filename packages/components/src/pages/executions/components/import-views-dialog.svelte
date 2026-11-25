@@ -12,6 +12,7 @@
   } from '@lostgradient/cinder';
   import { getTemporalTransport } from 'temporal-svelte';
   import { namespaceOperations, TemporalOperationError } from 'temporal-web';
+  import ErrorMessage from '../../../components/error-message.svelte';
   import { getTemporalUiHost } from '../../../host/context.js';
   import type { createCommandOperation } from '../../../resources/command-operation.svelte.js';
   import { createGatedRead } from '../resources/gated-read.svelte.js';
@@ -154,13 +155,17 @@
     />
     {#if invalid}
       <Callout variant="warning" title={invalidBundleMessage}>
-        INVALID_INPUT. The bundle may be malformed, edited, or too large; this
-        page does not say which. Nothing was imported.
+        <ErrorMessage message="Nothing was imported" code="INVALID_INPUT">
+          The bundle may be malformed, edited, or too large; this page does not
+          say which.
+        </ErrorMessage>
       </Callout>
     {/if}
     {#if failure}
       <Callout variant="warning" title="The import was not accepted">
-        {failure.code}. {failure.message} Nothing was reported as imported.
+        <ErrorMessage message={failure.message} code={failure.code}>
+          Nothing was reported as imported.
+        </ErrorMessage>
       </Callout>
     {/if}
     {#if result}

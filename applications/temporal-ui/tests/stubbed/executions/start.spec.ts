@@ -118,11 +118,6 @@ test('[executions] a start the manifest accepts sends workflow.start and shows S
   await expect(
     page.getByText('so its Run ID is not known yet', { exact: false }),
   ).toBeVisible();
-  await expect(
-    page.getByText('does not prove that this request caused it', {
-      exact: false,
-    }),
-  ).toBeVisible();
   expect(calls).toHaveLength(1);
   expect(calls[0]).toMatchObject({
     namespace,
@@ -244,7 +239,10 @@ test('[executions] a start the server refuses stays in the dialog with its code 
     dialog(page).getByText('The start was not accepted'),
   ).toBeVisible();
   await expect(
-    dialog(page).getByText(/FORBIDDEN\. The host refused the call\./),
+    dialog(page).getByText('The host refused the call.'),
   ).toBeVisible();
+  await expect(
+    dialog(page).locator('code[data-error-code="FORBIDDEN"]'),
+  ).toHaveText('FORBIDDEN');
   await expect(page.getByText('Start request sent')).toHaveCount(0);
 });

@@ -10,11 +10,19 @@ import { expect, type Page } from '@playwright/test';
  */
 export async function searchField(page: Page) {
   const field = page.getByRole('searchbox');
+  // The bar is on the page before it is asked which form it took.
+  await expect(
+    page.getByRole('search', { name: 'Execution filters' }),
+  ).toBeVisible();
   if (!(await field.isVisible())) {
     await page.getByRole('button', { name: 'Filter', exact: true }).click();
     const drawer = page.getByRole('dialog', { name: 'Filter' });
     await expect(drawer).toBeVisible();
-    await drawer.getByRole('button', { name: 'Search', exact: true }).click();
+    // The button names the query it holds once there is one, and stays open when it was left open.
+    const search = drawer.getByRole('button', { name: /^Search/ });
+    await expect(search).toBeVisible();
+    if ((await search.getAttribute('aria-expanded')) !== 'true')
+      await search.click();
   }
   await expect(field).toBeVisible();
   return field;
@@ -49,8 +57,13 @@ export async function expectQuery(page: Page, expected: string) {
  * that the bar folds the segments into.
  */
 export async function chooseSegment(page: Page, label: RegExp) {
-  const radio = page.getByRole('radio', { name: label });
-  if ((await radio.count()) > 0) {
+  const radios = page.getByRole('radio');
+  const status = page.getByRole('combobox', { name: 'Status' });
+  await expect(radios.first().or(status)).toBeVisible();
+  if ((await radios.count()) > 0) {
+    // A segment's count arrives after the bar, so the label can still be changing.
+    const radio = page.getByRole('radio', { name: label });
+    await expect(radio).toBeVisible();
     await radio.click();
     return;
   }

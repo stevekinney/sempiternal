@@ -17,6 +17,8 @@
   import { untrack } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
   import { TemporalOperationError } from 'temporal-web';
+  import StateGate from '../../../components/state-gate.svelte';
+  import ErrorMessage from '../../../components/error-message.svelte';
   import { getTemporalUiHost } from '../../../host/context.js';
   import { resolveLink } from '../../../host/links.js';
   import type { createCommandOperation } from '../../../resources/command-operation.svelte.js';
@@ -268,11 +270,16 @@
     }}
   >
     {#if waiting}
-      <Text variant="caption">Reading the project manifest</Text>
+      <StateGate
+        state="loading"
+        noun="the project manifest"
+        shape={{ kind: 'blocks', blocks: [{ height: [64, 64], lines: 2 }] }}
+      />
     {:else if unreadable && manifestError}
       <Callout variant="warning" title="The project manifest could not be read">
-        {manifestError.code}. {manifestError.message} Nothing here is checked before
-        it is sent.
+        <ErrorMessage message={manifestError.message} code={manifestError.code}>
+          Nothing here is checked before it is sent.
+        </ErrorMessage>
       </Callout>
     {/if}
     {#if manifest && chosen}
@@ -421,16 +428,17 @@
           ? 'The server may or may not have started this workflow'
           : 'The start was not accepted'}
       >
-        {failure.code}. {failure.message}
-        {#if failure.unknown}
-          This start is not sent again. What the server shows next does not
-          prove that this request caused it.
-          {#if journalHref}<Link href={journalHref}>
-              Check the command journal
-            </Link>{/if}
-        {:else}
-          Outcome: {failure.outcome}.
-        {/if}
+        <ErrorMessage message={failure.message} code={failure.code}>
+          {#if failure.unknown}
+            This start is not sent again. What the server shows next does not
+            prove that this request caused it.
+            {#if journalHref}<Link href={journalHref}>
+                Check the command journal
+              </Link>{/if}
+          {:else}
+            Outcome: {failure.outcome}.
+          {/if}
+        </ErrorMessage>
       </Callout>
     {/if}
   </form>
