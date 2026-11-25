@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   // Namespaces on a connection: read from `namespace.list`, and deleted only through a reviewed
   // plan (`namespace.delete` by way of `plan.prepare`, `plan.show` and `plan.apply`). Registering
   // a namespace has no designed form, so no control for it exists. A delete the host holds back
@@ -7,7 +8,6 @@
     Badge,
     Button,
     Callout,
-    EmptyState,
     PageHeader,
     Text,
   } from '@lostgradient/cinder';
@@ -16,11 +16,14 @@
   import Address from '../../components/address.svelte';
   import FitTable from '../../components/fit-table.svelte';
   import CapabilityReason from '../../components/capability-reason.svelte';
+  import ErrorMessage from '../../components/error-message.svelte';
   import PlanReview from '../../components/plan-review.svelte';
+  import StateGate from '../../components/state-gate.svelte';
   import StatusBadge from '../../components/status-badge.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
   import { capabilityCopy, type CapabilityKind } from '../../lib/capability.js';
+  import { withReviewedRow } from '../../lib/reviewed-row.js';
   import { localTime } from '../../lib/time.js';
   import { createCommandOperation } from '../../resources/command-operation.svelte.js';
   import { canReviewDelete, type NamespaceRow } from './namespace-rows.js';
@@ -104,11 +107,30 @@
   const columns = [
     { key: 'name', label: 'Namespace', rowHeader: true },
     { key: 'state', label: 'State', custom: true },
-    { key: 'retention', label: 'Keeps closed runs for' },
-    { key: 'archival', label: 'Archives history to', custom: true },
+    { key: 'retention', label: 'Keeps runs' },
+    { key: 'archival', label: 'Archives to', custom: true },
     { key: 'description', label: 'Description', custom: true },
     { key: 'actions', label: 'Actions', custom: true },
   ];
+
+  /** The row as it was when the review opened, kept under the review if the list drops it. */
+  let reviewedSnapshot = $state.raw<(typeof tableRows)[number]>();
+  function openReview(row: Record<string, unknown>) {
+    reviewing = String(row.name);
+    reviewedSnapshot = row as (typeof tableRows)[number];
+  }
+  function closeReview() {
+    reviewing = null;
+    reviewedSnapshot = undefined;
+  }
+  const shownRows = $derived(withReviewedRow(tableRows, reviewedSnapshot));
+  const gateState = $derived(
+    listing.result === undefined
+      ? 'loading'
+      : shownRows.length === 0
+        ? 'empty'
+        : 'loaded',
+  );
 
   const authorizationFailed = $derived(
     listing.initialError?.code === 'FORBIDDEN' ||
@@ -175,7 +197,10 @@
     </Callout>
   {:else}
     <Callout variant="warning" title="Namespaces could not be read">
-      {listing.initialError.code}. {listing.initialError.message}
+      <ErrorMessage
+        message={listing.initialError.message}
+        code={listing.initialError.code}
+      />
       {#snippet action()}
         <Button
           variant="secondary"
@@ -186,23 +211,48 @@
       {/snippet}
     </Callout>
   {/if}
-{:else if listing.result === undefined}
-  <Text variant="caption" as="p" role="status">Reading namespaces.</Text>
 {:else}
   {#if listing.refreshError}
     <Callout variant="warning" title="The list could not be refreshed">
-      {listing.refreshError.code}. This is the last list the host returned, read
-      at {localTime(listing.result.receivedAt)}.
+      <ErrorMessage
+        message={listing.refreshError.message}
+        code={listing.refreshError.code}
+      >
+        This is the last list the host returned, read at {localTime(
+          listing.result?.receivedAt ?? 0,
+        )}.
+      </ErrorMessage>
     </Callout>
   {/if}
-  {#if rows.length === 0}
-    <EmptyState
-      headingLevel={2}
-      title="No namespaces on this connection"
-      description="The server returned an empty list."
-    />
-  {:else}
-    <FitTable caption="Namespaces on this server" {columns} rows={tableRows}>
+  <StateGate
+    state={gateState}
+    noun="namespaces"
+    shape={{
+      kind: 'table',
+      labels: [
+        'Namespace',
+        'State',
+        'Keeps runs',
+        'Archives to',
+        'Description',
+        'Actions',
+      ],
+      rows: 3,
+      row: [52, 172],
+    }}
+    empty={{
+      title: 'No namespaces on this connection',
+      description: 'The server returned an empty list.',
+      icon: emptyIcon as Snippet,
+    }}
+  >
+    <FitTable
+      caption="Namespaces on this server"
+      {columns}
+      rows={shownRows}
+      reviewId={reviewing}
+      review={reviewPanel as Snippet}
+    >
       {#snippet cell({ row, key, value })}
         {#if key === 'state'}
           <StatusBadge word={String(value)} />
@@ -226,7 +276,9 @@
             {row.description}
           {/if}
         {:else if key === 'actions'}
-          {#if canReviewDelete(row as NamespaceRow)}
+          {#if row.ghost}
+            <span class="muted">No longer listed</span>
+          {:else if canReviewDelete(row as NamespaceRow)}
             <span class="action">
               <Button
                 variant="secondary"
@@ -234,7 +286,7 @@
                 label="Review delete"
                 aria-label={`Review delete of ${row.name}`}
                 disabled={held(String(row.name))}
-                onclick={() => (reviewing = String(row.name))}
+                onclick={() => openReview(row)}
               />
             </span>
           {:else if row.state === 'Deleting'}
@@ -245,28 +297,44 @@
         {/if}
       {/snippet}
     </FitTable>
-  {/if}
+  </StateGate>
 {/if}
 
-{#if reviewing !== null}
-  {#key reviewing}
-    <PlanReview
-      driver={deletePlanDriver(
-        reviewing,
-        () => void listing.refresh().catch(() => undefined),
-      )}
-      describe={describeDeletePlan}
-      copy={deletePlanCopy(reviewing)}
-      direct={verdicts[reviewing]?.entry.dispatch === undefined
-        ? undefined
-        : {
-            dispatch: verdicts[reviewing]?.entry.dispatch ?? 'direct',
-            run: () => runDirect(reviewing ?? ''),
-          }}
-      onclose={() => (reviewing = null)}
-    />
-  {/key}
-{/if}
+{#snippet emptyIcon()}
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M4 6h16M4 12h16M4 18h10" />
+  </svg>
+{/snippet}
+
+{#snippet reviewPanel()}
+  {#if reviewing !== null}
+    {#key reviewing}
+      <PlanReview
+        driver={deletePlanDriver(
+          reviewing,
+          () => void listing.refresh().catch(() => undefined),
+        )}
+        describe={describeDeletePlan}
+        copy={deletePlanCopy(reviewing)}
+        direct={verdicts[reviewing]?.entry.dispatch === undefined
+          ? undefined
+          : {
+              dispatch: verdicts[reviewing]?.entry.dispatch ?? 'direct',
+              run: () => runDirect(reviewing ?? ''),
+            }}
+        onclose={closeReview}
+      />
+    {/key}
+  {/if}
+{/snippet}
 
 <style>
   .reasons {

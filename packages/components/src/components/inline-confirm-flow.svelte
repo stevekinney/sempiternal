@@ -2,9 +2,9 @@
   // The two-press confirmation every consequential action shares: the first press arms it and says
   // what the second will do, the second sends. The primary presentation is Cinder's InlineConfirm,
   // which owns the keyboard and focus behavior. A quiet one is for an action that sits beside a
-  // primary one: Cinder's two-press InlineConfirm always draws a filled primary button and has no
-  // variant, so the quiet presentation keeps the same two-press contract (arm, three seconds to
-  // confirm, Escape or a changed request disarms) on a secondary Button.
+  // primary one: Cinder's two-press InlineConfirm always draws a filled button and has no variant,
+  // so the quiet presentation keeps the same two-press contract (arm, three seconds to confirm,
+  // Escape or a changed request disarms) on a ghost Button, which cannot out-weigh the filled one.
   import { Button, InlineConfirm } from '@lostgradient/cinder';
 
   let {
@@ -25,7 +25,7 @@
     /** Changes whenever the thing being confirmed changes, which disarms the control. */
     requestKey: string;
     destructive?: boolean;
-    /** A secondary button, for an action that sits beside the primary one. */
+    /** A ghost button, for an action that sits beside the filled one. */
     quiet?: boolean;
     disabled?: boolean;
     onConfirm: () => void;
@@ -63,7 +63,7 @@
 {#if quiet}
   <span class="quiet">
     <Button
-      variant="secondary"
+      variant="ghost"
       size="sm"
       {disabled}
       label={armed ? armedLabel : label}

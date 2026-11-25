@@ -10,7 +10,11 @@ import { join } from 'node:path';
 
 type ManifestRoute = {
   id: string;
-  group: string;
+  level: 'design' | 'connection' | 'namespace';
+  menu?: boolean;
+  parent?: string;
+  reachedFrom?: string;
+  shape?: 'collection' | 'detail';
   label: string;
   pattern: string;
   listPattern?: string;
@@ -87,7 +91,13 @@ export function generate(): void {
     .filter((route) => route.pattern !== '')
     .map((route) => ({
       id: route.id,
-      group: route.group,
+      level: route.level,
+      menu: route.menu === true,
+      ...(route.parent === undefined ? {} : { parent: route.parent }),
+      ...(route.reachedFrom === undefined
+        ? {}
+        : { reachedFrom: route.reachedFrom }),
+      ...(route.shape === undefined ? {} : { shape: route.shape }),
       label: route.label,
       kitPattern: route.pattern,
       pattern: bracket(route.pattern),
@@ -105,7 +115,7 @@ export function generate(): void {
   mkdirSync(appGenerated, { recursive: true });
   writeFileSync(
     join(appGenerated, 'routes.ts'),
-    `${banner}export type RouteRegistryEntry = {\n  id: string;\n  group: string;\n  label: string;\n  kitPattern: string;\n  pattern: string;\n  listKitPattern?: string;\n  listPattern?: string;\n  parameters: readonly string[];\n  kitPage: boolean;\n  built: boolean;\n};\n\n` +
+    `${banner}export type RouteLevel = 'design' | 'connection' | 'namespace';\n\nexport type RouteRegistryEntry = {\n  id: string;\n  /** Which level's navigation lists the page: a connection's pages or a namespace's. */\n  level: RouteLevel;\n  /** True when the page is a row in the navigation of its level. */\n  menu: boolean;\n  /** For a page outside the menu: the menu page it belongs under. */\n  parent?: string;\n  /** What reaches a page that is not in the menu. */\n  reachedFrom?: string;\n  shape?: 'collection' | 'detail';\n  label: string;\n  kitPattern: string;\n  pattern: string;\n  listKitPattern?: string;\n  listPattern?: string;\n  parameters: readonly string[];\n  kitPage: boolean;\n  built: boolean;\n};\n\n` +
       `export const routeRegistry: readonly RouteRegistryEntry[] = ${JSON.stringify(registry, null, 2)};\n`,
   );
 }

@@ -55,7 +55,7 @@ test('[shell] the scope control stays inside the header, clear of the menu butto
   );
   const viewport = page.viewportSize();
   if (viewport === null) throw new Error('no viewport');
-  const menu = page.getByRole('button', { name: 'All pages' });
+  const menu = page.getByRole('button', { name: 'Pages' });
   const limit =
     (await menu.count()) === 0 ? viewport.width : (await box(menu)).x;
   expect(namespace.x + namespace.width).toBeLessThanOrEqual(limit);

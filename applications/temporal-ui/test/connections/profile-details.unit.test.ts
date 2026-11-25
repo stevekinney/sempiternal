@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { listProfiles, resolveProfile } from '#lib/server/profiles.js';
-import { describeProfiles } from '../../src/routes/connections/profile-details.js';
+import {
+  describeProfiles,
+  withTildeHome,
+} from '../../src/routes/connections/profile-details.js';
 
 const marker = 'secret-token-marker-9f3c1d';
 
@@ -114,4 +117,16 @@ test('without a profiles file the one local connection is described', async () =
   const directory = await mkdtemp(join(tmpdir(), 'temporal-ui-profiles-'));
   const profiles = await describe(join(directory, 'missing.json'));
   expect(profiles.map((profile) => profile.id)).toEqual(['local']);
+});
+
+test('the profiles file path writes the home directory as a tilde', () => {
+  expect(
+    withTildeHome('/Users/ada/.config/temporal/profiles.json', '/Users/ada'),
+  ).toBe('~/.config/temporal/profiles.json');
+  expect(withTildeHome('/Users/adam/profiles.json', '/Users/ada')).toBe(
+    '/Users/adam/profiles.json',
+  );
+  expect(withTildeHome('/etc/profiles.json', '/Users/ada')).toBe(
+    '/etc/profiles.json',
+  );
 });
