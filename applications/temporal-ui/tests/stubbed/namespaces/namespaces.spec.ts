@@ -350,7 +350,7 @@ test('[namespaces] has no layout problems on the connection namespaces route', a
   await assertNoOverlap(page);
 });
 
-test('[namespaces] the delete review names the resource and its state and lists what the plan does not cover', async ({
+test('[namespaces] the delete review names the namespace in its title, lists its state and what the plan does not cover, and says it cannot be undone as an effect', async ({
   page,
 }) => {
   await open(
@@ -358,32 +358,29 @@ test('[namespaces] the delete review names the resource and its state and lists 
     planHandlers(() => ({ data: { outcome: 'accepted' } })),
   );
   await page.getByRole('button', { name: 'Review delete of lab' }).click();
-  const review = page.getByRole('region', {
-    name: /^Delete namespace lab$/,
-  });
-  await expect(
-    review.locator('code', { hasText: 'namespace lab' }),
-  ).toBeVisible();
+  const review = page.locator('[data-plan-review]');
+  const title = review.getByRole('heading', { level: 2 });
+  await expect(title).toHaveText('Delete namespace lab');
+  await expect(title.locator('code')).toHaveText('lab');
   await expect(review.getByText('Registered', { exact: true })).toBeVisible();
-  // The order the prototype draws: what it acts on, the resource, its state, then the lifetime.
+  // One exact target is the title: no Acts on row, and no Resource row repeating it.
   const terms = await review.locator('dt').allTextContents();
-  expect(terms.map((term) => term.trim())).toEqual([
-    'Acts on',
-    'Resource',
+  expect(terms.map((term) => term.trim().replace(/\s+/g, ' '))).toEqual([
     'State',
     'Prepared',
-    'Digest',
+    'Digest Copy the plan digest',
   ]);
-  // What the plan does not cover and how apply checks are one list, said once.
-  const uncovered = review.locator('.list', { hasText: 'Before you apply' });
-  await expect(uncovered).toContainText('Apply is not atomic.');
-  await expect(uncovered).toContainText(
-    'Deleting a namespace cannot be undone.',
-  );
-  await expect(uncovered).toContainText('the state can still change');
+  // "This cannot be undone" is an effect, and what the plan does not cover is the plan's own list.
   await expect(
     review.locator('.list', { hasText: 'If you apply it' }),
-  ).not.toContainText('cannot be undone');
+  ).toContainText('This cannot be undone.');
+  const uncovered = review.locator('.list', {
+    hasText: 'What this plan does not cover',
+  });
+  await expect(uncovered).toContainText('Apply is not atomic.');
+  await expect(uncovered).not.toContainText('cannot be undone');
+  // The state-can-change caveat is not repeated in every review.
+  await expect(review).not.toContainText('the state can still change');
 });
 
 test('[namespaces] on a phone each namespace is a labelled stacked row and a reachable action', async ({
@@ -416,8 +413,9 @@ test('[namespaces] on a phone each namespace is a labelled stacked row and a rea
   );
   // The row's link does not cover the action: it opens the review.
   await page.getByRole('button', { name: 'Review delete of lab' }).click();
+  await expect(page.locator('[data-plan-review]')).toBeVisible();
   await expect(
-    page.getByRole('region', { name: /^Delete namespace lab$/ }),
+    page.getByRole('heading', { level: 2, name: 'Delete namespace lab' }),
   ).toBeVisible();
   await assertNoOverlap(page);
 });

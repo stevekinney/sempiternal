@@ -89,7 +89,15 @@ test('[plan-review] UNKNOWN_OUTCOME renders no retry control', async ({
   await expect(
     page.getByRole('link', { name: 'See it in the command journal' }),
   ).toBeVisible();
-  const review = page.locator('section[aria-labelledby="review-title"]');
-  await expect(review.getByRole('button')).toHaveCount(0);
+  const review = page.locator('[data-plan-review]');
+  // Only the drawer's own ways to close it and the digest's copy control remain.
+  await expect(review.getByRole('button')).toHaveCount(3);
+  for (const name of ['Close review', 'Copy the plan digest', 'Close'])
+    await expect(
+      review.getByRole('button', { name, exact: true }),
+    ).toBeVisible();
+  await expect(
+    review.getByRole('button', { name: /apply|retry|again/i }),
+  ).toHaveCount(0);
   await expect(review.getByText(/retry|try again/i)).toHaveCount(0);
 });

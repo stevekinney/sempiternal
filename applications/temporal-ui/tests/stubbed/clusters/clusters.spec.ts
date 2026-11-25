@@ -181,9 +181,7 @@ test('[clusters] the review offers the direct command where the host allows it, 
     .getByRole('button', { name: 'Review removing standby-west' })
     .click();
   await expect(
-    page.getByText('This host also runs cluster.remove directly', {
-      exact: false,
-    }),
+    page.getByRole('button', { name: 'Run it directly' }),
   ).toBeVisible();
   await freezeTimers(page);
   await page.getByRole('button', { name: 'Run it directly' }).click();
@@ -330,7 +328,7 @@ test('[clusters] no row button label is cut at 1280 px', async ({ page }) => {
   }
 });
 
-test('[clusters] the removal review lists its facts in the order the namespaces review does, the resource in monospace', async ({
+test('[clusters] the removal review names the cluster in its title, and lists its state, lifetime and digest without repeating the title', async ({
   page,
 }) => {
   await open(page, {
@@ -340,19 +338,16 @@ test('[clusters] the removal review lists its facts in the order the namespaces 
   await page
     .getByRole('button', { name: 'Review removing standby-west' })
     .click();
-  const review = page.getByRole('region', {
-    name: /^Remove cluster standby-west$/,
-  });
-  await expect(
-    review.locator('code', { hasText: 'cluster connection standby-west' }),
-  ).toBeVisible();
+  const review = page.locator('[data-plan-review]');
+  const title = review.getByRole('heading', { level: 2 });
+  await expect(title).toHaveText('Remove cluster standby-west');
+  await expect(title.locator('code')).toHaveText('standby-west');
+  // One exact target is the title, so there is no Acts on row and no Resource row repeating it.
   const terms = await review.locator('dt').allTextContents();
-  expect(terms.map((term) => term.trim())).toEqual([
-    'Acts on',
-    'Resource',
+  expect(terms.map((term) => term.trim().replace(/\s+/g, ' '))).toEqual([
     'State',
     'Prepared',
-    'Digest',
+    'Digest Copy the plan digest',
   ]);
 });
 

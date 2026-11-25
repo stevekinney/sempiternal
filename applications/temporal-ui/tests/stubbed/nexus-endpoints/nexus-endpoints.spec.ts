@@ -268,9 +268,7 @@ test('[nexus-endpoints] the review offers the direct command where the host allo
   });
   await page.getByRole('button', { name: 'Review deleting payments' }).click();
   await expect(
-    page.getByText('This host also runs nexus-endpoint.delete directly', {
-      exact: false,
-    }),
+    page.getByRole('button', { name: 'Run it directly' }),
   ).toBeVisible();
   await freezeTimers(page);
   await page.getByRole('button', { name: 'Run it directly' }).click();
@@ -359,7 +357,7 @@ test('[nexus-endpoints] an unknown outcome of the delete renders no retry contro
   await expect(
     page.getByText('The outcome of this request is not known'),
   ).toBeVisible();
-  const review = page.locator('section[aria-labelledby="review-title"]');
+  const review = page.locator('[data-plan-review]');
   await expect(
     review.getByRole('button', { name: /retry|try again/i }),
   ).toHaveCount(0);

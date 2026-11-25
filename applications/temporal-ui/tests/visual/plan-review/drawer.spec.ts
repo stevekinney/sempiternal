@@ -13,7 +13,7 @@ import {
 } from '../../fixtures/clusters/clusters.ts';
 import { namespaceListHandler } from '../../support/gateway-stub.ts';
 
-// The plan review open under its highlighted row, in light and dark at both viewports. Measured for
+// The plan review open in its drawer beside the list, with its row marked, in light and dark at both viewports. Measured for
 // overlap and clipped text; the screenshots are kept for the design review.
 defineVisualChecks({
   routeId: 'namespaces-plan-review',
@@ -27,9 +27,8 @@ defineVisualChecks({
   },
   ready: async (page) => {
     await page.getByRole('button', { name: 'Review delete of lab' }).click();
-    await expect(page.locator('section.review')).toBeVisible();
+    await expect(page.locator('[data-plan-review]')).toBeVisible();
     await expect(page.locator('tr[data-reviewing]')).toHaveCount(1);
-    await page.locator('section.review').scrollIntoViewIfNeeded();
     await page.evaluate(() => window.scrollTo(0, 0));
   },
 });
@@ -48,7 +47,7 @@ defineVisualChecks({
     await page
       .getByRole('button', { name: 'Review removing standby-west' })
       .click();
-    await expect(page.locator('section.review')).toBeVisible();
+    await expect(page.locator('[data-plan-review]')).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
   },
 });

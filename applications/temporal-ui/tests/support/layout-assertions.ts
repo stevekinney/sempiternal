@@ -18,11 +18,17 @@ function findProblems(): Finding[] {
     );
   }
 
+  // Behind an open modal dialog (a bottom sheet on a phone) the page is inert, so only what the
+  // dialog holds can overlap.
+  const modal = document.querySelector(
+    'dialog[open][data-cinder-modal="true"]',
+  );
   const interactive = [
     ...document.querySelectorAll(
       'a[href], button, input, select, textarea, [role="button"], [role="link"], [tabindex]:not([tabindex="-1"])',
     ),
   ].filter((element) => {
+    if (modal !== null && !modal.contains(element)) return false;
     const rectangle = element.getBoundingClientRect();
     const style = getComputedStyle(element);
     return (
