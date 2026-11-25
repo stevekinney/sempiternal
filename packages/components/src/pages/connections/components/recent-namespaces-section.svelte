@@ -43,26 +43,35 @@
       This connection has not listed a namespace you can open yet.
     </Text>
   {:else}
-    <GroupedList>
-      {#each entries as info (info.name)}
-        <GroupedListItem
-          href={resolveLink(host().links, 'attention', {
-            connectionId: profile.id,
-            namespace: info.name,
-          })}
-        >
-          {#snippet title()}<code class="name">{info.name}</code>{/snippet}
-          {#snippet subtitle()}{profile.id}{/snippet}
-          {#snippet trailing()}{info.name === profile.rememberedNamespace
-              ? 'Last used'
-              : ''}{/snippet}
-        </GroupedListItem>
-      {/each}
-    </GroupedList>
+    <!-- The connection is stated once here, so no row repeats it. -->
+    <div class="recent">
+      <Text variant="caption" as="p">
+        On connection <code class="name">{profile.id}</code>.
+      </Text>
+      <GroupedList>
+        {#each entries as info (info.name)}
+          <GroupedListItem
+            href={resolveLink(host().links, 'attention', {
+              connectionId: profile.id,
+              namespace: info.name,
+            })}
+          >
+            {#snippet title()}<code class="name">{info.name}</code>{/snippet}
+            {#snippet trailing()}{info.name === profile.rememberedNamespace
+                ? 'Last used'
+                : ''}{/snippet}
+          </GroupedListItem>
+        {/each}
+      </GroupedList>
+    </div>
   {/if}
 </Section>
 
 <style>
+  .recent {
+    display: grid;
+    gap: var(--cinder-space-3);
+  }
   .name {
     font-family: var(--cinder-font-mono);
   }

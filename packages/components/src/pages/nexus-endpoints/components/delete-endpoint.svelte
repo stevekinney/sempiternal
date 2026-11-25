@@ -76,7 +76,8 @@
     direct={directDispatch.direct}
     {onclose}
     copy={{
-      title: `Delete Nexus endpoint ${endpoint.name}`,
+      title: 'Delete Nexus endpoint',
+      resource: endpoint.name,
       action: 'Delete endpoint',
       operation: 'nexus-endpoint.delete',
       effects: ['Removes the endpoint. Calls to it fail from then on.'],

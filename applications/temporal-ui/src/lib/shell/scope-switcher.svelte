@@ -157,4 +157,12 @@
        of the slash on both sides, so neither touches it. */
     margin-inline: var(--cinder-space-3);
   }
+  /* On a phone the brand mark, the two segments and the menu button share 358px, and the full
+     placeholder "Choose a namespace" needs the room: the slash keeps a step of space-2 (8px) each
+     side, which still keeps a trigger's hover fill and focus ring clear of it. */
+  @media (max-width: 479px) {
+    .scope :global(.separator) {
+      margin-inline: var(--cinder-space-2);
+    }
+  }
 </style>

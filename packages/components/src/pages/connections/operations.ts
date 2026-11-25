@@ -178,17 +178,3 @@ export function advertisedFeature(operation: string): string {
     ? 'Schedules'
     : 'Build ID versioning';
 }
-
-/** The status word for a namespace state the host reported. */
-export function namespaceStateWord(state: string): string {
-  switch (state) {
-    case 'registered':
-      return 'Registered';
-    case 'deprecated':
-      return 'Deprecated';
-    case 'deleted':
-      return 'Deleting';
-    default:
-      return 'Unknown';
-  }
-}

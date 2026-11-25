@@ -16,6 +16,7 @@
     Link,
     Text,
   } from '@lostgradient/cinder';
+  import ErrorMessage from '../../../components/error-message.svelte';
   import StatusBadge from '../../../components/status-badge.svelte';
   import StatusText from '../../../components/status-text.svelte';
   import { getTemporalUiHost } from '../../../host/context.js';
@@ -23,7 +24,6 @@
   import { localTime } from '../../../lib/time.js';
   import {
     describeReconciliation,
-    digestNote,
     writeReceiptCopy,
     type JournalEntry,
     type JournalLink,
@@ -230,33 +230,31 @@
     />
   {/if}
   {#if entry.reconcile === undefined}
-    <Text variant="caption" as="p">
-      No receipt covers this kind of command, so there is nothing to check. Look
-      in the run's history.
-    </Text>
+    <!-- Nothing to check: the "Kept by this app" badge already says so, once. -->
   {:else}
     {#if inspection.status === 'done' && (inspectionRequested || check.status === 'done')}
       <Text variant="caption" as="p">
         {writeReceiptCopy[inspection.state].label}: {writeReceiptCopy[
           inspection.state
         ].body}
-        {digestNote}
       </Text>
     {:else if inspection.status === 'failed'}
       <Text variant="caption" as="p">
-        The receipt could not be inspected ({inspection.code}): {inspection.message}
+        <ErrorMessage message={inspection.message} code={inspection.code}>
+          The receipt could not be inspected.
+        </ErrorMessage>
       </Text>
     {/if}
     {#if check.status === 'done'}
       {@const link = check.view.link}
       {@const href = link === undefined ? undefined : hrefOf(link)}
+      <!-- The text runs the box's width and the link follows it, so the box has no dead space. -->
       <Callout variant="neutral" title={check.view.title}>
-        <StatusText segments={check.view.body} />
-        This is what Temporal shows now. It does not prove that this request caused
-        it.
-        {#snippet action()}{#if href && link}<Link {href}>
-              {link.label}
-            </Link>{/if}{/snippet}
+        <StatusText segments={check.view.body} />{#if href && link}{' '}<Link
+            {href}
+          >
+            {link.label}
+          </Link>{/if}
       </Callout>
     {:else}
       <div class="checks">
@@ -281,7 +279,9 @@
       </div>
       {#if check.status === 'failed'}
         <Callout variant="warning" title="Temporal could not be checked">
-          {check.message} ({check.code}) Nothing was sent again.
+          <ErrorMessage message={check.message} code={check.code}>
+            Nothing was sent again.
+          </ErrorMessage>
         </Callout>
       {/if}
     {/if}
@@ -289,7 +289,11 @@
 </div>
 
 <style>
+  /* An entry holds to the measure of the intro above the list, so its lines never run wider than
+     about ninety characters, and its callouts and details take the same width as its text. */
   .entry {
+    max-inline-size: 80ch;
+    font-size: var(--cinder-text-sm);
     display: grid;
     gap: var(--cinder-space-2);
     justify-items: start;
