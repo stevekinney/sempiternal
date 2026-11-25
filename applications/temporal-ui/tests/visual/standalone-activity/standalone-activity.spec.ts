@@ -14,6 +14,8 @@ import {
   refusal,
   stamp,
 } from '../../fixtures/standalone-activity/activity.ts';
+import { held } from '../../fixtures/standalone-activity/state-checks.ts';
+import { hold } from '../../support/hold.ts';
 import { defineStandaloneVisualChecks } from '../../fixtures/standalone-activity/visual-checks.ts';
 import {
   installGatewayStub,
@@ -68,6 +70,34 @@ defineStandaloneVisualChecks({
   ],
   base,
   states: [
+    {
+      name: 'loading',
+      // The read is held and never released, so what is measured is the placeholder.
+      fixture: (page) =>
+        install(
+          page,
+          held(
+            activityHandlers({ describe: soon }),
+            'standalone-activity.describe',
+            hold().released,
+          ),
+        ),
+      ready: async (page) => {
+        await expect(
+          page.locator('[data-state-gate="loading"]').first(),
+        ).toBeVisible();
+      },
+    },
+    {
+      name: 'no failed attempt',
+      fixture: (page) =>
+        install(page, activityHandlers({ describe: completed })),
+      ready: async (page) => {
+        await expect(page.locator('[data-state-gate="empty"]')).toContainText(
+          'No failed attempt yet',
+        );
+      },
+    },
     {
       name: 'cancel review',
       fixture: base.fixture,

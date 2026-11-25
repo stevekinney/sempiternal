@@ -90,6 +90,7 @@
     {onclose}
     copy={{
       title: copy.title,
+      resource: target.activityId,
       action: copy.action,
       operation: copy.operation,
       effects: copy.effects,

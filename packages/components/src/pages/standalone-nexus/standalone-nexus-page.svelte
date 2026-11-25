@@ -7,18 +7,21 @@
   import {
     Button,
     DescriptionList,
-    InlineLoading,
     PageHeader,
     Section,
+    Skeleton,
     Spotlight,
     StatusDot,
     Text,
     Timeline,
     type DescriptionListItem,
   } from '@lostgradient/cinder';
-  import { untrack } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
   import CapabilityReason from '../../components/capability-reason.svelte';
+  import Footnote from '../../components/footnote.svelte';
+  import ReadFailure from '../../components/read-failure.svelte';
+  import StateGate from '../../components/state-gate.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
   import { capabilityCopy, type CapabilityKind } from '../../lib/capability.js';
@@ -28,7 +31,6 @@
   import { createReadOperation } from '../../resources/read-operation.svelte.js';
   import { scopeKeyOf } from '../../resources/scope-key.js';
   import InputAndResult from './components/input-and-result.svelte';
-  import ReadFailure from './components/read-failure.svelte';
   import ReviewAction from './components/review-action.svelte';
   import { actionRequest } from './lib/actions.js';
   import {
@@ -79,6 +81,17 @@
     description === undefined ? undefined : operationPhase(description.info),
   );
   const refreshDetail = () => detail.refresh().catch(() => undefined);
+  /** The read is in flight: the page keeps its shape with placeholders until it answers. */
+  const loading = $derived(
+    namespace !== undefined &&
+      description === undefined &&
+      detail.initialError === undefined,
+  );
+  /** A server that does not run the feature answers with one of these, and the page names the feature. */
+  const gated = $derived(
+    detail.initialError?.code === 'UNSUPPORTED' ||
+      detail.initialError?.code === 'DISABLED',
+  );
 
   // The result is watched once the operation has been described, and again for a new scope or run.
   const poll = createResultPoll();
@@ -267,10 +280,9 @@
 
 <PageHeader
   headingLevel={1}
-  title={operationId}
-  description={endpoint === undefined
-    ? 'A standalone Nexus operation, started without a workflow.'
-    : `A standalone Nexus operation on the ${endpoint} endpoint.`}
+  title={identifier as Snippet}
+  titleText={operationId}
+  description={summary as Snippet}
 >
   {#snippet status()}
     {#if phase !== undefined}
@@ -279,10 +291,17 @@
         label={phaseLooks[phase].word}
         labelVisible
       />
+    {:else if loading}
+      <!-- The status word is held in its own metrics, invisible, with a bar over it, so the header
+           is as tall while the read is out as it is once it answers. -->
+      <span class="status-hold" aria-hidden="true">
+        <StatusDot status="neutral" label="Waiting for a worker" labelVisible />
+        <Skeleton width="5rem" height="0.75rem" />
+      </span>
     {/if}
   {/snippet}
   {#snippet actions()}
-    {#if description !== undefined && phase !== undefined}
+    {#if !gated && detail.initialError === undefined}
       <div
         class="actions"
         role="group"
@@ -291,28 +310,37 @@
         <Button
           variant="secondary"
           size="sm"
-          label={isOpen(phase) ? 'Review cancel' : 'Cancel'}
-          disabled={!isOpen(phase) || held('cancel')}
+          label={phase !== undefined && !isOpen(phase)
+            ? 'Cancel'
+            : 'Review cancel'}
+          disabled={phase === undefined || !isOpen(phase) || held('cancel')}
           onclick={() => review('cancel')}
         />
         <Button
           variant="secondary"
           size="sm"
-          label={isOpen(phase) ? 'Review terminate' : 'Terminate'}
-          disabled={!isOpen(phase) || held('terminate')}
+          label={phase !== undefined && !isOpen(phase)
+            ? 'Terminate'
+            : 'Review terminate'}
+          disabled={phase === undefined || !isOpen(phase) || held('terminate')}
           onclick={() => review('terminate')}
         />
         <Button
           variant="secondary"
           size="sm"
           label="Review delete"
-          disabled={!isClosed(phase) || held('delete')}
+          disabled={phase === undefined || !isClosed(phase) || held('delete')}
           onclick={() => review('delete')}
         />
       </div>
     {/if}
   {/snippet}
 </PageHeader>
+
+{#snippet identifier()}<code class="identifier">{operationId}</code>{/snippet}
+{#snippet summary()}{#if endpoint === undefined}A standalone Nexus operation,
+    started without a workflow.{:else}A standalone Nexus operation on the
+    <code class="identifier">{endpoint}</code> endpoint.{/if}{/snippet}
 
 {#if description !== undefined && phase !== undefined}
   <Text
@@ -329,15 +357,33 @@
       Temporal did not report a status, so no action is offered.
     {/if}
   </Text>
+{:else if loading}
+  <!-- The note is held in its own metrics, invisible, with a bar drawn over it, so the line (two on
+       a phone) is already there when the activity arrives and nothing below it moves. -->
+  <div class="note-hold" aria-hidden="true">
+    <Text variant="caption" as="p">
+      It is still open, so it cannot be deleted. Cancel or terminate it first.
+    </Text>
+    <Skeleton width="55%" height="0.75rem" />
+  </div>
 {/if}
 
-{#each heldReasons as reason (reason.kind)}
-  <CapabilityReason
-    kind={reason.kind}
-    operation={actionOperations[reason.names[0] ?? 'cancel'].descriptor.id}
-  />
-  <Text variant="caption" as="p">Applies to: {reason.names.join(', ')}.</Text>
-{/each}
+{#if heldReasons.length > 0}
+  <div class="reasons">
+    {#each heldReasons as reason (reason.kind)}
+      <CapabilityReason
+        kind={reason.kind}
+        operation={actionOperations[reason.names[0] ?? 'cancel'].descriptor.id}
+      />
+      <!-- Said only when the reason does not cover every action, as the Namespaces page does. -->
+      {#if heldReasons.length > 1 || reason.names.length < actions.length}
+        <Text variant="caption" as="p">
+          Applies to: {reason.names.join(', ')}.
+        </Text>
+      {/if}
+    {/each}
+  </div>
+{/if}
 
 {#if reviewing !== undefined && namespace !== undefined}
   <ReviewAction
@@ -376,29 +422,37 @@
         />
       </Section>
       <Section title="History" level={2}>
-        {#if entries.length === 0}
-          <Text variant="caption" as="p">
-            Temporal has not reported when this operation was scheduled.
-          </Text>
-        {:else}
-          <div class="entries">
-            <Timeline
-              label="Operation history"
-              variant="list"
-              entries={entries.map((entry) => ({
-                id: entry.id,
-                datetime: new Date(entry.at).toISOString(),
-                timestamp: localTime(entry.at),
-                title: entry.title,
-                tone: entry.tone,
-              }))}
-            />
+        <StateGate
+          state={entries.length === 0 ? 'empty' : 'loaded'}
+          noun="history"
+          shape={{ kind: 'blocks', blocks: [] }}
+          empty={{
+            kind: 'done',
+            title: 'No history yet',
+            description:
+              'Temporal has not reported when this operation was scheduled.',
+          }}
+        >
+          <div class="list-and-note">
+            <div class="entries">
+              <Timeline
+                label="Operation history"
+                variant="list"
+                entries={entries.map((entry) => ({
+                  id: entry.id,
+                  datetime: new Date(entry.at).toISOString(),
+                  timestamp: localTime(entry.at),
+                  title: entry.title,
+                  tone: entry.tone,
+                }))}
+              />
+            </div>
+            <Footnote>
+              Temporal does not record when a handler started the operation, so
+              no entry says so.
+            </Footnote>
           </div>
-          <Text variant="caption" as="p">
-            Temporal does not record when a handler started the operation, so no
-            entry says so.
-          </Text>
-        {/if}
+        </StateGate>
       </Section>
     </div>
     <aside class="rail" aria-label="Operation details">
@@ -406,17 +460,75 @@
     </aside>
   </div>
 {:else if detail.initialError}
+  {#if gated}
+    <Text variant="caption" as="p">
+      Standalone Nexus operations are a separately enabled server feature.
+    </Text>
+  {/if}
   <ReadFailure
     error={detail.initialError}
     heading="This operation"
-    feature="Standalone Nexus operations"
     onretry={() => void detail.refresh().catch(() => undefined)}
   />
 {:else}
-  <InlineLoading status="active" description="Reading the operation" />
+  <div class="detail">
+    <StateGate
+      state="loading"
+      noun="the operation"
+      shape={{
+        kind: 'blocks',
+        spaced: true,
+        blocks: [
+          { height: [64, 64], lines: 2 },
+          { height: [137, 242], lines: 4, as: 'card' },
+          { height: [161, 187], lines: 3 },
+        ],
+      }}
+    />
+    <aside class="rail" aria-label="Operation details">
+      <StateGate
+        state="loading"
+        noun="the operation details"
+        shape={{ kind: 'blocks', blocks: [{ height: [312, 293], lines: 5 }] }}
+      />
+    </aside>
+  </div>
 {/if}
 
 <style>
+  .reasons {
+    display: grid;
+    gap: var(--cinder-space-2);
+  }
+  .status-hold {
+    position: relative;
+    display: inline-flex;
+  }
+  .status-hold :global(.cinder-status-dot) {
+    visibility: hidden;
+  }
+  .status-hold :global(.cinder-skeleton) {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 0;
+    transform: translateY(-50%);
+  }
+  .note-hold {
+    position: relative;
+  }
+  .note-hold :global(p) {
+    visibility: hidden;
+  }
+  .note-hold :global(.cinder-skeleton) {
+    position: absolute;
+    inset-block-start: 0.3rem;
+    inset-inline-start: 0;
+  }
+  .identifier {
+    font-family: var(--cinder-font-mono);
+    font-size: 0.95em;
+    font-weight: inherit;
+  }
   .detail {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);

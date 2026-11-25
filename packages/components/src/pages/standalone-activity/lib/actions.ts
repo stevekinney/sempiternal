@@ -64,7 +64,7 @@ export function actionCopy(
   switch (action) {
     case 'cancel':
       return {
-        title: `Cancel standalone activity ${activityId}`,
+        title: 'Request cancellation of standalone activity',
         action: 'Cancel activity',
         operation: 'standalone-activity.cancel',
         effects: [
@@ -77,7 +77,7 @@ export function actionCopy(
       };
     case 'terminate':
       return {
-        title: `Terminate standalone activity ${activityId}`,
+        title: 'Terminate standalone activity',
         action: 'Terminate activity',
         operation: 'standalone-activity.terminate',
         effects: [
@@ -90,7 +90,7 @@ export function actionCopy(
       };
     case 'reset':
       return {
-        title: `Reset standalone activity ${activityId}`,
+        title: 'Reset standalone activity',
         action: 'Reset activity',
         operation: 'standalone-activity.reset',
         effects: [
@@ -103,7 +103,7 @@ export function actionCopy(
       };
     case 'delete':
       return {
-        title: `Delete standalone activity ${activityId}`,
+        title: 'Delete standalone activity',
         action: 'Delete activity',
         operation: 'standalone-activity.delete',
         effects: [

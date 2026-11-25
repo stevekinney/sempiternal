@@ -83,6 +83,7 @@
     {onclose}
     copy={{
       title: copy.title,
+      resource: target.operationId,
       action: copy.action,
       operation: copy.operation,
       effects: copy.effects,

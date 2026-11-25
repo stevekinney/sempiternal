@@ -4,6 +4,7 @@ import {
   backingOff,
   capabilitiesWith,
   completed,
+  describeOperation,
   failed,
   failure,
   operationHandlers,
@@ -14,6 +15,8 @@ import {
   running,
   runId,
 } from '../../fixtures/standalone-nexus/operation.ts';
+import { held } from '../../fixtures/standalone-activity/state-checks.ts';
+import { hold } from '../../support/hold.ts';
 import { defineStandaloneVisualChecks } from '../../fixtures/standalone-activity/visual-checks.ts';
 import {
   installGatewayStub,
@@ -54,6 +57,48 @@ defineStandaloneVisualChecks({
   ],
   base,
   states: [
+    {
+      name: 'loading',
+      // The read is held and never released, so what is measured is the placeholder.
+      fixture: (page) =>
+        install(
+          page,
+          held(
+            operationHandlers({ describe: completed }),
+            'standalone-nexus.describe',
+            hold().released,
+          ),
+        ),
+      ready: async (page) => {
+        await expect(
+          page.locator('[data-state-gate="loading"]').first(),
+        ).toBeVisible();
+      },
+    },
+    {
+      name: 'no history',
+      fixture: (page) =>
+        install(
+          page,
+          operationHandlers({
+            describe: () => {
+              const unscheduled = describeOperation({
+                status: 'running',
+                state: 'scheduled',
+              });
+              delete (unscheduled.info.observation as Record<string, unknown>)
+                .scheduleTime;
+              return unscheduled;
+            },
+            result: () => ({ data: pending() }),
+          }),
+        ),
+      ready: async (page) => {
+        await expect(page.locator('[data-state-gate="empty"]')).toContainText(
+          'No history yet',
+        );
+      },
+    },
     {
       name: 'delete review',
       fixture: base.fixture,

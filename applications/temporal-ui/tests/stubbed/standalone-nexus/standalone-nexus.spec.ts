@@ -286,7 +286,7 @@ test('[standalone-nexus] a result read that fails says so and offers to read it 
     }),
   );
   const result = page.getByRole('region', { name: 'Result', exact: true });
-  await expect(result).toContainText('UNAVAILABLE. Temporal is down.');
+  await expect(result).toContainText('Temporal is down. UNAVAILABLE');
   await result.getByRole('button', { name: 'Read the result again' }).click();
   await expect(page.getByRole('group', { name: 'Result' })).toContainText(
     'Again',

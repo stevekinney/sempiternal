@@ -8,19 +8,22 @@
     AttemptsIndicator,
     Button,
     DescriptionList,
-    InlineLoading,
     Link,
     PageHeader,
     Section,
+    Skeleton,
     Spotlight,
     StatusDot,
     Text,
     Timeline,
     type DescriptionListItem,
   } from '@lostgradient/cinder';
-  import { untrack } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
   import CapabilityReason from '../../components/capability-reason.svelte';
+  import Footnote from '../../components/footnote.svelte';
+  import ReadFailure from '../../components/read-failure.svelte';
+  import StateGate from '../../components/state-gate.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
   import { capabilityCopy, type CapabilityKind } from '../../lib/capability.js';
@@ -30,7 +33,6 @@
   import { createReadOperation } from '../../resources/read-operation.svelte.js';
   import { scopeKeyOf } from '../../resources/scope-key.js';
   import InputAndResult from './components/input-and-result.svelte';
-  import ReadFailure from './components/read-failure.svelte';
   import ReviewAction from './components/review-action.svelte';
   import {
     activityPhase,
@@ -87,6 +89,17 @@
     description === undefined ? undefined : activityPhase(description.info),
   );
   const refreshDetail = () => detail.refresh().catch(() => undefined);
+  /** The read is in flight: the page keeps its shape with placeholders until it answers. */
+  const loading = $derived(
+    namespace !== undefined &&
+      description === undefined &&
+      detail.initialError === undefined,
+  );
+  /** A server that does not run the feature answers with one of these, and the page names the feature. */
+  const gated = $derived(
+    detail.initialError?.code === 'UNSUPPORTED' ||
+      detail.initialError?.code === 'DISABLED',
+  );
 
   // The result is watched once the activity has been described, and again for a new scope or run.
   const poll = createResultPoll();
@@ -273,7 +286,8 @@
 
 <PageHeader
   headingLevel={1}
-  title={activityId}
+  title={identifier as Snippet}
+  titleText={activityId}
   description="A standalone activity, started without a workflow."
 >
   {#snippet status()}
@@ -283,10 +297,17 @@
         label={phaseLooks[phase].word}
         labelVisible
       />
+    {:else if loading}
+      <!-- The status word is held in its own metrics, invisible, with a bar over it, so the header
+           is as tall while the read is out as it is once it answers. -->
+      <span class="status-hold" aria-hidden="true">
+        <StatusDot status="neutral" label="Waiting for a worker" labelVisible />
+        <Skeleton width="5rem" height="0.75rem" />
+      </span>
     {/if}
   {/snippet}
   {#snippet actions()}
-    {#if description !== undefined}
+    {#if !gated && detail.initialError === undefined}
       <div class="actions" role="group" aria-label={`Actions on ${activityId}`}>
         <Button
           variant="secondary"
@@ -321,6 +342,8 @@
   {/snippet}
 </PageHeader>
 
+{#snippet identifier()}<code class="identifier">{activityId}</code>{/snippet}
+
 {#if description !== undefined && phase !== undefined}
   <Text
     variant="caption"
@@ -336,15 +359,33 @@
       Temporal did not report a status, so no action is offered.
     {/if}
   </Text>
+{:else if loading}
+  <!-- The note is held in its own metrics, invisible, with a bar drawn over it, so the line (two on
+       a phone) is already there when the activity arrives and nothing below it moves. -->
+  <div class="note-hold" aria-hidden="true">
+    <Text variant="caption" as="p">
+      It is still open, so it cannot be deleted. Cancel or terminate it first.
+    </Text>
+    <Skeleton width="55%" height="0.75rem" />
+  </div>
 {/if}
 
-{#each heldReasons as reason (reason.kind)}
-  <CapabilityReason
-    kind={reason.kind}
-    operation={actionOperations[reason.names[0] ?? 'cancel'].descriptor.id}
-  />
-  <Text variant="caption" as="p">Applies to: {reason.names.join(', ')}.</Text>
-{/each}
+{#if heldReasons.length > 0}
+  <div class="reasons">
+    {#each heldReasons as reason (reason.kind)}
+      <CapabilityReason
+        kind={reason.kind}
+        operation={actionOperations[reason.names[0] ?? 'cancel'].descriptor.id}
+      />
+      <!-- Said only when the reason does not cover every action, as the Namespaces page does. -->
+      {#if heldReasons.length > 1 || reason.names.length < actions.length}
+        <Text variant="caption" as="p">
+          Applies to: {reason.names.join(', ')}.
+        </Text>
+      {/if}
+    {/each}
+  </div>
+{/if}
 
 {#if reviewing !== undefined && namespace !== undefined}
   <ReviewAction
@@ -389,29 +430,37 @@
         />
       </Section>
       <Section title="Attempts" level={2}>
-        {#if attempts.length === 0}
-          <Text variant="caption" as="p">
-            Temporal has not recorded a failed attempt for this activity.
-          </Text>
-        {:else}
-          <div class="entries">
-            <Timeline
-              label="Attempts"
-              variant="list"
-              entries={attempts.map((entry) => ({
-                id: entry.id,
-                datetime: new Date(entry.at).toISOString(),
-                timestamp: localTime(entry.at),
-                title: entry.title,
-                tone: entry.tone,
-              }))}
-            />
+        <StateGate
+          state={attempts.length === 0 ? 'empty' : 'loaded'}
+          noun="attempts"
+          shape={{ kind: 'blocks', blocks: [] }}
+          empty={{
+            kind: 'done',
+            title: 'No failed attempt yet',
+            description:
+              'Temporal has not recorded a failed attempt for this activity.',
+          }}
+        >
+          <div class="list-and-note">
+            <div class="entries">
+              <Timeline
+                label="Attempts"
+                variant="list"
+                entries={attempts.map((entry) => ({
+                  id: entry.id,
+                  datetime: new Date(entry.at).toISOString(),
+                  timestamp: localTime(entry.at),
+                  title: entry.title,
+                  tone: entry.tone,
+                }))}
+              />
+            </div>
+            <Footnote>
+              Temporal keeps the last failed attempt, not one record for each,
+              so earlier attempts are not listed.
+            </Footnote>
           </div>
-          <Text variant="caption" as="p">
-            Temporal keeps the last failed attempt, not one record for each, so
-            earlier attempts are not listed.
-          </Text>
-        {/if}
+        </StateGate>
       </Section>
     </div>
     <aside class="rail" aria-label="Activity details">
@@ -419,17 +468,76 @@
     </aside>
   </div>
 {:else if detail.initialError}
+  {#if gated}
+    <Text variant="caption" as="p">
+      Standalone activities are a separately enabled server feature.
+    </Text>
+  {/if}
   <ReadFailure
     error={detail.initialError}
     heading="This activity"
-    feature="Standalone activities"
     onretry={() => void detail.refresh().catch(() => undefined)}
   />
 {:else}
-  <InlineLoading status="active" description="Reading the activity" />
+  <div class="detail">
+    <StateGate
+      state="loading"
+      noun="the activity"
+      shape={{
+        kind: 'blocks',
+        spaced: true,
+        blocks: [
+          { height: [85, 120], lines: 3 },
+          { height: [21, 21], lines: 1 },
+          { height: [214, 424], lines: 4, as: 'card' },
+          { height: [117, 148], lines: 3 },
+        ],
+      }}
+    />
+    <aside class="rail" aria-label="Activity details">
+      <StateGate
+        state="loading"
+        noun="the activity details"
+        shape={{ kind: 'blocks', blocks: [{ height: [391, 352], lines: 6 }] }}
+      />
+    </aside>
+  </div>
 {/if}
 
 <style>
+  .reasons {
+    display: grid;
+    gap: var(--cinder-space-2);
+  }
+  .status-hold {
+    position: relative;
+    display: inline-flex;
+  }
+  .status-hold :global(.cinder-status-dot) {
+    visibility: hidden;
+  }
+  .status-hold :global(.cinder-skeleton) {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 0;
+    transform: translateY(-50%);
+  }
+  .note-hold {
+    position: relative;
+  }
+  .note-hold :global(p) {
+    visibility: hidden;
+  }
+  .note-hold :global(.cinder-skeleton) {
+    position: absolute;
+    inset-block-start: 0.3rem;
+    inset-inline-start: 0;
+  }
+  .identifier {
+    font-family: var(--cinder-font-mono);
+    font-size: 0.95em;
+    font-weight: inherit;
+  }
   .detail {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);

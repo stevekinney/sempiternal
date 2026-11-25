@@ -5,6 +5,7 @@
   // `standalone-nexus.result`, so the placeholder holds until that read resolves.
   import { Badge, Button, PayloadInspector } from '@lostgradient/cinder';
   import type { WirePayload } from 'temporal-web';
+  import ErrorMessage from '../../../components/error-message.svelte';
   import { viewPayloads, type PayloadView } from '../lib/payload-view.js';
   import type { ResultState } from '../resources/result-poll.svelte.js';
 
@@ -95,7 +96,7 @@
         <Badge size="sm" variant="warning">Not read</Badge>
       </header>
       <p>
-        {result.error.code}. {result.error.message}
+        <ErrorMessage message={result.error.message} code={result.error.code} />
       </p>
       <div class="again">
         <Button

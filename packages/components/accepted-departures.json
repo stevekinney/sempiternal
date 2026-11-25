@@ -50,7 +50,7 @@
     },
     {
       "id": "row-action-label-is-short",
-      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin\u2026', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
+      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin…', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
     },
     {
       "id": "kept-by-this-app-tab-local-history",
@@ -338,6 +338,18 @@
     {
       "id": "empty-states-have-no-create-action",
       "summary": "The Namespaces, Nexus endpoints and Clusters empty states draw no 'Register namespace', 'New endpoint' or 'Connect cluster' button, because none of those commands is built (excluded-command:namespace.register, excluded-command:nexus-endpoint.create, excluded-command:cluster.connect). The state says what is missing and that nothing can be added from here."
+    },
+    {
+      "id": "standalone-loading-reserves-the-measured-page",
+      "summary": "While a standalone page is read it draws grey placeholder blocks the height of a loaded page with a short payload (the spotlight, the input and result pair, the list and the details rail), a held row of the same actions disabled, an invisible status word under a bar, and an invisible note line under a bar. The prototype draws no loading state. A payload longer or shorter than the stub's, or a list of another length, changes the page's height below the placeholder and never above it."
+    },
+    {
+      "id": "standalone-empty-list-is-an-empty-state",
+      "summary": "A standalone activity with no failed attempt, or a Nexus operation with no schedule time, shows a titled empty state under the Attempts or History heading, at the column's left edge, with one sentence saying what Temporal has not reported. The prototype draws both lists with entries and has no empty variant."
+    },
+    {
+      "id": "standalone-identifiers-are-monospace",
+      "summary": "The activity or operation id in the page title, and the endpoint named in a Nexus page's description, are set in the monospace face. The prototype sets them in the proportional heading and body face. The owner's rule is that every identifier the page prints is monospace; an identifier that Cinder takes as a plain string (a plan step's detail line) stays proportional."
     }
   ]
 }
