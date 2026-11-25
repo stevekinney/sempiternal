@@ -78,7 +78,7 @@
     },
     {
       "id": "plan-review-direct-command-is-quiet",
-      "summary": "In the review's one action row, 'Apply plan' is the only filled button and 'Run it directly' is a ghost button to its left, so it can never out-weigh the apply control; the prototype draws it as a secondary button beside Apply. The row trails on a desktop and stacks with 'Apply plan' on top on a phone. Cinder's two-press InlineConfirm has no variant, so the quiet button keeps the same two-press behavior (arm, three seconds to confirm, Escape disarms) on a ghost button."
+      "summary": "'Run it directly' is a secondary button in the footer beside the solid danger 'Apply plan', as the prototype draws it, and arms on the first press and sends on the second, with the real three-second disarm and Escape. What the second press does ('Skips this review') is announced to assistive technology and not drawn, so the footer keeps to one line down to 22rem. Cinder's two-press InlineConfirm has no secondary variant, so the control is a Button that implements the same contract."
     },
     {
       "id": "plan-review-no-direct-try-on-plan-only-host",
@@ -285,7 +285,7 @@
     },
     {
       "id": "plan-review-row-stays-after-apply",
-      "summary": "A row whose apply removes it (a Nexus endpoint or a cluster) stays in the table under its review, marked 'No longer listed', until the review is closed. The prototype's apply never changes the list. Without it the review would move out of the table when the row left, be mounted again and prepare a second plan for something that is gone."
+      "summary": "A row whose apply removes it (a Nexus endpoint or a cluster) stays in the table, marked 'No longer listed' and still the current row, until its review drawer is closed. The prototype's apply never changes the list. Without it the review would be unmounted and mounted again when the row left, and prepare a second plan for something that is gone."
     },
     {
       "id": "journal-measure-is-eighty-small-characters",
@@ -294,6 +294,14 @@
     {
       "id": "empty-states-have-no-create-action",
       "summary": "The Namespaces, Nexus endpoints and Clusters empty states draw no 'Register namespace', 'New endpoint' or 'Connect cluster' button, because none of those commands is built (excluded-command:namespace.register, excluded-command:nexus-endpoint.create, excluded-command:cluster.connect). The state says what is missing and that nothing can be added from here."
+    },
+    {
+      "id": "plan-review-opens-only-from-a-row",
+      "summary": "A review opens only from its own opener in the row (or the page's action) it belongs to. The prototype also opens one from a link and ignores an id that is not listed. The app has no review link, so an id that is not listed can never open a review, and a review is never mounted for something that does not exist."
+    },
+    {
+      "id": "plan-review-state-caveat-is-in-the-checks",
+      "summary": "The sentence that the state can still change before the dispatch is not printed in every review. The apply checklist says the current state is compared with the plan 'just before dispatch' and a state that changed is refused with its own message, so the caveat is said once, where it matters, and the review lists only what the plan itself does not cover."
     }
   ]
 }

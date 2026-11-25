@@ -25,11 +25,14 @@ The owner's standing rules for the Temporal UI, from his live review on 2026-11-
 
 - A dropdown has no reserved check-mark gutter on every item, no dividers between items, and a hover fill that's plainly visible (item 8).
 - A panel closes with an X, not a text button (item 14).
+- While a view is open, the action that opened it isn't offered again as if it were closed: the same place reads as pressed and current, such as "Under review" (plan review, v28).
 - The primary action is the heaviest thing in its region; a destructive primary is a solid danger face, never lighter than the secondary beside it (items 10 and 23).
 
 ## Master and detail
 
 - When a list opens a detail view, the selected row is highlighted and the detail reads as its child; a horizontal rule is not enough (items 11 and 15).
+- A list's detail opens beside the list, in a drawer or sheet, or on its own page, never as a form expanded inside a table row (plan review, v28).
+- Selection marks a row, never a region: the row is marked as the table's current row, and the detail view sits on the normal surface, not in a tinted region (plan review, v28).
 - A label and value that fit on one line use one (item 13).
 - Children of a row (namespaces of a server) are a count or a link to their own list, never stacked inside a table cell (item 16).
 
