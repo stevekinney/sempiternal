@@ -34,6 +34,7 @@
           "Signed out (hosted only)",
           "One connection and one namespace",
           "A remembered namespace that still exists and still allows you in",
+          "One connection with several namespaces, which shows its namespaces",
           "Anything else, which shows the connection chooser"
         ]
       },
@@ -41,6 +42,7 @@
         "Signed out (hosted only)",
         "One connection and one namespace",
         "A remembered namespace that still exists and still allows you in",
+        "One connection with several namespaces, which shows its namespaces",
         "Anything else, which shows the connection chooser"
       ],
       "codedStates": [],

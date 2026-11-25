@@ -12,6 +12,9 @@
     "root#a-remembered-namespace-that-still-exists-and-still": {
       "test": "[root] a remembered namespace that still exists and still allows you in goes straight there"
     },
+    "root#one-connection-with-several-namespaces-which-shows-its": {
+      "test": "[root] one connection with several namespaces, which shows its namespaces"
+    },
     "root#anything-else-which-shows-the-connection-chooser": {
       "test": "[root] anything else shows the connection chooser: two connections redirect to /connections"
     }

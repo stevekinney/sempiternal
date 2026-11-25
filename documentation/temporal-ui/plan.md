@@ -18,7 +18,7 @@ This plan turns the 26-route prototype at `~/Developer/corvidae/tmp/temporal-ui-
 The prototype's `src/routes.ts` has 26 route ids. They split as follows, and every acceptance script uses this exact accounting.
 
 - `design`: the prototype's explanatory page. It has no pattern, no reads and no gateway behavior. It does not ship as a route. Its principles are carried as acceptance criteria (see "Design principles as criteria"). This is reported to the user for confirmation because the request said "all 26 pages".
-- `root`: ships as a server-side redirect with the rules in M1. It has no kit page.
+- `root`: ships as a server-side redirect with the rules in M1. It has no kit page. On 2026-11-25 the owner changed the rules: with exactly one connection, `/` goes to that connection's namespaces (`/connections/<id>/namespaces`) whenever it cannot go to a single namespace, including when the namespace list fails or is slow, and Temporal's own `temporal-system` namespace does not count toward "one namespace". Only no connection or several connections lead to the `/connections` chooser. Prototype version 26 records the change.
 - The other 24 ids ship as kit pages with an app route: `connections`, `namespaces`, `nexus-endpoints`, `clusters`, `command-journal`, `attention`, `project-status`, `executions`, `workflow-chain`, `standalone-activity`, `standalone-nexus`, `run-now`, `run-history`, `run-failure`, `run-messages`, `run-payloads`, `run-actions`, `schedules`, `task-queue`, `workers`, `deployments`, `batches`, `namespace-settings`, `domain-view`.
 - `root-scenario` is a SegmentedControl id inside `root.svelte`, not a route. It does not appear in any list.
 - The design audit therefore covers 25 route ids (`root` plus the 24 pages).
