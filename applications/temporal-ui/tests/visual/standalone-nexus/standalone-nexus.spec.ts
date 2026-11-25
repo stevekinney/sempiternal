@@ -105,7 +105,7 @@ defineStandaloneVisualChecks({
       ready: async (page) => {
         await page.getByRole('button', { name: 'Review delete' }).click();
         await expect(
-          page.getByRole('button', { name: 'Apply plan: Delete operation' }),
+          page.getByRole('button', { name: 'Apply plan: Delete' }),
         ).toBeVisible();
       },
     },
@@ -138,7 +138,9 @@ defineStandaloneVisualChecks({
       ready: async (page) => {
         await page.getByRole('button', { name: 'Review cancel' }).click();
         await expect(
-          page.getByRole('button', { name: 'Apply plan: Cancel operation' }),
+          page.getByRole('button', {
+            name: 'Apply plan: Request cancellation',
+          }),
         ).toBeVisible();
       },
     },

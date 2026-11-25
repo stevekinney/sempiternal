@@ -284,13 +284,9 @@ test('[standalone-activity] a failed activity states its attempts and last error
 // Cancel, terminate and reset apply to an open activity. Each is a reviewed plan whose apply
 // sends the reviewed digest, and the page then reads the activity again.
 for (const [action, operation, label] of [
-  ['cancel', 'standalone-activity.cancel', 'Apply plan: Cancel activity'],
-  [
-    'terminate',
-    'standalone-activity.terminate',
-    'Apply plan: Terminate activity',
-  ],
-  ['reset', 'standalone-activity.reset', 'Apply plan: Reset activity'],
+  ['cancel', 'standalone-activity.cancel', 'Apply plan: Request cancellation'],
+  ['terminate', 'standalone-activity.terminate', 'Apply plan: Terminate'],
+  ['reset', 'standalone-activity.reset', 'Apply plan: Reset'],
 ] as const) {
   test(`[standalone-activity] ${action} goes through a reviewed plan whose apply sends the reviewed digest`, async ({
     page,
@@ -375,9 +371,7 @@ test('[standalone-activity] delete goes through a reviewed plan and the page say
   });
   await page.getByRole('button', { name: 'Review delete' }).click();
   await freezeTimers(page);
-  await page
-    .getByRole('button', { name: 'Apply plan: Delete activity' })
-    .click();
+  await page.getByRole('button', { name: 'Apply plan: Delete' }).click();
   await page.getByRole('button', { name: /press again/i }).click();
   await thawTimers(page);
   await expect(
@@ -435,7 +429,7 @@ test('[standalone-activity] a plan-only host removes the direct path and says so
     page.getByRole('button', { name: 'Run it directly' }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Apply plan: Terminate activity' }),
+    page.getByRole('button', { name: 'Apply plan: Terminate' }),
   ).toBeVisible();
 });
 

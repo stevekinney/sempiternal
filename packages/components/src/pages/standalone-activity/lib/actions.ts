@@ -65,7 +65,7 @@ export function actionCopy(
     case 'cancel':
       return {
         title: 'Request cancellation of standalone activity',
-        action: 'Cancel activity',
+        action: 'Request cancellation',
         operation: 'standalone-activity.cancel',
         effects: [
           'Requests cancellation. A running attempt learns of it at its next heartbeat, so it can still finish before it stops.',
@@ -78,7 +78,7 @@ export function actionCopy(
     case 'terminate':
       return {
         title: 'Terminate standalone activity',
-        action: 'Terminate activity',
+        action: 'Terminate',
         operation: 'standalone-activity.terminate',
         effects: [
           'Closes the activity at once. No further attempt runs, and a running attempt is not told.',
@@ -91,7 +91,7 @@ export function actionCopy(
     case 'reset':
       return {
         title: 'Reset standalone activity',
-        action: 'Reset activity',
+        action: 'Reset',
         operation: 'standalone-activity.reset',
         effects: [
           'Sets the attempt count back to the first attempt and schedules a new attempt. Its heartbeat details and options are kept.',
@@ -104,7 +104,7 @@ export function actionCopy(
     case 'delete':
       return {
         title: 'Delete standalone activity',
-        action: 'Delete activity',
+        action: 'Delete',
         operation: 'standalone-activity.delete',
         effects: [
           'Removes the closed activity and its record. It cannot be read afterward.',

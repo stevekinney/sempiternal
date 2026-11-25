@@ -350,6 +350,10 @@
     {
       "id": "standalone-identifiers-are-monospace",
       "summary": "The activity or operation id in the page title, and the endpoint named in a Nexus page's description, are set in the monospace face. The prototype sets them in the proportional heading and body face. The owner's rule is that every identifier the page prints is monospace; an identifier that Cinder takes as a plain string (a plan step's detail line) stays proportional."
+    },
+    {
+      "id": "standalone-review-effects-name-what-temporal-does",
+      "summary": "The plan review's effect lines name what Temporal does (a running attempt learns of a cancellation at its next heartbeat and can still finish; terminate closes the activity at once without telling a running attempt), and its last step reads 'Temporal shows the activity as Canceled' where the prototype's sample reads 'Temporal shows a cancellation request on resize-image-42' and a shorter effect line. The apply button, title and sentence-first shape match the prototype."
     }
   ]
 }

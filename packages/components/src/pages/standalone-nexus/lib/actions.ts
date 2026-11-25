@@ -59,7 +59,7 @@ export function actionCopy(
     case 'cancel':
       return {
         title: 'Request cancellation of standalone Nexus operation',
-        action: 'Cancel operation',
+        action: 'Request cancellation',
         operation: 'standalone-nexus.cancel',
         effects: [
           'Requests cancellation from the handler. The handler decides whether to stop, so the operation can still finish.',
@@ -72,7 +72,7 @@ export function actionCopy(
     case 'terminate':
       return {
         title: 'Terminate standalone Nexus operation',
-        action: 'Terminate operation',
+        action: 'Terminate',
         operation: 'standalone-nexus.terminate',
         effects: [
           'Closes the operation at once. The handler is not asked to stop and keeps running what it started.',
@@ -85,7 +85,7 @@ export function actionCopy(
     case 'delete':
       return {
         title: 'Delete standalone Nexus operation',
-        action: 'Delete operation',
+        action: 'Delete',
         operation: 'standalone-nexus.delete',
         effects: [
           'Removes the closed operation and its record. It cannot be read afterward.',

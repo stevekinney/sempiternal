@@ -344,13 +344,13 @@ for (const [action, operation, label, status] of [
   [
     'cancel',
     'standalone-nexus.cancel',
-    'Apply plan: Cancel operation',
+    'Apply plan: Request cancellation',
     'canceled',
   ],
   [
     'terminate',
     'standalone-nexus.terminate',
-    'Apply plan: Terminate operation',
+    'Apply plan: Terminate',
     'terminated',
   ],
 ] as const) {
@@ -415,9 +415,7 @@ test('[standalone-nexus] delete goes through a reviewed plan and the page says t
   });
   await page.getByRole('button', { name: 'Review delete' }).click();
   await freezeTimers(page);
-  await page
-    .getByRole('button', { name: 'Apply plan: Delete operation' })
-    .click();
+  await page.getByRole('button', { name: 'Apply plan: Delete' }).click();
   await page.getByRole('button', { name: /press again/i }).click();
   await thawTimers(page);
   await expect(

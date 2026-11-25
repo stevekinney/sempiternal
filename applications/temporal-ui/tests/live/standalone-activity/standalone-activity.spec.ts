@@ -73,7 +73,7 @@ test('[standalone-activity] cancelling a live scratch activity through a reviewe
   await visit(page, pathOf(activity));
   await page.getByRole('button', { name: 'Review cancel' }).click();
   await page
-    .getByRole('button', { name: 'Apply plan: Cancel activity' })
+    .getByRole('button', { name: 'Apply plan: Request cancellation' })
     .click();
   await page.getByRole('button', { name: /press again/i }).click();
   await expect(
@@ -121,9 +121,7 @@ test('[standalone-activity] deleting a closed live scratch activity through a re
     'Terminated',
   );
   await page.getByRole('button', { name: 'Review delete' }).click();
-  await page
-    .getByRole('button', { name: 'Apply plan: Delete activity' })
-    .click();
+  await page.getByRole('button', { name: 'Apply plan: Delete' }).click();
   await page.getByRole('button', { name: /press again/i }).click();
   await expect(
     page.getByText('Temporal no longer finds this activity'),
