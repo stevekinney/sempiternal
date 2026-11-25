@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { installConnectionsStub } from '../../fixtures/connections/stub.ts';
 import { visit } from '../../support/navigation.ts';
 
-// The prototype's drawer is a titled "All pages" panel with a close button, 48 px rows and the list
+// The prototype's drawer is a titled "Pages" panel with a close button, 48 px rows and the list
 // scrolling inside it. The app's drawer is held to the same measurements on a phone.
 test.describe('390 px', () => {
   test.use({
@@ -16,8 +16,8 @@ test.describe('390 px', () => {
   }) => {
     await installConnectionsStub(page, { local: { namespaces: ['default'] } });
     await visit(page, '/connections/local/namespaces/default/executions');
-    await page.getByRole('button', { name: 'All pages' }).click();
-    const drawer = page.getByRole('dialog', { name: 'All pages' });
+    await page.getByRole('button', { name: 'Pages' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Pages' });
     await expect(drawer).toBeVisible();
     await expect(
       drawer.getByRole('button', { name: 'Close navigation' }),
@@ -34,7 +34,7 @@ test.describe('390 px', () => {
     for (let index = 1; index < tops.length; index += 1)
       expect(tops[index]! - tops[index - 1]!).toBe(48);
     // The list scrolls inside the drawer, so the last row is reachable.
-    const last = drawer.getByText('Domain view', { exact: true });
+    const last = drawer.getByText('Namespace settings', { exact: true });
     await last.scrollIntoViewIfNeeded();
     await expect(last).toBeInViewport();
     await drawer.getByRole('button', { name: 'Close navigation' }).click();

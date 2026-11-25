@@ -2,7 +2,7 @@
   "routes": [
     {
       "id": "design",
-      "group": "Design",
+      "level": "design",
       "label": "The design",
       "pattern": "",
       "parameters": [],
@@ -20,14 +20,18 @@
     },
     {
       "id": "root",
-      "group": "Design",
+      "level": "design",
       "label": "What / does",
       "pattern": "/",
       "parameters": [],
       "shipped": true,
       "kitPage": false,
       "notes": {
-        "reads": ["server.health", "namespace.list", "namespace.describe"],
+        "reads": [
+          "server.health",
+          "namespace.list",
+          "namespace.describe"
+        ],
         "live": [],
         "commands": [],
         "states": [
@@ -48,7 +52,9 @@
     },
     {
       "id": "connections",
-      "group": "Connection",
+      "level": "connection",
+      "menu": true,
+      "shape": "collection",
       "label": "Connections",
       "pattern": "/connections",
       "parameters": [],
@@ -110,14 +116,21 @@
     },
     {
       "id": "namespaces",
-      "group": "Connection",
+      "level": "connection",
+      "menu": true,
+      "shape": "collection",
       "label": "Namespaces",
       "pattern": "/connections/:connectionId/namespaces",
-      "parameters": ["connectionId"],
+      "parameters": [
+        "connectionId"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
-        "reads": ["namespace.list", "namespace.describe"],
+        "reads": [
+          "namespace.list",
+          "namespace.describe"
+        ],
         "live": [],
         "commands": [
           "namespace.register",
@@ -144,15 +157,23 @@
     },
     {
       "id": "nexus-endpoints",
-      "group": "Connection",
+      "level": "connection",
+      "menu": true,
+      "shape": "collection",
       "label": "Nexus endpoints",
       "pattern": "/connections/:connectionId/nexus-endpoints/:endpointId",
       "listPattern": "/connections/:connectionId/nexus-endpoints",
-      "parameters": ["connectionId", "endpointId"],
+      "parameters": [
+        "connectionId",
+        "endpointId"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
-        "reads": ["nexus-endpoint.list", "nexus-endpoint.describe"],
+        "reads": [
+          "nexus-endpoint.list",
+          "nexus-endpoint.describe"
+        ],
         "live": [],
         "commands": [
           "nexus-endpoint.create",
@@ -174,14 +195,20 @@
     },
     {
       "id": "clusters",
-      "group": "Connection",
+      "level": "connection",
+      "menu": true,
+      "shape": "collection",
       "label": "Clusters",
       "pattern": "/connections/:connectionId/clusters",
-      "parameters": ["connectionId"],
+      "parameters": [
+        "connectionId"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
-        "reads": ["cluster.list"],
+        "reads": [
+          "cluster.list"
+        ],
         "live": [],
         "commands": [
           "cluster.connect",
@@ -204,10 +231,14 @@
     },
     {
       "id": "command-journal",
-      "group": "Connection",
+      "level": "connection",
+      "menu": true,
+      "shape": "collection",
       "label": "Command journal",
       "pattern": "/connections/:connectionId/command-journal",
-      "parameters": ["connectionId"],
+      "parameters": [
+        "connectionId"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
@@ -253,18 +284,29 @@
           "text": "A reconcile result is what Temporal shows now and does not prove this request caused it",
           "evidence": {
             "file": "pages/command-journal.svelte",
-            "needle": "It does not prove that this request caused it"
+            "needle": "What Temporal shows is evidence now, not proof that the command caused it"
           }
         }
       ],
-      "uncitedAllowed": []
+      "uncitedAllowed": [
+        {
+          "file": "pages/command-journal.svelte",
+          "needle": "<Callout variant=\"neutral\" title={result.title}>",
+          "reason": "The reconcile result is the answer to the check the person pressed, titled with what Temporal shows now. Its sample titles and bodies are data, and the not-proof caveat it relies on is the page intro's coded state, said once."
+        }
+      ]
     },
     {
       "id": "attention",
-      "group": "Namespace",
+      "level": "namespace",
+      "menu": true,
+      "shape": "collection",
       "label": "Attention",
       "pattern": "/connections/:connectionId/namespaces/:namespace",
-      "parameters": ["connectionId", "namespace"],
+      "parameters": [
+        "connectionId",
+        "namespace"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
@@ -329,10 +371,15 @@
     },
     {
       "id": "project-status",
-      "group": "Namespace",
+      "level": "namespace",
+      "menu": true,
+      "shape": "detail",
       "label": "Project status",
       "pattern": "/connections/:connectionId/namespaces/:namespace/status",
-      "parameters": ["connectionId", "namespace"],
+      "parameters": [
+        "connectionId",
+        "namespace"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
@@ -399,10 +446,15 @@
     },
     {
       "id": "executions",
-      "group": "Executions",
+      "level": "namespace",
+      "menu": true,
+      "shape": "collection",
       "label": "Executions",
       "pattern": "/connections/:connectionId/namespaces/:namespace/executions",
-      "parameters": ["connectionId", "namespace"],
+      "parameters": [
+        "connectionId",
+        "namespace"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
@@ -509,10 +561,17 @@
     },
     {
       "id": "workflow-chain",
-      "group": "Executions",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "Executions, or a link from a run",
+      "shape": "detail",
       "label": "Workflow chain",
       "pattern": "/connections/:connectionId/namespaces/:namespace/workflows/:workflowId",
-      "parameters": ["connectionId", "namespace", "workflowId"],
+      "parameters": [
+        "connectionId",
+        "namespace",
+        "workflowId"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
@@ -561,10 +620,18 @@
     },
     {
       "id": "run-now",
-      "group": "Workflow run",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "Executions, a link from a workflow, or the command journal",
+      "shape": "detail",
       "label": "Run: what is open now",
       "pattern": "/connections/:connectionId/namespaces/:namespace/workflows/:workflowId/runs/:runId",
-      "parameters": ["connectionId", "namespace", "workflowId", "runId"],
+      "parameters": [
+        "connectionId",
+        "namespace",
+        "workflowId",
+        "runId"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
@@ -575,7 +642,9 @@
           "workflow.describe",
           "attached-nexus.describe"
         ],
-        "live": ["history.follow"],
+        "live": [
+          "history.follow"
+        ],
         "commands": [
           "attached-activity.pause",
           "attached-activity.resume",
@@ -641,15 +710,28 @@
     },
     {
       "id": "run-history",
-      "group": "Workflow run",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "The other tabs of the same run",
+      "shape": "detail",
       "label": "Run: history",
       "pattern": "/connections/:connectionId/namespaces/:namespace/workflows/:workflowId/runs/:runId/history",
-      "parameters": ["connectionId", "namespace", "workflowId", "runId"],
+      "parameters": [
+        "connectionId",
+        "namespace",
+        "workflowId",
+        "runId"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
-        "reads": ["history.page", "history.reverse-page"],
-        "live": ["history.follow"],
+        "reads": [
+          "history.page",
+          "history.reverse-page"
+        ],
+        "live": [
+          "history.follow"
+        ],
         "commands": [],
         "states": [
           "The run is still open, so History is incomplete and the page follows it live",
@@ -669,14 +751,26 @@
     },
     {
       "id": "run-failure",
-      "group": "Workflow run",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "The other tabs of the same run",
+      "shape": "detail",
       "label": "Run: failure",
       "pattern": "/connections/:connectionId/namespaces/:namespace/workflows/:workflowId/runs/:runId/failure",
-      "parameters": ["connectionId", "namespace", "workflowId", "runId"],
+      "parameters": [
+        "connectionId",
+        "namespace",
+        "workflowId",
+        "runId"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
-        "reads": ["workflow.result", "history.page", "workflow.describe"],
+        "reads": [
+          "workflow.result",
+          "history.page",
+          "workflow.describe"
+        ],
         "live": [],
         "commands": [],
         "states": [
@@ -710,10 +804,18 @@
     },
     {
       "id": "run-messages",
-      "group": "Workflow run",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "The other tabs of the same run",
+      "shape": "detail",
       "label": "Run: messages",
       "pattern": "/connections/:connectionId/namespaces/:namespace/workflows/:workflowId/runs/:runId/messages",
-      "parameters": ["connectionId", "namespace", "workflowId", "runId"],
+      "parameters": [
+        "connectionId",
+        "namespace",
+        "workflowId",
+        "runId"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
@@ -725,7 +827,10 @@
           "receipt.inspect-write",
           "receipt.reconcile"
         ],
-        "live": ["workflow.poll-update", "workflow-stream.poll"],
+        "live": [
+          "workflow.poll-update",
+          "workflow-stream.poll"
+        ],
         "commands": [
           "workflow.signal",
           "workflow.update",
@@ -802,14 +907,26 @@
     },
     {
       "id": "run-payloads",
-      "group": "Workflow run",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "The other tabs of the same run",
+      "shape": "detail",
       "label": "Run: payloads",
       "pattern": "/connections/:connectionId/namespaces/:namespace/workflows/:workflowId/runs/:runId/payloads",
-      "parameters": ["connectionId", "namespace", "workflowId", "runId"],
+      "parameters": [
+        "connectionId",
+        "namespace",
+        "workflowId",
+        "runId"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
-        "reads": ["workflow.describe", "payload.decode", "payload.download"],
+        "reads": [
+          "workflow.describe",
+          "payload.decode",
+          "payload.download"
+        ],
         "live": [],
         "commands": [],
         "states": [
@@ -828,10 +945,18 @@
     },
     {
       "id": "run-actions",
-      "group": "Workflow run",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "The other tabs of the same run",
+      "shape": "detail",
       "label": "Run: actions",
       "pattern": "/connections/:connectionId/namespaces/:namespace/workflows/:workflowId/runs/:runId/actions",
-      "parameters": ["connectionId", "namespace", "workflowId", "runId"],
+      "parameters": [
+        "connectionId",
+        "namespace",
+        "workflowId",
+        "runId"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
@@ -946,15 +1071,27 @@
     },
     {
       "id": "standalone-activity",
-      "group": "Executions",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "Executions",
+      "shape": "detail",
       "label": "Standalone activity",
       "pattern": "/connections/:connectionId/namespaces/:namespace/activities/:activityId/runs/:runId",
-      "parameters": ["connectionId", "namespace", "activityId", "runId"],
+      "parameters": [
+        "connectionId",
+        "namespace",
+        "activityId",
+        "runId"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
-        "reads": ["standalone-activity.describe"],
-        "live": ["standalone-activity.result"],
+        "reads": [
+          "standalone-activity.describe"
+        ],
+        "live": [
+          "standalone-activity.result"
+        ],
         "commands": [
           "plan.prepare",
           "plan.show",
@@ -988,15 +1125,27 @@
     },
     {
       "id": "standalone-nexus",
-      "group": "Executions",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "Executions, or a Nexus endpoint",
+      "shape": "detail",
       "label": "Standalone Nexus operation",
       "pattern": "/connections/:connectionId/namespaces/:namespace/nexus-operations/:operationId/runs/:runId",
-      "parameters": ["connectionId", "namespace", "operationId", "runId"],
+      "parameters": [
+        "connectionId",
+        "namespace",
+        "operationId",
+        "runId"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
-        "reads": ["standalone-nexus.describe"],
-        "live": ["standalone-nexus.result"],
+        "reads": [
+          "standalone-nexus.describe"
+        ],
+        "live": [
+          "standalone-nexus.result"
+        ],
         "commands": [
           "plan.prepare",
           "plan.show",
@@ -1005,9 +1154,13 @@
           "standalone-nexus.terminate",
           "standalone-nexus.delete"
         ],
-        "states": ["Standalone Nexus is gated separately and may be disabled"]
+        "states": [
+          "Standalone Nexus is gated separately and may be disabled"
+        ]
       },
-      "states": ["Standalone Nexus is gated separately and may be disabled"],
+      "states": [
+        "Standalone Nexus is gated separately and may be disabled"
+      ],
       "codedStates": [
         {
           "id": "nexus-completed",
@@ -1022,11 +1175,17 @@
     },
     {
       "id": "schedules",
-      "group": "Platform",
+      "level": "namespace",
+      "menu": true,
+      "shape": "collection",
       "label": "Schedules",
       "pattern": "/connections/:connectionId/namespaces/:namespace/schedules/:scheduleId",
       "listPattern": "/connections/:connectionId/namespaces/:namespace/schedules",
-      "parameters": ["connectionId", "namespace", "scheduleId"],
+      "parameters": [
+        "connectionId",
+        "namespace",
+        "scheduleId"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
@@ -1080,11 +1239,53 @@
       "uncitedAllowed": []
     },
     {
+      "id": "task-queues",
+      "level": "namespace",
+      "menu": true,
+      "shape": "collection",
+      "label": "Task queues",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/task-queues",
+      "parameters": [
+        "connectionId",
+        "namespace"
+      ],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": [
+          "worker.list",
+          "task-queue.section"
+        ],
+        "live": [],
+        "commands": [],
+        "states": [
+          "The server cannot list queues, so the list is the queues the worker registry and recent runs name",
+          "A queue with tasks and no pollers",
+          "No queues yet"
+        ]
+      },
+      "states": [
+        "The server cannot list queues, so the list is the queues the worker registry and recent runs name",
+        "A queue with tasks and no pollers",
+        "No queues yet"
+      ],
+      "codedStates": [],
+      "uncitedAllowed": []
+    },
+    {
       "id": "task-queue",
-      "group": "Platform",
+      "level": "namespace",
+      "parent": "task-queues",
+      "reachedFrom": "Task queues, a worker, or a link from a run",
+      "shape": "detail",
       "label": "Task queue",
       "pattern": "/connections/:connectionId/namespaces/:namespace/task-queues/:taskQueue/:taskType",
-      "parameters": ["connectionId", "namespace", "taskQueue", "taskType"],
+      "parameters": [
+        "connectionId",
+        "namespace",
+        "taskQueue",
+        "taskType"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
@@ -1131,17 +1332,29 @@
     },
     {
       "id": "workers",
-      "group": "Platform",
+      "level": "namespace",
+      "menu": true,
+      "shape": "collection",
       "label": "Workers",
       "pattern": "/connections/:connectionId/namespaces/:namespace/workers/:workerInstanceKey",
       "listPattern": "/connections/:connectionId/namespaces/:namespace/workers",
-      "parameters": ["connectionId", "namespace", "workerInstanceKey"],
+      "parameters": [
+        "connectionId",
+        "namespace",
+        "workerInstanceKey"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
-        "reads": ["worker.list", "worker.count", "worker.describe"],
+        "reads": [
+          "worker.list",
+          "worker.count",
+          "worker.describe"
+        ],
         "live": [],
-        "commands": ["worker.update-configuration"],
+        "commands": [
+          "worker.update-configuration"
+        ],
         "states": [
           "A worker whose heartbeat stopped",
           "A server without the worker registry"
@@ -1155,12 +1368,54 @@
       "uncitedAllowed": []
     },
     {
-      "id": "deployments",
-      "group": "Platform",
+      "id": "deployment-list",
+      "level": "namespace",
+      "menu": true,
+      "shape": "collection",
       "label": "Deployments",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/deployments",
+      "parameters": [
+        "connectionId",
+        "namespace"
+      ],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": [
+          "deployment.list"
+        ],
+        "live": [],
+        "commands": [
+          "deployment.create"
+        ],
+        "states": [
+          "A server without Worker Versioning",
+          "A deployment ramping a new version",
+          "No deployments yet"
+        ]
+      },
+      "states": [
+        "A server without Worker Versioning",
+        "A deployment ramping a new version",
+        "No deployments yet"
+      ],
+      "codedStates": [],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "deployments",
+      "level": "namespace",
+      "parent": "deployment-list",
+      "reachedFrom": "Deployments, or a build link from a worker or task queue",
+      "shape": "detail",
+      "label": "Deployment",
       "pattern": "/connections/:connectionId/namespaces/:namespace/deployments/:deploymentName/versions/:buildId",
-      "listPattern": "/connections/:connectionId/namespaces/:namespace/deployments",
-      "parameters": ["connectionId", "namespace", "deploymentName", "buildId"],
+      "parameters": [
+        "connectionId",
+        "namespace",
+        "deploymentName",
+        "buildId"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
@@ -1203,11 +1458,17 @@
     },
     {
       "id": "batches",
-      "group": "Platform",
+      "level": "namespace",
+      "menu": true,
+      "shape": "collection",
       "label": "Batches",
       "pattern": "/connections/:connectionId/namespaces/:namespace/batches/:jobId",
       "listPattern": "/connections/:connectionId/namespaces/:namespace/batches",
-      "parameters": ["connectionId", "namespace", "jobId"],
+      "parameters": [
+        "connectionId",
+        "namespace",
+        "jobId"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
@@ -1272,10 +1533,15 @@
     },
     {
       "id": "namespace-settings",
-      "group": "Namespace administration",
+      "level": "namespace",
+      "menu": true,
+      "shape": "detail",
       "label": "Namespace settings",
       "pattern": "/connections/:connectionId/namespaces/:namespace/settings",
-      "parameters": ["connectionId", "namespace"],
+      "parameters": [
+        "connectionId",
+        "namespace"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
@@ -1316,16 +1582,31 @@
     },
     {
       "id": "domain-view",
-      "group": "Namespace administration",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "A link from Executions or Project status",
+      "shape": "detail",
       "label": "Domain view",
       "pattern": "/connections/:connectionId/namespaces/:namespace/workflow-types/:workflowType",
-      "parameters": ["connectionId", "namespace", "workflowType"],
+      "parameters": [
+        "connectionId",
+        "namespace",
+        "workflowType"
+      ],
       "shipped": true,
       "kitPage": true,
       "notes": {
-        "reads": ["workflow.search", "workflow.query"],
-        "live": ["workflow-stream.poll"],
-        "commands": ["workflow.signal", "workflow.update"],
+        "reads": [
+          "workflow.search",
+          "workflow.query"
+        ],
+        "live": [
+          "workflow-stream.poll"
+        ],
+        "commands": [
+          "workflow.signal",
+          "workflow.update"
+        ],
         "states": [
           "A decision another person made first",
           "A workflow type with no registered contract, which has no domain view"

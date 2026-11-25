@@ -23,13 +23,16 @@ const manifest = JSON.parse(
     'utf8',
   ),
 ) as { routes: Route[] };
-const groups = [
-  'Connection',
-  'Namespace',
+const namespacePages = [
+  'Attention',
+  'Project status',
   'Executions',
-  'Workflow run',
-  'Platform',
-  'Namespace administration',
+  'Schedules',
+  'Task queues',
+  'Workers',
+  'Deployments',
+  'Batches',
+  'Namespace settings',
 ];
 const base = '/connections/local/namespaces/default';
 
@@ -42,26 +45,33 @@ test.beforeEach(async ({ page }) => {
 
 test.describe('1280 px', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
-  test('[shell] a SideNavigation lists the six groups', async ({ page }) => {
+  test('[shell] the SideNavigation lists only the pages of the namespace the person is in', async ({
+    page,
+  }) => {
     await visit(page, `${base}/executions`);
     const navigation = page.getByRole('navigation', { name: 'Pages' });
-    for (const group of groups)
-      await expect(
-        navigation.getByText(group, { exact: true }).first(),
-      ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'All pages' })).toHaveCount(
-      0,
-    );
+    await expect(navigation.getByRole('link')).toHaveText([
+      'Connection local',
+      ...namespacePages,
+    ]);
+    await expect(
+      navigation.getByRole('link', { name: 'Executions' }),
+    ).toHaveAttribute('aria-current', 'page');
+    // The menu offers nothing it cannot open: no disabled rows, and no page of another level.
+    await expect(
+      navigation.locator('[disabled], [aria-disabled="true"]'),
+    ).toHaveCount(0);
+    await expect(navigation.getByText('Command journal')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Pages' })).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });
 
 test.describe('390 px', () => {
   test.use({ viewport: { width: 390, height: 844 } });
-  const drawer = (page: Page) =>
-    page.getByRole('dialog', { name: 'All pages' });
+  const drawer = (page: Page) => page.getByRole('dialog', { name: 'Pages' });
 
-  test('[shell] the navigation is an overlay drawer that lists every page, closes on choosing a page and on Escape', async ({
+  test('[shell] the navigation is an overlay drawer that lists the namespace pages, closes on choosing a page and on Escape', async ({
     page,
   }) => {
     await visit(page, `${base}/executions`);
@@ -69,29 +79,15 @@ test.describe('390 px', () => {
     await expect(page.getByRole('navigation', { name: 'Pages' })).toHaveCount(
       0,
     );
-    const menu = page.getByRole('button', { name: 'All pages' });
+    const menu = page.getByRole('button', { name: 'Pages' });
     await menu.click();
     await expect(drawer(page)).toBeVisible();
     const navigation = drawer(page).getByRole('navigation', { name: 'Pages' });
-    for (const group of groups)
+    for (const label of namespacePages)
       await expect(
-        navigation.getByText(group, { exact: true }).first(),
+        navigation.getByRole('link', { name: label, exact: true }),
+        label,
       ).toBeVisible();
-    // Every page the design lists is in the drawer, as a link or as a disabled row.
-    for (const route of manifest.routes.filter((entry) => entry.kitPage))
-      await expect(
-        navigation
-          .locator('a, button')
-          .filter({ hasText: route.label })
-          .first(),
-        route.label,
-      ).toBeVisible();
-
-    // A disabled page says why and leaves the drawer open.
-    await navigation
-      .getByRole('button', { name: /Open a task queue first/ })
-      .click({ force: true });
-    await expect(drawer(page)).toBeVisible();
 
     await navigation.getByRole('link', { name: 'Attention' }).click();
     await expect(page).toHaveURL(`${base}`);

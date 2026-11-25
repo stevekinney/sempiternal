@@ -1,33 +1,110 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   installGatewayStub,
   namespaceListHandler,
 } from '../../support/gateway-stub.ts';
 import { visit } from '../../support/navigation.ts';
 
-// The design lists every page in every state. A page whose link needs something not yet in scope
-// is listed without a link, and its accessible name says what to open first.
-test('[shell] every page is listed, and one that cannot open yet is disabled with its reason', async ({
-  page,
-}) => {
-  await installGatewayStub(page, namespaceListHandler(['default']));
-  await visit(page, '/connections/local/namespaces/default/executions');
+// The navigation shows only the level the person is on, and every row it shows can be opened: it
+// never lists a page that needs something not yet chosen, so it has no disabled rows and no reasons.
+async function navigationOf(page: Page) {
   // Under 900 px the pages live in a drawer behind the menu button, so the list is read once that
   // drawer is open. At the desktop width the rail is always there.
   const width = page.viewportSize()?.width ?? 1280;
-  if (width < 900)
-    await page.getByRole('button', { name: 'All pages' }).click();
-  const navigation = page.getByRole('navigation', { name: 'Pages' });
-  const taskQueue = navigation.getByRole('button', {
-    name: 'Task queue, Open a task queue first',
-  });
-  await expect(taskQueue).toBeDisabled();
+  if (width < 900) await page.getByRole('button', { name: 'Pages' }).click();
+  return page.getByRole('navigation', { name: 'Pages' });
+}
+
+test.beforeEach(async ({ page }) => {
+  await installGatewayStub(page, namespaceListHandler(['default']));
+});
+
+test('[shell] inside a namespace the menu lists that namespace pages and a way back up, and nothing else', async ({
+  page,
+}) => {
+  await visit(page, '/connections/local/namespaces/default/executions');
+  const navigation = await navigationOf(page);
+  await expect(navigation.getByRole('link')).toHaveText([
+    'Connection local',
+    'Attention',
+    'Project status',
+    'Executions',
+    'Schedules',
+    'Task queues',
+    'Workers',
+    'Deployments',
+    'Batches',
+    'Namespace settings',
+  ]);
   await expect(
-    navigation.getByRole('button', {
-      name: 'Run: history, Open a workflow first',
-    }),
-  ).toBeDisabled();
+    navigation.getByRole('link', { name: 'Connection local' }),
+  ).toHaveAttribute('href', '/connections/local/namespaces');
   await expect(
-    navigation.getByRole('link', { name: 'Executions' }),
+    navigation.getByRole('link', { name: 'Executions', exact: true }),
   ).toHaveAttribute('href', '/connections/local/namespaces/default/executions');
+  await expect(
+    navigation.getByRole('link', { name: 'Deployments' }),
+  ).toHaveAttribute(
+    'href',
+    '/connections/local/namespaces/default/deployments',
+  );
+  await expect(
+    navigation.locator('button, [disabled], [aria-disabled="true"]'),
+  ).toHaveCount(0);
+});
+
+test('[shell] on a connection page the menu lists the connection pages, and the current one is marked', async ({
+  page,
+}) => {
+  await visit(page, '/connections/local/clusters');
+  const navigation = await navigationOf(page);
+  await expect(navigation.getByRole('link')).toHaveText([
+    'Connections',
+    'Namespaces',
+    'Nexus endpoints',
+    'Clusters',
+    'Command journal',
+  ]);
+  await expect(
+    navigation.getByRole('link', { name: 'Clusters' }),
+  ).toHaveAttribute('aria-current', 'page');
+  await expect(
+    navigation.getByRole('link', { name: 'Namespaces' }),
+  ).toHaveAttribute('href', '/connections/local/namespaces');
+});
+
+test('[shell] before a connection is chosen the menu lists the first profile pages, which the chooser already reads', async ({
+  page,
+}) => {
+  await visit(page, '/connections');
+  const navigation = await navigationOf(page);
+  await expect(navigation.getByRole('link')).toHaveText([
+    'Connections',
+    'Namespaces',
+    'Nexus endpoints',
+    'Clusters',
+    'Command journal',
+  ]);
+  await expect(
+    navigation.getByRole('link', { name: 'Connections' }),
+  ).toHaveAttribute('aria-current', 'page');
+  await expect(
+    navigation.getByRole('link', { name: 'Namespaces' }),
+  ).toHaveAttribute('href', '/connections/local/namespaces');
+});
+
+test('[shell] a page reached from a list keeps that list marked in the menu, and is not a row itself', async ({
+  page,
+}) => {
+  await visit(
+    page,
+    '/connections/local/namespaces/default/task-queues/orders/workflow',
+  );
+  const navigation = await navigationOf(page);
+  await expect(
+    navigation.getByRole('link', { name: 'Task queues' }),
+  ).toHaveAttribute('aria-current', 'page');
+  await expect(navigation.getByText('Task queue', { exact: true })).toHaveCount(
+    0,
+  );
 });

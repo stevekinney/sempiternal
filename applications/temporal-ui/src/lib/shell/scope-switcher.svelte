@@ -55,7 +55,9 @@
       size="sm"
       aria-label={`Connection: ${connectionId ?? 'none chosen'}`}
     >
-      <span class="label">{connectionId ?? 'Choose a connection'}</span>
+      <span class="label" class:identifier={connectionId !== undefined}>
+        {connectionId ?? 'Choose a connection'}
+      </span>
     </Dropdown.Trigger>
     <Dropdown.Menu>
       <Dropdown.Label id="scope-connection-label">Connection</Dropdown.Label>
@@ -90,7 +92,9 @@
         size="sm"
         aria-label={`Namespace: ${namespace ?? 'none chosen'}`}
       >
-        <span class="label">{namespace ?? 'Choose a namespace'}</span>
+        <span class="label" class:identifier={namespace !== undefined}>
+          {namespace ?? 'Choose a namespace'}
+        </span>
       </Dropdown.Trigger>
       <Dropdown.Menu>
         <Dropdown.Label id="scope-namespace-label">Namespace</Dropdown.Label>
@@ -139,11 +143,18 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* A profile name and a namespace are identifiers, so they are set in monospace, as they are
+     everywhere else the app prints one. */
+  .identifier {
+    font-family: var(--cinder-font-mono);
+    font-size: 0.95em;
+  }
   .scope :global(.separator) {
     flex: none;
     color: var(--cinder-text-muted);
-    /* The slash sits flush between the two trigger faces, so each word is one trigger padding away
-       from it on either side. Pulling it in further would make the two triggers overlap. */
     user-select: none;
+    /* The separator has its own room: a trigger's hover fill and focus ring stay a full step clear
+       of the slash on both sides, so neither touches it. */
+    margin-inline: var(--cinder-space-3);
   }
 </style>

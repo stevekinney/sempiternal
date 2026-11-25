@@ -3,7 +3,7 @@ import { routeRegistry } from '../../src/lib/generated/routes.js';
 import {
   buildNavigation,
   phoneNavigationLabel,
-  navigationGroupNames,
+  type NavigationProfile,
 } from '../../src/lib/shell/navigation-model.js';
 import { scopeOf } from '../../src/lib/shell/scope.js';
 import {
@@ -11,93 +11,186 @@ import {
   namespaceTarget,
 } from '../../src/lib/shell/switching.js';
 
-test('the navigation model has the six groups and the collapsed label', () => {
-  expect(navigationGroupNames).toEqual([
-    'Connection',
-    'Namespace',
-    'Executions',
-    'Workflow run',
-    'Platform',
-    'Namespace administration',
+const local: NavigationProfile = { id: 'local' };
+const labels = (path: string, profiles: NavigationProfile[] = [local]) =>
+  buildNavigation(scopeOf(path), profiles).items.map((item) => item.label);
+
+const connectionPages = [
+  'Connections',
+  'Namespaces',
+  'Nexus endpoints',
+  'Clusters',
+  'Command journal',
+];
+const namespacePages = [
+  'Attention',
+  'Project status',
+  'Executions',
+  'Schedules',
+  'Task queues',
+  'Workers',
+  'Deployments',
+  'Batches',
+  'Namespace settings',
+];
+
+test('the phone menu and drawer are named Pages', () => {
+  expect(phoneNavigationLabel).toBe('Pages');
+});
+
+test('a connection page lists the connection pages and marks the current one', () => {
+  const model = buildNavigation(scopeOf('/connections/local/clusters'), [
+    local,
   ]);
-  expect(phoneNavigationLabel).toBe('All pages');
-  const groups = buildNavigation(
-    scopeOf('/connections/local/namespaces/default'),
+  expect(model.heading).toBe('Connection');
+  expect(model.up).toBeUndefined();
+  expect(model.items.map((item) => item.label)).toEqual(connectionPages);
+  expect(
+    model.items.filter((item) => item.active).map((item) => item.id),
+  ).toEqual(['clusters']);
+  expect(model.items.find((item) => item.id === 'namespaces')?.href).toBe(
+    '/connections/local/namespaces',
   );
-  expect(groups.map((group) => group.name)).toEqual([...navigationGroupNames]);
+  expect(model.items.find((item) => item.id === 'nexus-endpoints')?.href).toBe(
+    '/connections/local/nexus-endpoints',
+  );
 });
 
-test('every page is listed, and a page that cannot open yet says why', () => {
-  const without = buildNavigation(
-    scopeOf('/connections/local/namespaces/default'),
+test('a namespace lists its own pages with a way back up to its connection', () => {
+  const model = buildNavigation(
+    scopeOf('/connections/local/namespaces/default/executions'),
+    [local],
   );
-  const runGroup = without.find((group) => group.name === 'Workflow run');
-  expect(runGroup?.disabled).toBe(true);
-  expect(runGroup?.items.map((item) => item.id)).toEqual([
-    'run-now',
-    'run-history',
-    'run-failure',
-    'run-messages',
-    'run-payloads',
-    'run-actions',
-  ]);
-  for (const item of runGroup?.items ?? []) {
-    expect(item.href).toBeUndefined();
-    expect(item.unavailableReason).toBe('Open a workflow first');
-  }
-  const unscoped = buildNavigation(scopeOf('/connections'));
-  const listed = unscoped.flatMap((group) =>
-    group.items.map((item) => item.id),
-  );
-  expect(listed).toHaveLength(
-    routeRegistry.filter((entry) => entry.kitPage).length,
-  );
+  expect(model.heading).toBe('Namespace');
+  expect(model.up).toEqual({
+    label: 'Connection local',
+    href: '/connections/local/namespaces',
+  });
+  expect(model.items.map((item) => item.label)).toEqual(namespacePages);
   expect(
-    unscoped
-      .flatMap((group) => group.items)
-      .find((item) => item.id === 'namespaces')?.unavailableReason,
-  ).toBe('Choose a connection first');
-  expect(
-    without
-      .flatMap((group) => group.items)
-      .find((item) => item.id === 'task-queue')?.unavailableReason,
-  ).toBe('Open a task queue first');
-  for (const item of unscoped.flatMap((group) => group.items))
-    expect(
-      (item.href === undefined) === (item.unavailableReason !== undefined),
-    ).toBe(true);
-});
-
-test('workflow run entries link once a run is in scope', () => {
-  const run =
-    '/connections/local/namespaces/default/workflows/order-1/runs/run-1/history';
-  const group = buildNavigation(scopeOf(run)).find(
-    (candidate) => candidate.name === 'Workflow run',
-  );
-  expect(group?.disabled).toBe(false);
-  expect(group?.items.every((item) => item.href !== undefined)).toBe(true);
-  expect(group?.items.find((item) => item.active)?.id).toBe('run-history');
-});
-
-test('required-parameter pages link to their list route', () => {
-  const platform = buildNavigation(
-    scopeOf('/connections/local/namespaces/default'),
-  ).find((group) => group.name === 'Platform');
-  expect(
-    platform?.items
-      .filter((item) => item.href !== undefined)
-      .map((item) => item.href),
-  ).toEqual([
+    model.items.filter((item) => item.active).map((item) => item.id),
+  ).toEqual(['executions']);
+  // The five required-parameter pages link to their list, and the attention page is the namespace.
+  expect(model.items.map((item) => item.href)).toEqual([
+    '/connections/local/namespaces/default',
+    '/connections/local/namespaces/default/status',
+    '/connections/local/namespaces/default/executions',
     '/connections/local/namespaces/default/schedules',
+    '/connections/local/namespaces/default/task-queues',
     '/connections/local/namespaces/default/workers',
     '/connections/local/namespaces/default/deployments',
     '/connections/local/namespaces/default/batches',
+    '/connections/local/namespaces/default/settings',
   ]);
 });
 
-test('the design page is not shipped and the registry holds 25 patterns', () => {
+test('no row is ever a disabled row: every item links', () => {
+  for (const path of [
+    '/connections',
+    '/connections/local/namespaces',
+    '/connections/local/namespaces/default',
+    '/connections/local/namespaces/default/workflows/w/runs/r/history',
+  ])
+    for (const item of buildNavigation(scopeOf(path), [local]).items)
+      expect(item.href.startsWith('/')).toBe(true);
+});
+
+test('a run page, a chain, and a detail page keep their list marked and are not rows', () => {
+  const run =
+    '/connections/local/namespaces/default/workflows/order-1/runs/run-1';
+  const detailPages: [string, string][] = [
+    [`${run}/history`, 'executions'],
+    [`${run}/payloads`, 'executions'],
+    ['/connections/local/namespaces/default/workflows/order-1', 'executions'],
+    [
+      '/connections/local/namespaces/default/activities/a-1/runs/r-1',
+      'executions',
+    ],
+    [
+      '/connections/local/namespaces/default/nexus-operations/o-1/runs/r-1',
+      'executions',
+    ],
+    [
+      '/connections/local/namespaces/default/task-queues/orders/workflow',
+      'task-queues',
+    ],
+    [
+      '/connections/local/namespaces/default/deployments/orders/versions/b1',
+      'deployment-list',
+    ],
+    [
+      '/connections/local/namespaces/default/workflow-types/Order',
+      'executions',
+    ],
+  ];
+  for (const [path, owner] of detailPages) {
+    const model = buildNavigation(scopeOf(path), [local]);
+    expect(model.items.map((item) => item.label)).toEqual(namespacePages);
+    expect(
+      model.items.filter((item) => item.active).map((item) => item.id),
+      path,
+    ).toEqual([owner]);
+  }
+  const menuIds = new Set(
+    buildNavigation(scopeOf('/connections/local/namespaces/default'), [
+      local,
+    ]).items.map((item) => item.id),
+  );
+  for (const entry of routeRegistry.filter(
+    (candidate) => candidate.parent !== undefined,
+  ))
+    expect(menuIds.has(entry.id), entry.id).toBe(false);
+});
+
+test('a list that holds required parameters is its own row, and its detail is not', () => {
+  expect(
+    routeRegistry.find((entry) => entry.id === 'deployment-list')?.menu,
+  ).toBe(true);
+  expect(routeRegistry.find((entry) => entry.id === 'deployments')?.menu).toBe(
+    false,
+  );
+  expect(routeRegistry.find((entry) => entry.id === 'task-queues')?.menu).toBe(
+    true,
+  );
+  expect(routeRegistry.find((entry) => entry.id === 'task-queue')?.menu).toBe(
+    false,
+  );
+});
+
+test('on the chooser the menu shows the first profile pages, the profile the page itself reads', () => {
+  const model = buildNavigation(scopeOf('/connections'), [
+    { id: 'staging' },
+    local,
+  ]);
+  expect(model.heading).toBe('Connection staging');
+  expect(model.items.map((item) => item.label)).toEqual(connectionPages);
+  expect(
+    model.items.filter((item) => item.active).map((item) => item.id),
+  ).toEqual(['connections']);
+  expect(model.items.find((item) => item.id === 'namespaces')?.href).toBe(
+    '/connections/staging/namespaces',
+  );
+});
+
+test('with no profile, or a first profile that cannot be read, the only row is Connections', () => {
+  expect(labels('/connections', [])).toEqual(['Connections']);
+  expect(
+    labels('/connections', [{ id: 'broken', error: 'Unreadable' }, local]),
+  ).toEqual(['Connections']);
+  expect(buildNavigation(scopeOf('/connections'), []).items[0]?.href).toBe(
+    '/connections',
+  );
+  // A connection in the URL is chosen whatever the profiles say.
+  expect(labels('/connections/local/namespaces', [])).toEqual(connectionPages);
+});
+
+test('a path the registry does not know falls back to the connection pages', () => {
+  expect(labels('/nowhere')).toEqual(connectionPages);
+});
+
+test('the design page is not shipped and the registry holds 27 patterns', () => {
   expect(routeRegistry.some((entry) => entry.id === 'design')).toBe(false);
-  expect(routeRegistry).toHaveLength(25);
+  expect(routeRegistry).toHaveLength(27);
 });
 
 test('choosing a connection lands on its namespaces, encoding the identifier', () => {
@@ -127,6 +220,20 @@ test('choosing a namespace keeps a route without namespace-specific parameters',
       'orders',
     ),
   ).toBe('/connections/local/namespaces/orders/settings');
+  expect(
+    namespaceTarget(
+      '/connections/local/namespaces/default/task-queues',
+      'local',
+      'orders',
+    ),
+  ).toBe('/connections/local/namespaces/orders/task-queues');
+  expect(
+    namespaceTarget(
+      '/connections/local/namespaces/default/deployments',
+      'local',
+      'orders',
+    ),
+  ).toBe('/connections/local/namespaces/orders/deployments');
 });
 
 test('choosing a namespace on a route with namespace-specific parameters lands on attention', () => {
@@ -149,4 +256,11 @@ test('choosing a namespace on a route with namespace-specific parameters lands o
     namespaceTarget('/connections/local/namespaces', 'local', 'orders'),
   ).toBe(attention);
   expect(namespaceTarget('/nowhere', 'local', 'orders')).toBe(attention);
+  expect(
+    namespaceTarget(
+      '/connections/local/namespaces/default/deployments/orders/versions/b1',
+      'local',
+      'orders',
+    ),
+  ).toBe(attention);
 });

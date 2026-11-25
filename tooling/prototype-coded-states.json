@@ -240,11 +240,17 @@
           "text": "A reconcile result is what Temporal shows now and does not prove this request caused it",
           "evidence": {
             "file": "pages/command-journal.svelte",
-            "needle": "It does not prove that this request caused it"
+            "needle": "What Temporal shows is evidence now, not proof that the command caused it"
           }
         }
       ],
-      "uncitedAllowed": []
+      "uncitedAllowed": [
+        {
+          "file": "pages/command-journal.svelte",
+          "needle": "<Callout variant=\"neutral\" title={result.title}>",
+          "reason": "The reconcile result is the answer to the check the person pressed, titled with what Temporal shows now. Its sample titles and bodies are data, and the not-proof caveat it relies on is the page intro's coded state, said once."
+        }
+      ]
     },
     "project-status": {
       "codedStates": [

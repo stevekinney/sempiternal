@@ -38,6 +38,10 @@ for (const viewport of [
       const before = slash.x - (connection.x + connection.width);
       const after = namespace.x - (slash.x + slash.width);
       expect(Math.abs(before - after)).toBeLessThanOrEqual(1);
+      // The trigger's hover fill and focus ring are drawn on the trigger's box, so a gap of a full
+      // space-3 step (12 px) keeps both clear of the slash.
+      expect(before).toBeGreaterThanOrEqual(12);
+      expect(after).toBeGreaterThanOrEqual(12);
     });
   });
 }

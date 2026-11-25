@@ -1,97 +1,115 @@
-import { routeRegistry } from '../generated/routes.js';
+import { routeRegistry, type RouteRegistryEntry } from '../generated/routes.js';
 import { buildPath } from '../route-registry.js';
 import type { ShellScope } from './scope.js';
 
-/** The six groups the shell shows, in order. The prototype's Design group is not shipped. */
-export const navigationGroupNames = [
-  'Connection',
-  'Namespace',
-  'Executions',
-  'Workflow run',
-  'Platform',
-  'Namespace administration',
-] as const;
-
+/**
+ * The navigation shows only the level the person is on: the pages of one connection, or the pages
+ * of one namespace. A page that is a detail of a list, a run's tabs included, is reached from its
+ * list or from a link and is never a row, and a row that cannot open is never listed. So the menu
+ * has no disabled rows and never needs to say why.
+ */
 export type NavigationItem = {
   id: string;
   label: string;
-  /** Present when every parameter the link needs is in scope. */
-  href: string | undefined;
-  /** Why the page cannot open yet, present exactly when `href` is not. */
-  unavailableReason: string | undefined;
+  href: string;
+  /** True for the page the person is on, or for the list a detail page belongs under. */
   active: boolean;
 };
-export type NavigationGroup = {
-  name: (typeof navigationGroupNames)[number];
+
+export type NavigationModel = {
+  /** The level the rows belong to. */
+  heading: string;
+  /** A way back up one level, present inside a namespace. */
+  up?: { label: string; href: string };
   items: NavigationItem[];
-  /** True when no page in the group can open yet, for example the run group before a run is open. */
-  disabled: boolean;
 };
 
 /** The name of the menu button and the drawer that hold the navigation at phone width. */
-export const phoneNavigationLabel = 'All pages';
+export const phoneNavigationLabel = 'Pages';
 
-/** What the person has to open first, by the route parameter that is missing. */
-const missingParameterReasons: Record<string, string> = {
-  connectionId: 'Choose a connection first',
-  namespace: 'Choose a namespace first',
-  workflowId: 'Open a workflow first',
-  runId: 'Open a workflow run first',
-  activityId: 'Open a standalone activity first',
-  operationId: 'Open a standalone Nexus operation first',
-  taskQueue: 'Open a task queue first',
-  taskType: 'Open a task queue first',
-  workflowType: 'Open a workflow type first',
-};
+/** The part of a connection profile the navigation needs to decide whether its pages can open. */
+export type NavigationProfile = { id: string; error?: unknown };
 
-function unavailableReason(
-  entry: { kitPattern: string; listKitPattern?: string },
+const byId = new Map(routeRegistry.map((entry) => [entry.id, entry]));
+
+function itemsAt(
+  level: 'connection' | 'namespace',
   parameters: Record<string, string | undefined>,
-): string {
-  const pattern = entry.listKitPattern ?? entry.kitPattern;
-  for (const segment of pattern.split('/')) {
-    if (!segment.startsWith(':')) continue;
-    const name = segment.slice(1);
-    const value = parameters[name];
-    if (value === undefined || value === '')
-      return missingParameterReasons[name] ?? 'Open what this page shows first';
-  }
-  return 'Open what this page shows first';
+  current: RouteRegistryEntry | undefined,
+): NavigationItem[] {
+  const owner =
+    current === undefined
+      ? undefined
+      : current.menu
+        ? current
+        : byId.get(current.parent ?? '');
+  return routeRegistry
+    .filter((entry) => entry.kitPage && entry.menu && entry.level === level)
+    .flatMap((entry) => {
+      const href = buildPath(entry, parameters);
+      return href === undefined
+        ? []
+        : [
+            {
+              id: entry.id,
+              label: entry.label,
+              href,
+              active: entry.id === owner?.id,
+            },
+          ];
+    });
 }
 
 /**
- * Builds the grouped navigation for the current scope. Every page is always listed, as the design
- * lists it. A page links when every parameter its link needs is in scope (the five
- * required-parameter pages link to their list), and otherwise it is listed without a link and with
- * the reason it cannot open yet. Every group is always returned, so the six headings are stable.
+ * Builds the navigation for the current scope.
+ *
+ * - Inside a namespace: that namespace's pages, with a way back to its connection.
+ * - On a connection's pages: the connection's pages.
+ * - On the chooser (`/connections`), before a connection is chosen: the connection's pages for the
+ *   first profile, the one the page and its reads already use, but only when that profile can be
+ *   read. With no profile, or a first profile that failed to load, the only row is Connections,
+ *   because no other page has a connection to open.
  */
-export function buildNavigation(scope: ShellScope): NavigationGroup[] {
-  const parameters: Record<string, string | undefined> = {
-    connectionId: scope.connectionId,
-    namespace: scope.namespace,
-    workflowId: scope.workflowId,
-    runId: scope.runId,
-  };
-  return navigationGroupNames.map((name) => {
-    const items = routeRegistry
-      .filter((entry) => entry.kitPage && entry.group === name)
-      .map((entry): NavigationItem => {
-        const href = buildPath(entry, parameters);
-        return {
-          id: entry.id,
-          label: entry.label,
-          href,
-          unavailableReason:
-            href === undefined
-              ? unavailableReason(entry, parameters)
-              : undefined,
-          active: entry.id === scope.routeId,
-        };
-      });
+export function buildNavigation(
+  scope: ShellScope,
+  profiles: readonly NavigationProfile[] = [],
+): NavigationModel {
+  const current =
+    scope.routeId === undefined ? undefined : byId.get(scope.routeId);
+  const connectionId = scope.connectionId;
+  if (
+    connectionId !== undefined &&
+    scope.namespace !== undefined &&
+    current?.level === 'namespace'
+  ) {
+    const parameters = { connectionId, namespace: scope.namespace };
     return {
-      name,
-      items,
-      disabled: items.every((item) => item.href === undefined),
+      heading: 'Namespace',
+      up: {
+        label: `Connection ${connectionId}`,
+        href:
+          buildPath(
+            { kitPattern: '/connections/:connectionId/namespaces' },
+            parameters,
+          ) ?? '/connections',
+      },
+      items: itemsAt('namespace', parameters, current),
     };
-  });
+  }
+  const first = profiles[0];
+  const chosen =
+    connectionId ??
+    (first !== undefined && first.error === undefined ? first.id : undefined);
+  if (chosen === undefined) {
+    return {
+      heading: 'Connections',
+      items: itemsAt('connection', {}, current).filter(
+        (item) => item.id === 'connections',
+      ),
+    };
+  }
+  return {
+    heading: connectionId === undefined ? `Connection ${chosen}` : 'Connection',
+    items: itemsAt('connection', { connectionId: chosen }, current),
+  };
 }
