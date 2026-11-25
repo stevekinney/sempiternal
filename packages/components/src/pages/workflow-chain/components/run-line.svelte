@@ -41,7 +41,14 @@
     <Text variant="caption" as="span">{history}</Text>
   {/if}
   {#if note !== undefined}
-    <Text variant="caption" as="span">{note}</Text>
+    <Text variant="caption" as="span">
+      {note}
+      {#if run.build.kind === 'unreadable'}
+        <code class="error-code" data-error-code={run.build.code}>
+          {run.build.code}
+        </code>
+      {/if}
+    </Text>
   {/if}
 </div>
 
@@ -55,5 +62,10 @@
     flex-wrap: wrap;
     gap: var(--cinder-space-2);
     align-items: center;
+  }
+  .error-code {
+    font-family: var(--cinder-font-mono);
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-text-muted);
   }
 </style>

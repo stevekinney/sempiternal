@@ -25,7 +25,7 @@ export function traceStoppedCopy(facts: TraceFacts): string {
     );
   if (facts.unreadable > 0)
     parts.push(
-      `${facts.unreadable} ${plural(facts.unreadable, 'run has', 'runs have')} no readable History, because it aged out of retention.`,
+      `${facts.unreadable} ${plural(facts.unreadable, 'run has', 'runs have')} no readable History.`,
     );
   return parts.join(' ');
 }

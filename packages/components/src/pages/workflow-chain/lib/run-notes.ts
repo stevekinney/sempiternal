@@ -6,8 +6,7 @@ export function historyNote(
   run: ChainRun,
   traceRead: boolean,
 ): string | undefined {
-  if (run.history === 'unavailable')
-    return 'History aged out of retention, so how this run ended and its build are not known';
+  if (run.history === 'unavailable') return 'History aged out of retention';
   if (run.history === 'not-inspected')
     return traceRead
       ? 'Not inspected: the trace stopped before this run'
@@ -29,7 +28,7 @@ export function buildNote(run: ChainRun): string | undefined {
     case 'no-workflow-task':
       return 'Build not known yet: this run has not completed a workflow task';
     case 'unreadable':
-      return `Build not known: the run could not be described (${run.build.code})`;
+      return 'Build not known: the run could not be described.';
     default:
       return undefined;
   }

@@ -245,18 +245,14 @@ test('[workflow-chain] a chain whose earlier runs aged out of retention says whe
     ),
   ).toBeVisible();
   const oldest = timeline(page).locator(`[data-run-id="${runIdOf(1)}"]`);
-  await expect(oldest).toContainText(
-    'History aged out of retention, so how this run ended and its build are not known',
-  );
+  await expect(oldest).toContainText('History aged out of retention');
   await expect(oldest.getByText('Build not known')).toHaveCount(0);
   // The trace callout counts only the runs it read, and offers no limit that would read an aged-out run.
   const callout = page.getByRole('complementary', {
     name: 'The trace could not read every run',
   });
   await expect(callout).toContainText('It inspected 2 of 4 runs');
-  await expect(callout).toContainText(
-    '2 runs have no readable History, because it aged out of retention',
-  );
+  await expect(callout).toContainText('2 runs have no readable History.');
   await expect(callout).not.toContainText('Raise');
   // Only the two runs whose builds were read are compared.
   await expect(page.getByText(/^Build changed from/)).toHaveCount(1);
@@ -348,7 +344,7 @@ test('[workflow-chain] a workflow id that has no run says so instead of drawing 
   });
   await visit(page, chainPath);
   await expect(
-    page.getByText(`No workflow with the id ${workflowId}`),
+    page.getByRole('heading', { level: 2, name: 'No workflow with this id' }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Read again' })).toHaveCount(0);
 });
@@ -420,9 +416,12 @@ test('[workflow-chain] a run whose description is refused says its build is not 
   );
   await expect(
     timeline(page).locator(`[data-run-id="${runIdOf(2)}"]`),
-  ).toContainText(
-    'Build not known: the run could not be described (UNAVAILABLE)',
-  );
+  ).toContainText('Build not known: the run could not be described.');
+  await expect(
+    timeline(page)
+      .locator(`[data-run-id="${runIdOf(2)}"]`)
+      .locator('code[data-error-code="UNAVAILABLE"]'),
+  ).toBeVisible();
 });
 
 test('[workflow-chain] has no layout problems on the workflow chain route', async ({

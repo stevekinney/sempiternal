@@ -3,24 +3,27 @@
   // newest run and each run's description (`workflow.describe`), the runs Visibility lists
   // (`workflow.search`) and the relations between runs (`workflow.trace`). A build is what a run's
   // own description reports; a chain that reports none shows none.
+  import type { Snippet } from 'svelte';
   import {
     Badge,
     Callout,
     DescriptionList,
-    EmptyState,
+    Link,
     PageHeader,
     Section,
     Select,
-    Text,
     Timeline,
   } from '@lostgradient/cinder';
   import { getTemporalTransport } from 'temporal-svelte';
+  import ErrorMessage from '../../components/error-message.svelte';
   import FitTable from '../../components/fit-table.svelte';
+  import Footnote from '../../components/footnote.svelte';
+  import ReadFailure from '../../components/read-failure.svelte';
+  import StateGate from '../../components/state-gate.svelte';
   import StatusBadge from '../../components/status-badge.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
   import { localTime } from '../../lib/time.js';
-  import ReadFailure from './components/read-failure.svelte';
   import RunLine from './components/run-line.svelte';
   import {
     buildChain,
@@ -173,6 +176,8 @@
             to: shortRun(edge.to.runId),
             toHref: link('run-now', edge.to) ?? '',
             seen: `Event ${edge.eventId} in run ${shortRunInline(seenIn.runId)}`,
+            seenEvent: String(edge.eventId),
+            seenRun: shortRunInline(seenIn.runId),
             seenHref:
               eventLink === undefined
                 ? ''
@@ -260,158 +265,198 @@
     { key: 'relation', label: 'Relation' },
     { key: 'from', label: 'From run', monospace: true },
     { key: 'to', label: 'To run', monospace: true },
-    { key: 'seen', label: 'Established by' },
+    { key: 'seen', label: 'Established by', custom: true },
   ];
 </script>
 
-<PageHeader headingLevel={1} title={workflowId} />
+<PageHeader headingLevel={1}>
+  {#snippet title()}<code class="identifier">{workflowId}</code>{/snippet}
+</PageHeader>
 
 {#if namespace === undefined}
   <Callout variant="warning" title="This page needs a namespace">
     The host did not scope it to one, so there is nothing to read.
   </Callout>
-{:else if reading.initialError}
-  {#if notFound}
-    <EmptyState
-      headingLevel={2}
-      title={`No workflow with the id ${workflowId}`}
-      description={`${namespace} has no run of it, open or closed.`}
-    />
-  {:else}
-    <ReadFailure
-      error={reading.initialError}
-      heading="The workflow chain"
-      onretry={() => void reading.refresh().catch(() => undefined)}
-    />
-  {/if}
-{:else if data === undefined}
-  <Text variant="caption" as="p" role="status">Reading the chain.</Text>
+{:else if reading.initialError && !notFound}
+  <ReadFailure
+    error={reading.initialError}
+    heading="The workflow chain"
+    onretry={() => void reading.refresh().catch(() => undefined)}
+  />
 {:else}
   {#if reading.refreshError}
     <Callout variant="warning" title="The chain could not be refreshed">
-      {reading.refreshError.code}. This is the chain as it was read at
-      {localTime(reading.result?.receivedAt ?? 0)}.
+      <ErrorMessage
+        message={reading.refreshError.message}
+        code={reading.refreshError.code}
+      >
+        This is the chain as it was read at {localTime(
+          reading.result?.receivedAt ?? 0,
+        )}.
+      </ErrorMessage>
     </Callout>
   {/if}
-  <div class="detail">
+  <div class="detail" class:single={data === undefined}>
     <div class="content">
-      <Section
-        title="Runs, newest first"
-        level={2}
-        description={hasBuilds
-          ? 'The only rule on this list marks where the chain moved to another worker build.'
-          : 'No run of this chain reported a worker build, so none is shown.'}
+      <StateGate
+        state={notFound ? 'empty' : data === undefined ? 'loading' : 'loaded'}
+        noun="the workflow chain"
+        shape={{
+          kind: 'blocks',
+          spaced: true,
+          blocks: [
+            { height: [40, 40], lines: 2 },
+            { height: [137, 137], lines: 4, as: 'card' },
+            { height: [115, 115], lines: 3, as: 'card' },
+          ],
+        }}
+        empty={{
+          kind: 'not-found',
+          icon: emptyIcon as Snippet,
+          title: 'No workflow with this id',
+          description: `${namespace} has no run of ${workflowId}, open or closed.`,
+          actions:
+            executionsLink('') === undefined
+              ? undefined
+              : [{ label: 'Open Executions', href: executionsLink('') }],
+        }}
       >
-        <div class="runs">
-          {#if data.listingError}
-            <ReadFailure
-              error={data.listingError}
-              heading="The list of runs"
-              onretry={() => void reading.refresh().catch(() => undefined)}
-            />
-          {/if}
-          {#if agedOut.length > 0}
-            <Callout
-              variant="neutral"
-              title="Earlier runs aged out of retention"
-            >
-              {agedOut.length === 1
-                ? 'One run has'
-                : `${agedOut.length} runs have`} no History left, so
-              {hasBuilds ? 'where the build changed before it' : 'its build'} is not
-              known.
-            </Callout>
-          {/if}
-          <Timeline {entries} label="Runs in this chain" variant="rail">
-            {#snippet children(entry)}
-              {@const run = byRunId.get(entry.id)}
-              {#if run}
-                <RunLine
-                  {run}
-                  current={run.runId === newestRunId}
-                  {traceRead}
-                />
-              {/if}
-            {/snippet}
-          </Timeline>
-        </div>
-      </Section>
-
-      <Section
-        title="How the trace reads this chain"
-        level={2}
-        description="Each edge is a relation read from History, with the run and Event that established it."
-      >
-        <div class="trace">
-          <Select
-            id="trace-limit"
-            label="Trace limits"
-            size="sm"
-            value={limit}
-            onchange={(event) => {
-              const next = event.currentTarget.value;
-              host().setSearch({
-                trace: next === 'default' ? undefined : next,
-              });
-            }}
-            options={traceLimitChoices.map((key) => ({
-              value: key,
-              label: traceLimits[key].label,
-            }))}
-          />
-          {#if data.traceError}
-            <ReadFailure
-              error={data.traceError}
-              heading="The trace"
-              onretry={() => void reading.refresh().catch(() => undefined)}
-            />
-          {:else if facts?.partial}
-            <Callout
-              variant="warning"
-              title={limitsCanReadFurther(facts)
-                ? 'The trace stopped early'
-                : 'The trace could not read every run'}
-            >
-              {traceStoppedCopy(facts)}
-              {traceStoppedAdvice}
-              {#if limitsCanReadFurther(facts)}
-                Raise <code>maxRuns</code> up to 32, or
-                <code>maxEventsPerRun</code> up to 2000, to read further.
-              {/if}
-            </Callout>
-          {:else if facts}
-            <Callout variant="neutral" title="The trace is complete">
-              Every run was read to its end, within maxRuns {facts.limits
-                .maxRuns}
-              and maxEventsPerRun {facts.limits.maxEventsPerRun}.
-            </Callout>
-          {/if}
-          {#if edgeRows.length > 0}
-            <FitTable
-              caption="Relations between runs"
-              {columns}
-              rows={edgeRows}
-            />
-            <Text variant="caption">
-              A successor is read from the closing Event of the run that
-              continued, or from the first Event of the run it started. A parent
-              and child relation is read from the parent's start-child Event.
-            </Text>
-          {:else if data.trace}
-            <Text variant="caption" as="p">
-              The trace found no relation between runs: this workflow id has one
-              run and started no child.
-            </Text>
-          {/if}
-        </div>
-      </Section>
+        {#if data}
+          {@render chainBody(data)}
+        {/if}
+      </StateGate>
     </div>
-    <aside class="rail" aria-label="Chain details">
-      <DescriptionList stack items={rail as never} />
-    </aside>
+    {#if data}
+      <aside class="rail" aria-label="Chain details">
+        <DescriptionList stack items={rail as never} />
+      </aside>
+    {/if}
   </div>
 {/if}
 
+{#snippet chainBody(loaded: NonNullable<typeof data>)}
+  <Section
+    title="Runs, newest first"
+    level={2}
+    description={hasBuilds
+      ? 'The only rule on this list marks where the chain moved to another worker build.'
+      : 'No run of this chain reported a worker build, so none is shown.'}
+  >
+    <div class="runs">
+      {#if loaded.listingError}
+        <ReadFailure
+          error={loaded.listingError}
+          heading="The list of runs"
+          onretry={() => void reading.refresh().catch(() => undefined)}
+        />
+      {/if}
+      {#if agedOut.length > 0}
+        <Callout variant="neutral" title="Earlier runs aged out of retention">
+          {agedOut.length === 1 ? 'One run has' : `${agedOut.length} runs have`} no
+          History left, so
+          {hasBuilds ? 'where the build changed before it' : 'its build'} is not known.
+        </Callout>
+      {/if}
+      <Timeline {entries} label="Runs in this chain" variant="rail">
+        {#snippet children(entry)}
+          {@const run = byRunId.get(entry.id)}
+          {#if run}
+            <RunLine {run} current={run.runId === newestRunId} {traceRead} />
+          {/if}
+        {/snippet}
+      </Timeline>
+    </div>
+  </Section>
+
+  <Section
+    title="How the trace reads this chain"
+    level={2}
+    description="Each edge is a relation read from History, with the run and Event that established it."
+  >
+    <div class="trace">
+      <Select
+        id="trace-limit"
+        label="Trace limits"
+        size="sm"
+        value={limit}
+        onchange={(event) => {
+          const next = event.currentTarget.value;
+          host().setSearch({ trace: next === 'default' ? undefined : next });
+        }}
+        options={traceLimitChoices.map((key) => ({
+          value: key,
+          label: traceLimits[key].label,
+        }))}
+      />
+      {#if loaded.traceError}
+        <ReadFailure
+          error={loaded.traceError}
+          heading="The trace"
+          onretry={() => void reading.refresh().catch(() => undefined)}
+        />
+      {:else if facts?.partial}
+        <Callout
+          variant="warning"
+          title={limitsCanReadFurther(facts)
+            ? 'The trace stopped early'
+            : 'The trace could not read every run'}
+        >
+          {traceStoppedCopy(facts)}
+          {traceStoppedAdvice}
+          {#if limitsCanReadFurther(facts)}
+            Raise <code>maxRuns</code> up to 32, or
+            <code>maxEventsPerRun</code> up to 2000, to read further.
+          {/if}
+        </Callout>
+      {:else if facts}
+        <Callout variant="neutral" title="The trace is complete">
+          Every run was read to its end, within <code>maxRuns</code>
+          {facts.limits.maxRuns} and <code>maxEventsPerRun</code>
+          {facts.limits.maxEventsPerRun}.
+        </Callout>
+      {/if}
+      {#if edgeRows.length > 0}
+        <div>
+          <FitTable caption="Relations between runs" {columns} rows={edgeRows}>
+            {#snippet cell({ row })}
+              {#if row.seenHref}
+                <Link href={String(row.seenHref)}>
+                  Event {row.seenEvent} in run <code>{row.seenRun}</code>
+                </Link>
+              {:else}
+                Event {row.seenEvent} in run <code>{row.seenRun}</code>
+              {/if}
+            {/snippet}
+          </FitTable>
+          <Footnote>
+            A successor is read from the closing Event of the run that
+            continued, or from the first Event of the run it started. A parent
+            and child relation is read from the parent's start-child Event.
+          </Footnote>
+        </div>
+      {:else if loaded.trace}
+        <Footnote>
+          The trace found no relation between runs: this workflow id has one run
+          and started no child.
+        </Footnote>
+      {/if}
+    </div>
+  </Section>
+{/snippet}
+
+{#snippet emptyIcon()}
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M4 6h16M4 12h16M4 18h10" />
+  </svg>
+{/snippet}
 {#snippet runsSnippet()}
   {chain.length}{#if allContinued}, each one but the last
     <StatusBadge
@@ -448,8 +493,12 @@
       min-inline-size: var(--cinder-touch-target-min, 2.75rem);
     }
   }
-  code {
+  code,
+  .runs :global(.cinder-timeline-item__title) {
     font-family: var(--cinder-font-mono);
+  }
+  .detail.single {
+    grid-template-columns: minmax(0, 1fr);
   }
   @media (max-width: 1100px) {
     .detail {

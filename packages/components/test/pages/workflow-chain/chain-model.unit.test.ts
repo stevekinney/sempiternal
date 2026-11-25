@@ -133,7 +133,10 @@ suite('buildChain', () => {
       [{ number: 1 }, { number: 2, build: 'a', events: 9 }],
       { 1: 'UNAVAILABLE' },
     );
-    expect(buildNote(runs.at(-1)!)).toContain('UNAVAILABLE');
+    expect(buildNote(runs.at(-1)!)).toBe(
+      'Build not known: the run could not be described.',
+    );
+    expect(runs.at(-1)!.build).toMatchObject({ code: 'UNAVAILABLE' });
   });
 
   test('a chain on two deployments labels builds with the deployment', () => {
@@ -245,7 +248,7 @@ suite('trace facts and copy', () => {
       limits: { maxRuns: 8, maxEventsPerRun: 500 },
     };
     expect(traceStoppedCopy(facts)).toBe(
-      'It inspected 2 of 4 runs. 2 runs have no readable History, because it aged out of retention.',
+      'It inspected 2 of 4 runs. 2 runs have no readable History.',
     );
     expect(limitsCanReadFurther(facts)).toBe(false);
     expect(limitsCanReadFurther({ ...facts, notReached: 1 })).toBe(true);
