@@ -1,0 +1,49 @@
+{
+  "rows": {
+    "executions#layout": {
+      "test": "[executions] has no layout problems on the namespace executions route"
+    },
+    "executions#a-query-the-server-rejects-with-its-message": {
+      "test": "[executions] a query the server rejects shows the server message and keeps the typed query"
+    },
+    "executions#no-results-for-a-filter": {
+      "test": "[executions] a query with no results shows the empty state and a way to clear the filter"
+    },
+    "executions#a-built-in-view-which-cannot-be-changed": {
+      "test": "[executions] a built-in view cannot be changed or deleted"
+    },
+    "executions#a-host-with-no-views-directory-so-views": {
+      "test": "[executions] a host with no views directory shows the Callout naming --views-directory PATH and no example Toggle"
+    },
+    "executions#start-arguments-the-manifest-rejects-before-anything-is": {
+      "test": "[executions] start arguments the manifest rejects send no request"
+    },
+    "executions#the-runs-still-pinned-to-a-deployment-version": {
+      "test": "[executions] the pinned caption reads the build from the rows, not from the query"
+    },
+    "executions#results-from-the-archive-instead-of-visibility": {
+      "departure": "executions-archive-search-not-built"
+    },
+    "executions#rows-selected-for-a-batch": {
+      "test": "[executions] selected rows dock a Start a batch link whose address carries exactly the selected workflow ids"
+    },
+    "executions#no-results": {
+      "test": "[executions] a query with no results shows the empty state and a way to clear the filter"
+    },
+    "executions#pinned-to-deployment-version": {
+      "test": "[executions] the pinned caption reads the build from the rows, not from the query"
+    },
+    "executions#scheduled-runs": {
+      "test": "[executions] a query on a schedule id shows the schedule link"
+    },
+    "executions#unfiltered-attributes-caption": {
+      "test": "[executions] a clause on an attribute the namespace does not report shows the typed filter warning"
+    },
+    "executions#server-rejected-query": {
+      "test": "[executions] a query the server rejects shows the server message and keeps the typed query"
+    },
+    "executions#start-request-sent": {
+      "test": "[executions] a start the manifest accepts sends workflow.start and shows Start request sent with the run id not yet known"
+    }
+  }
+}
