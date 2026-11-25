@@ -45,7 +45,13 @@
   }
   code {
     font-family: var(--cinder-font-mono);
-    overflow-wrap: anywhere;
+    /* A task queue is one identifier: it moves to the next line whole instead of breaking at a hyphen. */
+    overflow-wrap: break-word;
+  }
+  @media (min-width: 640px) {
+    .pairs code {
+      white-space: nowrap;
+    }
   }
   .muted {
     color: var(--cinder-text-muted);

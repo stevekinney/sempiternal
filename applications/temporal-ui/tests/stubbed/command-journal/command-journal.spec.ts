@@ -104,7 +104,7 @@ test('[command-journal] a rejected update has no host receipt and no event to fi
   await expect(entry).toContainText('Rejected');
   await expect(entry).toContainText('Local receipt: no receipt');
   await expect(entry).toContainText('None');
-  await expect(entry).not.toContainText('Kept by the host with the receipt');
+  await expect(entry).not.toContainText('Input digest');
   await entry
     .getByRole('button', { name: /Check what Temporal shows/ })
     .click();
@@ -170,7 +170,9 @@ test('[command-journal] an update and a batch start show their write identity an
   // The host's receipt is read when the entry shows, so its state is there before any click.
   await expect(entry).toContainText('Local receipt: accepted');
   await expect(entry).toContainText('Accepted, ');
-  await expect(entry).toContainText('Kept by the host with the receipt');
+  // The digest note is said once, in the page's intro, and no entry repeats it.
+  await expect(entry).not.toContainText('Input digest');
+  await expect(page.getByText('input digest with each receipt')).toHaveCount(1);
   await expect(entry).not.toContainText(
     'the host’s own record, not Temporal’s',
   );
@@ -184,7 +186,6 @@ test('[command-journal] an update and a batch start show their write identity an
   await expect(
     entry.getByText('Temporal shows the update accepted'),
   ).toBeVisible();
-  await expect(entry).toContainText('the host’s own record, not Temporal’s');
   const batch = entryTitled(page, 'Start batch terminate-stuck-approvals');
   await expect(batch).toContainText('Job ID');
 });
@@ -287,7 +288,7 @@ test('[command-journal] entries read as the design words them, and a rejection q
   await expect(rejected).not.toContainText('limit."."');
   await expect(rejected).not.toContainText('limit.".');
   await expect(entryTitled(page, 'Update amend(9)')).toContainText(
-    'Accepted by the workflow. The host kept a receipt for this exact-Run Update before it sent it, and updated the receipt once Temporal accepted it.',
+    'Accepted by the workflow.',
   );
   await expect(entryTitled(page, 'Signal approve')).toContainText(
     "Accepted. Waiting to see the signal in the run's history.",

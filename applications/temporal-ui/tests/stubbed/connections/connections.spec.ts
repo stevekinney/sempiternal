@@ -168,11 +168,10 @@ test('[connections] a connection you can reach but cannot list namespaces says i
   });
   await visit(page, '/connections');
   await expect(profileRow(page, 'local')).toContainText('Healthy');
-  await expect(profileRow(page, 'local')).toContainText(
-    'This server answered but does not allow listing them',
-  );
+  // The cell is one short line, so the row is as tall as its loading placeholder.
+  await expect(profileRow(page, 'local')).toContainText('Listing not allowed');
   await expect(profileRow(page, 'staging')).not.toContainText(
-    'does not allow listing them',
+    'Listing not allowed',
   );
   // No namespace can be opened, and the section says so in plain text.
   await expect(

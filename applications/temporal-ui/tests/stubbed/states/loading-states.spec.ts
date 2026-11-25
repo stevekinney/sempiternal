@@ -254,5 +254,57 @@ test('[connections] a server row keeps its height while its reads arrive, and th
   ).toBeLessThanOrEqual(shiftTolerance);
 });
 
+test('[connections] a host that holds actions back moves nothing above the capability section, and Recent namespaces never claims it is empty while it loads', async ({
+  page,
+}) => {
+  const doctor = hold();
+  const capabilities = hold();
+  await installConnectionsStub(page, {
+    local: {
+      namespaces: ['default', 'orders', 'billing'],
+      capability: (operation) =>
+        operation === 'workflow.reset' || operation === 'batch.start'
+          ? 'forbidden'
+          : 'available',
+      hold: {
+        'connection.doctor': doctor.released,
+        'connection.capabilities': capabilities.released,
+      },
+    },
+    staging: {
+      namespaces: ['default'],
+      hold: { 'connection.doctor': doctor.released },
+    },
+  });
+  await visit(page, '/connections');
+  const recent = page.getByRole('region', { name: 'Recent namespaces' });
+  await expect(recent).toBeVisible();
+  // The reads are on their way, so the section is a placeholder and not a false empty sentence.
+  await expect(recent.getByText('has not listed a namespace')).toHaveCount(0);
+  await expect(
+    recent.locator('[aria-busy="true"], .cinder-skeleton'),
+  ).not.toHaveCount(0);
+  doctor.release();
+  await expect(recent.getByRole('link', { name: 'default' })).toBeVisible();
+  const headings = ['Servers', 'Doctor and profiles', 'Recent namespaces'].map(
+    (name) => page.getByRole('heading', { level: 2, name }),
+  );
+  const tops = async () =>
+    Promise.all(
+      headings.map(async (heading) => (await heading.boundingBox())?.y ?? -1),
+    );
+  const before = await tops();
+  capabilities.release();
+  await expect(
+    page.getByRole('table', { name: 'Actions that are not plainly available' }),
+  ).toBeVisible();
+  const after = await tops();
+  after.forEach((top, index) =>
+    expect(Math.abs(top - (before[index] ?? 0))).toBeLessThanOrEqual(
+      shiftTolerance,
+    ),
+  );
+});
+
 /** A row count that is known is reserved to the pixel; this absorbs sub-pixel rounding only. */
 const shiftTolerance = 2;

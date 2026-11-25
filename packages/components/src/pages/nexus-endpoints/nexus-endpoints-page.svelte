@@ -183,11 +183,17 @@
     <FitTable
       caption="Nexus endpoints"
       columns={[
-        { key: 'name', label: 'Endpoint', rowHeader: true, custom: true },
-        { key: 'kind', label: 'Handled by', custom: true },
-        { key: 'target', label: 'Routes to', custom: true },
-        { key: 'version', label: 'Version', custom: true },
-        { key: 'actions', label: 'Actions', custom: true },
+        {
+          key: 'name',
+          label: 'Endpoint',
+          rowHeader: true,
+          custom: true,
+          width: '20%',
+        },
+        { key: 'kind', label: 'Handled by', custom: true, width: '16%' },
+        { key: 'target', label: 'Routes to', custom: true, width: '34%' },
+        { key: 'version', label: 'Version', custom: true, width: '9%' },
+        { key: 'actions', label: 'Actions', custom: true, width: '21%' },
       ]}
       rows={shownRows}
       reviewId={reviewing?.id ?? null}
@@ -210,9 +216,9 @@
           </span>
         {:else if key === 'kind'}
           {#if endpoint.target.type === 'worker'}
-            <Badge size="sm" variant="info">A worker</Badge>
+            <Badge size="sm" variant="neutral">A worker</Badge>
           {:else if endpoint.target.type === 'external'}
-            <Badge size="sm" variant="accent">An external service</Badge>
+            <Badge size="sm" variant="neutral">An external service</Badge>
           {:else}
             <Badge size="sm" variant="neutral">Not known</Badge>
           {/if}

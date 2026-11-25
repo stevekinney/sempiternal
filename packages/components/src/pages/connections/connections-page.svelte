@@ -52,19 +52,21 @@
 
   <ServersSection {profiles} {reads} />
 
-  {#if selected !== undefined}
-    <CapabilitiesSection
-      profile={selected}
-      transport={transportFor(selected.id)}
-    />
-  {/if}
-
   <DoctorSection {profiles} {reads} {selected} {profilesFile} />
 
   <RecentNamespacesSection
     profile={selected}
     reads={selected === undefined ? undefined : reads.get(selected.id)}
   />
+
+  <!-- Last on the page, so the answer to what a host holds back (a few rows, or none) arrives below
+       everything else and moves nothing. -->
+  {#if selected !== undefined}
+    <CapabilitiesSection
+      profile={selected}
+      transport={transportFor(selected.id)}
+    />
+  {/if}
 </div>
 
 <style>

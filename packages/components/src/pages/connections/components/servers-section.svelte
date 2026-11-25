@@ -40,8 +40,8 @@
     const failure = profileReads?.namespaces.initialError;
     if (failure !== undefined)
       return failure.code === 'FORBIDDEN'
-        ? 'This server answered but does not allow listing them'
-        : 'This server answered but could not list them';
+        ? 'Listing not allowed'
+        : 'Could not be listed';
     return 'Not known';
   }
 
@@ -113,7 +113,13 @@
   <FitTable
     caption="Servers"
     columns={[
-      { key: 'name', label: 'Server', rowHeader: true, width: '22%' },
+      {
+        key: 'name',
+        label: 'Server',
+        rowHeader: true,
+        custom: true,
+        width: '22%',
+      },
       { key: 'address', label: 'Address', custom: true, width: '30%' },
       { key: 'health', label: 'Health', custom: true, width: '14%' },
       { key: 'version', label: 'Temporal', custom: true, width: '14%' },
@@ -122,7 +128,13 @@
     {rows}
   >
     {#snippet cell({ row, key, value })}
-      {#if key === 'address'}
+      {#if key === 'name'}
+        <span class="once">
+          {#if row.nameHref}<Link href={String(row.nameHref)}>
+              <code class="profile">{String(row.name)}</code>
+            </Link>{:else}<code class="profile">{String(row.name)}</code>{/if}
+        </span>
+      {:else if key === 'address'}
         <Address value={String(value)} label="Copy address" nowrap />
       {:else if key === 'health'}
         <span class="once"><StatusBadge word={String(value)} /></span>
@@ -150,7 +162,7 @@
         {:else if row.namespacesPending}
           <span class="once"><Skeleton width="6rem" height="1rem" /></span>
         {:else}
-          <span class="muted">{row.namespacesNote}</span>
+          <span class="muted once">{row.namespacesNote}</span>
         {/if}
       {/if}
     {/snippet}
@@ -161,6 +173,9 @@
   /* A servers row is one line tall: its short cells never wrap. */
   .once {
     white-space: nowrap;
+  }
+  .profile {
+    font-family: var(--cinder-font-mono);
   }
   .muted {
     color: var(--cinder-text-muted);

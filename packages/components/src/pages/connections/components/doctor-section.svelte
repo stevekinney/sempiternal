@@ -198,8 +198,11 @@
                   </FitTable>
                   {#if !report.ok}
                     <Text variant="caption">
-                      A failed check also fails the command: <code>
-                        temporal doctor --profile {profile.id}
+                      A failed check also fails the command: <code
+                        class="command"
+                      >
+                        <span>temporal doctor</span> <span>--profile</span>
+                        <span>{profile.id}</span>
                       </code> exits with status 1. Checks that depend on it are skipped,
                       not failed.
                     </Text>
@@ -236,6 +239,10 @@
   }
   code {
     font-family: var(--cinder-font-mono);
+  }
+  /* A command breaks between its words, never inside `--profile` at its hyphens. */
+  .command span {
+    white-space: nowrap;
   }
   .wrap {
     overflow-wrap: anywhere;

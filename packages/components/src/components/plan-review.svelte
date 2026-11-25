@@ -287,8 +287,8 @@
           </Callout>
         {:else if planning.stage === 'review'}
           <Text variant="caption" as="p">
-            This host also runs {directLabel} directly, without a review. Reviewing
-            is the way to see what it acts on first.
+            This host also runs <code class="operation">{directLabel}</code> directly,
+            without a review. Reviewing is the way to see what it acts on first.
           </Text>
         {/if}
       </div>
@@ -421,6 +421,9 @@
     font-family: var(--cinder-font-mono);
     font-size: 0.95em;
     font-weight: 600;
+  }
+  .operation {
+    font-family: var(--cinder-font-mono);
   }
   .error-code {
     font-family: var(--cinder-font-mono);

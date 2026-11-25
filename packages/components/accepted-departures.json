@@ -272,8 +272,12 @@
       "summary": "Inside a namespace the way back up reads 'Connection local', with the profile name, where the prototype shows the connection's display name (Local development server). A profile has no display name (connections-names-are-profile-names), and the word Connection says which level it returns to."
     },
     {
+      "id": "connections-capabilities-section-last",
+      "summary": "The Connections page draws the capability section after Recent namespaces, not between Servers and the Doctor, because a host that holds actions back adds a table of a height nobody can know before the answer, and anything below it would move down by that height. Last, it moves nothing."
+    },
+    {
       "id": "navigation-chooser-uses-the-first-profile",
-      "summary": "At /connections, before a connection is chosen, the navigation lists the connection pages of the first profile, the connection the chooser and its transport already read, and only Connections when no profile exists or the first one could not be read. The app keeps no remembered connection (only a namespace per connection), so the prototype's remembered connection is the first profile."
+      "summary": "At /connections, before a connection is chosen, the navigation lists the connection pages of the first profile, the connection the chooser and its transport already read, and only Connections when no profile exists or the first one could not be read. The app keeps no remembered connection (only a namespace per connection), so the prototype's remembered connection is the first profile. The group reads 'Pages for local', not 'Connection local', because the page is /connections and no connection is chosen yet."
     },
     {
       "id": "loading-reserves-a-typical-row-count",

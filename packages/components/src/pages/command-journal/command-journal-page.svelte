@@ -135,7 +135,9 @@
       A receipt backs Workflow starts, exact-Run Updates, and batch starts and
       stops. Everything else is kept only by this app, so a different browser
       will not see it. What Temporal shows is evidence now, not proof that the
-      command caused it.
+      command caused it. A write's local evidence is the host's own record, not
+      Temporal's: Prepared was written before the send, Accepted once Temporal
+      acknowledged it. The host also keeps an input digest with each receipt.
     </Text>
   </div>
   {#if receiptState.phase === 'ready'}
@@ -162,9 +164,13 @@
   noun="commands"
   shape={{
     kind: 'blocks',
-    blocks: Array.from({ length: 4 }, () => ({
-      height: [268, 323] as [number, number],
-      lines: 3,
+    // An entry is a title, a line of badges, a sentence and a few facts, so each placeholder is a
+    // short card and the three together read as the first entries of the list.
+    spaced: true,
+    blocks: Array.from({ length: 3 }, () => ({
+      height: [200, 240] as [number, number],
+      lines: 4,
+      as: 'card' as const,
     })),
   }}
   empty={{

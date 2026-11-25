@@ -162,7 +162,7 @@ test('on the chooser the menu shows the first profile pages, the profile the pag
     { id: 'staging' },
     local,
   ]);
-  expect(model.heading).toBe('Connection staging');
+  expect(model.heading).toBe('Pages for staging');
   expect(model.items.map((item) => item.label)).toEqual(connectionPages);
   expect(
     model.items.filter((item) => item.active).map((item) => item.id),

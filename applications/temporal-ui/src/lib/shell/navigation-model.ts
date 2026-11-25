@@ -109,7 +109,7 @@ export function buildNavigation(
     };
   }
   return {
-    heading: connectionId === undefined ? `Connection ${chosen}` : 'Connection',
+    heading: connectionId === undefined ? `Pages for ${chosen}` : 'Connection',
     items: itemsAt('connection', { connectionId: chosen }, current),
   };
 }

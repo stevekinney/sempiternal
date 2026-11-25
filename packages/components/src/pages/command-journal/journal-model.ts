@@ -154,9 +154,9 @@ function detailOfCommand(command: TabCommand, state: string): string {
   const kept = command.receipt;
   if (command.status === 'success') {
     if (command.operation === 'workflow.update' && kept !== undefined)
-      return 'Accepted by the workflow. The host kept a receipt for this exact-Run Update before it sent it, and updated the receipt once Temporal accepted it.';
+      return 'Accepted by the workflow.';
     if (command.operation === 'batch.start' && kept !== undefined)
-      return 'Applied from a reviewed plan. The host kept a receipt for this batch start before it sent it, and updated it once Temporal accepted it.';
+      return 'Applied from a reviewed plan.';
     if (command.operation === 'workflow.signal')
       return "Accepted. Waiting to see the signal in the run's history.";
     return 'Accepted. Waiting to see the effect in Temporal.';

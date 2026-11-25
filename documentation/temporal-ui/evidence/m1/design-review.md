@@ -16,7 +16,7 @@ root#signed-out-hosted-only | not-applicable | Not applicable under local trust
 root#one-connection-and-one-namespace | departure | root-signed-out-rule
 root#a-remembered-namespace-that-still-exists-and-still | departure | root-signed-out-rule
 root#anything-else-which-shows-the-connection-chooser | departure | root-signed-out-rule
-connections#layout | departure | example-controls-removed, loading-reserves-a-typical-row-count
+connections#layout | departure | example-controls-removed, loading-reserves-a-typical-row-count, connections-capabilities-section-last
 connections#a-doctor-check-that-fails-such-as-tls | match
 connections#a-skipped-check-such-as-a-profile-with | match
 connections#a-connection-you-can-reach-but-cannot-list | match

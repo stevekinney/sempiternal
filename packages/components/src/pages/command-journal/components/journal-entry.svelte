@@ -197,7 +197,7 @@
   {/if}
   {#if entry.write !== undefined && receiptsAvailable}
     <DescriptionList
-      stack
+      variant="two-column"
       items={[
         {
           term: 'Write',
@@ -218,21 +218,13 @@
                 ? 'Could not be read'
                 : 'Reading the host’s receipt',
         },
-        ...(inspection.status === 'done' && inspection.state !== 'not-found'
-          ? [
-              {
-                term: 'Input digest',
-                definition: 'Kept by the host with the receipt',
-              },
-            ]
-          : []),
       ]}
     />
   {/if}
   {#if entry.reconcile === undefined}
     <!-- Nothing to check: the "Kept by this app" badge already says so, once. -->
   {:else}
-    {#if inspection.status === 'done' && (inspectionRequested || check.status === 'done')}
+    {#if inspection.status === 'done' && inspectionRequested}
       <Text variant="caption" as="p">
         {writeReceiptCopy[inspection.state].label}: {writeReceiptCopy[
           inspection.state
