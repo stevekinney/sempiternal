@@ -8,6 +8,7 @@
   import { getTemporalUiHost } from '../../../host/context.js';
   import {
     describeOperationPlan,
+    withTargetFacts,
     type FactItem,
     type PlanFacts,
   } from '../../../lib/plan-facts.js';
@@ -52,21 +53,11 @@
     const facts = describeOperationPlan(plan);
     const evidence: FactItem[] = [
       {
-        term: 'Resource',
-        definition: {
-          type: 'code',
-          value: `cluster connection ${cluster.name}`,
-        },
-      },
-      {
         term: 'State',
         definition: cluster.connectionEnabled ? 'Connected' : 'Disconnected',
       },
     ];
-    return {
-      ...facts,
-      items: [...facts.items.slice(0, 1), ...evidence, ...facts.items.slice(1)],
-    };
+    return withTargetFacts(facts, evidence);
   }
 </script>
 

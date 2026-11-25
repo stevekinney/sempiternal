@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
+import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { createRawSnippet } from 'svelte';
 import FitTable from '../../src/components/fit-table.svelte';
 
 const rows = [{ id: 'one', name: 'orders', action: 'Delete' }];
@@ -31,10 +31,6 @@ test('a column without controls stays a plain cell', async () => {
       ?.hasAttribute('data-cinder-controls'),
   ).toBe(false);
 });
-
-const reviewSnippet = createRawSnippet(() => ({
-  render: () => '<p>Review of payments</p>',
-}));
 
 test('the linked row is one continuous fill on the row, not on each stacked cell', async () => {
   const screen = await render(FitTable, {
@@ -91,7 +87,7 @@ test('the linked row is one continuous fill on the row, not on each stacked cell
   expect(table.scrollWidth).toBeLessThanOrEqual(table.clientWidth);
 });
 
-test('a review opens as a child row under the highlighted row, with no rule between them', async () => {
+test('the row under review is the only row marked, as the current row, and no row is added for the review', async () => {
   const screen = await render(FitTable, {
     caption: 'Endpoints',
     columns: [
@@ -103,25 +99,73 @@ test('a review opens as a child row under the highlighted row, with no rule betw
       { id: 'two', name: 'refunds', version: '1' },
     ],
     reviewId: 'one',
-    review: reviewSnippet,
   });
   const rows = [...screen.container.querySelectorAll('tbody tr')];
+  expect(rows).toHaveLength(2);
   expect(rows.map((row) => row.hasAttribute('data-reviewing'))).toEqual([
     true,
     false,
+  ]);
+  expect(rows[0]?.hasAttribute('data-cinder-current')).toBe(true);
+  expect(rows[1]?.hasAttribute('data-cinder-current')).toBe(false);
+  expect(getComputedStyle(rows[0] as HTMLElement).backgroundColor).not.toBe(
+    'rgba(0, 0, 0, 0)',
+  );
+  expect(getComputedStyle(rows[1] as HTMLElement).backgroundColor).toBe(
+    'rgba(0, 0, 0, 0)',
+  );
+  expect(
+    screen.container
+      .querySelector('table')
+      ?.hasAttribute('data-reviewing-table'),
+  ).toBe(true);
+});
+
+test('while a review is open the optional columns are hidden, header and cells together, and the table stays a table', async () => {
+  const screen = await render(FitTable, {
+    caption: 'Namespaces',
+    columns: [
+      { key: 'name', label: 'Name', rowHeader: true },
+      { key: 'keeps', label: 'Keeps runs', optional: 'narrow' },
+      { key: 'archive', label: 'Archives to', optional: true },
+      { key: 'action', label: 'Action' },
+    ],
+    rows: [{ id: 'one', name: 'orders', keeps: '30 days', archive: 'Off' }],
+    reviewId: 'one',
+  });
+  // The hiding applies where the table is a table, at 900px and wider.
+  await page.viewport(1000, 800);
+  const hidden = (selector: string) =>
+    [...screen.container.querySelectorAll(selector)].map(
+      (cell) => getComputedStyle(cell).display === 'none',
+    );
+  // The always-optional column is hidden in the header and in its cells; the others are not.
+  await expect
+    .poll(() => hidden('thead th'))
+    .toEqual([false, expect.any(Boolean), true, false]);
+  expect(hidden('tbody th, tbody td')).toEqual([
+    false,
+    expect.any(Boolean),
+    true,
     false,
   ]);
-  expect(rows[0]?.getAttribute('aria-current')).toBe('true');
-  expect(rows[1]?.hasAttribute('data-review')).toBe(true);
-  expect(rows[1]?.textContent).toContain('Review of payments');
-  // The review row spans every column, and the row it belongs to has no line under it.
-  expect(rows[1]?.querySelector('td')?.getAttribute('colspan')).toBe('2');
   expect(
-    getComputedStyle(rows[0]?.querySelector('th, td') as HTMLElement)
-      .borderBlockEndColor,
-  ).toBe('rgba(0, 0, 0, 0)');
-  expect(getComputedStyle(rows[0] as HTMLElement).backgroundColor).toBe(
-    getComputedStyle(rows[1] as HTMLElement).backgroundColor,
-  );
-  expect(rows[2]?.hasAttribute('data-review')).toBe(false);
+    screen.container
+      .querySelector('table')
+      ?.hasAttribute('data-cinder-stacked'),
+  ).toBe(false);
+  await page.viewport(414, 896);
+});
+
+test('a table with no review keeps every column', async () => {
+  const screen = await render(FitTable, {
+    caption: 'Namespaces',
+    columns: [
+      { key: 'name', label: 'Name', rowHeader: true },
+      { key: 'archive', label: 'Archives to', optional: true },
+    ],
+    rows: [{ id: 'one', name: 'orders', archive: 'Off' }],
+  });
+  for (const cell of screen.container.querySelectorAll('th, td'))
+    expect(getComputedStyle(cell).display).not.toBe('none');
 });

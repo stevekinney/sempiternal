@@ -204,13 +204,13 @@ describe('PlanReview', () => {
     const directButton = screen
       .getByRole('button', { name: 'Run it directly' })
       .element() as HTMLElement;
-    // Apply is the one filled button: the destructive two-press face (Cinder draws it soft at rest
-    // and solid once armed). The direct command is a ghost button, so it can never out-weigh it.
+    // Apply is the one filled button: the destructive two-press face, a solid danger button. The
+    // direct command is a secondary button, so it can never out-weigh it.
     expect(apply.className).toMatch(/button-variant-(soft-danger|danger)/);
-    expect(directButton.className).toContain('button-variant-ghost');
+    expect(directButton.className).toContain('button-variant-secondary');
     expect(
       document.querySelectorAll(
-        '.review .button-variant-primary, .review .button-variant-danger, .review .button-variant-soft-danger',
+        '[data-plan-review] .button-variant-primary, [data-plan-review] .button-variant-danger, [data-plan-review] .button-variant-soft-danger',
       ),
     ).toHaveLength(1);
     expect(apply.getBoundingClientRect().left).toBeGreaterThan(
@@ -222,13 +222,27 @@ describe('PlanReview', () => {
     );
   });
 
-  test('on a phone the primary is on top of the stack', async () => {
-    await page.viewport(390, 844);
+  test('the actions share one line, and stack with the primary on top only below 22rem', async () => {
     const { transport } = inMemoryTransport();
-    const screen = await render(PlanReviewHost, {
-      transport,
-      direct: { dispatch: 'direct' as const, run: async () => ({}) },
-    });
+    const direct = { dispatch: 'direct' as const, run: async () => ({}) };
+    for (const width of [1280, 390]) {
+      await page.viewport(width, 844);
+      const screen = await render(PlanReviewHost, { transport, direct });
+      await applyReady(screen);
+      const apply = screen
+        .getByRole('button', { name: 'Apply plan: Delete schedule' })
+        .element()
+        .getBoundingClientRect();
+      const directRect = screen
+        .getByRole('button', { name: 'Run it directly' })
+        .element()
+        .getBoundingClientRect();
+      expect(apply.top, `${width}px`).toBeCloseTo(directRect.top, -1);
+      expect(apply.left, `${width}px`).toBeGreaterThan(directRect.left);
+      await screen.unmount();
+    }
+    await page.viewport(336, 844);
+    const screen = await render(PlanReviewHost, { transport, direct });
     await applyReady(screen);
     const apply = screen
       .getByRole('button', { name: 'Apply plan: Delete schedule' })
@@ -239,7 +253,79 @@ describe('PlanReview', () => {
       .element()
       .getBoundingClientRect();
     expect(apply.bottom).toBeLessThanOrEqual(directRect.top);
-    expect(apply.width).toBeCloseTo(directRect.width, 0);
+  });
+
+  test('the review is a drawer: a non-modal panel at 900px and wider, a modal sheet below', async () => {
+    const { transport } = inMemoryTransport();
+    await page.viewport(1280, 800);
+    const wide = await render(PlanReviewHost, { transport });
+    await applyReady(wide);
+    const panel = document.querySelector('[data-plan-review]');
+    expect(panel?.getAttribute('data-cinder-modal')).toBe('false');
+    expect(
+      panel
+        ?.querySelector('.cinder-drawer__panel')
+        ?.getAttribute('data-cinder-placement'),
+    ).toBe('right');
+    expect(panel?.closest('table')).toBeNull();
+    await wide.unmount();
+    await page.viewport(390, 844);
+    const narrow = await render(PlanReviewHost, { transport });
+    await applyReady(narrow);
+    const sheet = document.querySelector('dialog[data-cinder-modal="true"]');
+    expect(
+      sheet
+        ?.querySelector('.cinder-drawer__panel')
+        ?.getAttribute('data-cinder-placement'),
+    ).toBe('bottom');
+  });
+
+  test('the body is a plain-sentence title, one-line facts, a 32 plus 32 digest with a copy control, and the three lists', async () => {
+    await page.viewport(1280, 800);
+    const { transport } = inMemoryTransport();
+    const screen = await render(PlanReviewHost, { transport });
+    await applyReady(screen);
+    const title = document.querySelector('#review-title');
+    expect(title?.textContent?.trim()).toBe('Delete schedule nightly');
+    expect(title?.querySelector('code')?.textContent).toBe('nightly');
+    // No Acts on row for one exact target, and no row that repeats the title.
+    const terms = [...document.querySelectorAll('[data-plan-review] dt')].map(
+      (term) => term.textContent?.trim().replace(/\s+/g, ' '),
+    );
+    expect(terms).toEqual(['Prepared', 'Digest Copy the plan digest']);
+    for (const pair of document.querySelectorAll('[data-plan-review] dt')) {
+      if (pair.closest('.digest-row') !== null) continue;
+      const value = pair.nextElementSibling as HTMLElement;
+      expect(
+        Math.abs(
+          pair.getBoundingClientRect().top - value.getBoundingClientRect().top,
+        ),
+      ).toBeLessThan(4);
+    }
+    // The digest is 64 characters in a block 32 characters wide: two even lines of monospace.
+    const digestBlock = document.querySelector('.digest') as HTMLElement;
+    expect(digestBlock.textContent).toBe(digest);
+    expect(getComputedStyle(digestBlock).fontFamily).toMatch(/mono/i);
+    const lineHeight = Number.parseFloat(
+      getComputedStyle(digestBlock).lineHeight,
+    );
+    expect(
+      Math.round(digestBlock.getBoundingClientRect().height / lineHeight),
+    ).toBe(2);
+    expect(
+      document.querySelector('[data-plan-review] dt .cinder-copy-button'),
+    ).not.toBeNull();
+    const headings = [
+      ...document.querySelectorAll('[data-plan-review] h3'),
+    ].map((heading) => heading.textContent);
+    expect(headings).toEqual([
+      'If you apply it',
+      'What this plan does not cover',
+    ]);
+    // The state-can-change caveat is not repeated in every review.
+    expect(bodyText()).not.toMatch(/state can still change/);
+    for (const item of document.querySelectorAll('[data-plan-review] .list li'))
+      expect(getComputedStyle(item).fontWeight).toBe('400');
   });
 
   test('the armed labels say what the second press does', async () => {
@@ -321,7 +407,16 @@ describe('PlanReview', () => {
     expect(link.element().getAttribute('href')).toBe(
       '/connections/local/command-journal',
     );
-    expect(page.getByRole('button').elements()).toHaveLength(0);
+    // Only the drawer's own ways to close it remain: nothing sends the request again.
+    expect(
+      page
+        .getByRole('button')
+        .elements()
+        .map(
+          (button) =>
+            button.getAttribute('aria-label') ?? button.textContent?.trim(),
+        ),
+    ).toEqual(['Close review', 'Copy the plan digest', 'Close']);
     expect(bodyText()).not.toMatch(/retry|try again/i);
     expect(calls.filter((call) => call.id === 'plan.apply')).toHaveLength(1);
   });

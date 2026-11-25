@@ -4,7 +4,8 @@
   // which owns the keyboard and focus behavior. A quiet one is for an action that sits beside a
   // primary one: Cinder's two-press InlineConfirm always draws a filled button and has no variant,
   // so the quiet presentation keeps the same two-press contract (arm, three seconds to confirm,
-  // Escape or a changed request disarms) on a ghost Button, which cannot out-weigh the filled one.
+  // Escape or a changed request disarms) on a secondary Button, which cannot out-weigh the filled
+  // one. It says what the second press does in its own label, so the row keeps to one line.
   import { Button, InlineConfirm } from '@lostgradient/cinder';
 
   let {
@@ -25,7 +26,7 @@
     /** Changes whenever the thing being confirmed changes, which disarms the control. */
     requestKey: string;
     destructive?: boolean;
-    /** A ghost button, for an action that sits beside the filled one. */
+    /** A secondary button, for an action that sits beside the filled one. */
     quiet?: boolean;
     disabled?: boolean;
     onConfirm: () => void;
@@ -63,7 +64,7 @@
 {#if quiet}
   <span class="quiet">
     <Button
-      variant="ghost"
+      variant="secondary"
       size="sm"
       {disabled}
       label={armed ? armedLabel : label}
@@ -75,7 +76,9 @@
         }
       }}
     />
-    {#if armed}<span class="hint" role="status">{armedHint}</span>{/if}
+    {#if armed}<span class="visually-hidden" role="status">
+        {armedHint}
+      </span>{/if}
   </span>
 {:else}
   <InlineConfirm
@@ -93,12 +96,14 @@
 <style>
   .quiet {
     display: inline-flex;
-    flex-wrap: wrap;
-    gap: var(--cinder-space-2) var(--cinder-space-3);
     align-items: center;
   }
-  .hint {
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-font-size-sm, 0.875rem);
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 </style>

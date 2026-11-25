@@ -2,6 +2,7 @@
   import { Button, Drawer } from '@lostgradient/cinder';
   import type { Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
+  import { reviewPanel } from '@temporal-toolkit/components';
   import type { ConnectionProfile } from '#lib/server/profiles.js';
   import Navigation from './navigation.svelte';
   import { buildNavigation, phoneNavigationLabel } from './navigation-model.js';
@@ -25,6 +26,12 @@
   const scope = $derived(scopeOf(pathname));
   const model = $derived(buildNavigation(scope, profiles));
   const narrow = new MediaQuery('max-width: 899px', false);
+  // Below 1500px a review beside the page leaves too little room for the page rail as well, so
+  // while a review is open the pages move into the menu, the way they do on a phone.
+  const medium = new MediaQuery('max-width: 1499px', false);
+  const compact = new MediaQuery('max-width: 1279px', false);
+  const reviewOpen = $derived(reviewPanel.open && !narrow.current);
+  const railless = $derived(narrow.current || (reviewOpen && medium.current));
 
   let drawerOpen = $state(false);
   let menuAnchor = $state<HTMLElement | null>(null);
@@ -35,7 +42,7 @@
     drawerOpen = false;
   });
   $effect(() => {
-    if (!narrow.current) drawerOpen = false;
+    if (!railless) drawerOpen = false;
   });
 
   // A page link closes the drawer so the page it opens is what the person sees.
@@ -44,7 +51,11 @@
   }
 </script>
 
-<div class="shell">
+<div
+  class="shell"
+  data-review={reviewOpen ? '' : undefined}
+  style:--review-width={compact.current ? '384px' : '448px'}
+>
   <header class="top" class:narrow={narrow.current}>
     <div class="brand">
       <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
@@ -69,7 +80,7 @@
         scope.connectionId !== undefined &&
         navigate(namespaceTarget(pathname, scope.connectionId, name))}
     />
-    {#if narrow.current}
+    {#if railless}
       <span bind:this={menuAnchor} class="menu-anchor">
         <Button
           iconOnly
@@ -99,8 +110,8 @@
     {/if}
   </header>
 
-  <div class="body" class:narrow={narrow.current}>
-    {#if narrow.current}
+  <div class="body" class:narrow={railless}>
+    {#if railless}
       <Drawer
         bind:open={drawerOpen}
         title={phoneNavigationLabel}
@@ -134,6 +145,16 @@
     flex-direction: column;
     gap: var(--cinder-space-5);
   }
+  /* A review open beside the list takes the viewport's right edge; the page leaves that room. */
+  .shell[data-review] {
+    padding-inline-end: max(
+      var(--cinder-space-4),
+      calc(
+        var(--review-width) + var(--cinder-space-5) -
+          (100vw - min(100vw, 1320px)) / 2
+      )
+    );
+  }
   /* One row of app chrome. Every item centres on the row, so the brand, the scope control and the
      menu button share one centre line at every pointer. */
   .top {
@@ -157,7 +178,9 @@
     padding-block-start: var(--cinder-space-2);
     margin-block-start: calc(var(--cinder-space-2) * -1);
   }
-  .top.narrow .menu-anchor {
+  /* The menu button sits at the end of the row whenever the pages are in the menu, on a phone or
+     while a review has taken the page rail's room. */
+  .menu-anchor {
     margin-inline-start: auto;
   }
   .brand {

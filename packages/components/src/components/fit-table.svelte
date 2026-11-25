@@ -1,8 +1,10 @@
 <script lang="ts">
   // Read-only rows in Cinder's `fit` Table, which wraps long values and stacks into a list of rows
   // on a narrow container instead of scrolling sideways. A row may carry `<key>Href` to make that
-  // cell a link. A review opens as a child row right under the row it belongs to, which is
-  // highlighted, so it reads as that row's child and never as a separate block beside the table.
+  // cell a link. A review opens in a drawer beside the list (`PlanReview`), never inside the table:
+  // the row it belongs to is marked as the current row and nothing else is tinted. While a review
+  // is open the table keeps its columns and drops the ones marked `optional`, so it stays a table
+  // at 1000px instead of stacking.
   import type { Snippet } from 'svelte';
   import { Link, Table } from '@lostgradient/cinder';
 
@@ -21,7 +23,14 @@
      * gives the controls a line of their own when the table stacks, so a row link cannot cover them.
      */
     controls?: boolean | 'fit';
+    /**
+     * Hidden (`display: none`, header and cells together) while a review is open beside the list,
+     * so the table stays a table. `'narrow'` hides it only below 1100px, `true` at every width.
+     */
+    optional?: boolean | 'narrow';
   };
+  const optionalOf = (column: Column) =>
+    column.optional === 'narrow' ? 'narrow' : column.optional ? '' : undefined;
   let {
     caption,
     columns,
@@ -30,7 +39,6 @@
     cell,
     linkedId,
     reviewId,
-    review,
   }: {
     caption: string;
     columns: Column[];
@@ -41,10 +49,8 @@
     >;
     /** The row a link named: it is marked and scrolled into view when the page opens. */
     linkedId?: string;
-    /** The row whose plan is under review. It is highlighted, and `review` opens in a row right under it. */
+    /** The row whose plan is under review. Only that row is marked, as Table's current row; the review opens beside the list. */
     reviewId?: string | null;
-    /** The review itself, drawn as a child row that spans the table. */
-    review?: Snippet;
   } = $props();
 
   let root = $state<HTMLElement>();
@@ -60,10 +66,16 @@
 </script>
 
 <div class="fit" bind:this={root}>
-  <Table {caption} fit stackBelow="640px">
+  <Table
+    {caption}
+    fit
+    stackBelow={reviewId ? '400px' : '640px'}
+    data-reviewing-table={reviewId ? '' : undefined}
+  >
     <Table.Header>
       <Table.Row>
         {#each columns as column (column.key)}<Table.HeaderCell
+            data-optional={optionalOf(column)}
             style={column.width ? `--column-width: ${column.width}` : undefined}
           >
             {column.label}
@@ -77,6 +89,7 @@
             <Table.Cell
               as={column.rowHeader ? 'th' : 'td'}
               controls={column.controls ?? false}
+              data-optional={optionalOf(column)}
             >
               {#if cell && column.custom}{@render cell({
                   row,
@@ -93,15 +106,8 @@
             </Table.Cell>
           {/each}
         {/snippet}
-        {#if reviewId && review && String(row.id) === reviewId}
-          <Table.Row aria-current="true" data-reviewing="">
-            {@render cells()}
-          </Table.Row>
-          <Table.Row data-review="">
-            <Table.Cell as="td" colspan={columns.length}>
-              {@render review()}
-            </Table.Cell>
-          </Table.Row>
+        {#if reviewId && String(row.id) === reviewId}
+          <Table.Row current data-reviewing="">{@render cells()}</Table.Row>
         {:else if linkedId !== undefined && String(row.id) === linkedId}
           <Table.Row aria-current="true" data-linked="">
             {@render cells()}
@@ -115,28 +121,28 @@
 </div>
 
 <style>
-  /* The row a link named, or the row under review, reads as selected, the way a selected row does
-     elsewhere in Cinder. The fill is on the row, not its cells: on a phone each cell is its own
-     block, and filling them leaves unpainted gaps between them. */
-  .fit :global(tr[data-linked]),
-  .fit :global(tr[data-reviewing]),
-  .fit :global(tr[data-review]) {
+  /* The row a link named reads as selected, the way a selected row does elsewhere in Cinder. The
+     fill is on the row, not its cells: on a phone each cell is its own block, and filling them
+     leaves unpainted gaps between them. */
+  .fit :global(tr[data-linked]) {
     background: var(--cinder-selected-background);
   }
-  /* A row under review and its review are one block: no line between them, and the review's cell
-     takes no inset of its own, so the review reads as that row's child. */
-  .fit :global(tr[data-reviewing]),
-  .fit :global(tr[data-reviewing] > *) {
-    border-block-end-color: transparent;
-  }
-  .fit :global(tr[data-review] > td) {
-    padding: 0;
+  /* The row under review is Table's current row, with a stronger tint than Cinder's 8%, which is
+     too faint beside an open review. It marks the row only: no region around it is tinted, and no
+     stripe is drawn, because the table's surface is rounded. */
+  .fit :global(.cinder-table .cinder-table__row[data-reviewing]),
+  .fit :global(.cinder-table .cinder-table__row[data-reviewing]:hover) {
+    background: color-mix(
+      in oklch,
+      var(--cinder-accent-solid),
+      transparent 82%
+    );
   }
 
   /* On a phone the rows are flat lines between hairlines. Cinder insets each row's text 16px from
      its hairlines, which left the text 16px in from the page heading above it. The text takes the
-     heading's edge in every table that stacks. A highlighted row has a surface, so it keeps a step
-     of padding and its review runs edge to edge under it. */
+     heading's edge in every table that stacks. A marked row has a surface, so it keeps a step of
+     padding. */
   .fit
     :global(
       .cinder-table[data-cinder-stack-card]
@@ -151,24 +157,45 @@
         .cinder-table__body
         .cinder-table__row:is([data-linked], [data-reviewing])
     ) {
-    /* A highlighted row has a visible surface, so its text steps in off the tint's edge. */
     padding-inline: var(--cinder-space-3);
-  }
-  .fit
-    :global(
-      .cinder-table[data-cinder-stack-card] tr[data-review] > td::before
-    ) {
-    content: none;
   }
   /* A column width applies where the table is a table; below that the rows stack and need none. */
   @media (min-width: 900px) {
     .fit :global(thead th[style*='--column-width']) {
       inline-size: var(--column-width);
     }
+    /* While a review is open beside the list the table keeps its columns and drops the optional
+       ones, so it is still a table at 1000px. */
+    .fit :global(.cinder-table[data-reviewing-table] [data-optional='']) {
+      display: none;
+    }
+  }
+  @media (min-width: 900px) and (max-width: 1099px) {
+    .fit :global(.cinder-table[data-reviewing-table] [data-optional='narrow']) {
+      display: none;
+    }
+  }
+  /* A row's action shows its whole label: the column widens to the button instead of clipping it. */
+  .fit :global(.cinder-table td .cinder-button) {
+    min-inline-size: max-content;
+  }
+  /* The last column keeps its button clear of the table's edge. */
+  .fit
+    :global(
+      .cinder-table:not([data-cinder-stack-card]) td:last-child .cinder-button
+    ) {
+    margin-inline-end: var(--cinder-space-2);
   }
   .value {
     font-family: var(--cinder-font-mono);
     font-size: 0.95em;
     overflow-wrap: anywhere;
+  }
+  /* While a review is open an identifier stays whole where the table is a table. */
+  .fit
+    :global(
+      .cinder-table[data-reviewing-table]:not([data-cinder-stack-card]) .value
+    ) {
+    white-space: nowrap;
   }
 </style>

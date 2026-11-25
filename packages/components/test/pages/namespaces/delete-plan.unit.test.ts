@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import type { OperationPlan } from 'temporal-web';
-import { describeDeletePlan } from '../../../src/pages/namespaces/operations.js';
+import {
+  deletePlanCopy,
+  describeDeletePlan,
+} from '../../../src/pages/namespaces/operations.js';
 
 function plan(stateCode: number | undefined): OperationPlan {
   return {
@@ -27,19 +30,11 @@ function plan(stateCode: number | undefined): OperationPlan {
 }
 
 describe('describeDeletePlan', () => {
-  test('follows the prototype order with a monospace resource', () => {
-    const { items } = describeDeletePlan(plan(1));
-    expect(items.map((item) => item.term)).toEqual([
-      'Acts on',
-      'Resource',
-      'State',
-      'Prepared',
-      'Digest',
-    ]);
-    expect(items[1]).toEqual({
-      term: 'Resource',
-      definition: { type: 'code', value: 'namespace lab' },
-    });
+  test('shows the state and the lifetime, and no row that repeats the title or pads a single target', () => {
+    const facts = describeDeletePlan(plan(1));
+    expect(facts.items.map((item) => item.term)).toEqual(['State', 'Prepared']);
+    expect(facts.items[0]).toEqual({ term: 'State', definition: 'Registered' });
+    expect(facts.digest).toBe('d'.repeat(64));
   });
 
   test('omits the state when the plan recorded none or an unknown one', () => {
@@ -50,10 +45,10 @@ describe('describeDeletePlan', () => {
     }
   });
 
-  test('adds the irreversibility after the limits the plan carries', () => {
+  test('keeps only the limits the plan carries, because the irreversibility is one of the effects', () => {
     expect(describeDeletePlan(plan(2)).limitations).toEqual([
       'Apply is not atomic.',
-      'Deleting a namespace cannot be undone.',
     ]);
+    expect(deletePlanCopy('lab').effects).toContain('This cannot be undone.');
   });
 });

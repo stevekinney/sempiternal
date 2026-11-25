@@ -9,6 +9,7 @@
   import Address from '../../components/address.svelte';
   import ErrorMessage from '../../components/error-message.svelte';
   import FitTable from '../../components/fit-table.svelte';
+  import ReviewOpener from '../../components/review-opener.svelte';
   import ReadFailure from '../../components/read-failure.svelte';
   import StateGate from '../../components/state-gate.svelte';
   import StatusBadge from '../../components/status-badge.svelte';
@@ -169,14 +170,18 @@
       columns={[
         { key: 'name', label: 'Cluster', rowHeader: true, monospace: true },
         { key: 'role', label: 'Role', custom: true },
-        { key: 'address', label: 'Address', custom: true },
+        { key: 'address', label: 'Address', custom: true, optional: true },
         { key: 'connection', label: 'Connection', custom: true },
-        { key: 'replication', label: 'Replication', custom: true },
+        {
+          key: 'replication',
+          label: 'Replication',
+          custom: true,
+          optional: true,
+        },
         { key: 'actions', label: 'Actions', custom: true },
       ]}
       rows={shownRows}
       reviewId={reviewing === undefined ? null : (reviewedSnapshot?.id ?? null)}
-      review={reviewPanel as Snippet}
     >
       {#snippet cell({ row, key, value })}
         {@const cluster = row.cluster as Cluster}
@@ -204,11 +209,10 @@
           {:else if row.role === 'This cluster'}
             <span class="muted">This server</span>
           {:else if row.role !== undefined}
-            <Button
-              variant="secondary"
-              size="sm"
+            <ReviewOpener
               label="Review removing"
-              aria-label={`Review removing ${cluster.name}`}
+              ariaLabel={`Review removing ${cluster.name}`}
+              active={reviewing?.name === cluster.name}
               onclick={() => openReview(row)}
             />
           {/if}
@@ -217,6 +221,8 @@
     </FitTable>
   </StateGate>
 {/if}
+
+{@render reviewPanel()}
 
 {#snippet emptyIcon()}
   <svg

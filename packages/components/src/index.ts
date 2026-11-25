@@ -12,5 +12,11 @@ export {
   hostEnables,
 } from './lib/capability.js';
 export type { CapabilityKind } from './lib/capability.js';
-export { describeOperationPlan, type PlanFacts } from './lib/plan-facts.js';
+export {
+  describeOperationPlan,
+  withTargetFacts,
+  type FactItem,
+  type PlanFacts,
+} from './lib/plan-facts.js';
 export { toneOf, type Tone } from './lib/status-tone.js';
+export { reviewPanel } from './lib/review-panel.svelte.js';

@@ -18,6 +18,7 @@
   import CapabilityReason from '../../components/capability-reason.svelte';
   import ErrorMessage from '../../components/error-message.svelte';
   import PlanReview from '../../components/plan-review.svelte';
+  import ReviewOpener from '../../components/review-opener.svelte';
   import StateGate from '../../components/state-gate.svelte';
   import StatusBadge from '../../components/status-badge.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
@@ -107,9 +108,14 @@
   const columns = [
     { key: 'name', label: 'Namespace', rowHeader: true },
     { key: 'state', label: 'State', custom: true },
-    { key: 'retention', label: 'Keeps runs' },
-    { key: 'archival', label: 'Archives to', custom: true },
-    { key: 'description', label: 'Description', custom: true },
+    { key: 'retention', label: 'Keeps runs', optional: 'narrow' as const },
+    { key: 'archival', label: 'Archives to', custom: true, optional: true },
+    {
+      key: 'description',
+      label: 'Description',
+      custom: true,
+      optional: true,
+    },
     { key: 'actions', label: 'Actions', custom: true },
   ];
 
@@ -251,7 +257,6 @@
       {columns}
       rows={shownRows}
       reviewId={reviewing}
-      review={reviewPanel as Snippet}
     >
       {#snippet cell({ row, key, value })}
         {#if key === 'state'}
@@ -280,11 +285,10 @@
             <span class="muted">No longer listed</span>
           {:else if canReviewDelete(row as NamespaceRow)}
             <span class="action">
-              <Button
-                variant="secondary"
-                size="sm"
+              <ReviewOpener
                 label="Review delete"
-                aria-label={`Review delete of ${row.name}`}
+                ariaLabel={`Review delete of ${row.name}`}
+                active={reviewing === row.name}
                 disabled={held(String(row.name))}
                 onclick={() => openReview(row)}
               />
@@ -299,6 +303,8 @@
     </FitTable>
   </StateGate>
 {/if}
+
+{@render reviewPanel()}
 
 {#snippet emptyIcon()}
   <svg

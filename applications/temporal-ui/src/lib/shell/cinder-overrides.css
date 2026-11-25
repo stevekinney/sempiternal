@@ -29,4 +29,10 @@
   .cinder-description-list__row[data-cinder-linked] dd {
     flex-wrap: nowrap;
   }
+
+  /* A spotlight's value is status text, not a link: it takes the heading colour, and the status
+     tone stays on its dot and label. */
+  .cinder-spotlight__value {
+    color: var(--cinder-text-default);
+  }
 }

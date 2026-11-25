@@ -8,6 +8,7 @@
   import { getTemporalUiHost } from '../../../host/context.js';
   import {
     describeOperationPlan,
+    withTargetFacts,
     type FactItem,
     type PlanFacts,
   } from '../../../lib/plan-facts.js';
@@ -53,19 +54,12 @@
     const facts = describeOperationPlan(plan);
     const evidence: FactItem[] = [
       {
-        term: 'Resource',
-        definition: { type: 'code', value: `Nexus endpoint ${endpoint.name}` },
-      },
-      {
         term: 'Version',
         definition: `v${endpoint.version}, the version you reviewed`,
       },
       { term: 'Endpoint ID', definition: { type: 'code', value: endpoint.id } },
     ];
-    return {
-      ...facts,
-      items: [...facts.items.slice(0, 1), ...evidence, ...facts.items.slice(1)],
-    };
+    return withTargetFacts(facts, evidence);
   }
 </script>
 
@@ -80,7 +74,10 @@
       resource: endpoint.name,
       action: 'Delete endpoint',
       operation: 'nexus-endpoint.delete',
-      effects: ['Removes the endpoint. Calls to it fail from then on.'],
+      effects: [
+        'Removes the endpoint. Calls to it fail from then on.',
+        'Temporal checks the version you reviewed and refuses the delete if the endpoint changed since.',
+      ],
       observed: {
         label: 'Seen in Temporal',
         detail: `Temporal no longer lists ${endpoint.name}`,

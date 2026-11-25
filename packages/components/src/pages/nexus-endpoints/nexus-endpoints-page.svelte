@@ -15,6 +15,7 @@
   import { getTemporalTransport } from 'temporal-svelte';
   import ErrorMessage from '../../components/error-message.svelte';
   import FitTable from '../../components/fit-table.svelte';
+  import ReviewOpener from '../../components/review-opener.svelte';
   import ReadFailure from '../../components/read-failure.svelte';
   import StateGate from '../../components/state-gate.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
@@ -190,14 +191,25 @@
           custom: true,
           width: '20%',
         },
-        { key: 'kind', label: 'Handled by', custom: true, width: '16%' },
+        {
+          key: 'kind',
+          label: 'Handled by',
+          custom: true,
+          width: '16%',
+          optional: true,
+        },
         { key: 'target', label: 'Routes to', custom: true, width: '34%' },
-        { key: 'version', label: 'Version', custom: true, width: '9%' },
+        {
+          key: 'version',
+          label: 'Version',
+          custom: true,
+          width: '9%',
+          optional: true,
+        },
         { key: 'actions', label: 'Actions', custom: true, width: '21%' },
       ]}
       rows={shownRows}
       reviewId={reviewing?.id ?? null}
-      review={reviewPanel as Snippet}
       {...selected === undefined ? {} : { linkedId: selected }}
     >
       {#snippet cell({ row, key, value })}
@@ -233,11 +245,10 @@
             <span class="muted">No longer listed</span>
           {:else}
             <span class="action">
-              <Button
-                variant="secondary"
-                size="sm"
+              <ReviewOpener
                 label="Review deleting"
-                aria-label={`Review deleting ${endpoint.name}`}
+                ariaLabel={`Review deleting ${endpoint.name}`}
+                active={reviewing?.id === endpoint.id}
                 onclick={() => openReview(row)}
               />
             </span>
@@ -247,6 +258,8 @@
     </FitTable>
   </StateGate>
 {/if}
+
+{@render reviewPanel()}
 
 {#snippet emptyIcon()}
   <svg

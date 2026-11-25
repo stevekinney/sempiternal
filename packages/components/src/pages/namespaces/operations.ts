@@ -1,5 +1,9 @@
 import type { OperationPlan } from 'temporal-web';
-import { describeOperationPlan, type PlanFacts } from '../../lib/plan-facts.js';
+import {
+  describeOperationPlan,
+  withTargetFacts,
+  type PlanFacts,
+} from '../../lib/plan-facts.js';
 import {
   operationPlanDriver,
   type PlanDriver,
@@ -14,6 +18,7 @@ export function deletePlanCopy(name: string) {
     operation: 'namespace.delete',
     effects: [
       `Removes ${name} and, after the deletion runs, every workflow, schedule and history in it.`,
+      'This cannot be undone.',
     ],
     observed: {
       label: 'Seen in Temporal',
@@ -51,31 +56,18 @@ const stateWords: Record<number, string> = {
 };
 
 /**
- * What the review shows for a delete: the selection, then the target and the state the plan was prepared against, then
- * the plan's own limits followed by the one this operation adds, which no plan carries.
+ * What the review shows for a delete: the state the plan was prepared against, then its lifetime and
+ * digest, and the plan's own limits. The title already names the namespace, so no row repeats it, and
+ * "cannot be undone" is one of the review's effects.
  */
 export function describeDeletePlan(plan: OperationPlan): PlanFacts {
   const facts = describeOperationPlan(plan);
-  const input = plan.request.input as { namespace: string };
   const stateCode = plan.preconditions.find(
     (precondition) => precondition.stateCode !== undefined,
   )?.stateCode;
   const state = stateCode === undefined ? undefined : stateWords[stateCode];
-  const prepared = facts.items.findIndex((item) => item.term === 'Prepared');
-  return {
-    ...facts,
-    items: [
-      ...facts.items.slice(0, prepared),
-      {
-        term: 'Resource',
-        definition: { type: 'code', value: `namespace ${input.namespace}` },
-      },
-      ...(state === undefined ? [] : [{ term: 'State', definition: state }]),
-      ...facts.items.slice(prepared),
-    ],
-    limitations: [
-      ...(facts.limitations ?? []),
-      'Deleting a namespace cannot be undone.',
-    ],
-  };
+  return withTargetFacts(
+    facts,
+    state === undefined ? [] : [{ term: 'State', definition: state }],
+  );
 }
