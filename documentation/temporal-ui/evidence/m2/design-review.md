@@ -7,7 +7,7 @@ Each verdict compares the page captured from the stubbed app by the visual proje
 Owner-approved change to prototype version 28 (cold review, item 4): the phone segment menu reads `Show: Workflows` where Cinder's `FilterBar` default reads `Status:`. The page sets `segmentsLabel="Show"`, a stubbed phone spec asserts it, and the prototype source already says `Show`.
 
 ```text
-executions#layout | departure | loading-reserves-a-typical-row-count, example-controls-removed, prototype-annotation-chrome-not-shipped, executions-example-captions-read-real-data, executions-standalone-segments-from-counts, executions-workflow-id-links-the-run, executions-headline-count-follows-the-read, executions-select-all-is-a-row-on-phones, executions-filter-placeholder-is-short, executions-start-workflow-id-hint-says-where-it-comes-from
+executions#layout | departure | loading-reserves-a-typical-row-count, example-controls-removed, prototype-annotation-chrome-not-shipped, executions-example-captions-read-real-data, executions-standalone-segments-from-counts, executions-workflow-id-links-the-run, executions-headline-count-follows-the-read, executions-select-all-is-a-row-on-phones, executions-filter-placeholder-is-short, executions-start-workflow-id-hint-says-where-it-comes-from, executions-phone-selection-checkbox-at-row-end
 executions#a-query-the-server-rejects-with-its-message | departure | executions-server-rejection-is-a-callout
 executions#no-results-for-a-filter | departure | executions-no-results-uses-the-empty-state
 executions#a-built-in-view-which-cannot-be-changed | departure | example-controls-removed

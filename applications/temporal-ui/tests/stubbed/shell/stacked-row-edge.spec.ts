@@ -19,6 +19,11 @@ import {
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
 import { visit } from '../../support/navigation.ts';
+import {
+  chainHandlers,
+  chainPath,
+  shortChain,
+} from '../../fixtures/workflow-chain/stub-data.ts';
 
 // Rows that stack on a phone share the page's left edge: the text of a stacked table row and of a
 // stacked detail row starts where the page heading starts, so one pattern serves every page. A row
@@ -75,6 +80,12 @@ const pages: {
     path: executionsPath,
     handlers: baseHandlers(searchPages([orders(5)])),
     kinds: ['table row'],
+  },
+  {
+    name: 'workflow chain',
+    path: chainPath,
+    handlers: chainHandlers({ runs: shortChain }),
+    kinds: ['detail row'],
   },
   {
     name: 'standalone activity',

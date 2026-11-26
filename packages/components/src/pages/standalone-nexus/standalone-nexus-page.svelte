@@ -458,7 +458,7 @@
       </Section>
     </div>
     <aside class="rail" aria-label="Operation details">
-      <DescriptionList variant="two-column" stack {items} />
+      <DescriptionList stack {items} />
     </aside>
   </div>
 {:else if detail.initialError}
@@ -570,6 +570,11 @@
   @media (max-width: 1100px) {
     .detail {
       grid-template-columns: minmax(0, 1fr);
+    }
+    /* Under the entries the rail is a plain list on the page's own edge, like the callouts and
+       tables above it; Cinder's default rows inset their text 12px from it. */
+    .rail :global(.cinder-description-list__row) {
+      padding-inline: 0;
     }
   }
   /* An entry's time stays beside its title on one line, as in the prototype, where the title keeps

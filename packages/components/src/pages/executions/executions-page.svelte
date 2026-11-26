@@ -770,6 +770,16 @@
     position: relative;
     z-index: 1;
   }
+  /* The checkbox's 44px touch target reaches 13px past its box, and the table clips what is past its
+     edge, so a row that holds one keeps a larger inset at its end than the application's stacked
+     row rule gives. */
+  .page
+    :global(
+      .cinder-table[data-cinder-stack-card]
+        .cinder-table__row:has(> .cinder-table__cell--selection)
+    ) {
+    padding-inline-end: var(--cinder-space-4);
+  }
   .page
     :global(
       .cinder-table[data-cinder-stack-card]
