@@ -25,6 +25,96 @@ export const codeSentence = (code: string | undefined) =>
     ? 'The read failed'
     : (statusCodeText[code] ?? 'The read failed');
 
+/** The same sentences for a group that failed alike, so one line can speak for every row. */
+export const statusCodeTextMany: Readonly<Record<string, string>> = {
+  FORBIDDEN: 'This connection is not allowed to read them',
+  NOT_FOUND: 'The server does not know these runs',
+  DEADLINE_EXCEEDED: 'The reads ran out of time',
+  UNAVAILABLE: 'The server did not answer',
+  UNAUTHENTICATED: 'The connection is not signed in',
+  UNSUPPORTED: 'The server does not implement these reads',
+  INTERNAL: 'The reads failed inside the host',
+};
+export const codeSentenceMany = (code: string | undefined) =>
+  code === undefined
+    ? 'The reads failed'
+    : (statusCodeTextMany[code] ?? 'The reads failed');
+
+/**
+ * The one code every row of a table failed with, when there are at least two rows and none
+ * answered alike. A table like that says it once instead of printing it on every row. A mix of
+ * codes, or a row that answered, leaves each row to say its own.
+ */
+export function sharedFailureCode(
+  rows: readonly { observed: boolean; code: string }[],
+): string | undefined {
+  if (rows.length < 2) return undefined;
+  const first = rows[0];
+  if (first === undefined || first.observed) return undefined;
+  return rows.every((row) => !row.observed && row.code === first.code)
+    ? first.code
+    : undefined;
+}
+
+/**
+ * The words beside the snapshot's number. A tone that is not online needs a reason, and the two
+ * readings that carry none of their own in the headline (a check failed while every read answered,
+ * and a host with no doctor handler) are named here, where the dot is.
+ */
+export function snapshotLabel(
+  number: number,
+  counts: { failed: number; needsHost: number },
+  failingCheck: boolean,
+): string {
+  if (counts.failed === 0 && failingCheck)
+    return `Snapshot ${number}, a check failed`;
+  if (counts.failed === 0 && counts.needsHost > 0)
+    return `Snapshot ${number}, no doctor handler`;
+  return `Snapshot ${number}`;
+}
+
+export type FoundSegment = { text: string; identifier: boolean };
+
+const addressPattern =
+  /(?:\b\d{1,3}(?:\.\d{1,3}){3}|\blocalhost|\b[a-z0-9-]+(?:\.[a-z0-9-]+)+|\[[0-9a-f:]+\]):\d{1,5}\b/giu;
+
+/**
+ * A line a diagnosis wrote, cut so every address and the namespace it names can be set in
+ * monospace like every other identifier the page prints. An address is `host:port`; the namespace
+ * is the page's own, matched only where the line says `namespace` right before it, so the word
+ * `default` in "by default" stays prose.
+ */
+export function foundSegments(text: string, namespace: string): FoundSegment[] {
+  const found: { start: number; end: number }[] = [];
+  for (const match of text.matchAll(addressPattern))
+    found.push({ start: match.index, end: match.index + match[0].length });
+  if (namespace !== '') {
+    const escaped = namespace.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+    const own = new RegExp(`(?<=\\bnamespace\\s)${escaped}(?![\\w.-])`, 'giu');
+    for (const match of text.matchAll(own)) {
+      const start = match.index;
+      const end = start + match[0].length;
+      if (!found.some((span) => start < span.end && end > span.start))
+        found.push({ start, end });
+    }
+  }
+  found.sort((a, b) => a.start - b.start);
+  const segments: FoundSegment[] = [];
+  let cursor = 0;
+  for (const span of found) {
+    if (span.start > cursor)
+      segments.push({
+        text: text.slice(cursor, span.start),
+        identifier: false,
+      });
+    segments.push({ text: text.slice(span.start, span.end), identifier: true });
+    cursor = span.end;
+  }
+  if (cursor < text.length)
+    segments.push({ text: text.slice(cursor), identifier: false });
+  return segments;
+}
+
 type ChildState = 'observed' | 'unavailable' | 'host-configuration-required';
 
 /** How many child reads answered, needed host configuration, or failed. */

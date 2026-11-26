@@ -178,12 +178,57 @@ test('[project-status] every child fails and the page still reports each failure
     ),
   });
   await expect(page.getByText('0 of 9 reads answered')).toBeVisible();
+  // Three queues and five runs failed alike, so each table says it once, above its rows, and the
+  // rows are only the names that were asked about.
+  const queuesNone = page.locator('.cinder-callout', {
+    hasText: 'None of the Task Queues answered',
+  });
+  await expect(queuesNone).toContainText(
+    'The server did not answer. UNAVAILABLE',
+  );
+  await expect(queueTable(page).getByRole('row')).toHaveCount(4);
+  await expect(queueTable(page).getByText('UNAVAILABLE')).toHaveCount(0);
+  const runsNone = page.locator('.cinder-callout', {
+    hasText: 'None of the Runs answered',
+  });
+  await expect(runsNone).toContainText(
+    'The server did not answer. UNAVAILABLE',
+  );
+  await expect(runTable(page).getByRole('row')).toHaveCount(6);
+  // One line per table, not one per row: two callouts say UNAVAILABLE and no row does.
+  await expect(page.locator('[data-error-code="UNAVAILABLE"]')).toHaveCount(2);
+});
+
+test('[project-status] every Run missing says so once, in the plural', async ({
+  page,
+}) => {
+  await open(page, {
+    runFailures: Object.fromEntries(
+      workflowIds.slice(0, 5).map((id) => [id, 'NOT_FOUND']),
+    ),
+  });
+  const none = page.locator('.cinder-callout', {
+    hasText: 'None of the Runs answered',
+  });
+  await expect(none).toContainText(
+    'The server does not know these runs. NOT_FOUND',
+  );
+  await expect(page.locator('[data-error-code="NOT_FOUND"]')).toHaveCount(1);
+});
+
+test('[project-status] rows that failed differently each keep their own sentence and code', async ({
+  page,
+}) => {
+  await open(page, {
+    runFailures: { 'run-1': 'NOT_FOUND', 'run-2': 'FORBIDDEN' },
+  });
+  await expect(page.getByText('None of the Runs answered')).toHaveCount(0);
   await expect(
-    queueTable(page).getByText('The server did not answer'),
-  ).toHaveCount(3);
+    runTable(page).getByRole('row', { name: /run-1/ }),
+  ).toContainText('NOT_FOUND');
   await expect(
-    runTable(page).getByText('The server did not answer'),
-  ).toHaveCount(5);
+    runTable(page).getByRole('row', { name: /run-2/ }),
+  ).toContainText('FORBIDDEN');
 });
 
 test('[project-status] an empty selection is valid and sends a snapshot with no queues and no runs', async ({
@@ -202,7 +247,7 @@ test('[project-status] an empty selection is valid and sends a snapshot with no 
   expect(last?.executions).toEqual([]);
   await expect(
     page.getByText(
-      'No Task Queue is selected. The snapshot still reports the connection and any Runs.',
+      'No Task Queue is selected. Pick one below to see it in the next snapshot.',
     ),
   ).toBeVisible();
   await expect(page.getByText('No Run is selected.')).toBeVisible();
@@ -350,6 +395,12 @@ test('[project-status] while the first snapshot is taken it shows a placeholder 
       ),
     );
   const placeholderTops = await sectionTop();
+  const takeButton = page.getByRole('button', { name: 'Take a new snapshot' });
+  const buttonTop = (await takeButton.boundingBox())?.y ?? -1;
+  const placeholderPicks = await page
+    .locator('[data-state-gate="loading"]')
+    .last()
+    .boundingBox();
   await expect(
     page.locator('[data-state-gate="loading"]').last(),
   ).toContainText('Loading what to sample');
@@ -362,6 +413,19 @@ test('[project-status] while the first snapshot is taken it shows a placeholder 
       0,
     );
   });
+  expect(
+    (await takeButton.boundingBox())?.y,
+    'Take a new snapshot stays where it was',
+  ).toBeCloseTo(buttonTop, 0);
+  const loadedPicks = await page.locator('.picks').boundingBox();
+  expect(
+    loadedPicks?.y,
+    'the picks start where their placeholder did',
+  ).toBeCloseTo(placeholderPicks?.y ?? -1, 0);
+  expect(
+    loadedPicks?.height,
+    'the picks are as tall as their placeholder',
+  ).toBeCloseTo(placeholderPicks?.height ?? -1, 0);
   const after = await page.getByRole('heading', { level: 1 }).boundingBox();
   const noticeAfter = await page
     .locator('.cinder-callout', {
@@ -467,4 +531,67 @@ test('[project-status] the callout shares the heading start edge and the table e
     (table?.x ?? 0) + (table?.width ?? 0),
     0,
   );
+});
+
+test('[project-status] addresses and the namespace in what a check found are monospace, and the prose around them is not', async ({
+  page,
+}) => {
+  await open(page);
+  const checks = page.getByRole('table', { name: 'Connection checks' });
+  const connectivity = checks.getByRole('row', { name: /Connectivity/ });
+  await expect(
+    connectivity.locator('code', { hasText: '127.0.0.1:7233' }),
+  ).toHaveCSS('font-family', /mono/i);
+  await expect(
+    checks
+      .getByRole('row', { name: /Namespace/ })
+      .locator('code', { hasText: 'default' }),
+  ).toHaveCSS('font-family', /mono/i);
+  await expect(connectivity.getByText(/^Connected to/)).not.toHaveCSS(
+    'font-family',
+    /mono/i,
+  );
+});
+
+test('[project-status] every section sits one section gap under what is above it', async ({
+  page,
+}) => {
+  await open(page);
+  const gaps = await page.evaluate(() => {
+    const main = document.querySelector('main');
+    const container = document.querySelector('main .sections');
+    if (main === null || container === null) throw new Error('No sections');
+    const sections = [...container.children];
+    const measured = sections.map((section, index) => {
+      const above =
+        index === 0 ? container.previousElementSibling : sections[index - 1];
+      return (
+        section.getBoundingClientRect().top -
+        (above?.getBoundingClientRect().bottom ?? 0)
+      );
+    });
+    return {
+      pageGap: parseFloat(getComputedStyle(main).rowGap),
+      first: parseFloat(getComputedStyle(container).marginTop),
+      measured,
+    };
+  });
+  expect(gaps.measured.length).toBe(4);
+  for (const gap of gaps.measured) {
+    expect(gap).toBeCloseTo(gaps.pageGap + gaps.first, 0);
+  }
+});
+
+test('[project-status] the snapshot label says why the dot is not online when the headline cannot', async ({
+  page,
+}) => {
+  await open(page, { doctor: 'failed' });
+  await expect(page.getByText('Snapshot 1, a check failed')).toBeVisible();
+});
+
+test('[project-status] a host with no doctor handler says so beside the snapshot number', async ({
+  page,
+}) => {
+  await open(page, { doctor: 'none' });
+  await expect(page.getByText('Snapshot 1, no doctor handler')).toBeVisible();
 });

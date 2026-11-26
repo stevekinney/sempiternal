@@ -209,11 +209,23 @@
     }
   }
 
-  // A built-in view's line opens the sentence, so its first word is capitalised; a saved view's
-  // follows its `Saved here` label.
-  const windowSentence = (seconds: number | undefined, opens: boolean) => {
-    const text = windowText(seconds);
-    return opens ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : text;
+  // A view's line is whole sentences: its window, then what it holds or where it is used. A saved
+  // view says it is saved here first; a built-in one is said to be read-only once, by the section.
+  const capitalised = (text: string) =>
+    `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+  const viewSentence = (view: {
+    name: string;
+    builtIn: boolean;
+    sinceSeconds?: number | undefined;
+  }) => {
+    const window = `${capitalised(windowText(view.sinceSeconds))}.`;
+    const detail =
+      view.name === recentFailuresView && failedRow !== undefined
+        ? ' The first row above.'
+        : view.name === 'task-issues'
+          ? ' Open runs with a task problem the server reports.'
+          : '';
+    return `${view.builtIn ? '' : 'Saved here. '}${window}${detail}`;
   };
 
   const projectStatusHref = $derived(
@@ -284,7 +296,7 @@
     spaced: true,
     blocks: [
       { height: [84, 105], lines: 3, as: 'headline' },
-      { height: [334, 407], lines: 5, as: 'grouped' },
+      { height: [334, 407], lines: 5, as: 'grouped', header: true },
     ],
   }}
   empty={{
@@ -345,118 +357,122 @@
 </StateGate>
 
 {#if gateState === 'loaded' && rows.length > 0}
-  <Section
-    title="Views behind these"
-    level={2}
-    description="Each is a saved Visibility query. Open one to run it in Executions. Built-in views are read-only."
-  >
-    {#if configured === true}
-      {#if views.initialError}
+  <!-- One section gap under the list, the same step as between sections elsewhere. -->
+  <div class="sections">
+    <Section
+      title="Views behind these"
+      level={2}
+      description={configured === false
+        ? undefined
+        : 'Saved Visibility queries. Open one to run it. Built-in views are read-only.'}
+    >
+      {#if configured === true}
+        {#if views.initialError}
+          <ReadFailure
+            error={views.initialError}
+            heading="Views"
+            onretry={() => void views.refresh().catch(() => undefined)}
+          />
+        {:else}
+          <GroupedList>
+            {#each viewRows as view (view.name)}
+              <GroupedListItem href={viewHref(view.name)} titleLines={2}>
+                {#snippet title()}<code>{view.name}</code>{/snippet}
+                {#snippet subtitle()}{viewSentence(view)}{/snippet}
+              </GroupedListItem>
+            {/each}
+          </GroupedList>
+          {#if viewRows.some((view) => view.name === recentFailuresView)}
+            <div class="enrich">
+              <Toggle
+                id="view-enrichment"
+                label="Look closer at the runs behind recent-failures"
+                bind:checked={enrich}
+              />
+              {#if !enrich}
+                <Footnote>
+                  Looking closer reads the first 20 rows of the view, each as
+                  its own exact Run.
+                </Footnote>
+              {:else}
+                <div class="enriched">
+                  {#if enriched.initialError}
+                    <ReadFailure
+                      error={enriched.initialError}
+                      heading="The view"
+                      onretry={() =>
+                        void enriched.refresh().catch(() => undefined)}
+                    />
+                  {:else}
+                    <StateGate
+                      state={enriched.result === undefined
+                        ? 'loading'
+                        : 'loaded'}
+                      noun="the runs behind recent-failures"
+                      shape={{
+                        kind: 'table',
+                        labels: ['Workflow ID', 'Type', 'Details'],
+                        rows: 3,
+                        row: [69, 120],
+                      }}
+                    >
+                      {#if enriched.result !== undefined}
+                        <EnrichmentTable
+                          view={recentFailuresView}
+                          rows={enriched.result.data.rows}
+                          runHref={(row) =>
+                            resolveLink(host().links, 'run-now', {
+                              connectionId,
+                              namespace,
+                              workflowId: row.workflowId,
+                              runId: row.runId,
+                            })}
+                        />
+                      {/if}
+                    </StateGate>
+                    {#if enriched.result !== undefined}
+                      <Footnote>
+                        The first {enriched.result.data.rows.length}{enriched
+                          .result.data.pageSize >
+                        enriched.result.data.rows.length
+                          ? ` of ${enriched.result.data.pageSize}`
+                          : ''} rows of the view, each read as its own exact Run,
+                        so one can be refused without hiding the others.
+                      </Footnote>
+                    {/if}
+                  {/if}
+                </div>
+              {/if}
+            </div>
+          {/if}
+        {/if}
+      {:else if configured === false}
+        <Callout variant="neutral" title="Saved views are not configured here">
+          Start the CLI and MCP with <code>--views-directory PATH</code> to list,
+          save and run views. Until then, each row above links to the plain query
+          behind it.
+        </Callout>
+      {:else if viewsConfigured.initialError}
         <ReadFailure
-          error={views.initialError}
-          heading="Views"
-          onretry={() => void views.refresh().catch(() => undefined)}
+          error={viewsConfigured.initialError}
+          heading="Saved views"
+          onretry={() => void viewsConfigured.refresh().catch(() => undefined)}
         />
       {:else}
-        <GroupedList>
-          {#each viewRows as view (view.name)}
-            <GroupedListItem href={viewHref(view.name)} titleLines={2}>
-              {#snippet title()}<code>{view.name}</code>{/snippet}
-              {#snippet subtitle()}{view.builtIn
-                  ? ''
-                  : 'Saved here, '}{windowSentence(
-                  view.sinceSeconds,
-                  view.builtIn,
-                )}{#if view.name === recentFailuresView && failedRow !== undefined},
-                  the first row above{:else if view.name === 'task-issues'},
-                  open runs the server reports a task problem for{/if}{/snippet}
-            </GroupedListItem>
-          {/each}
-        </GroupedList>
-        {#if viewRows.some((view) => view.name === recentFailuresView)}
-          <div class="enrich">
-            <Toggle
-              id="view-enrichment"
-              label="Look closer at the runs behind recent-failures"
-              bind:checked={enrich}
-            />
-            {#if !enrich}
-              <Footnote>
-                Looking closer reads the first 20 rows of the view, each as its
-                own exact Run.
-              </Footnote>
-            {:else}
-              <div class="enriched">
-                {#if enriched.initialError}
-                  <ReadFailure
-                    error={enriched.initialError}
-                    heading="The view"
-                    onretry={() =>
-                      void enriched.refresh().catch(() => undefined)}
-                  />
-                {:else}
-                  <StateGate
-                    state={enriched.result === undefined ? 'loading' : 'loaded'}
-                    noun="the runs behind recent-failures"
-                    shape={{
-                      kind: 'table',
-                      labels: ['Workflow ID', 'Type', 'Details'],
-                      rows: 3,
-                      row: [69, 120],
-                    }}
-                  >
-                    {#if enriched.result !== undefined}
-                      <EnrichmentTable
-                        view={recentFailuresView}
-                        rows={enriched.result.data.rows}
-                        runHref={(row) =>
-                          resolveLink(host().links, 'run-now', {
-                            connectionId,
-                            namespace,
-                            workflowId: row.workflowId,
-                            runId: row.runId,
-                          })}
-                      />
-                    {/if}
-                  </StateGate>
-                  {#if enriched.result !== undefined}
-                    <Footnote>
-                      The first {enriched.result.data.rows.length}{enriched
-                        .result.data.pageSize > enriched.result.data.rows.length
-                        ? ` of ${enriched.result.data.pageSize}`
-                        : ''} rows of the view, each read as its own exact Run, so
-                      one can be refused without hiding the others.
-                    </Footnote>
-                  {/if}
-                {/if}
-              </div>
-            {/if}
-          </div>
-        {/if}
+        <StateGate
+          state="loading"
+          noun="saved views"
+          shape={{ kind: 'grouped', rows: 2 }}
+        />
       {/if}
-    {:else if configured === false}
-      <Callout variant="neutral" title="Saved views are not configured here">
-        Start the CLI and MCP with <code>--views-directory PATH</code> to list, save
-        and run views. Until then, each row above links to the plain query behind
-        it.
-      </Callout>
-    {:else if viewsConfigured.initialError}
-      <ReadFailure
-        error={viewsConfigured.initialError}
-        heading="Saved views"
-        onretry={() => void viewsConfigured.refresh().catch(() => undefined)}
-      />
-    {:else}
-      <StateGate
-        state="loading"
-        noun="saved views"
-        shape={{ kind: 'grouped', rows: 2 }}
-      />
-    {/if}
-  </Section>
+    </Section>
+  </div>
 {/if}
 
 <style>
+  .sections {
+    margin-block-start: var(--cinder-space-8);
+  }
   .enrich {
     display: grid;
     margin-block-start: var(--cinder-space-4);

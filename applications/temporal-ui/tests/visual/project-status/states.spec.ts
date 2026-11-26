@@ -1,7 +1,10 @@
 import { expect, type Page } from '@playwright/test';
 import { defineVisualChecks } from '../../support/define-visual-checks.ts';
 import { hold } from '../../support/hold.ts';
-import { installGatewayStub } from '../../support/gateway-stub.ts';
+import {
+  installGatewayStub,
+  type StubAnswer,
+} from '../../support/gateway-stub.ts';
 import {
   queueNames,
   scenario,
@@ -86,5 +89,91 @@ defineVisualChecks({
   }),
   ready: async (page) => {
     await expect(page.getByText('0 of 9 reads answered')).toBeVisible();
+  },
+});
+
+const choose = (page: Page, name: string) =>
+  page.getByRole('checkbox', { name, exact: true });
+
+// Nothing picked: the Task Queues and Runs sections say so in one sentence each.
+defineVisualChecks({
+  routeId: 'project-status-no-selection',
+  path,
+  fixture: answered({}),
+  ready: async (page) => {
+    await expect(page.getByText('9 of 9 reads answered')).toBeVisible();
+    for (const name of queueNames.slice(0, 3))
+      await choose(page, name).uncheck();
+    for (const id of workflowIds.slice(0, 5)) await choose(page, id).uncheck();
+    await page.getByRole('button', { name: 'Take a new snapshot' }).click();
+    await expect(page.getByText('No Task Queue is selected.')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+  },
+});
+
+// A pick changed after the snapshot, so the line under the headline says to refresh.
+defineVisualChecks({
+  routeId: 'project-status-stale-selection',
+  path,
+  fixture: answered({}),
+  ready: async (page) => {
+    await expect(page.getByText('9 of 9 reads answered')).toBeVisible();
+    await choose(page, 'search').check();
+    await expect(page.getByText('Refresh to include it.')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+  },
+});
+
+// A second snapshot held in flight: both buttons are disabled and the first snapshot stays.
+defineVisualChecks({
+  routeId: 'project-status-refreshing',
+  path,
+  fixture: async (page) => {
+    const handlers = statusHandlers(scenario());
+    const answer = handlers['connection.status'];
+    if (answer === undefined) throw new Error('No connection.status handler');
+    const pending = hold().released;
+    let calls = 0;
+    await installGatewayStub(page, {
+      ...handlers,
+      'connection.status': async (input) => {
+        calls += 1;
+        if (calls > 1) await pending;
+        return answer(input);
+      },
+    });
+  },
+  ready: async (page) => {
+    await expect(page.getByText('9 of 9 reads answered')).toBeVisible();
+    await page.getByRole('button', { name: 'Refresh snapshot' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Refresh snapshot' }),
+    ).toBeDisabled();
+  },
+});
+
+// The two lists that feed the picks cannot be read: each says so with its code, none is offered.
+defineVisualChecks({
+  routeId: 'project-status-picks-unreadable',
+  path,
+  fixture: async (page) => {
+    const unavailable = (): StubAnswer => ({
+      error: {
+        code: 'UNAVAILABLE' as const,
+        message: 'Temporal is down.',
+        retry: 'safe-to-retry' as const,
+        outcome: 'not-dispatched' as const,
+      },
+    });
+    await installGatewayStub(page, {
+      ...statusHandlers(scenario()),
+      'worker.list': unavailable,
+      'workflow.search': unavailable,
+    });
+  },
+  ready: async (page) => {
+    await expect(
+      page.getByText('Task Queue choices could not be read'),
+    ).toBeVisible();
   },
 });

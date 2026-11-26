@@ -232,7 +232,7 @@ test('[attention] with a views directory the built-in and saved views list with 
   // A built-in view's status is said once in the section's description, not on every row.
   await expect(views.getByText('Built in', { exact: false })).toHaveCount(0);
   await expect(entry(/failed-orders/)).toContainText(
-    'Saved here, the last 7 days',
+    'Saved here. The last 7 days.',
   );
   await expect(
     views.getByRole('link', { name: /failed-orders/ }),
@@ -266,6 +266,10 @@ test('[attention] without a views directory the Callout names --views-directory 
   expect(decodeURIComponent(href)).toContain('ExecutionStatus = "Failed"');
   await expect(page.getByRole('switch')).toHaveCount(0);
   await expect(page.getByText(/Example/)).toHaveCount(0);
+  // The section does not describe views it says are not there.
+  const views = page.getByRole('region', { name: 'Views behind these' });
+  await expect(views.getByText('Saved Visibility queries')).toHaveCount(0);
+  await expect(views.getByText('Built-in views are read-only')).toHaveCount(0);
 });
 
 const rowsOf = (count: number): StubExecution[] =>
@@ -535,4 +539,69 @@ test('[attention] the callout shares the heading start edge and the list end edg
     (list?.x ?? 0) + (list?.width ?? 0),
     0,
   );
+});
+
+test('[attention] the views section reads in whole sentences, its description holds one line, and a built-in row says its window and its job', async ({
+  page,
+}) => {
+  await open(page, busyState());
+  const views = page.getByRole('region', { name: 'Views behind these' });
+  await expect(
+    views.getByText(
+      'Saved Visibility queries. Open one to run it. Built-in views are read-only.',
+    ),
+  ).toBeVisible();
+  // Where there is room for it, the description holds one line. A phone wraps any sentence.
+  if ((page.viewportSize()?.width ?? 0) >= 1000) {
+    const description = views.locator('.cinder-section__description');
+    const lineHeight = await description.evaluate((element) =>
+      parseFloat(getComputedStyle(element).lineHeight),
+    );
+    const height = (await description.boundingBox())?.height ?? 0;
+    expect(height, 'the description is one line').toBeLessThan(
+      lineHeight * 1.5,
+    );
+  }
+  await expect(views).toContainText('The last day. The first row above.');
+  await expect(views).toContainText(
+    'No window. Open runs with a task problem the server reports.',
+  );
+});
+
+test('[attention] the workflow type in the enriched table is monospace, as it is on Project status', async ({
+  page,
+}) => {
+  await open(page, busyState());
+  await lookCloser(page);
+  const table = page.getByRole('table', {
+    name: 'First runs of the view recent-failures, with exact-Run details',
+  });
+  await expect(table.locator('td code', { hasText: 'retrying' })).toHaveCSS(
+    'font-family',
+    /mono/i,
+  );
+});
+
+test('[attention] the views section sits one section gap under the list', async ({
+  page,
+}) => {
+  await open(page, busyState());
+  await expect(page.getByText('5 things need you')).toBeVisible();
+  const measured = await page.evaluate(() => {
+    const main = document.querySelector('main');
+    const container = document.querySelector('main .sections');
+    const list = document.querySelector('.cinder-grouped-list');
+    if (main === null || container === null || list === null)
+      throw new Error('The page is missing a part');
+    const above = container.previousElementSibling;
+    return {
+      gap:
+        container.getBoundingClientRect().top -
+        (above?.getBoundingClientRect().bottom ?? 0),
+      expected:
+        parseFloat(getComputedStyle(main).rowGap) +
+        parseFloat(getComputedStyle(container).marginTop),
+    };
+  });
+  expect(measured.gap).toBeCloseTo(measured.expected, 0);
 });

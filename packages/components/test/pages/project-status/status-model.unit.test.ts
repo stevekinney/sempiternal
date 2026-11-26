@@ -2,6 +2,10 @@ import { describe, expect, test } from 'vitest';
 import {
   closedText,
   codeSentence,
+  codeSentenceMany,
+  foundSegments,
+  sharedFailureCode,
+  snapshotLabel,
   headline,
   snapshotTone,
   queueFindings,
@@ -98,5 +102,67 @@ describe('project status model', () => {
     expect(snapshotTone(counts(9, 0, 0), true)).toBe('warning');
     expect(snapshotTone(counts(8, 0, 1), false)).toBe('neutral');
     expect(snapshotTone(counts(0, 9, 0), false)).toBe('danger');
+  });
+
+  test('an address and the namespace a line names are identifiers, and prose around them is not', () => {
+    expect(
+      foundSegments('Connected to 127.0.0.1:7233 in 4 ms', 'default'),
+    ).toEqual([
+      { text: 'Connected to ', identifier: false },
+      { text: '127.0.0.1:7233', identifier: true },
+      { text: ' in 4 ms', identifier: false },
+    ]);
+    expect(foundSegments('Read namespace default', 'default')).toEqual([
+      { text: 'Read namespace ', identifier: false },
+      { text: 'default', identifier: true },
+    ]);
+    expect(
+      foundSegments('Dialled temporal.example.com:7233.', 'default'),
+    ).toEqual([
+      { text: 'Dialled ', identifier: false },
+      { text: 'temporal.example.com:7233', identifier: true },
+      { text: '.', identifier: false },
+    ]);
+    // The word alone, with no `namespace` before it, is prose.
+    expect(foundSegments('Used by default.', 'default')).toEqual([
+      { text: 'Used by default.', identifier: false },
+    ]);
+    expect(foundSegments('Nothing here.', 'default')).toEqual([
+      { text: 'Nothing here.', identifier: false },
+    ]);
+  });
+
+  test('a table says one failure once only when two or more rows failed with the same code', () => {
+    const failed = (code: string) => ({ observed: false, code });
+    const answered = { observed: true, code: '' };
+    expect(sharedFailureCode([failed('NOT_FOUND'), failed('NOT_FOUND')])).toBe(
+      'NOT_FOUND',
+    );
+    expect(sharedFailureCode([failed('NOT_FOUND')])).toBeUndefined();
+    expect(
+      sharedFailureCode([failed('NOT_FOUND'), failed('UNAVAILABLE')]),
+    ).toBeUndefined();
+    expect(sharedFailureCode([failed('NOT_FOUND'), answered])).toBeUndefined();
+    expect(sharedFailureCode([answered, failed('NOT_FOUND')])).toBeUndefined();
+    expect(sharedFailureCode([])).toBeUndefined();
+    expect(codeSentenceMany('NOT_FOUND')).toBe(
+      'The server does not know these runs',
+    );
+    expect(codeSentenceMany(undefined)).toBe('The reads failed');
+  });
+
+  test('the snapshot label names the reason for a tone only when the headline cannot', () => {
+    expect(snapshotLabel(1, { failed: 0, needsHost: 0 }, false)).toBe(
+      'Snapshot 1',
+    );
+    expect(snapshotLabel(2, { failed: 0, needsHost: 0 }, true)).toBe(
+      'Snapshot 2, a check failed',
+    );
+    expect(snapshotLabel(3, { failed: 0, needsHost: 1 }, false)).toBe(
+      'Snapshot 3, no doctor handler',
+    );
+    expect(snapshotLabel(4, { failed: 2, needsHost: 0 }, true)).toBe(
+      'Snapshot 4',
+    );
   });
 });

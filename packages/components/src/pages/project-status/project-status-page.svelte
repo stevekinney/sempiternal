@@ -11,6 +11,7 @@
     CheckboxGroup,
     PageHeader,
     Section,
+    Skeleton,
     Spotlight,
     Text,
   } from '@lostgradient/cinder';
@@ -34,12 +35,16 @@
     checkWord,
     closedText,
     codeSentence,
+    codeSentenceMany,
     defaultQueues,
     defaultRuns,
     headline,
     maxStatusQueues,
+    foundSegments,
     maxStatusRuns,
     queueFindings,
+    sharedFailureCode,
+    snapshotLabel,
     snapshotTone,
     statusWord,
     tally,
@@ -250,6 +255,17 @@
     })),
   );
 
+  // A table whose every row failed the same way says so once, above it, instead of on each row.
+  const sharedQueueFailure = $derived(sharedFailureCode(queueRows));
+  const sharedRunFailure = $derived(
+    sharedFailureCode(
+      runRows.map((row) => ({
+        observed: row.observed,
+        code: row.unavailableCode ?? 'UNKNOWN',
+      })),
+    ),
+  );
+
   // The sections hold their place while the first snapshot is taken, and the picks wait for it, so
   // nothing already drawn moves when it arrives. A refresh keeps the snapshot it replaces.
   const firstSnapshotPending = $derived(
@@ -271,6 +287,14 @@
   const runsDescription = (count: number) =>
     `${count} of ${maxStatusRuns} selected. Each is read as one exact Run.`;
   const connectionDescription = "Doctor's five read-only checks.";
+  // The picks hold the room the lists offered, once they have answered; before that, the room the
+  // limits allow.
+  const queuePlaceholderRows = $derived(
+    choicesSettled ? queueNames.length : maxStatusQueues,
+  );
+  const runPlaceholderRows = $derived(
+    choicesSettled ? offeredRuns.length : maxStatusRuns,
+  );
 
   // Runs the picker offers share one status in the usual case, so it is said once for the group
   // and a status shows on a row only where it differs.
@@ -285,6 +309,30 @@
 {#snippet description()}
   Namespace <code class="identifier">{namespace}</code>. One snapshot of the
   connection, the Task Queues you pick and the exact Runs you pick.
+{/snippet}
+
+{#snippet found(text: string)}
+  {#each foundSegments(text, namespace) as part, index (index)}{#if part.identifier}<code
+        class="identifier"
+      >
+        {part.text}
+      </code>{:else}{part.text}{/if}{/each}
+{/snippet}
+
+<!-- The picks while the snapshot is taken: the two real group headings over rows as tall as a
+     choice, as many as the lists offered, so What to sample and the button below it do not move. -->
+{#snippet placeholder()}
+  <div class="picks">
+    {#each [{ label: 'Task Queues', description: `Up to ${maxStatusQueues}.`, count: queuePlaceholderRows }, { label: 'Exact Runs', description: `Up to ${maxStatusRuns}.`, count: runPlaceholderRows }] as group (group.label)}
+      <CheckboxGroup label={group.label} description={group.description}>
+        {#each { length: group.count } as _, row (row)}
+          <span class="pick-placeholder">
+            <Skeleton height="1rem" width={row % 2 === 0 ? '70%' : '50%'} />
+          </span>
+        {/each}
+      </CheckboxGroup>
+    {/each}
+  </div>
 {/snippet}
 
 <PageHeader
@@ -333,53 +381,13 @@
         blocks: [{ height: [89, 107], lines: 3, as: 'headline' }],
       }}
     />
-    <Section title="Connection" level={2} description={connectionDescription}>
-      <StateGate
-        state="loading"
-        noun="the connection checks"
-        shape={{
-          kind: 'table',
-          labels: ['Check', 'Result', 'What it found'],
-          rows: 5,
-          row: [36.5, 96.7],
-        }}
-      />
-    </Section>
-    <Section
-      title="Task Queues"
-      level={2}
-      description={queuesDescription(queuesShown)}
-    >
-      <StateGate
-        state="loading"
-        noun="the Task Queues"
-        shape={{
-          kind: 'table',
-          labels: ['Task Queue', 'What it found'],
-          rows: queuesShown,
-          row: [56, 109.1],
-        }}
-      />
-    </Section>
-    <Section title="Runs" level={2} description={runsDescription(runsShown)}>
-      <StateGate
-        state="loading"
-        noun="the Runs"
-        shape={{
-          kind: 'table',
-          labels: ['Workflow ID', 'What it found'],
-          rows: runsShown,
-          row: [36.5, 70.3],
-        }}
-      />
-    </Section>
   {/if}
 {:else}
   <div class="focal">
     <Spotlight
       value={headline(counts.answered, counts.total)}
       status={tone}
-      statusLabel={`Snapshot ${snapshotNumber}`}
+      statusLabel={snapshotLabel(snapshotNumber, counts, failingCheck)}
     />
     <Footnote>
       Started {clock(snapshot.startedAt)}, finished {clock(
@@ -392,244 +400,340 @@
         </strong>{/if}
     </Footnote>
   </div>
-
-  {@const connection = snapshot.connection}
-  <Section
-    title="Connection"
-    level={2}
-    description={connection.state === 'observed' && !connection.data.ok
-      ? 'Doctor answered, and a check failed. The checks that depend on it were skipped, not failed.'
-      : connectionDescription}
-  >
-    {#if connection.state === 'host-configuration-required'}
-      <Callout
-        variant="neutral"
-        title="Connection diagnostics need host configuration"
-      >
-        The gateway behind this page has no doctor handler. This is not a failed
-        check.
-      </Callout>
-    {:else if connection.state !== 'observed'}
-      <Callout variant="warning" title="Connection diagnostics did not answer">
-        <ErrorMessage
-          message={codeSentence(connection.code)}
-          code={connection.code ?? 'UNKNOWN'}
-        >
-          The Task Queues and Runs below were read separately.
-        </ErrorMessage>
-      </Callout>
-    {:else if connection.state === 'observed'}
-      <FitTable
-        caption="Connection checks"
-        columns={[
-          { key: 'check', label: 'Check', rowHeader: true },
-          { key: 'status', label: 'Result', custom: true },
-          { key: 'message', label: 'What it found', custom: true },
-        ]}
-        rows={checkRows}
-      >
-        {#snippet cell({ key, value })}
-          {#if key === 'status'}
-            <StatusBadge
-              word={checkWord(value as 'pass' | 'fail' | 'skip')}
-              tone={value === 'pass'
-                ? 'success'
-                : value === 'fail'
-                  ? 'danger'
-                  : 'neutral'}
-            />
-          {:else}
-            <span class="wrap">{String(value)}</span>
-          {/if}
-        {/snippet}
-      </FitTable>
-    {/if}
-  </Section>
-
-  <Section
-    title="Task Queues"
-    level={2}
-    description={queuesDescription(queues.length)}
-  >
-    {#if queueRows.length === 0}
-      <Text>
-        No Task Queue is selected. The snapshot still reports the connection and
-        any Runs.
-      </Text>
-    {:else}
-      <FitTable
-        caption="Task Queues in this snapshot"
-        columns={[
-          {
-            key: 'queue',
-            label: 'Task Queue',
-            rowHeader: true,
-            monospace: true,
-          },
-          { key: 'found', label: 'What it found', custom: true },
-        ]}
-        rows={queueRows}
-      >
-        {#snippet cell({ row })}
-          {#if row.code !== ''}
-            <span class="wrap">
-              <StatusBadge word="Unavailable" tone="danger" />
-              <ErrorMessage
-                message={row.code === 'HOST_CONFIGURATION'
-                  ? 'The host needs configuration to read it'
-                  : codeSentence(row.unavailableCode as string | undefined)}
-                code={String(row.code)}
-              />
-            </span>
-          {:else}
-            {@const found = row.found as ReturnType<typeof queueFindings>}
-            <span class="wrap">
-              {found.summary}
-              {#if found.pollers !== undefined}
-                <Badge
-                  size="sm"
-                  variant={found.pollers === 0 ? 'warning' : 'neutral'}
-                >
-                  {found.pollers}
-                  {found.pollers === 1 ? 'poller' : 'pollers'}
-                </Badge>
-              {/if}
-              {#if found.backlog !== undefined}
-                <Text variant="caption" as="span">{found.backlog}</Text>
-              {/if}
-            </span>
-          {/if}
-        {/snippet}
-      </FitTable>
-    {/if}
-  </Section>
-
-  <Section title="Runs" level={2} description={runsDescription(runs.length)}>
-    {#if runRows.length === 0}
-      <Text>
-        No Run is selected. Pick exact Runs below to see each one's status in
-        the next snapshot.
-      </Text>
-    {:else}
-      <FitTable
-        caption="Exact Runs in this snapshot"
-        columns={[
-          {
-            key: 'run',
-            label: 'Workflow ID',
-            rowHeader: true,
-            monospace: true,
-          },
-          { key: 'status', label: 'What it found', custom: true },
-        ]}
-        rows={runRows}
-      >
-        {#snippet cell({ row, value })}
-          {#if !row.observed}
-            <span class="wrap">
-              <StatusBadge word="Unavailable" tone="danger" />
-              <ErrorMessage
-                message={codeSentence(
-                  row.unavailableCode as string | undefined,
-                )}
-                code={String(row.unavailableCode ?? 'UNKNOWN')}
-              />
-            </span>
-          {:else}
-            <span class="wrap">
-              <StatusBadge word={String(value)} />
-              {#if row.type !== ''}<code>
-                  {String(row.type)}
-                </code>{', '}{/if}<span class="closed">
-                {String(row.closed)}
-              </span>
-            </span>
-          {/if}
-        {/snippet}
-      </FitTable>
-    {/if}
-  </Section>
 {/if}
 
-<Section
-  title="What to sample"
-  level={2}
-  description="Picks apply to the next snapshot. The Task Queues offered are the ones the namespace's workers report."
->
-  <StateGate
-    state={picksState}
-    noun="what to sample"
-    shape={{
-      kind: 'blocks',
-      blocks: [{ height: [319.4, 915], lines: 6 }],
-    }}
+<!-- Every section, the picks included, sits one section gap from what is above it and from the
+     next, so the rhythm is the same whether a table, a caption or a placeholder comes before. -->
+<div class="sections">
+  {#if snapshot === undefined}
+    {#if failure === undefined}
+      <Section title="Connection" level={2} description={connectionDescription}>
+        <StateGate
+          state="loading"
+          noun="the connection checks"
+          shape={{
+            kind: 'table',
+            labels: ['Check', 'Result', 'What it found'],
+            rows: 5,
+            row: [36.5, 96.7],
+          }}
+        />
+      </Section>
+      <Section
+        title="Task Queues"
+        level={2}
+        description={queuesDescription(queuesShown)}
+      >
+        <StateGate
+          state="loading"
+          noun="the Task Queues"
+          shape={{
+            kind: 'table',
+            labels: ['Task Queue', 'What it found'],
+            rows: queuesShown,
+            row: [56, 109.1],
+          }}
+        />
+      </Section>
+      <Section title="Runs" level={2} description={runsDescription(runsShown)}>
+        <StateGate
+          state="loading"
+          noun="the Runs"
+          shape={{
+            kind: 'table',
+            labels: ['Workflow ID', 'What it found'],
+            rows: runsShown,
+            row: [36.5, 70.3],
+          }}
+        />
+      </Section>
+    {/if}
+  {:else}
+    {@const connection = snapshot.connection}
+    <Section
+      title="Connection"
+      level={2}
+      description={connection.state === 'observed' && !connection.data.ok
+        ? 'Doctor answered, and a check failed. The checks that depend on it were skipped, not failed.'
+        : connectionDescription}
+    >
+      {#if connection.state === 'host-configuration-required'}
+        <Callout
+          variant="neutral"
+          title="Connection diagnostics need host configuration"
+        >
+          The gateway behind this page has no doctor handler. This is not a
+          failed check.
+        </Callout>
+      {:else if connection.state !== 'observed'}
+        <Callout
+          variant="warning"
+          title="Connection diagnostics did not answer"
+        >
+          <ErrorMessage
+            message={codeSentence(connection.code)}
+            code={connection.code ?? 'UNKNOWN'}
+          >
+            The Task Queues and Runs below were read separately.
+          </ErrorMessage>
+        </Callout>
+      {:else if connection.state === 'observed'}
+        <FitTable
+          caption="Connection checks"
+          columns={[
+            { key: 'check', label: 'Check', rowHeader: true },
+            { key: 'status', label: 'Result', custom: true },
+            { key: 'message', label: 'What it found', custom: true },
+          ]}
+          rows={checkRows}
+        >
+          {#snippet cell({ key, value })}
+            {#if key === 'status'}
+              <StatusBadge
+                word={checkWord(value as 'pass' | 'fail' | 'skip')}
+                tone={value === 'pass'
+                  ? 'success'
+                  : value === 'fail'
+                    ? 'danger'
+                    : 'neutral'}
+              />
+            {:else}
+              <span class="wrap">{@render found(String(value))}</span>
+            {/if}
+          {/snippet}
+        </FitTable>
+      {/if}
+    </Section>
+
+    <Section
+      title="Task Queues"
+      level={2}
+      description={queuesDescription(queues.length)}
+    >
+      {#if queueRows.length === 0}
+        <Text>
+          No Task Queue is selected. Pick one below to see it in the next
+          snapshot.
+        </Text>
+      {:else}
+        <div class="together">
+          {#if sharedQueueFailure !== undefined}
+            <Callout variant="warning" title="None of the Task Queues answered">
+              <ErrorMessage
+                message={sharedQueueFailure === 'HOST_CONFIGURATION'
+                  ? 'The host needs configuration to read them'
+                  : codeSentenceMany(sharedQueueFailure)}
+                code={sharedQueueFailure}
+              />
+            </Callout>
+          {/if}
+          <FitTable
+            caption="Task Queues in this snapshot"
+            columns={[
+              {
+                key: 'queue',
+                label: 'Task Queue',
+                rowHeader: true,
+                monospace: true,
+              },
+              ...(sharedQueueFailure === undefined
+                ? [{ key: 'found', label: 'What it found', custom: true }]
+                : []),
+            ]}
+            rows={queueRows}
+          >
+            {#snippet cell({ row })}
+              {#if row.code !== ''}
+                <span class="wrap">
+                  <StatusBadge word="Unavailable" tone="danger" />
+                  <ErrorMessage
+                    message={row.code === 'HOST_CONFIGURATION'
+                      ? 'The host needs configuration to read it'
+                      : codeSentence(row.unavailableCode as string | undefined)}
+                    code={String(row.code)}
+                  />
+                </span>
+              {:else}
+                {@const findings = row.found as ReturnType<
+                  typeof queueFindings
+                >}
+                <span class="wrap">
+                  {@render found(findings.summary)}
+                  {#if findings.pollers !== undefined}
+                    <Badge
+                      size="sm"
+                      variant={findings.pollers === 0 ? 'warning' : 'neutral'}
+                    >
+                      {findings.pollers}
+                      {findings.pollers === 1 ? 'poller' : 'pollers'}
+                    </Badge>
+                  {/if}
+                  {#if findings.backlog !== undefined}
+                    <Text variant="caption" as="span">{findings.backlog}</Text>
+                  {/if}
+                </span>
+              {/if}
+            {/snippet}
+          </FitTable>
+        </div>
+      {/if}
+    </Section>
+
+    <Section title="Runs" level={2} description={runsDescription(runs.length)}>
+      {#if runRows.length === 0}
+        <Text>
+          No Run is selected. Pick exact Runs below to see each one's status in
+          the next snapshot.
+        </Text>
+      {:else}
+        <div class="together">
+          {#if sharedRunFailure !== undefined}
+            <Callout variant="warning" title="None of the Runs answered">
+              <ErrorMessage
+                message={codeSentenceMany(sharedRunFailure)}
+                code={sharedRunFailure}
+              />
+            </Callout>
+          {/if}
+          <FitTable
+            caption="Exact Runs in this snapshot"
+            columns={[
+              {
+                key: 'run',
+                label: 'Workflow ID',
+                rowHeader: true,
+                monospace: true,
+              },
+              ...(sharedRunFailure === undefined
+                ? [{ key: 'status', label: 'What it found', custom: true }]
+                : []),
+            ]}
+            rows={runRows}
+          >
+            {#snippet cell({ row, value })}
+              {#if !row.observed}
+                <span class="wrap">
+                  <StatusBadge word="Unavailable" tone="danger" />
+                  <ErrorMessage
+                    message={codeSentence(
+                      row.unavailableCode as string | undefined,
+                    )}
+                    code={String(row.unavailableCode ?? 'UNKNOWN')}
+                  />
+                </span>
+              {:else}
+                <span class="wrap">
+                  <StatusBadge word={String(value)} />
+                  {#if row.type !== ''}<code>
+                      {String(row.type)}
+                    </code>{', '}{/if}<span class="closed">
+                    {String(row.closed)}
+                  </span>
+                </span>
+              {/if}
+            {/snippet}
+          </FitTable>
+        </div>
+      {/if}
+    </Section>
+  {/if}
+
+  <Section
+    title="What to sample"
+    level={2}
+    description="Picks apply to the next snapshot. The Task Queues offered are the ones the namespace's workers report."
   >
-    <div class="picks">
-      <CheckboxGroup
-        label="Task Queues"
-        description={`Up to ${maxStatusQueues}. ${queues.length} selected.${queueFull ? ' That is the limit; clear one to pick another.' : ''}`}
-      >
-        {#each queueNames as name (name)}
-          <Checkbox
-            id={`pick-queue-${name}`}
-            label={name}
-            bind:checked={
-              () => !!queueChoice[name], (value) => (queueChoice[name] = value)
-            }
-            disabled={queueFull && !queueChoice[name]}
-          />
-        {/each}
-      </CheckboxGroup>
-      <CheckboxGroup
-        label="Exact Runs"
-        description={`Up to ${maxStatusRuns}. ${runs.length} selected.${sharedRunStatus === undefined ? '' : ` All ${offeredRuns.length} are ${sharedRunStatus}.`}${runFull ? ' That is the limit; clear one to pick another.' : ''}`}
-      >
-        {#each offeredRuns as item (item.runId)}
-          <Checkbox
-            id={`pick-run-${item.runId}`}
-            label={item.workflowId}
-            description={sharedRunStatus === undefined
-              ? statusWord(item.status)
-              : undefined}
-            bind:checked={
-              () => !!runChoice[item.runId],
-              (value) => (runChoice[item.runId] = value)
-            }
-            disabled={runFull && !runChoice[item.runId]}
-          />
-        {/each}
-      </CheckboxGroup>
+    <StateGate
+      state={picksState}
+      noun="what to sample"
+      placeholder={placeholder as Snippet}
+    >
+      <div class="picks">
+        <CheckboxGroup
+          label="Task Queues"
+          description={`Up to ${maxStatusQueues}. ${queues.length} selected.${queueFull ? ' That is the limit; clear one to pick another.' : ''}`}
+        >
+          {#each queueNames as name (name)}
+            <Checkbox
+              id={`pick-queue-${name}`}
+              label={name}
+              bind:checked={
+                () => !!queueChoice[name],
+                (value) => (queueChoice[name] = value)
+              }
+              disabled={queueFull && !queueChoice[name]}
+            />
+          {/each}
+        </CheckboxGroup>
+        <CheckboxGroup
+          label="Exact Runs"
+          description={`Up to ${maxStatusRuns}. ${runs.length} selected.${sharedRunStatus === undefined ? '' : ` All ${offeredRuns.length} are ${sharedRunStatus}.`}${runFull ? ' That is the limit; clear one to pick another.' : ''}`}
+        >
+          {#each offeredRuns as item (item.runId)}
+            <Checkbox
+              id={`pick-run-${item.runId}`}
+              label={item.workflowId}
+              description={sharedRunStatus === undefined
+                ? statusWord(item.status)
+                : undefined}
+              bind:checked={
+                () => !!runChoice[item.runId],
+                (value) => (runChoice[item.runId] = value)
+              }
+              disabled={runFull && !runChoice[item.runId]}
+            />
+          {/each}
+        </CheckboxGroup>
+      </div>
+    </StateGate>
+    {#if queueReads.initialError}
+      <Footnote>
+        <ErrorMessage
+          message="Task Queue choices could not be read, so none are offered"
+          code={queueReads.initialError.code}
+        />
+      </Footnote>
+    {/if}
+    {#if runReads.initialError}
+      <Footnote>
+        <ErrorMessage
+          message="Run choices could not be read, so none are offered"
+          code={runReads.initialError.code}
+        />
+      </Footnote>
+    {/if}
+    <div class="take">
+      <Button
+        variant="secondary"
+        label="Take a new snapshot"
+        disabled={taking}
+        onclick={() => void take()}
+      />
     </div>
-  </StateGate>
-  {#if queueReads.initialError}
-    <Footnote>
-      <ErrorMessage
-        message="Task Queue choices could not be read, so none are offered"
-        code={queueReads.initialError.code}
-      />
-    </Footnote>
-  {/if}
-  {#if runReads.initialError}
-    <Footnote>
-      <ErrorMessage
-        message="Run choices could not be read, so none are offered"
-        code={runReads.initialError.code}
-      />
-    </Footnote>
-  {/if}
-  <div class="take">
-    <Button
-      variant="secondary"
-      label="Take a new snapshot"
-      disabled={taking}
-      onclick={() => void take()}
-    />
-  </div>
-</Section>
+  </Section>
+</div>
 
 <style>
   .focal {
     display: grid;
+  }
+  /* The page's own column gap, plus Cinder's step between one section and the next, sits before
+     every section: the container takes the step itself and its grid keeps the column gap, so the
+     first section is as far from what is above it as the others are from each other. */
+  .sections {
+    display: grid;
+    gap: var(--cinder-space-6);
+    margin-block-start: var(--cinder-space-8);
+  }
+  .together {
+    display: grid;
+    gap: var(--cinder-space-4);
+  }
+  /* A placeholder row is as tall as a checkbox row, so the group holds the height it will have. */
+  .pick-placeholder {
+    display: flex;
+    align-items: center;
+    block-size: 19.93px;
   }
   .picks {
     display: grid;
@@ -664,7 +768,9 @@
   .stale {
     font-weight: 600;
   }
+  /* An identifier in a line of text never makes that line taller than its neighbours. */
   code {
     font-family: var(--cinder-font-mono);
+    line-height: 1;
   }
 </style>

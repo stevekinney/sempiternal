@@ -41,7 +41,7 @@
       rowHeader: true,
       monospace: true,
     },
-    { key: 'type', label: 'Type' },
+    { key: 'type', label: 'Type', monospace: true },
     { key: 'details', label: 'Details', custom: true },
   ]}
   rows={tableRows}

@@ -78,12 +78,13 @@ export const calmState = (): AttentionState => ({
   ramps: [],
   batches: [],
   enrichment: [],
-  description: 'Local development server',
+  description: 'Order fulfillment',
 });
 
 /** All five rows present, with the numbers the prototype draws. */
 export const busyState = (): AttentionState => ({
   ...calmState(),
+  description: 'Local development server',
   failedLastDay: 9,
   failedDayBefore: 2,
   queues: [

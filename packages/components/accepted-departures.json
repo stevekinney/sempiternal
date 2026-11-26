@@ -277,7 +277,7 @@
     },
     {
       "id": "attention-task-issues-example-count-removed",
-      "summary": "The task-issues view line reads 'open runs the server reports a task problem for' without the prototype's 'an example count of 2', because the page does not count it."
+      "summary": "The task-issues view line reads 'No window. Open runs with a task problem the server reports.' without the prototype's 'an example count of 2', because the page does not count it, and it is two sentences where the prototype runs them on with commas."
     },
     {
       "id": "attention-calm-copy-has-no-example-sentence",
@@ -361,19 +361,19 @@
     },
     {
       "id": "project-status-no-selection-lines",
-      "summary": "With nothing picked, the Task Queues and Runs sections draw the prototype's one plain sentence each. They are not empty collections, so they use no EmptyState."
+      "summary": "With nothing picked, the Task Queues and Runs sections draw one plain sentence each, left-aligned under their heading, and each names the next step: pick one below. They are not empty collections, and Cinder's EmptyState is a centred block with an icon and a button, which the owner's rule keeps off the page (see attention-calm-state-is-centred), so a sentence is used. The prototype's second sentence, that the snapshot still reports the connection and any Runs, is not shown, because the page already says the connection is reported."
     },
     {
       "id": "attention-calm-state-is-centred",
-      "summary": "The calm state, 'Nothing needs you in <namespace>', is Cinder's EmptyState, as every empty list in this app is: its icon, title and sentence are centred on the content column's middle, and the 'See every execution' button sits at the right end of a 60-character row under them, so it is centred under neither the text nor the left edge. The owner's rule puts an empty state on the left edge. EmptyState has no alignment prop and fixes both, so the fix belongs in Cinder and the state is not worked around here. The prototype's calm view is centred too."
+      "summary": "The calm state, 'Nothing needs you in <namespace>', is Cinder's EmptyState, as every empty list in this app is: its icon, title and sentence are centred on the content column's middle, and the 'See every execution' button sits at the right end of a 60-character row under them, so it is centred under neither the text nor the left edge. The owner's rule puts an empty state on the left edge. EmptyState has no alignment prop and fixes both, so the fix belongs in Cinder and the state is not worked around here. The prototype's calm view is centred too. Cinder change needed: an EmptyState that is start-aligned with its action under the text. It is a request for the coordinator to file in COR against Cinder; this page does not wrap or restyle the component to get there."
     },
     {
       "id": "attention-view-rows-say-built-in-once",
-      "summary": "The Views rows do not each begin 'Built in, read-only' as the prototype's do. The section description says once that built-in views are read-only, a saved view's row says 'Saved here', and a built-in row says only its window."
+      "summary": "The Views rows do not each begin 'Built in, read-only' as the prototype's do. The section description says once that built-in views are read-only, a saved view's row begins 'Saved here.', and a built-in row says only its window and what it holds. When no views directory is configured the section has no description at all, because its callout says the views are not there."
     },
     {
       "id": "project-status-snapshot-time-shown-once",
-      "summary": "The Task Queues and Runs tables have no 'Time of read' column and the callouts carry no time, where the prototype prints the same time on every row. The line under the headline says once when the snapshot started and finished, and every read happened inside that window."
+      "summary": "The Task Queues and Runs tables have no 'Time of read' column and the callouts carry no time, where the prototype prints a time on every row and the plan says partial answers carry 'per-child time or error'. Each row carries its error, which is the part that differs. The reads of one snapshot all happen within a few hundred milliseconds, so the per-row times differ by milliseconds and would print an almost identical value on every row, which the owner's rule against repeating a value on every row rules out. The line under the headline says once when the snapshot started and finished, and every read happened inside that window."
     },
     {
       "id": "project-status-result-is-in-what-it-found",
@@ -390,6 +390,22 @@
     {
       "id": "project-status-snapshot-tone-has-three-readings",
       "summary": "The snapshot headline's status dot reads online when every read answered, warning when a read or check failed, danger when nothing answered, and neutral when only the host's doctor configuration is missing, which the page says is not a failure. The prototype draws one warning tone for all three non-answering states."
+    },
+    {
+      "id": "attention-enrichment-column-is-details",
+      "summary": "The enriched table's third column is headed 'Details' where the prototype writes 'Exact-Run details'. The longer label wraps to two lines in the stacked phone rows and again in the 1280px table; the table's caption still says the rows are exact-Run details. The Type column is monospace, as the same identifier is on Project status."
+    },
+    {
+      "id": "project-status-all-failed-says-it-once",
+      "summary": "When every row of the Task Queues or Runs table failed with the same code (two rows or more), a warning callout under the section heading says so once with the sentence and the code, and the table lists only the names that were asked about. The prototype prints the same sentence and code on every row, and the phone prints the 'What it found' label above each. A table where the rows failed differently, or where one answered, keeps a sentence and code per row."
+    },
+    {
+      "id": "project-status-snapshot-label-names-the-reason",
+      "summary": "The label beside the snapshot's number carries the reason for a tone the headline cannot give: 'Snapshot 1, a check failed' when every read answered and a doctor check failed, and 'Snapshot 1, no doctor handler' when only the doctor read needed host configuration. The prototype shows the number alone with an amber dot."
+    },
+    {
+      "id": "attention-views-description-is-one-line",
+      "summary": "The Views section description reads 'Saved Visibility queries. Open one to run it. Built-in views are read-only.' on one line at 1280px, where the prototype's sentence is longer and the first draft of this page wrapped it to an orphan."
     }
   ]
 }
