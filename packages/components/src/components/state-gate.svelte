@@ -33,7 +33,7 @@
         blocks: {
           height: Pair;
           lines: number;
-          as?: 'lines' | 'card' | 'grouped';
+          as?: 'lines' | 'card' | 'grouped' | 'headline';
         }[];
       };
   type Empty = {
@@ -121,7 +121,14 @@
               class="block"
               style={`--block: ${block.height[0]}px; --block-phone: ${block.height[1]}px`}
             >
-              {#if block.as === 'grouped'}
+              {#if block.as === 'headline'}
+                <!-- A status word, the one big value and the line under it, as a headline reads. -->
+                <div class="headline">
+                  <Skeleton height="0.875rem" width="22%" />
+                  <Skeleton height="2.25rem" width="50%" />
+                  <Skeleton height="0.75rem" width="40%" />
+                </div>
+              {:else if block.as === 'grouped'}
                 <Skeleton variant="grouped" rows={block.lines} />
               {:else if block.as === 'card'}
                 <Skeleton variant="card" lines={block.lines} />
@@ -185,6 +192,10 @@
   .blocks.spaced :global(.cinder-skeleton-group) {
     display: grid;
     gap: var(--cinder-space-6);
+  }
+  .headline {
+    display: grid;
+    gap: var(--cinder-space-2);
   }
   .block {
     block-size: var(--block);

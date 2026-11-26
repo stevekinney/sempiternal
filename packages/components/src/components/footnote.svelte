@@ -14,6 +14,8 @@
 <style>
   .footnote {
     margin-block-start: var(--cinder-space-3);
+    /* The muted step a section's description uses, so every caption on a page reads alike. */
+    color: var(--cinder-text-muted);
     max-inline-size: 90ch;
   }
 </style>
