@@ -12,7 +12,10 @@ import PlanReviewHost from './fixtures/plan-review-host.svelte';
 // Markup wraps long sentences, so compare text with whitespace collapsed.
 const bodyText = () => (document.body.textContent ?? '').replace(/\s+/g, ' ');
 const digest = 'a'.repeat(64);
-const plan = (expiresAt = Date.now() + 5 * 60_000) => ({
+const plan = (
+  expiresAt = Date.now() + 5 * 60_000,
+  limitations = ['Runs the schedule already started are not stopped.'],
+) => ({
   version: 1,
   connectionId: 'local',
   request: {
@@ -23,7 +26,7 @@ const plan = (expiresAt = Date.now() + 5 * 60_000) => ({
   preconditions: [],
   preparedAt: Date.now(),
   expiresAt,
-  limitations: ['Runs the schedule already started are not stopped.'],
+  limitations,
   digest,
 });
 
@@ -40,7 +43,11 @@ const failure = (
     outcome,
   });
 
-type Script = { apply?: () => unknown; expiresAt?: number };
+type Script = {
+  apply?: () => unknown;
+  expiresAt?: number;
+  limitations?: string[];
+};
 function inMemoryTransport(script: Script = {}) {
   const calls: { id: string; input: unknown }[] = [];
   const transport = {
@@ -51,7 +58,7 @@ function inMemoryTransport(script: Script = {}) {
     ) {
       calls.push({ id: operation.descriptor.id, input });
       if (operation.descriptor.id === 'plan.prepare')
-        return plan(script.expiresAt);
+        return plan(script.expiresAt, script.limitations);
       if (operation.descriptor.id === 'plan.show') return input.plan;
       if (operation.descriptor.id === 'plan.apply') {
         const outcome = script.apply?.();
@@ -206,7 +213,8 @@ describe('PlanReview', () => {
       .element() as HTMLElement;
     // Apply is the one filled button: the destructive two-press face, a solid danger button. The
     // direct command is a secondary button, so it can never out-weigh it.
-    expect(apply.className).toMatch(/button-variant-(soft-danger|danger)/);
+    expect(apply.className).toContain('button-variant-danger');
+    expect(apply.className).not.toContain('soft-danger');
     expect(directButton.className).toContain('button-variant-secondary');
     expect(
       document.querySelectorAll(
@@ -419,5 +427,29 @@ describe('PlanReview', () => {
     ).toEqual(['Close review', 'Copy the plan digest', 'Close']);
     expect(bodyText()).not.toMatch(/retry|try again/i);
     expect(calls.filter((call) => call.id === 'plan.apply')).toHaveLength(1);
+  });
+
+  test('the resource and the operation are set in monospace as whole words only, never inside another word', async () => {
+    await page.viewport(1280, 800);
+    const { transport } = inMemoryTransport({
+      limitations: [
+        'The nightly run is not stopped, and nightlyish is a different name.',
+        'Calling schedule.delete twice is safe.',
+      ],
+    });
+    const screen = await render(PlanReviewHost, { transport });
+    await applyReady(screen);
+    const items = [
+      ...document.querySelectorAll('[data-plan-review] .list li'),
+    ].map((item) => ({
+      text: item.textContent?.replace(/\s+/g, ' ').trim(),
+      code: [...item.querySelectorAll('code')].map((code) => code.textContent),
+    }));
+    const limited = items.filter((item) => item.text?.includes('nightly'));
+    expect(limited[0]?.code).toEqual(['nightly']);
+    expect(limited[0]?.text).toContain('nightlyish');
+    expect(limited[0]?.code).not.toContain('nightlyish');
+    const operation = items.find((item) => item.text?.includes('Calling'));
+    expect(operation?.code).toEqual(['schedule.delete']);
   });
 });

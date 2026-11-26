@@ -362,3 +362,36 @@ test('[plan-review] while a review is open the page rail folds into the menu bel
     await expect(rail).toBeVisible();
   }
 });
+
+test('[plan-review] opening another row while a review is open moves the review and keeps the page made room for it', async ({
+  page,
+}) => {
+  const target = pages[0] as Page_;
+  const { table } = await open(page, target);
+  const wide = (page.viewportSize()?.width ?? 1280) >= 900;
+  // Beside the list another row's opener is reachable; a modal sheet covers it, so close it first.
+  if (!wide) await page.getByRole('button', { name: 'Close review' }).click();
+  await page.getByRole('button', { name: 'Review delete of orders' }).click();
+  const review = page.locator('[data-plan-review]');
+  await expect(review).toHaveCount(1);
+  await expect(
+    review.getByRole('heading', { level: 2, name: 'Delete namespace orders' }),
+  ).toBeVisible();
+  await expect(table.locator('tr[data-reviewing]')).toHaveCount(1);
+  await expect(table.locator('tr[data-reviewing]')).toContainText('orders');
+  // The row that was under review is offered again, and the new one reads Under review.
+  await expect(
+    page.getByRole('button', { name: 'Review delete of lab' }),
+  ).toBeVisible();
+  await expect(
+    table
+      .locator('tr[data-reviewing]')
+      .getByRole('button', { name: 'Under review' }),
+  ).toBeVisible();
+  // The shell still leaves the drawer its room, and below 1500px still keeps the pages in the menu.
+  if (wide) {
+    await expect(page.locator('.shell[data-review]')).toHaveCount(1);
+    const width = page.viewportSize()?.width ?? 1280;
+    await expect(page.locator('.rail')).toHaveCount(width < 1500 ? 0 : 1);
+  }
+});

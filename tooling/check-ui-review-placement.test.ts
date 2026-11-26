@@ -91,6 +91,34 @@ test('a review after a table that closed is allowed, and an arrow function in a 
   );
 });
 
+test('a component that renders a review, placed inside a table, fails by the name the page imports it under', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'review-placement-'));
+  try {
+    mkdirSync(join(directory, 'pages'));
+    writeFileSync(
+      join(directory, 'pages', 'remove-cluster.svelte'),
+      `<script lang="ts">\n  import PlanReview from '../../components/plan-review.svelte';\n</script>\n<PlanReview />\n`,
+    );
+    writeFileSync(
+      join(directory, 'pages', 'page.svelte'),
+      `<script lang="ts">\n  import RemoveCluster from './remove-cluster.svelte';\n</script>\n<Table.Cell><RemoveCluster /></Table.Cell>\n`,
+    );
+    const found = checkPlacement([join(directory, 'pages')]);
+    assert.equal(found.length, 1, found.join('\n'));
+    assert.match(
+      found[0] ?? '',
+      /page\.svelte:4: RemoveCluster is placed inside a table/,
+    );
+    writeFileSync(
+      join(directory, 'pages', 'page.svelte'),
+      `<script lang="ts">\n  import RemoveCluster from './remove-cluster.svelte';\n</script>\n<Table.Cell></Table.Cell><RemoveCluster />\n`,
+    );
+    assert.deepEqual(checkPlacement([join(directory, 'pages')]), []);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('the tree passes, and a page that nests a review in a table fails the script', () => {
   assert.deepEqual(
     checkPlacement([

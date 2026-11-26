@@ -25,7 +25,7 @@
   import { getTemporalUiHost } from '../host/context.js';
   import { resolveLink } from '../host/links.js';
   import type { PlanFacts } from '../lib/plan-facts.js';
-  import { reviewPanel } from '../lib/review-panel.svelte.js';
+  import { holdReviewPanel } from '../lib/review-panel.svelte.js';
   import type { PlanDriver } from '../resources/plan-driver.js';
   import {
     createPlanResource,
@@ -107,12 +107,8 @@
   $effect(() => {
     if (!open) onclose?.();
   });
-  $effect(() => {
-    reviewPanel.open = !sheet.current;
-    return () => {
-      reviewPanel.open = false;
-    };
-  });
+  // A sheet covers the page and leaves no room to keep; a panel beside the list does.
+  $effect(() => (sheet.current ? undefined : holdReviewPanel()));
 
   const facts = $derived(
     planning.plan === undefined ? undefined : describe(planning.plan),
@@ -177,15 +173,19 @@
       (planning.stage === 'failed' && error?.message === planErrors.changed),
   );
 
-  // Identifiers in a sentence are set in monospace: the resource, the operation, and any dotted name.
+  // Identifiers in a sentence are set in monospace: the resource, the operation, and any dotted
+  // name. The resource and the operation match as whole words only, so a resource named `lab` is
+  // not set inside "available".
   const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const identifierPattern = $derived(
     new RegExp(
-      `(${[copy.resource, copy.operation]
-        .filter((name) => name !== '')
-        .map(escape)
-        .concat(['\\b[a-z]{2,}(?:\\.[a-z][a-z-]+)+\\b'])
-        .join('|')})`,
+      `(${[
+        `(?<![\\w-])(?:${[copy.resource, copy.operation]
+          .filter((name) => name !== '')
+          .map(escape)
+          .join('|')})(?![\\w-])`,
+        '\\b[a-z]{2,}(?:\\.[a-z][a-z-]+)+\\b',
+      ].join('|')})`,
       'g',
     ),
   );

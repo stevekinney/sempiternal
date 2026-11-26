@@ -50,7 +50,7 @@
     },
     {
       "id": "row-action-label-is-short",
-      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin\u2026', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
+      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where v28 reads 'Review delete' and 'Review removal', each with the target in its accessible name as v28 does. The labels predate v28 and the specs and live tests name them, so they were kept; they are one word longer than v28's and the Clusters table needed its Role column hidden at narrow widths to keep the button clear of the table edge (see plan-review-clusters-hides-role-when-narrow)."
     },
     {
       "id": "kept-by-this-app-tab-local-history",
@@ -301,7 +301,11 @@
     },
     {
       "id": "plan-review-state-caveat-is-in-the-checks",
-      "summary": "The sentence that the state can still change before the dispatch is not printed in every review. The apply checklist says the current state is compared with the plan 'just before dispatch' and a state that changed is refused with its own message, so the caveat is said once, where it matters, and the review lists only what the plan itself does not cover."
+      "summary": "The review does not print its own sentence that the state can still change before the dispatch; the apply checklist says the current state is read just before dispatch and a state that changed is refused with its own message. The host's plan still carries one limitation line of that kind ('Temporal can change a target after this precondition check. Apply is not atomic.'), which the review shows once under 'What this plan does not cover' because it is the plan's own text. v28 shows no such line, so whether to hide it is an open owner question."
+    },
+    {
+      "id": "plan-review-clusters-hides-role-when-narrow",
+      "summary": "While a review is open below 1100px the Clusters table hides its Role column as well as Address and Replication, which are the columns v28 hides. With the app's 'Review removing' label, the four remaining columns overflow the table's frame at 1000px and the button touches its edge. The Actions column still says 'This server' for the cluster the server is, so the role is not lost where it matters."
     }
   ]
 }
