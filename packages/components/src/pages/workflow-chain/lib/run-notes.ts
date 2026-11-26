@@ -1,22 +1,12 @@
 // The sentences under a run on the rail. Each one says something the response established.
 import type { ChainRun } from './chain-model.js';
 
-/** How far the trace read this run. */
-export function historyNote(
-  run: ChainRun,
-  traceRead: boolean,
-): string | undefined {
-  if (run.history === 'unavailable') return 'History aged out of retention';
-  // A trace that could not be read says so once, in its own callout, not under every run.
-  if (run.history === 'not-inspected')
-    return traceRead
-      ? 'Not inspected: the trace stopped before this run'
-      : undefined;
-  if (run.history === 'partial')
-    return `History partial: ${run.inspectedEvents ?? 0} of ${run.events ?? 'more'} events inspected`;
-  if (run.status === 'running') return 'Still open';
-  // Which Event closed a run is a relation, and the table of relations says it once per edge.
-  return undefined;
+/**
+ * What is true of this run alone. How far the trace read, and which runs aged out of retention,
+ * are said once by the callouts that count them, not under every run they apply to.
+ */
+export function historyNote(run: ChainRun): string | undefined {
+  return run.status === 'running' ? 'Still open' : undefined;
 }
 
 /** What is known about the build when the run has none to show. */

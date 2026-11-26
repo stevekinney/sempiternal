@@ -86,11 +86,9 @@ test('[workflow-chain] a trace that stopped at its run limit names maxRuns and m
   await expect(callout).toContainText('The oldest run is not inspected');
   await expect(callout).toContainText('maxRuns');
   await expect(callout).toContainText('maxEventsPerRun');
-  await expect(
-    timeline(page).getByText(
-      'Not inspected: the trace stopped before this run',
-    ),
-  ).toHaveCount(1);
+  // The callout says which runs were not read once; no run repeats it.
+  await expect(timeline(page).getByText(/Not inspected/)).toHaveCount(0);
+  await expect(callout.locator('code')).toHaveCount(3);
 });
 
 test('[workflow-chain] a trace read to the end of every run says it is complete', async ({
@@ -99,9 +97,8 @@ test('[workflow-chain] a trace read to the end of every run says it is complete'
   await open(page, { runs: shortChain });
   await expect(page.getByText('The trace is complete')).toBeVisible();
   await expect(page.getByText('The trace stopped early')).toHaveCount(0);
-  await expect(
-    page.getByText('Limits: maxRuns 8 and maxEventsPerRun 500'),
-  ).toBeVisible();
+  // The limits are the Trace limits select's to say; the callout does not repeat them.
+  await expect(page.getByText(/Limits: maxRuns/)).toHaveCount(0);
   await expect(page.getByText('Every run was read to its end.')).toBeVisible();
 });
 
@@ -137,12 +134,20 @@ test('[workflow-chain] a value that is the same on every row is said once, not o
   ).toContainText('3, each one but the last');
   await expect(runs.getByText('Continued as new')).toHaveCount(0);
   await expect(runs.getByText(/Closed by Event/)).toHaveCount(0);
-  // Every edge is a successor, so the table has no Relation column and the footnote names it.
+  // Every edge is a successor, so where the relations are a table there is no Relation column and
+  // the footnote names it. Stacked on a phone each row keeps Successor as its title, so the labels
+  // under it (From run, To run) still read as labels.
   const table = page.getByRole('table', { name: 'Relations between runs' });
-  await expect(
-    table.getByRole('columnheader', { name: 'Relation' }),
-  ).toHaveCount(0);
-  await expect(table.getByText('Successor')).toHaveCount(0);
+  const stacked = (page.viewportSize()?.width ?? 1280) < 640;
+  if (stacked) {
+    await expect(table.getByText('Successor').first()).toBeVisible();
+    await expect(table.getByText('From run').first()).toBeVisible();
+  } else {
+    await expect(
+      table.getByRole('columnheader', { name: 'Relation' }),
+    ).toBeHidden();
+    await expect(table.getByText('Successor').first()).toBeHidden();
+  }
   await expect(page.getByText(/^A successor is read from/)).toHaveCount(1);
   await expect(page.getByText(/parent and child relation/)).toHaveCount(0);
 });
@@ -161,11 +166,11 @@ test('[workflow-chain] choosing tighter limits reads the trace again with them a
     maxRuns: 8,
     maxEventsPerRun: 10,
   });
+  // The callout counts the runs cut off at the limit once; no run repeats it.
   await expect(
-    timeline(page)
-      .getByText(/History partial: 10 of 11 events inspected/)
-      .first(),
-  ).toBeVisible();
+    page.getByRole('complementary', { name: 'The trace stopped early' }),
+  ).toContainText('cut off at 10 events');
+  await expect(timeline(page).getByText(/History partial/)).toHaveCount(0);
 });
 
 test('[workflow-chain] a chain that is still running shows its Current run and a build that is not yet known', async ({
@@ -337,13 +342,13 @@ test('[workflow-chain] a chain whose earlier runs aged out of retention says whe
     ),
   ).toBeVisible();
   const oldest = timeline(page).locator(`[data-run-id="${runIdOf(1)}"]`);
-  await expect(oldest).toContainText('History aged out of retention');
+  await expect(oldest.getByText(/aged out/)).toHaveCount(0);
   await expect(oldest.getByText('Build not known')).toHaveCount(0);
   // The trace callout counts only the runs it read, and offers no limit that would read an aged-out run.
   const callout = page.getByRole('complementary', {
     name: 'The trace could not read every run',
   });
-  await expect(callout).toContainText('It inspected 2 of 4 runs');
+  await expect(callout).not.toContainText('It inspected');
   // The neutral callout above the runs already says two runs have no History; the trace callout
   // does not say it a second time.
   await expect(callout).not.toContainText('no readable History');

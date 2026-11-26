@@ -8,6 +8,7 @@
     Badge,
     Callout,
     DescriptionList,
+    EmptyState,
     Link,
     PageHeader,
     Section,
@@ -216,7 +217,6 @@
     knownEvents.reduce((sum, count) => sum + count, 0),
   );
   const workflowType = $derived(data?.newest.workflowType);
-  const traceRead = $derived(data?.trace !== undefined);
   const newestOpen = $derived(
     chain.find((run) => run.runId === newestRunId)?.status === 'running',
   );
@@ -273,12 +273,14 @@
     return items;
   });
 
-  // A column that says the same word on every row says nothing; the footnote names the relation.
+  // A column that says the same word on every row says nothing when the rows sit in a table, so it
+  // is hidden there and the footnote names the relation. Stacked, the relation is each row's title,
+  // which keeps the labels under it (From run, To run) as the prototype draws them.
   const relationsDiffer = $derived(
     new Set(edgeRows.map((row) => row.relation)).size > 1,
   );
   const columns = $derived([
-    ...(relationsDiffer ? [{ key: 'relation', label: 'Relation' }] : []),
+    { key: 'relation', label: 'Relation' },
     { key: 'from', label: 'From run', monospace: true },
     { key: 'to', label: 'To run', monospace: true },
     { key: 'seen', label: 'Established by', custom: true },
@@ -326,36 +328,42 @@
   {/if}
   <div class="detail" class:single={notFound}>
     <div class="content">
-      <StateGate
-        state={notFound ? 'empty' : data === undefined ? 'loading' : 'loaded'}
-        noun="the workflow chain"
-        shape={{
-          kind: 'blocks',
-          spaced: true,
-          // The runs and the section of relations, in the column the loaded page uses.
-          blocks: [
-            { height: [56, 56], lines: 2 },
-            { height: [220, 220], lines: 3, as: 'grouped' },
-            { height: [56, 56], lines: 2 },
-            { height: [96, 96], lines: 2, as: 'card' },
-            { height: [160, 160], lines: 3, as: 'card' },
-          ],
-        }}
-        empty={{
-          kind: 'not-found',
-          icon: emptyIcon as Snippet,
-          title: 'No workflow with this id',
-          detail: notFoundDetail as Snippet,
-          actions:
-            executionsHref === undefined
+      {#if notFound}
+        <div class="not-found" data-chain-not-found>
+          <EmptyState
+            headingLevel={2}
+            kind="not-found"
+            icon={emptyIcon as Snippet}
+            title="No workflow with this id"
+            actions={executionsHref === undefined
               ? undefined
-              : [{ label: 'Open Executions', href: executionsHref }],
-        }}
-      >
-        {#if data}
-          {@render chainBody(data)}
-        {/if}
-      </StateGate>
+              : [{ label: 'Open Executions', href: executionsHref }]}
+          >
+            {@render notFoundDetail()}
+          </EmptyState>
+        </div>
+      {:else}
+        <StateGate
+          state={data === undefined ? 'loading' : 'loaded'}
+          noun="the workflow chain"
+          shape={{
+            kind: 'blocks',
+            spaced: true,
+            // The runs and the section of relations, in the column the loaded page uses.
+            blocks: [
+              { height: [56, 56], lines: 2 },
+              { height: [220, 220], lines: 5 },
+              { height: [56, 56], lines: 2 },
+              { height: [96, 96], lines: 2, as: 'card' },
+              { height: [160, 160], lines: 3, as: 'card' },
+            ],
+          }}
+        >
+          {#if data}
+            {@render chainBody(data)}
+          {/if}
+        </StateGate>
+      {/if}
     </div>
     {#if data}
       <aside class="rail" aria-label="Chain details">
@@ -403,7 +411,6 @@
             <RunLine
               {run}
               current={run.runId === newestRunId}
-              {traceRead}
               hideStatus={allContinued && run.runId !== newestRunId}
             />
           {/if}
@@ -446,7 +453,7 @@
             : 'The trace could not read every run'}
         >
           <span>
-            {traceStoppedCopy(facts, agedOut.length)}
+            {@render withCode(traceStoppedCopy(facts, agedOut.length))}
             {traceStoppedAdvice}
             {#if limitsCanReadFurther(facts)}
               Raise <code>maxRuns</code> up to 32, or
@@ -465,14 +472,11 @@
             {newestOpen
               ? 'The newest run is still open, so a later Event can add a relation.'
               : 'Every run was read to its end.'}
-            Limits: <code>maxRuns</code>
-            {facts.limits.maxRuns} and <code>maxEventsPerRun</code>
-            {facts.limits.maxEventsPerRun}.
           </span>
         </Callout>
       {/if}
       {#if edgeRows.length > 0}
-        <div>
+        <div class="relations" class:uniform={!relationsDiffer}>
           <FitTable caption="Relations between runs" {columns} rows={edgeRows}>
             {#snippet cell({ row })}
               {#if row.seenHref}
@@ -497,8 +501,14 @@
 {/snippet}
 
 {#snippet notFoundDetail()}
-  <code>{namespace}</code> has no run of <code>{workflowId}</code>, open or
-  closed.
+  <code>{namespace}</code> has no run with this id, open or closed.
+{/snippet}
+{#snippet withCode(text: string)}
+  {#each text.split(/(maxRuns|maxEventsPerRun)/) as part, index (index)}
+    {#if part === 'maxRuns' || part === 'maxEventsPerRun'}<code>
+        {part}
+      </code>{:else}{part}{/if}
+  {/each}
 {/snippet}
 {#snippet emptyIcon()}
   <svg
@@ -553,12 +563,40 @@
   .runs :global(.cinder-timeline-item__title) {
     font-family: var(--cinder-font-mono);
   }
+  .relations.uniform
+    :global(.cinder-table:not([data-cinder-stack-card]) tr > :first-child) {
+    display: none;
+  }
+  .not-found :global(.cinder-empty-state) {
+    align-items: flex-start;
+    text-align: start;
+    padding-block: var(--cinder-space-6) 0;
+  }
+  .not-found :global(.cinder-empty-state-title) {
+    order: 1;
+  }
+  .not-found :global(.cinder-empty-state-details) {
+    order: 2;
+    margin-block-start: 0;
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+    color: var(--cinder-text-muted);
+  }
+  .not-found :global(.cinder-empty-state-action) {
+    order: 3;
+    justify-content: flex-start;
+  }
   .detail.single {
     grid-template-columns: minmax(0, 1fr);
   }
   @media (max-width: 1100px) {
     .detail {
       grid-template-columns: minmax(0, 1fr);
+    }
+    /* Under the runs the rail is a plain list on the page's own edge, like the callouts and tables
+       above it; Cinder's default rows inset their text 12px from it. */
+    .rail :global(.cinder-description-list__row) {
+      padding-inline: 0;
     }
   }
 </style>

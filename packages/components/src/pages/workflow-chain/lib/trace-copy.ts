@@ -10,11 +10,23 @@ export function traceStoppedCopy(
   /** Runs with no History that the page already names in its own callout, so this one does not. */
   namedElsewhere = 0,
 ): string {
-  const parts: string[] = [
-    `It inspected ${facts.inspected} of ${facts.total} runs${
-      facts.notReached > 0 ? `, because maxRuns is ${facts.limits.maxRuns}` : ''
-    }.`,
-  ];
+  const unreadable = Math.max(0, facts.unreadable - namedElsewhere);
+  // When the only thing left to say is a run with no History that the page's own callout already
+  // names, a count of runs inspected would say it a second time.
+  const onlyNamedElsewhere =
+    facts.unreadable > 0 &&
+    unreadable === 0 &&
+    facts.notReached === 0 &&
+    facts.cutOff === 0;
+  const parts: string[] = onlyNamedElsewhere
+    ? []
+    : [
+        `It inspected ${facts.inspected} of ${facts.total} runs${
+          facts.notReached > 0
+            ? `, because maxRuns is ${facts.limits.maxRuns}`
+            : ''
+        }.`,
+      ];
   if (facts.notReached > 0)
     parts.push(
       `${
@@ -27,7 +39,6 @@ export function traceStoppedCopy(
     parts.push(
       `${facts.cutOff} ${plural(facts.cutOff, 'run was', 'runs were')} cut off at ${facts.limits.maxEventsPerRun} events.`,
     );
-  const unreadable = Math.max(0, facts.unreadable - namedElsewhere);
   if (unreadable > 0)
     parts.push(
       `${unreadable} ${plural(unreadable, 'run has', 'runs have')} no readable History.`,

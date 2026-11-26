@@ -65,7 +65,7 @@ test('[workflow-chain] a workflow id with no run is an empty state on the left e
     }),
   });
   await visit(page, chainPath);
-  const state = page.locator('[data-state-gate="empty"] .cinder-empty-state');
+  const state = page.locator('[data-chain-not-found] .cinder-empty-state');
   await expect(state).toBeVisible();
   await expect(
     state.getByRole('heading', { level: 2, name: 'No workflow with this id' }),
@@ -95,7 +95,7 @@ test('[workflow-chain] a workflow id with no run is an empty state on the left e
   }
   const sentence = state.locator('.cinder-empty-state-details');
   await expect(sentence).toHaveText(
-    'default has no run of account-4f2a, open or closed.',
+    'default has no run with this id, open or closed.',
   );
   const family = (selector: string) =>
     page
@@ -110,7 +110,7 @@ test('[workflow-chain] a workflow id with no run is an empty state on the left e
     expect(
       await code.evaluate((element) => getComputedStyle(element).fontFamily),
     ).not.toBe(body);
-  await expect(sentence.locator('code')).toHaveCount(2);
+  await expect(sentence.locator('code')).toHaveCount(1);
 });
 
 test('[workflow-chain] the workflow id and the run ids the page prints are monospace', async ({

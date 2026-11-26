@@ -125,17 +125,17 @@ suite('buildChain', () => {
     );
     expect(runs.at(-1)?.build.kind).toBe('aged-out');
     expect(buildChanges(runs)).toHaveLength(1);
-    expect(historyNote(runs.at(-1)!, true)).toBeDefined();
+    // The callout that names aged-out runs says so once; no run repeats it.
+    expect(historyNote(runs.at(-1)!)).toBeUndefined();
   });
 
-  test('a trace that could not be read is not repeated under every run, and no run names the Event that closed it', () => {
+  test('no run repeats what a callout says once, or names the Event that closed it', () => {
     const runs = chainOf([
       { number: 1, build: 'a', events: 9 },
       { number: 2, build: 'a', events: 9 },
     ]);
-    for (const run of runs) expect(historyNote(run, false)).toBeUndefined();
-    for (const run of runs)
-      expect(historyNote(run, true) ?? '').not.toMatch(/Closed by|Followed by/);
+    for (const run of runs) expect(historyNote(run)).toBeUndefined();
+    expect(historyNote({ ...runs[0]!, status: 'running' })).toBe('Still open');
   });
 
   test('a description that failed for another reason names the code', () => {
@@ -261,7 +261,7 @@ suite('trace facts and copy', () => {
       'It inspected 2 of 4 runs. 2 runs have no readable History.',
     );
     // The page names the aged-out runs in its own callout, so this one does not say it again.
-    expect(traceStoppedCopy(facts, 2)).toBe('It inspected 2 of 4 runs.');
+    expect(traceStoppedCopy(facts, 2)).toBe('');
     expect(traceStoppedCopy(facts, 1)).toBe(
       'It inspected 2 of 4 runs. 1 run has no readable History.',
     );

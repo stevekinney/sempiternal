@@ -9,18 +9,15 @@
   let {
     run,
     current,
-    traceRead,
     hideStatus = false,
   }: {
     run: ChainRun;
     current: boolean;
-    /** False when the trace could not be read at all, so no run was reached by it. */
-    traceRead: boolean;
     /** The rail already says every earlier run continued as new, so the badge is not repeated. */
     hideStatus?: boolean;
   } = $props();
 
-  const history = $derived(historyNote(run, traceRead));
+  const history = $derived(historyNote(run));
   const note = $derived(buildNote(run));
 </script>
 

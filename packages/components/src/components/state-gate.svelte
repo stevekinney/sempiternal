@@ -38,9 +38,7 @@
       };
   type Empty = {
     title: string;
-    description?: string;
-    /** A sentence that names records in monospace; it sits under the title, where the description would. */
-    detail?: Snippet;
+    description: string;
     kind?: 'first-use' | 'filtered' | 'done' | 'blocked' | 'not-found';
     /** For a `filtered` state: the one action, which puts the filters back. */
     onClearFilters?: () => void;
@@ -149,9 +147,7 @@
       actions={empty.actions}
       onClearFilters={empty.onClearFilters}
       icon={empty.icon}
-    >
-      {#if empty.detail}{@render empty.detail()}{/if}
-    </EmptyState>
+    />
   {:else}
     {@render children?.()}
   {/if}
@@ -187,34 +183,6 @@
   .block {
     block-size: var(--block);
     overflow: hidden;
-  }
-  /* An empty state sits on the page's left edge like everything else, the words under the title
-     and the action beneath them, never floating centred (design rule 5). Cinder draws it centred,
-     so the gate re-aligns it for every page. The detail sentence takes the description's place. */
-  .gate :global(.cinder-empty-state) {
-    align-items: flex-start;
-    text-align: start;
-    padding-block: var(--cinder-space-6) 0;
-  }
-  .gate :global(.cinder-empty-state-title) {
-    order: 1;
-  }
-  .gate :global(.cinder-empty-state-description) {
-    order: 2;
-  }
-  .gate :global(.cinder-empty-state-details) {
-    order: 2;
-    margin-block-start: 0;
-    font-size: var(--cinder-text-sm);
-    line-height: var(--cinder-leading-normal);
-    color: var(--cinder-text-muted);
-  }
-  .gate :global(.cinder-empty-state-details:empty) {
-    display: none;
-  }
-  .gate :global(.cinder-empty-state-action) {
-    order: 3;
-    justify-content: flex-start;
   }
   @media (max-width: 699px) {
     .cell {
