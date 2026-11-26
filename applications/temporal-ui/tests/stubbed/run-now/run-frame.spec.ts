@@ -125,10 +125,9 @@ test('[run-frame] has no Example Select, and the breadcrumbs link to the namespa
   // At phone width the trail is a back link to the chain and the run; wider it is the whole trail.
   const wide = (page.viewportSize()?.width ?? 0) >= 640;
   if (wide) {
-    await expect(crumbs.getByRole('link', { name: 'default' })).toHaveAttribute(
-      'href',
-      '/connections/local/namespaces/default',
-    );
+    await expect(
+      crumbs.getByRole('link', { name: 'Namespace default' }),
+    ).toHaveAttribute('href', '/connections/local/namespaces/default');
     await expect(
       crumbs.getByRole('link', { name: 'Executions' }),
     ).toHaveAttribute(
@@ -138,7 +137,7 @@ test('[run-frame] has no Example Select, and the breadcrumbs link to the namespa
   }
   await expect(
     crumbs.getByRole('link', {
-      name: wide ? workflowId : `Back to ${workflowId}`,
+      name: wide ? `Workflow ${workflowId}` : `Back to Workflow ${workflowId}`,
     }),
   ).toHaveAttribute(
     'href',

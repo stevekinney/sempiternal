@@ -55,8 +55,11 @@
       size="sm"
       aria-label={`Connection: ${connectionId ?? 'none chosen'}`}
     >
-      <span class="label" class:identifier={connectionId !== undefined}>
-        {connectionId ?? 'Choose a connection'}
+      <span class="face">
+        <span class="kind">Connection</span>
+        <span class="label" class:identifier={connectionId !== undefined}>
+          {connectionId ?? 'Choose one'}
+        </span>
       </span>
     </Dropdown.Trigger>
     <Dropdown.Menu>
@@ -92,8 +95,11 @@
         size="sm"
         aria-label={`Namespace: ${namespace ?? 'none chosen'}`}
       >
-        <span class="label" class:identifier={namespace !== undefined}>
-          {namespace ?? 'Choose a namespace'}
+        <span class="face">
+          <span class="kind">Namespace</span>
+          <span class="label" class:identifier={namespace !== undefined}>
+            {namespace ?? 'Choose one'}
+          </span>
         </span>
       </Dropdown.Trigger>
       <Dropdown.Menu>
@@ -122,8 +128,8 @@
     gap: 0;
     min-inline-size: 0;
   }
-  /* On a phone the brand and the menu button leave about 190 px, which "Choose a namespace" plus a
-     connection does not fit. The namespace segment gives way and ends in an ellipsis, so the scope
+  /* On a phone the brand and the menu button leave about 190 px, which a namespace name plus a
+     connection does not always fit. The namespace segment gives way and ends in an ellipsis, so the scope
      never runs under the menu button; the connection keeps its name up to half the control. */
   .scope.with-namespace :global(#scope-connection) {
     flex: 0 0 auto;
@@ -137,7 +143,23 @@
   .scope :global(.cinder-dropdown-trigger) {
     max-inline-size: 100%;
   }
+  /* The trigger's face is two lines: the kind of thing it switches, small and muted, over its name.
+     Stacked, the kind costs height and not width, so both segments still fit a phone's header. */
+  .face {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-inline-size: 0;
+    line-height: 1.15;
+    text-align: start;
+  }
+  .kind {
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-text-muted);
+    white-space: nowrap;
+  }
   .label {
+    max-inline-size: 100%;
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -158,7 +180,7 @@
     margin-inline: var(--cinder-space-3);
   }
   /* On a phone the brand mark, the two segments and the menu button share 358px, and the full
-     placeholder "Choose a namespace" needs the room: the slash keeps a step of space-2 (8px) each
+     placeholder "Choose one" needs the room: the slash keeps a step of space-2 (8px) each
      side, which still keeps a trigger's hover fill and focus ring clear of it. */
   @media (max-width: 479px) {
     .scope :global(.separator) {

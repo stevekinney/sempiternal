@@ -121,7 +121,7 @@
       ? []
       : [
           {
-            label: namespace,
+            label: `Namespace ${namespace}`,
             ...(attentionHref ? { href: attentionHref } : {}),
           },
         ]),
@@ -129,7 +129,10 @@
       label: 'Executions',
       ...(executionsHref ? { href: executionsHref } : {}),
     },
-    { label: workflowId, ...(chainHref ? { href: chainHref } : {}) },
+    {
+      label: `Workflow ${workflowId}`,
+      ...(chainHref ? { href: chainHref } : {}),
+    },
     { label: `Run ${shortRun(runId)}` },
   ]);
   // The title is the workflow type or, until the run is read, a placeholder at the title's size:

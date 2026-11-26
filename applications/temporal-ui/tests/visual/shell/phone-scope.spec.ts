@@ -10,7 +10,7 @@ import {
 } from '../../support/gateway-stub.ts';
 import { visit } from '../../support/navigation.ts';
 
-// At 390 the brand steps back to its mark so the scope reads "local / Choose a namespace" in full.
+// At 390 the brand steps back to its mark so the scope reads "Connection local / Namespace Choose one" in full.
 test.use({
   viewport: { width: 390, height: 844 },
   hasTouch: true,
@@ -34,8 +34,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
         name: 'Connection: local',
       });
       const namespace = header.getByRole('button', { name: /^Namespace:/ });
-      await expect(connection).toHaveText('local');
-      await expect(namespace).toHaveText('Choose a namespace');
+      await expect(connection.locator('.label')).toHaveText('local');
+      await expect(namespace.locator('.label')).toHaveText('Choose one');
+      // The kind of each segment is visible on a phone, not only in an accessible name.
+      await expect(connection.locator('.kind')).toBeVisible();
+      await expect(connection.locator('.kind')).toHaveText('Connection');
+      await expect(namespace.locator('.kind')).toBeVisible();
+      await expect(namespace.locator('.kind')).toHaveText('Namespace');
       // Neither segment is cut short: each label's content fits the box that holds it.
       for (const segment of [connection, namespace]) {
         const label = segment.locator('.label');

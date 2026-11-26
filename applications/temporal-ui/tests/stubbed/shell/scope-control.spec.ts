@@ -15,14 +15,16 @@ const box = async (locator: ReturnType<Page['locator']>) => {
   return found;
 };
 
-test('[shell] nothing chosen reads "Choose a connection" with a caret and no namespace segment', async ({
+test('[shell] nothing chosen reads "Choose one" under "Connection" with a caret and no namespace segment', async ({
   page,
 }) => {
   await visit(page, '/connections');
   const scope = page.getByRole('navigation', { name: 'Scope' });
   await expect(scope.getByRole('button')).toHaveCount(1);
   const connection = scope.getByRole('button', { name: /^Connection:/ });
-  await expect(connection).toHaveText('Choose a connection');
+  // Each segment names its kind on its face, small and above the name.
+  await expect(connection.locator('.kind')).toHaveText('Connection');
+  await expect(connection.locator('.label')).toHaveText('Choose one');
   await expect(connection.locator('svg')).toHaveCount(1);
   // Alone in the header the placeholder has room, so it is never cut short.
   const label = connection.locator('.label');
@@ -31,14 +33,16 @@ test('[shell] nothing chosen reads "Choose a connection" with a caret and no nam
   ).toBe(true);
 });
 
-test('[shell] a connection with no namespace reads "Choose a namespace" and both segments carry a caret', async ({
+test('[shell] a connection with no namespace reads "Choose one" under "Namespace" and both segments carry a caret', async ({
   page,
 }) => {
   await visit(page, '/connections/local/namespaces');
   const scope = page.getByRole('navigation', { name: 'Scope' });
   const connection = scope.getByRole('button', { name: 'Connection: local' });
   const namespace = scope.getByRole('button', { name: /^Namespace:/ });
-  await expect(namespace).toHaveText('Choose a namespace');
+  await expect(connection.locator('.kind')).toHaveText('Connection');
+  await expect(namespace.locator('.kind')).toHaveText('Namespace');
+  await expect(namespace.locator('.label')).toHaveText('Choose one');
   await expect(namespace).toBeEnabled();
   await expect(connection.locator('svg')).toHaveCount(1);
   await expect(namespace.locator('svg')).toHaveCount(1);

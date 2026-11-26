@@ -19,8 +19,11 @@ export type NavigationItem = {
 export type NavigationModel = {
   /** The level the rows belong to. */
   heading: string;
-  /** A way back up one level, present inside a namespace. */
-  up?: { label: string; href: string };
+  /**
+   * A way back up one level, present inside a namespace. It says where it goes, the connection's
+   * namespaces, and names that connection as an identifier, so a person can tell what `local` is.
+   */
+  up?: { label: string; identifier: string; href: string };
   items: NavigationItem[];
 };
 
@@ -86,7 +89,8 @@ export function buildNavigation(
     return {
       heading: 'Namespace',
       up: {
-        label: `Connection ${connectionId}`,
+        label: 'Namespaces in connection',
+        identifier: connectionId,
         href:
           buildPath(
             { kitPattern: '/connections/:connectionId/namespaces' },

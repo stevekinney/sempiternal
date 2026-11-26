@@ -25,7 +25,9 @@
           <path d="m15 18-6-6 6-6" />
         </svg>
       {/snippet}
-      {model.up.label}
+      <span>
+        {model.up.label} <code class="identifier">{model.up.identifier}</code>
+      </span>
     </SideNavigation.Item>
   {/if}
   <SideNavigation.Group label={model.heading} collapsible={false}>
@@ -40,3 +42,12 @@
     {/each}
   </SideNavigation.Group>
 </SideNavigation>
+
+<style>
+  /* A connection's name is an identifier, so it is set in monospace, as it is everywhere else. */
+  .identifier {
+    font-family: var(--cinder-font-mono);
+    font-size: 0.95em;
+    overflow-wrap: anywhere;
+  }
+</style>

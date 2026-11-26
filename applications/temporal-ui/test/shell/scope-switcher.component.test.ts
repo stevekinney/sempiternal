@@ -85,18 +85,30 @@ function render_(props: Record<string, unknown>) {
   };
 }
 
-test('the scope control shows the connection and namespace as breadcrumb segments with accessible names', async () => {
+test('the scope control names the kind of each segment on its face, with the name as a monospace identifier', async () => {
   await render_({}).mounted;
-  await expect
-    .element(page.getByRole('button', { name: 'Connection: local' }))
-    .toHaveTextContent('local');
-  await expect
-    .element(page.getByRole('button', { name: 'Namespace: default' }))
-    .toHaveTextContent('default');
-  // The closed menus show no visible Connection or Namespace label.
-  await expect
-    .element(page.getByText('Connection', { exact: true }))
-    .not.toBeVisible();
+  const connection = page.getByRole('button', { name: 'Connection: local' });
+  const namespace = page.getByRole('button', { name: 'Namespace: default' });
+  // The kind is visible text, not only an accessible name or a tooltip.
+  await expect.element(connection).toHaveTextContent('Connection local');
+  await expect.element(namespace).toHaveTextContent('Namespace default');
+  for (const [trigger, kind, name] of [
+    [connection, 'Connection', 'local'],
+    [namespace, 'Namespace', 'default'],
+  ] as const) {
+    const face = trigger.element();
+    const kindElement = [...face.querySelectorAll('span')].find(
+      (element) => element.textContent?.trim() === kind,
+    );
+    const nameElement = [...face.querySelectorAll('span')].find(
+      (element) => element.textContent?.trim() === name,
+    );
+    expect(kindElement, `the ${kind} kind is on the face`).toBeDefined();
+    expect(getComputedStyle(kindElement!).fontSize).not.toBe(
+      getComputedStyle(nameElement!).fontSize,
+    );
+    expect(getComputedStyle(nameElement!).fontFamily).toMatch(/mono/i);
+  }
 });
 
 test('the connection menu lists the profiles, disables an unavailable one with its reason, and reports a choice', async () => {
@@ -154,7 +166,7 @@ const hasCaret = (name: RegExp) =>
 test('with nothing chosen the control reads as an invitation to choose a connection', async () => {
   await render_({ connectionId: undefined, namespace: undefined }).mounted;
   const trigger = page.getByRole('button', { name: 'Connection: none chosen' });
-  await expect.element(trigger).toHaveTextContent('Choose a connection');
+  await expect.element(trigger).toHaveTextContent('Connection Choose one');
   expect(hasCaret(/^Connection:/)).toBe(true);
   // No connection means no namespace list to offer, so the second segment is not drawn.
   expect(page.getByRole('button', { name: /^Namespace:/ }).elements()).toEqual(
@@ -165,7 +177,7 @@ test('with nothing chosen the control reads as an invitation to choose a connect
 test('with a connection but no namespace the second segment invites a choice', async () => {
   await render_({ namespace: undefined }).mounted;
   const trigger = page.getByRole('button', { name: 'Namespace: none chosen' });
-  await expect.element(trigger).toHaveTextContent('Choose a namespace');
+  await expect.element(trigger).toHaveTextContent('Namespace Choose one');
   await expect.element(trigger).toBeEnabled();
   expect(hasCaret(/^Namespace:/)).toBe(true);
 });

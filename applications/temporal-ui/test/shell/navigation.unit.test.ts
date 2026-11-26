@@ -63,7 +63,8 @@ test('a namespace lists its own pages with a way back up to its connection', () 
   );
   expect(model.heading).toBe('Namespace');
   expect(model.up).toEqual({
-    label: 'Connection local',
+    label: 'Namespaces in connection',
+    identifier: 'local',
     href: '/connections/local/namespaces',
   });
   expect(model.items.map((item) => item.label)).toEqual(namespacePages);

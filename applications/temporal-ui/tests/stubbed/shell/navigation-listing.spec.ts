@@ -27,7 +27,7 @@ test('[shell] inside a namespace the menu lists that namespace pages and a way b
   await visit(page, '/connections/local/namespaces/default/settings');
   const navigation = await navigationOf(page);
   await expect(navigation.getByRole('link')).toHaveText([
-    'Connection local',
+    'Namespaces in connection local',
     'Attention',
     'Project status',
     'Executions',
@@ -39,7 +39,7 @@ test('[shell] inside a namespace the menu lists that namespace pages and a way b
     'Namespace settings',
   ]);
   await expect(
-    navigation.getByRole('link', { name: 'Connection local' }),
+    navigation.getByRole('link', { name: 'Namespaces in connection local' }),
   ).toHaveAttribute('href', '/connections/local/namespaces');
   await expect(
     navigation.getByRole('link', { name: 'Executions', exact: true }),

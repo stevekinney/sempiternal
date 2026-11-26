@@ -54,7 +54,7 @@ test.describe('1280 px', () => {
     await visit(page, `${base}/settings`);
     const navigation = page.getByRole('navigation', { name: 'Pages' });
     await expect(navigation.getByRole('link')).toHaveText([
-      'Connection local',
+      'Namespaces in connection local',
       ...namespacePages,
     ]);
     await expect(
@@ -117,12 +117,16 @@ test('[shell] the connection menu lists the profiles, and a choice changes the U
   page,
 }) => {
   await visit(page, `${base}/settings`);
-  await expect(
-    page
-      .locator('header.top')
-      .getByText('Connection', { exact: true })
-      .filter({ visible: true }),
-  ).toHaveCount(0);
+  // The header says what each name is: the kind is visible text on the face of each segment, and
+  // the name beside it is the monospace identifier.
+  const kinds = page.locator('header.top .kind');
+  await expect(kinds).toHaveText(['Connection', 'Namespace']);
+  for (const kind of await kinds.all()) await expect(kind).toBeVisible();
+  await expect(page.locator('header.top .label').first()).toHaveText('local');
+  await expect(page.locator('header.top .label').first()).toHaveCSS(
+    'font-family',
+    /mono/i,
+  );
   await page.getByRole('button', { name: /^Connection:/ }).click();
   await expect(page.getByRole('menuitemradio')).toHaveText([
     'local',
