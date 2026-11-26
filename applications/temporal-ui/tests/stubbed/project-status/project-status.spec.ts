@@ -636,3 +636,106 @@ test('[project-status] a host with no doctor handler says so beside the snapshot
   await open(page, { doctor: 'none' });
   await expect(page.getByText('Snapshot 1, no doctor handler')).toBeVisible();
 });
+
+test('[project-status] with no Task Queue and no Run to offer, the empty case is said once, in its section, and no empty pick group is drawn', async ({
+  page,
+}) => {
+  await open(page, { queues: [], runs: 0 });
+  // The empty case lives in the section's own line, with the instruction to start a worker.
+  const queues = page.locator('section', {
+    has: page.getByRole('heading', { name: 'Task Queues', level: 2 }),
+  });
+  await expect(queues).toContainText(
+    'No worker is polling a Task Queue in this namespace, so there is none to read. Start a worker on a Task Queue, then take a new snapshot to list it here.',
+  );
+  await expect(page.getByText('No worker is polling')).toHaveCount(1);
+  await expect(page.getByText('Start a worker on a Task Queue')).toHaveCount(1);
+  await expect(page.getByText('This namespace has no recent Runs')).toHaveCount(
+    1,
+  );
+  await expect(page.getByText('Start a Workflow, then take')).toHaveCount(1);
+  // No pick group without a pick, and no section about picks when there are none.
+  await expect(page.locator('fieldset')).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Task Queues' })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Exact Runs' })).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'What to sample' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Take a new snapshot' }),
+  ).toBeVisible();
+});
+
+test('[project-status] a section that is only a description ends where its text ends, one section step above the next heading', async ({
+  page,
+}) => {
+  await open(page, { queues: [], runs: 0 });
+  const measured = await page.evaluate(() => {
+    const ruler = document.createElement('div');
+    ruler.style.cssText =
+      'position:absolute;visibility:hidden;block-size:var(--cinder-space-8)';
+    document.body.appendChild(ruler);
+    const step = ruler.getBoundingClientRect().height;
+    ruler.remove();
+    const rows = [...document.querySelectorAll('main section')].map(
+      (section) => ({
+        title: section.querySelector('h2')?.textContent?.trim() ?? '',
+        bottom: section.getBoundingClientRect().bottom,
+        textBottom:
+          section
+            .querySelector('.cinder-section__description')
+            ?.getBoundingClientRect().bottom ?? -1,
+        headingTop:
+          section.querySelector('h2')?.getBoundingClientRect().top ?? -1,
+        contentHeight:
+          section
+            .querySelector('.cinder-section__content')
+            ?.getBoundingClientRect().height ?? 0,
+      }),
+    );
+    return { step, rows };
+  });
+  const queues = measured.rows.find((row) => row.title === 'Task Queues');
+  const runs = measured.rows.find((row) => row.title === 'Runs');
+  expect(queues?.contentHeight).toBe(0);
+  expect(runs?.contentHeight).toBe(0);
+  // The section ends at the bottom of its description, within a pixel.
+  expect(
+    Math.abs((queues?.bottom ?? 0) - (queues?.textBottom ?? 0)),
+  ).toBeLessThan(1);
+  expect(Math.abs((runs?.bottom ?? 0) - (runs?.textBottom ?? 0))).toBeLessThan(
+    1,
+  );
+  // And the next heading is one section step under that text, not the step and a header margin.
+  const gap = (runs?.headingTop ?? 0) - (queues?.textBottom ?? 0);
+  expect(Math.abs(gap - measured.step)).toBeLessThan(2);
+});
+
+test('[project-status] a pick group that is shown has its helper under its options, within 8px', async ({
+  page,
+}) => {
+  await open(page);
+  const gaps = await page.evaluate(() =>
+    [...document.querySelectorAll('main .cinder-checkbox-group')].map(
+      (group) => ({
+        legend:
+          group.querySelector('legend')?.textContent?.trim().slice(0, 30) ?? '',
+        gap:
+          (group
+            .querySelector('.cinder-checkbox-group__description')
+            ?.getBoundingClientRect().top ?? -1) -
+          (group
+            .querySelector('.cinder-checkbox-group__items')
+            ?.getBoundingClientRect().bottom ?? 0),
+      }),
+    ),
+  );
+  expect(gaps.map((entry) => entry.legend)).toEqual([
+    'Task Queues',
+    'Exact Runs',
+  ]);
+  for (const { gap } of gaps) {
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(8.5);
+  }
+});

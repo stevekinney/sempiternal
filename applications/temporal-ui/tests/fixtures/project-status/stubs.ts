@@ -35,6 +35,8 @@ export type Scenario = {
   runFailures: Record<string, string>;
   /** Queue names offered by worker.list. */
   queues: string[];
+  /** How many of the runs workflow.search offers; none leaves the picker with no run to offer. */
+  runs: number;
   /** Added to the observation times so two snapshots differ. */
   clock: number;
 };
@@ -44,6 +46,7 @@ export const scenario = (overrides: Partial<Scenario> = {}): Scenario => ({
   queueFailures: {},
   runFailures: {},
   queues: queueNames,
+  runs: runIds.length,
   clock: 0,
   ...overrides,
 });
@@ -167,7 +170,7 @@ export function statusHandlers(state: Scenario): StubHandlers {
     }),
     'workflow.search': () => ({
       data: {
-        entries: runIds.map((runId, index) => ({
+        entries: runIds.slice(0, state.runs).map((runId, index) => ({
           execution: {
             kind: 'workflow-execution' as const,
             connectionId,

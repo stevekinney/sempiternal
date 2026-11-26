@@ -191,3 +191,14 @@ defineVisualChecks({
     ).toBeVisible();
   },
 });
+
+// Nothing to offer: no worker polls and the namespace has no Runs. Each section says why once, and
+// no empty group of picks repeats it.
+defineVisualChecks({
+  routeId: 'project-status-nothing-offered',
+  path,
+  fixture: answered({ queues: [], runs: 0 }),
+  ready: async (page) => {
+    await expect(page.getByText('1 of 1 reads answered')).toBeVisible();
+  },
+});

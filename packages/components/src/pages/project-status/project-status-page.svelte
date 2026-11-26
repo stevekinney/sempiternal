@@ -285,13 +285,15 @@
   );
   // The count of picks means something only when there is something to pick; with nothing offered
   // the section says why once, from the same state as the picks below it.
+  // The empty case is explained here and nowhere else: the picks below leave out a group with
+  // nothing to pick, so the instruction to start a worker or a Workflow lives in this one line.
   const queuesDescription = (count: number, offered: number) =>
     offered === 0
-      ? 'No worker is polling a Task Queue in this namespace, so there is none to read.'
+      ? 'No worker is polling a Task Queue in this namespace, so there is none to read. Start a worker on a Task Queue, then take a new snapshot to list it here.'
       : `${count} of up to ${maxStatusQueues} selected.`;
   const runsDescription = (count: number, offered: number) =>
     offered === 0
-      ? 'This namespace has no recent Runs, so there is none to read.'
+      ? 'This namespace has no recent Runs, so there is none to read. Start a Workflow, then take a new snapshot to list its Run here.'
       : `${count} of up to ${maxStatusRuns} selected. Each is read as one exact Run.`;
   // One short line, so that the verdict that replaces it, kept to one line at a phone's width when
   // every check that ran passed, does not move the sections below.
@@ -522,6 +524,9 @@
       title="Task Queues"
       level={2}
       description={queuesDescription(queues.length, queueNames.length)}
+      class={queueRows.length === 0 && queueNames.length === 0
+        ? 'description-only'
+        : undefined}
     >
       {#if queueRows.length === 0}
         {#if queueNames.length > 0}
@@ -598,6 +603,9 @@
       title="Runs"
       level={2}
       description={runsDescription(runs.length, offeredRuns.length)}
+      class={runRows.length === 0 && offeredRuns.length === 0
+        ? 'description-only'
+        : undefined}
     >
       {#if runRows.length === 0}
         {#if offeredRuns.length > 0}
@@ -666,74 +674,7 @@
     </Section>
   {/if}
 
-  <Section
-    title="What to sample"
-    level={2}
-    description="Picks apply to the next snapshot. The Task Queues offered are the ones the namespace's workers report."
-  >
-    <StateGate
-      state={picksState}
-      noun="what to sample"
-      placeholder={placeholder as Snippet}
-    >
-      <div class="picks">
-        <CheckboxGroup
-          label="Task Queues"
-          description={queueNames.length === 0
-            ? 'Start a worker on a Task Queue, then take a new snapshot to list it here.'
-            : `Pick up to ${maxStatusQueues}.${queueFull ? ' That is the limit; clear one to pick another.' : ''}`}
-        >
-          {#each queueNames as name (name)}
-            <Checkbox
-              id={`pick-queue-${name}`}
-              label={name}
-              bind:checked={
-                () => !!queueChoice[name],
-                (value) => (queueChoice[name] = value)
-              }
-              disabled={queueFull && !queueChoice[name]}
-            />
-          {/each}
-        </CheckboxGroup>
-        <CheckboxGroup
-          label="Exact Runs"
-          description={offeredRuns.length === 0
-            ? 'Start a Workflow, then take a new snapshot to list its Run here.'
-            : `Pick up to ${maxStatusRuns}.${sharedRunStatus === undefined ? '' : ` ${allAre(offeredRuns.length)} ${sharedRunStatus}.`}${runFull ? ' That is the limit; clear one to pick another.' : ''}`}
-        >
-          {#each offeredRuns as item (item.runId)}
-            <Checkbox
-              id={`pick-run-${item.runId}`}
-              label={item.workflowId}
-              description={sharedRunStatus === undefined
-                ? statusWord(item.status)
-                : undefined}
-              bind:checked={
-                () => !!runChoice[item.runId],
-                (value) => (runChoice[item.runId] = value)
-              }
-              disabled={runFull && !runChoice[item.runId]}
-            />
-          {/each}
-        </CheckboxGroup>
-      </div>
-    </StateGate>
-    {#if queueReads.initialError}
-      <Footnote>
-        <ErrorMessage
-          message="Task Queue choices could not be read, so none are offered"
-          code={queueReads.initialError.code}
-        />
-      </Footnote>
-    {/if}
-    {#if runReads.initialError}
-      <Footnote>
-        <ErrorMessage
-          message="Run choices could not be read, so none are offered"
-          code={runReads.initialError.code}
-        />
-      </Footnote>
-    {/if}
+  {#snippet takeSnapshot()}
     <!-- The one action that uses the picks, straight after them. -->
     <div class="take">
       <Button
@@ -743,7 +684,106 @@
         onclick={() => void take()}
       />
     </div>
-  </Section>
+  {/snippet}
+
+  {#if picksState === 'loaded' && queueNames.length === 0 && offeredRuns.length === 0}
+    <!-- Nothing is offered, so there is nothing to sample and no group to draw: the Task Queues and
+         Runs sections above already say why and what to start. The button stays, with any note
+         that the choices could not be read, as one block of the column. -->
+    <div class="bare">
+      {#if queueReads.initialError}
+        <Footnote>
+          <ErrorMessage
+            message="Task Queue choices could not be read, so none are offered"
+            code={queueReads.initialError.code}
+          />
+        </Footnote>
+      {/if}
+      {#if runReads.initialError}
+        <Footnote>
+          <ErrorMessage
+            message="Run choices could not be read, so none are offered"
+            code={runReads.initialError.code}
+          />
+        </Footnote>
+      {/if}
+      {@render takeSnapshot()}
+    </div>
+  {:else}
+    <Section
+      title="What to sample"
+      level={2}
+      description={picksState === 'loaded' && queueNames.length === 0
+        ? 'Picks apply to the next snapshot.'
+        : "Picks apply to the next snapshot. The Task Queues offered are the ones the namespace's workers report."}
+    >
+      <StateGate
+        state={picksState}
+        noun="what to sample"
+        placeholder={placeholder as Snippet}
+      >
+        <div class="picks">
+          <!-- A group with nothing to pick is not drawn: the section above says why once. -->
+          {#if queueNames.length > 0}
+            <CheckboxGroup
+              label="Task Queues"
+              description={`Pick up to ${maxStatusQueues}.${queueFull ? ' That is the limit; clear one to pick another.' : ''}`}
+            >
+              {#each queueNames as name (name)}
+                <Checkbox
+                  id={`pick-queue-${name}`}
+                  label={name}
+                  bind:checked={
+                    () => !!queueChoice[name],
+                    (value) => (queueChoice[name] = value)
+                  }
+                  disabled={queueFull && !queueChoice[name]}
+                />
+              {/each}
+            </CheckboxGroup>
+          {/if}
+          {#if offeredRuns.length > 0}
+            <CheckboxGroup
+              label="Exact Runs"
+              description={`Pick up to ${maxStatusRuns}.${sharedRunStatus === undefined ? '' : ` ${allAre(offeredRuns.length)} ${sharedRunStatus}.`}${runFull ? ' That is the limit; clear one to pick another.' : ''}`}
+            >
+              {#each offeredRuns as item (item.runId)}
+                <Checkbox
+                  id={`pick-run-${item.runId}`}
+                  label={item.workflowId}
+                  description={sharedRunStatus === undefined
+                    ? statusWord(item.status)
+                    : undefined}
+                  bind:checked={
+                    () => !!runChoice[item.runId],
+                    (value) => (runChoice[item.runId] = value)
+                  }
+                  disabled={runFull && !runChoice[item.runId]}
+                />
+              {/each}
+            </CheckboxGroup>
+          {/if}
+        </div>
+      </StateGate>
+      {#if queueReads.initialError}
+        <Footnote>
+          <ErrorMessage
+            message="Task Queue choices could not be read, so none are offered"
+            code={queueReads.initialError.code}
+          />
+        </Footnote>
+      {/if}
+      {#if runReads.initialError}
+        <Footnote>
+          <ErrorMessage
+            message="Run choices could not be read, so none are offered"
+            code={runReads.initialError.code}
+          />
+        </Footnote>
+      {/if}
+      {@render takeSnapshot()}
+    </Section>
+  {/if}
 </div>
 
 <style>
@@ -775,6 +815,17 @@
   }
   .take {
     margin-block-start: var(--cinder-space-4);
+  }
+  /* With nothing to pick, the button (and any note beside it) is one block of the page's column, and
+     the column's own step is its only space above it. */
+  .bare > :global(:first-child) {
+    margin-block-start: 0;
+  }
+  /* A section that is only a title and a description ends where its description ends: Cinder gives
+     a header a step under it for the content that follows, and here nothing follows. A page style,
+     not an application override: the budget is full. */
+  :global(.cinder-section.description-only > .cinder-section__header) {
+    margin-block-end: 0;
   }
   .wrap {
     overflow-wrap: anywhere;
