@@ -112,7 +112,7 @@
       key: 'retention',
       label: 'Keeps runs',
       optional: 'narrow' as const,
-      tablet: true,
+      tablet: 'wide' as const,
     },
     { key: 'archival', label: 'Archives to', custom: true, optional: true },
     {

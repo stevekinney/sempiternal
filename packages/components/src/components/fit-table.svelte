@@ -26,22 +26,19 @@
     controls?: boolean | 'fit';
     /**
      * Hidden (`display: none`, header and cells together) while a review is open beside the list,
-     * so the table stays a table. `'narrow'` hides it only below 1100px, `'compact'` only below
-     * 1000px, `true` at every width.
+     * so the table stays a table. `'narrow'` hides it only below 1100px, `true` at every width.
      */
-    optional?: boolean | 'narrow' | 'compact';
+    optional?: boolean | 'narrow';
     /**
      * Hidden from 640px to 899px while the table is still a table, with or without a review open,
-     * so a row's whole action label is never clipped by the table's edge at tablet width.
+     * so a row's whole action label is never clipped by the table's edge at tablet width. `'wide'`
+     * keeps it hidden up to 1099px, for a column the table has no room for beside the whole action
+     * label at 1000px either.
      */
-    tablet?: boolean;
+    tablet?: boolean | 'wide';
   };
   const optionalOf = (column: Column) =>
-    column.optional === 'narrow' || column.optional === 'compact'
-      ? column.optional
-      : column.optional
-        ? ''
-        : undefined;
+    column.optional === 'narrow' ? 'narrow' : column.optional ? '' : undefined;
   let {
     caption,
     columns,
@@ -87,7 +84,11 @@
       <Table.Row>
         {#each columns as column (column.key)}<Table.HeaderCell
             data-optional={optionalOf(column)}
-            data-tablet={column.tablet ? '' : undefined}
+            data-tablet={column.tablet === 'wide'
+              ? 'wide'
+              : column.tablet
+                ? ''
+                : undefined}
             style={column.width ? `--column-width: ${column.width}` : undefined}
           >
             {column.label}
@@ -102,7 +103,11 @@
               as={column.rowHeader ? 'th' : 'td'}
               controls={column.controls ?? false}
               data-optional={optionalOf(column)}
-              data-tablet={column.tablet ? '' : undefined}
+              data-tablet={column.tablet === 'wide'
+                ? 'wide'
+                : column.tablet
+                  ? ''
+                  : undefined}
             >
               {#if cell && column.custom}{@render cell({
                   row,
@@ -190,18 +195,20 @@
       display: none;
     }
   }
-  @media (min-width: 900px) and (max-width: 999px) {
-    .fit
-      :global(.cinder-table[data-reviewing-table] [data-optional='compact']) {
-      display: none;
-    }
-  }
   /* Between the stacking width and the width a review sits beside the list, the table is still a
      table but has no room for every column beside a row's whole action label, so it drops the
      columns marked `tablet`, with or without a review open. A table that has stacked keeps every
      field. */
   @media (min-width: 640px) and (max-width: 899px) {
     .fit :global(.cinder-table:not([data-cinder-stack-card]) [data-tablet]) {
+      display: none;
+    }
+  }
+  @media (min-width: 900px) and (max-width: 1099px) {
+    .fit
+      :global(
+        .cinder-table:not([data-cinder-stack-card]) [data-tablet='wide']
+      ) {
       display: none;
     }
   }

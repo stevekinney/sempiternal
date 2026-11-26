@@ -58,7 +58,7 @@ Say "This cannot be undone." in `copy.effects` when it cannot. Identifiers in a 
 ### `FitTable` props for reviews
 
 - `reviewId`: the id of the row under review. That row is Table's current row (`data-reviewing`), and the table stops stacking until 400px.
-- A column's `optional`: `true` hides it while a review is open at 900px and wider, `'narrow'` hides it only below 1100px, and `'compact'` only below 1000px. A column's `tablet` hides it from 640px to 899px while the table is still a table, review open or not, so a row's action label is never clipped by the table's edge at 768px. Mark the low-value columns and keep the first column and the actions.
+- A column's `optional`: `true` hides it while a review is open at 900px and wider, and `'narrow'` hides it only below 1100px. A column's `tablet` hides it from 640px to 899px while the table is still a table, review open or not, so a row's action label is never clipped by the table's edge at 768px; `tablet: 'wide'` keeps it hidden up to 1099px, for a column a table has no room for at 1000px either. Mark the low-value columns and keep the first column and the actions.
 
 ### Shared state
 

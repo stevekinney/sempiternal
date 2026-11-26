@@ -61,10 +61,6 @@
       "summary": "The prototype draws neither the listing-forbidden state nor the empty list, nor the 'Not offered while the state is unknown' row for a namespace the server has not described. They use the page's existing warning band, empty state and muted text."
     },
     {
-      "id": "namespaces-review-delete-label-is-short",
-      "summary": "The visible label of the Review delete button is 'Review delete', and the namespace name is in its accessible name ('Review delete of orders'). The prototype's full label is cut to 'Review delete o...' by the Actions column at 1280 px, in the prototype as well, and the row already names the namespace beside it."
-    },
-    {
       "id": "namespaces-breadcrumb-scope-is-unselected",
       "summary": "On a connection-level route (Namespaces, Nexus endpoints, Clusters) no namespace is selected, so the breadcrumb's namespace control reads its placeholder 'Choose a namespace' (cut short on a phone) where the prototype shows the sample value 'default'. The prototype never draws an unselected scope."
     },
@@ -296,8 +292,8 @@
       "summary": "The review does not print its own sentence that the state can still change before the dispatch; the apply checklist says the current state is read just before dispatch and a state that changed is refused with its own message. The Namespaces delete review leaves out the host's generic limitation line of that kind, so no review states it and the 'What this plan does not cover' section appears only where a plan has a substantive limit, as v28 shows."
     },
     {
-      "id": "plan-review-clusters-hides-role-when-narrow",
-      "summary": "While a review is open from 900px to 999px the Clusters table also hides its Role column, which v28 keeps, because the Actions column otherwise reaches the table's edge (a 1px gap at 900px; from 1000px the gap is 11px and Role stays). From 640px to 899px, with or without a review open, the Clusters table hides Role and Replication and the Namespaces table hides Keeps runs, because where the table is still a table (from about 700px) the row's button would otherwise touch or cross the table's edge; hiding only one of the two Clusters columns still leaves it at 0px at 700px. The Actions column still says 'This server' for the cluster the server is, so the role is not lost where it matters."
+      "id": "plan-review-tables-hide-columns-when-narrow",
+      "summary": "Where a table is still a table but narrower than 1100px, with or without a review open, it hides the columns the row's whole action label has no room beside, so no row action is ever cut by the table's edge: Clusters hides Role and Replication, Namespaces hides Keeps runs, and Nexus endpoints hides Version. v28 shows them all and, closed at 1000px, cuts the Clusters and Namespaces buttons ('Review remova', 'Review delete') at the card's edge. From 640px to 899px Clusters hides Role and Replication, Namespaces hides Keeps runs, and Nexus endpoints also hides Handled by, so the task queue a Nexus endpoint routes to is not cut either. All of them show every column again from 1100px (Nexus endpoints shows Handled by from 900px). The Actions column still says 'This server' for the cluster the server is, so the role is not lost where it matters."
     }
   ]
 }

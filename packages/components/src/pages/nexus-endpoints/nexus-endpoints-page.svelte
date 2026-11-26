@@ -195,16 +195,18 @@
           key: 'kind',
           label: 'Handled by',
           custom: true,
-          width: '16%',
+          width: '20%',
           optional: true,
+          tablet: true,
         },
-        { key: 'target', label: 'Routes to', custom: true, width: '34%' },
+        { key: 'target', label: 'Routes to', custom: true, width: '30%' },
         {
           key: 'version',
           label: 'Version',
           custom: true,
           width: '9%',
           optional: true,
+          tablet: 'wide',
         },
         { key: 'actions', label: 'Actions', custom: true, width: '21%' },
       ]}
@@ -228,9 +230,9 @@
           </span>
         {:else if key === 'kind'}
           {#if endpoint.target.type === 'worker'}
-            <Badge size="sm" variant="neutral">A worker</Badge>
+            <Badge size="sm" variant="info">A worker</Badge>
           {:else if endpoint.target.type === 'external'}
-            <Badge size="sm" variant="neutral">An external service</Badge>
+            <Badge size="sm" variant="accent">An external service</Badge>
           {:else}
             <Badge size="sm" variant="neutral">Not known</Badge>
           {/if}

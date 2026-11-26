@@ -285,7 +285,7 @@ for (const target of pages) {
     ).toBe(true);
   });
 
-  test(`[plan-review] on ${target.id} at 768px the table is whole with no review open: it does not scroll and no row action touches its edge`, async ({
+  test(`[plan-review] on ${target.id} at 768px the table is whole with no review open: it does not scroll and no row action touches its edge and no cell clips its text`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 768, height: 1024 });
@@ -306,6 +306,17 @@ for (const target of pages) {
           frame !== null &&
           (frame.scrollWidth > frame.clientWidth ||
             table.scrollWidth > table.clientWidth),
+        clipped: [...table.querySelectorAll('tbody td, tbody th')]
+          .filter((cell) => getComputedStyle(cell).display !== 'none')
+          .flatMap((cell) =>
+            [...cell.querySelectorAll('*')]
+              .filter(
+                (element) =>
+                  element.getBoundingClientRect().right >
+                  cell.getBoundingClientRect().right + 1,
+              )
+              .map((element) => element.textContent?.trim() ?? ''),
+          ),
         gaps: [...table.querySelectorAll('tbody tr')].map((row) => {
           const button = row.querySelector(
             'td:last-child button, th:last-child button',
@@ -316,8 +327,54 @@ for (const target of pages) {
         }),
       };
     });
+    expect(fit.clipped).toEqual([]);
     expect(fit.stacked).toBe(false);
     expect(fit.scrolls).toBe(false);
+    for (const gap of fit.gaps)
+      if (gap !== null) expect(gap).toBeGreaterThanOrEqual(8);
+  });
+
+  test(`[plan-review] on ${target.id} at 1000px the table is whole with no review open: no row action touches its edge and no cell clips its text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await installGatewayStub(page, target.handlers());
+    await visit(page, target.path);
+    await expect(
+      page.getByRole('button', { name: target.opener }),
+    ).toBeVisible();
+    const fit = await page.evaluate(() => {
+      const table = document.querySelector('table') as HTMLElement;
+      const frame = table.closest('.cinder-table-scroll') as HTMLElement | null;
+      const edge = (frame ?? table).getBoundingClientRect().right;
+      return {
+        scrolls:
+          frame !== null &&
+          (frame.scrollWidth > frame.clientWidth ||
+            table.scrollWidth > table.clientWidth),
+        clipped: [...table.querySelectorAll('tbody td, tbody th')]
+          .filter((cell) => getComputedStyle(cell).display !== 'none')
+          .flatMap((cell) =>
+            [...cell.querySelectorAll('*')]
+              .filter(
+                (element) =>
+                  element.getBoundingClientRect().right >
+                  cell.getBoundingClientRect().right + 1,
+              )
+              .map((element) => element.textContent?.trim() ?? ''),
+          ),
+        gaps: [...table.querySelectorAll('tbody tr')].map((row) => {
+          const button = row.querySelector(
+            'td:last-child button, th:last-child button',
+          );
+          return button === null
+            ? null
+            : edge - button.getBoundingClientRect().right;
+        }),
+      };
+    });
+    expect(fit.scrolls).toBe(false);
+    expect(fit.clipped).toEqual([]);
     for (const gap of fit.gaps)
       if (gap !== null) expect(gap).toBeGreaterThanOrEqual(8);
   });
@@ -465,7 +522,7 @@ test('[plan-review] opening another row while a review is open moves the review 
   }
 });
 
-test('[plan-review] the Clusters table keeps its Role column at 1000px with a review open and hides it from 900px to 999px', async ({
+test('[plan-review] the Clusters table hides Role and Replication below 1100px and shows them from 1100px, closed', async ({
   page,
 }) => {
   const target = pages[2] as Page_;
@@ -480,9 +537,11 @@ test('[plan-review] the Clusters table keeps its Role column at 1000px with a re
             .map((cell) => cell.textContent?.trim() ?? ''),
         )
     ).sort();
-  await page.setViewportSize({ width: 1000, height: 800 });
-  await open(page, target);
-  expect(await hiddenColumns()).toEqual(['Address', 'Replication']);
-  await page.setViewportSize({ width: 999, height: 800 });
-  await expect.poll(hiddenColumns).toEqual(['Address', 'Replication', 'Role']);
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await installGatewayStub(page, target.handlers());
+  await visit(page, target.path);
+  await expect(page.getByRole('table', { name: target.caption })).toBeVisible();
+  expect(await hiddenColumns()).toEqual([]);
+  await page.setViewportSize({ width: 1099, height: 800 });
+  await expect.poll(hiddenColumns).toEqual(['Replication', 'Role']);
 });
