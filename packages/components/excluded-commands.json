@@ -51,11 +51,6 @@
       "reason": "The prototype draws no control for this command."
     },
     {
-      "id": "workflow.resume",
-      "control": null,
-      "reason": "The prototype draws no control for this command."
-    },
-    {
       "id": "workflow.change-priority",
       "control": null,
       "reason": "The prototype draws no control for this command."

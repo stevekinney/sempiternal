@@ -8,10 +8,16 @@
 // this proves it was completed and recorded: no row is missing a verdict, no row id is unknown, and
 // no departure is outside `packages/components/accepted-departures.json`.
 //
+// Every review file also states the design it was checked against, as "prototype version 29.3", and
+// that version is the one `tooling/prototype-reference.json` pins. A file that states no version,
+// or any other one ("prototype version 28", "design version 28"), fails. A review made against an
+// earlier version says so another way ("checked against v28") and still states the approved one.
+//
 // Usage: node tooling/check-design-review.ts --routes <ids|none> [--root <repository root>]
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { prototypeVersion } from './prototype-reference.ts';
 import {
   loadDepartureIds,
   loadManifest,
@@ -41,16 +47,50 @@ export function readReviewLines(
   return lines;
 }
 
+/** Every version a review file states, from "prototype version N" and "design version N". */
+export function statedVersions(text: string): string[] {
+  return [
+    ...text.matchAll(/\b(?:prototype|design) version\s+v?(\d+(?:\.\d+)*)/gi),
+  ].map((match) => match[1] ?? '');
+}
+
+export function checkReviewVersions(
+  repositoryRoot: string,
+  expected: string,
+): string[] {
+  const evidence = join(repositoryRoot, 'documentation/temporal-ui/evidence');
+  if (!existsSync(evidence)) return [];
+  const problems: string[] = [];
+  for (const entry of readdirSync(evidence, { withFileTypes: true })) {
+    const path = join(evidence, entry.name, 'design-review.md');
+    if (!entry.isDirectory() || !existsSync(path)) continue;
+    const label = `${entry.name}/design-review.md`;
+    const stated = statedVersions(readFileSync(path, 'utf8'));
+    if (!stated.includes(expected))
+      problems.push(`${label} does not state "prototype version ${expected}"`);
+    for (const version of new Set(stated))
+      if (version !== expected)
+        problems.push(
+          `${label} states version ${version}, and the approved design is prototype version ${expected}`,
+        );
+  }
+  return problems;
+}
+
 export function checkDesignReview(
   repositoryRoot: string,
   routesArgument: string | undefined,
+  expectedVersion: string = prototypeVersion,
 ): string[] {
   const routes = loadManifest(repositoryRoot);
   const selected = selectedRoutes(routesArgument, routes);
   const departures = loadDepartureIds(repositoryRoot);
   const known = new Set(routes.flatMap((route) => rowIdsFor(route)));
   const lines = readReviewLines(repositoryRoot);
-  const problems: string[] = [];
+  const problems: string[] = checkReviewVersions(
+    repositoryRoot,
+    expectedVersion,
+  );
   for (const { row, verdict, note } of lines) {
     if (!known.has(row)) problems.push(`${row} is not a design row`);
     if (!verdicts.has(verdict))
@@ -85,7 +125,7 @@ if (import.meta.main) {
   for (const problem of problems) console.error(problem);
   if (problems.length === 0)
     console.log(
-      'The design review records a verdict for every row of the selected routes.',
+      `The design review records a verdict for every row of the selected routes, against prototype version ${prototypeVersion}.`,
     );
   process.exit(problems.length === 0 ? 0 : 1);
 }

@@ -1,4 +1,5 @@
 {
+  "prototypeVersion": "29.3",
   "routes": [
     {
       "id": "design",
@@ -136,14 +137,16 @@
           "Listing needs a connection-level grant you do not have",
           "A namespace being deleted",
           "A deletion plan that expired, or whose namespace changed, before apply",
-          "An action held back by a capability result"
+          "An action held back by a capability result",
+          "A paused run, whose Pause row is Resume"
         ]
       },
       "states": [
         "Listing needs a connection-level grant you do not have",
         "A namespace being deleted",
         "A deletion plan that expired, or whose namespace changed, before apply",
-        "An action held back by a capability result"
+        "An action held back by a capability result",
+        "A paused run, whose Pause row is Resume"
       ],
       "codedStates": [],
       "uncitedAllowed": []
@@ -616,14 +619,16 @@
           "The run is still open, so History is incomplete and the page follows it live",
           "History has a gap because a page failed to load, so the gap is shown rather than hidden",
           "The run was reset, so the page names the new run and links to it",
-          "You cannot read payloads or send commands, so those controls say why"
+          "You cannot read payloads or send commands, so those controls say why",
+          "There is no empty state: a run always has its Started event, so something is always open or recorded"
         ]
       },
       "states": [
         "The run is still open, so History is incomplete and the page follows it live",
         "History has a gap because a page failed to load, so the gap is shown rather than hidden",
         "The run was reset, so the page names the new run and links to it",
-        "You cannot read payloads or send commands, so those controls say why"
+        "You cannot read payloads or send commands, so those controls say why",
+        "There is no empty state: a run always has its Started event, so something is always open or recorded"
       ],
       "codedStates": [
         {
@@ -631,7 +636,7 @@
           "text": "A rail shows the run Worker Deployment Version, behavior and override",
           "evidence": {
             "file": "pages/run-now.svelte",
-            "needle": "Worker version, example"
+            "needle": "<Section title=\"Versioning\" level={3}>"
           }
         },
         {
@@ -639,7 +644,7 @@
           "text": "The frontier draws a now marker across open items",
           "evidence": {
             "file": "components/frontier.svelte",
-            "needle": "The \"now\" line"
+            "needle": "class=\"now\" />"
           }
         },
         {
@@ -647,7 +652,7 @@
           "text": "A server that reports no queue statistics says so instead of showing zero",
           "evidence": {
             "file": "pages/run-now.svelte",
-            "needle": "The server reports no statistics"
+            "needle": "Not reported by the server"
           }
         },
         {
@@ -663,7 +668,23 @@
           "text": "The headline names what the run is waiting for",
           "evidence": {
             "file": "pages/run-now.svelte",
-            "needle": "value={headline} status=\"pending\" statusLabel=\"Running\" />"
+            "needle": "<Spotlight value={headline} />"
+          }
+        },
+        {
+          "id": "headline-caveat",
+          "text": "The headline carries one caveat when the history is partial or unavailable, or the blocker is unknown",
+          "evidence": {
+            "file": "pages/run-now.svelte",
+            "needle": "{#snippet caveat()}{caveatText}{/snippet}"
+          }
+        },
+        {
+          "id": "no-worker-polls",
+          "text": "No worker polls the task queue, so nothing on the page will progress",
+          "evidence": {
+            "file": "pages/run-now.svelte",
+            "needle": "No worker polls"
           }
         }
       ],
@@ -688,14 +709,16 @@
           "The run is still open, so History is incomplete and the page follows it live",
           "History has a gap because a page failed to load, so the gap is shown rather than hidden",
           "The run was reset, so the page names the new run and links to it",
-          "You cannot read payloads or send commands, so those controls say why"
+          "You cannot read payloads or send commands, so those controls say why",
+          "There is no empty state: History always holds at least the Started event"
         ]
       },
       "states": [
         "The run is still open, so History is incomplete and the page follows it live",
         "History has a gap because a page failed to load, so the gap is shown rather than hidden",
         "The run was reset, so the page names the new run and links to it",
-        "You cannot read payloads or send commands, so those controls say why"
+        "You cannot read payloads or send commands, so those controls say why",
+        "There is no empty state: History always holds at least the Started event"
       ],
       "codedStates": [],
       "uncitedAllowed": []
@@ -717,20 +740,22 @@
         "commands": [],
         "states": [
           "A failure body the server does not record, built from the event type",
-          "A child history you are not allowed to read"
+          "A child history you are not allowed to read",
+          "A run that has not closed with a failure: the tab is not offered, and its address opens Now"
         ]
       },
       "states": [
         "A failure body the server does not record, built from the event type",
-        "A child history you are not allowed to read"
+        "A child history you are not allowed to read",
+        "A run that has not closed with a failure: the tab is not offered, and its address opens Now"
       ],
       "codedStates": [
         {
-          "id": "did-not-fail",
-          "text": "The run did not fail",
+          "id": "failure-tab-not-offered",
+          "text": "A run that has not closed with a failure has no Failure tab, and its address opens Now",
           "evidence": {
-            "file": "pages/run-failure.svelte",
-            "needle": "This run did not fail"
+            "file": "components/run-frame.svelte",
+            "needle": "const failureOffered = $derived(failed && closed);"
           }
         },
         {
@@ -801,15 +826,15 @@
           "text": "Raw JSON is sent exactly as written with nothing checked",
           "evidence": {
             "file": "pages/run-messages.svelte",
-            "needle": "Nothing is checked"
+            "needle": "Arguments are sent as raw JSON, unchecked."
           }
         },
         {
           "id": "no-application-manifest",
-          "text": "No application manifest is configured on the host",
+          "text": "No manifest or contract names the workflow handlers",
           "evidence": {
             "file": "pages/run-messages.svelte",
-            "needle": "No application manifest is configured here"
+            "needle": "No manifest or contract names this workflow's handlers."
           }
         },
         {
@@ -817,7 +842,7 @@
           "text": "The worker rejected the metadata query",
           "evidence": {
             "file": "pages/run-messages.svelte",
-            "needle": "The worker rejected the metadata query"
+            "needle": "Type the handler's name; arguments are not checked."
           }
         },
         {
@@ -825,15 +850,15 @@
           "text": "Handler names need a polling worker",
           "evidence": {
             "file": "pages/run-messages.svelte",
-            "needle": "Worker metadata cannot be read"
+            "needle": "Only a worker can answer the metadata Query"
           }
         },
         {
           "id": "update-receipt-refusal",
-          "text": "A refused update names the update id and says nothing was sent",
+          "text": "A repeated Update ID is refused, naming the id and saying nothing was sent again",
           "evidence": {
             "file": "pages/run-messages.svelte",
-            "needle": "Nothing was sent by this request"
+            "needle": "This Update was already sent"
           }
         }
       ],
@@ -844,7 +869,7 @@
       "level": "namespace",
       "parent": "executions",
       "reachedFrom": "The other tabs of the same run",
-      "shape": "detail",
+      "shape": "collection",
       "label": "Run: payloads",
       "pattern": "/connections/:connectionId/namespaces/:namespace/workflows/:workflowId/runs/:runId/payloads",
       "parameters": ["connectionId", "namespace", "workflowId", "runId"],
@@ -865,7 +890,24 @@
         "Decoding refused by the codec or by authorization",
         "A payload too large to show inline"
       ],
-      "codedStates": [],
+      "codedStates": [
+        {
+          "id": "codec-refused",
+          "text": "The codec refused to decode a payload, which is authorized separately from reading the run",
+          "evidence": {
+            "file": "pages/run-payloads.svelte",
+            "needle": "The codec refused to decode this payload"
+          }
+        },
+        {
+          "id": "payload-too-large",
+          "text": "A payload too large to show inline links to the event that holds it",
+          "evidence": {
+            "file": "pages/run-payloads.svelte",
+            "needle": "This payload is too large to show here"
+          }
+        }
+      ],
       "uncitedAllowed": []
     },
     {
@@ -913,7 +955,8 @@
           "A one-time override that has already cleared itself by the time you look",
           "No worker on the target build, so a one-time move cannot be observed yet",
           "No worker polling at all: cancellation recorded but not yet acted on",
-          "An action held back by a capability result"
+          "An action held back by a capability result",
+          "There is no empty state: Reset and Export are offered to every run, so the list is never empty"
         ]
       },
       "states": [
@@ -927,7 +970,8 @@
         "A one-time override that has already cleared itself by the time you look",
         "No worker on the target build, so a one-time move cannot be observed yet",
         "No worker polling at all: cancellation recorded but not yet acted on",
-        "An action held back by a capability result"
+        "An action held back by a capability result",
+        "There is no empty state: Reset and Export are offered to every run, so the list is never empty"
       ],
       "codedStates": [
         {
@@ -935,7 +979,7 @@
           "text": "A version move may fail the next workflow task if the history does not replay",
           "evidence": {
             "file": "pages/run-actions.svelte",
-            "needle": "Its history must replay on the new build"
+            "needle": "If the workflow code changed between builds without a patch, the next workflow task fails as nondeterministic."
           }
         },
         {
@@ -984,6 +1028,14 @@
           "evidence": {
             "file": "pages/run-actions.svelte",
             "needle": "is polling`}"
+          }
+        },
+        {
+          "id": "unknown-outcome",
+          "text": "An action whose outcome is unknown says it may or may not have happened and blocks a retry until reconciled",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "may or may not have happened"
           }
         }
       ],

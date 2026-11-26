@@ -14,6 +14,9 @@
     },
     "namespaces#an-action-held-back-by-a-capability-result": {
       "test": "[namespaces] an action held back by a capability result is disabled and gives the reason"
+    },
+    "namespaces#a-paused-run-whose-pause-row-is-resume": {
+      "departure": "namespaces-paused-run-state-is-a-run-page-state"
     }
   }
 }

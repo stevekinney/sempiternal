@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { checkDesignReview } from './check-design-review.ts';
+import { checkDesignReview, statedVersions } from './check-design-review.ts';
 
 const route = {
   id: 'demo',
@@ -13,7 +13,10 @@ const route = {
   codedStates: [{ id: 'extra-state', text: 'Extra' }],
 };
 
-function fixture(review: string): string {
+function fixture(
+  review: string,
+  header = 'Prototype version 29.3 is the approved design.\n',
+): string {
   const root = mkdtempSync(join(tmpdir(), 'review-'));
   mkdirSync(join(root, 'packages/components'), { recursive: true });
   writeFileSync(
@@ -29,7 +32,7 @@ function fixture(review: string): string {
   });
   writeFileSync(
     join(root, 'documentation/temporal-ui/evidence/m1/design-review.md'),
-    review,
+    `${header}${review}`,
   );
   return root;
 }
@@ -115,4 +118,49 @@ test('passes with a verdict for every row and an accepted departure', () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('a review that states no version fails, naming the version it should state', () => {
+  const root = fixture('demo#layout | match | ok\n', 'A review.\n');
+  try {
+    assert.match(
+      checkDesignReview(root, 'none').join('\n'),
+      /m1\/design-review.md does not state "prototype version 29.3"/,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a review that states any other version fails, even beside the approved one', () => {
+  const root = fixture(
+    'demo#layout | match | ok\n',
+    'Prototype version 29.3. Checked once against prototype version 28.\n',
+  );
+  try {
+    const problems = checkDesignReview(root, 'none');
+    assert.equal(problems.length, 1);
+    assert.match(problems.join('\n'), /states version 28/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('an earlier version may be named as "v28" so the record keeps its history', () => {
+  const root = fixture(
+    'demo#layout | match | ok\ndemo#extra-state | match | ok\n',
+    'Prototype version 29.3. Checked against v28; it remains valid.\n',
+  );
+  try {
+    assert.deepEqual(checkDesignReview(root, 'demo'), []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the versions a text states are read from both phrases', () => {
+  assert.deepEqual(
+    statedVersions('Prototype version 29.3 and design version 28, v23'),
+    ['29.3', '28'],
+  );
 });

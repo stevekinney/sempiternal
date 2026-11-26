@@ -582,6 +582,10 @@
     {
       "id": "standalone-actions-sit-in-the-header-top-right",
       "summary": "On the standalone activity and Nexus operation pages the actions sit at the top right of the page header, matching Start workflow and Refresh snapshot on the other pages. Accepted by the cold review."
+    },
+    {
+      "id": "namespaces-paused-run-state-is-a-run-page-state",
+      "summary": "Prototype version 29.3's route notes for Namespaces list 'A paused run, whose Pause row is Resume' as a state of the page, but the Namespaces page draws no run and no Pause row. The state is the run pages' (Now and Actions), where milestone 3 builds and tests it. Recorded as a departure so the row is not silently dropped."
     }
   ]
 }

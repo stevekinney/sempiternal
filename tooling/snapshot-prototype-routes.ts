@@ -1,7 +1,9 @@
 // Writes `packages/components/route-manifest.json` from the read-only prototype, or with
 // `--check` re-reads the prototype and compares it with the committed manifest. The prototype
-// is a machine-local directory (override with TEMPORAL_UI_PROTOTYPE_DIRECTORY). It is read, never
-// written.
+// is the one pinned in `tooling/prototype-reference.json` (prototype version 29.3, with a digest of
+// its source, so a different prototype is refused); `TEMPORAL_UI_PROTOTYPE_DIRECTORY` moves the
+// location for one run. It is read, never written, and the manifest records the version it came
+// from.
 //
 // Completeness is mechanical. Every `<Callout`, `<EmptyState` and `<Spotlight` in a route's
 // prototype page must contain the evidence needle of a coded state, or of an `uncitedAllowed`
@@ -11,9 +13,13 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const prototypeDirectory =
-  process.env.TEMPORAL_UI_PROTOTYPE_DIRECTORY ??
-  '/Users/stevekinney/Developer/corvidae/tmp/temporal-ui-design';
+import {
+  checkPrototype,
+  prototypeDirectory,
+  prototypeVersion,
+} from './prototype-reference.ts';
+
+export { prototypeDirectory };
 const repositoryRoot = join(import.meta.dirname, '..');
 export const manifestPath = join(
   repositoryRoot,
@@ -71,7 +77,7 @@ export type ManifestRoute = {
   codedStates: CodedState[];
   uncitedAllowed: UncitedAllowed[];
 };
-export type Manifest = { routes: ManifestRoute[] };
+export type Manifest = { prototypeVersion?: string; routes: ManifestRoute[] };
 
 type PrototypeRoute = {
   id: string;
@@ -181,6 +187,7 @@ export async function buildManifest(): Promise<Manifest> {
     }
   ).routes;
   return {
+    prototypeVersion,
     routes: module.routes.map((route): ManifestRoute => {
       const notes = route.notes ?? {
         reads: [],
@@ -236,6 +243,10 @@ export function compareManifests(
   current: Manifest,
 ): string[] {
   const problems: string[] = [];
+  if (committed.prototypeVersion !== current.prototypeVersion)
+    problems.push(
+      `the manifest was taken from prototype version ${committed.prototypeVersion ?? 'unrecorded'}, and the approved design is prototype version ${current.prototypeVersion}`,
+    );
   const ids = (manifest: Manifest) =>
     manifest.routes.map((route) => route.id).join(',');
   if (ids(committed) !== ids(current))
@@ -266,10 +277,9 @@ export function compareManifests(
 }
 
 if (import.meta.main) {
-  if (!existsSync(join(prototypeDirectory, 'src/routes.ts'))) {
-    console.error(
-      `The prototype directory ${prototypeDirectory} is missing. The committed manifest ${manifestPath} stands as the record until a replacement path is named (TEMPORAL_UI_PROTOTYPE_DIRECTORY).`,
-    );
+  const unpinned = checkPrototype(prototypeDirectory);
+  if (unpinned.length > 0) {
+    for (const problem of unpinned) console.error(problem);
     process.exit(1);
   }
   const current = await buildManifest();
@@ -286,10 +296,12 @@ if (import.meta.main) {
   }
   if (!process.argv.includes('--check')) {
     writeFileSync(manifestPath, `${JSON.stringify(current, null, 2)}\n`);
-    console.log(`Wrote ${current.routes.length} routes to ${manifestPath}`);
+    console.log(
+      `Wrote ${current.routes.length} routes from prototype version ${prototypeVersion} to ${manifestPath}`,
+    );
   } else {
     console.log(
-      `The manifest matches the prototype (${current.routes.length} routes).`,
+      `The manifest matches prototype version ${prototypeVersion} (${current.routes.length} routes).`,
     );
   }
 }

@@ -7,7 +7,7 @@
       "inputs": "missing",
       "evidence": {
         "file": "pages/namespaces.svelte",
-        "line": 31,
+        "line": 35,
         "needle": "label=\"Register namespace\""
       },
       "drawn": false
@@ -15,12 +15,12 @@
     {
       "id": "namespace.delete",
       "routes": ["namespaces"],
-      "control": "Review delete of",
+      "control": "Review delete",
       "inputs": "none-required",
       "evidence": {
         "file": "pages/namespaces.svelte",
-        "line": 53,
-        "needle": "label={`Review delete of"
+        "line": 63,
+        "needle": "label=\"Review delete\" ariaLabel={`Review delete of"
       },
       "drawn": true
     },
@@ -38,12 +38,12 @@
         "batches",
         "namespace-settings"
       ],
-      "control": "Review delete of",
+      "control": "Review delete",
       "inputs": "none-required",
       "evidence": {
         "file": "pages/namespaces.svelte",
-        "line": 53,
-        "needle": "label={`Review delete of"
+        "line": 63,
+        "needle": "label=\"Review delete\" ariaLabel={`Review delete of"
       },
       "drawn": true
     },
@@ -61,12 +61,12 @@
         "batches",
         "namespace-settings"
       ],
-      "control": "Review delete of",
+      "control": "Review delete",
       "inputs": "none-required",
       "evidence": {
         "file": "pages/namespaces.svelte",
-        "line": 53,
-        "needle": "label={`Review delete of"
+        "line": 63,
+        "needle": "label=\"Review delete\" ariaLabel={`Review delete of"
       },
       "drawn": true
     },
@@ -85,12 +85,12 @@
         "batches",
         "namespace-settings"
       ],
-      "control": "Review delete of",
+      "control": "Review delete",
       "inputs": "none-required",
       "evidence": {
         "file": "pages/namespaces.svelte",
-        "line": 53,
-        "needle": "label={`Review delete of"
+        "line": 63,
+        "needle": "label=\"Review delete\" ariaLabel={`Review delete of"
       },
       "drawn": true
     },
@@ -101,7 +101,7 @@
       "inputs": "missing",
       "evidence": {
         "file": "pages/nexus-endpoints.svelte",
-        "line": 22,
+        "line": 24,
         "needle": "label=\"New endpoint\""
       },
       "drawn": false
@@ -133,7 +133,7 @@
       "inputs": "missing",
       "evidence": {
         "file": "pages/clusters.svelte",
-        "line": 22,
+        "line": 24,
         "needle": "label=\"Connect cluster\""
       },
       "drawn": false
@@ -201,7 +201,7 @@
       "inputs": "drawn",
       "evidence": {
         "file": "pages/batches.svelte",
-        "line": 59,
+        "line": 61,
         "needle": "label=\"Start a batch\""
       },
       "drawn": true
@@ -245,20 +245,20 @@
       "inputs": "drawn",
       "evidence": {
         "file": "pages/run-messages.svelte",
-        "line": 231,
-        "needle": "label=\"Send signal\""
+        "line": 91,
+        "needle": "kind === 'signal' ? 'Send signal'"
       },
       "drawn": true
     },
     {
       "id": "workflow.update",
       "routes": ["run-messages", "domain-view"],
-      "control": "Send",
+      "control": "Send update",
       "inputs": "drawn",
       "evidence": {
         "file": "pages/run-messages.svelte",
-        "line": 309,
-        "needle": "label=\"Send\" disabled"
+        "line": 91,
+        "needle": ": 'Send update'"
       },
       "drawn": true
     },
@@ -277,7 +277,7 @@
       "inputs": "drawn",
       "evidence": {
         "file": "pages/run-actions.svelte",
-        "line": 267,
+        "line": 444,
         "needle": "label=\"Prepare a reset plan\""
       },
       "drawn": true
@@ -289,7 +289,7 @@
       "inputs": "none-required",
       "evidence": {
         "file": "pages/run-actions.svelte",
-        "line": 345,
+        "line": 519,
         "needle": "label=\"Review cancellation\""
       },
       "drawn": true
@@ -301,7 +301,7 @@
       "inputs": "none-required",
       "evidence": {
         "file": "pages/run-actions.svelte",
-        "line": 357,
+        "line": 531,
         "needle": "label=\"Review termination\""
       },
       "drawn": true
@@ -313,7 +313,7 @@
       "inputs": "drawn",
       "evidence": {
         "file": "pages/run-actions.svelte",
-        "line": 267,
+        "line": 444,
         "needle": "label=\"Prepare a reset plan\""
       },
       "drawn": true
@@ -325,18 +325,22 @@
       "inputs": "none-required",
       "evidence": {
         "file": "pages/run-actions.svelte",
-        "line": 378,
-        "needle": "label=\"Pause this run\""
+        "line": 558,
+        "needle": "verb === 'pause' ? 'Pause this run' : 'Resume this run'"
       },
       "drawn": true
     },
     {
       "id": "workflow.resume",
       "routes": ["run-actions"],
-      "control": null,
-      "inputs": "missing",
-      "evidence": null,
-      "drawn": false
+      "control": "Resume this run",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/run-actions.svelte",
+        "line": 558,
+        "needle": "verb === 'pause' ? 'Pause this run' : 'Resume this run'"
+      },
+      "drawn": true
     },
     {
       "id": "workflow.change-priority",
@@ -353,7 +357,7 @@
       "inputs": "drawn",
       "evidence": {
         "file": "pages/run-actions.svelte",
-        "line": 333,
+        "line": 506,
         "needle": "'Clear override' : 'Apply override'"
       },
       "drawn": true
@@ -365,7 +369,7 @@
       "inputs": "none-required",
       "evidence": {
         "file": "pages/run-actions.svelte",
-        "line": 369,
+        "line": 543,
         "needle": "label=\"Review deletion\""
       },
       "drawn": true
@@ -377,7 +381,7 @@
       "inputs": "none-required",
       "evidence": {
         "file": "pages/standalone-activity.svelte",
-        "line": 19,
+        "line": 21,
         "needle": "label=\"Review cancel\""
       },
       "drawn": true
@@ -389,7 +393,7 @@
       "inputs": "none-required",
       "evidence": {
         "file": "pages/standalone-activity.svelte",
-        "line": 20,
+        "line": 22,
         "needle": "label=\"Review terminate\""
       },
       "drawn": true
@@ -417,7 +421,7 @@
       "inputs": "none-required",
       "evidence": {
         "file": "pages/standalone-activity.svelte",
-        "line": 21,
+        "line": 23,
         "needle": "label=\"Review reset\""
       },
       "drawn": true
@@ -437,7 +441,7 @@
       "inputs": "none-required",
       "evidence": {
         "file": "pages/standalone-activity.svelte",
-        "line": 22,
+        "line": 24,
         "needle": "label=\"Review delete\""
       },
       "drawn": true
@@ -449,7 +453,7 @@
       "inputs": "none-required",
       "evidence": {
         "file": "pages/standalone-nexus.svelte",
-        "line": 16,
+        "line": 18,
         "needle": "label=\"Cancel\" disabled"
       },
       "drawn": true
@@ -461,7 +465,7 @@
       "inputs": "none-required",
       "evidence": {
         "file": "pages/standalone-nexus.svelte",
-        "line": 17,
+        "line": 19,
         "needle": "label=\"Terminate\" disabled"
       },
       "drawn": true
@@ -473,7 +477,7 @@
       "inputs": "none-required",
       "evidence": {
         "file": "pages/standalone-nexus.svelte",
-        "line": 18,
+        "line": 20,
         "needle": "label=\"Review delete\""
       },
       "drawn": true
@@ -485,7 +489,7 @@
       "inputs": "missing",
       "evidence": {
         "file": "pages/schedules.svelte",
-        "line": 36,
+        "line": 38,
         "needle": "label=\"New schedule\""
       },
       "drawn": false
@@ -505,7 +509,7 @@
       "inputs": "none-required",
       "evidence": {
         "file": "pages/schedules.svelte",
-        "line": 70,
+        "line": 81,
         "needle": "label=\"Trigger now\""
       },
       "drawn": true
@@ -517,7 +521,7 @@
       "inputs": "none-required",
       "evidence": {
         "file": "pages/schedules.svelte",
-        "line": 73,
+        "line": 84,
         "needle": "label=\"Review delete\""
       },
       "drawn": true
@@ -585,7 +589,7 @@
       "inputs": "drawn",
       "evidence": {
         "file": "pages/deployments.svelte",
-        "line": 56,
+        "line": 57,
         "needle": "label={`Set ramp to"
       },
       "drawn": true
@@ -617,12 +621,12 @@
     {
       "id": "deployment.delete-version",
       "routes": ["deployments"],
-      "control": "Review deleting",
+      "control": "Review delete",
       "inputs": "none-required",
       "evidence": {
         "file": "pages/deployments.svelte",
-        "line": 83,
-        "needle": "label={`Review deleting ${row.build}`}"
+        "line": 85,
+        "needle": "ariaLabel={`Review delete of ${row.build}`}"
       },
       "drawn": true
     },
@@ -633,7 +637,7 @@
       "inputs": "none-required",
       "evidence": {
         "file": "pages/deployments.svelte",
-        "line": 37,
+        "line": 38,
         "needle": "label=\"Review deleting the deployment\""
       },
       "drawn": true
@@ -641,12 +645,12 @@
     {
       "id": "batch.stop",
       "routes": ["batches"],
-      "control": "Review stopping",
+      "control": "Review stop",
       "inputs": "none-required",
       "evidence": {
         "file": "pages/batches.svelte",
-        "line": 80,
-        "needle": "label=\"Review stopping\""
+        "line": 91,
+        "needle": "label=\"Review stop\""
       },
       "drawn": true
     },
@@ -657,7 +661,7 @@
       "inputs": "drawn",
       "evidence": {
         "file": "pages/namespace-settings.svelte",
-        "line": 37,
+        "line": 38,
         "needle": "label=\"Retention\""
       },
       "drawn": true
@@ -673,12 +677,12 @@
     {
       "id": "namespace.remove-search-attributes",
       "routes": ["namespace-settings"],
-      "control": "Review removing",
+      "control": "Review removal",
       "inputs": "none-required",
       "evidence": {
         "file": "pages/namespace-settings.svelte",
-        "line": 62,
-        "needle": "label={`Review removing"
+        "line": 64,
+        "needle": "label=\"Review removal\" ariaLabel={`Review removal of"
       },
       "drawn": true
     },
@@ -693,12 +697,12 @@
     {
       "id": "workflow-rule.delete",
       "routes": ["namespace-settings"],
-      "control": "Review deleting",
+      "control": "Review delete",
       "inputs": "none-required",
       "evidence": {
         "file": "pages/namespace-settings.svelte",
-        "line": 87,
-        "needle": "label={`Review deleting"
+        "line": 90,
+        "needle": "label=\"Review delete\" ariaLabel={`Review delete of ${row.id}`}"
       },
       "drawn": true
     },

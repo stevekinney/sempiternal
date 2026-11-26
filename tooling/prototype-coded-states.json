@@ -89,7 +89,7 @@
           "text": "A rail shows the run Worker Deployment Version, behavior and override",
           "evidence": {
             "file": "pages/run-now.svelte",
-            "needle": "Worker version, example"
+            "needle": "<Section title=\"Versioning\" level={3}>"
           }
         },
         {
@@ -97,7 +97,7 @@
           "text": "The frontier draws a now marker across open items",
           "evidence": {
             "file": "components/frontier.svelte",
-            "needle": "The \"now\" line"
+            "needle": "class=\"now\" />"
           }
         },
         {
@@ -105,7 +105,7 @@
           "text": "A server that reports no queue statistics says so instead of showing zero",
           "evidence": {
             "file": "pages/run-now.svelte",
-            "needle": "The server reports no statistics"
+            "needle": "Not reported by the server"
           }
         },
         {
@@ -121,7 +121,23 @@
           "text": "The headline names what the run is waiting for",
           "evidence": {
             "file": "pages/run-now.svelte",
-            "needle": "value={headline} status=\"pending\" statusLabel=\"Running\" />"
+            "needle": "<Spotlight value={headline} />"
+          }
+        },
+        {
+          "id": "headline-caveat",
+          "text": "The headline carries one caveat when the history is partial or unavailable, or the blocker is unknown",
+          "evidence": {
+            "file": "pages/run-now.svelte",
+            "needle": "{#snippet caveat()}{caveatText}{/snippet}"
+          }
+        },
+        {
+          "id": "no-worker-polls",
+          "text": "No worker polls the task queue, so nothing on the page will progress",
+          "evidence": {
+            "file": "pages/run-now.svelte",
+            "needle": "No worker polls"
           }
         }
       ],
@@ -134,7 +150,7 @@
           "text": "A version move may fail the next workflow task if the history does not replay",
           "evidence": {
             "file": "pages/run-actions.svelte",
-            "needle": "Its history must replay on the new build"
+            "needle": "If the workflow code changed between builds without a patch, the next workflow task fails as nondeterministic."
           }
         },
         {
@@ -183,6 +199,14 @@
           "evidence": {
             "file": "pages/run-actions.svelte",
             "needle": "is polling`}"
+          }
+        },
+        {
+          "id": "unknown-outcome",
+          "text": "An action whose outcome is unknown says it may or may not have happened and blocks a retry until reconciled",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "may or may not have happened"
           }
         }
       ],
@@ -292,11 +316,11 @@
     "run-failure": {
       "codedStates": [
         {
-          "id": "did-not-fail",
-          "text": "The run did not fail",
+          "id": "failure-tab-not-offered",
+          "text": "A run that has not closed with a failure has no Failure tab, and its address opens Now",
           "evidence": {
-            "file": "pages/run-failure.svelte",
-            "needle": "This run did not fail"
+            "file": "components/run-frame.svelte",
+            "needle": "const failureOffered = $derived(failed && closed);"
           }
         },
         {
@@ -351,15 +375,15 @@
           "text": "Raw JSON is sent exactly as written with nothing checked",
           "evidence": {
             "file": "pages/run-messages.svelte",
-            "needle": "Nothing is checked"
+            "needle": "Arguments are sent as raw JSON, unchecked."
           }
         },
         {
           "id": "no-application-manifest",
-          "text": "No application manifest is configured on the host",
+          "text": "No manifest or contract names the workflow handlers",
           "evidence": {
             "file": "pages/run-messages.svelte",
-            "needle": "No application manifest is configured here"
+            "needle": "No manifest or contract names this workflow's handlers."
           }
         },
         {
@@ -367,7 +391,7 @@
           "text": "The worker rejected the metadata query",
           "evidence": {
             "file": "pages/run-messages.svelte",
-            "needle": "The worker rejected the metadata query"
+            "needle": "Type the handler's name; arguments are not checked."
           }
         },
         {
@@ -375,15 +399,15 @@
           "text": "Handler names need a polling worker",
           "evidence": {
             "file": "pages/run-messages.svelte",
-            "needle": "Worker metadata cannot be read"
+            "needle": "Only a worker can answer the metadata Query"
           }
         },
         {
           "id": "update-receipt-refusal",
-          "text": "A refused update names the update id and says nothing was sent",
+          "text": "A repeated Update ID is refused, naming the id and saying nothing was sent again",
           "evidence": {
             "file": "pages/run-messages.svelte",
-            "needle": "Nothing was sent by this request"
+            "needle": "This Update was already sent"
           }
         }
       ],
@@ -481,6 +505,27 @@
           "evidence": {
             "file": "pages/standalone-nexus.svelte",
             "needle": "Completed in 1.4 s"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "run-payloads": {
+      "codedStates": [
+        {
+          "id": "codec-refused",
+          "text": "The codec refused to decode a payload, which is authorized separately from reading the run",
+          "evidence": {
+            "file": "pages/run-payloads.svelte",
+            "needle": "The codec refused to decode this payload"
+          }
+        },
+        {
+          "id": "payload-too-large",
+          "text": "A payload too large to show inline links to the event that holds it",
+          "evidence": {
+            "file": "pages/run-payloads.svelte",
+            "needle": "This payload is too large to show here"
           }
         }
       ],
