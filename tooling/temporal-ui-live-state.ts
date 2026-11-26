@@ -17,6 +17,8 @@ export const stubProfilePath = join(
 );
 export const stateDirectory = join(root, '.toolkit/temporal-ui');
 export const statePath = join(stateDirectory, 'live-state.json');
+/** Where the live application keeps receipts, saved views and artifacts (see the Playwright configuration). */
+export const liveDataDirectory = join(stateDirectory, 'data-live');
 export const scratchBundlePath = join(stateDirectory, 'scratch-workflows.json');
 export const serverLogPath = join(stateDirectory, 'live-server.log');
 

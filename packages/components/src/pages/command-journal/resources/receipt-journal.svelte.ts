@@ -137,40 +137,52 @@ export function createReceiptJournal(options: {
       };
     }
 
-    const receipts: StoredStartReceipt[] = [];
-    const failures: { namespace: string; error: OperationError }[] = [];
-    for (const namespace of namespaces) {
-      try {
-        let after: string | undefined;
-        for (
-          let pageNumber = 0;
-          pageNumber < maximumReceiptPages;
-          pageNumber += 1
-        ) {
-          const page = await transport.execute(
-            storedReceiptOperations.list,
-            {
-              namespace,
-              limit: 100,
-              ...(after === undefined ? {} : { after }),
-            },
-            { signal },
-          );
-          receipts.push(...page.receipts);
-          if (page.cursor === undefined) break;
-          after = page.cursor;
+    // Each namespace is read together with the others, and its own pages one after another (a page
+    // needs the cursor of the one before). The results are joined in the namespaces' order, so the
+    // list is the same whichever read finishes first.
+    const reads = await Promise.all(
+      namespaces.map(async (namespace) => {
+        const found: StoredStartReceipt[] = [];
+        try {
+          let after: string | undefined;
+          for (
+            let pageNumber = 0;
+            pageNumber < maximumReceiptPages;
+            pageNumber += 1
+          ) {
+            const page = await transport.execute(
+              storedReceiptOperations.list,
+              {
+                namespace,
+                limit: 100,
+                ...(after === undefined ? {} : { after }),
+              },
+              { signal },
+            );
+            found.push(...page.receipts);
+            if (page.cursor === undefined) break;
+            after = page.cursor;
+          }
+          return { namespace, found, failure: undefined };
+        } catch (cause) {
+          if (signal.aborted) throw cause;
+          return {
+            namespace,
+            found,
+            failure: operationErrorOf(
+              cause,
+              storedReceiptOperations.list.descriptor.id,
+            ),
+          };
         }
-      } catch (cause) {
-        if (signal.aborted) throw cause;
-        failures.push({
-          namespace,
-          error: operationErrorOf(
-            cause,
-            storedReceiptOperations.list.descriptor.id,
-          ),
-        });
-      }
-    }
+      }),
+    );
+    const receipts = reads.flatMap((read) => read.found);
+    const failures = reads.flatMap((read) =>
+      read.failure === undefined
+        ? []
+        : [{ namespace: read.namespace, error: read.failure }],
+    );
     return { phase: 'ready', receipts, failures, namespaces };
   }
 

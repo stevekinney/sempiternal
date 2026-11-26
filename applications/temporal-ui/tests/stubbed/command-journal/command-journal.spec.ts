@@ -9,6 +9,7 @@ import {
 } from '../../fixtures/command-journal/journal-stubs.ts';
 import { executionsReadHandlers } from '../../fixtures/executions/stub-data.ts';
 import { installGatewayStub } from '../../support/gateway-stub.ts';
+import { hold } from '../../support/hold.ts';
 import { visit } from '../../support/navigation.ts';
 import {
   longestLineInCharacters,
@@ -582,4 +583,30 @@ test.describe('[command-journal] a phone with a touch screen', () => {
       );
     }
   });
+});
+
+// How long the journal takes to appear must not grow with the number of namespaces: each read of a
+// receipt store walks every file in it, so reading the namespaces one after another multiplied the
+// wait. Each namespace's first read holds until all of them have arrived, so a page that asks one
+// after the other never gets its answer.
+test('[command-journal] the receipts of every namespace are asked for together, not one after another', async ({
+  page,
+}) => {
+  const bothAsked = hold();
+  let asked = 0;
+  await open(
+    page,
+    {
+      namespaces: ['default', 'orders', 'billing'],
+      list: async () => {
+        asked += 1;
+        if (asked === 3) bothAsked.release();
+        await bothAsked.released;
+        return { data: { receipts: [] } };
+      },
+    },
+    [],
+  );
+  await expect(page.getByText('No commands yet')).toBeVisible();
+  expect(asked).toBe(3);
 });

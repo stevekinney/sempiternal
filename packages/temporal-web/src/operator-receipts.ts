@@ -130,6 +130,9 @@ const storedRequest = z.strictObject({
   fingerprint: z.string().regex(/^[0-9a-f]{64}$/),
 });
 
+/** How many receipt files a listing reads at once. */
+const listReadConcurrency = 16;
+
 /** Install scoped metadata reads for Workflow starts already persisted by this host. */
 export function installStoredReceipts(store: StartReceiptStore) {
   const { get, list } = storedReceiptOperations;
@@ -254,12 +257,28 @@ export function installStoredReceipts(store: StartReceiptStore) {
         }
       }
       const receipts: StoredStartReceipt[] = [];
-      for (const operationId of ids.sort()) {
-        const receipt = await summarize(operationId, namespace, context);
-        if (!receipt) continue;
-        if (receipts.length === limit)
-          return { receipts, cursor: receipts.at(-1)?.operationId };
-        receipts.push(receipt);
+      const ordered = ids.sort();
+      // Every receipt in the directory is read, whichever namespace it belongs to, so a store with
+      // a long history is a long list of small files. Reading them one after another made a page
+      // load grow with that history (and with the number of namespaces listed in turn); a bounded
+      // number are read together instead, and the answer is taken in the same sorted order, so the
+      // page, the cursor and the limit mean what they always did.
+      for (
+        let start = 0;
+        start < ordered.length;
+        start += listReadConcurrency
+      ) {
+        const summaries = await Promise.all(
+          ordered
+            .slice(start, start + listReadConcurrency)
+            .map((operationId) => summarize(operationId, namespace, context)),
+        );
+        for (const receipt of summaries) {
+          if (!receipt) continue;
+          if (receipts.length === limit)
+            return { receipts, cursor: receipts.at(-1)?.operationId };
+          receipts.push(receipt);
+        }
       }
       return { receipts };
     }),

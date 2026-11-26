@@ -3,6 +3,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import {
+  liveDataDirectory,
   liveProfilePath,
   root,
 } from '../../../../../tooling/temporal-ui-live-state.ts';
@@ -123,7 +124,7 @@ test('[command-journal] a workflow.start through the gateway appears as an accep
         env: {
           ...process.env,
           TEMPORAL_UI_PROFILES_FILE: liveProfilePath,
-          TEMPORAL_UI_DATA_DIRECTORY: `${root}/.toolkit/temporal-ui/data-live`,
+          TEMPORAL_UI_DATA_DIRECTORY: liveDataDirectory,
         },
       },
     );

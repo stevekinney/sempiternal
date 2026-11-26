@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { assertLivePrerequisites } from './temporal-ui-live-prerequisites.ts';
 import {
+  liveDataDirectory,
   liveTemporalPort,
   portAccepts,
   root,
@@ -45,6 +46,12 @@ function run(command: string, args: string[]): string {
 
 test('starts and seeds the live Temporal server', async () => {
   await assertLivePrerequisites();
+
+  // The application's receipts, saved views and artifacts describe workflows of a Temporal server
+  // that no longer exists: each run seeds a new database. A directory left over from earlier runs
+  // would make every journal listing read all of them, so how long a live test waited would depend
+  // on how many runs came before it. Every run starts from an empty one.
+  rmSync(liveDataDirectory, { recursive: true, force: true });
 
   // The repository is built before the Playwright run (`pnpm test:browser` and `pnpm verify` build
   // first). Seeding does not rebuild, because a rebuild rewrites `dist` while the stubbed and visual
