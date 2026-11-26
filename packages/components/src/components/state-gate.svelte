@@ -34,6 +34,8 @@
           height: Pair;
           lines: number;
           as?: 'lines' | 'card' | 'grouped' | 'headline';
+          /** A `grouped` block whose list opens with a heading line, so the card sits where it will. */
+          header?: boolean;
         }[];
       };
   type Empty = {
@@ -56,13 +58,19 @@
     state,
     noun,
     shape,
+    placeholder,
     empty,
     children,
   }: {
     state: 'loading' | 'empty' | 'loaded';
     /** What is loading, such as `namespaces`: it names the loading region for assistive technology. */
     noun: string;
-    shape: Shape;
+    shape?: Shape;
+    /**
+     * A placeholder the page draws itself, for a shape the three above cannot hold, such as a group
+     * of choices. It stands in for `shape` while loading, inside the same named loading region.
+     */
+    placeholder?: Snippet;
     /** What an empty collection says. Left out by a gate that only ever loads or shows content. */
     empty?: Empty;
     children?: Snippet;
@@ -73,7 +81,12 @@
 
 <div class="gate" data-state-gate={state}>
   {#if state === 'loading'}
-    {#if shape.kind === 'table'}
+    {#if placeholder}
+      <div class="custom" role="status" aria-busy="true">
+        <VisuallyHidden>Loading {noun}</VisuallyHidden>
+        {@render placeholder()}
+      </div>
+    {:else if shape?.kind === 'table'}
       <div
         class="loading"
         role="status"
@@ -107,7 +120,7 @@
           </Table.Body>
         </Table>
       </div>
-    {:else if shape.kind === 'blocks'}
+    {:else if shape?.kind === 'blocks'}
       <div
         class="blocks"
         class:spaced={shape.spaced}
@@ -129,6 +142,12 @@
                   <Skeleton height="0.75rem" width="40%" />
                 </div>
               {:else if block.as === 'grouped'}
+                {#if block.header}
+                  <!-- The list's own heading line and the gap under it, as the loaded list draws. -->
+                  <div class="list-header">
+                    <Skeleton height="0.875rem" width="6rem" />
+                  </div>
+                {/if}
                 <Skeleton variant="grouped" rows={block.lines} />
               {:else if block.as === 'card'}
                 <Skeleton variant="card" lines={block.lines} />
@@ -142,7 +161,7 @@
           {/each}
         </Skeleton>
       </div>
-    {:else}
+    {:else if shape?.kind === 'grouped'}
       <Skeleton
         variant="grouped"
         rows={shape.rows}
@@ -192,6 +211,14 @@
   .blocks.spaced :global(.cinder-skeleton-group) {
     display: grid;
     gap: var(--cinder-space-6);
+  }
+  /* A grouped list's heading is 19.5px of text and 8.2px under it before its card begins. */
+  .list-header {
+    block-size: 27.7px;
+    box-sizing: border-box;
+    padding-block-end: 8.2px;
+    display: flex;
+    align-items: center;
   }
   .headline {
     display: grid;
