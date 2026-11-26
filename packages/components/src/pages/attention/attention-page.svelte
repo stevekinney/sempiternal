@@ -147,9 +147,10 @@
   );
   const calm = $derived(answered && rows.length === 0 && unreadQueues === 0);
   // The rows appear together, once every source has answered or failed, so a count arriving late
-  // never moves the rows that are already on screen.
+  // never moves the rows that are already on screen. The namespace's description is one of them: it
+  // sits above the rows, so it must be settled before they are drawn or it would push them down.
   const settled = $derived(
-    Object.values(sources).every(
+    [...Object.values(sources), description].every(
       (source) =>
         source.result !== undefined || source.initialError !== undefined,
     ),
@@ -208,10 +209,22 @@
     }
   }
 
+  // A built-in view's line opens the sentence, so its first word is capitalised; a saved view's
+  // follows its `Saved here` label.
+  const windowSentence = (seconds: number | undefined, opens: boolean) => {
+    const text = windowText(seconds);
+    return opens ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : text;
+  };
+
   const projectStatusHref = $derived(
     resolveLink(host().links, 'project-status', { connectionId, namespace }),
   );
   const namespaceDescription = $derived(description.result?.data ?? '');
+  // The description line holds its place until the read settles, so the placeholder under it does
+  // not move when the words arrive.
+  const descriptionSettled = $derived(
+    description.result !== undefined || description.initialError !== undefined,
+  );
   const viewRows = $derived(views.result?.data ?? []);
   const failedRow = $derived(
     rows.find((row: AttentionRow) => row.kind === 'failed-runs'),
@@ -224,7 +237,11 @@
   headingLevel={1}
   title={namespaceTitle as Snippet}
   titleText={namespace}
-  description={namespaceDescription === '' ? undefined : namespaceDescription}
+  description={descriptionSettled
+    ? namespaceDescription === ''
+      ? undefined
+      : namespaceDescription
+    : '\u00a0'}
 >
   {#snippet actions()}
     {#if projectStatusHref !== undefined}
@@ -266,8 +283,8 @@
     kind: 'blocks',
     spaced: true,
     blocks: [
-      { height: [120, 120], lines: 3 },
-      { height: [330, 420], lines: 5, as: 'grouped' },
+      { height: [84, 105], lines: 3, as: 'headline' },
+      { height: [334, 407], lines: 5, as: 'grouped' },
     ],
   }}
   empty={{
@@ -331,7 +348,7 @@
   <Section
     title="Views behind these"
     level={2}
-    description="Each is a saved Visibility query. Open one to run it in Executions."
+    description="Each is a saved Visibility query. Open one to run it in Executions. Built-in views are read-only."
   >
     {#if configured === true}
       {#if views.initialError}
@@ -346,9 +363,10 @@
             <GroupedListItem href={viewHref(view.name)} titleLines={2}>
               {#snippet title()}<code>{view.name}</code>{/snippet}
               {#snippet subtitle()}{view.builtIn
-                  ? 'Built in, read-only'
-                  : 'Saved here'}, {windowText(
+                  ? ''
+                  : 'Saved here, '}{windowSentence(
                   view.sinceSeconds,
+                  view.builtIn,
                 )}{#if view.name === recentFailuresView && failedRow !== undefined},
                   the first row above{:else if view.name === 'task-issues'},
                   open runs the server reports a task problem for{/if}{/snippet}
@@ -382,7 +400,7 @@
                     noun="the runs behind recent-failures"
                     shape={{
                       kind: 'table',
-                      labels: ['Workflow ID', 'Type', 'Exact-Run details'],
+                      labels: ['Workflow ID', 'Type', 'Details'],
                       rows: 3,
                       row: [69, 120],
                     }}

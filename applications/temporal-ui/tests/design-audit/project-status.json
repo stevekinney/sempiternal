@@ -4,7 +4,7 @@
       "test": "[project-status] has no layout problems on the namespace status route"
     },
     "project-status#one-child-fails-and-the-rest-still-show": {
-      "test": "[project-status] one child fails and the rest still show, each with its own time or error"
+      "test": "[project-status] one child fails and the rest still show, each with its own result or error"
     },
     "project-status#the-host-has-no-doctor-handler-so-connection": {
       "test": "[project-status] the host has no doctor handler, so connection diagnostics need host configuration and not a failure"

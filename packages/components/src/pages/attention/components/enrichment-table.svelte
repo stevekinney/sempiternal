@@ -42,7 +42,7 @@
       monospace: true,
     },
     { key: 'type', label: 'Type' },
-    { key: 'details', label: 'Exact-Run details', custom: true },
+    { key: 'details', label: 'Details', custom: true },
   ]}
   rows={tableRows}
 >

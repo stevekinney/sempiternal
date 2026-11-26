@@ -222,15 +222,15 @@ test('[attention] with a views directory the built-in and saved views list with 
     views
       .getByRole('listitem')
       .filter({ has: page.getByRole('link', { name }) });
-  await expect(entry(/recent-failures/)).toContainText(
-    'Built in, read-only, the last day',
-  );
+  await expect(entry(/recent-failures/)).toContainText('The last day');
   await expect(
     views.getByRole('link', { name: /recent-failures/ }),
   ).toHaveAttribute(
     'href',
     '/connections/local/namespaces/default/executions?view=recent-failures',
   );
+  // A built-in view's status is said once in the section's description, not on every row.
+  await expect(views.getByText('Built in', { exact: false })).toHaveCount(0);
   await expect(entry(/failed-orders/)).toContainText(
     'Saved here, the last 7 days',
   );
@@ -389,11 +389,33 @@ test('[attention] while the counts are read it shows a placeholder in the shape 
   // The rows that have answered are held back until the last source answers, so none moves later.
   await expect(page.getByText(/things? needs? you/)).toHaveCount(0);
   const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+  // The description line is reserved until it is read, so the placeholder is where the rows will
+  // be: one block for the headline and one for the list, with the loaded page's own heights.
+  const blocks = page.locator('[data-state-gate="loading"] .block');
+  await expect(blocks).toHaveCount(2);
+  const headlineBlock = await blocks.nth(0).boundingBox();
+  const listBlock = await blocks.nth(1).boundingBox();
+  const gateBox = await loading.boundingBox();
   gate.release();
   await expect(page.getByText('5 things need you')).toBeVisible();
   const after = await page.getByRole('heading', { level: 1 }).boundingBox();
   expect(after?.y, 'nothing above the content moves').toBeCloseTo(
     heading?.y ?? -1,
+    0,
+  );
+  const headline = await page.locator('.cinder-spotlight').boundingBox();
+  const list = await page.locator('.cinder-grouped-list').first().boundingBox();
+  const loaded = await page.locator('[data-state-gate="loaded"]').boundingBox();
+  expect(
+    headline?.y,
+    'the headline starts where its placeholder did',
+  ).toBeCloseTo(headlineBlock?.y ?? -1, 0);
+  expect(list?.y, 'the list starts where its placeholder did').toBeCloseTo(
+    listBlock?.y ?? -1,
+    0,
+  );
+  expect(loaded?.height, 'the page is as tall as its placeholder').toBeCloseTo(
+    gateBox?.height ?? -1,
     0,
   );
 });

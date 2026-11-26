@@ -3,6 +3,7 @@ import {
   closedText,
   codeSentence,
   headline,
+  snapshotTone,
   queueFindings,
   spanText,
   statusWord,
@@ -83,5 +84,19 @@ describe('project status model', () => {
     expect(closedText({ seconds: '1795600060', nanos: 0 })).toMatch(
       /^closed \d{1,2}:\d{2}:\d{2} [AP]M$/,
     );
+  });
+
+  test('the snapshot reads danger when nothing answered, warning when something failed, neutral when only host configuration is missing', () => {
+    const counts = (answered: number, failed: number, needsHost: number) => ({
+      total: answered + failed + needsHost,
+      answered,
+      failed,
+      needsHost,
+    });
+    expect(snapshotTone(counts(9, 0, 0), false)).toBe('online');
+    expect(snapshotTone(counts(6, 3, 0), false)).toBe('warning');
+    expect(snapshotTone(counts(9, 0, 0), true)).toBe('warning');
+    expect(snapshotTone(counts(8, 0, 1), false)).toBe('neutral');
+    expect(snapshotTone(counts(0, 9, 0), false)).toBe('danger');
   });
 });

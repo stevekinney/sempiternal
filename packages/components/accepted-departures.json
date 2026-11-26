@@ -50,7 +50,7 @@
     },
     {
       "id": "row-action-label-is-short",
-      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin\u2026', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
+      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin…', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
     },
     {
       "id": "kept-by-this-app-tab-local-history",
@@ -353,7 +353,7 @@
     },
     {
       "id": "project-status-caveats-said-once",
-      "summary": "The notice about repeated snapshots, the line under the snapshot headline, the Connection callouts and the footnote under What to sample each say their caveat once and shorter than the prototype's text, which repeated that each read has its own time and that the page is a set of near observations."
+      "summary": "The notice about repeated snapshots, the line under the snapshot headline, the Connection callouts and the What to sample description each say their caveat once and shorter than the prototype's text, which repeated that each read has its own time and that the page is a set of near observations. The footnote under Take a new snapshot is not drawn: the Task Queues come from the namespace's workers is said in the What to sample description, and the permission caveat is already said by each FORBIDDEN row."
     },
     {
       "id": "project-status-identifiers-are-monospace",
@@ -362,6 +362,34 @@
     {
       "id": "project-status-no-selection-lines",
       "summary": "With nothing picked, the Task Queues and Runs sections draw the prototype's one plain sentence each. They are not empty collections, so they use no EmptyState."
+    },
+    {
+      "id": "attention-calm-state-is-centred",
+      "summary": "The calm state, 'Nothing needs you in <namespace>', is Cinder's EmptyState, as every empty list in this app is: its icon, title and sentence are centred on the content column's middle, and the 'See every execution' button sits at the right end of a 60-character row under them, so it is centred under neither the text nor the left edge. The owner's rule puts an empty state on the left edge. EmptyState has no alignment prop and fixes both, so the fix belongs in Cinder and the state is not worked around here. The prototype's calm view is centred too."
+    },
+    {
+      "id": "attention-view-rows-say-built-in-once",
+      "summary": "The Views rows do not each begin 'Built in, read-only' as the prototype's do. The section description says once that built-in views are read-only, a saved view's row says 'Saved here', and a built-in row says only its window."
+    },
+    {
+      "id": "project-status-snapshot-time-shown-once",
+      "summary": "The Task Queues and Runs tables have no 'Time of read' column and the callouts carry no time, where the prototype prints the same time on every row. The line under the headline says once when the snapshot started and finished, and every read happened inside that window."
+    },
+    {
+      "id": "project-status-result-is-in-what-it-found",
+      "summary": "The Task Queues and Runs tables have no Result column, where the prototype prints Observed or Unavailable on every row. An answered row says what it found, and a row that did not answer says so with an Unavailable badge before its sentence and code."
+    },
+    {
+      "id": "project-status-choices-say-shared-status-once",
+      "summary": "A Run choice is labelled with its workflow ID alone, where the prototype adds the status to every label ('run-1, Completed'). When every offered Run has the same status the group's description says so once, and a status shows under a choice only where Runs differ."
+    },
+    {
+      "id": "project-status-doctor-verdict-in-description",
+      "summary": "The Connection section has no Healthy or Failed badge line above its table. Its description carries the verdict in a sentence, so the section's first line shares the heading's edge and gap like every other section."
+    },
+    {
+      "id": "project-status-snapshot-tone-has-three-readings",
+      "summary": "The snapshot headline's status dot reads online when every read answered, warning when a read or check failed, danger when nothing answered, and neutral when only the host's doctor configuration is missing, which the page says is not a failure. The prototype draws one warning tone for all three non-answering states."
     }
   ]
 }

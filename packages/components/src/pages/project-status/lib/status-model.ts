@@ -39,6 +39,27 @@ export function tally(children: readonly { state: ChildState }[]) {
   };
 }
 
+/**
+ * How the snapshot reads at a glance. Nothing answered is danger, a failed read or check is a
+ * warning, a host that only needs configuration is neutral because it is not a failure, and
+ * everything answering is online.
+ */
+export function snapshotTone(
+  counts: {
+    total: number;
+    answered: number;
+    failed: number;
+    needsHost: number;
+  },
+  failingCheck: boolean,
+): 'online' | 'warning' | 'danger' | 'neutral' {
+  if (counts.total > 0 && counts.answered === 0 && counts.failed > 0)
+    return 'danger';
+  if (counts.failed > 0 || failingCheck) return 'warning';
+  if (counts.needsHost > 0) return 'neutral';
+  return 'online';
+}
+
 export const headline = (answered: number, total: number) =>
   `${answered} of ${total} reads answered`;
 

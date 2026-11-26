@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readLiveState } from '../../../../../tooling/temporal-ui-live-state.ts';
 import { visit } from '../../support/navigation.ts';
 
-test('[project-status] takes a snapshot of the seeded namespace and reports each read with its own time', async ({
+test('[project-status] takes a snapshot of the seeded namespace and reports the snapshot', async ({
   page,
 }) => {
   const { namespace } = readLiveState().fixture;

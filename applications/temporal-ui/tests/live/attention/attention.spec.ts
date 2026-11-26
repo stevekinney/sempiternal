@@ -29,6 +29,18 @@ function routeIdOf(pathname: string): string | undefined {
   )?.id;
 }
 const isBuilt = (id: string) => existsSync(new URL(`${id}/index.ts`, pages));
+// The level-one heading each built page draws. A page built later adds its own entry here, and
+// until it does the link check fails on it rather than accepting any heading.
+const headingOf = (id: string, namespace: string): string | undefined =>
+  ({
+    attention: namespace,
+    'project-status': 'Project status',
+    connections: 'Connections',
+    namespaces: 'Namespaces',
+    clusters: 'Clusters',
+    'nexus-endpoints': 'Nexus endpoints',
+    'command-journal': 'Command journal',
+  })[id];
 
 test('[attention] the seeded namespace renders without error and every link lands on its page or the placeholder', async ({
   page,
@@ -66,8 +78,10 @@ test('[attention] the seeded namespace renders without error and every link land
     const target = await visit(page, href);
     expect(target?.status(), href).toBe(200);
     if (isBuilt(id ?? '')) {
+      const heading = headingOf(id ?? '', namespace);
+      expect(heading, `${id} has a recorded heading`).toBeDefined();
       await expect(
-        page.getByRole('heading', { level: 1 }).first(),
+        page.getByRole('heading', { level: 1, name: heading, exact: true }),
       ).toBeVisible();
       await expect(page.locator('[data-route-status="unbuilt"]')).toHaveCount(
         0,

@@ -99,5 +99,8 @@ defineVisualChecks({
         name: 'First runs of the view recent-failures, with exact-Run details',
       }),
     ).toBeVisible();
+    // Clicking the switch scrolled the page to it; the capture is of the page from its top, so the
+    // sticky header does not sit over the heading.
+    await page.evaluate(() => window.scrollTo(0, 0));
   },
 });

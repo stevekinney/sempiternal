@@ -57,7 +57,7 @@ test('[project-status] the first snapshot samples three queues and five runs and
   await expect(page.getByText('5 of 8 selected.')).toBeVisible();
 });
 
-test('[project-status] one child fails and the rest still show, each with its own time or error', async ({
+test('[project-status] one child fails and the rest still show, each with its own result or error', async ({
   page,
 }) => {
   await open(page, {
@@ -70,10 +70,14 @@ test('[project-status] one child fails and the rest still show, each with its ow
   await expect(lab).toContainText(
     'The read ran out of time. DEADLINE_EXCEEDED',
   );
-  await expect(lab).toContainText(/\d{1,2}:\d{2}:\d{2} [AP]M/);
+  // The time is said once, above, never on a row.
+  await expect(lab).not.toContainText(/\d{1,2}:\d{2}:\d{2} [AP]M/);
+  await expect(
+    page.getByText(/^Started \d{1,2}:\d{2}:\d{2} [AP]M/),
+  ).toBeVisible();
   await expect(
     queueTable(page).getByRole('row', { name: /orders/ }),
-  ).toContainText('Observed');
+  ).toContainText('Two pollers are asking for work');
   await expect(
     runTable(page).getByRole('row', { name: /run-2/ }),
   ).toContainText('This connection is not allowed to read it. FORBIDDEN');
@@ -119,7 +123,7 @@ test('[project-status] the host has no doctor handler, so connection diagnostics
   await expect(
     page.getByText('Connection diagnostics need host configuration'),
   ).toBeVisible();
-  await expect(page.getByText(/This is not a failed check/)).toBeVisible();
+  await expect(page.getByText('This is not a failed check.')).toBeVisible();
   await expect(
     page.getByText('Connection diagnostics did not answer'),
   ).toHaveCount(0);
@@ -159,7 +163,7 @@ test('[project-status] a doctor read that does not answer is named with its code
   await expect(queueTable(page)).toBeVisible();
 });
 
-test('[project-status] every child fails and the page still reports each failure with its own time', async ({
+test('[project-status] every child fails and the page still reports each failure', async ({
   page,
 }) => {
   await open(page, {
@@ -189,9 +193,7 @@ test('[project-status] an empty selection is valid and sends a snapshot with no 
   for (const name of ['orders', 'billing', 'lab'])
     await box(page, name).uncheck();
   for (const id of workflowIds.slice(0, 5)) {
-    await page
-      .getByRole('checkbox', { name: new RegExp(`^${id}, `) })
-      .uncheck();
+    await box(page, id).uncheck();
   }
   await page.getByRole('button', { name: 'Take a new snapshot' }).click();
   await expect(page.getByText('Snapshot 2')).toBeVisible();
@@ -219,12 +221,10 @@ test('[project-status] four queues and eight runs is the limit and the checkbox 
     page.getByText('That is the limit; clear one to pick another.').first(),
   ).toBeVisible();
   for (const id of workflowIds.slice(5, 8)) {
-    await page.getByRole('checkbox', { name: new RegExp(`^${id}, `) }).check();
+    await box(page, id).check();
   }
-  await expect(page.getByRole('checkbox', { name: /^run-9, / })).toBeDisabled();
-  await expect(
-    page.getByRole('checkbox', { name: /^run-10, / }),
-  ).toBeDisabled();
+  await expect(box(page, 'run-9')).toBeDisabled();
+  await expect(box(page, 'run-10')).toBeDisabled();
   await expect(page.getByText('8 of 8 selected.')).toBeVisible();
 });
 
@@ -335,8 +335,33 @@ test('[project-status] while the first snapshot is taken it shows a placeholder 
       hasText: 'The browser takes repeated snapshots',
     })
     .boundingBox();
+  // The headed sections are drawn while the snapshot is read, each with the height it will have, so
+  // no section moves when the snapshot arrives. What to sample waits for it for the same reason.
+  const sections = ['Connection', 'Task Queues', 'Runs', 'What to sample'];
+  const sectionTop = async () =>
+    Promise.all(
+      sections.map(
+        async (name) =>
+          (
+            await page
+              .getByRole('heading', { level: 2, name, exact: true })
+              .boundingBox()
+          )?.y ?? -1,
+      ),
+    );
+  const placeholderTops = await sectionTop();
+  await expect(
+    page.locator('[data-state-gate="loading"]').last(),
+  ).toContainText('Loading what to sample');
   gate.release();
   await expect(page.getByText('9 of 9 reads answered')).toBeVisible();
+  const loadedTops = await sectionTop();
+  sections.forEach((name, index) => {
+    expect(loadedTops[index], `${name} stays where it was`).toBeCloseTo(
+      placeholderTops[index] ?? -1,
+      0,
+    );
+  });
   const after = await page.getByRole('heading', { level: 1 }).boundingBox();
   const noticeAfter = await page
     .locator('.cinder-callout', {
@@ -391,6 +416,39 @@ test('[project-status] queue names, workflow IDs and the code of an error are mo
   await expect(
     queueTable(page).getByRole('link', { name: 'orders' }).locator('code'),
   ).toHaveCSS('font-family', /mono/i);
+});
+
+test('[project-status] a value every row shares is said once: no result or time column, and a status every Run shares is not on each choice', async ({
+  page,
+}) => {
+  await open(page);
+  for (const table of [queueTable(page), runTable(page)]) {
+    await expect(
+      table.getByRole('columnheader', { name: 'Result' }),
+    ).toHaveCount(0);
+    await expect(
+      table.getByRole('columnheader', { name: 'Time of read' }),
+    ).toHaveCount(0);
+  }
+  await expect(page.getByText('All 10 are completed.')).toBeVisible();
+  await expect(box(page, 'run-1')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /Completed/ })).toHaveCount(
+    0,
+  );
+});
+
+test('[project-status] only the run id in a choice is monospace, not a status beside it', async ({
+  page,
+}) => {
+  await open(page);
+  await expect(page.locator('label[for^="pick-run-"]').first()).toHaveCSS(
+    'font-family',
+    /mono/i,
+  );
+  await expect(page.getByText('All 10 are completed.')).not.toHaveCSS(
+    'font-family',
+    /mono/i,
+  );
 });
 
 test('[project-status] the callout shares the heading start edge and the table end edge', async ({

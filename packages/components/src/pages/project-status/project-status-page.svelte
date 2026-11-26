@@ -40,6 +40,7 @@
     maxStatusQueues,
     maxStatusRuns,
     queueFindings,
+    snapshotTone,
     statusWord,
     tally,
   } from './lib/status-model.js';
@@ -173,11 +174,7 @@
   const failingCheck = $derived(
     snapshot?.connection.state === 'observed' && !snapshot.connection.data.ok,
   );
-  const tone = $derived(
-    counts.failed > 0 || counts.needsHost > 0 || failingCheck
-      ? ('warning' as const)
-      : ('online' as const),
-  );
+  const tone = $derived(snapshotTone(counts, failingCheck));
 
   const clock = (milliseconds: number) => localTime(milliseconds, true);
 
@@ -207,7 +204,6 @@
             taskQueue: item.queue.taskQueue,
             taskType: 'workflow',
           }) ?? '',
-        at: clock(item.observation.observedAt),
         observed: item.observation.state === 'observed',
         code:
           item.observation.state === 'observed'
@@ -234,7 +230,6 @@
           workflowId: item.execution.workflowId,
           runId: item.execution.runId,
         }) ?? '',
-      at: clock(item.observation.observedAt),
       observed: item.observation.state === 'observed',
       status:
         item.observation.state === 'observed'
@@ -253,6 +248,37 @@
           ? item.observation.code
           : undefined,
     })),
+  );
+
+  // The sections hold their place while the first snapshot is taken, and the picks wait for it, so
+  // nothing already drawn moves when it arrives. A refresh keeps the snapshot it replaces.
+  const firstSnapshotPending = $derived(
+    snapshot === undefined && failure === undefined,
+  );
+  const picksState = $derived(
+    choicesSettled && !firstSnapshotPending
+      ? ('loaded' as const)
+      : ('loading' as const),
+  );
+  const queuesShown = $derived(
+    choicesSettled ? Math.max(1, queues.length) : defaultQueues,
+  );
+  const runsShown = $derived(
+    choicesSettled ? Math.max(1, runs.length) : defaultRuns,
+  );
+  const queuesDescription = (count: number) =>
+    `${count} of ${maxStatusQueues} selected.`;
+  const runsDescription = (count: number) =>
+    `${count} of ${maxStatusRuns} selected. Each is read as one exact Run.`;
+  const connectionDescription = "Doctor's five read-only checks.";
+
+  // Runs the picker offers share one status in the usual case, so it is said once for the group
+  // and a status shows on a row only where it differs.
+  const sharedRunStatus = $derived(
+    offeredRuns.length > 0 &&
+      offeredRuns.every((item) => item.status === offeredRuns[0]?.status)
+      ? statusWord(offeredRuns[0]?.status ?? '').toLowerCase()
+      : undefined,
   );
 </script>
 
@@ -304,15 +330,49 @@
       noun="the first snapshot"
       shape={{
         kind: 'blocks',
-        spaced: true,
-        blocks: [
-          { height: [100, 130], lines: 3 },
-          { height: [345, 632], lines: 5, as: 'grouped' },
-          { height: [370, 555], lines: 3, as: 'grouped' },
-          { height: [375, 728], lines: 5, as: 'grouped' },
-        ],
+        blocks: [{ height: [89, 107], lines: 3, as: 'headline' }],
       }}
     />
+    <Section title="Connection" level={2} description={connectionDescription}>
+      <StateGate
+        state="loading"
+        noun="the connection checks"
+        shape={{
+          kind: 'table',
+          labels: ['Check', 'Result', 'What it found'],
+          rows: 5,
+          row: [36.5, 96.7],
+        }}
+      />
+    </Section>
+    <Section
+      title="Task Queues"
+      level={2}
+      description={queuesDescription(queuesShown)}
+    >
+      <StateGate
+        state="loading"
+        noun="the Task Queues"
+        shape={{
+          kind: 'table',
+          labels: ['Task Queue', 'What it found'],
+          rows: queuesShown,
+          row: [56, 109.1],
+        }}
+      />
+    </Section>
+    <Section title="Runs" level={2} description={runsDescription(runsShown)}>
+      <StateGate
+        state="loading"
+        noun="the Runs"
+        shape={{
+          kind: 'table',
+          labels: ['Workflow ID', 'What it found'],
+          rows: runsShown,
+          row: [36.5, 70.3],
+        }}
+      />
+    </Section>
   {/if}
 {:else}
   <div class="focal">
@@ -321,31 +381,33 @@
       status={tone}
       statusLabel={`Snapshot ${snapshotNumber}`}
     />
-    <Text variant="caption">
+    <Footnote>
       Started {clock(snapshot.startedAt)}, finished {clock(
         snapshot.completedAt,
-      )}, {snapshot.completedAt - snapshot.startedAt} ms later. Each read below has
-      its own time.
+      )},
+      {snapshot.completedAt - snapshot.startedAt} ms later. Every read below happened
+      in that time.
       {#if stale}<strong class="stale">
           The selection has changed since this snapshot. Refresh to include it.
         </strong>{/if}
-    </Text>
+    </Footnote>
   </div>
 
   {@const connection = snapshot.connection}
   <Section
     title="Connection"
     level={2}
-    description="Doctor's five read-only checks, as one child of the snapshot."
+    description={connection.state === 'observed' && !connection.data.ok
+      ? 'Doctor answered, and a check failed. The checks that depend on it were skipped, not failed.'
+      : connectionDescription}
   >
     {#if connection.state === 'host-configuration-required'}
       <Callout
         variant="neutral"
         title="Connection diagnostics need host configuration"
       >
-        The gateway behind this page has no doctor handler, so it cannot run
-        connection diagnostics. This is not a failed check, and the rest of the
-        snapshot is unaffected. Checked {clock(connection.observedAt)}.
+        The gateway behind this page has no doctor handler. This is not a failed
+        check.
       </Callout>
     {:else if connection.state !== 'observed'}
       <Callout variant="warning" title="Connection diagnostics did not answer">
@@ -353,19 +415,10 @@
           message={codeSentence(connection.code)}
           code={connection.code ?? 'UNKNOWN'}
         >
-          Observed {clock(connection.observedAt)}. The Task Queues and Runs
-          below were read separately.
+          The Task Queues and Runs below were read separately.
         </ErrorMessage>
       </Callout>
     {:else if connection.state === 'observed'}
-      <div class="verdict">
-        <StatusBadge word={connection.data.ok ? 'Healthy' : 'Failed'} />
-        <Text variant="caption" as="span">
-          Observed {clock(connection.observedAt)}. {connection.data.ok
-            ? 'Every check that ran passed.'
-            : 'Doctor answered, and a check failed. The checks that depend on it were skipped, not failed.'}
-        </Text>
-      </div>
       <FitTable
         caption="Connection checks"
         columns={[
@@ -396,7 +449,7 @@
   <Section
     title="Task Queues"
     level={2}
-    description={`${queues.length} of ${maxStatusQueues} selected.`}
+    description={queuesDescription(queues.length)}
   >
     {#if queueRows.length === 0}
       <Text>
@@ -413,59 +466,45 @@
             rowHeader: true,
             monospace: true,
           },
-          { key: 'result', label: 'Result', custom: true },
           { key: 'found', label: 'What it found', custom: true },
-          { key: 'at', label: 'Time of read', custom: true },
         ]}
         rows={queueRows}
       >
-        {#snippet cell({ row, key, value })}
-          {#if key === 'result'}
-            <StatusBadge
-              word={row.observed ? 'Observed' : 'Unavailable'}
-              tone={row.observed ? 'success' : 'danger'}
-            />
-          {:else if key === 'found'}
-            {#if row.code !== ''}
-              <span class="wrap">
-                <ErrorMessage
-                  message={row.code === 'HOST_CONFIGURATION'
-                    ? 'The host needs configuration to read it'
-                    : codeSentence(row.unavailableCode as string | undefined)}
-                  code={String(row.code)}
-                />
-              </span>
-            {:else}
-              {@const found = row.found as ReturnType<typeof queueFindings>}
-              <span class="wrap">
-                {found.summary}
-                {#if found.pollers !== undefined}
-                  <Badge
-                    size="sm"
-                    variant={found.pollers === 0 ? 'warning' : 'neutral'}
-                  >
-                    {found.pollers}
-                    {found.pollers === 1 ? 'poller' : 'pollers'}
-                  </Badge>
-                {/if}
-                {#if found.backlog !== undefined}
-                  <Text variant="caption" as="span">{found.backlog}</Text>
-                {/if}
-              </span>
-            {/if}
+        {#snippet cell({ row })}
+          {#if row.code !== ''}
+            <span class="wrap">
+              <StatusBadge word="Unavailable" tone="danger" />
+              <ErrorMessage
+                message={row.code === 'HOST_CONFIGURATION'
+                  ? 'The host needs configuration to read it'
+                  : codeSentence(row.unavailableCode as string | undefined)}
+                code={String(row.code)}
+              />
+            </span>
           {:else}
-            <span class="when">{String(value)}</span>
+            {@const found = row.found as ReturnType<typeof queueFindings>}
+            <span class="wrap">
+              {found.summary}
+              {#if found.pollers !== undefined}
+                <Badge
+                  size="sm"
+                  variant={found.pollers === 0 ? 'warning' : 'neutral'}
+                >
+                  {found.pollers}
+                  {found.pollers === 1 ? 'poller' : 'pollers'}
+                </Badge>
+              {/if}
+              {#if found.backlog !== undefined}
+                <Text variant="caption" as="span">{found.backlog}</Text>
+              {/if}
+            </span>
           {/if}
         {/snippet}
       </FitTable>
     {/if}
   </Section>
 
-  <Section
-    title="Runs"
-    level={2}
-    description={`${runs.length} of ${maxStatusRuns} selected. Each is read as one exact Run.`}
-  >
+  <Section title="Runs" level={2} description={runsDescription(runs.length)}>
     {#if runRows.length === 0}
       <Text>
         No Run is selected. Pick exact Runs below to see each one's status in
@@ -481,38 +520,30 @@
             rowHeader: true,
             monospace: true,
           },
-          { key: 'result', label: 'Result', custom: true },
           { key: 'status', label: 'What it found', custom: true },
-          { key: 'at', label: 'Time of read', custom: true },
         ]}
         rows={runRows}
       >
-        {#snippet cell({ row, key, value })}
-          {#if key === 'result'}
-            <StatusBadge
-              word={row.observed ? 'Observed' : 'Unavailable'}
-              tone={row.observed ? 'success' : 'danger'}
-            />
-          {:else if key === 'status'}
-            {#if !row.observed}
-              <span class="wrap">
-                <ErrorMessage
-                  message={codeSentence(
-                    row.unavailableCode as string | undefined,
-                  )}
-                  code={String(row.unavailableCode ?? 'UNKNOWN')}
-                />
-              </span>
-            {:else}
-              <span class="wrap">
-                <StatusBadge word={String(value)} />
-                {#if row.type !== ''}<code>
-                    {String(row.type)}
-                  </code>{', '}{/if}{String(row.closed)}
-              </span>
-            {/if}
+        {#snippet cell({ row, value })}
+          {#if !row.observed}
+            <span class="wrap">
+              <StatusBadge word="Unavailable" tone="danger" />
+              <ErrorMessage
+                message={codeSentence(
+                  row.unavailableCode as string | undefined,
+                )}
+                code={String(row.unavailableCode ?? 'UNKNOWN')}
+              />
+            </span>
           {:else}
-            <span class="when">{String(value)}</span>
+            <span class="wrap">
+              <StatusBadge word={String(value)} />
+              {#if row.type !== ''}<code>
+                  {String(row.type)}
+                </code>{', '}{/if}<span class="closed">
+                {String(row.closed)}
+              </span>
+            </span>
           {/if}
         {/snippet}
       </FitTable>
@@ -523,14 +554,14 @@
 <Section
   title="What to sample"
   level={2}
-  description="Picks apply to the next snapshot. All selections must belong to the namespace above."
+  description="Picks apply to the next snapshot. The Task Queues offered are the ones the namespace's workers report."
 >
   <StateGate
-    state={choicesSettled ? 'loaded' : 'loading'}
+    state={picksState}
     noun="what to sample"
     shape={{
       kind: 'blocks',
-      blocks: [{ height: [330, 700], lines: 6 }],
+      blocks: [{ height: [319.4, 915], lines: 6 }],
     }}
   >
     <div class="picks">
@@ -551,12 +582,15 @@
       </CheckboxGroup>
       <CheckboxGroup
         label="Exact Runs"
-        description={`Up to ${maxStatusRuns}. ${runs.length} selected.${runFull ? ' That is the limit; clear one to pick another.' : ''}`}
+        description={`Up to ${maxStatusRuns}. ${runs.length} selected.${sharedRunStatus === undefined ? '' : ` All ${offeredRuns.length} are ${sharedRunStatus}.`}${runFull ? ' That is the limit; clear one to pick another.' : ''}`}
       >
         {#each offeredRuns as item (item.runId)}
           <Checkbox
             id={`pick-run-${item.runId}`}
-            label={`${item.workflowId}, ${statusWord(item.status)}`}
+            label={item.workflowId}
+            description={sharedRunStatus === undefined
+              ? statusWord(item.status)
+              : undefined}
             bind:checked={
               () => !!runChoice[item.runId],
               (value) => (runChoice[item.runId] = value)
@@ -583,7 +617,7 @@
       />
     </Footnote>
   {/if}
-  <div class="example">
+  <div class="take">
     <Button
       variant="secondary"
       label="Take a new snapshot"
@@ -591,22 +625,11 @@
       onclick={() => void take()}
     />
   </div>
-  <Footnote>
-    Each is read with its own permission, so a connection can see some and not
-    others. The Task Queues offered are the ones the namespace's workers report.
-  </Footnote>
 </Section>
 
 <style>
   .focal {
     display: grid;
-    gap: var(--cinder-space-2);
-  }
-  .verdict {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--cinder-space-3);
-    align-items: center;
   }
   .picks {
     display: grid;
@@ -614,25 +637,29 @@
     gap: var(--cinder-space-6);
     align-items: start;
   }
-  /* Queue names and workflow IDs are identifiers; Cinder takes a checkbox label as a string. */
-  .picks :global(label) {
+  /* Queue names and workflow IDs are identifiers; Cinder takes a checkbox label as a string. Only
+     the label is set in monospace, so a status beside it stays in the page's own face. */
+  .picks :global(label[for^='pick-']) {
     font-family: var(--cinder-font-mono);
     font-size: 0.95em;
   }
-  .example {
+  .take {
     margin-block-start: var(--cinder-space-4);
     display: flex;
     flex-wrap: wrap;
     gap: var(--cinder-space-3);
     align-items: end;
   }
-  .when {
-    font-family: var(--cinder-font-mono);
-    font-size: 0.9em;
-    white-space: nowrap;
-  }
   .wrap {
     overflow-wrap: anywhere;
+  }
+  /* A close time is one unit, so its AM or PM never wraps alone. */
+  .closed {
+    white-space: nowrap;
+  }
+  /* In a table the code always takes its own line under the sentence, so every row wraps alike. */
+  .wrap :global(.error-code) {
+    display: block;
   }
   .stale {
     font-weight: 600;
