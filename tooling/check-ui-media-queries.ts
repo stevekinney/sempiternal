@@ -5,6 +5,10 @@
 // or calls `matchMedia`, when an allowed source uses a media query's value in its template without
 // being marked as created only after hydration, and when an allowed entry no longer uses one.
 //
+// A value derived from a query (`$derived(narrow.current || ...)`) counts as the query. The
+// `after-hydration` entries are not read for template use: the component is only created after
+// hydration, which the first-paint spec (`tests/stubbed/shell/first-paint.spec.ts`) holds.
+//
 // Allowed uses are in `allowedUses` below, each with its reason:
 // - `behaviour`: the query drives an effect, never the markup, and is safe to start `false`.
 // - `after-hydration`: the component is created only after hydration (it draws what the page
@@ -80,6 +84,34 @@ function queryNames(source: string): string[] {
   ].map((match) => match[1] ?? '');
 }
 
+/**
+ * Names whose value comes from a media query: the queries themselves, and any `$derived` that
+ * reads one (or another such name), however many steps removed. A layout decided through
+ * `const railless = $derived(narrow.current || ...)` is the same fault as reading `narrow.current`.
+ */
+function dependentNames(source: string): string[] {
+  const names = new Set(queryNames(source));
+  const derivations = [
+    ...source.matchAll(
+      /(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*\$derived(?:\.by)?\(([\s\S]*?)\);/g,
+    ),
+  ];
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const [, name = '', expression = ''] of derivations) {
+      if (names.has(name)) continue;
+      for (const known of names)
+        if (new RegExp(`\\b${known}\\b`).test(expression)) {
+          names.add(name);
+          grew = true;
+          break;
+        }
+    }
+  }
+  return [...names];
+}
+
 /** Problems one source has, given the use the list allows it (none when it is not listed). */
 export function findProblems(
   file: string,
@@ -101,11 +133,17 @@ export function findProblems(
   if (allowed.kind === 'after-hydration' || !file.endsWith('.svelte'))
     return [];
   const markup = template(source);
-  return queryNames(source)
-    .filter((name) => new RegExp(`\\b${name}\\.current\\b`).test(markup))
-    .map(
-      (name) =>
-        `${file}: ${name}.current is read in the template, which decides the layout in the server's HTML with the fallback`,
+  const queries = new Set(queryNames(source));
+  return dependentNames(source)
+    .filter((name) =>
+      new RegExp(
+        queries.has(name) ? `\\b${name}\\.current\\b` : `\\b${name}\\b`,
+      ).test(markup),
+    )
+    .map((name) =>
+      queries.has(name)
+        ? `${file}: ${name}.current is read in the template, which decides the layout in the server's HTML with the fallback`
+        : `${file}: ${name} is derived from a media query and read in the template, which decides the layout in the server's HTML with the fallback`,
     );
 }
 

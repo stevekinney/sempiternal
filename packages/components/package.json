@@ -25,7 +25,7 @@
   },
   "scripts": {
     "generate": "node ../../tooling/generate-ui-registry.ts",
-    "build": "node ../../tooling/ensure-cinder-generated.ts --check && node ../../tooling/generate-ui-registry.ts && svelte-package -i src",
+    "build": "node ../../tooling/ensure-cinder-generated.ts --check && node ../../tooling/generate-ui-registry.ts && node ../../tooling/build-in-place.ts dist -- svelte-package -i src -o {output}",
     "typecheck": "node ../../tooling/ensure-cinder-generated.ts --check && node ../../tooling/generate-ui-registry.ts && svelte-check --tsconfig ./tsconfig.json",
     "test:unit": "node ../../tooling/ensure-cinder-generated.ts --check && node ../../tooling/generate-ui-registry.ts && vitest run"
   },

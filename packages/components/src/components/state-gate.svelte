@@ -419,21 +419,44 @@
     :global(html:not([data-temporal-ui-hydrated])) .loading :global(thead) {
       display: none;
     }
+    /* The table and its body are blocks too: a block row inside a table-row-group sits in an
+       anonymous cell that shrinks to its content, which left each bar a few pixels wide. */
+    :global(html:not([data-temporal-ui-hydrated]))
+      .loading
+      :global(.cinder-table),
+    :global(html:not([data-temporal-ui-hydrated]))
+      .loading
+      :global(.cinder-table__body) {
+      display: block;
+    }
+    /* A row is a card's worth of bars, one per cell, from the top of the row's measured height. */
     :global(html:not([data-temporal-ui-hydrated]))
       .loading
       :global(.cinder-table__body .cinder-table__row) {
-      display: block;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: var(--cinder-space-3);
+      box-sizing: border-box;
     }
     :global(html:not([data-temporal-ui-hydrated]))
       .loading
-      :global(.cinder-table__body .cinder-table__row > td) {
+      :global(.cinder-table__body .cinder-table__row > :is(td, th)) {
+      display: block;
+      inline-size: 100%;
+      box-sizing: border-box;
+      padding-block: 0;
+      border: 0;
+    }
+    :global(html:not([data-temporal-ui-hydrated]))
+      .loading
+      :global(
+        .cinder-table__body .cinder-table__row > .cinder-table__cell--selection
+      ) {
       display: none;
     }
-    :global(html:not([data-temporal-ui-hydrated]))
-      .loading
-      :global(.cinder-table__body .cinder-table__row > th) {
-      display: block;
-      vertical-align: top;
+    :global(html:not([data-temporal-ui-hydrated])) .loading .cell.end {
+      justify-content: flex-start;
     }
   }
   @media (max-width: 699px) {

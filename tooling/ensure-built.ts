@@ -5,8 +5,9 @@
 // checkout has no `dist` folder, so `pnpm check:ui`, `pnpm reference:check` or `pnpm test:unit` run
 // first on a cold tree failed with ERR_MODULE_NOT_FOUND for `packages/temporal-web/dist/index.js`.
 // This script makes sure those outputs exist and runs the root `build` (which prepares Cinder
-// first) when one is missing. It never rebuilds a present output: a rebuild removes `dist` first,
-// which breaks a dev server or a parallel test run that is importing it.
+// first) when one is missing. It never rebuilds a present output: rebuilding costs minutes, and
+// the package builds swap a new `dist` into place (see `build-in-place.ts`) rather than needing
+// one here.
 //
 // Usage: node tooling/ensure-built.ts [--check]
 

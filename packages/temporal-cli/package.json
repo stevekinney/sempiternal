@@ -11,7 +11,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "node --eval \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "build": "node ../../tooling/build-in-place.ts dist -- tsc -p tsconfig.build.json --outDir {output}",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:contracts": "tsx --test 'test/*.contract.test.ts'"
   },

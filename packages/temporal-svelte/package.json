@@ -32,7 +32,7 @@
     }
   },
   "scripts": {
-    "build": "svelte-package -i src",
+    "build": "node ../../tooling/build-in-place.ts dist -- svelte-package -i src -o {output}",
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {

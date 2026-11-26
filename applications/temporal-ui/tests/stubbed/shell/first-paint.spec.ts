@@ -265,9 +265,7 @@ for (const [name, phone] of [
           expect(painted.top).toEqual(settled.top);
           if (painted.heading !== null && settled.heading !== null) {
             expect(painted.heading.x).toBe(settled.heading.x);
-            // Cinder's Breadcrumbs collapse to a back link on a phone only once the app runs, so
-            // a trail above the title moves it there (documentation/temporal-ui/cinder-changes.md).
-            if (!phone) expect(painted.heading.y).toBe(settled.heading.y);
+            expect(painted.heading.y).toBe(settled.heading.y);
           }
         } finally {
           await server.close();

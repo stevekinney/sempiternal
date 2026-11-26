@@ -103,6 +103,9 @@
               as={column.rowHeader ? 'th' : 'td'}
               controls={column.controls ?? false}
               data-optional={optionalOf(column)}
+              data-first-paint-label={column.rowHeader
+                ? undefined
+                : column.label}
               data-tablet={column.tablet === 'wide'
                 ? 'wide'
                 : column.tablet
@@ -219,6 +222,59 @@
   .fit :global(.cinder-table th[scope='row']),
   .fit :global(.cinder-table th[scope='row'] a) {
     font-weight: 400;
+  }
+  /* Cinder stacks a table into rows in script, so the server's HTML of a table whose rows the
+     server renders is the wide table, clipped by its card on a phone until the app runs. Until
+     then, below the stacking width, the rows are laid out the way Cinder's stacked rows are: the
+     server first on a line, then each field with its column's label (copied here as
+     `data-first-paint-label`, since Cinder copies it in script) beside the value. See
+     documentation/temporal-ui/cinder-changes.md. */
+  @media (max-width: 639px) {
+    :global(html:not([data-temporal-ui-hydrated]))
+      .fit
+      :global(.cinder-table-scroll) {
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      overflow: visible;
+    }
+    :global(html:not([data-temporal-ui-hydrated])) .fit :global(.cinder-table),
+    :global(html:not([data-temporal-ui-hydrated]))
+      .fit
+      :global(.cinder-table__body) {
+      display: block;
+      background: transparent;
+    }
+    :global(html:not([data-temporal-ui-hydrated])) .fit :global(thead) {
+      display: none;
+    }
+    :global(html:not([data-temporal-ui-hydrated]))
+      .fit
+      :global(.cinder-table__body .cinder-table__row) {
+      display: grid;
+      row-gap: var(--cinder-space-1);
+      padding-block: var(--cinder-space-3);
+      padding-inline: 0 var(--cinder-space-2);
+    }
+    :global(html:not([data-temporal-ui-hydrated]))
+      .fit
+      :global(.cinder-table__body .cinder-table__cell) {
+      display: flex;
+      column-gap: var(--cinder-space-3);
+      padding: 0;
+      border: 0;
+      font-size: var(--cinder-text-sm);
+      text-align: start;
+    }
+    :global(html:not([data-temporal-ui-hydrated]))
+      .fit
+      :global(
+        .cinder-table__body .cinder-table__cell[data-first-paint-label]::before
+      ) {
+      content: attr(data-first-paint-label);
+      flex: 0 0 6.5rem;
+      color: var(--cinder-text-muted);
+    }
   }
   .value {
     font-family: var(--cinder-font-mono);

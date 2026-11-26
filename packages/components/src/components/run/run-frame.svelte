@@ -253,6 +253,76 @@
     font-weight: 400;
     color: var(--cinder-text-muted);
   }
+  /* Cinder decides the phone's collapsed trail in script, so the server's trail is the whole
+     one on a single line, and the title moved down 26px when the app hydrated. Until it runs, below
+     the collapsing width, the trail is drawn as the collapsed one is: the parent and the run's
+     label on lines of their own. See documentation/temporal-ui/cinder-changes.md. */
+  @media (max-width: 639px) {
+    :global(
+      html:not([data-temporal-ui-hydrated])
+        .run-crumbs:not([data-cinder-collapsed])
+        ol
+    ) {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0;
+    }
+    :global(
+      html:not([data-temporal-ui-hydrated])
+        .run-crumbs:not([data-cinder-collapsed])
+        li:nth-child(-n + 2)
+    ),
+    :global(
+      html:not([data-temporal-ui-hydrated])
+        .run-crumbs:not([data-cinder-collapsed])
+        .cinder-breadcrumbs__separator
+    ) {
+      display: none;
+    }
+    :global(
+      html:not([data-temporal-ui-hydrated])
+        .run-crumbs:not([data-cinder-collapsed])
+        li:nth-child(3)
+    ) {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      padding-inline-start: 8px;
+    }
+    :global(
+      html:not([data-temporal-ui-hydrated])
+        .run-crumbs:not([data-cinder-collapsed])
+        li:nth-child(3)::before
+    ) {
+      content: '\2039';
+    }
+    :global(
+      html:not([data-temporal-ui-hydrated])
+        .run-crumbs:not([data-cinder-collapsed])
+        li:nth-child(3)
+        a
+    ) {
+      max-inline-size: none;
+      overflow: visible;
+      text-overflow: clip;
+      white-space: nowrap;
+    }
+    :global(
+      html:not([data-temporal-ui-hydrated])
+        .run-crumbs:not([data-cinder-collapsed])
+    ) {
+      margin-block-end: calc(var(--cinder-space-2) - 3px);
+    }
+    :global(
+      html:not([data-temporal-ui-hydrated])
+        .run-crumbs:not([data-cinder-collapsed])
+        .cinder-breadcrumbs__current
+    ) {
+      font-weight: 400;
+      color: var(--cinder-text-muted);
+    }
+  }
   /* Six short tabs fit one row on a phone once their side padding is a little tighter. */
   @media (max-width: 479px) {
     :global(#run-tabs .cinder-segmented-control-option) {
