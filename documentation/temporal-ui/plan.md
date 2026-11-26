@@ -740,6 +740,7 @@ Acceptance:
 - A live test using `fixtures/oidc`'s provider: an unauthenticated gateway call returns `UNAUTHENTICATED`, `/auth/sso` redirects to the provider with `state` and a PKCE challenge, the callback with a wrong `state` returns 400 and establishes no session, and the callback with the right `state` establishes a session after which a gateway call succeeds and carries the access token as the bearer (observed at a recording upstream).
 - `/healthz` returns 503 before the registry answers `server.health` and 200 after (tested with an injected health function).
 - `pnpm test:oidc` exits 0 against the new UI.
+- If the app adds a Content Security Policy (or any security header set that carries one), it allows COR-2771's scoped inline `<style>` element, which Cinder renders for a `Table` with a custom `stackBelow` (`style-src 'unsafe-inline'`, or SvelteKit's nonce mode with the nonce on that element). A test loads a page that renders a `Table` with a custom `stackBelow` under the shipped headers and asserts that the stacked layout applies at a width under the breakpoint and that the browser reports no Content Security Policy violation. Today the Temporal UI sends no Content Security Policy, so this criterion has nothing to check until one is added, and the change that adds one carries the test.
 
 ### M5-B: CLI launch integration
 
@@ -752,6 +753,7 @@ Acceptance:
 - `temporal ui --address <host:port> --namespace <name>` against a running seeded server prints a ready line with `uiUrl`, serves the app, and exposes that connection and namespace through the shell switchers (live test); `temporal ui --help` documents every flag.
 - Interrupting the CLI stops the UI process: the contract test observes the child's `exit` event (not a port poll).
 - A launch with a missing built entry fails with a message naming `TEMPORAL_UI_ENTRY` and the expected path.
+- If the CLI's `--ui` server adds a Content Security Policy or other security headers in front of the app, those headers meet the same M5-A criterion: they allow COR-2771's scoped inline `<style>` element for a custom `stackBelow` `Table`, checked by a test that loads a page with a custom `stackBelow` table through `uiUrl` under the headers `--ui` ships. Today `--ui` adds none.
 - `pnpm reference:check` exits 0 and `pnpm test:installed-server` exits 0.
 
 ### M5-C: Design audit, full link audit and packaging
