@@ -14,3 +14,4 @@ export { default as ErrorMessage } from './error-message.svelte';
 export { default as Footnote } from './footnote.svelte';
 export { default as ReadFailure } from './read-failure.svelte';
 export { default as StateGate } from './state-gate.svelte';
+export { default as RunFrame } from './run/run-frame.svelte';

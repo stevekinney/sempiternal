@@ -1,0 +1,501 @@
+<script lang="ts">
+  // A lens over the History, not a Cinder component: what was open over time, one bar per item,
+  // packed into as few lanes as the most items open at once. Labels sit inside bars only when they
+  // fit, and nothing depends on hover: choosing a bar (a tap does) says what it is under the chart
+  // and offers its event. `colorBy` says whether a bar's colour is its kind (an open run) or its
+  // outcome (a closed one). With `asOfMs` the chart marks "Now" across what is still open, and a
+  // closed run passes none, so a closed run never draws a marker.
+  import { Badge, Link } from '@lostgradient/cinder';
+  import { elapsed, type RunItem } from '../../lib/run/run-derivations.js';
+
+  type Tone = 'info' | 'warning' | 'success' | 'danger';
+  let {
+    items,
+    asOfMs = null,
+    colorBy = 'kind',
+    eventHref,
+  }: {
+    items: readonly RunItem[];
+    /** Milliseconds from the start of the run to now, for an open run. A closed run passes none. */
+    asOfMs?: number | null;
+    colorBy?: 'kind' | 'outcome';
+    /** Where an item's opening event lives. */
+    eventHref?: (eventId: string) => string | undefined;
+  } = $props();
+
+  let width = $state(640);
+  let coarse = $state(false);
+  $effect(() => {
+    const media = matchMedia('(pointer: coarse)');
+    const sync = () => (coarse = media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  });
+
+  type Bar = RunItem & { lane: number; tone: Tone };
+  const outcomeTone = (outcome: RunItem['outcome']): Tone =>
+    outcome === 'failed' || outcome === 'timed-out'
+      ? 'danger'
+      : outcome === 'canceled' || outcome === 'stopped'
+        ? 'warning'
+        : outcome === 'open'
+          ? 'info'
+          : 'success';
+  const lanes = $derived.by((): Bar[] => {
+    const ends: number[] = [];
+    return [...items]
+      .sort((a, b) => a.from - b.from)
+      .map((item) => {
+        let lane = ends.findIndex((end) => end <= item.from);
+        if (lane === -1) {
+          lane = ends.length;
+          ends.push(0);
+        }
+        ends[lane] = item.to;
+        const kindTone: Tone =
+          item.kind === 'timer'
+            ? 'warning'
+            : item.kind === 'child'
+              ? 'success'
+              : 'info';
+        return {
+          ...item,
+          lane,
+          tone: colorBy === 'outcome' ? outcomeTone(item.outcome) : kindTone,
+        };
+      });
+  });
+  const laneCount = $derived(
+    Math.max(1, ...lanes.map((item) => item.lane + 1)),
+  );
+  const pad = 8;
+  const earliest = $derived(
+    lanes.length ? Math.min(...lanes.map((item) => item.from)) : 0,
+  );
+  const finish = $derived(
+    asOfMs ?? Math.max(1, ...lanes.map((item) => item.to)),
+  );
+  // The axis starts where the first item does, rounded down to a grain that suits the run's length.
+  const grain = $derived(
+    Math.max(
+      1,
+      10 ** Math.floor(Math.log10(Math.max(1, finish - earliest))) / 10,
+    ),
+  );
+  const start = $derived(
+    lanes.length ? Math.max(0, Math.floor(earliest / grain) * grain) : 0,
+  );
+  const end = $derived(Math.max(finish, start + 1));
+  const x = (t: number) =>
+    pad +
+    ((Math.max(start, Math.min(end, t)) - start) / (end - start)) *
+      (width - pad * 2);
+  const laneHeight = $derived(coarse ? 44 : 24);
+  const top = $derived(asOfMs !== null ? 20 : 8);
+  const height = $derived(top + laneCount * (laneHeight + 6) + 22);
+  const label = (item: Bar) => {
+    const text =
+      item.attempt && item.attempt > 1
+        ? `${item.name}, attempt ${item.attempt}`
+        : item.name;
+    const room = x(item.to) - x(item.from) - 10;
+    if (text.length * 6.6 <= room) return text;
+    if (item.name.length * 6.6 <= room) return item.name;
+    // A bar too short for its name shows the start of it; the line under the chart has the whole name.
+    const fit = Math.floor(room / 6.6) - 1;
+    return fit >= 4 ? `${item.name.slice(0, fit)}…` : '';
+  };
+  /** A vertical line, broken wherever it would cross a bar's label. */
+  const verticalPath = (at: number, from0: number, to: number) => {
+    const gaps = lanes
+      .map((item) => ({ item, text: label(item) }))
+      .filter(({ text }) => text)
+      .map(({ item, text }) => {
+        const center =
+          (x(item.from) + Math.max(x(item.to), x(item.from) + 2)) / 2;
+        const half = (text.length * 6.6) / 2 + 3;
+        const y = top + item.lane * (laneHeight + 6);
+        return {
+          from: center - half,
+          to: center + half,
+          y1: y + 3,
+          y2: y + laneHeight - 3,
+        };
+      })
+      .filter((gap) => at >= gap.from && at <= gap.to)
+      .sort((a, b) => a.y1 - b.y1);
+    let d = '';
+    let from = from0;
+    for (const gap of gaps) {
+      if (gap.y1 > from) d += `M ${at} ${from} V ${gap.y1} `;
+      from = Math.max(from, gap.y2);
+    }
+    return `${d}M ${at} ${from} V ${to}`;
+  };
+  const ticks = $derived.by(() => {
+    const span = end - start;
+    const raw = span / Math.max(2, Math.floor(width / 110));
+    const magnitude = 10 ** Math.floor(Math.log10(raw));
+    const step =
+      [1, 2, 5, 10].map((n) => n * magnitude).find((n) => n >= raw) ?? raw;
+    const list: number[] = [];
+    for (let t = Math.ceil(start / step) * step; t <= end + 1e-6; t += step)
+      list.push(t);
+    return list;
+  });
+  const tick = (milliseconds: number) => `+${elapsed(milliseconds)}`;
+
+  const outcomeText: Record<RunItem['outcome'], string> = {
+    open: 'Still open',
+    completed: 'Completed',
+    failed: 'Failed',
+    'timed-out': 'Timed out',
+    canceled: 'Canceled',
+    stopped: 'Open when the run closed',
+  };
+  const kindText = {
+    activity: 'Activity',
+    timer: 'Timer',
+    child: 'Child workflow',
+  } as const;
+
+  let chosenKey = $state<string | null>(null);
+  const chosen = $derived(lanes.find((item) => item.key === chosenKey));
+  const choose = (key: string) => (chosenKey = chosenKey === key ? null : key);
+  const legend = $derived(
+    colorBy === 'outcome'
+      ? [
+          { tone: 'success', text: 'Completed' },
+          { tone: 'danger', text: 'Failed' },
+          { tone: 'warning', text: 'Canceled or still open at the end' },
+          { tone: 'info', text: 'Still open' },
+        ].filter((entry) => lanes.some((item) => item.tone === entry.tone))
+      : [
+          { tone: 'info', text: 'Activity' },
+          { tone: 'warning', text: 'Timer' },
+          { tone: 'success', text: 'Child workflow' },
+        ].filter((entry) => lanes.some((item) => item.tone === entry.tone)),
+  );
+  const summary = $derived(
+    `Timeline of ${lanes.length} ${lanes.length === 1 ? 'item' : 'items'}: activities, timers and child workflows${asOfMs === null ? '' : `, with a marker for now at ${elapsed(asOfMs)}`}`,
+  );
+</script>
+
+<div class="frontier" data-frontier>
+  <div class="chart" bind:clientWidth={width}>
+    <svg
+      {width}
+      {height}
+      viewBox={`0 0 ${width} ${height}`}
+      role="group"
+      aria-label={summary}
+    >
+      <title>{summary}</title>
+      {#each ticks as t (t)}
+        <path d={verticalPath(x(t), top - 4, height - 20)} class="grid" />
+        <text
+          x={Math.min(Math.max(x(t), 28), width - 28)}
+          y={height - 6}
+          class="tick"
+          text-anchor="middle"
+        >
+          {tick(t)}
+        </text>
+      {/each}
+      {#each lanes as item (item.key)}
+        {@const y = top + item.lane * (laneHeight + 6)}
+        {@const x1 = x(item.from)}
+        {@const x2 = Math.max(x(item.to), x1 + 2)}
+        <g
+          class={`bar ${item.tone} ${item.kind}`}
+          class:open={item.outcome === 'open'}
+          class:chosen={chosenKey === item.key}
+          role="button"
+          tabindex="0"
+          aria-pressed={chosenKey === item.key}
+          aria-label={`${item.kind} ${item.name}, ${tick(item.from)} to ${item.outcome === 'open' ? 'now' : tick(item.to)}`}
+          onclick={() => choose(item.key)}
+          onkeydown={(event) =>
+            (event.key === 'Enter' || event.key === ' ') &&
+            (event.preventDefault(), choose(item.key))}
+        >
+          {#if item.startedAt !== undefined && item.startedAt > item.from}
+            <rect
+              x={x1}
+              {y}
+              width={Math.max(1, x(item.startedAt) - x1)}
+              height={laneHeight}
+              class="waiting"
+            />
+            <rect
+              x={x(item.startedAt)}
+              {y}
+              width={Math.max(1, x2 - x(item.startedAt))}
+              height={laneHeight}
+              class="running"
+            />
+          {:else}
+            <rect
+              x={x1}
+              {y}
+              width={x2 - x1}
+              height={laneHeight}
+              class="running"
+            />
+          {/if}
+          <rect
+            x={x1}
+            {y}
+            width={x2 - x1}
+            height={laneHeight}
+            rx="3"
+            class="outline"
+          />
+          {#if label(item)}
+            <text
+              x={(x1 + x2) / 2}
+              y={y + laneHeight / 2 + 4}
+              text-anchor="middle"
+              class="label"
+            >
+              {label(item)}
+            </text>
+          {/if}
+        </g>
+      {/each}
+      {#if asOfMs !== null}
+        <path d={verticalPath(x(asOfMs), top - 6, height - 20)} class="now" />
+        <text
+          x={Math.min(x(asOfMs), width - 18)}
+          y="12"
+          text-anchor="end"
+          class="nowlabel"
+        >
+          Now
+        </text>
+      {/if}
+    </svg>
+  </div>
+  <ul class="legend" aria-label="Legend">
+    {#each legend as entry (entry.text)}
+      <li>
+        <span class={`swatch ${entry.tone}`} aria-hidden="true"
+        ></span>{entry.text}
+      </li>
+    {/each}
+    {#if colorBy === 'outcome' && lanes.some((item) => item.kind === 'timer')}
+      <li><span class="swatch dashed" aria-hidden="true"></span>Timer</li>
+    {/if}
+    {#if lanes.some((item) => item.startedAt !== undefined && x(item.startedAt) - x(item.from) >= 3)}
+      <li>
+        <span class="swatch faint" aria-hidden="true"></span>Waiting for a
+        worker
+      </li>
+    {/if}
+  </ul>
+  {#if coarse && !chosen && lanes.some((item) => !label(item) || label(item).endsWith('…'))}
+    <p class="hint">Tap a bar for its name and event.</p>
+  {/if}
+  <div class="detail" aria-live="polite">
+    {#if chosen}
+      {@const href = eventHref?.(chosen.openingEventId)}
+      <div class="line" data-frontier-choice>
+        <code>{chosen.name}</code>
+        <Badge size="sm" variant={chosen.tone}>
+          {outcomeText[chosen.outcome]}
+        </Badge>
+        <span class="facts">
+          {kindText[chosen.kind]}{chosen.attempt && chosen.attempt > 1
+            ? `, attempt ${chosen.attempt}`
+            : ''}, {tick(chosen.from)} for {elapsed(chosen.to - chosen.from)}
+        </span>
+        {#if href !== undefined}
+          <Link {href}>Open event <code>#{chosen.openingEventId}</code></Link>
+        {/if}
+      </div>
+    {/if}
+  </div>
+</div>
+
+<style>
+  .frontier {
+    min-inline-size: 0;
+    display: grid;
+    gap: var(--cinder-space-3);
+  }
+  .chart {
+    min-inline-size: 0;
+  }
+  svg {
+    display: block;
+  }
+  .tick {
+    font-size: 11px;
+    font-family: var(--cinder-font-mono);
+    fill: var(--cinder-text-subtle);
+  }
+  .grid {
+    fill: none;
+    stroke: var(--cinder-border-faint);
+    stroke-width: 1;
+  }
+  .now {
+    fill: none;
+    stroke: var(--cinder-accent-solid);
+    stroke-width: 2;
+  }
+  .nowlabel {
+    font-size: 11px;
+    font-weight: 600;
+    fill: var(--cinder-accent-text);
+  }
+  .label {
+    font-size: 11px;
+    fill: var(--cinder-text-default);
+    pointer-events: none;
+  }
+  .bar {
+    cursor: pointer;
+  }
+  .bar:focus-visible {
+    outline: none;
+  }
+  .bar:focus-visible .outline,
+  .bar.chosen .outline {
+    stroke-width: 2.5;
+  }
+  .outline {
+    fill: none;
+    stroke-width: 1;
+  }
+  .running {
+    fill-opacity: 0.45;
+  }
+  .waiting {
+    fill-opacity: 0.14;
+  }
+  .open .running {
+    fill-opacity: 0.3;
+  }
+  .info .running,
+  .info .waiting {
+    fill: var(--cinder-status-info-solid);
+  }
+  .info .outline {
+    stroke: var(--cinder-status-info-solid);
+  }
+  .warning .running,
+  .warning .waiting {
+    fill: var(--cinder-status-warning-solid);
+  }
+  .warning .outline {
+    stroke: var(--cinder-status-warning-solid);
+  }
+  .success .running,
+  .success .waiting {
+    fill: var(--cinder-status-success-solid);
+  }
+  .success .outline {
+    stroke: var(--cinder-status-success-solid);
+  }
+  .danger .running,
+  .danger .waiting {
+    fill: var(--cinder-status-danger-solid);
+  }
+  .danger .outline {
+    stroke: var(--cinder-status-danger-solid);
+  }
+  /* A timer is drawn with a dashed edge when colour says the outcome, so the kinds stay apart. */
+  .timer .outline {
+    stroke-dasharray: 4 3;
+  }
+  .legend {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-2) var(--cinder-space-4);
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+  }
+  .legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-2);
+  }
+  .swatch {
+    inline-size: 14px;
+    block-size: 10px;
+    border-radius: 2px;
+    border: 1px solid;
+  }
+  .swatch.info {
+    background: color-mix(
+      in srgb,
+      var(--cinder-status-info-solid) 45%,
+      transparent
+    );
+    border-color: var(--cinder-status-info-solid);
+  }
+  .swatch.warning {
+    background: color-mix(
+      in srgb,
+      var(--cinder-status-warning-solid) 45%,
+      transparent
+    );
+    border-color: var(--cinder-status-warning-solid);
+  }
+  .swatch.success {
+    background: color-mix(
+      in srgb,
+      var(--cinder-status-success-solid) 45%,
+      transparent
+    );
+    border-color: var(--cinder-status-success-solid);
+  }
+  .swatch.danger {
+    background: color-mix(
+      in srgb,
+      var(--cinder-status-danger-solid) 45%,
+      transparent
+    );
+    border-color: var(--cinder-status-danger-solid);
+  }
+  .swatch.faint {
+    background: color-mix(
+      in srgb,
+      var(--cinder-status-info-solid) 14%,
+      transparent
+    );
+    border-color: var(--cinder-status-info-solid);
+  }
+  .swatch.dashed {
+    background: transparent;
+    border-style: dashed;
+    border-color: var(--cinder-text-muted);
+  }
+  /* Until a bar is chosen the live region holds nothing and takes no room, gap included. */
+  .detail:not(:has(.line)) {
+    margin-block-start: calc(-1 * var(--cinder-space-3));
+  }
+  .hint {
+    margin: 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+  .line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-2) var(--cinder-space-3);
+    align-items: center;
+  }
+  .facts {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+  code {
+    font-family: var(--cinder-font-mono);
+  }
+</style>

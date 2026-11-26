@@ -586,6 +586,30 @@
     {
       "id": "namespaces-paused-run-state-is-a-run-page-state",
       "summary": "Prototype version 29.3's route notes for Namespaces list 'A paused run, whose Pause row is Resume' as a state of the page, but the Namespaces page draws no run and no Pause row. The state is the run pages' (Now and Actions), where milestone 3 builds and tests it. Recorded as a departure so the row is not silently dropped."
+    },
+    {
+      "id": "run-now-closed-rail-offers-no-version-change",
+      "summary": "A closed run's Now rail never offers `Change the version`, and a closed run has no task queue group. Prototype v29.3 draws the link on a closed run, which Actions contradicts (a closed run's version cannot change). The owner's reviewer set this as an acceptance criterion when approving v29.3."
+    },
+    {
+      "id": "run-header-phone-trail-on-two-lines",
+      "summary": "At phone width the breadcrumb trail is the back link and the run's label on two lines, not one. Prototype v29.3 draws them on one line with no separator, so they read as one string (a reviewer finding); the owner's reviewer set the separation as an acceptance criterion."
+    },
+    {
+      "id": "run-now-follows-live-with-a-status-line",
+      "summary": "An open run says `Following new events` as a status line above its chart while the History is followed, and the page says so when a gap or a failure stops the following. Prototype v29.3 has no live connection to report, so it draws no such line."
+    },
+    {
+      "id": "run-now-reset-note-has-no-capture",
+      "summary": "The state of a run that was reset lists the new run, but prototype v29.3 draws no capture of it. The page draws a neutral note, `This run was reset`, with a link to the run that carries on from it, from `workflowExtendedInfo.resetRunId` in the description, and nothing for a run that was not reset."
+    },
+    {
+      "id": "run-now-versioning-follows-the-description",
+      "summary": "The versioning rail is derived from `workflow.describe` and shows only what it reports: a Build row when the behavior is not reported, an Override row only when there is one (with who set it when the description says), and `This run reports no worker versioning` when there is none. Prototype v29.3 draws a deployment and a pinned build for every run."
+    },
+    {
+      "id": "run-now-identifiers-follow-the-read",
+      "summary": "The headline names an Activity by the type its scheduling Event carries (monospace), and falls back to its id; the pending list, the cited events and the source line come from `workflow.explain` and the History this page read, so counts, ids and elapsed times are the run's own. Prototype v29.3 draws the sample's names."
     }
   ]
 }

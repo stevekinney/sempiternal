@@ -1,0 +1,220 @@
+<script lang="ts">
+  // The frame every run page shares: the header (breadcrumbs, title, the run's one status), the
+  // tabs, and the page under them. It is a layout, so it stays mounted while a person moves among
+  // the tabs; it reads the run once and gives the page the result through context, so the header,
+  // the tabs and the page can never disagree about whether the run is open, has no worker, or has
+  // closed. Whether the run is open or closed is derived in one place (`deriveRunState`).
+  import type { Snippet } from 'svelte';
+  import {
+    Breadcrumbs,
+    PageHeader,
+    Segment,
+    SegmentedControl,
+    Skeleton,
+  } from '@lostgradient/cinder';
+  import { getTemporalTransport } from 'temporal-svelte';
+  import { getTemporalUiHost } from '../../host/context.js';
+  import { resolveLink } from '../../host/links.js';
+  import { shortRun } from '../../lib/run/identifiers.js';
+  import {
+    deriveRunState,
+    failureOffered,
+    offeredTabs,
+    statusWordOf,
+    type RunTab,
+  } from '../../lib/run/run-state.js';
+  import StatusBadge from '../status-badge.svelte';
+  import { createRunReading, setRunContext } from './run-reading.svelte.js';
+
+  let {
+    workflowId,
+    runId,
+    tab,
+    children,
+  }: {
+    workflowId: string;
+    runId: string;
+    /** Which tab the page under the frame is. The host knows it from its route. */
+    tab: RunTab;
+    children: Snippet;
+  } = $props();
+
+  const transport = getTemporalTransport();
+  const host = getTemporalUiHost();
+  const reading = createRunReading({
+    transport,
+    scope: () => host().scope,
+    workflowId: () => workflowId,
+    runId: () => runId,
+  });
+  $effect(() => reading.activate());
+
+  const data = $derived(reading.result?.data);
+  const state = $derived(
+    data === undefined
+      ? undefined
+      : deriveRunState(data.description, data.explain),
+  );
+  setRunContext(() => ({
+    workflowId,
+    runId,
+    reading,
+    get state() {
+      return state;
+    },
+  }));
+
+  const connectionId = $derived(host().scope.connectionId);
+  const namespace = $derived(host().scope.namespace);
+  const target = $derived({
+    connectionId,
+    namespace: namespace ?? '',
+    workflowId,
+    runId,
+  });
+  const tabIds = {
+    now: 'run-now',
+    history: 'run-history',
+    failure: 'run-failure',
+    messages: 'run-messages',
+    payloads: 'run-payloads',
+    actions: 'run-actions',
+  } as const;
+  const hrefOf = (id: RunTab) =>
+    namespace === undefined
+      ? undefined
+      : resolveLink(host().links, tabIds[id], target);
+
+  // The Failure tab is offered once the run is known to have closed with a failure. Until the
+  // description answers, the strip holds the five tabs every run has.
+  const tabs = $derived(offeredTabs(state));
+
+  // An address for the Failure tab of a run that did not close with a failure opens Now instead.
+  $effect(() => {
+    if (tab !== 'failure' || state === undefined || failureOffered(state))
+      return;
+    const now = hrefOf('now');
+    if (now !== undefined) host().navigate(now, { replace: true });
+  });
+
+  const executionsHref = $derived(
+    namespace === undefined
+      ? undefined
+      : resolveLink(host().links, 'executions', { connectionId, namespace }),
+  );
+  const attentionHref = $derived(
+    namespace === undefined
+      ? undefined
+      : resolveLink(host().links, 'attention', { connectionId, namespace }),
+  );
+  const chainHref = $derived(
+    namespace === undefined
+      ? undefined
+      : resolveLink(host().links, 'workflow-chain', {
+          connectionId,
+          namespace,
+          workflowId,
+        }),
+  );
+  const crumbs = $derived([
+    ...(namespace === undefined
+      ? []
+      : [
+          {
+            label: namespace,
+            ...(attentionHref ? { href: attentionHref } : {}),
+          },
+        ]),
+    {
+      label: 'Executions',
+      ...(executionsHref ? { href: executionsHref } : {}),
+    },
+    { label: workflowId, ...(chainHref ? { href: chainHref } : {}) },
+    { label: `Run ${shortRun(runId)}` },
+  ]);
+  const heading = $derived(data?.description.workflowType ?? workflowId);
+</script>
+
+<div class="frame" data-run-frame data-run-state={state?.phase}>
+  <div class="header" data-run-header>
+    <PageHeader
+      headingLevel={1}
+      class="run-title"
+      titleText={heading}
+      statusPlacement="inline"
+    >
+      {#snippet title()}<code class="identifier">{heading}</code>{/snippet}
+      {#snippet status()}
+        {#if state === undefined}
+          <span class="status-placeholder" aria-hidden="true">
+            <Skeleton height="18px" width="4.5rem" />
+          </span>
+        {:else}
+          <StatusBadge word={statusWordOf(state)} />
+        {/if}
+      {/snippet}
+      {#snippet breadcrumbs()}
+        <Breadcrumbs class="run-crumbs" items={crumbs} />
+      {/snippet}
+    </PageHeader>
+  </div>
+
+  <SegmentedControl
+    id="run-tabs"
+    label="Run sections"
+    labelVisible={false}
+    variant="navigation"
+    density="toolbar"
+  >
+    {#each tabs as item (item.tab)}
+      {@const href = hrefOf(item.tab)}
+      <!-- A tab the host has no address for cannot open, so it is left out. -->
+      {#if href !== undefined}
+        <Segment {href} current={item.tab === tab}>{item.label}</Segment>
+      {/if}
+    {/each}
+  </SegmentedControl>
+
+  {@render children()}
+</div>
+
+<style>
+  .frame {
+    display: grid;
+    gap: var(--cinder-space-6);
+    min-inline-size: 0;
+  }
+  /* The workflow type and the workflow id are identifiers, so they are monospace. */
+  .identifier {
+    font-family: var(--cinder-font-mono);
+    font-size: inherit;
+    overflow-wrap: anywhere;
+  }
+  :global(.run-crumbs li:nth-child(1) a),
+  :global(.run-crumbs li:nth-child(3) a),
+  :global(.run-crumbs .cinder-breadcrumbs__current),
+  :global(.run-crumbs .cinder-breadcrumbs__back-label) {
+    font-family: var(--cinder-font-mono);
+    font-size: 0.94em;
+  }
+  /* A breadcrumb's touch area reaches past its line toward the title under it, so the trail is
+     painted over the title and the finger lands on the link. */
+  :global(.run-crumbs) {
+    position: relative;
+    z-index: 1;
+  }
+  /* On a phone the trail is a back link and the run's label. They sit on lines of their own, so the
+     two never read as one run-on string. */
+  :global(.run-crumbs[data-cinder-collapsed]) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  /* Six short tabs fit one row on a phone once their side padding is a little tighter. */
+  @media (max-width: 479px) {
+    :global(#run-tabs .cinder-segmented-control-option) {
+      padding-inline: 8px;
+    }
+  }
+</style>

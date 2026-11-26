@@ -1,0 +1,390 @@
+import { expect, test } from '@playwright/test';
+import { hold } from '../../support/hold.ts';
+import { installGatewayStub } from '../../support/gateway-stub.ts';
+import { visit } from '../../support/navigation.ts';
+import { assertNoOverlap } from '../../support/layout-assertions.ts';
+import {
+  asked,
+  contrastOf,
+  fontFamilies,
+  openRun,
+} from '../../fixtures/run-now/open-run.ts';
+import {
+  runHandlers,
+  runPath,
+  scenarios,
+  workflowId,
+  runId,
+  type RunScenario,
+  type Status,
+} from '../../fixtures/run-now/run-stubs.ts';
+
+const header = (page: import('@playwright/test').Page) =>
+  page.locator('[data-run-header]');
+const tabs = (page: import('@playwright/test').Page) =>
+  page.getByRole('navigation', { name: 'Run sections' });
+
+test('[run-frame] the header says one status for the run, and every tab says the same word', async ({
+  page,
+}) => {
+  const words: [RunScenario, string][] = [
+    [scenarios.open, 'Running'],
+    [scenarios.noWorker, 'Running'],
+    [scenarios.paused, 'Paused'],
+    [scenarios.completed, 'Completed'],
+    [scenarios.failed, 'Failed'],
+    [scenarios.continuedAsNew, 'Continued as new'],
+    [scenarios.terminated, 'Terminated'],
+  ];
+  for (const [scenario, word] of words) {
+    await openRun(page, scenario);
+    await expect(header(page)).toContainText(word);
+    // A tab that has no page of its own yet is inside the same frame, with the same word.
+    await visit(page, `${runPath()}/history`);
+    await expect(page.locator('[data-route-status="unbuilt"]')).toBeVisible();
+    await expect(header(page)).toContainText(word);
+    await expect(header(page).locator('.cinder-badge')).toHaveCount(1);
+  }
+});
+
+test('[run-frame] the status is derived once: an open run with no worker is Running in the header and warned about in the body, and a paused run is Paused in both', async ({
+  page,
+}) => {
+  await openRun(page, scenarios.noWorker);
+  await expect(header(page)).toContainText('Running');
+  await expect(page.getByText(/No worker polls/)).toBeVisible();
+  await openRun(page, scenarios.paused);
+  await expect(header(page)).toContainText('Paused');
+  await expect(page.getByText('This run is paused')).toBeVisible();
+  // A closed run says its outcome and never a worker warning.
+  await openRun(page, scenarios.completed);
+  await expect(header(page)).toContainText('Completed');
+  await expect(page.getByText(/No worker polls/)).toHaveCount(0);
+  await expect(page.locator('[data-run-frame]')).toHaveAttribute(
+    'data-run-state',
+    'closed',
+  );
+});
+
+test('[run-frame] the tabs are real links to the same run on another tab, and the current one is marked', async ({
+  page,
+}) => {
+  await openRun(page, scenarios.open);
+  const base = runPath();
+  const links = tabs(page).getByRole('link');
+  await expect(links).toHaveText([
+    'Now',
+    'History',
+    'Messages',
+    'Payloads',
+    'Actions',
+  ]);
+  await expect(links.nth(0)).toHaveAttribute('href', base);
+  await expect(links.nth(1)).toHaveAttribute('href', `${base}/history`);
+  await expect(links.nth(2)).toHaveAttribute('href', `${base}/messages`);
+  await expect(links.nth(3)).toHaveAttribute('href', `${base}/payloads`);
+  await expect(links.nth(4)).toHaveAttribute('href', `${base}/actions`);
+  await expect(links.nth(0)).toHaveAttribute('aria-current', 'page');
+  await expect(links.nth(1)).not.toHaveAttribute('aria-current', 'page');
+  await visit(page, `${base}/payloads`);
+  await expect(
+    tabs(page).getByRole('link', { name: 'Payloads' }),
+  ).toHaveAttribute('aria-current', 'page');
+});
+
+test('[run-frame] navigating among the tabs keeps the frame mounted and reads the run once', async ({
+  page,
+}) => {
+  const { stub } = await openRun(page, scenarios.open);
+  // The frame element is tagged, and the tag is still on it after each move.
+  await page.locator('[data-run-frame]').evaluate((element) => {
+    element.setAttribute('data-test-tag', 'mounted');
+  });
+  for (const name of ['History', 'Messages', 'Payloads', 'Actions', 'Now']) {
+    await tabs(page).getByRole('link', { name }).click();
+    await expect(tabs(page).getByRole('link', { name })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(
+      page.locator('[data-run-frame][data-test-tag="mounted"]'),
+    ).toHaveCount(1);
+  }
+  await expect(page.getByText(/^Waiting on activity/)).toBeVisible();
+  expect(asked(stub, 'workflow.describe')).toHaveLength(1);
+  expect(asked(stub, 'workflow.explain')).toHaveLength(1);
+});
+
+test('[run-frame] has no Example Select, and the breadcrumbs link to the namespace, Executions and the workflow chain', async ({
+  page,
+}) => {
+  await openRun(page, scenarios.open);
+  await expect(page.getByLabel('Example run')).toHaveCount(0);
+  await expect(page.getByText(/^Example/)).toHaveCount(0);
+  const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
+  // At phone width the trail is a back link to the chain and the run; wider it is the whole trail.
+  const wide = (page.viewportSize()?.width ?? 0) >= 640;
+  if (wide) {
+    await expect(crumbs.getByRole('link', { name: 'default' })).toHaveAttribute(
+      'href',
+      '/connections/local/namespaces/default',
+    );
+    await expect(
+      crumbs.getByRole('link', { name: 'Executions' }),
+    ).toHaveAttribute(
+      'href',
+      '/connections/local/namespaces/default/executions',
+    );
+  }
+  await expect(
+    crumbs.getByRole('link', {
+      name: wide ? workflowId : `Back to ${workflowId}`,
+    }),
+  ).toHaveAttribute(
+    'href',
+    `/connections/local/namespaces/default/workflows/${workflowId}`,
+  );
+  await expect(crumbs.getByText(/^Run …/)).toHaveText(
+    `Run …${runId.slice(-6)}`,
+  );
+});
+
+test('[run-frame] identifiers in the breadcrumbs and the title are monospace', async ({
+  page,
+}) => {
+  await openRun(page, scenarios.open);
+  const title = await fontFamilies(page, 'h1 code');
+  expect(title.family).toBe(title.monospace);
+  const wide = (page.viewportSize()?.width ?? 0) >= 640;
+  const current = await fontFamilies(page, '.cinder-breadcrumbs__current');
+  expect(current.family).toBe(current.monospace);
+  const chain = await fontFamilies(
+    page,
+    wide
+      ? '.cinder-breadcrumbs__item:nth-child(3) a'
+      : '.cinder-breadcrumbs__back-label',
+  );
+  expect(chain.family).toBe(chain.monospace);
+});
+
+test('[run-frame] the Failure tab is offered only to a run that closed with a failure, and its address opens Now for any other run', async ({
+  page,
+}) => {
+  const statuses: Status[] = [
+    'running',
+    'paused',
+    'completed',
+    'canceled',
+    'terminated',
+    'continued-as-new',
+    'timed-out',
+  ];
+  for (const status of statuses) {
+    await openRun(page, { status });
+    await expect(tabs(page).getByRole('link')).toHaveText([
+      'Now',
+      'History',
+      'Messages',
+      'Payloads',
+      'Actions',
+    ]);
+  }
+  await openRun(page, scenarios.failed);
+  await expect(tabs(page).getByRole('link')).toHaveText([
+    'Now',
+    'History',
+    'Failure',
+    'Messages',
+    'Payloads',
+    'Actions',
+  ]);
+  // The address of the Failure tab of a run that did not fail opens Now, inside the same frame.
+  await openRun(page, scenarios.completed, {
+    path: `${runPath()}/failure`,
+    unread: true,
+  });
+  await expect(page).toHaveURL(runPath());
+  await expect(page.getByText(/^Completed after/)).toBeVisible();
+  // A failed run keeps the tab and its address.
+  await openRun(page, scenarios.failed, { path: `${runPath()}/failure` });
+  await expect(page).toHaveURL(`${runPath()}/failure`);
+  await expect(
+    tabs(page).getByRole('link', { name: 'Failure' }),
+  ).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('[data-route-status="unbuilt"]')).toHaveAttribute(
+    'data-route-id',
+    'run-failure',
+  );
+});
+
+test('[run-frame] the tabs are one row at every width, with no sideways scroll', async ({
+  page,
+}) => {
+  for (const scenario of [scenarios.open, scenarios.failed]) {
+    await openRun(page, scenario);
+    for (const width of [390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const rows = await tabs(page)
+        .getByRole('link')
+        .evaluateAll((links) =>
+          links.map((link) => {
+            const box = link.getBoundingClientRect();
+            return { top: Math.round(box.top), right: Math.round(box.right) };
+          }),
+        );
+      expect(
+        new Set(rows.map((row) => row.top)).size,
+        `${width}px: one row`,
+      ).toBe(1);
+      expect(
+        Math.max(...rows.map((row) => row.right)),
+        `${width}px: inside the screen`,
+      ).toBeLessThanOrEqual(width);
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth <=
+            document.documentElement.clientWidth,
+        ),
+      ).toBe(true);
+    }
+  }
+});
+
+test('[run-frame] the content and the rail start on the same row from 1100px, and below it the rail gives way to the Run details disclosure', async ({
+  page,
+}) => {
+  await openRun(page, scenarios.open);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const body = page.locator('[data-run-body]');
+  const top = (selector: string) =>
+    body
+      .locator(selector)
+      .first()
+      .evaluate((element) => element.getBoundingClientRect().top);
+  expect(
+    Math.abs(
+      (await top('.content [data-shape-block]')) -
+        (await top('.rail [data-shape-block]')),
+    ),
+  ).toBeLessThanOrEqual(1);
+  await expect(
+    page.getByRole('complementary', { name: 'Run details' }),
+  ).toBeVisible();
+  await expect(page.locator('[data-run-details="disclosure"]')).toBeHidden();
+  await page.setViewportSize({ width: 768, height: 900 });
+  await expect(
+    page.getByRole('complementary', { name: 'Run details' }),
+  ).toBeHidden();
+  const disclosure = page.locator('[data-run-details="disclosure"]');
+  await expect(disclosure).toBeVisible();
+  await disclosure.getByRole('button', { name: 'Run details' }).click();
+  await expect(
+    disclosure.getByText('Workflow ID', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    disclosure.getByRole('heading', { name: 'Task queue' }),
+  ).toBeVisible();
+  await expect(
+    disclosure.getByRole('heading', { name: 'Versioning' }),
+  ).toBeVisible();
+});
+
+test('[run-frame] the Running badge text meets 4.5:1 against its tint in light and dark', async ({
+  page,
+}) => {
+  await openRun(page, scenarios.open);
+  // Colours ease between the schemes, so they are measured at rest, not part way.
+  await page.addStyleTag({
+    content: '*, *::before, *::after { transition: none !important; }',
+  });
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    const contrast = await contrastOf(page, '[data-run-header] .cinder-badge');
+    expect(contrast, `Running in ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+  }
+  // The Completed badge is measured the same way, so the Running one is judged against a known pass.
+  await openRun(page, scenarios.completed);
+  await page.addStyleTag({
+    content: '*, *::before, *::after { transition: none !important; }',
+  });
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect(
+      await contrastOf(page, '[data-run-header] .cinder-badge'),
+    ).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+test('[run-frame] at phone width the back link and the run label are on separate lines, never one string', async ({
+  page,
+}) => {
+  await openRun(page, scenarios.open);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const back = page.locator('.cinder-breadcrumbs__back');
+  const label = page.locator('.cinder-breadcrumbs__current');
+  const first = await back.boundingBox();
+  const second = await label.boundingBox();
+  expect(first).not.toBeNull();
+  expect(second).not.toBeNull();
+  if (first === null || second === null) return;
+  // The label starts below the bottom of the link, so the two boxes share no line.
+  expect(second.y).toBeGreaterThanOrEqual(first.y + first.height - 2);
+  await assertNoOverlap(page);
+});
+
+test('[run-frame] while the run is being read the frame is already there: its first block holds the loaded first block at 390, 768 and 1280', async ({
+  page,
+}) => {
+  const release = hold();
+  const stub = runHandlers(scenarios.open);
+  const answer = stub.handlers['workflow.describe'];
+  if (answer === undefined) throw new Error('no describe handler');
+  await installGatewayStub(page, {
+    ...stub.handlers,
+    'workflow.describe': async (input) => {
+      await release.released;
+      return answer(input);
+    },
+  });
+  const measure = () =>
+    header(page).evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return { top: box.top + scrollY, height: box.height };
+    });
+  const tabsBox = () =>
+    tabs(page).evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return { top: box.top + scrollY, height: box.height };
+    });
+  for (const width of [390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await visit(page, runPath());
+    // The breadcrumbs, the title and the tabs are real while the description is in flight.
+    await expect(
+      page.getByRole('heading', { level: 1, name: workflowId }),
+    ).toBeVisible();
+    await expect(tabs(page).getByRole('link', { name: 'Now' })).toBeVisible();
+    const loading = { header: await measure(), tabs: await tabsBox() };
+    release.release();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'order' }),
+    ).toBeVisible();
+    const loaded = { header: await measure(), tabs: await tabsBox() };
+    expect(
+      Math.abs(loading.header.top - loaded.header.top),
+      `${width}px header top`,
+    ).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(loading.header.height - loaded.header.height),
+      `${width}px header height`,
+    ).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(loading.tabs.top - loaded.tabs.top),
+      `${width}px tabs top`,
+    ).toBeLessThanOrEqual(2);
+    // Held again for the next width.
+    const next = hold();
+    Object.assign(release, next);
+  }
+});

@@ -5,6 +5,7 @@ import {
 } from '../../support/gateway-stub.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
+import { runHandlers, scenarios } from '../../fixtures/run-now/run-stubs.ts';
 import {
   buildMoves,
   chainHandlers,
@@ -397,15 +398,19 @@ test('[workflow-chain] each edge links to the run and Event that established it,
   await expect(page.locator('[data-route-status="unbuilt"]')).toBeVisible();
 });
 
-test('[workflow-chain] the runs in the relations table link to their run page, which is not built yet', async ({
+test('[workflow-chain] the runs in the relations table link to their run page, which is the run frame with its Now page', async ({
   page,
 }) => {
   await open(page, { runs: shortChain });
   const table = page.getByRole('table', { name: 'Relations between runs' });
   const from = table.getByRole('link', { name: shortOf(1), exact: true });
   await expect(from).toHaveAttribute('href', `${chainPath}/runs/${runIdOf(1)}`);
+  // The run page reads the run, so it is answered by the run's own stub.
+  await installGatewayStub(page, runHandlers(scenarios.open).handlers);
   await visit(page, `${chainPath}/runs/${runIdOf(1)}`);
-  await expect(page.locator('[data-route-id="run-now"]')).toBeVisible();
+  await expect(page.locator('[data-run-frame]')).toBeVisible();
+  await expect(page.getByText(/^Waiting on activity/)).toBeVisible();
+  await expect(page.locator('[data-route-status="unbuilt"]')).toHaveCount(0);
 });
 
 test('[workflow-chain] the rail links the workflow type and the runs to Executions filtered by what they share', async ({

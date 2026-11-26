@@ -14,7 +14,9 @@ export const statusTones: Readonly<Record<string, Tone>> = {
   Current: 'success',
   Connected: 'success',
   Replicating: 'success',
-  Running: 'info',
+  // Cinder paints `info` like neutral on purpose (COR-2314), so a live state has no tone of its own
+  // there. Running takes the accent, the one hue that stands apart from the neutral Completed.
+  Running: 'accent',
   Started: 'neutral',
   Ramping: 'info',
   Verifying: 'info',

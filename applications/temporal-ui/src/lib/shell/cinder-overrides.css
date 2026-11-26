@@ -64,8 +64,18 @@
       min-inline-size: 44px;
     }
 
+    /* The tabs of a run are links in a strip that scrolls sideways, which clips the hit area Cinder
+       draws around an option, so each tab is a finger tall itself (v29.3's own rule for segments). */
+    .cinder-segmented-control[data-cinder-variant='navigation']
+      .cinder-segmented-control-option {
+      min-block-size: 44px;
+    }
+
+    /* A breadcrumb trail clips its overflow so a long name ends in an ellipsis, which also clips the
+       height of a link's touch area. It still clips sideways. */
     .cinder-payload-inspector__header .cinder-segmented-control,
-    .cinder-payload-inspector__header .cinder-segmented-control-container {
+    .cinder-payload-inspector__header .cinder-segmented-control-container,
+    .cinder-breadcrumbs__list {
       overflow: clip visible;
     }
 
