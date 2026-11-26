@@ -139,7 +139,7 @@ test('[project-status] doctor answers and a check fails, which is observed, not 
   await open(page, { doctor: 'failed' });
   await expect(page.getByText('9 of 9 reads answered')).toBeVisible();
   await expect(
-    page.getByText('Doctor answered, and a check failed.'),
+    page.getByText('1 check failed: Connectivity. 4 skipped, not failed.'),
   ).toBeVisible();
   const checks = page.getByRole('table', { name: 'Connection checks' });
   await expect(checks.getByRole('row', { name: /Connectivity/ })).toContainText(
@@ -148,6 +148,37 @@ test('[project-status] doctor answers and a check fails, which is observed, not 
   await expect(checks.getByRole('row', { name: /Namespace/ })).toContainText(
     'Skipped',
   );
+});
+
+test('[project-status] the Connection description says what the checks reported, healthy, failed or skipped', async ({
+  page,
+}) => {
+  await open(page);
+  await expect(
+    page.getByText('All 3 checks that ran passed, 2 skipped.'),
+  ).toBeVisible();
+  await expect(page.getByText(/Doctor's five read-only checks/)).toHaveCount(0);
+});
+
+test('[project-status] a failed Connection check is named in the description and the skipped ones are said not to have failed', async ({
+  page,
+}) => {
+  await open(page, { doctor: 'failed' });
+  await expect(
+    page.getByText('1 check failed: Connectivity. 4 skipped, not failed.'),
+  ).toBeVisible();
+});
+
+test('[project-status] when every Connection check is skipped the description says no check ran', async ({
+  page,
+}) => {
+  await open(page, { doctor: 'skipped' });
+  await expect(page.getByText('No check ran. 5 were skipped.')).toBeVisible();
+  await expect(
+    page
+      .getByRole('table', { name: 'Connection checks' })
+      .getByRole('row', { name: /Connectivity/ }),
+  ).toContainText('Skipped');
 });
 
 test('[project-status] a doctor read that does not answer is named with its code and the rest is read separately', async ({

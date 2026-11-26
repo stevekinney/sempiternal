@@ -25,7 +25,8 @@ export const runIds = Array.from(
 );
 export const workflowIds = runIds.map((_, index) => `run-${index + 1}`);
 
-export type Doctor = 'healthy' | 'none' | 'failed' | 'DEADLINE_EXCEEDED';
+export type Doctor =
+  'healthy' | 'none' | 'failed' | 'skipped' | 'DEADLINE_EXCEEDED';
 export type Scenario = {
   doctor: Doctor;
   /** A child read that fails, by queue name, with the code it fails with. */
@@ -66,6 +67,18 @@ const doctorData = (failed: boolean) => ({
     codec: failed
       ? skip('Not checked after a failed connection')
       : pass('A synthetic payload survived encode and decode'),
+  },
+});
+
+/** Doctor answered, but no check could run: every one is skipped, so none passed and none failed. */
+const skippedDoctorData = () => ({
+  ok: true,
+  checks: {
+    connectivity: skip('Not checked for this profile'),
+    tls: skip('TLS is off for this profile'),
+    auth: skip('The profile has no credential'),
+    namespace: skip('Not checked for this profile'),
+    codec: skip('Not checked for this profile'),
   },
 });
 
@@ -194,7 +207,10 @@ export function statusHandlers(state: Scenario): StubHandlers {
                 : {
                     state: 'observed' as const,
                     observedAt: connectionAt,
-                    data: doctorData(state.doctor === 'failed'),
+                    data:
+                      state.doctor === 'skipped'
+                        ? skippedDoctorData()
+                        : doctorData(state.doctor === 'failed'),
                   },
           queues: request.queues.map(({ taskQueue }) => {
             const code = state.queueFailures[taskQueue];

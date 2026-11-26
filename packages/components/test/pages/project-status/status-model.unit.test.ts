@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   closedText,
+  connectionVerdict,
   codeSentence,
   codeSentenceMany,
   foundSegments,
@@ -15,6 +16,43 @@ import {
 } from '../../../src/pages/project-status/lib/status-model.js';
 
 describe('project status model', () => {
+  test('the connection verdict is said from the checks that reported', () => {
+    const check = (label: string, status: 'pass' | 'fail' | 'skip') => ({
+      label,
+      status,
+    });
+    expect(
+      connectionVerdict([check('TLS', 'pass'), check('Codec', 'pass')]),
+    ).toBe('All 2 checks passed.');
+    expect(connectionVerdict([check('TLS', 'pass')])).toBe(
+      'The one check passed.',
+    );
+    expect(
+      connectionVerdict([check('TLS', 'pass'), check('Codec', 'skip')]),
+    ).toBe('The one check that ran passed, 1 skipped.');
+    expect(
+      connectionVerdict([
+        check('TLS', 'fail'),
+        check('Authentication', 'fail'),
+        check('Codec', 'pass'),
+      ]),
+    ).toBe('2 checks failed: TLS, Authentication. 1 passed.');
+    expect(
+      connectionVerdict([check('TLS', 'fail'), check('Codec', 'skip')]),
+    ).toBe('1 check failed: TLS. 1 skipped, not failed.');
+    expect(
+      connectionVerdict([check('TLS', 'skip'), check('Codec', 'skip')]),
+    ).toBe('No check ran. 2 were skipped.');
+    expect(
+      connectionVerdict([check('TLS', 'pass'), check('Codec', 'skip')], false),
+    ).toBe(
+      'Doctor reported a problem without naming a failed check. 1 passed, 1 skipped, not failed.',
+    );
+    expect(connectionVerdict([])).toBe(
+      'Doctor answered without reporting a check.',
+    );
+  });
+
   test('children are tallied by state and the headline counts the answered ones', () => {
     const counts = tally([
       { state: 'observed' },

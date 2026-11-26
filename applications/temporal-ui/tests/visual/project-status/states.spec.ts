@@ -76,6 +76,15 @@ defineVisualChecks({
 });
 
 defineVisualChecks({
+  routeId: 'project-status-doctor-skipped',
+  path,
+  fixture: answered({ doctor: 'skipped' }),
+  ready: async (page) => {
+    await expect(page.getByText('No check ran. 5 were skipped.')).toBeVisible();
+  },
+});
+
+defineVisualChecks({
   routeId: 'project-status-all-failed',
   path,
   fixture: answered({

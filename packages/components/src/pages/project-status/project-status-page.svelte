@@ -33,6 +33,7 @@
   import {
     checkLabels,
     checkWord,
+    connectionVerdict,
     closedText,
     codeSentence,
     codeSentenceMany,
@@ -286,7 +287,18 @@
     `${count} of ${maxStatusQueues} selected.`;
   const runsDescription = (count: number) =>
     `${count} of ${maxStatusRuns} selected. Each is read as one exact Run.`;
-  const connectionDescription = "Doctor's five read-only checks.";
+  // One short line, so that the verdict that replaces it, kept to one line at a phone's width when
+  // every check that ran passed, does not move the sections below.
+  const loadingConnectionDescription = "Doctor's five read-only checks.";
+  const connectionDescription = $derived.by(() => {
+    const connection = snapshot?.connection;
+    // Without checks there is no verdict to give, and the callout below says why.
+    if (connection?.state !== 'observed') return loadingConnectionDescription;
+    return connectionVerdict(
+      checkRows.map((row) => ({ label: row.check, status: row.status })),
+      connection.data.ok,
+    );
+  });
   // The picks hold the room the lists offered, once they have answered; before that, the room the
   // limits allow.
   const queuePlaceholderRows = $derived(
@@ -407,7 +419,11 @@
 <div class="sections">
   {#if snapshot === undefined}
     {#if failure === undefined}
-      <Section title="Connection" level={2} description={connectionDescription}>
+      <Section
+        title="Connection"
+        level={2}
+        description={loadingConnectionDescription}
+      >
         <StateGate
           state="loading"
           noun="the connection checks"
@@ -450,13 +466,7 @@
     {/if}
   {:else}
     {@const connection = snapshot.connection}
-    <Section
-      title="Connection"
-      level={2}
-      description={connection.state === 'observed' && !connection.data.ok
-        ? 'Doctor answered, and a check failed. The checks that depend on it were skipped, not failed.'
-        : connectionDescription}
-    >
+    <Section title="Connection" level={2} description={connectionDescription}>
       {#if connection.state === 'host-configuration-required'}
         <Callout
           variant="neutral"

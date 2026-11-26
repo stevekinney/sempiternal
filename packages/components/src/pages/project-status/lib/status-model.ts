@@ -230,3 +230,48 @@ export const checkLabels: Readonly<Record<string, string>> = {
 };
 export const checkWord = (status: 'pass' | 'fail' | 'skip') =>
   status === 'pass' ? 'Pass' : status === 'fail' ? 'Fail' : 'Skipped';
+
+const plural = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
+
+/**
+ * The Connection section's verdict, said from what each check actually reported: failures first and
+ * named, then what passed, then what was skipped (a skipped check did not run, so it is never
+ * counted as passed or failed).
+ */
+export function connectionVerdict(
+  checks: readonly { label: string; status: 'pass' | 'fail' | 'skip' }[],
+  ok = true,
+): string {
+  const failed = checks.filter((check) => check.status === 'fail');
+  const passed = checks.filter((check) => check.status === 'pass').length;
+  const skipped = checks.filter((check) => check.status === 'skip').length;
+  if (checks.length === 0) return 'Doctor answered without reporting a check.';
+  const rest = [
+    passed > 0 ? `${passed} passed` : undefined,
+    skipped > 0 ? `${skipped} skipped, not failed` : undefined,
+  ].filter((part): part is string => part !== undefined);
+  if (!ok && failed.length === 0) {
+    const head = 'Doctor reported a problem without naming a failed check.';
+    return rest.length === 0 ? head : `${head} ${rest.join(', ')}.`;
+  }
+  if (failed.length > 0) {
+    const head = `${plural(failed.length, 'check', 'checks')} failed: ${failed
+      .map((check) => check.label)
+      .join(', ')}.`;
+    return rest.length === 0 ? head : `${head} ${rest.join(', ')}.`;
+  }
+  if (passed === 0) {
+    return `No check ran. ${plural(skipped, 'was', 'were')} skipped.`;
+  }
+  if (skipped === 0) {
+    return passed === 1
+      ? 'The one check passed.'
+      : `All ${passed} checks passed.`;
+  }
+  // Short enough for one line on a phone, so the page below does not move when it replaces the
+  // placeholder's line.
+  return passed === 1
+    ? `The one check that ran passed, ${skipped} skipped.`
+    : `All ${passed} checks that ran passed, ${skipped} skipped.`;
+}
