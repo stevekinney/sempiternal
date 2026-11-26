@@ -220,7 +220,7 @@ test('[nexus-endpoints] deleting goes through a reviewed plan whose apply sends 
       return accepted();
     }),
   });
-  await page.getByRole('button', { name: 'Review deleting payments' }).click();
+  await page.getByRole('button', { name: 'Review delete of payments' }).click();
   await freezeTimers(page);
   await page
     .getByRole('button', { name: 'Apply plan: Delete endpoint' })
@@ -266,7 +266,7 @@ test('[nexus-endpoints] the review offers the direct command where the host allo
       data: { outcome: 'accepted', observation: {} },
     }),
   });
-  await page.getByRole('button', { name: 'Review deleting payments' }).click();
+  await page.getByRole('button', { name: 'Review delete of payments' }).click();
   await expect(
     page.getByRole('button', { name: 'Run it directly' }),
   ).toBeVisible();
@@ -290,7 +290,7 @@ test('[nexus-endpoints] a plan-only host offers no direct command and says so', 
     'connection.capabilities': capabilityHandler('review-plan-required'),
     ...planHandlers(() => accepted()),
   });
-  await page.getByRole('button', { name: 'Review deleting payments' }).click();
+  await page.getByRole('button', { name: 'Review delete of payments' }).click();
   await expect(
     page.getByText('nexus-endpoint.delete is plan-only on this host'),
   ).toBeVisible();
@@ -313,7 +313,7 @@ test('[nexus-endpoints] an update rejected because the endpoint version changed 
       },
     })),
   });
-  await page.getByRole('button', { name: 'Review deleting payments' }).click();
+  await page.getByRole('button', { name: 'Review delete of payments' }).click();
   await expect(page.getByText('Temporal checks the version')).toBeVisible();
   await freezeTimers(page);
   await page
@@ -347,7 +347,7 @@ test('[nexus-endpoints] an unknown outcome of the delete renders no retry contro
       },
     })),
   });
-  await page.getByRole('button', { name: 'Review deleting payments' }).click();
+  await page.getByRole('button', { name: 'Review delete of payments' }).click();
   await freezeTimers(page);
   await page
     .getByRole('button', { name: 'Apply plan: Delete endpoint' })
@@ -393,7 +393,7 @@ test('[nexus-endpoints] on a phone each row button sits in a labelled Actions ro
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, endpointHandlers());
   const table = page.getByRole('table', { name: 'Nexus endpoints' });
-  const buttons = table.getByRole('button', { name: /^Review deleting/ });
+  const buttons = table.getByRole('button', { name: /^Review delete of/ });
   await expect(buttons.first()).toBeVisible();
   for (const button of await buttons.all()) {
     const cell = button.locator('xpath=ancestor::td[1]');
@@ -417,10 +417,10 @@ test('[nexus-endpoints] no row button label is cut at 1280 px', async ({
 }) => {
   await open(page, endpointHandlers());
   const table = page.getByRole('table', { name: 'Nexus endpoints' });
-  const buttons = table.getByRole('button', { name: /^Review deleting/ });
+  const buttons = table.getByRole('button', { name: /^Review delete of/ });
   await expect(buttons.first()).toBeVisible();
   for (const button of await buttons.all()) {
-    await expect(button).toHaveText('Review deleting');
+    await expect(button).toHaveText('Review delete');
     const cut = await button.evaluate((element) => {
       const room = element.closest('td')?.getBoundingClientRect();
       const box = element.getBoundingClientRect();

@@ -57,7 +57,7 @@ test('[nexus-endpoints] deleting a live scratch endpoint through a reviewed plan
     taskQueue: `${name}-queue`,
   });
   await visit(page, '/connections/live/nexus-endpoints');
-  await page.getByRole('button', { name: `Review deleting ${name}` }).click();
+  await page.getByRole('button', { name: `Review delete of ${name}` }).click();
   await page
     .getByRole('button', { name: 'Apply plan: Delete endpoint' })
     .click();

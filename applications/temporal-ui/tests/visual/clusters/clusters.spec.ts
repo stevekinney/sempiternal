@@ -60,7 +60,7 @@ for (const { title, viewport, colorScheme, name } of checks) {
       await visit(page, '/connections/local/clusters');
       await expect(page.getByRole('table', { name: 'Clusters' })).toBeVisible();
       await page
-        .getByRole('button', { name: 'Review removing standby-west' })
+        .getByRole('button', { name: 'Review removal of standby-west' })
         .click();
       await expect(
         page.getByRole('button', { name: 'Apply plan: Remove cluster' }),

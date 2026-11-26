@@ -65,12 +65,12 @@ describe('[clusters] list', () => {
       .toBeVisible();
     await expect
       .element(
-        view.getByRole('button', { name: 'Review removing standby-west' }),
+        view.getByRole('button', { name: 'Review removal of standby-west' }),
       )
       .toBeVisible();
     await expect
       .element(
-        view.getByRole('button', { name: 'Review removing standby-east' }),
+        view.getByRole('button', { name: 'Review removal of standby-east' }),
       )
       .toBeVisible();
     expect(
@@ -201,7 +201,7 @@ describe('[clusters] remove', () => {
     });
     const view = await screen;
     await view
-      .getByRole('button', { name: 'Review removing standby-west' })
+      .getByRole('button', { name: 'Review removal of standby-west' })
       .click();
     await expect
       .element(view.getByRole('button', { name: 'Apply plan: Remove cluster' }))
@@ -237,7 +237,7 @@ describe('[clusters] remove', () => {
     });
     const view = await screen;
     await view
-      .getByRole('button', { name: 'Review removing standby-west' })
+      .getByRole('button', { name: 'Review removal of standby-west' })
       .click();
     await expect
       .element(

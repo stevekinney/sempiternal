@@ -42,11 +42,7 @@
     },
     {
       "id": "nexus-endpoint-name-links-to-detail",
-      "summary": "The endpoint name in the Nexus endpoints list is a link to the read-only detail view the read-only-detail-views departure adds, so it takes Cinder's link style instead of the prototype's bold monospace text. The detail view shows the identity, version, handler, address, timestamps and a labelled description, and sits above the list."
-    },
-    {
-      "id": "row-action-label-is-short",
-      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where v28 reads 'Review delete' and 'Review removal', each with the target in its accessible name as v28 does. The labels predate v28 and the specs and live tests name them, so they were kept; they are one word longer than v28's and the Clusters table needed its Role column hidden at narrow widths to keep the button clear of the table edge (see plan-review-clusters-hides-role-when-narrow)."
+      "summary": "The endpoint name in the Nexus endpoints list is a link to the read-only detail view the read-only-detail-views departure adds, so it takes Cinder's link style, in the regular-weight monospace face v28 uses for the name, instead of plain text. The detail view shows the identity, version, handler, address, timestamps and a labelled description, and sits above the list."
     },
     {
       "id": "kept-by-this-app-tab-local-history",
@@ -301,7 +297,7 @@
     },
     {
       "id": "plan-review-clusters-hides-role-when-narrow",
-      "summary": "While a review is open below 1100px the Clusters table hides its Role column as well as Address and Replication, which are the columns v28 hides. With the app's 'Review removing' label, the four remaining columns overflow the table's frame at 1000px and the button touches its edge. From 640px to 899px, with or without a review open, it also hides Replication, and the Namespaces table hides Keeps runs, so a row's action is not clipped at tablet width. The Actions column still says 'This server' for the cluster the server is, so the role is not lost where it matters."
+      "summary": "While a review is open from 900px to 999px the Clusters table also hides its Role column, which v28 keeps, because the Actions column otherwise reaches the table's edge (a 1px gap at 900px; from 1000px the gap is 11px and Role stays). From 640px to 899px, with or without a review open, the Clusters table hides Role and Replication and the Namespaces table hides Keeps runs, because where the table is still a table (from about 700px) the row's button would otherwise touch or cross the table's edge; hiding only one of the two Clusters columns still leaves it at 0px at 700px. The Actions column still says 'This server' for the cluster the server is, so the role is not lost where it matters."
     }
   ]
 }

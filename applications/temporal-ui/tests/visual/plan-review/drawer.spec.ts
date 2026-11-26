@@ -45,7 +45,7 @@ defineVisualChecks({
   },
   ready: async (page) => {
     await page
-      .getByRole('button', { name: 'Review removing standby-west' })
+      .getByRole('button', { name: 'Review removal of standby-west' })
       .click();
     await expect(page.locator('[data-plan-review]')).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));

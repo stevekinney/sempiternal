@@ -57,10 +57,10 @@ test('[clusters] the row for this server has no actions', async ({ page }) => {
   await expect(row.getByText('This server', { exact: true })).toBeVisible();
   await expect(row.getByRole('button', { name: /removing/ })).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Review removing standby-west' }),
+    page.getByRole('button', { name: 'Review removal of standby-west' }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Review removing standby-east' }),
+    page.getByRole('button', { name: 'Review removal of standby-east' }),
   ).toBeVisible();
 });
 
@@ -133,7 +133,7 @@ test('[clusters] removing a peer goes through a reviewed plan whose apply sends 
     }),
   });
   await page
-    .getByRole('button', { name: 'Review removing standby-west' })
+    .getByRole('button', { name: 'Review removal of standby-west' })
     .click();
   await freezeTimers(page);
   await page
@@ -178,7 +178,7 @@ test('[clusters] the review offers the direct command where the host allows it, 
     }),
   });
   await page
-    .getByRole('button', { name: 'Review removing standby-west' })
+    .getByRole('button', { name: 'Review removal of standby-west' })
     .click();
   await expect(
     page.getByRole('button', { name: 'Run it directly' }),
@@ -203,7 +203,7 @@ test('[clusters] a plan-only host offers no direct command and says so', async (
     ...planHandlers(() => accepted()),
   });
   await page
-    .getByRole('button', { name: 'Review removing standby-west' })
+    .getByRole('button', { name: 'Review removal of standby-west' })
     .click();
   await expect(
     page.getByText('cluster.remove is plan-only on this host'),
@@ -243,7 +243,7 @@ test('[clusters] this server is the cluster whose id server.cluster-info reports
   const row = table(page).getByRole('row').filter({ hasText: 'This cluster' });
   await expect(row).toContainText('standby-west');
   await expect(
-    page.getByRole('button', { name: 'Review removing active' }),
+    page.getByRole('button', { name: 'Review removal of active' }),
   ).toBeVisible();
 });
 
@@ -288,7 +288,7 @@ test('[clusters] on a phone each row button sits in a labelled Actions row that 
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, clusterHandlers());
   const table = page.getByRole('table', { name: 'Clusters' });
-  const buttons = table.getByRole('button', { name: /^Review removing/ });
+  const buttons = table.getByRole('button', { name: /^Review removal of/ });
   await expect(buttons.first()).toBeVisible();
   for (const button of await buttons.all()) {
     const cell = button.locator('xpath=ancestor::td[1]');
@@ -310,10 +310,10 @@ test('[clusters] on a phone each row button sits in a labelled Actions row that 
 test('[clusters] no row button label is cut at 1280 px', async ({ page }) => {
   await open(page, clusterHandlers());
   const table = page.getByRole('table', { name: 'Clusters' });
-  const buttons = table.getByRole('button', { name: /^Review removing/ });
+  const buttons = table.getByRole('button', { name: /^Review removal of/ });
   await expect(buttons.first()).toBeVisible();
   for (const button of await buttons.all()) {
-    await expect(button).toHaveText('Review removing');
+    await expect(button).toHaveText('Review removal');
     const cut = await button.evaluate((element) => {
       const room = element.closest('td')?.getBoundingClientRect();
       const box = element.getBoundingClientRect();
@@ -336,7 +336,7 @@ test('[clusters] the removal review names the cluster in its title, and lists it
     ...planHandlers(() => accepted()),
   });
   await page
-    .getByRole('button', { name: 'Review removing standby-west' })
+    .getByRole('button', { name: 'Review removal of standby-west' })
     .click();
   const review = page.locator('[data-plan-review]');
   const title = review.getByRole('heading', { level: 2 });

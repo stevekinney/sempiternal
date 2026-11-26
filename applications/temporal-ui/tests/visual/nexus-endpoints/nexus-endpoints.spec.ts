@@ -65,7 +65,7 @@ for (const { title, viewport, colorScheme, name } of checks) {
         page.getByRole('heading', { name: 'Endpoint payments' }),
       ).toBeVisible();
       await page
-        .getByRole('button', { name: 'Review deleting notifications' })
+        .getByRole('button', { name: 'Review delete of notifications' })
         .click();
       await expect(
         page.getByRole('button', { name: 'Apply plan: Delete endpoint' }),

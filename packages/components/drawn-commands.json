@@ -117,12 +117,12 @@
     {
       "id": "nexus-endpoint.delete",
       "routes": ["nexus-endpoints"],
-      "control": "Review deleting",
+      "control": "Review delete",
       "inputs": "none-required",
       "evidence": {
         "file": "pages/nexus-endpoints.svelte",
-        "line": 52,
-        "needle": "label={`Review deleting"
+        "line": 60,
+        "needle": "label=\"Review delete\""
       },
       "drawn": true
     },
@@ -141,12 +141,12 @@
     {
       "id": "cluster.remove",
       "routes": ["clusters"],
-      "control": "Review removing",
+      "control": "Review removal",
       "inputs": "none-required",
       "evidence": {
         "file": "pages/clusters.svelte",
-        "line": 39,
-        "needle": "label={`Review removing"
+        "line": 47,
+        "needle": "label=\"Review removal\""
       },
       "drawn": true
     },

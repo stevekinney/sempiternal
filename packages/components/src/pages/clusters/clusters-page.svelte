@@ -173,7 +173,7 @@
           key: 'role',
           label: 'Role',
           custom: true,
-          optional: 'narrow',
+          optional: 'compact',
           tablet: true,
         },
         { key: 'address', label: 'Address', custom: true, optional: true },
@@ -217,8 +217,8 @@
             <span class="muted">This server</span>
           {:else if row.role !== undefined}
             <ReviewOpener
-              label="Review removing"
-              ariaLabel={`Review removing ${cluster.name}`}
+              label="Review removal"
+              ariaLabel={`Review removal of ${cluster.name}`}
               active={reviewing?.name === cluster.name}
               onclick={() => openReview(row)}
             />

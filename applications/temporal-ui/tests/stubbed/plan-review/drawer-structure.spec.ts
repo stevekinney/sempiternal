@@ -58,7 +58,7 @@ const pages: Page_[] = [
     path: '/connections/local/nexus-endpoints',
     caption: 'Nexus endpoints',
     row: 'payments',
-    opener: 'Review deleting payments',
+    opener: 'Review delete of payments',
     handlers: () => ({
       ...namespaceListHandler(['default', 'payments']),
       ...endpointHandlers(),
@@ -72,7 +72,7 @@ const pages: Page_[] = [
     path: '/connections/local/clusters',
     caption: 'Clusters',
     row: 'standby-west',
-    opener: 'Review removing standby-west',
+    opener: 'Review removal of standby-west',
     handlers: () => ({
       ...namespaceListHandler(['default']),
       ...clusterHandlers(),
@@ -321,6 +321,38 @@ for (const target of pages) {
     for (const gap of fit.gaps)
       if (gap !== null) expect(gap).toBeGreaterThanOrEqual(8);
   });
+
+  test(`[plan-review] on ${target.id} each row's identifier is monospace at regular weight, as on the other tables`, async ({
+    page,
+  }) => {
+    await open(page, target);
+    const identifiers = await page
+      .getByRole('table', { name: target.caption })
+      .locator('tbody th[scope="row"]')
+      .evaluateAll((headers) =>
+        headers.map((header) => {
+          const code = header.querySelector('code');
+          return {
+            text: code?.textContent?.trim() ?? '',
+            family: code === null ? '' : getComputedStyle(code).fontFamily,
+            headerWeight: getComputedStyle(header).fontWeight,
+            codeWeight: code === null ? '' : getComputedStyle(code).fontWeight,
+            linkWeight: (() => {
+              const link = header.querySelector('a');
+              return link === null ? '400' : getComputedStyle(link).fontWeight;
+            })(),
+          };
+        }),
+      );
+    expect(identifiers).toHaveLength(target.rows);
+    for (const identifier of identifiers) {
+      expect(identifier.text).not.toBe('');
+      expect(identifier.family).toMatch(/mono/i);
+      expect(identifier.headerWeight).toBe('400');
+      expect(identifier.codeWeight).toBe('400');
+      expect(identifier.linkWeight).toBe('400');
+    }
+  });
 }
 
 test('[plan-review] the review is a panel beside the list at 900px and wider, and a modal sheet below', async ({
@@ -431,4 +463,26 @@ test('[plan-review] opening another row while a review is open moves the review 
     const width = page.viewportSize()?.width ?? 1280;
     await expect(page.locator('.rail')).toHaveCount(width < 1500 ? 0 : 1);
   }
+});
+
+test('[plan-review] the Clusters table keeps its Role column at 1000px with a review open and hides it from 900px to 999px', async ({
+  page,
+}) => {
+  const target = pages[2] as Page_;
+  const hiddenColumns = async () =>
+    (
+      await page
+        .getByRole('table', { name: target.caption })
+        .locator('thead th')
+        .evaluateAll((cells) =>
+          cells
+            .filter((cell) => getComputedStyle(cell).display === 'none')
+            .map((cell) => cell.textContent?.trim() ?? ''),
+        )
+    ).sort();
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await open(page, target);
+  expect(await hiddenColumns()).toEqual(['Address', 'Replication']);
+  await page.setViewportSize({ width: 999, height: 800 });
+  await expect.poll(hiddenColumns).toEqual(['Address', 'Replication', 'Role']);
 });

@@ -334,7 +334,7 @@ describe('[nexus-endpoints] delete', () => {
     });
     const view = await screen;
     await view
-      .getByRole('button', { name: 'Review deleting payments' })
+      .getByRole('button', { name: 'Review delete of payments' })
       .click();
     await expect
       .element(
@@ -372,7 +372,7 @@ describe('[nexus-endpoints] delete', () => {
     );
     const view = await screen;
     await view
-      .getByRole('button', { name: 'Review deleting payments' })
+      .getByRole('button', { name: 'Review delete of payments' })
       .click();
     await view
       .getByRole('button', { name: 'Apply plan: Delete endpoint' })
@@ -397,7 +397,7 @@ describe('[nexus-endpoints] delete', () => {
     );
     const view = await screen;
     await view
-      .getByRole('button', { name: 'Review deleting payments' })
+      .getByRole('button', { name: 'Review delete of payments' })
       .click();
     await view
       .getByRole('button', { name: 'Apply plan: Delete endpoint' })
