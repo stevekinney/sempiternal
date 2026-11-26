@@ -24,6 +24,8 @@
 
   /** A height in pixels for the wide table and for the stacked phone row. */
   type Pair = [number, number];
+  /** A row's height may also say how tall the stacked card is on a touch screen, where its links take room. */
+  type RowHeights = Pair | [number, number, number];
   type Shape =
     | {
         kind: 'table';
@@ -31,7 +33,7 @@
         /** How many rows the table will have, when the page knows; otherwise a typical count. */
         rows: number;
         /** One loaded row's height, measured from the real rows, wide and stacked. */
-        row?: Pair;
+        row?: RowHeights;
         /** The loaded table has a selection column, and stacked rows a select-all row above them. */
         selectable?: boolean;
         /** How each column aligns, as the loaded column does (a duration sits at the end). */
@@ -117,7 +119,7 @@
         class:columns={shape.widths !== undefined}
         role="status"
         aria-busy="true"
-        style={`--row: ${shape.row?.[0] ?? 0}px; --row-phone: ${shape.row?.[1] ?? 0}px`}
+        style={`--row: ${shape.row?.[0] ?? 0}px; --row-phone: ${shape.row?.[1] ?? 0}px; --row-phone-touch: ${shape.row?.[2] ?? shape.row?.[1] ?? 0}px`}
       >
         <VisuallyHidden>Loading {noun}</VisuallyHidden>
         {#if shape.selectable}
@@ -300,6 +302,12 @@
     flex: 1 1 auto;
     min-block-size: calc(var(--row) - 17px);
   }
+  /* A wide row is at least a finger tall on a touch screen, as the loaded table's rows are. */
+  @media (pointer: coarse) and (min-width: 700px) {
+    .cell {
+      min-block-size: calc(max(var(--row), 44px) - 17px);
+    }
+  }
   .cell.end {
     justify-content: flex-end;
   }
@@ -412,6 +420,11 @@
     /* A stacked row is one block; its height is the loaded row's. */
     .loading :global(.cinder-table__body .cinder-table__row) {
       min-block-size: var(--row-phone);
+    }
+    @media (pointer: coarse) {
+      .loading :global(.cinder-table__body .cinder-table__row) {
+        min-block-size: var(--row-phone-touch);
+      }
     }
     .block {
       block-size: var(--block-phone);

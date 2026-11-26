@@ -15,6 +15,7 @@ import {
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
 import { visit } from '../../support/navigation.ts';
+import { defineTouchTargetChecks } from '../../support/touch-targets.ts';
 
 // Four checks per route: a phone and a desktop width, each in light and dark. The titles are
 // written out so the design audit can find each one verbatim.
@@ -52,6 +53,20 @@ async function fixture(page: Page) {
     ...planHandlers(accepted),
   });
 }
+
+defineTouchTargetChecks({
+  routeId: 'nexus-endpoints',
+  path: '/connections/local/nexus-endpoints/endpoint-payments',
+  fixture,
+  ready: async (page) => {
+    await expect(
+      page.getByRole('table', { name: 'Nexus endpoints' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Endpoint payments' }),
+    ).toBeVisible();
+  },
+});
 
 for (const { title, viewport, colorScheme, name } of checks) {
   test.describe(title, () => {

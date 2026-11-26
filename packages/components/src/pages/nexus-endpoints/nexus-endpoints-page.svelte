@@ -172,7 +172,8 @@
       kind: 'table',
       labels: ['Endpoint', 'Handled by', 'Routes to', 'Version', 'Actions'],
       rows: 3,
-      row: [69, 192],
+      // On a touch screen the namespace and task queue links of the first card take room: 241px.
+      row: [69, 192, 241],
     }}
     empty={{
       title: 'This server has no Nexus endpoints',

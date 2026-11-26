@@ -578,7 +578,8 @@
           kind: 'table',
           labels: ['Workflow ID', 'Run', 'Type', 'Status', 'Duration'],
           rows: pageSize,
-          row: [40.5, 142],
+          // The stacked card is 142px; on a touch screen its Run and Type links take room, 191.5px.
+          row: [40.5, 142, 191.5],
           selectable: true,
           widths: ['22%', '19%', '15%', '22%', '18%'],
           align: ['start', 'start', 'start', 'start', 'end'],

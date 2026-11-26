@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { animationsFinished } from './animation.ts';
 import { assertNoOverlap } from './layout-assertions.ts';
 import { visit } from './navigation.ts';
+import { defineTouchTargetChecks } from './touch-targets.ts';
 
 export const visualViewports = [
   { name: 'phone', width: 390, height: 844 },
@@ -27,6 +28,8 @@ export function defineVisualChecks({
   fixture,
   ready,
 }: VisualCheckOptions): void {
+  // Beside the layout checks, every route is measured for touch targets at 390 and 768.
+  defineTouchTargetChecks({ routeId, path, fixture, ready });
   for (const viewport of visualViewports) {
     for (const colorScheme of visualSchemes) {
       test.describe(`[${routeId}] ${viewport.width}x${viewport.height} ${colorScheme}`, () => {

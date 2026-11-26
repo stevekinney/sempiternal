@@ -8,6 +8,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { animationsFinished } from '../../support/animation.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
+import {
+  assertTouchTargets,
+  defineTouchTargetChecks,
+} from '../../support/touch-targets.ts';
 
 const viewports = [
   { width: 390, height: 844, name: 'phone', touch: true },
@@ -23,64 +27,6 @@ export type VisualState = {
   /** Shows the state, once the page is on screen. */
   ready: (page: Page) => Promise<void>;
 };
-
-/**
- * Every button a finger must hit has a 44 px region that takes it, measured by what the browser
- * answers to a point in each direction from the button's centre. A Button on a coarse pointer
- * paints smaller and reaches 44 px through a hit region that takes no layout space, so the painted
- * box is not the measure.
- */
-async function assertTouchTargets(page: Page): Promise<void> {
-  const small = await page.evaluate(() => {
-    const found: string[] = [];
-    // The Fields and JSON switch and the copy control inside a payload card belong to Cinder's
-    // PayloadInspector, which paints them smaller than 44 px on a touch screen; that is reported
-    // to Cinder and not worked around here.
-    // Behind an open modal dialog (a plan review as a bottom sheet) the page is inert, so only
-    // what the sheet holds can be pressed.
-    const modal = document.querySelector(
-      'dialog[open][data-cinder-modal="true"]',
-    );
-    const controls = [
-      ...document.querySelectorAll(
-        'main button, main [role="button"], dialog[open] button',
-      ),
-    ].filter((element) => {
-      if (element.closest('.cinder-payload-inspector') !== null) return false;
-      if (modal !== null && !modal.contains(element)) return false;
-      const box = element.getBoundingClientRect();
-      return (
-        box.width > 0 &&
-        box.height > 0 &&
-        getComputedStyle(element).visibility !== 'hidden'
-      );
-    });
-    for (const element of controls) {
-      element.scrollIntoView({ block: 'center', behavior: 'instant' });
-      const box = element.getBoundingClientRect();
-      const x = box.left + box.width / 2;
-      const y = box.top + box.height / 2;
-      const hits = (dx: number, dy: number) => {
-        const target = document.elementFromPoint(x + dx, y + dy);
-        return target !== null && element.contains(target);
-      };
-      const reach = (dx: number, dy: number) => {
-        let steps = 0;
-        while (steps < 60 && hits(dx * (steps + 1), dy * (steps + 1)))
-          steps += 1;
-        return steps;
-      };
-      const height = reach(0, -1) + reach(0, 1) + 1;
-      const width = reach(-1, 0) + reach(1, 0) + 1;
-      if (height < 44 || width < 44)
-        found.push(
-          `${element.getAttribute('aria-label') ?? element.textContent?.trim().slice(0, 40)} reaches ${width}x${height}`,
-        );
-    }
-    return found;
-  });
-  expect(small, 'every button reaches 44 px each way').toEqual([]);
-}
 
 async function settle(page: Page) {
   // A section that opens by itself animates its height, so the page is measured only once its
@@ -115,6 +61,15 @@ export function defineStandaloneVisualChecks(options: {
   states: VisualState[];
 }): void {
   const { routeId, path, titles, base, states } = options;
+  // Beside the layout checks, the page and each state are measured for touch targets at 390 and 768.
+  defineTouchTargetChecks({ routeId, path, ...base });
+  for (const state of states)
+    defineTouchTargetChecks({
+      routeId: `${routeId} ${state.name}`,
+      path,
+      fixture: state.fixture,
+      ready: state.ready,
+    });
   let index = 0;
   for (const viewport of viewports) {
     for (const colorScheme of schemes) {
