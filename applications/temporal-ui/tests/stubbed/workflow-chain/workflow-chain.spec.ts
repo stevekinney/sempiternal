@@ -100,8 +100,51 @@ test('[workflow-chain] a trace read to the end of every run says it is complete'
   await expect(page.getByText('The trace is complete')).toBeVisible();
   await expect(page.getByText('The trace stopped early')).toHaveCount(0);
   await expect(
-    page.getByText('within maxRuns 8 and maxEventsPerRun 500'),
+    page.getByText('Limits: maxRuns 8 and maxEventsPerRun 500'),
   ).toBeVisible();
+  await expect(page.getByText('Every run was read to its end.')).toBeVisible();
+});
+
+test('[workflow-chain] a chain whose newest run is open does not say every run was read to its end', async ({
+  page,
+}) => {
+  await open(page, {
+    runs: [
+      {
+        number: 1,
+        events: 11,
+        build: { deployment: 'accounts', buildId: '2026.11.13' },
+      },
+      { number: 2, status: 'running', events: 3 },
+    ],
+  });
+  await expect(page.getByText('The trace read every run so far')).toBeVisible();
+  await expect(page.getByText('The trace is complete')).toHaveCount(0);
+  await expect(page.getByText(/read to its end/)).toHaveCount(0);
+  await expect(
+    page.getByText(/a later Event can add a relation/),
+  ).toBeVisible();
+});
+
+test('[workflow-chain] a value that is the same on every row is said once, not on every run and every relation', async ({
+  page,
+}) => {
+  await open(page, { runs: shortChain });
+  const runs = timeline(page);
+  // Every earlier run continued as new, so the rail says so once and no run repeats the badge.
+  await expect(
+    page.getByRole('complementary', { name: 'Chain details' }),
+  ).toContainText('3, each one but the last');
+  await expect(runs.getByText('Continued as new')).toHaveCount(0);
+  await expect(runs.getByText(/Closed by Event/)).toHaveCount(0);
+  // Every edge is a successor, so the table has no Relation column and the footnote names it.
+  const table = page.getByRole('table', { name: 'Relations between runs' });
+  await expect(
+    table.getByRole('columnheader', { name: 'Relation' }),
+  ).toHaveCount(0);
+  await expect(table.getByText('Successor')).toHaveCount(0);
+  await expect(page.getByText(/^A successor is read from/)).toHaveCount(1);
+  await expect(page.getByText(/parent and child relation/)).toHaveCount(0);
 });
 
 test('[workflow-chain] choosing tighter limits reads the trace again with them and keeps the choice in the address', async ({
@@ -216,6 +259,55 @@ test('[workflow-chain] other builds in the descriptions give other separators an
   await expect(page.getByText('2026.11')).toHaveCount(0);
 });
 
+const agedOutRuns: ChainOptions['runs'] = [
+  { number: 1, agedOut: true },
+  { number: 2, agedOut: true },
+  {
+    number: 3,
+    events: 11,
+    build: { deployment: 'accounts', buildId: '2026.11.13' },
+  },
+  {
+    number: 4,
+    status: 'completed',
+    events: 11,
+    build: { deployment: 'accounts', buildId: '2026.11.20' },
+  },
+];
+
+// Cinder drops the gap under a title when the sentence is bare text, so the sentence sits in an
+// element and every callout keeps the gap, with inline code in it (moves) or without (aged out).
+for (const [name, runs] of [
+  ['with inline code', buildMoves],
+  ['without inline code', agedOutRuns],
+] as const)
+  test(`[workflow-chain] a callout sentence ${name} sits the same distance under its title`, async ({
+    page,
+  }) => {
+    await open(page, { runs });
+    const callouts = page.locator('main .cinder-callout');
+    await expect(callouts.first()).toBeVisible();
+    const gaps = await callouts.evaluateAll((elements) =>
+      elements.map((element) => {
+        const title = element.querySelector('.cinder-callout__title');
+        const body = title?.nextElementSibling;
+        if (!title || !body)
+          throw new Error('A callout has no sentence element');
+        return Math.round(
+          body.getBoundingClientRect().top -
+            title.getBoundingClientRect().bottom,
+        );
+      }),
+    );
+    expect(gaps.length).toBeGreaterThan(0);
+    // The title's own 4px margin plus the sentence's leading; bare text drops the margin and reads
+    // as about 1px.
+    for (const gap of gaps) {
+      expect(gap, `gaps ${gaps.join(', ')}`).toBeGreaterThanOrEqual(4);
+      expect(gap, `gaps ${gaps.join(', ')}`).toBeLessThanOrEqual(6);
+    }
+  });
+
 test('[workflow-chain] a chain whose earlier runs aged out of retention says where the build changed is not known', async ({
   page,
 }) => {
@@ -252,7 +344,9 @@ test('[workflow-chain] a chain whose earlier runs aged out of retention says whe
     name: 'The trace could not read every run',
   });
   await expect(callout).toContainText('It inspected 2 of 4 runs');
-  await expect(callout).toContainText('2 runs have no readable History.');
+  // The neutral callout above the runs already says two runs have no History; the trace callout
+  // does not say it a second time.
+  await expect(callout).not.toContainText('no readable History');
   await expect(callout).not.toContainText('Raise');
   // Only the two runs whose builds were read are compared.
   await expect(page.getByText(/^Build changed from/)).toHaveCount(1);
@@ -357,11 +451,10 @@ test('[workflow-chain] a trace that could not be read keeps the runs and says wh
     page.getByRole('complementary', { name: 'The trace could not be read' }),
   ).toBeVisible();
   await expect(timeline(page).getByText(`Run ${shortOf(3)}`)).toBeVisible();
+  // The callout says so once; no run repeats it.
   await expect(
-    timeline(page)
-      .getByText('Not inspected: the trace could not be read')
-      .first(),
-  ).toBeVisible();
+    timeline(page).getByText('Not inspected: the trace could not be read'),
+  ).toHaveCount(0);
   await expect(
     page.getByRole('table', { name: 'Relations between runs' }),
   ).toHaveCount(0);
@@ -373,9 +466,25 @@ test('[workflow-chain] a trace that could not be read keeps the runs and says wh
       .getByRole('button', { name: 'Copy Current run' })
       .boundingBox();
     expect(copy?.height).toBeGreaterThanOrEqual(44);
-    await expect(
-      page.getByRole('button', { name: 'Read again' }),
-    ).toHaveAttribute('data-cinder-hit-target', '44');
+    // Measured, not read from an attribute: how many pixels above and below the centre of the
+    // button still land on it.
+    const reach = await page
+      .getByRole('button', { name: 'Read again' })
+      .evaluate((element) => {
+        const rectangle = element.getBoundingClientRect();
+        const x = rectangle.left + rectangle.width / 2;
+        const y = rectangle.top + rectangle.height / 2;
+        const hits = (offset: number) => {
+          const found = document.elementFromPoint(x, y + offset);
+          return found !== null && element.contains(found);
+        };
+        let above = 0;
+        let below = 0;
+        while (hits(-(above + 1)) && above < 60) above += 1;
+        while (hits(below + 1) && below < 60) below += 1;
+        return above + below + 1;
+      });
+    expect(reach).toBeGreaterThanOrEqual(44);
   }
 });
 

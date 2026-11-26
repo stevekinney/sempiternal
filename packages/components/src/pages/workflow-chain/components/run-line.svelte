@@ -10,11 +10,14 @@
     run,
     current,
     traceRead,
+    hideStatus = false,
   }: {
     run: ChainRun;
     current: boolean;
     /** False when the trace could not be read at all, so no run was reached by it. */
     traceRead: boolean;
+    /** The rail already says every earlier run continued as new, so the badge is not repeated. */
+    hideStatus?: boolean;
   } = $props();
 
   const history = $derived(historyNote(run, traceRead));
@@ -23,7 +26,7 @@
 
 <div class="body" data-run-id={run.runId}>
   <div class="badges">
-    {#if run.status !== undefined}
+    {#if run.status !== undefined && !hideStatus}
       <StatusBadge word={statusWord(run.status)} />
     {/if}
     {#if current}<Badge size="sm" variant="accent">Current run</Badge>{/if}

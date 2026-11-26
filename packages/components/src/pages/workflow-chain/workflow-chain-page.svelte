@@ -12,6 +12,7 @@
     PageHeader,
     Section,
     Select,
+    Skeleton,
     Timeline,
   } from '@lostgradient/cinder';
   import { getTemporalTransport } from 'temporal-svelte';
@@ -216,6 +217,9 @@
   );
   const workflowType = $derived(data?.newest.workflowType);
   const traceRead = $derived(data?.trace !== undefined);
+  const newestOpen = $derived(
+    chain.find((run) => run.runId === newestRunId)?.status === 'running',
+  );
   const notFound = $derived(reading.initialError?.code === 'NOT_FOUND');
 
   const rail = $derived.by(() => {
@@ -269,12 +273,28 @@
     return items;
   });
 
-  const columns = [
-    { key: 'relation', label: 'Relation' },
+  // A column that says the same word on every row says nothing; the footnote names the relation.
+  const relationsDiffer = $derived(
+    new Set(edgeRows.map((row) => row.relation)).size > 1,
+  );
+  const columns = $derived([
+    ...(relationsDiffer ? [{ key: 'relation', label: 'Relation' }] : []),
     { key: 'from', label: 'From run', monospace: true },
     { key: 'to', label: 'To run', monospace: true },
     { key: 'seen', label: 'Established by', custom: true },
-  ];
+  ]);
+  const footnote = $derived.by(() => {
+    const relations = new Set(edgeRows.map((row) => row.relation));
+    const successor =
+      'A successor is read from the closing Event of the run that continued, or the first Event of the run it started.';
+    const child =
+      "A parent and child relation is read from the parent's start-child Event.";
+    return relations.has('Successor') && relations.has('Parent and child')
+      ? `${successor} ${child}`
+      : relations.has('Parent and child')
+        ? child
+        : successor;
+  });
 </script>
 
 <PageHeader headingLevel={1}>
@@ -283,7 +303,7 @@
 
 {#if namespace === undefined}
   <Callout variant="warning" title="This page needs a namespace">
-    The host did not scope it to one, so there is nothing to read.
+    <span>The host did not scope it to one, so there is nothing to read.</span>
   </Callout>
 {:else if reading.initialError && !notFound}
   <ReadFailure
@@ -304,7 +324,7 @@
       </ErrorMessage>
     </Callout>
   {/if}
-  <div class="detail" class:single={data === undefined}>
+  <div class="detail" class:single={notFound}>
     <div class="content">
       <StateGate
         state={notFound ? 'empty' : data === undefined ? 'loading' : 'loaded'}
@@ -312,17 +332,20 @@
         shape={{
           kind: 'blocks',
           spaced: true,
+          // The runs and the section of relations, in the column the loaded page uses.
           blocks: [
-            { height: [40, 40], lines: 2 },
-            { height: [137, 137], lines: 4, as: 'card' },
-            { height: [115, 115], lines: 3, as: 'card' },
+            { height: [56, 56], lines: 2 },
+            { height: [220, 220], lines: 3, as: 'grouped' },
+            { height: [56, 56], lines: 2 },
+            { height: [96, 96], lines: 2, as: 'card' },
+            { height: [160, 160], lines: 3, as: 'card' },
           ],
         }}
         empty={{
           kind: 'not-found',
           icon: emptyIcon as Snippet,
           title: 'No workflow with this id',
-          description: `${namespace} has no run of ${workflowId}, open or closed.`,
+          detail: notFoundDetail as Snippet,
           actions:
             executionsHref === undefined
               ? undefined
@@ -338,6 +361,10 @@
       <aside class="rail" aria-label="Chain details">
         <DescriptionList stack items={rail as never} />
       </aside>
+    {:else if !notFound}
+      <div class="rail" aria-hidden="true">
+        <Skeleton variant="card" lines={6} />
+      </div>
     {/if}
   </div>
 {/if}
@@ -360,16 +387,25 @@
       {/if}
       {#if agedOut.length > 0}
         <Callout variant="neutral" title="Earlier runs aged out of retention">
-          {agedOut.length === 1 ? 'One run has' : `${agedOut.length} runs have`} no
-          History left, so
-          {hasBuilds ? 'where the build changed before it' : 'its build'} is not known.
+          <span>
+            {agedOut.length === 1
+              ? 'One run has'
+              : `${agedOut.length} runs have`} no History left, so
+            {hasBuilds ? 'where the build changed before it' : 'its build'} is not
+            known.
+          </span>
         </Callout>
       {/if}
       <Timeline {entries} label="Runs in this chain" variant="rail">
         {#snippet children(entry)}
           {@const run = byRunId.get(entry.id)}
           {#if run}
-            <RunLine {run} current={run.runId === newestRunId} {traceRead} />
+            <RunLine
+              {run}
+              current={run.runId === newestRunId}
+              {traceRead}
+              hideStatus={allContinued && run.runId !== newestRunId}
+            />
           {/if}
         {/snippet}
       </Timeline>
@@ -379,7 +415,7 @@
   <Section
     title="How the trace reads this chain"
     level={2}
-    description="Each edge is a relation read from History, with the run and Event that established it."
+    description="Each relation, with the Event that established it."
   >
     <div class="trace">
       <Select
@@ -409,18 +445,30 @@
             ? 'The trace stopped early'
             : 'The trace could not read every run'}
         >
-          {traceStoppedCopy(facts)}
-          {traceStoppedAdvice}
-          {#if limitsCanReadFurther(facts)}
-            Raise <code>maxRuns</code> up to 32, or
-            <code>maxEventsPerRun</code> up to 2000, to read further.
-          {/if}
+          <span>
+            {traceStoppedCopy(facts, agedOut.length)}
+            {traceStoppedAdvice}
+            {#if limitsCanReadFurther(facts)}
+              Raise <code>maxRuns</code> up to 32, or
+              <code>maxEventsPerRun</code> up to 2000, to read further.
+            {/if}
+          </span>
         </Callout>
       {:else if facts}
-        <Callout variant="neutral" title="The trace is complete">
-          Every run was read to its end, within <code>maxRuns</code>
-          {facts.limits.maxRuns} and <code>maxEventsPerRun</code>
-          {facts.limits.maxEventsPerRun}.
+        <Callout
+          variant="neutral"
+          title={newestOpen
+            ? 'The trace read every run so far'
+            : 'The trace is complete'}
+        >
+          <span>
+            {newestOpen
+              ? 'The newest run is still open, so a later Event can add a relation.'
+              : 'Every run was read to its end.'}
+            Limits: <code>maxRuns</code>
+            {facts.limits.maxRuns} and <code>maxEventsPerRun</code>
+            {facts.limits.maxEventsPerRun}.
+          </span>
         </Callout>
       {/if}
       {#if edgeRows.length > 0}
@@ -436,11 +484,7 @@
               {/if}
             {/snippet}
           </FitTable>
-          <Footnote>
-            A successor is read from the closing Event of the run that
-            continued, or from the first Event of the run it started. A parent
-            and child relation is read from the parent's start-child Event.
-          </Footnote>
+          <Footnote>{footnote}</Footnote>
         </div>
       {:else if loaded.trace}
         <Footnote>
@@ -452,6 +496,10 @@
   </Section>
 {/snippet}
 
+{#snippet notFoundDetail()}
+  <code>{namespace}</code> has no run of <code>{workflowId}</code>, open or
+  closed.
+{/snippet}
 {#snippet emptyIcon()}
   <svg
     viewBox="0 0 24 24"

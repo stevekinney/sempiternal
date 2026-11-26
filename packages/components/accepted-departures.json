@@ -50,7 +50,7 @@
     },
     {
       "id": "row-action-label-is-short",
-      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin…', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
+      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin\u2026', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
     },
     {
       "id": "kept-by-this-app-tab-local-history",
@@ -321,7 +321,19 @@
     },
     {
       "id": "workflow-chain-not-found-state",
-      "summary": "A workflow id with no run shows Cinder's not-found empty state ('No workflow with this id', a sentence naming the namespace and id, and an Open Executions button). The prototype draws no such state for this route; the page would otherwise show an empty chain."
+      "summary": "A workflow id with no run shows an empty state on the page's left edge ('No workflow with this id', a sentence naming the namespace and id in monospace, and an Open Executions button beneath it). The prototype draws no such state for this route; the page would otherwise show an empty chain."
+    },
+    {
+      "id": "workflow-chain-says-each-thing-once",
+      "summary": "The runs on the rail do not repeat what is the same on every row: earlier runs carry no Continued as new badge when the rail's Runs value already says each one but the last continued as new, and no run carries a Closed by Event line, because the relations table names the Event that established each edge. A trace that could not be read says so once in its callout, not as Not inspected under every run. The prototype repeats these on every sample run."
+    },
+    {
+      "id": "workflow-chain-relation-column-only-when-it-differs",
+      "summary": "The relations table has no Relation column when every edge is the same relation, and its footnote names that relation once. The prototype's column reads Successor on every row. A chain that holds both a successor and a parent and child relation shows the column."
+    },
+    {
+      "id": "workflow-chain-open-chain-trace-callout",
+      "summary": "While the newest run is still open the neutral trace callout reads 'The trace read every run so far' and says a later Event can add a relation, where a closed chain's reads 'The trace is complete'. The prototype lists a running chain only as a note."
     }
   ]
 }

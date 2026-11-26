@@ -83,6 +83,34 @@ test('[workflow-chain] a workflow id with no run is an empty state on the left e
     state.getByRole('link', { name: 'Open Executions' }),
   ).toHaveAttribute('href', /\/namespaces\/default\/executions$/);
   await expect(page.getByRole('complementary')).toHaveCount(0);
+  // The words and the action start on the heading's left edge, none of them centred, and the
+  // namespace and the id in the sentence are monospace like the heading's.
+  const left = heading?.x ?? -1;
+  for (const part of [
+    state.getByRole('heading', { level: 2 }),
+    state.locator('.cinder-empty-state-details'),
+    state.getByRole('link', { name: 'Open Executions' }),
+  ]) {
+    expect((await part.boundingBox())?.x, 'left edge').toBeCloseTo(left, 0);
+  }
+  const sentence = state.locator('.cinder-empty-state-details');
+  await expect(sentence).toHaveText(
+    'default has no run of account-4f2a, open or closed.',
+  );
+  const family = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((element) => getComputedStyle(element).fontFamily);
+  const body = await sentence.evaluate(
+    (element) => getComputedStyle(element).fontFamily,
+  );
+  expect(await family('h1 code')).not.toBe(body);
+  for (const code of await sentence.locator('code').all())
+    expect(
+      await code.evaluate((element) => getComputedStyle(element).fontFamily),
+    ).not.toBe(body);
+  await expect(sentence.locator('code')).toHaveCount(2);
 });
 
 test('[workflow-chain] the workflow id and the run ids the page prints are monospace', async ({
