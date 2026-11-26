@@ -53,12 +53,12 @@ export async function expectQuery(page: Page, expected: string) {
 }
 
 /**
- * Chooses a segment of the filter bar: a radio on a wide screen, and on a phone the Status menu
+ * Chooses a segment of the filter bar: a radio on a wide screen, and on a phone the Show menu
  * that the bar folds the segments into.
  */
 export async function chooseSegment(page: Page, label: RegExp) {
   const radios = page.getByRole('radio');
-  const status = page.getByRole('combobox', { name: 'Status' });
+  const status = page.getByRole('combobox', { name: 'Show' });
   await expect(radios.first().or(status)).toBeVisible();
   if ((await radios.count()) > 0) {
     // A segment's count arrives after the bar, so the label can still be changing.
@@ -67,7 +67,7 @@ export async function chooseSegment(page: Page, label: RegExp) {
     await radio.click();
     return;
   }
-  // On a phone the bar folds the segments into a Status menu, which opens a list of options.
-  await page.getByRole('combobox', { name: 'Status' }).click();
+  // On a phone the bar folds the segments into a Show menu, which opens a list of options.
+  await page.getByRole('combobox', { name: 'Show' }).click();
   await page.getByRole('option', { name: label }).click();
 }

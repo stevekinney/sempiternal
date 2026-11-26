@@ -437,7 +437,7 @@
     },
     {
       "id": "project-status-doctor-verdict-in-description",
-      "summary": "The Connection section has no Healthy or Failed badge line above its table. Its description carries the verdict in a sentence, so the section's first line shares the heading's edge and gap like every other section."
+      "summary": "The Connection section has no Healthy or Failed badge line above its table. Its description carries the verdict in a sentence said from what the checks actually reported (failed checks named first, then how many passed and how many were skipped and so did not fail), so the section's first line shares the heading's edge and gap like every other section. Before the checks have answered it says what Doctor will check. The prototype writes 'Healthy. Observed …, every check that ran passed' under a badge."
     },
     {
       "id": "project-status-snapshot-tone-has-three-readings",
@@ -548,10 +548,6 @@
       "summary": "On a touch screen the header actions of the standalone pages that wrap onto a second row sit 20px apart (24px buttons, a 44px pitch) where the prototype wraps them 8px apart, so the 44px touch region around each button does not overlap its neighbour's. The prototype's 390 wrap puts Review delete on its own line with the same short gap."
     },
     {
-      "id": "standalone-history-title-is-the-loudest-line",
-      "summary": "In the Attempts and History lists the entry title is drawn at 15px semibold with its time beside it on one line, so the title is the loudest line of each entry and the time never wraps onto a second line at 390. The prototype draws the bold time louder than a muted title and wraps '9:33 PM' over two lines on a phone."
-    },
-    {
       "id": "standalone-loading-reserves-the-measured-page",
       "summary": "While a standalone page is read it draws grey placeholder bars in the shape of a loaded page with a short payload: the spotlight, the attempts bar, the Input and result heading over two cards side by side (stacked on a phone), the list heading over its first row, and the details rail. The header keeps its real heading and the same action buttons, disabled, with an invisible status word under a bar and, on a Nexus page, a bar where the endpoint's name will be. The prototype draws no loading state. A payload longer or shorter than the stub's, or a list of another length, changes the page's height below the placeholder and never above it."
     },
@@ -574,6 +570,14 @@
     {
       "id": "standalone-plan-only-note-names-the-call-in-monospace",
       "summary": "On a host that runs an action only from a reviewed plan, the callout's title is 'Plan-only on this host' and the call it is about is named in monospace in its body, where the prototype draws the apply button, 'Run it directly' and a monospace line instead of a callout. 'Run it directly' appears when the host also runs the action directly, which the visual specs capture as 'cancel review with a direct path'."
+    },
+    {
+      "id": "project-status-check-names-are-proportional",
+      "summary": "In the Connection checks table the check names (Connectivity, TLS, Authentication, Namespace, Codec) are set in the table's proportional text, not monospace: they are labels the page writes, not identifiers a person copies. Accepted by the cold review."
+    },
+    {
+      "id": "standalone-actions-sit-in-the-header-top-right",
+      "summary": "On the standalone activity and Nexus operation pages the actions sit at the top right of the page header, matching Start workflow and Refresh snapshot on the other pages. Accepted by the cold review."
     }
   ]
 }

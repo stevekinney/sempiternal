@@ -619,3 +619,21 @@ test('[executions] every column of a row sits inside the content column, on a ph
   expect(clipped.count).toBeGreaterThan(0);
   expect(clipped.outside).toBe(0);
 });
+
+test.describe('on a phone', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test('[executions] the segment menu reads "Show", the owner-approved change to the prototype\'s "Status"', async ({
+    page,
+  }) => {
+    await open(page, searchPages([orders(3)]));
+    const menu = page.getByRole('combobox', { name: 'Show' });
+    await expect(menu).toBeVisible();
+    await expect(menu).toContainText(/Show:\s*Workflows/);
+    await expect(page.getByRole('combobox', { name: 'Status' })).toHaveCount(0);
+  });
+});

@@ -499,6 +499,7 @@
     <FilterBar
       aria-label="Execution filters"
       {segments}
+      segmentsLabel="Show"
       segmentValue={segment}
       searchVisible={segment === 'workflows'}
       searchQuery={draft}

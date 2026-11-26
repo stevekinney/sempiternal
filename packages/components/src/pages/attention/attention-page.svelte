@@ -357,7 +357,7 @@
 </StateGate>
 
 {#if gateState === 'loaded' && rows.length > 0}
-  <!-- One section gap under the list, the same step as between sections elsewhere. -->
+  <!-- The page's own gap is the one step between sections, so the section adds none of its own. -->
   <div class="sections">
     <Section
       title="Views behind these"
@@ -470,9 +470,6 @@
 {/if}
 
 <style>
-  .sections {
-    margin-block-start: var(--cinder-space-8);
-  }
   .enrich {
     display: grid;
     margin-block-start: var(--cinder-space-4);

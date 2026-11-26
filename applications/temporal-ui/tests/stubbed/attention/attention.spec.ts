@@ -598,10 +598,11 @@ test('[attention] the views section sits one section gap under the list', async 
       gap:
         container.getBoundingClientRect().top -
         (above?.getBoundingClientRect().bottom ?? 0),
-      expected:
-        parseFloat(getComputedStyle(main).rowGap) +
-        parseFloat(getComputedStyle(container).marginTop),
+      expected: parseFloat(getComputedStyle(main).rowGap),
+      margin: parseFloat(getComputedStyle(container).marginTop),
     };
   });
+  // The page's own gap is the one step between sections: the section adds no margin of its own.
+  expect(measured.margin).toBe(0);
   expect(measured.gap).toBeCloseTo(measured.expected, 0);
 });
