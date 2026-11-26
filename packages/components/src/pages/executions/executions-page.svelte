@@ -761,15 +761,23 @@
   }
   /* A stacked row stretches its title link over the whole row, and the selection checkbox's 44px
      hit area sits on the link's last line, so on a phone a press on the checkbox landed on the
-     link. The checkbox sits above the link and clear of its text. Cinder owns the stacked layout;
-     this goes when its selection cell does the same. */
+     link. The checkbox sits above the link. Cinder also leaves the hidden
+     header's select-all checkbox on top of the first row's title; the stacked cards have their own
+     checkbox each, so the header one is taken out. Cinder owns the stacked layout; both rules go
+     when its stacked rows do this themselves. */
   .results
     :global(
       .cinder-table[data-cinder-stack-card] .cinder-table__cell--selection
     ) {
     position: relative;
     z-index: 1;
-    margin-block-start: var(--cinder-space-2);
+  }
+  .results
+    :global(
+      .cinder-table[data-cinder-stack-card]
+        .cinder-table__header-cell--selection
+    ) {
+    display: none;
   }
   .page {
     display: grid;

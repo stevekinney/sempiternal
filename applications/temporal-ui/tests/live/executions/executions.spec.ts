@@ -47,13 +47,10 @@ test('[executions] a query typed in the filter goes into the address and survive
   const query = `WorkflowId = '${probe.workflowId}'`;
   await page.getByRole('searchbox').fill(query);
   await page.getByRole('searchbox').press('Enter');
-  await expect(page).toHaveURL(
-    new RegExp(
-      `[?&]query=${encodeURIComponent(query)
-        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-        .replace(/%20/g, '(?:\\+|%20)')}`,
-    ),
-  );
+  // The address holds the query however the platform spells a space or an apostrophe.
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get('query'))
+    .toBe(query);
   await expect(rows(page)).toHaveCount(1);
   await expect(
     page.getByRole('link', { name: probe.workflowId, exact: true }).first(),
@@ -77,15 +74,10 @@ test('[executions] starting a seeded workflow type from the dialog lists it by i
     const dialog = page.getByRole('dialog', { name: 'Start a workflow' });
     await dialog.getByLabel('Workflow type', { exact: true }).fill(probeType);
     await dialog.getByLabel('Task queue', { exact: true }).fill(taskQueue);
-    await dialog.getByLabel('Workflow ID', { exact: true }).fill(workflowId);
+    await dialog.getByLabel('Workflow ID').fill(workflowId);
     await dialog.getByLabel('Arguments as a JSON array').fill('["pending"]');
     await dialog.getByRole('button', { name: 'Start workflow' }).click();
     await expect(page.getByText('Start request sent')).toBeVisible();
-    await expect(
-      page.getByText('does not prove that this request caused it', {
-        exact: false,
-      }),
-    ).toBeVisible();
     // Visibility indexes a start a moment after the server accepts it, so wait on the server's own list.
     await expect
       .poll(

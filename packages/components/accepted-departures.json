@@ -310,6 +310,10 @@
     {
       "id": "executions-no-results-uses-the-empty-state",
       "summary": "A query that matches no runs shows Cinder's EmptyState in the content column with the one Clear filters action, under the filter that is still on the page; the prototype keeps the table's header row above a 'Showing 0 of 0 runs' line. An empty list is framed as an empty state, never a bare table header."
+    },
+    {
+      "id": "executions-start-field-errors-name-the-label",
+      "summary": "A start argument the manifest rejects is named by its field label ('Order ID must match ^ord-[0-9]+$') and does not repeat 'Nothing was sent.' under every field; the prototype writes the argument key and the caveat under each field. The dialog sends no request while any field is rejected, and the caveat is not repeated."
     }
   ]
 }

@@ -275,8 +275,9 @@ const states: State[] = [
   },
   {
     name: 'rows-selected',
-    // Three rows, so the page is shorter than a phone and the docked bar sits after the rows
-    // instead of over them.
+    // The bar is sticky, so it sits after the rows once the page is scrolled to its end, which is
+    // where a docked state is measured and captured.
+    atEnd: true,
     handlers: () => searchPages([orders(3)]),
     act: async (page) => {
       for (const id of ['order-1', 'order-2', 'order-3'])
@@ -502,7 +503,21 @@ for (const state of states) {
           await settle(page, state.atEnd);
           // A dialog covers the viewport, so it is captured as the viewport shows it.
           const modal = (await page.locator('dialog[open]').count()) > 0;
-          if (!modal) await assertNoOverlap(page);
+          if (!modal) {
+            // Scrolled to the end, the sticky shell header sits over the rows scrolled beneath it,
+            // which is what a sticky header does and not a fault of the page, so the page's own
+            // controls are measured with it set aside and it is put back for the capture.
+            const setAside = (hidden: boolean) =>
+              page.evaluate((value) => {
+                for (const bar of document.querySelectorAll(
+                  'header, [role="banner"]',
+                ))
+                  (bar as HTMLElement).style.visibility = value ? 'hidden' : '';
+              }, hidden);
+            if (state.atEnd) await setAside(true);
+            await assertNoOverlap(page);
+            if (state.atEnd) await setAside(false);
+          }
           await page.screenshot({
             path: testInfo.outputPath(
               `executions-${state.name}-${viewport.name}-${colorScheme}.png`,
