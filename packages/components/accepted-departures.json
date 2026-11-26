@@ -50,7 +50,7 @@
     },
     {
       "id": "row-action-label-is-short",
-      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin\u2026', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
+      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin…', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
     },
     {
       "id": "kept-by-this-app-tab-local-history",
@@ -301,11 +301,11 @@
     },
     {
       "id": "executions-workflow-id-links-the-run",
-      "summary": "The Workflow ID cell links to the run, as the Run cell does. The prototype links a continuing workflow to its chain page; that rule needs workflow.trace and belongs to the workflow chain page."
+      "summary": "The Workflow ID cell links to the run, as the Run cell does. The prototype links a continuing workflow to its chain page, but that rule needs workflow.trace (one read per row) and the chain page, which belong to milestone M2-C; Executions does not read a trace per row to decide the link, so M2-C adds the rule where the chain page exists."
     },
     {
       "id": "executions-standalone-segments-from-counts",
-      "summary": "The Standalone activities and Nexus operations segments show the count read from standalone-activity.count and standalone-nexus.count, the shared empty state when none exist, and the separately enabled server feature copy only when the server says it does not enable them; the prototype shows one fixed sentence."
+      "summary": "The Standalone activities and Nexus operations segments list the first page of what exists (standalone-activity.list and standalone-nexus.list) as a table with the workflow table's columns and states, and the segment label carries the count from the count operation; the shared empty state shows when none exist and the capability reason when the server does not enable the feature. The saved views bar, the headline count, the search box and the attribute filter describe workflows and are not drawn on those segments. The prototype shows one fixed sentence. Only the first page is read, and a footnote says how many more exist."
     },
     {
       "id": "executions-no-results-uses-the-empty-state",
@@ -317,11 +317,27 @@
     },
     {
       "id": "executions-server-rejection-is-a-callout",
-      "summary": "For a query the server rejects, the prototype shows only the typed filter's own inline validation message. The app shows the server's message in a warning Callout under the filter, the code as a monospace suffix, and keeps the typed query in the field so it can be corrected and sent again with Enter."
+      "summary": "For a query the server rejects, the prototype shows only the typed filter's own inline validation message. The app shows a danger Callout under the filter: a plain sentence first (no rows are shown, the query is still in the filter), then the server's words started with a capital, then the code as a monospace suffix, and keeps the typed query in the field so it can be corrected and sent again with Enter."
     },
     {
       "id": "executions-start-sent-names-the-request",
       "summary": "The Start request sent Callout names the workflow type, task queue and workflow ID in monospace, says whether the arguments were checked against the manifest, and links to the command journal and to the runs with that workflow ID; the prototype's sentence is a fixed sample ending 'Example: nothing was started.'"
+    },
+    {
+      "id": "executions-start-workflow-id-hint-says-where-it-comes-from",
+      "summary": "The Workflow ID hint reads 'Leave it empty and one is generated from the type' where the prototype says the server generates one, because the dialog itself builds the id from the workflow type and a short request id before it sends the start."
+    },
+    {
+      "id": "executions-select-all-is-a-row-on-phones",
+      "summary": "On a phone the stacked cards have no header row, so select-all is a checkbox row above the cards ('Select all N runs shown') instead of the header cell the prototype's wide table uses; the prototype's stacked row cannot be selected at all in its own phone capture. The selection checkbox sits at the trailing edge of the title line."
+    },
+    {
+      "id": "executions-headline-count-follows-the-read",
+      "summary": "The headline count (N of M match) and the Workflows segment count describe the list that was read. They are blank while the rows load, after a failed read, and on the standalone segments, and the Workflows segment shows the number of runs the query matched, with the namespace total in the headline, where the prototype shows fixed sample numbers. The headline line keeps its height so the count arriving moves nothing."
+    },
+    {
+      "id": "executions-filter-placeholder-is-short",
+      "summary": "The query field's placeholder reads 'Filter with a Visibility query' where the prototype writes an example query, which the field cuts mid-word. Save as view stays disabled until a query is typed and the sentence under the view menu says so; the prototype keeps it enabled."
     }
   ]
 }

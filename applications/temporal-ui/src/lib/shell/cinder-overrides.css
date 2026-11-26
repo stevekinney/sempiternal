@@ -29,4 +29,31 @@
   .cinder-description-list__row[data-cinder-linked] dd {
     flex-wrap: nowrap;
   }
+
+  /* A stacked row's selection checkbox sits on the title's line at the trailing edge instead of a
+     line of its own, above the title link Cinder stretches over the whole row. The stacked cards
+     have a select-all of their own on the page, so the visually hidden header one, which Cinder
+     leaves on top of the first row's title, is taken out. Both go when Cinder's stacked rows lay
+     the selection out themselves. */
+  .cinder-table[data-cinder-stack-card] .cinder-table__cell--selection {
+    grid-column: 3;
+    grid-row: 1;
+    order: 0;
+    align-self: center;
+    position: relative;
+    z-index: 1;
+  }
+  .cinder-table[data-cinder-stack-card] .cinder-table__header-cell--selection {
+    display: none;
+  }
+
+  /* An empty state sits on the page's left edge like everything else: its parts are left-aligned
+     and its actions start at the left, instead of floating centred (design rules, item 5). */
+  .cinder-empty-state {
+    align-items: flex-start;
+    text-align: start;
+  }
+  .cinder-empty-state-action {
+    justify-content: flex-start;
+  }
 }

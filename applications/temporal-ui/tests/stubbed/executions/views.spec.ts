@@ -148,11 +148,16 @@ test('[executions] deleting a view asks first and sends view.delete only after t
   await viewSelect(page).selectOption('failed-orders');
   await page.getByRole('button', { name: 'Delete view' }).click();
   await expect(
-    page.getByText('Delete the view failed-orders? Its query is not deleted.'),
+    page.getByText(
+      'The view failed-orders is removed. Its query is not deleted.',
+    ),
   ).toBeVisible();
+  await expect(
+    page.getByRole('group', { name: 'Delete this view?' }).locator('code'),
+  ).toHaveText('failed-orders');
   expect(store.calls.delete).toHaveLength(0);
   await page
-    .getByRole('group', { name: /Delete the view failed-orders/ })
+    .getByRole('group', { name: 'Delete this view?' })
     .getByRole('button', { name: 'Delete view' })
     .click();
   await expect
@@ -264,7 +269,12 @@ test('[executions] importing verifies the checksum, sends view.import and report
   await page.getByRole('button', { name: 'Import bundle' }).click();
   await expect(page.getByText('1 copied, 1 skipped')).toBeVisible();
   await expect(
-    page.getByText(/failed-orders\. The namespace already has a view/),
+    dialog(page).locator('dd code', { hasText: 'failed-orders' }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      'A view is skipped when the namespace already has one by that name, or the name is a built-in view.',
+    ),
   ).toBeVisible();
   expect(store.calls.import).toEqual([{ namespace, bundle }]);
 });

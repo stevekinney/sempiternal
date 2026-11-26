@@ -184,12 +184,16 @@
       {/if}
     </div>
     <InlineConfirm
-      prompt={`Delete the view ${active ?? ''}? Its query is not deleted.`}
+      prompt="Delete this view?"
       confirmLabel="Delete view"
       bind:open={confirmDelete}
       destructive
       onConfirm={() => void remove()}
-    />
+    >
+      <Text variant="caption" as="p">
+        The view <code>{active ?? ''}</code> is removed. Its query is not deleted.
+      </Text>
+    </InlineConfirm>
     {#if deleteFailure}
       <Callout variant="warning" title="The view was not deleted">
         <ErrorMessage
@@ -211,9 +215,7 @@
           <Text variant="caption">
             View <code>{active}</code> runs <code>{run.effectiveQuery}</code>,
             as of
-            {localTime(run.asOf, true)}. A next page must send the same as-of
-            time, so a view that moves with the clock does not shift under a
-            continuation.
+            {localTime(run.asOf, true)}.
           </Text>
         {/if}
       </div>
@@ -231,10 +233,8 @@
           Details come from running a saved view, so choose one first. A query
           you type yourself has no enrichment.
         {:else}
-          The view run also describes the first {enrichmentMaximum} rows of each page,
-          one exact Run at a time, so a row can be unavailable or not authorized on
-          its own. The page of rows and its continuation are the same with or without
-          it.
+          Describes the first {enrichmentMaximum} rows of each page, one exact Run
+          at a time, so a row can be unavailable on its own.
         {/if}
       </Text>
     </div>
@@ -244,8 +244,8 @@
       </Text>
     {:else if active === undefined}
       <Text variant="caption">
-        Choose a view to run its query here, or save the query below under a
-        name.
+        Choose a view to run its query here. To save a query as a view, type it
+        below first.
       </Text>
     {/if}
   {/if}

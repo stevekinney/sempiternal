@@ -454,8 +454,11 @@
 </Modal>
 
 <style>
+  /* One column that can shrink: a track sized to its widest content (a checksum, a line of JSON)
+     would push the dialog's content past its edge. */
   .form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--cinder-space-4);
   }
   code {

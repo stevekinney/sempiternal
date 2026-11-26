@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
 test('[shell] inside a namespace the menu lists that namespace pages and a way back up, and nothing else', async ({
   page,
 }) => {
-  await visit(page, '/connections/local/namespaces/default/executions');
+  await visit(page, '/connections/local/namespaces/default/settings');
   const navigation = await navigationOf(page);
   await expect(navigation.getByRole('link')).toHaveText([
     'Connection local',

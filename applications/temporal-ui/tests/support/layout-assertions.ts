@@ -32,11 +32,29 @@ function findProblems(): Finding[] {
       style.display !== 'none'
     );
   });
+  // A bar docked to the bottom of the viewport (a sticky or fixed element with a `bottom` offset)
+  // sits over the content that scrolls beneath it: that is what docking is. A control in such a bar
+  // is checked against every other docked control and against the bar's own, but not against
+  // content scrolled under it. The sticky header, which has a `top` offset and no `bottom`, is not
+  // exempt.
+  const dockedBar = (element: Element): Element | undefined => {
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (
+        ['sticky', 'fixed'].includes(style.position) &&
+        style.bottom !== 'auto'
+      )
+        return node;
+    }
+    return undefined;
+  };
   for (let first = 0; first < interactive.length; first += 1) {
     for (let second = first + 1; second < interactive.length; second += 1) {
       const one = interactive[first] as Element;
       const other = interactive[second] as Element;
       if (one.contains(other) || other.contains(one)) continue;
+      if ((dockedBar(one) === undefined) !== (dockedBar(other) === undefined))
+        continue;
       const a = one.getBoundingClientRect();
       const b = other.getBoundingClientRect();
       const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);

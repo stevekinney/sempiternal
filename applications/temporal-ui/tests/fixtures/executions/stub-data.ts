@@ -341,26 +341,101 @@ export function manifestHandler(): StubHandlers {
   };
 }
 
+const standaloneStatuses = [
+  ['running', 1],
+  ['completed', 2],
+  ['failed', 3],
+] as const;
+
+/**
+ * The standalone activity and Nexus operation reads. A number says how many exist: the count
+ * answers with it and the list with its first `shown` rows, with a cursor when there are more.
+ * `'disabled'` is a server that has not enabled the feature, which refuses both reads.
+ */
 export function standaloneHandlers(
   activities: number | 'disabled',
   nexus: number | 'disabled',
+  shown = 3,
 ): StubHandlers {
-  const answer = (value: number | 'disabled', label: string): StubAnswer =>
+  const refused = (label: string): StubAnswer => ({
+    error: {
+      code: 'DISABLED',
+      message: `${label} are disabled in this namespace.`,
+      retry: 'do-not-retry',
+      outcome: 'rejected',
+    },
+  });
+  const counted = (value: number | 'disabled', label: string): StubAnswer =>
     value === 'disabled'
-      ? {
-          error: {
-            code: 'DISABLED',
-            message: `${label} are disabled in this namespace.`,
-            retry: 'do-not-retry',
-            outcome: 'rejected',
-          },
-        }
+      ? refused(label)
       : { data: { count: String(value), groups: [], observation: {} } };
+  const listed = (
+    value: number | 'disabled',
+    label: string,
+    row: (index: number) => Record<string, unknown>,
+  ): StubAnswer =>
+    value === 'disabled'
+      ? refused(label)
+      : {
+          data: {
+            entries: Array.from(
+              { length: Math.min(value, shown) },
+              (_, index) => row(index),
+            ),
+            ...(value > shown ? { cursor: 'bmV4dA==' } : {}),
+            observation: {},
+          },
+        };
+  const scheduledAt = (index: number) => ({
+    seconds: String(Math.floor(Date.now() / 1000) - 3_600 * (index + 1)),
+    nanos: 0,
+  });
   return {
     'standalone-activity.count': () =>
-      answer(activities, 'Standalone activities'),
+      counted(activities, 'Standalone activities'),
     'standalone-nexus.count': () =>
-      answer(nexus, 'Standalone Nexus operations'),
+      counted(nexus, 'Standalone Nexus operations'),
+    'standalone-activity.list': () =>
+      listed(activities, 'Standalone activities', (index) => {
+        const [status, statusCode] =
+          standaloneStatuses[index % standaloneStatuses.length]!;
+        return {
+          activityId: `send-receipt-${index + 1}`,
+          runId: runIdOf(300 + index),
+          activityType: 'SendReceipt',
+          taskQueue: 'orders',
+          status,
+          statusCode,
+          scheduledAt: scheduledAt(index),
+          ...(status === 'running'
+            ? {}
+            : {
+                closedAt: {
+                  seconds: String(
+                    Number(scheduledAt(index).seconds) + 42 * (index + 1),
+                  ),
+                  nanos: 0,
+                },
+              }),
+          observation: {},
+        };
+      }),
+    'standalone-nexus.list': () =>
+      listed(nexus, 'Standalone Nexus operations', (index) => {
+        const [status, statusCode] =
+          standaloneStatuses[index % standaloneStatuses.length]!;
+        return {
+          operationId: `settle-${index + 1}`,
+          runId: runIdOf(400 + index),
+          endpoint: 'payments',
+          service: 'billing',
+          operation: 'settle',
+          status,
+          statusCode,
+          scheduledAt: scheduledAt(index),
+          observation: {},
+        };
+      }),
   };
 }
 
@@ -406,6 +481,18 @@ export function baseHandlers(overrides: StubHandlers = {}): StubHandlers {
     }),
     ...overrides,
   };
+}
+
+/**
+ * Everything the Executions page reads, with no runs, for a spec that opens the Executions route
+ * as the page the shell sits around and stubs only the shell's own reads. A spec lists its own
+ * handlers after these so they win.
+ */
+export function executionsReadHandlers(): StubHandlers {
+  const { 'namespace.list': _namespaces, ...reads } = baseHandlers(
+    searchPages([[]]),
+  );
+  return reads;
 }
 
 export type ViewCall = {

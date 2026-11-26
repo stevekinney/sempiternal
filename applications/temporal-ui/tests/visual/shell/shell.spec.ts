@@ -7,7 +7,7 @@ import {
 
 defineVisualChecks({
   routeId: 'shell',
-  path: '/connections/local/namespaces/default/executions',
+  path: '/connections/local/namespaces/default/settings',
   fixture: async (page) => {
     await installGatewayStub(page, namespaceListHandler(['default', 'orders']));
   },

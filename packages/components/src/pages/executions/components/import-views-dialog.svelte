@@ -8,6 +8,7 @@
     DescriptionList,
     Modal,
     Select,
+    Text,
     Textarea,
   } from '@lostgradient/cinder';
   import { getTemporalTransport } from 'temporal-svelte';
@@ -182,17 +183,23 @@
           {
             term: 'Copied',
             definition: result.imported.length
-              ? result.imported.join(', ')
+              ? { type: 'code', value: result.imported.join(', ') }
               : 'None',
           },
           {
             term: 'Skipped',
             definition: result.skipped.length
-              ? `${result.skipped.join(', ')}. The namespace already has a view by that name, or it is a built-in view`
+              ? { type: 'code', value: result.skipped.join(', ') }
               : 'None',
           },
         ]}
       />
+      {#if result.skipped.length > 0}
+        <Text variant="caption" as="p">
+          A view is skipped when the namespace already has one by that name, or
+          the name is a built-in view.
+        </Text>
+      {/if}
     {/if}
   </div>
   {#snippet footer()}
@@ -207,8 +214,11 @@
 </Modal>
 
 <style>
+  /* One column that can shrink: a track sized to its widest content (a checksum, a line of JSON)
+     would push the dialog's content past its edge. */
   .form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--cinder-space-4);
   }
   .row {

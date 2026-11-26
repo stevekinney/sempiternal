@@ -37,8 +37,14 @@ import {
 
 type State = {
   name: string;
-  /** A state with a docked bar is measured and captured at the end of the page, where the bar sits in the flow. */
-  atEnd?: boolean;
+  /**
+   * A state whose point is what the viewport shows (a docked bar that stays at the bottom while
+   * the page scrolls behind it) is measured and captured as the viewport shows it, with the
+   * sticky shell header in place, not as a full page.
+   */
+  viewportOnly?: boolean;
+  /** A state that scrolled a dialog to reach what it shows keeps that scroll position. */
+  keepDialogScroll?: boolean;
   handlers: () => StubHandlers;
   at?: string;
   act?: (page: Page) => Promise<void>;
@@ -50,14 +56,17 @@ const failedOrders = savedView(
   604_800,
 );
 const dialog = (page: Page) => page.getByRole('dialog');
-const settle = async (page: Page, atEnd = false) => {
-  // A state that scrolled to reach its control is measured and captured from the top of the page,
-  // where the sticky header sits above the content and not over it. A docked bar is sticky, so it
-  // sits in the flow only at the end of the page, and that is where it is measured.
-  await page.evaluate(
-    (end) => window.scrollTo(0, end ? document.body.scrollHeight : 0),
-    atEnd,
-  );
+const settle = async (page: Page, keepDialogScroll = false) => {
+  // Every state is measured and captured from the top of the page. The sticky shell header sits
+  // above the content there and not over it, and it is never set aside for a measurement.
+  await page.evaluate((keep) => {
+    window.scrollTo(0, 0);
+    if (keep) return;
+    // A dialog's body scrolls inside it; a submit can leave it scrolled to a field, which would
+    // cut the first lines against the header.
+    for (const element of document.querySelectorAll('dialog[open] *'))
+      if (element.scrollTop > 0) element.scrollTop = 0;
+  }, keepDialogScroll);
   // A section that opens or a notice that appears can replace the node being measured, which ends
   // that measurement with an abort, so it is made again on the node that is there now.
   for (let attempt = 0; ; attempt += 1) {
@@ -109,7 +118,10 @@ const states: State[] = [
   },
   {
     name: 'first-use-empty',
-    handlers: () => searchBy(() => ({ data: { entries: [] } })),
+    handlers: () => ({
+      ...searchBy(() => ({ data: { entries: [] } })),
+      ...countHandler(() => 0),
+    }),
     act: async (page) => {
       await expect(
         page.getByRole('heading', { level: 2, name: 'No executions yet' }),
@@ -275,12 +287,26 @@ const states: State[] = [
   },
   {
     name: 'rows-selected',
-    // The bar is sticky, so it sits after the rows once the page is scrolled to its end, which is
-    // where a docked state is measured and captured.
-    atEnd: true,
-    handlers: () => searchPages([orders(3)]),
+    // The page is longer than the viewport, so the bar has to stay docked at the bottom of it.
+    viewportOnly: true,
+    handlers: () => searchPages([orders(12)]),
     act: async (page) => {
       for (const id of ['order-1', 'order-2', 'order-3'])
+        await page
+          .getByRole('checkbox', { name: `Select ${id}`, exact: true })
+          .check();
+      const bar = page.getByRole('group', { name: 'Selected runs' });
+      await expect(bar).toBeVisible();
+      await expect(bar).toBeInViewport({ ratio: 1 });
+    },
+  },
+  {
+    name: 'rows-partly-selected',
+    // Some rows and not all: the select-all control shows its mixed mark.
+    viewportOnly: true,
+    handlers: () => searchPages([orders(6)]),
+    act: async (page) => {
+      for (const id of ['order-1', 'order-2'])
         await page
           .getByRole('checkbox', { name: `Select ${id}`, exact: true })
           .check();
@@ -416,7 +442,7 @@ const states: State[] = [
     act: async (page) => {
       await page.getByRole('button', { name: 'Delete view' }).click();
       await expect(
-        page.getByRole('group', { name: /Delete the view failed-orders/ }),
+        page.getByRole('group', { name: 'Delete this view?' }),
       ).toBeVisible();
     },
   },
@@ -445,6 +471,7 @@ const states: State[] = [
   },
   {
     name: 'import-result',
+    keepDialogScroll: true,
     handlers: () => ({
       ...searchPages([orders(6)]),
       ...viewStore([failedOrders]).handlers,
@@ -500,29 +527,15 @@ for (const state of states) {
           await visit(page, state.at ?? path);
           await expect(page.locator('main')).toBeVisible();
           await state.act?.(page);
-          await settle(page, state.atEnd);
+          await settle(page, state.keepDialogScroll);
           // A dialog covers the viewport, so it is captured as the viewport shows it.
           const modal = (await page.locator('dialog[open]').count()) > 0;
-          if (!modal) {
-            // Scrolled to the end, the sticky shell header sits over the rows scrolled beneath it,
-            // which is what a sticky header does and not a fault of the page, so the page's own
-            // controls are measured with it set aside and it is put back for the capture.
-            const setAside = (hidden: boolean) =>
-              page.evaluate((value) => {
-                for (const bar of document.querySelectorAll(
-                  'header, [role="banner"]',
-                ))
-                  (bar as HTMLElement).style.visibility = value ? 'hidden' : '';
-              }, hidden);
-            if (state.atEnd) await setAside(true);
-            await assertNoOverlap(page);
-            if (state.atEnd) await setAside(false);
-          }
+          if (!modal) await assertNoOverlap(page);
           await page.screenshot({
             path: testInfo.outputPath(
               `executions-${state.name}-${viewport.name}-${colorScheme}.png`,
             ),
-            fullPage: !modal,
+            fullPage: !modal && state.viewportOnly !== true,
           });
         });
       });

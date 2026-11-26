@@ -6,6 +6,7 @@
   import {
     Button,
     Callout,
+    Checkbox,
     DataTable,
     DockedActionBar,
     FilterBar,
@@ -44,6 +45,7 @@
   import EnrichmentCell from './components/enrichment-cell.svelte';
   import SavedViewsBar from './components/saved-views-bar.svelte';
   import StartWorkflowDialog from './components/start-workflow-dialog.svelte';
+  import StandaloneList from './components/standalone-list.svelte';
   import TypedFilter from './components/typed-filter.svelte';
   import { countDetails, describeDetail } from './lib/enrichment.js';
   import {
@@ -155,6 +157,8 @@
   /** Whether the list is the whole namespace, so an empty one means nothing has run here yet. */
   const unfiltered = $derived((effectiveQuery ?? '') === '');
 
+  let segment = $state('workflows');
+
   // Counts come from Visibility, which can lag the server by a few seconds.
   const matching = createGatedRead({
     operation: countWorkflows,
@@ -205,9 +209,15 @@
   const activityCount = $derived(toCount(activities.result));
   const nexusCount = $derived(toCount(nexus.result));
   const format = (value: number) => value.toLocaleString('en-US');
+  // A count belongs to a list that was read: while the rows are loading or the read failed, the
+  // headline says nothing about them, so it carries no count.
+  // The line itself is always there, so the count arriving moves nothing.
   const description = $derived(
-    matchingCount === undefined
-      ? undefined
+    segment !== 'workflows' ||
+      reading ||
+      readError !== undefined ||
+      matchingCount === undefined
+      ? '\u00a0'
       : totalCount === undefined
         ? `${format(matchingCount)} match`
         : `${format(matchingCount)} of ${format(totalCount)} match`,
@@ -229,7 +239,6 @@
   });
   $effect(() => () => commands.dispose());
 
-  let segment = $state('workflows');
   let selected = $state<string[]>([]);
   let startOpen = $state(false);
   let started = $state<StartSummary | undefined>();
@@ -311,6 +320,9 @@
       ? undefined
       : `${base}?${new URLSearchParams({ [queryParameter]: query })}`;
   }
+  /** The server's own words, started with a capital so they read as a sentence. */
+  const sentenceCase = (message: string) =>
+    message.replace(/^./, (letter) => letter.toUpperCase());
   const quoted = (value: string) =>
     `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 
@@ -390,7 +402,9 @@
     {
       value: 'workflows',
       label: 'Workflows',
-      ...(totalCount === undefined ? {} : { count: totalCount }),
+      ...(reading || readError !== undefined || matchingCount === undefined
+        ? {}
+        : { count: matchingCount }),
     },
     {
       value: 'activities',
@@ -404,31 +418,13 @@
     },
   ]);
 
-  /** The standalone features are enabled separately, and a server that has not enabled one says so. */
-  const notEnabled = ['DISABLED', 'UNSUPPORTED'];
-  function standaloneState(
-    read: typeof activities,
-    count: number | undefined,
-  ): 'loading' | 'not-enabled' | 'none' | 'some' | 'failed' {
-    if (read.initialError !== undefined)
-      return notEnabled.includes(read.initialError.code)
-        ? 'not-enabled'
-        : 'failed';
-    if (count === undefined) return 'loading';
-    return count === 0 ? 'none' : 'some';
-  }
-
   async function loadMore() {
     await (source === 'view' ? viewRun.loadMore() : search.loadMore());
   }
 </script>
 
 <div class="page">
-  <PageHeader
-    headingLevel={1}
-    title="Executions"
-    {...description === undefined ? {} : { description }}
-  >
+  <PageHeader headingLevel={1} title="Executions" {description}>
     {#snippet actions()}
       {#if !firstUse}
         <Button
@@ -472,23 +468,26 @@
     onstarted={(summary) => (started = summary)}
   />
 
-  <SavedViewsBar
-    {views}
-    {commands}
-    active={source === 'view' || source === 'pending'
-      ? requestedView
-      : undefined}
-    query={draft}
-    {enrich}
-    run={{
-      sinceSeconds: viewRun.view?.sinceSeconds,
-      effectiveQuery: viewRun.effectiveQuery,
-      asOf: viewRun.asOf,
-    }}
-    onchoose={chooseView}
-    onenrich={setEnrich}
-    onremoved={() => chooseView(undefined)}
-  />
+  <!-- Saved views and the typed filter are queries over workflows. -->
+  {#if segment === 'workflows'}
+    <SavedViewsBar
+      {views}
+      {commands}
+      active={source === 'view' || source === 'pending'
+        ? requestedView
+        : undefined}
+      query={draft}
+      {enrich}
+      run={{
+        sinceSeconds: viewRun.view?.sinceSeconds,
+        effectiveQuery: viewRun.effectiveQuery,
+        asOf: viewRun.asOf,
+      }}
+      onchoose={chooseView}
+      onenrich={setEnrich}
+      onremoved={() => chooseView(undefined)}
+    />
+  {/if}
 
   <!-- Enter commits the query: a Visibility query is not valid until it is finished. -->
   <div role="presentation" onkeydown={onSearchKeydown}>
@@ -496,20 +495,23 @@
       aria-label="Execution filters"
       {segments}
       segmentValue={segment}
+      searchVisible={segment === 'workflows'}
       searchQuery={draft}
-      searchPlaceholder="Visibility query, such as WorkflowType = 'order'"
+      searchPlaceholder="Filter with a Visibility query"
       onSegmentChange={(value: string) => (segment = value)}
       onSearchChange={(query: string) => (draft = query)}
     />
   </div>
 
-  <TypedFilter
-    attributes={attributeList}
-    query={draft}
-    rejected={readError?.code === 'INVALID_INPUT'}
-    onadd={(predicate) =>
-      commit(draft.trim() ? `${draft.trim()} AND ${predicate}` : predicate)}
-  />
+  {#if segment === 'workflows'}
+    <TypedFilter
+      attributes={attributeList}
+      query={draft}
+      rejected={readError?.code === 'INVALID_INPUT'}
+      onadd={(predicate) =>
+        commit(draft.trim() ? `${draft.trim()} AND ${predicate}` : predicate)}
+    />
+  {/if}
 
   {#if segment === 'workflows'}
     {#if scheduledBy !== undefined}
@@ -537,10 +539,12 @@
 
     {#if readError}
       {#if readError.code === 'INVALID_INPUT'}
-        <Callout variant="warning" title="The server did not accept this query">
-          <ErrorMessage message={readError.message} code={readError.code}>
-            No rows are shown. Your query is still in the filter above: change
-            it and press Enter.
+        <Callout variant="danger" title="The server did not accept this query">
+          <ErrorMessage
+            message="No rows are shown. Your query is still in the filter above: change it and press Enter."
+            code={readError.code}
+          >
+            The server said: {sentenceCase(readError.message)}
           </ErrorMessage>
         </Callout>
       {:else}
@@ -555,7 +559,7 @@
       {/if}
     {:else}
       {#if refreshError}
-        <Callout variant="warning" title="The list could not be refreshed">
+        <Callout variant="danger" title="The list could not be refreshed">
           <ErrorMessage message={refreshError.message} code={refreshError.code}>
             The rows below are from the last successful read.
           </ErrorMessage>
@@ -568,7 +572,7 @@
           kind: 'table',
           labels: ['Workflow ID', 'Run', 'Type', 'Status', 'Duration'],
           rows: 12,
-          row: [41, 167],
+          row: [41, 142],
         }}
         empty={unfiltered
           ? {
@@ -592,6 +596,20 @@
             }}
       >
         <div class="results">
+          {#if phone.current}
+            <!-- The stacked cards have no header row to hold select-all, so it is a row of its own. -->
+            <div class="select-all">
+              <Checkbox
+                id="select-all-runs"
+                label={`Select all ${rows.length} runs shown`}
+                checked={selected.length === rows.length}
+                indeterminate={selected.length > 0 &&
+                  selected.length < rows.length}
+                onValueChange={(next) =>
+                  (selected = next ? rows.map((row) => row.id) : [])}
+              />
+            </div>
+          {/if}
           <DataTable
             caption="Workflow executions"
             {columns}
@@ -660,50 +678,11 @@
       </StateGate>
     {/if}
   {:else}
-    {@const activity = segment === 'activities'}
-    {@const read = activity ? activities : nexus}
-    {@const count = activity ? activityCount : nexusCount}
-    {@const state = standaloneState(read, count)}
-    {@const noun = activity ? 'activities' : 'Nexus operations'}
-    {#if state === 'failed' && read.initialError}
-      <Callout
-        variant="warning"
-        title={`Standalone ${noun} could not be counted`}
-      >
-        <ErrorMessage
-          message={read.initialError.message}
-          code={read.initialError.code}
-        />
-      </Callout>
-    {:else}
-      <StateGate
-        state={state === 'loading'
-          ? 'loading'
-          : state === 'none'
-            ? 'empty'
-            : 'loaded'}
-        noun={`standalone ${noun}`}
-        shape={{ kind: 'blocks', blocks: [{ height: [24, 24], lines: 1 }] }}
-        empty={{
-          title: `No standalone ${noun} yet`,
-          description: `None exist in this namespace.`,
-          icon: emptyIcon as Snippet,
-        }}
-      >
-        {#if state === 'not-enabled'}
-          <Text>
-            Standalone {noun} are a separately enabled server feature. This server
-            does not enable it.
-          </Text>
-        {:else}
-          <Text>
-            {format(count ?? 0)} standalone {noun}
-            {count === 1 ? 'exists' : 'exist'} in this namespace. Each opens from
-            a link to it.
-          </Text>
-        {/if}
-      </StateGate>
-    {/if}
+    <StandaloneList
+      kind={segment === 'activities' ? 'activities' : 'nexus'}
+      count={segment === 'activities' ? activityCount : nexusCount}
+      icon={emptyIcon as Snippet}
+    />
   {/if}
 </div>
 
@@ -758,25 +737,8 @@
   .results {
     min-inline-size: 0;
   }
-  /* A stacked row stretches its title link over the whole row, and the selection checkbox's 44px
-     hit area sits on the link's last line, so on a phone a press on the checkbox landed on the
-     link. The checkbox sits above the link. Cinder also leaves the hidden
-     header's select-all checkbox on top of the first row's title; the stacked cards have their own
-     checkbox each, so the header one is taken out. Cinder owns the stacked layout; both rules go
-     when its stacked rows do this themselves. */
-  .results
-    :global(
-      .cinder-table[data-cinder-stack-card] .cinder-table__cell--selection
-    ) {
-    position: relative;
-    z-index: 1;
-  }
-  .results
-    :global(
-      .cinder-table[data-cinder-stack-card]
-        .cinder-table__header-cell--selection
-    ) {
-    display: none;
+  .select-all {
+    padding-block-end: var(--cinder-space-2);
   }
   .page {
     display: grid;

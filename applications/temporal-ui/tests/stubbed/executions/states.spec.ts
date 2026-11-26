@@ -21,6 +21,7 @@ import {
   expectQuery,
   open,
   rowCount,
+  searchField,
   table,
   typeQuery,
 } from './support.ts';
@@ -56,7 +57,7 @@ test('[executions] a query the server rejects shows the server message and keeps
   );
   await typeQuery(page, "Nope = 'x'");
   await expect(
-    page.getByText('invalid query: unable to find SearchAttribute "Nope"'),
+    page.getByText('Invalid query: unable to find SearchAttribute "Nope"'),
   ).toBeVisible();
   // The server's answer says it once; the filter's own prediction does not repeat it.
   await expect(
@@ -209,7 +210,7 @@ test('[executions] a clause on an attribute the namespace does not report shows 
   ).toBe(false);
 });
 
-test('[executions] the standalone segments show their counts and say when the server does not enable them', async ({
+test('[executions] the standalone segments list what exists, drop the workflow filter and say when the server does not enable them', async ({
   page,
 }) => {
   const stub = await open(page, {
@@ -218,26 +219,28 @@ test('[executions] the standalone segments show their counts and say when the se
   });
   // The segment names its count, so choosing it by a label that holds the 7 proves it is shown.
   await chooseSegment(page, /Standalone activities\W+7/);
-  await expect(
-    page.getByText('7 standalone activities exist in this namespace.'),
-  ).toBeVisible();
-  await expect(page.getByText('separately enabled server feature')).toHaveCount(
-    0,
-  );
+  const activities = page.getByRole('table', {
+    name: 'Standalone activities',
+  });
+  await expect(activities).toContainText('send-receipt-1');
+  await expect(activities).toContainText('SendReceipt');
+  await expect(page.getByText('Showing the first 3 of 7.')).toBeVisible();
+  // A Visibility query and its attribute filter describe workflows, not standalone activities.
+  await expect(page.getByRole('searchbox')).toHaveCount(0);
   await chooseSegment(page, /Nexus operations/);
-  await expect(
-    page.getByText(
-      'Standalone Nexus operations are a separately enabled server feature. This server does not enable it.',
-    ),
-  ).toBeVisible();
+  await expect(page.locator('[data-read-failure="DISABLED"]')).toBeVisible();
   const asked = stub.requests.map((request) => request.operation);
   expect(asked).toContain('standalone-activity.count');
+  expect(asked).toContain('standalone-activity.list');
   expect(asked).toContain('standalone-nexus.count');
+  expect(asked).toContain('standalone-nexus.list');
   expect(asked).not.toContain('archival.workflow-search');
   expect(asked).not.toContain('workflow.signal-with-start');
+  await chooseSegment(page, /Workflows/);
+  await searchField(page);
 });
 
-test('[executions] a standalone segment with none says so, and enabled features do not show the not-enabled copy', async ({
+test('[executions] a standalone segment with none says so as an empty list', async ({
   page,
 }) => {
   await open(page, {
@@ -246,15 +249,12 @@ test('[executions] a standalone segment with none says so, and enabled features 
   });
   await chooseSegment(page, /Standalone activities/);
   await expect(
-    page.getByRole('heading', { name: 'No standalone activities yet' }),
+    page.getByRole('heading', { name: 'No standalone activities' }),
   ).toBeVisible();
   await chooseSegment(page, /Nexus operations/);
   await expect(
-    page.getByRole('heading', { name: 'No standalone Nexus operations yet' }),
+    page.getByRole('heading', { name: 'No standalone Nexus operations' }),
   ).toBeVisible();
-  await expect(page.getByText('separately enabled server feature')).toHaveCount(
-    0,
-  );
 });
 
 test('[executions] selected rows dock a Start a batch link whose address carries exactly the selected workflow ids', async ({
@@ -289,6 +289,25 @@ test('[executions] selected rows dock a Start a batch link whose address carries
   await expect(page.getByRole('group', { name: 'Selected runs' })).toHaveCount(
     0,
   );
+});
+
+test('[executions] select-all selects every row shown, on a wide screen and on a phone, and clears them again', async ({
+  page,
+}) => {
+  await open(page, searchPages([orders(4)]));
+  await expect(rowCount(page)).toHaveCount(4);
+  const all = page.getByRole('checkbox', { name: /^Select all/ });
+  await expect(all).toHaveCount(1);
+  await all.check();
+  const bar = page.getByRole('group', { name: 'Selected runs' });
+  await expect(bar).toContainText('4 selected');
+  await page.getByRole('checkbox', { name: 'Select order-2' }).uncheck();
+  await expect(bar).toContainText('3 selected');
+  await expect(all).toHaveJSProperty('indeterminate', true);
+  await all.check();
+  await expect(bar).toContainText('4 selected');
+  await all.uncheck();
+  await expect(bar).toHaveCount(0);
 });
 
 const bulk = (count: number) =>
@@ -445,6 +464,9 @@ test('[executions] while the runs are read it shows a table-shaped placeholder a
       .getByRole('columnheader'),
   ).toHaveText(['Workflow ID', 'Run', 'Type', 'Status', 'Duration']);
   await expect(page.getByText(/^Reading /)).toHaveCount(0);
+  // The headline counts a list that was read, so while it loads the line holds its place and
+  // says nothing.
+  await expect(page.getByText(/\d+ (of \d+ )?match/)).toHaveCount(0);
   const top = (selector: string) =>
     page.evaluate(
       (value) => document.querySelector(value)?.getBoundingClientRect().top,
@@ -459,6 +481,25 @@ test('[executions] while the runs are read it shows a table-shaped placeholder a
   await expect(rowCount(page)).toHaveCount(25);
   expect(await top('h1')).toBe(before.heading);
   expect(await top('[aria-label="Execution filters"]')).toBe(before.filters);
+  await expect(page.getByText('42 of 42 match')).toBeVisible();
+});
+
+test('[executions] a failed read carries no count in the headline', async ({
+  page,
+}) => {
+  await open(
+    page,
+    searchBy(() => ({
+      error: {
+        code: 'UNAVAILABLE',
+        message: 'Temporal is down',
+        retry: 'safe-to-retry',
+        outcome: 'not-dispatched',
+      },
+    })),
+  );
+  await expect(page.locator('[data-read-failure="UNAVAILABLE"]')).toBeVisible();
+  await expect(page.getByText(/match$/)).toHaveCount(0);
 });
 
 test('[executions] a namespace with no runs is an empty state in the content column that carries the one Start action', async ({
@@ -479,6 +520,15 @@ test('[executions] a namespace with no runs is an empty state in the content col
   const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
   const box = await state.boundingBox();
   expect(box?.x).toBeCloseTo(heading?.x ?? -1, 0);
+  // The words and the action start on the same left edge as the heading, not centred in the column.
+  const title = await state
+    .getByRole('heading', { level: 2, name: 'No executions yet' })
+    .boundingBox();
+  const action = await state
+    .getByRole('button', { name: 'Start workflow' })
+    .boundingBox();
+  expect(title?.x).toBeCloseTo(heading?.x ?? -1, 0);
+  expect(action?.x).toBeCloseTo(heading?.x ?? -1, 0);
   await state.getByRole('button', { name: 'Start workflow' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });

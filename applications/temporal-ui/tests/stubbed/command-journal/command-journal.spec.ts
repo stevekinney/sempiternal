@@ -7,6 +7,7 @@ import {
   unconfirmedWorkflowId,
   type JournalStubOptions,
 } from '../../fixtures/command-journal/journal-stubs.ts';
+import { executionsReadHandlers } from '../../fixtures/executions/stub-data.ts';
 import { installGatewayStub } from '../../support/gateway-stub.ts';
 import { visit } from '../../support/navigation.ts';
 import {
@@ -19,7 +20,10 @@ async function open(
   options: JournalStubOptions = {},
   commands: readonly unknown[] = tabCommands,
 ) {
-  const stub = await installGatewayStub(page, journalHandlers(options));
+  const stub = await installGatewayStub(page, {
+    ...executionsReadHandlers(),
+    ...journalHandlers(options),
+  });
   await seedTabCommands(page, commands);
   await visit(page, journalPath);
   await expect(
@@ -71,8 +75,9 @@ test('[command-journal] an unconfirmed start without a run ID shows Unresolved: 
   );
   await link.click();
   await expect(
-    page.locator('[data-route-status="unbuilt"][data-route-id="executions"]'),
+    page.getByRole('heading', { level: 1, name: 'Executions' }),
   ).toBeVisible();
+  await expect(page).toHaveURL(/query=WorkflowId/);
 });
 
 test('[command-journal] an unknown outcome offers reconcile before retry and no retry control', async ({

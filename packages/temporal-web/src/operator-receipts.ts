@@ -4,7 +4,7 @@ import { constants } from 'node:fs';
 import { link, lstat, mkdir, open, opendir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { protocolVersion } from './protocol.js';
+import { protocolVersion, startReceiptSchema } from './protocol.js';
 import { TemporalOperationError } from './protocol.js';
 import type { OperationEnvelope } from './protocol.js';
 import { storedReceiptOperations } from './operation-recovery.js';
@@ -13,11 +13,7 @@ import { installOperation } from './server/execute.js';
 import type { CallContext } from './server/execute.js';
 import { workflowOperations } from './workflow.js';
 
-export const startReceiptSchema = z.strictObject({
-  operationId: z.string(),
-  requestId: z.string(),
-  runId: z.string().optional(),
-});
+export { startReceiptSchema };
 type StartReceipt = z.infer<typeof startReceiptSchema>;
 export type OperatorEnvelope = OperationEnvelope<unknown> & {
   receipt?: StartReceipt;
