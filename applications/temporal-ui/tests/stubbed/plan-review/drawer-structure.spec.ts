@@ -459,16 +459,16 @@ test('[plan-review] while a review is open the page rail folds into the menu bel
     await installGatewayStub(page, target.handlers());
     await visit(page, target.path);
     const { rail, menu } = pagesRail(page);
-    // Closed: the rail shows at 900px and wider, and no menu button is needed.
-    await expect(menu).toHaveCount(0);
+    // Closed: the rail shows at 900px and wider, and the menu button is not shown.
+    await expect(menu).toBeHidden();
     await expect(rail).toBeVisible();
     await page.getByRole('button', { name: target.opener }).click();
     await expect(page.locator('[data-plan-review]')).toBeVisible();
     if (width < 1500) {
       await expect(menu).toBeVisible();
-      await expect(rail).toHaveCount(0);
+      await expect(rail).toBeHidden();
     } else {
-      await expect(menu).toHaveCount(0);
+      await expect(menu).toBeHidden();
       await expect(rail).toBeVisible();
     }
     // The page leaves the drawer its room: the main column ends before the drawer begins.
@@ -518,7 +518,9 @@ test('[plan-review] opening another row while a review is open moves the review 
   if (wide) {
     await expect(page.locator('.shell[data-review]')).toHaveCount(1);
     const width = page.viewportSize()?.width ?? 1280;
-    await expect(page.locator('.rail')).toHaveCount(width < 1500 ? 0 : 1);
+    const rail = page.locator('.shell > .body > .rail');
+    if (width < 1500) await expect(rail).toBeHidden();
+    else await expect(rail).toBeVisible();
   }
 });
 

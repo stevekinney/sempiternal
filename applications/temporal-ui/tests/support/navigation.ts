@@ -25,3 +25,15 @@ export async function reload(page: Page): Promise<Response | null> {
   if (response === null || response.ok()) await hydrated(page);
   return response;
 }
+
+/**
+ * Navigates a page that runs no script and returns once the server's HTML has loaded. With
+ * JavaScript off nothing hydrates, so `visit` would wait for a mark that never comes. It is for
+ * specs that read the server's first paint and for nothing that uses a control.
+ */
+export async function visitServerRendered(
+  page: Page,
+  path: string,
+): Promise<Response | null> {
+  return page.goto(path, { waitUntil: 'load' });
+}

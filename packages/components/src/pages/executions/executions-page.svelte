@@ -755,6 +755,15 @@
     display: grid;
     gap: var(--cinder-space-4);
   }
+  /* Cinder's FilterBar chooses its phone form in script, so the server's HTML is the wide form
+     with the search field squeezed to no width, its input and button spilling 25px past the page
+     edge at 390px. Until the app runs, the squeezed field is clipped to its own box. See
+     documentation/temporal-ui/cinder-changes.md. */
+  :global(html:not([data-temporal-ui-hydrated]))
+    .page
+    :global(.cinder-filter-bar__search) {
+    overflow: clip;
+  }
   /* A stacked row's selection checkbox sits on the title's line at the trailing edge instead of a
      line of its own, above the title link Cinder stretches over the whole row. The cards have a
      select-all row of their own on this page, so the visually hidden header checkbox, which Cinder

@@ -8,14 +8,6 @@
 
   let { shape }: { shape: 'open' | 'closed' | 'closed-failed' } = $props();
   const closed = $derived(shape !== 'open');
-  let narrow = $state(false);
-  $effect(() => {
-    const media = matchMedia('(max-width: 699px)');
-    const sync = () => (narrow = media.matches);
-    sync();
-    media.addEventListener('change', sync);
-    return () => media.removeEventListener('change', sync);
-  });
 </script>
 
 {#snippet facts(count: number)}
@@ -65,11 +57,14 @@
           </div>
         {:else}
           <div class="block headline" data-shape-block="headline">
-            <Skeleton
-              height="35px"
-              width={narrow ? '100%' : 'min(30rem, 100%)'}
-            />
-            {#if narrow}<Skeleton height="35px" width="62%" />{/if}
+            <!-- The phone's second line and the single wide line are both in the page; the width
+                 decides which one shows, so the server's first paint is already right. -->
+            <div class="headline-line">
+              <Skeleton height="35px" width="100%" />
+            </div>
+            <div class="headline-second">
+              <Skeleton height="35px" width="62%" />
+            </div>
           </div>
           <div class="block pending" data-shape-block="pending">
             <Skeleton height="1.125rem" width="16rem" />
@@ -91,7 +86,8 @@
             <Skeleton height="1rem" width="9rem" />
           </div>
           <div class="block source" data-shape-block="source">
-            <Skeleton lines={narrow ? 2 : 1} width="min(44rem, 100%)" />
+            <div class="source-wide"><Skeleton lines={1} width="100%" /></div>
+            <div class="source-narrow"><Skeleton lines={2} width="100%" /></div>
           </div>
           <div class="below" data-shape-block="details">
             <Skeleton height="54px" width="100%" />
@@ -158,6 +154,17 @@
   .headline {
     block-size: 35.7px;
   }
+  .headline-line {
+    inline-size: min(30rem, 100%);
+  }
+  .headline-second,
+  .source-narrow {
+    display: none;
+  }
+  .source-wide,
+  .source-narrow {
+    inline-size: min(44rem, 100%);
+  }
   .pending {
     block-size: 91.3px;
   }
@@ -211,6 +218,19 @@
   @media (max-width: 699px) {
     .headline {
       block-size: 70.9px;
+    }
+    .headline-line {
+      inline-size: 100%;
+    }
+    .headline-second {
+      display: block;
+      inline-size: 100%;
+    }
+    .source-wide {
+      display: none;
+    }
+    .source-narrow {
+      display: block;
     }
     .source {
       block-size: 54.2px;

@@ -410,6 +410,32 @@
     block-size: var(--block);
     overflow: hidden;
   }
+  /* Cinder stacks a table into cards in script, so the server's loading table is the wide one and
+     on a phone its column labels print over each other until the app runs. Until then, below the
+     stacking width, the placeholder is one bar per row at the stacked row's height: no header, no
+     columns. Once the app runs Cinder's stacked placeholder takes over at the same height. See
+     documentation/temporal-ui/cinder-changes.md. */
+  @media (max-width: 639px) {
+    :global(html:not([data-temporal-ui-hydrated])) .loading :global(thead) {
+      display: none;
+    }
+    :global(html:not([data-temporal-ui-hydrated]))
+      .loading
+      :global(.cinder-table__body .cinder-table__row) {
+      display: block;
+    }
+    :global(html:not([data-temporal-ui-hydrated]))
+      .loading
+      :global(.cinder-table__body .cinder-table__row > td) {
+      display: none;
+    }
+    :global(html:not([data-temporal-ui-hydrated]))
+      .loading
+      :global(.cinder-table__body .cinder-table__row > th) {
+      display: block;
+      vertical-align: top;
+    }
+  }
   @media (max-width: 699px) {
     .select-all-room {
       display: block;

@@ -24,7 +24,11 @@
   } = $props();
 
   let width = $state(640);
-  let coarse = $state(false);
+  // The frontier is drawn from what the run read, which arrives after hydration, so it is only ever
+  // created in a browser and starts from the real pointer instead of from a guess that flips.
+  const pointer =
+    typeof matchMedia === 'function' ? matchMedia('(pointer: coarse)') : null;
+  let coarse = $state(pointer?.matches ?? false);
   $effect(() => {
     const media = matchMedia('(pointer: coarse)');
     const sync = () => (coarse = media.matches);

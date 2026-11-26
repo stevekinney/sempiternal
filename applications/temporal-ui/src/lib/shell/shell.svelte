@@ -25,13 +25,18 @@
 
   const scope = $derived(scopeOf(pathname));
   const model = $derived(buildNavigation(scope, profiles));
+  // The layout is decided by the stylesheet, never by these: the structure below is rendered once
+  // and `@media` rules show the page rail, the menu button and the drawer's room, so the server's
+  // first paint is right at every width. The two queries only close the drawer when the window
+  // grows past the width where the pages stand in the menu. That is behaviour, and it is safe to
+  // start false: a closed drawer stays closed.
   const narrow = new MediaQuery('max-width: 899px', false);
+  const medium = new MediaQuery('max-width: 1499px', false);
   // Below 1500px a review beside the page leaves too little room for the page rail as well, so
   // while a review is open the pages move into the menu, the way they do on a phone.
-  const medium = new MediaQuery('max-width: 1499px', false);
-  const compact = new MediaQuery('max-width: 1279px', false);
-  const reviewOpen = $derived(reviewPanel.open && !narrow.current);
-  const railless = $derived(narrow.current || (reviewOpen && medium.current));
+  const railless = $derived(
+    narrow.current || (reviewPanel.open && medium.current),
+  );
 
   let drawerOpen = $state(false);
   let menuAnchor = $state<HTMLElement | null>(null);
@@ -51,12 +56,8 @@
   }
 </script>
 
-<div
-  class="shell"
-  data-review={reviewOpen ? '' : undefined}
-  style:--review-width={compact.current ? '384px' : '448px'}
->
-  <header class="top" class:narrow={narrow.current}>
+<div class="shell" data-review={reviewPanel.open ? '' : undefined}>
+  <header class="top">
     <div class="brand">
       <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
         <circle
@@ -80,57 +81,48 @@
         scope.connectionId !== undefined &&
         navigate(namespaceTarget(pathname, scope.connectionId, name))}
     />
-    {#if railless}
-      <span bind:this={menuAnchor} class="menu-anchor">
-        <Button
-          iconOnly
-          variant="ghost"
-          size="lg"
-          label={phoneNavigationLabel}
-          aria-haspopup="dialog"
-          aria-expanded={drawerOpen}
-          onclick={() => (drawerOpen = true)}
-        >
-          {#snippet leadingIcon()}
-            <svg
-              viewBox="0 0 24 24"
-              width="16"
-              height="16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              aria-hidden="true"
-            >
-              <path d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          {/snippet}
-        </Button>
-      </span>
-    {/if}
+    <span bind:this={menuAnchor} class="menu-anchor">
+      <Button
+        iconOnly
+        variant="ghost"
+        size="lg"
+        label={phoneNavigationLabel}
+        aria-haspopup="dialog"
+        aria-expanded={drawerOpen}
+        onclick={() => (drawerOpen = true)}
+      >
+        {#snippet leadingIcon()}
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        {/snippet}
+      </Button>
+    </span>
   </header>
 
-  <div class="body" class:narrow={railless}>
-    {#if railless}
-      <Drawer
-        bind:open={drawerOpen}
-        title={phoneNavigationLabel}
-        placement="left"
-        size="md"
-        triggerRef={menuAnchor?.querySelector('button') ?? null}
-        closeIconLabel="Close navigation"
-      >
-        <div
-          class="drawer-body"
-          role="presentation"
-          onclick={closeOnPageChoice}
-        >
-          <Navigation {model} />
-        </div>
-      </Drawer>
-    {:else}
-      <div class="rail"><Navigation {model} /></div>
-    {/if}
+  <div class="body">
+    <Drawer
+      bind:open={drawerOpen}
+      title={phoneNavigationLabel}
+      placement="left"
+      size="md"
+      triggerRef={menuAnchor?.querySelector('button') ?? null}
+      closeIconLabel="Close navigation"
+    >
+      <div class="drawer-body" role="presentation" onclick={closeOnPageChoice}>
+        <Navigation {model} />
+      </div>
+    </Drawer>
+    <div class="rail"><Navigation {model} /></div>
     <main id="main">{@render children()}</main>
   </div>
 </div>
@@ -145,15 +137,24 @@
     flex-direction: column;
     gap: var(--cinder-space-5);
   }
-  /* A review open beside the list takes the viewport's right edge; the page leaves that room. */
-  .shell[data-review] {
-    padding-inline-end: max(
-      var(--cinder-space-4),
-      calc(
-        var(--review-width) + var(--cinder-space-5) -
-          (100vw - min(100vw, 1320px)) / 2
-      )
-    );
+  /* A review open beside the list takes the viewport's right edge; the page leaves that room. The
+     review is a modal sheet below 900px and takes none. It is a little narrower below 1280px. */
+  @media (min-width: 900px) {
+    .shell[data-review] {
+      --review-width: 448px;
+      padding-inline-end: max(
+        var(--cinder-space-4),
+        calc(
+          var(--review-width) + var(--cinder-space-5) -
+            (100vw - min(100vw, 1320px)) / 2
+        )
+      );
+    }
+  }
+  @media (min-width: 900px) and (max-width: 1279px) {
+    .shell[data-review] {
+      --review-width: 384px;
+    }
   }
   /* One row of app chrome. Every item centres on the row, so the brand, the scope control and the
      menu button share one centre line at every pointer. */
@@ -169,18 +170,22 @@
     border-block-end: var(--cinder-border-width) solid
       var(--cinder-border-muted);
   }
-  .top.narrow {
-    gap: var(--cinder-space-2);
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--cinder-surface-canvas);
-    padding-block-start: var(--cinder-space-2);
-    margin-block-start: calc(var(--cinder-space-2) * -1);
+  /* On a phone the header stays in view for the whole page. */
+  @media (max-width: 899px) {
+    .top {
+      gap: var(--cinder-space-2);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--cinder-surface-canvas);
+      padding-block-start: var(--cinder-space-2);
+      margin-block-start: calc(var(--cinder-space-2) * -1);
+    }
   }
-  /* The menu button sits at the end of the row whenever the pages are in the menu, on a phone or
-     while a review has taken the page rail's room. */
+  /* The menu button is in the page only to be shown where the pages are in the menu: on a phone,
+     or while a review has taken the page rail's room. It sits at the end of the row. */
   .menu-anchor {
+    display: none;
     margin-inline-start: auto;
   }
   .brand {
@@ -221,9 +226,31 @@
     gap: var(--cinder-space-7);
     align-items: start;
   }
-  .body.narrow {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--cinder-space-4);
+  /* The pages stand in the menu below 900px, and below 1500px while a review is open, where the
+     review beside the page leaves too little room for the page rail as well. */
+  @media (max-width: 899px) {
+    .menu-anchor {
+      display: inline;
+    }
+    .body {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--cinder-space-4);
+    }
+    .rail {
+      display: none;
+    }
+  }
+  @media (max-width: 1499px) {
+    .shell[data-review] .menu-anchor {
+      display: inline;
+    }
+    .shell[data-review] .body {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--cinder-space-4);
+    }
+    .shell[data-review] .rail {
+      display: none;
+    }
   }
   .rail {
     position: sticky;
