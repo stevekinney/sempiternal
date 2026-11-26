@@ -6,7 +6,7 @@
     "#lib/*": "./src/lib/*"
   },
   "scripts": {
-    "dev": "node ../../tooling/ensure-cinder-generated.ts --check && node ../../tooling/generate-ui-registry.ts && vite dev",
+    "dev": "node ../../tooling/ensure-cinder-generated.ts --check && node ../../tooling/generate-ui-registry.ts && node ../../tooling/dev-temporal-ui.ts",
     "build": "node ../../tooling/ensure-cinder-generated.ts --check && node ../../tooling/generate-ui-registry.ts && vite build",
     "preview": "vite preview",
     "typecheck": "node ../../tooling/ensure-cinder-generated.ts --check && node ../../tooling/generate-ui-registry.ts && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",

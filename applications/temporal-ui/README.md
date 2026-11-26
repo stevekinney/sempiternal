@@ -2,6 +2,14 @@
 
 The SvelteKit application that hosts the `temporal-ui` kit against the Temporal gateway.
 
+## Running the dev server
+
+```sh
+pnpm --filter temporal-ui run dev
+```
+
+The application imports the kit from `packages/components/dist`, not from its source. The dev script (`tooling/dev-temporal-ui.ts`) therefore builds the kit once, then runs `svelte-package --watch` beside `vite dev`, so an edit to a kit page or component reaches the running server without a manual `pnpm --filter @temporal-toolkit/components build`. Stopping the script stops both processes. The kit's `package.json` exports and the generated registry are not watched: after changing either, restart the dev server.
+
 ## Running the built server
 
 The production build uses `@sveltejs/adapter-node`. Commands and gateway reads are checked against the request's public origin, and adapter-node assumes `https://<host>` unless you tell it otherwise. Always set `ORIGIN` to the address the browser opens:
