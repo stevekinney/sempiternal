@@ -1,8 +1,8 @@
 <script lang="ts">
   // The standalone segments of Executions: the standalone activities or Nexus operations of the
   // namespace, as a list with the same columns and states as the workflow table. Only the first
-  // page is read, and the footnote says so when there are more.
-  import { DataTable, Link } from '@lostgradient/cinder';
+  // page is read, and the pager line under it says how many exist.
+  import { Callout, DataTable, Link, LoadMore } from '@lostgradient/cinder';
   import type {
     DataTableCellContext,
     DataTableColumn,
@@ -11,7 +11,6 @@
   import type { Snippet } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
   import { approximateMilliseconds, type PreciseTime } from 'temporal-web';
-  import Footnote from '../../../components/footnote.svelte';
   import ReadFailure from '../../../components/read-failure.svelte';
   import StateGate from '../../../components/state-gate.svelte';
   import StatusBadge from '../../../components/status-badge.svelte';
@@ -112,7 +111,6 @@
       duration: duration(entry.scheduledAt, entry.closedAt),
     }));
   });
-  const more = $derived(read.result?.data.cursor !== undefined);
 
   const columns = $derived<DataTableColumn[]>([
     {
@@ -125,6 +123,7 @@
     {
       key: 'type',
       label: kind === 'activities' ? 'Type' : 'Service and operation',
+      monospace: true,
     },
     { key: 'status', label: 'Status' },
     { key: 'duration', label: 'Duration', align: 'end' },
@@ -155,7 +154,19 @@
   }
 </script>
 
-{#if read.initialError}
+{#if read.initialError?.code === 'DISABLED'}
+  <!-- The server decides whether these exist at all, so the page says the feature is separate before
+       anything else, and that nothing is listed because this server has not enabled it. -->
+  <div data-read-failure="DISABLED">
+    <Callout
+      variant="info"
+      title={`${heading} are a separately enabled server feature`}
+    >
+      This server has not enabled them, so there is nothing to list. Enable the
+      feature on the server and they appear here.
+    </Callout>
+  </div>
+{:else if read.initialError}
   <ReadFailure
     error={read.initialError}
     {heading}
@@ -199,12 +210,17 @@
           {/if}
         {/snippet}
       </DataTable>
-      {#if more && count !== undefined}
-        <Footnote>
-          Showing the first {rows.length} of {count.toLocaleString('en-US')}.
-        </Footnote>
-      {/if}
     </div>
+    <LoadMore
+      hasMore={false}
+      loadedCount={rows.length}
+      {...count === undefined
+        ? {}
+        : { totalCount: Math.max(count, rows.length) }}
+      countNoun={noun}
+      itemLabel={noun}
+      onLoadMore={() => undefined}
+    />
   </StateGate>
 {/if}
 

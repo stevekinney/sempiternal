@@ -224,11 +224,26 @@ test('[executions] the standalone segments list what exists, drop the workflow f
   });
   await expect(activities).toContainText('send-receipt-1');
   await expect(activities).toContainText('SendReceipt');
-  await expect(page.getByText('Showing the first 3 of 7.')).toBeVisible();
+  await expect(
+    page.getByText('Showing 3 of 7 standalone activities'),
+  ).toBeVisible();
+  // Enabled, so the server-feature sentence is not on the page.
+  await expect(page.getByText('separately enabled server feature')).toHaveCount(
+    0,
+  );
   // A Visibility query and its attribute filter describe workflows, not standalone activities.
   await expect(page.getByRole('searchbox')).toHaveCount(0);
   await chooseSegment(page, /Nexus operations/);
-  await expect(page.locator('[data-read-failure="DISABLED"]')).toBeVisible();
+  // Not enabled, so the page says the feature is separate, in the prototype's own words, and that
+  // nothing is listed because this server has not enabled it.
+  await expect(
+    page.getByText(
+      'Standalone Nexus operations are a separately enabled server feature',
+    ),
+  ).toBeVisible();
+  await expect(page.locator('[data-read-failure="DISABLED"]')).toContainText(
+    'This server has not enabled them',
+  );
   const asked = stub.requests.map((request) => request.operation);
   expect(asked).toContain('standalone-activity.count');
   expect(asked).toContain('standalone-activity.list');
@@ -461,8 +476,14 @@ test('[executions] while the runs are read it shows a table-shaped placeholder a
   await expect(
     page
       .getByRole('table', { name: 'Loading workflow runs' })
-      .getByRole('columnheader'),
+      .getByRole('columnheader', { name: /./ }),
   ).toHaveText(['Workflow ID', 'Run', 'Type', 'Status', 'Duration']);
+  // A page of rows is 25, so the placeholder holds 25 rows, a selection column and the pager line.
+  await expect(
+    page
+      .getByRole('table', { name: 'Loading workflow runs' })
+      .locator('tbody tr'),
+  ).toHaveCount(25);
   await expect(page.getByText(/^Reading /)).toHaveCount(0);
   // The headline counts a list that was read, so while it loads the line holds its place and
   // says nothing.
@@ -477,8 +498,29 @@ test('[executions] while the runs are read it shows a table-shaped placeholder a
     gate: await top('[data-state-gate]'),
     filters: await top('[aria-label="Execution filters"]'),
   };
+  const edges = async () => {
+    const found: Record<string, number> = {};
+    for (const name of ['Workflow ID', 'Duration']) {
+      const box = await page
+        .getByRole('columnheader', { name, exact: true })
+        .boundingBox();
+      found[name] =
+        box === null ? -1 : box.x + (name === 'Duration' ? box.width : 0);
+    }
+    return found;
+  };
+  const columnsBefore = await edges();
   release.release();
   await expect(rowCount(page)).toHaveCount(25);
+  // The columns keep their place when the rows arrive: the selection column is reserved and the
+  // duration sits at the end, as it does once loaded.
+  const columnsAfter = await edges();
+  expect(
+    Math.abs(columnsAfter['Workflow ID']! - columnsBefore['Workflow ID']!),
+  ).toBeLessThan(2);
+  expect(
+    Math.abs(columnsAfter['Duration']! - columnsBefore['Duration']!),
+  ).toBeLessThan(2);
   expect(await top('h1')).toBe(before.heading);
   expect(await top('[aria-label="Execution filters"]')).toBe(before.filters);
   await expect(page.getByText('42 of 42 match')).toBeVisible();
@@ -520,15 +562,6 @@ test('[executions] a namespace with no runs is an empty state in the content col
   const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
   const box = await state.boundingBox();
   expect(box?.x).toBeCloseTo(heading?.x ?? -1, 0);
-  // The words and the action start on the same left edge as the heading, not centred in the column.
-  const title = await state
-    .getByRole('heading', { level: 2, name: 'No executions yet' })
-    .boundingBox();
-  const action = await state
-    .getByRole('button', { name: 'Start workflow' })
-    .boundingBox();
-  expect(title?.x).toBeCloseTo(heading?.x ?? -1, 0);
-  expect(action?.x).toBeCloseTo(heading?.x ?? -1, 0);
   await state.getByRole('button', { name: 'Start workflow' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });

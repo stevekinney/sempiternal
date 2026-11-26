@@ -286,7 +286,7 @@
       monospace: true,
     },
     { key: 'run', label: 'Run', monospace: true },
-    { key: 'type', label: 'Type' },
+    { key: 'type', label: 'Type', monospace: true },
     { key: 'status', label: 'Status' },
     { key: 'duration', label: 'Duration', align: 'end' },
     ...(enriching ? [{ key: 'details', label: 'Exact-Run details' }] : []),
@@ -398,23 +398,28 @@
     commit(draft);
   }
 
+  // The counts of the three segments arrive together, once the list they sit beside has been read,
+  // so one count never appears and moves its neighbours while the others are still unknown.
+  const countsShown = $derived(!reading && readError === undefined);
   const segments = $derived([
     {
       value: 'workflows',
       label: 'Workflows',
-      ...(reading || readError !== undefined || matchingCount === undefined
-        ? {}
-        : { count: matchingCount }),
+      ...(countsShown && matchingCount !== undefined
+        ? { count: matchingCount }
+        : {}),
     },
     {
       value: 'activities',
       label: 'Standalone activities',
-      ...(activityCount === undefined ? {} : { count: activityCount }),
+      ...(countsShown && activityCount !== undefined
+        ? { count: activityCount }
+        : {}),
     },
     {
       value: 'nexus',
       label: 'Nexus operations',
-      ...(nexusCount === undefined ? {} : { count: nexusCount }),
+      ...(countsShown && nexusCount !== undefined ? { count: nexusCount } : {}),
     },
   ]);
 
@@ -571,8 +576,12 @@
         shape={{
           kind: 'table',
           labels: ['Workflow ID', 'Run', 'Type', 'Status', 'Duration'],
-          rows: 12,
-          row: [41, 142],
+          rows: pageSize,
+          row: [40.5, 142],
+          selectable: true,
+          widths: ['22%', '19%', '15%', '22%', '18%'],
+          align: ['start', 'start', 'start', 'start', 'end'],
+          footer: true,
         }}
         empty={unfiltered
           ? {
@@ -743,6 +752,29 @@
   .page {
     display: grid;
     gap: var(--cinder-space-4);
+  }
+  /* A stacked row's selection checkbox sits on the title's line at the trailing edge instead of a
+     line of its own, above the title link Cinder stretches over the whole row. The cards have a
+     select-all row of their own on this page, so the visually hidden header checkbox, which Cinder
+     leaves on top of the first row's title, is taken out. Both go when Cinder's stacked rows lay
+     the selection out themselves. */
+  .page
+    :global(
+      .cinder-table[data-cinder-stack-card] .cinder-table__cell--selection
+    ) {
+    grid-column: 3;
+    grid-row: 1;
+    order: 0;
+    align-self: center;
+    position: relative;
+    z-index: 1;
+  }
+  .page
+    :global(
+      .cinder-table[data-cinder-stack-card]
+        .cinder-table__header-cell--selection
+    ) {
+    display: none;
   }
   code {
     font-family: var(--cinder-font-mono);

@@ -50,7 +50,7 @@
     },
     {
       "id": "row-action-label-is-short",
-      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin…', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
+      "summary": "The Nexus endpoints and Clusters row buttons read 'Review deleting' and 'Review removing' where the prototype writes the name into the label (the Namespaces button, 'Review delete', is short for the same reason, see namespaces-review-delete-label-is-short), and the name stays in the accessible name. The table's equal-width Actions column at 1280 px cut 'Review removing standby-west' to 'Review removin\u2026', so two rows read the same; the row's own Endpoint or Cluster cell already names the target."
     },
     {
       "id": "kept-by-this-app-tab-local-history",
@@ -305,7 +305,7 @@
     },
     {
       "id": "executions-standalone-segments-from-counts",
-      "summary": "The Standalone activities and Nexus operations segments list the first page of what exists (standalone-activity.list and standalone-nexus.list) as a table with the workflow table's columns and states, and the segment label carries the count from the count operation; the shared empty state shows when none exist and the capability reason when the server does not enable the feature. The saved views bar, the headline count, the search box and the attribute filter describe workflows and are not drawn on those segments. The prototype shows one fixed sentence. Only the first page is read, and a footnote says how many more exist."
+      "summary": "The Standalone activities and Nexus operations segments list the first page of what exists (standalone-activity.list and standalone-nexus.list) as a table with the workflow table's columns and states, and the segment label carries the count from the count operation; the shared empty state shows when none exist. When the server does not enable the feature the page says the prototype's own words, 'Standalone Nexus operations are a separately enabled server feature', as the title of an info callout, and then that nothing is listed because this server has not enabled it; the prototype's second sentence, 'On this server none exist yet', is not said, because a server that has not enabled the feature cannot know that none exist. The saved views bar, the headline count, the search box and the attribute filter describe workflows and are not drawn on those segments. The prototype shows one fixed sentence. Only the first page is read, and the pager line under the table, the same line the workflow table has, says how many exist."
     },
     {
       "id": "executions-no-results-uses-the-empty-state",
@@ -313,7 +313,7 @@
     },
     {
       "id": "executions-start-field-errors-name-the-label",
-      "summary": "A start argument the manifest rejects is named by its field label ('Order ID must match ^ord-[0-9]+$') and does not repeat 'Nothing was sent.' under every field; the prototype writes the argument key and the caveat under each field. The dialog sends no request while any field is rejected, and the caveat is not repeated."
+      "summary": "A start argument the manifest rejects is named by its field label ('Order ID must match ^ord-[0-9]+$') and does not repeat 'Nothing was sent.' under every field; the prototype writes the argument key and the caveat under each field. The dialog sends no request while any field is rejected, and the caveat is not repeated. A field's 'Matches <pattern>' hint gives way to the error that names the same pattern, so the rule is said once per field."
     },
     {
       "id": "executions-server-rejection-is-a-callout",

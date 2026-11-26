@@ -245,7 +245,10 @@
     })),
   );
   const queueOptions = $derived(
-    (chosen?.taskQueues ?? []).map((item) => ({ value: item, label: item })),
+    (chosen?.taskQueues ?? []).map((item) => ({
+      value: item,
+      label: item,
+    })),
   );
   const booleanOptions = [
     { value: '', label: 'Not set' },
@@ -306,7 +309,7 @@
         optional
         description="Leave it empty and one is generated from the type"
       >
-        <Input id="start-workflow-id" bind:value={workflowId} />
+        <Input id="start-workflow-id" variant="code" bind:value={workflowId} />
       </FormField>
       {#if !rawOpen && fields !== undefined}
         {#each fields as field (workflowType + field.name)}
@@ -316,7 +319,10 @@
             optional={!field.required}
             error={errors[field.name]}
             description={field.description ??
-              (field.pattern ? `Matches ${field.pattern}` : undefined)}
+              // The rule is said once: the error names the pattern when the value breaks it.
+              (field.pattern && !errors[field.name]
+                ? `Matches ${field.pattern}`
+                : undefined)}
           >
             {#if field.kind === 'boolean'}
               <Select
@@ -395,10 +401,20 @@
       {/if}
     {:else if !waiting}
       <FormField id="plain-type" label="Workflow type" error={plainErrors.type}>
-        <Input id="plain-type" bind:value={plainType} placeholder="order" />
+        <Input
+          id="plain-type"
+          variant="code"
+          bind:value={plainType}
+          placeholder="order"
+        />
       </FormField>
       <FormField id="plain-queue" label="Task queue" error={plainErrors.queue}>
-        <Input id="plain-queue" bind:value={plainQueue} placeholder="orders" />
+        <Input
+          id="plain-queue"
+          variant="code"
+          bind:value={plainQueue}
+          placeholder="orders"
+        />
       </FormField>
       <FormField
         id="plain-id"
@@ -406,7 +422,7 @@
         optional
         description="Leave it empty and one is generated from the type"
       >
-        <Input id="plain-id" bind:value={workflowId} />
+        <Input id="plain-id" variant="code" bind:value={workflowId} />
       </FormField>
       <Textarea
         id="plain-input"
@@ -462,6 +478,12 @@
     gap: var(--cinder-space-4);
   }
   code {
+    font-family: var(--cinder-font-mono);
+  }
+  /* The workflow type and the task queue are identifiers, so they read in monospace like every
+     identifier on the page. */
+  .form :global(select#start-type),
+  .form :global(select#start-queue) {
     font-family: var(--cinder-font-mono);
   }
 </style>

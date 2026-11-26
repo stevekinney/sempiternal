@@ -45,6 +45,10 @@ type State = {
   viewportOnly?: boolean;
   /** A state that scrolled a dialog to reach what it shows keeps that scroll position. */
   keepDialogScroll?: boolean;
+  /** A state about the end of the page stays scrolled to it. */
+  endOfPage?: boolean;
+  /** How many runs the query matches, which is what the stub's count answers: the rows shown, or more when a page follows. */
+  count?: number;
   handlers: () => StubHandlers;
   at?: string;
   act?: (page: Page) => Promise<void>;
@@ -56,17 +60,25 @@ const failedOrders = savedView(
   604_800,
 );
 const dialog = (page: Page) => page.getByRole('dialog');
-const settle = async (page: Page, keepDialogScroll = false) => {
-  // Every state is measured and captured from the top of the page. The sticky shell header sits
-  // above the content there and not over it, and it is never set aside for a measurement.
-  await page.evaluate((keep) => {
-    window.scrollTo(0, 0);
-    if (keep) return;
-    // A dialog's body scrolls inside it; a submit can leave it scrolled to a field, which would
-    // cut the first lines against the header.
-    for (const element of document.querySelectorAll('dialog[open] *'))
-      if (element.scrollTop > 0) element.scrollTop = 0;
-  }, keepDialogScroll);
+const settle = async (
+  page: Page,
+  keepDialogScroll = false,
+  keepScroll = false,
+) => {
+  // Every state is measured and captured from the top of the page, except one that is about the end
+  // of it. The sticky shell header sits above the content at the top and not over it, and it is
+  // never set aside for a measurement.
+  await page.evaluate(
+    ({ keep, hold }) => {
+      if (!hold) window.scrollTo(0, 0);
+      if (keep) return;
+      // A dialog's body scrolls inside it; a submit can leave it scrolled to a field, which would
+      // cut the first lines against the header.
+      for (const element of document.querySelectorAll('dialog[open] *'))
+        if (element.scrollTop > 0) element.scrollTop = 0;
+    },
+    { keep: keepDialogScroll, hold: keepScroll },
+  );
   // A section that opens or a notice that appears can replace the node being measured, which ends
   // that measurement with an abort, so it is made again on the node that is there now.
   for (let attempt = 0; ; attempt += 1) {
@@ -102,6 +114,7 @@ const bulk = (count: number) =>
 const states: State[] = [
   {
     name: 'default',
+    count: 50,
     handlers: () => searchPages([orders(25), orders(25, 26)]),
   },
   {
@@ -145,6 +158,7 @@ const states: State[] = [
   },
   {
     name: 'view-built-in',
+    count: 3,
     handlers: () => ({
       ...searchPages([orders(8)]),
       ...viewStore([failedOrders]).handlers,
@@ -153,6 +167,7 @@ const states: State[] = [
   },
   {
     name: 'view-saved',
+    count: 3,
     handlers: () => ({
       ...searchPages([orders(8)]),
       ...viewStore([failedOrders]).handlers,
@@ -206,6 +221,7 @@ const states: State[] = [
   },
   {
     name: 'no-views-directory',
+    count: 8,
     handlers: () => ({
       ...searchPages([orders(8)]),
       'connection.capabilities': (input) => ({
@@ -245,17 +261,20 @@ const states: State[] = [
   },
   {
     name: 'pinned-to-version',
+    count: 6,
     handlers: () =>
       searchBy(() => ({ data: { entries: pinnedRows('2026.11.06') } })),
     at: `${path}?query=${encodeURIComponent("TemporalWorkerDeploymentVersion = 'orders:2026.11.06'")}`,
   },
   {
     name: 'scheduled-runs',
+    count: 6,
     handlers: () => searchBy(() => ({ data: { entries: orders(6) } })),
     at: `${path}?query=${encodeURIComponent("TemporalScheduledById = 'nightly-reconcile'")}`,
   },
   {
     name: 'unreported-attribute',
+    count: 6,
     handlers: () => searchPages([orders(6)]),
     act: async (page) => {
       await typeQuery(
@@ -267,6 +286,7 @@ const states: State[] = [
   },
   {
     name: 'typed-filter-open',
+    count: 6,
     handlers: () => searchPages([orders(6)]),
     act: async (page) => {
       await page
@@ -287,8 +307,11 @@ const states: State[] = [
   },
   {
     name: 'rows-selected',
-    // The page is longer than the viewport, so the bar has to stay docked at the bottom of it.
+    count: 12,
+    // The page is longer than the viewport and is read at its end, where the docked bar sits after
+    // the last row. Mid-scroll the bar covers whatever scrolled under it, which is what docking is.
     viewportOnly: true,
+    endOfPage: true,
     handlers: () => searchPages([orders(12)]),
     act: async (page) => {
       for (const id of ['order-1', 'order-2', 'order-3'])
@@ -297,11 +320,15 @@ const states: State[] = [
           .check();
       const bar = page.getByRole('group', { name: 'Selected runs' });
       await expect(bar).toBeVisible();
+      await page.evaluate(() =>
+        window.scrollTo(0, document.documentElement.scrollHeight),
+      );
       await expect(bar).toBeInViewport({ ratio: 1 });
     },
   },
   {
     name: 'rows-partly-selected',
+    count: 6,
     // Some rows and not all: the select-all control shows its mixed mark.
     viewportOnly: true,
     handlers: () => searchPages([orders(6)]),
@@ -317,6 +344,7 @@ const states: State[] = [
   },
   {
     name: 'standalone-activities',
+    count: 6,
     handlers: () => ({
       ...searchPages([orders(6)]),
       ...standaloneHandlers(7, 'disabled'),
@@ -327,6 +355,7 @@ const states: State[] = [
   },
   {
     name: 'standalone-nexus-not-enabled',
+    count: 6,
     handlers: () => ({
       ...searchPages([orders(6)]),
       ...standaloneHandlers(7, 'disabled'),
@@ -337,6 +366,7 @@ const states: State[] = [
   },
   {
     name: 'start-dialog-manifest',
+    count: 6,
     handlers: () => ({ ...searchPages([orders(6)]), ...manifestHandler() }),
     act: async (page) => {
       await page.getByRole('button', { name: 'Start workflow' }).click();
@@ -387,6 +417,7 @@ const states: State[] = [
   },
   {
     name: 'start-request-sent',
+    count: 6,
     handlers: () => ({
       ...searchPages([orders(6)]),
       'workflow.start': (input) => ({
@@ -421,6 +452,7 @@ const states: State[] = [
   },
   {
     name: 'save-dialog',
+    count: 6,
     handlers: () => ({ ...searchPages([orders(6)]), ...viewStore().handlers }),
     act: async (page) => {
       await typeQuery(page, "WorkflowType = 'approval'");
@@ -434,6 +466,7 @@ const states: State[] = [
   },
   {
     name: 'delete-confirm',
+    count: 3,
     handlers: () => ({
       ...searchPages([orders(6)]),
       ...viewStore([failedOrders]).handlers,
@@ -523,11 +556,19 @@ for (const state of states) {
         test(`[executions] captures ${state.name} at ${viewport.width}x${viewport.height} in ${colorScheme}`, async ({
           page,
         }, testInfo) => {
-          await installGatewayStub(page, baseHandlers(state.handlers()));
+          await installGatewayStub(
+            page,
+            baseHandlers({
+              ...(state.count === undefined
+                ? {}
+                : countHandler(() => state.count as number)),
+              ...state.handlers(),
+            }),
+          );
           await visit(page, state.at ?? path);
           await expect(page.locator('main')).toBeVisible();
           await state.act?.(page);
-          await settle(page, state.keepDialogScroll);
+          await settle(page, state.keepDialogScroll, state.endOfPage);
           // A dialog covers the viewport, so it is captured as the viewport shows it.
           const modal = (await page.locator('dialog[open]').count()) > 0;
           if (!modal) await assertNoOverlap(page);

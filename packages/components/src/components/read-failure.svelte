@@ -34,7 +34,7 @@
   {#if kind !== undefined}
     <CapabilityReason {kind} operation={error.operationId} />
   {:else}
-    <Callout variant="danger" title={`${heading} could not be read`}>
+    <Callout variant="warning" title={`${heading} could not be read`}>
       <ErrorMessage message={error.message} code={error.code} />
       {#snippet action()}
         {#if onretry !== undefined && error.code !== 'NOT_FOUND'}
