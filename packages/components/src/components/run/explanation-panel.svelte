@@ -217,11 +217,21 @@
 </Text>
 
 <style>
+  /* The link to the whole History ends the list: 8px under the group and on the rows' own inset,
+     the way Cinder's GroupedList spaces its footer. Cinder will draw this itself (COR-2765). */
+  [data-shape-block='events'] :global(.more) {
+    margin-block-start: var(--cinder-space-2);
+    padding-inline: var(--cinder-space-4);
+  }
   /* The caption under this line paints over the padding an inline link draws, so on a touch screen the link is a block of its own height (44px). */
   @media (pointer: coarse) {
     :global(.more a.cinder-link:only-child) {
       display: inline-block;
       padding-block: 13px;
+    }
+    /* The link's own 13px of touch padding already parts it from the list. */
+    [data-shape-block='events'] :global(.more) {
+      margin-block-start: 0;
     }
   }
   .facts {
