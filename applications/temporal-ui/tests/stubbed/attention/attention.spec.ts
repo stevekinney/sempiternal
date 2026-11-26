@@ -588,21 +588,25 @@ test('[attention] the views section sits one section gap under the list', async 
   await open(page, busyState());
   await expect(page.getByText('5 things need you')).toBeVisible();
   const measured = await page.evaluate(() => {
-    const main = document.querySelector('main');
     const container = document.querySelector('main .sections');
     const list = document.querySelector('.cinder-grouped-list');
-    if (main === null || container === null || list === null)
+    if (container === null || list === null)
       throw new Error('The page is missing a part');
     const above = container.previousElementSibling;
+    // Cinder's section step, read as the height of a block that token tall.
+    const ruler = document.createElement('div');
+    ruler.style.cssText =
+      'position:absolute;visibility:hidden;block-size:var(--cinder-space-8)';
+    document.body.appendChild(ruler);
+    const expected = ruler.getBoundingClientRect().height;
+    ruler.remove();
     return {
       gap:
         container.getBoundingClientRect().top -
         (above?.getBoundingClientRect().bottom ?? 0),
-      expected: parseFloat(getComputedStyle(main).rowGap),
-      margin: parseFloat(getComputedStyle(container).marginTop),
+      expected,
     };
   });
-  // The page's own gap is the one step between sections: the section adds no margin of its own.
-  expect(measured.margin).toBe(0);
+  // The section step is the whole distance: the kit's page layout adds it once, with no gap on top.
   expect(measured.gap).toBeCloseTo(measured.expected, 0);
 });

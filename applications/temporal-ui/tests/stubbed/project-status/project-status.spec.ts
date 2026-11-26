@@ -304,16 +304,22 @@ test('[project-status] four queues and eight runs is the limit and the checkbox 
   await expect(page.getByText('8 of 8 selected.')).toBeVisible();
 });
 
-test('[project-status] a changed selection says Refresh to include it until the next snapshot', async ({
+test('[project-status] a changed selection says to take a new snapshot to include it until the next snapshot', async ({
   page,
 }) => {
   const stub = await open(page);
-  await expect(page.getByText('Refresh to include it.')).toHaveCount(0);
+  await expect(
+    page.getByText('Take a new snapshot to include it.'),
+  ).toHaveCount(0);
   await box(page, 'search').check();
-  await expect(page.getByText('Refresh to include it.')).toBeVisible();
+  await expect(
+    page.getByText('Take a new snapshot to include it.'),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Take a new snapshot' }).click();
   await expect(page.getByText('Snapshot 2')).toBeVisible();
-  await expect(page.getByText('Refresh to include it.')).toHaveCount(0);
+  await expect(
+    page.getByText('Take a new snapshot to include it.'),
+  ).toHaveCount(0);
   expect(
     stub
       .snapshots()
@@ -322,7 +328,7 @@ test('[project-status] a changed selection says Refresh to include it until the 
   ).toContain('search');
 });
 
-test('[project-status] Take a new snapshot is one button and no scenario Select exists', async ({
+test('[project-status] Take a new snapshot is the one snapshot button and no scenario Select exists', async ({
   page,
 }) => {
   await open(page);
@@ -349,7 +355,7 @@ test('[project-status] the snapshot headline carries its number and tone', async
 }) => {
   await open(page, { runFailures: { 'run-1': 'NOT_FOUND' } });
   await expect(page.getByText('Snapshot 1')).toBeVisible();
-  await page.getByRole('button', { name: 'Refresh snapshot' }).click();
+  await page.getByRole('button', { name: 'Take a new snapshot' }).click();
   await expect(page.getByText('Snapshot 2')).toBeVisible();
   await expect(page.getByText('8 of 9 reads answered')).toBeVisible();
 });
@@ -525,7 +531,7 @@ test('[project-status] a value every row shares is said once: no result or time 
       table.getByRole('columnheader', { name: 'Time of read' }),
     ).toHaveCount(0);
   }
-  await expect(page.getByText('All 10 are completed.')).toBeVisible();
+  await expect(page.getByText('All 10 offered are completed.')).toBeVisible();
   await expect(box(page, 'run-1')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /Completed/ })).toHaveCount(
     0,
@@ -540,7 +546,7 @@ test('[project-status] only the run id in a choice is monospace, not a status be
     'font-family',
     /mono/i,
   );
-  await expect(page.getByText('All 10 are completed.')).not.toHaveCSS(
+  await expect(page.getByText('All 10 offered are completed.')).not.toHaveCSS(
     'font-family',
     /mono/i,
   );
@@ -589,9 +595,15 @@ test('[project-status] every section sits one section gap under what is above it
 }) => {
   await open(page);
   const gaps = await page.evaluate(() => {
-    const main = document.querySelector('main');
     const container = document.querySelector('main .sections');
-    if (main === null || container === null) throw new Error('No sections');
+    if (container === null) throw new Error('No sections');
+    // Cinder's section step, read as the height of a block that token tall.
+    const ruler = document.createElement('div');
+    ruler.style.cssText =
+      'position:absolute;visibility:hidden;block-size:var(--cinder-space-8)';
+    document.body.appendChild(ruler);
+    const step = ruler.getBoundingClientRect().height;
+    ruler.remove();
     const sections = [...container.children];
     const measured = sections.map((section, index) => {
       const above =
@@ -601,16 +613,11 @@ test('[project-status] every section sits one section gap under what is above it
         (above?.getBoundingClientRect().bottom ?? 0)
       );
     });
-    return {
-      pageGap: parseFloat(getComputedStyle(main).rowGap),
-      first: parseFloat(getComputedStyle(container).marginTop),
-      measured,
-    };
+    return { step, measured };
   });
   expect(gaps.measured.length).toBe(4);
-  for (const gap of gaps.measured) {
-    expect(gap).toBeCloseTo(gaps.pageGap + gaps.first, 0);
-  }
+  // The step is the whole distance: a container gap stacked on Cinder's section margin made 56px.
+  for (const gap of gaps.measured) expect(gap).toBeCloseTo(gaps.step, 0);
 });
 
 test('[project-status] the snapshot label says why the dot is not online when the headline cannot', async ({

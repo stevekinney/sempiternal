@@ -121,7 +121,7 @@ defineVisualChecks({
   },
 });
 
-// A pick changed after the snapshot, so the line under the headline says to refresh.
+// A pick changed after the snapshot, so the line under the headline says to take a new snapshot.
 defineVisualChecks({
   routeId: 'project-status-stale-selection',
   path,
@@ -129,12 +129,14 @@ defineVisualChecks({
   ready: async (page) => {
     await expect(page.getByText('9 of 9 reads answered')).toBeVisible();
     await choose(page, 'search').check();
-    await expect(page.getByText('Refresh to include it.')).toBeVisible();
+    await expect(
+      page.getByText('Take a new snapshot to include it.'),
+    ).toBeVisible();
     await scrollPage(page, 'top');
   },
 });
 
-// A second snapshot held in flight: both buttons are disabled and the first snapshot stays.
+// A second snapshot held in flight: the button is disabled and the first snapshot stays.
 defineVisualChecks({
   routeId: 'project-status-refreshing',
   path,
@@ -155,10 +157,12 @@ defineVisualChecks({
   },
   ready: async (page) => {
     await expect(page.getByText('9 of 9 reads answered')).toBeVisible();
-    await page.getByRole('button', { name: 'Refresh snapshot' }).click();
+    await page.getByRole('button', { name: 'Take a new snapshot' }).click();
     await expect(
-      page.getByRole('button', { name: 'Refresh snapshot' }),
+      page.getByRole('button', { name: 'Take a new snapshot' }),
     ).toBeDisabled();
+    // The button is at the end of the page, and the capture reads from the top.
+    await scrollPage(page, 'top');
   },
 });
 
