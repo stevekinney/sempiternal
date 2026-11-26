@@ -342,6 +342,122 @@
     {
       "id": "executions-filter-placeholder-is-short",
       "summary": "The query field's placeholder reads 'Filter with a Visibility query' where the prototype writes an example query, which the field cuts mid-word. Save as view stays disabled until a query is typed and the sentence under the view menu says so; the prototype keeps it enabled."
+    },
+    {
+      "id": "attention-namespace-description-from-server",
+      "summary": "The line under the namespace name on Attention is the description the namespace itself carries (namespace.describe) and is left out when it has none, where the prototype writes 'Local development server' for the default namespace."
+    },
+    {
+      "id": "attention-ages-come-from-responses",
+      "summary": "Each row's right edge is worded from a time in its own response: the stuck queue row reads 'Oldest 14 min' (its backlog age) where the prototype reads 'Now', the Visibility row reads 'Visibility, just now' right after the count arrives where the prototype shows '2 min', and the schedule time is the start of its latest failed run in the viewer's local 12-hour time."
+    },
+    {
+      "id": "attention-task-issues-example-count-removed",
+      "summary": "The task-issues view line reads 'No window. Open runs with a task problem the server reports.' without the prototype's 'an example count of 2', because the page does not count it, and it is two sentences where the prototype runs them on with commas."
+    },
+    {
+      "id": "attention-calm-copy-has-no-example-sentence",
+      "summary": "The calm state reads 'No failed runs in the last day, no stuck task queues, and no rollouts or batches waiting on you.' without the prototype's 'Example: the captured runs all live in default.' sentence."
+    },
+    {
+      "id": "attention-source-failure-and-reading-states",
+      "summary": "Attention adds a warning Callout that names a source that could not be read, as a sentence with its code after it (so a failed read is never counted as zero), with a Read again button. The prototype draws no such state."
+    },
+    {
+      "id": "attention-enrichment-shows-first-twenty",
+      "summary": "The exact-Run details table shows up to the first 20 rows the view run describes, from the real page, where the prototype's sample shows 6, and its caption says 'the first N of M' when the page held more."
+    },
+    {
+      "id": "project-status-times-are-local",
+      "summary": "Project status shows every read time as a local 12-hour time with seconds and no zone (for example 9:45:03 PM) where the prototype prints UTC with milliseconds, to follow the house rule for times."
+    },
+    {
+      "id": "project-status-choices-from-the-namespace",
+      "summary": "The Task Queues and Exact Runs offered under What to sample come from the namespace: the queues its workers report (worker.list) and its twelve most recent runs, where the prototype lists sample queues and runs. Task Queues cannot be listed, so a queue with no workers is not offered. The first three queues and five runs are picked for the first snapshot, which is taken when the page opens."
+    },
+    {
+      "id": "project-status-found-text-from-the-diagnosis",
+      "summary": "What each Task Queue and Run found is worded from the real diagnosis and describe answers (the diagnosis summary, its poller count and backlog, the run's status, type and close time) where the prototype prints sample sentences."
+    },
+    {
+      "id": "project-status-description-drops-examples",
+      "summary": "The description reads 'Namespace default. One snapshot of the connection, the Task Queues you pick and the exact Runs you pick.' without the prototype's trailing 'Examples.', and the caption under the picks drops the sentence about the example scenario."
+    },
+    {
+      "id": "project-status-snapshot-failure-callout",
+      "summary": "When connection.status itself fails (not one of its children), a warning Callout names the code and offers Try again. The prototype only draws children failing."
+    },
+    {
+      "id": "attention-namespace-title-is-monospace",
+      "summary": "The page title on Attention, the namespace name, is set in the monospace face at the heading's own size, where the prototype sets it in the proportional face, because the interface prints every identifier in monospace."
+    },
+    {
+      "id": "attention-view-captions-said-once",
+      "summary": "The caption under the Look closer toggle reads 'Looking closer reads the first 20 rows of the view, each as its own exact Run.' and the caption under the exact-Run details table reads 'The first N of M rows of the view, each read as its own exact Run, so one can be refused without hiding the others.' once each, where the prototype's single sentence is longer and repeats what the table already shows."
+    },
+    {
+      "id": "attention-identifiers-in-rows-are-monospace",
+      "summary": "A queue, schedule, deployment build or batch name inside a row's sentence is monospace (Task queue billing, Batch terminate-stuck-approvals), where the prototype sets the whole sentence in the proportional face."
+    },
+    {
+      "id": "project-status-errors-read-sentence-first",
+      "summary": "A child that did not answer reads as a plain sentence first with its raw code after it as a small monospace suffix (The read ran out of time. DEADLINE_EXCEEDED), where the prototype puts the code first and adds a second sentence, 'Nothing is known about this queue from this snapshot', to every failed row. The Unavailable badge already says it."
+    },
+    {
+      "id": "project-status-caveats-said-once",
+      "summary": "The notice about repeated snapshots, the line under the snapshot headline, the Connection callouts and the What to sample description each say their caveat once and shorter than the prototype's text, which repeated that each read has its own time and that the page is a set of near observations. The footnote under Take a new snapshot is not drawn: the Task Queues come from the namespace's workers is said in the What to sample description, and the permission caveat is already said by each FORBIDDEN row."
+    },
+    {
+      "id": "project-status-identifiers-are-monospace",
+      "summary": "Task Queue names and workflow IDs in the What to sample choices, and the namespace in the description, are monospace, where the prototype sets them in the proportional face."
+    },
+    {
+      "id": "project-status-no-selection-lines",
+      "summary": "With nothing picked, the Task Queues and Runs sections draw one plain sentence each, left-aligned under their heading, and each names the next step: pick one below. They are not empty collections, and Cinder's EmptyState is a centred block with an icon and a button, which the owner's rule keeps off the page (see attention-calm-state-is-centred), so a sentence is used. The prototype's second sentence, that the snapshot still reports the connection and any Runs, is not shown, because the page already says the connection is reported."
+    },
+    {
+      "id": "attention-calm-state-is-centred",
+      "summary": "The calm state, 'Nothing needs you in <namespace>', is Cinder's EmptyState, as every empty list in this app is: its icon, title and sentence are centred on the content column's middle, and the 'See every execution' button sits at the right end of a 60-character row under them, so it is centred under neither the text nor the left edge. The owner's rule puts an empty state on the left edge. EmptyState has no alignment prop and fixes both, so the fix belongs in Cinder and the state is not worked around here. The prototype's calm view is centred too. Cinder change needed: an EmptyState that is start-aligned with its action under the text. It is a request for the coordinator to file in COR against Cinder; this page does not wrap or restyle the component to get there."
+    },
+    {
+      "id": "attention-view-rows-say-built-in-once",
+      "summary": "The Views rows do not each begin 'Built in, read-only' as the prototype's do. The section description says once that built-in views are read-only, a saved view's row begins 'Saved here.', and a built-in row says only its window and what it holds. When no views directory is configured the section has no description at all, because its callout says the views are not there."
+    },
+    {
+      "id": "project-status-snapshot-time-shown-once",
+      "summary": "The Task Queues and Runs tables have no 'Time of read' column and the callouts carry no time, where the prototype prints a time on every row and the plan says partial answers carry 'per-child time or error'. Each row carries its error, which is the part that differs. The reads of one snapshot all happen within a few hundred milliseconds, so the per-row times differ by milliseconds and would print an almost identical value on every row, which the owner's rule against repeating a value on every row rules out. The line under the headline says once when the snapshot started and finished, and every read happened inside that window."
+    },
+    {
+      "id": "project-status-result-is-in-what-it-found",
+      "summary": "The Task Queues and Runs tables have no Result column, where the prototype prints Observed or Unavailable on every row. An answered row says what it found, and a row that did not answer says so with an Unavailable badge before its sentence and code."
+    },
+    {
+      "id": "project-status-choices-say-shared-status-once",
+      "summary": "A Run choice is labelled with its workflow ID alone, where the prototype adds the status to every label ('run-1, Completed'). When every offered Run has the same status the group's description says so once, and a status shows under a choice only where Runs differ."
+    },
+    {
+      "id": "project-status-doctor-verdict-in-description",
+      "summary": "The Connection section has no Healthy or Failed badge line above its table. Its description carries the verdict in a sentence, so the section's first line shares the heading's edge and gap like every other section."
+    },
+    {
+      "id": "project-status-snapshot-tone-has-three-readings",
+      "summary": "The snapshot headline's status dot reads online when every read answered, warning when a read or check failed, danger when nothing answered, and neutral when only the host's doctor configuration is missing, which the page says is not a failure. The prototype draws one warning tone for all three non-answering states."
+    },
+    {
+      "id": "attention-enrichment-column-is-details",
+      "summary": "The enriched table's third column is headed 'Details' where the prototype writes 'Exact-Run details'. The longer label wraps to two lines in the stacked phone rows and again in the 1280px table; the table's caption still says the rows are exact-Run details. The Type column is monospace, as the same identifier is on Project status."
+    },
+    {
+      "id": "project-status-all-failed-says-it-once",
+      "summary": "When every row of the Task Queues or Runs table failed with the same code (two rows or more), a warning callout under the section heading says so once with the sentence and the code, and the table lists only the names that were asked about. The prototype prints the same sentence and code on every row, and the phone prints the 'What it found' label above each. A table where the rows failed differently, or where one answered, keeps a sentence and code per row."
+    },
+    {
+      "id": "project-status-snapshot-label-names-the-reason",
+      "summary": "The label beside the snapshot's number carries the reason for a tone the headline cannot give: 'Snapshot 1, a check failed' when every read answered and a doctor check failed, and 'Snapshot 1, no doctor handler' when only the doctor read needed host configuration. The prototype shows the number alone with an amber dot."
+    },
+    {
+      "id": "attention-views-description-is-one-line",
+      "summary": "The Views section description reads 'Saved Visibility queries. Open one to run it. Built-in views are read-only.' on one line at 1280px, where the prototype's sentence is longer and the first draft of this page wrapped it to an orphan."
     }
   ]
 }

@@ -1,0 +1,25 @@
+{
+  "rows": {
+    "attention#layout": {
+      "test": "[attention] has no layout problems on the namespace attention route"
+    },
+    "attention#nothing-needs-you-which-says-so-plainly": {
+      "test": "[attention] says Nothing needs you with the scope namespace when every count is zero"
+    },
+    "attention#a-count-is-stale-because-visibility-lags-which": {
+      "test": "[attention] the headline counts the rows that exist and each row shows a source and age taken from its response"
+    },
+    "attention#views-not-configured": {
+      "test": "[attention] without a views directory the Callout names --views-directory PATH, rows link to the plain query and no example Toggle exists"
+    },
+    "attention#enrichment": {
+      "test": "[attention] enrichment shows at most 20 rows when the view returns 30"
+    },
+    "attention#visibility-lag": {
+      "test": "[attention] stale counts carry the Visibility caveat"
+    },
+    "attention#nothing-needs-you": {
+      "test": "[attention] says Nothing needs you with the scope namespace when every count is zero"
+    }
+  }
+}

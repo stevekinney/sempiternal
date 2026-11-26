@@ -29,3 +29,16 @@ test('plain text that looks like a marker is text, not a badge', async () => {
     .element(screen.getByText('A literal [[Failed]] stays text'))
     .toBeVisible();
 });
+
+test('renders a code segment as a monospace identifier inside the sentence', async () => {
+  const screen = await render(StatusText, {
+    segments: ['Task queue ', { code: 'billing' }, ' has a backlog'],
+  });
+  const identifier = screen.getByText('billing');
+  await expect.element(identifier).toBeVisible();
+  const element = identifier.element();
+  expect(element.tagName).toBe('CODE');
+  expect(getComputedStyle(element).fontFamily).toMatch(/mono/i);
+  const text = (document.body.textContent ?? '').replace(/\s+/g, ' ');
+  expect(text).toContain('Task queue billing has a backlog');
+});
