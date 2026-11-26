@@ -157,10 +157,10 @@ describe('[standalone-nexus] states', () => {
     const { screen } = mount({});
     const view = await screen;
     await expect
-      .element(view.getByRole('button', { name: 'Cancel', exact: true }))
+      .element(view.getByRole('button', { name: 'Review cancel' }))
       .toBeDisabled();
     await expect
-      .element(view.getByRole('button', { name: 'Terminate', exact: true }))
+      .element(view.getByRole('button', { name: 'Review terminate' }))
       .toBeDisabled();
     await expect
       .element(view.getByRole('button', { name: 'Review delete' }))
@@ -219,11 +219,11 @@ describe('[standalone-nexus] refusals', () => {
     await expect
       .element(
         view.getByText(
-          'Standalone Nexus operations are a separately enabled server feature',
-          { exact: false },
+          'A standalone Nexus operation, started without a workflow.',
         ),
       )
       .toBeVisible();
+    expect(bodyText()).not.toContain('separately enabled server feature');
     expect(
       document.querySelector('[data-capability-kind="disabled"]'),
     ).not.toBeNull();

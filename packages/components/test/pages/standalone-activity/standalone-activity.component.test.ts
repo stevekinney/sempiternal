@@ -248,12 +248,10 @@ describe('[standalone-activity] refusals', () => {
     const view = await screen;
     await expect
       .element(
-        view.getByText(
-          'Standalone activities are a separately enabled server feature',
-          { exact: false },
-        ),
+        view.getByText('A standalone activity, started without a workflow.'),
       )
       .toBeVisible();
+    expect(bodyText()).not.toContain('separately enabled server feature');
     expect(
       document.querySelector('[data-capability-kind="unsupported"]'),
     ).not.toBeNull();

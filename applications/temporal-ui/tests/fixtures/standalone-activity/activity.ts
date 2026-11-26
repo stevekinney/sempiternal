@@ -165,6 +165,32 @@ export const completed = () =>
     },
   });
 
+/** Succeeded on its first attempt, so there is no failed attempt to list. */
+export const firstTry = () =>
+  describeActivity({
+    status: 'completed',
+    runState: 'started',
+    attempt: 1,
+    observation: {
+      closeTime: stamp(clock.closed),
+      executionDuration: { seconds: '1', nanos: 400_000_000 },
+    },
+  });
+
+/** Succeeded on its third attempt, after two failed, so the last failure is on record. */
+export const completedAfterRetries = () =>
+  describeActivity({
+    status: 'completed',
+    runState: 'started',
+    attempt: 3,
+    lastFailure: failure,
+    observation: {
+      closeTime: stamp(clock.closed),
+      lastAttemptCompleteTime: stamp(clock.closed - 2_000),
+      executionDuration: { seconds: '1', nanos: 400_000_000 },
+    },
+  });
+
 export const failed = () =>
   describeActivity({
     status: 'failed',

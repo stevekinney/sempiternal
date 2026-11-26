@@ -33,7 +33,15 @@
         blocks: {
           height: Pair;
           lines: number;
-          as?: 'lines' | 'card' | 'grouped';
+          /**
+           * `section` is a heading bar over a pair of side-by-side cards (they stack when narrow, as
+           * the page's own pair does) or, with `cards: 1`, over a run of lines. `spotlight` is a short
+           * status bar over a tall value bar, and a caveat bar under them when `lines` is 3 or more,
+           * the way the page's own spotlight is drawn.
+           */
+          as?: 'lines' | 'card' | 'grouped' | 'section' | 'spotlight';
+          /** For `section`: how many cards sit under the heading bar. */
+          cards?: 1 | 2;
         }[];
       };
   type Empty = {
@@ -115,7 +123,28 @@
               class="block"
               style={`--block: ${block.height[0]}px; --block-phone: ${block.height[1]}px`}
             >
-              {#if block.as === 'grouped'}
+              {#if block.as === 'spotlight'}
+                <div class="spotlight">
+                  <Skeleton width="25%" height="0.9rem" />
+                  <Skeleton width="70%" height="100%" />
+                  {#if block.lines > 2}<Skeleton
+                      width="45%"
+                      height="0.9rem"
+                    />{/if}
+                </div>
+              {:else if block.as === 'section'}
+                <div class="section">
+                  <Skeleton width="9rem" height="1rem" />
+                  {#if block.cards === 1}
+                    <Skeleton lines={block.lines} width="60%" />
+                  {:else}
+                    <div class="pair">
+                      <Skeleton variant="card" lines={block.lines} />
+                      <Skeleton variant="card" lines={block.lines} />
+                    </div>
+                  {/if}
+                </div>
+              {:else if block.as === 'grouped'}
                 <Skeleton variant="grouped" rows={block.lines} />
               {:else if block.as === 'card'}
                 <Skeleton variant="card" lines={block.lines} />
@@ -179,6 +208,32 @@
   .blocks.spaced :global(.cinder-skeleton-group) {
     display: grid;
     gap: var(--cinder-space-6);
+  }
+  /* A heading bar over its content, one step apart like a Section's heading and its body. The
+     content takes the rest of the block, so the cards stand where the loaded cards will and the
+     block holds the height measured from the loaded page. */
+  .section {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--cinder-space-3);
+    block-size: 100%;
+  }
+  .spotlight {
+    display: grid;
+    grid-template-rows: auto minmax(0, 2rem) auto;
+    gap: var(--cinder-space-2);
+    align-content: start;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+    gap: var(--cinder-space-4);
+    min-block-size: 0;
+  }
+  .pair > :global(*) {
+    block-size: 100%;
+    min-block-size: 0;
   }
   .block {
     block-size: var(--block);

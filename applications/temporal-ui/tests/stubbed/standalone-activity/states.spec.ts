@@ -4,7 +4,8 @@ import {
   activityHandlers,
   activityId,
   capabilitiesWith,
-  completed,
+  done,
+  firstTry,
   path,
   planHandlers,
   refusal,
@@ -80,7 +81,12 @@ test('[standalone-activity] an activity with no failed attempt shows an empty li
 }) => {
   await installGatewayStub(page, {
     ...shell,
-    ...activityHandlers({ describe: completed }),
+    ...activityHandlers({
+      describe: firstTry,
+      result: () => ({
+        data: done({ url: 's3://media-uploads/resized/42.webp' }),
+      }),
+    }),
   });
   await visit(page, path);
   const attempts = page.getByRole('region', { name: 'Attempts' });
@@ -182,9 +188,7 @@ test('[standalone-activity] a review is titled as a sentence with the activity i
   await visit(page, path);
   await page.getByRole('button', { name: 'Review cancel' }).click();
   const title = page.getByRole('heading', { level: 3 });
-  await expect(title).toHaveText(
-    `Request cancellation of standalone activity ${activityId}`,
-  );
+  await expect(title).toHaveText(`Request cancellation of ${activityId}`);
   await expect(title.locator('code')).toHaveText(activityId);
   const close = page.getByRole('button', { name: 'Close review' });
   // An icon-only button: a square face holding a glyph and no visible words.

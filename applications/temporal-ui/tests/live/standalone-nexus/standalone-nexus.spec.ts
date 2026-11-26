@@ -12,11 +12,15 @@ test('[standalone-nexus] on the live server that does not enable standalone Nexu
     page,
     `/connections/live/namespaces/default/nexus-operations/ui-scratch-operation/runs/${randomUUID()}`,
   );
+  // The feature is named once, by the page's own description, and the reason says what to do about it.
+  await expect(
+    page.getByText('A standalone Nexus operation, started without a workflow.'),
+  ).toBeVisible();
   await expect(
     page.getByText(
       'Standalone Nexus operations are a separately enabled server feature',
     ),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(page.locator('[data-capability-kind]')).toBeVisible();
   await expect(page.getByText('Standalone activities')).toHaveCount(0);
   for (const name of ['Review cancel', 'Review terminate', 'Review delete'])

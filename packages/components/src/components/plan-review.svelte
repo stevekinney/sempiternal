@@ -265,17 +265,16 @@
     {#if direct !== undefined && (planning.stage === 'review' || planning.stage === 'applying' || planning.stage === 'failed')}
       <div class="policy" aria-live="polite">
         {#if direct.dispatch === 'review-plan-required'}
-          <Callout
-            variant="neutral"
-            title={`${directLabel} is plan-only on this host`}
-          >
-            A direct call is refused and nothing is dispatched, so applying this
-            reviewed plan is the only way to do it here.
+          <Callout variant="neutral" title="Plan-only on this host">
+            <code class="identifier">{directLabel}</code> is refused when called directly
+            and nothing is dispatched, so applying this reviewed plan is the only
+            way to do it here.
           </Callout>
         {:else if directState === 'forbidden'}
           <Callout variant="warning" title="Direct call refused">
-            The host requires a reviewed plan for {directLabel}. Nothing was
-            sent to Temporal (outcome: not-dispatched).
+            The host requires a reviewed plan for <code class="identifier">
+              {directLabel}
+            </code>. Nothing was sent to Temporal (outcome: not-dispatched).
             <code class="error-code" data-error-code="FORBIDDEN">
               FORBIDDEN
             </code>
@@ -287,8 +286,8 @@
           </Callout>
         {:else if planning.stage === 'review'}
           <Text variant="caption" as="p">
-            This host also runs {directLabel} directly, without a review. Reviewing
-            is the way to see what it acts on first.
+            This host also runs <code class="identifier">{directLabel}</code> directly,
+            without a review. Reviewing is the way to see what it acts on first.
           </Text>
         {/if}
       </div>
@@ -422,6 +421,11 @@
     font-size: 0.95em;
     font-weight: 600;
   }
+  .identifier {
+    font-family: var(--cinder-font-mono);
+    font-size: 0.9em;
+    overflow-wrap: anywhere;
+  }
   .error-code {
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-xs);
@@ -458,6 +462,13 @@
     gap: var(--cinder-space-3) var(--cinder-space-5);
     align-items: center;
     justify-content: flex-end;
+  }
+  /* A button's 44px touch region reaches past its face, so stacked or wrapped buttons on a touch
+     screen sit far enough apart that no two regions overlap. */
+  @media (pointer: coarse) {
+    .actions {
+      row-gap: var(--cinder-space-5);
+    }
   }
   @media (max-width: 40rem) {
     .actions {

@@ -207,9 +207,7 @@ test('[clusters] a plan-only host offers no direct command and says so', async (
   await page
     .getByRole('button', { name: 'Review removing standby-west' })
     .click();
-  await expect(
-    page.getByText('cluster.remove is plan-only on this host'),
-  ).toBeVisible();
+  await expect(page.getByText('Plan-only on this host')).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Run it directly' }),
   ).toHaveCount(0);

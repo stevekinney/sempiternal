@@ -145,6 +145,30 @@ defineStandaloneVisualChecks({
       },
     },
     {
+      // A host that also runs the action directly: Apply the plan, or Run it directly, as drawn.
+      name: 'cancel review with a direct path',
+      fixture: (page) =>
+        install(page, {
+          ...operationHandlers({
+            describe: running,
+            result: () => ({ data: pending() }),
+            dispatch: 'direct',
+          }),
+          ...planHandlers(accepted),
+        }),
+      ready: async (page) => {
+        await page.getByRole('button', { name: 'Review cancel' }).click();
+        await expect(
+          page.getByRole('button', { name: 'Run it directly' }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('button', {
+            name: 'Apply plan: Request cancellation',
+          }),
+        ).toBeVisible();
+      },
+    },
+    {
       name: 'backing off',
       fixture: (page) =>
         install(

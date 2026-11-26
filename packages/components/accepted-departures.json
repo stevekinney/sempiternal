@@ -305,7 +305,7 @@
     },
     {
       "id": "standalone-gate-states-not-drawn",
-      "summary": "The prototype names, but does not draw, the state where the server does not enable standalone activities or standalone Nexus operations. Each page shows one line naming that separately enabled feature, above the host's capability reason, in the same band every other page uses for a refusal."
+      "summary": "The prototype names, but does not draw, the state where the server does not enable standalone activities or standalone Nexus operations. Each page keeps its heading and description, and shows the host's capability reason in the band every other page uses for a refusal, so the feature is named once by the description and the reason says what to do."
     },
     {
       "id": "standalone-touch-action-rows-sit-44px-apart",
@@ -341,11 +341,11 @@
     },
     {
       "id": "standalone-loading-reserves-the-measured-page",
-      "summary": "While a standalone page is read it draws grey placeholder blocks the height of a loaded page with a short payload (the spotlight, the input and result pair, the list and the details rail), a held row of the same actions disabled, an invisible status word under a bar, and an invisible note line under a bar. The prototype draws no loading state. A payload longer or shorter than the stub's, or a list of another length, changes the page's height below the placeholder and never above it."
+      "summary": "While a standalone page is read it draws grey placeholder bars in the shape of a loaded page with a short payload: the spotlight, the attempts bar, the Input and result heading over two cards side by side (stacked on a phone), the list heading over its first row, and the details rail. The header keeps its real heading and the same action buttons, disabled, with an invisible status word under a bar and, on a Nexus page, a bar where the endpoint's name will be. The prototype draws no loading state. A payload longer or shorter than the stub's, or a list of another length, changes the page's height below the placeholder and never above it."
     },
     {
       "id": "standalone-empty-list-is-an-empty-state",
-      "summary": "A standalone activity with no failed attempt, or a Nexus operation with no schedule time, shows a titled empty state under the Attempts or History heading, at the column's left edge, with one sentence saying what Temporal has not reported. The prototype draws both lists with entries and has no empty variant."
+      "summary": "A standalone activity with no failed attempt, or a Nexus operation with no schedule time, shows Cinder's empty state under the Attempts or History heading, centred in the content column as every empty state in this app is (Cinder gives it no left-aligned variant, and Executions, Nexus endpoints and the journal draw it the same way), with one sentence saying what Temporal has not reported and no button, because there is nothing to do about a list of past events. No failed attempt uses the success check, since it is good news; no history uses no disc. The prototype draws both lists with entries and has no empty variant."
     },
     {
       "id": "standalone-identifiers-are-monospace",
@@ -353,7 +353,15 @@
     },
     {
       "id": "standalone-review-effects-name-what-temporal-does",
-      "summary": "The plan review's effect lines name what Temporal does (a running attempt learns of a cancellation at its next heartbeat and can still finish; terminate closes the activity at once without telling a running attempt), and its last step reads 'Temporal shows the activity as Canceled' where the prototype's sample reads 'Temporal shows a cancellation request on resize-image-42' and a shorter effect line. The apply button, title and sentence-first shape match the prototype."
+      "summary": "The plan review's effect lines name what Temporal does (a running attempt learns of a cancellation at its next heartbeat and can still finish; terminate closes the activity at once without telling a running attempt), and its last step reads 'Temporal shows the activity as Canceled' where the prototype's sample reads 'Temporal shows a cancellation request on resize-image-42' and a shorter effect line. The apply button, the title ('Request cancellation of' and the id in monospace), the Resource row that says what the id is, and the sentence-first shape match the prototype."
+    },
+    {
+      "id": "standalone-nexus-closed-actions-keep-their-review-labels",
+      "summary": "On a closed standalone Nexus operation the Cancel and Terminate buttons read 'Review cancel' and 'Review terminate', disabled, where the prototype draws 'Cancel' and 'Terminate'. The labels are the same while the page loads and after it answers, so the header's buttons keep their words and widths when the data arrives."
+    },
+    {
+      "id": "standalone-plan-only-note-names-the-call-in-monospace",
+      "summary": "On a host that runs an action only from a reviewed plan, the callout's title is 'Plan-only on this host' and the call it is about is named in monospace in its body, where the prototype draws the apply button, 'Run it directly' and a monospace line instead of a callout. 'Run it directly' appears when the host also runs the action directly, which the visual specs capture as 'cancel review with a direct path'."
     }
   ]
 }

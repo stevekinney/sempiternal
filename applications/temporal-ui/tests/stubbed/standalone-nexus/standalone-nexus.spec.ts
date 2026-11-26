@@ -299,10 +299,10 @@ test('[standalone-nexus] a completed operation has nothing left to cancel or ter
 }) => {
   await open(page, operationHandlers());
   await expect(
-    page.getByRole('button', { name: 'Cancel', exact: true }),
+    page.getByRole('button', { name: 'Review cancel' }),
   ).toBeDisabled();
   await expect(
-    page.getByRole('button', { name: 'Terminate', exact: true }),
+    page.getByRole('button', { name: 'Review terminate' }),
   ).toBeDisabled();
   await expect(
     page.getByRole('button', { name: 'Review delete' }),
@@ -475,8 +475,19 @@ test('[standalone-nexus] a plan-only host removes the direct path and says so', 
   });
   await page.getByRole('button', { name: 'Review cancel' }).click();
   await expect(
-    page.getByText('standalone-nexus.cancel is plan-only on this host'),
+    page.getByText('Plan-only on this host'),
+    'the callout title is a sentence without the identifier',
   ).toBeVisible();
+  // The identifier the callout names is monospace, not part of the bold title.
+  const named = page.locator('[data-plan-stage] .cinder-callout code', {
+    hasText: 'standalone-nexus.cancel',
+  });
+  await expect(named.first()).toBeVisible();
+  expect(
+    await named
+      .first()
+      .evaluate((element) => getComputedStyle(element).fontFamily),
+  ).toMatch(/monospace|Mono|Menlo/);
   await expect(
     page.getByRole('button', { name: 'Run it directly' }),
   ).toHaveCount(0);
@@ -519,11 +530,15 @@ test('[standalone-nexus] standalone Nexus is gated separately and may be disable
     ...operationHandlers(),
     'standalone-nexus.describe': () => refusal('DISABLED'),
   });
+  // The feature is named once, by the page's own description, and the reason says what to do about it.
+  await expect(
+    page.getByText('A standalone Nexus operation, started without a workflow.'),
+  ).toBeVisible();
   await expect(
     page.getByText(
       'Standalone Nexus operations are a separately enabled server feature',
     ),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(page.getByText('Standalone activities')).toHaveCount(0);
   await expect(page.locator('[data-capability-kind="disabled"]')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Review delete' })).toHaveCount(

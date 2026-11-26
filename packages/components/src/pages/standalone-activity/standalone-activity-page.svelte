@@ -468,11 +468,6 @@
     </aside>
   </div>
 {:else if detail.initialError}
-  {#if gated}
-    <Text variant="caption" as="p">
-      Standalone activities are a separately enabled server feature.
-    </Text>
-  {/if}
   <ReadFailure
     error={detail.initialError}
     heading="This activity"
@@ -487,10 +482,10 @@
         kind: 'blocks',
         spaced: true,
         blocks: [
-          { height: [85, 120], lines: 3 },
+          { height: [85, 120], lines: 3, as: 'spotlight' },
           { height: [21, 21], lines: 1 },
-          { height: [214, 424], lines: 4, as: 'card' },
-          { height: [117, 148], lines: 3 },
+          { height: [214, 424], lines: 4, as: 'section', cards: 2 },
+          { height: [117, 148], lines: 4, as: 'section', cards: 1 },
         ],
       }}
     />

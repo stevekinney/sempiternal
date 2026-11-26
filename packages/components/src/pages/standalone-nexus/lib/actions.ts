@@ -58,7 +58,7 @@ export function actionCopy(
   switch (action) {
     case 'cancel':
       return {
-        title: 'Request cancellation of standalone Nexus operation',
+        title: 'Request cancellation of',
         action: 'Request cancellation',
         operation: 'standalone-nexus.cancel',
         effects: [
@@ -71,7 +71,7 @@ export function actionCopy(
       };
     case 'terminate':
       return {
-        title: 'Terminate standalone Nexus operation',
+        title: 'Terminate',
         action: 'Terminate',
         operation: 'standalone-nexus.terminate',
         effects: [
@@ -84,7 +84,7 @@ export function actionCopy(
       };
     case 'delete':
       return {
-        title: 'Delete standalone Nexus operation',
+        title: 'Delete',
         action: 'Delete',
         operation: 'standalone-nexus.delete',
         effects: [

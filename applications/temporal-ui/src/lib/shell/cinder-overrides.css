@@ -29,4 +29,11 @@
   .cinder-description-list__row[data-cinder-linked] dd {
     flex-wrap: nowrap;
   }
+
+  /* A payload's one-line summary wraps instead of cutting at an ellipsis: a value that does not fit
+     the card is a value the person cannot read, and only the JSON switch would show it. */
+  .cinder-payload-inspector__inline {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }

@@ -310,18 +310,14 @@
         <Button
           variant="secondary"
           size="sm"
-          label={phase !== undefined && !isOpen(phase)
-            ? 'Cancel'
-            : 'Review cancel'}
+          label="Review cancel"
           disabled={phase === undefined || !isOpen(phase) || held('cancel')}
           onclick={() => review('cancel')}
         />
         <Button
           variant="secondary"
           size="sm"
-          label={phase !== undefined && !isOpen(phase)
-            ? 'Terminate'
-            : 'Review terminate'}
+          label="Review terminate"
           disabled={phase === undefined || !isOpen(phase) || held('terminate')}
           onclick={() => review('terminate')}
         />
@@ -338,8 +334,13 @@
 </PageHeader>
 
 {#snippet identifier()}<code class="identifier">{operationId}</code>{/snippet}
-{#snippet summary()}{#if endpoint === undefined}A standalone Nexus operation,
-    started without a workflow.{:else}A standalone Nexus operation on the
+{#snippet summary()}{#if loading}A standalone Nexus operation on the
+    <span class="endpoint-hold" aria-hidden="true">
+      <code class="identifier">payments</code>
+      <Skeleton width="100%" height="0.75rem" />
+    </span> endpoint.{:else if endpoint === undefined}A standalone Nexus
+    operation, started without a workflow.{:else}A standalone Nexus operation on
+    the
     <code class="identifier">{endpoint}</code> endpoint.{/if}{/snippet}
 
 {#if description !== undefined && phase !== undefined}
@@ -427,7 +428,7 @@
           noun="history"
           shape={{ kind: 'blocks', blocks: [] }}
           empty={{
-            kind: 'done',
+            kind: 'first-use',
             title: 'No history yet',
             description:
               'Temporal has not reported when this operation was scheduled.',
@@ -460,11 +461,6 @@
     </aside>
   </div>
 {:else if detail.initialError}
-  {#if gated}
-    <Text variant="caption" as="p">
-      Standalone Nexus operations are a separately enabled server feature.
-    </Text>
-  {/if}
   <ReadFailure
     error={detail.initialError}
     heading="This operation"
@@ -479,9 +475,9 @@
         kind: 'blocks',
         spaced: true,
         blocks: [
-          { height: [64, 64], lines: 2 },
-          { height: [137, 242], lines: 4, as: 'card' },
-          { height: [161, 187], lines: 3 },
+          { height: [64, 64], lines: 2, as: 'spotlight' },
+          { height: [137, 242], lines: 2, as: 'section', cards: 2 },
+          { height: [161, 187], lines: 6, as: 'section', cards: 1 },
         ],
       }}
     />
@@ -523,6 +519,21 @@
     position: absolute;
     inset-block-start: 0.3rem;
     inset-inline-start: 0;
+  }
+  /* The endpoint is not known while the read is out, so a bar stands over a name of the usual length where it will be and the
+     sentence around it is the one the page ends with. */
+  .endpoint-hold {
+    position: relative;
+    display: inline-block;
+  }
+  .endpoint-hold code {
+    visibility: hidden;
+  }
+  .endpoint-hold :global(.cinder-skeleton) {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline: 0;
+    transform: translateY(-50%);
   }
   .identifier {
     font-family: var(--cinder-font-mono);

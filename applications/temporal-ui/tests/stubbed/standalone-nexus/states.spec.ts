@@ -194,9 +194,7 @@ test('[standalone-nexus] a review is titled as a sentence with the operation in 
   await visit(page, path);
   await page.getByRole('button', { name: 'Review delete' }).click();
   const title = page.getByRole('heading', { level: 3 });
-  await expect(title).toHaveText(
-    `Delete standalone Nexus operation ${operationId}`,
-  );
+  await expect(title).toHaveText(`Delete ${operationId}`);
   await expect(title.locator('code')).toHaveText(operationId);
   const close = page.getByRole('button', { name: 'Close review' });
   // An icon-only button: a square face holding a glyph and no visible words.

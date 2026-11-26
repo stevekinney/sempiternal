@@ -4,7 +4,8 @@ import {
   accepted,
   activityHandlers,
   capabilitiesWith,
-  completed,
+  completedAfterRetries,
+  firstTry,
   describeActivity,
   done,
   failed,
@@ -91,7 +92,18 @@ defineStandaloneVisualChecks({
     {
       name: 'no failed attempt',
       fixture: (page) =>
-        install(page, activityHandlers({ describe: completed })),
+        install(
+          page,
+          activityHandlers({
+            describe: firstTry,
+            result: () => ({
+              data: done({
+                url: 's3://media-uploads/resized/42.webp',
+                width: 640,
+              }),
+            }),
+          }),
+        ),
       ready: async (page) => {
         await expect(page.locator('[data-state-gate="empty"]')).toContainText(
           'No failed attempt yet',
@@ -111,12 +123,32 @@ defineStandaloneVisualChecks({
       },
     },
     {
+      // A host that also runs the action directly: Apply the plan, or Run it directly, as drawn.
+      name: 'cancel review with a direct path',
+      fixture: (page) =>
+        install(page, {
+          ...activityHandlers({ describe: soon, dispatch: 'direct' }),
+          ...planHandlers(accepted),
+        }),
+      ready: async (page) => {
+        await page.getByRole('button', { name: 'Review cancel' }).click();
+        await expect(
+          page.getByRole('button', { name: 'Run it directly' }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('button', {
+            name: 'Apply plan: Request cancellation',
+          }),
+        ).toBeVisible();
+      },
+    },
+    {
       name: 'completed',
       fixture: (page) =>
         install(
           page,
           activityHandlers({
-            describe: completed,
+            describe: completedAfterRetries,
             result: () => ({
               data: done({
                 url: 's3://media-uploads/resized/42.webp',
