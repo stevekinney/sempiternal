@@ -54,3 +54,37 @@ test.each(['available', 'authorization-unknown', 'unknown'] as const)(
     ).toHaveLength(0);
   },
 );
+
+test('a call turned off for the connection says so in one sentence with the call as a monospace suffix', async () => {
+  const screen = await render(CapabilityReason, {
+    kind: 'disabled',
+    operation: 'workflow.pause',
+  });
+  const callout = document.querySelector(
+    '[data-capability-kind="disabled"] .cinder-callout',
+  ) as HTMLElement;
+  expect(callout.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    'Turned off for this connection Whoever runs the host or the server decides whether it is enabled. This page cannot change it. workflow.pause',
+  );
+  const call = document.querySelector(
+    '[data-capability-call="workflow.pause"]',
+  ) as HTMLElement;
+  expect(getComputedStyle(call).fontFamily).toContain('mono');
+  await expect
+    .element(screen.getByText('Turned off for this connection'))
+    .toBeVisible();
+});
+
+test('a consequence follows the sentence inside the same notice and before the call', async () => {
+  await render(CapabilityReason, {
+    kind: 'disabled',
+    operation: 'workflow.resume',
+    consequence: 'The run stays paused.',
+  });
+  const callout = document.querySelector(
+    '[data-capability-kind="disabled"] .cinder-callout',
+  ) as HTMLElement;
+  expect(callout.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    'Turned off for this connection Whoever runs the host or the server decides whether it is enabled. This page cannot change it. The run stays paused. workflow.resume',
+  );
+});

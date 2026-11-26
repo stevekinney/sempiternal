@@ -20,6 +20,7 @@
     viaPlan = false,
     observedAt,
     control,
+    consequence,
   }: {
     kind: CapabilityKind;
     /** The operation the proposed call names, such as `batch.start`. */
@@ -31,6 +32,8 @@
     observedAt?: number;
     /** The label of the action this reason holds back. When the kind blocks, it renders disabled above the reason. */
     control?: string;
+    /** What the held-back call leaves as it is, said in the same notice, such as "The run stays paused." */
+    consequence?: string;
   } = $props();
 
   const copy = $derived(capabilityCopy[kind]);
@@ -72,7 +75,7 @@
           : 'neutral'}
       title={copy.title}
     >
-      {copy.body}
+      {copy.body}{#if consequence}{' '}{consequence}{/if}
       {#if kind === 'host-configuration'}<span class="enables">
           {hostEnables(operation)}
         </span>{/if}

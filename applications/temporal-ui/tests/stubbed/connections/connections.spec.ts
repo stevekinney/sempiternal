@@ -100,7 +100,7 @@ const kindCopy: Record<CapabilityKind, { label: string; title: string }> = {
   },
   disabled: {
     label: 'Disabled',
-    title: 'The runtime says this is turned off',
+    title: 'Turned off for this connection',
   },
   'runtime-forbidden': {
     label: 'Refused by the runtime',

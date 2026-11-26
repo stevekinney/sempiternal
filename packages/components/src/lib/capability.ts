@@ -146,8 +146,8 @@ export const capabilityCopy: Record<CapabilityKind, CapabilityCopy> = {
   },
   disabled: {
     label: 'Disabled',
-    title: 'The runtime says this is turned off',
-    body: 'The host’s runtime evidence says this action is disabled for this connection. Whoever runs the host or the server decides whether it is enabled; this page cannot change it.',
+    title: 'Turned off for this connection',
+    body: 'Whoever runs the host or the server decides whether it is enabled. This page cannot change it.',
     tone: 'neutral',
     blocks: true,
   },
