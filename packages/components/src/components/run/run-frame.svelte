@@ -132,7 +132,13 @@
     { label: workflowId, ...(chainHref ? { href: chainHref } : {}) },
     { label: `Run ${shortRun(runId)}` },
   ]);
-  const heading = $derived(data?.description.workflowType ?? workflowId);
+  // The title is the workflow type or, until the run is read, a placeholder at the title's size:
+  // never the workflow id, which is already in the breadcrumbs. A run that cannot be read has no
+  // type to show, so the title says what the page is.
+  const heading = $derived(data?.description.workflowType);
+  const titleText = $derived(
+    heading ?? (reading.initialError === undefined ? 'Loading run' : 'Run'),
+  );
 </script>
 
 <div class="frame" data-run-frame data-run-state={state?.phase}>
@@ -140,10 +146,23 @@
     <PageHeader
       headingLevel={1}
       class="run-title"
-      titleText={heading}
+      {titleText}
       statusPlacement="inline"
     >
-      {#snippet title()}<code class="identifier">{heading}</code>{/snippet}
+      {#snippet title()}
+        {#if heading !== undefined}
+          <code class="identifier">{heading}</code>
+        {:else if reading.initialError === undefined}
+          <span class="title-placeholder">
+            <span class="visually-hidden">Loading run</span>
+            <span aria-hidden="true">
+              <Skeleton height="1em" width="12ch" />
+            </span>
+          </span>
+        {:else}
+          Run
+        {/if}
+      {/snippet}
       {#snippet status()}
         {#if state === undefined && reading.initialError !== undefined}
           <!-- The run could not be read, so there is no status to wait for and none is invented. -->
@@ -185,6 +204,20 @@
     display: grid;
     gap: var(--cinder-space-6);
     min-inline-size: 0;
+  }
+  /* The placeholder holds the title's line, so the header does not move when the type arrives. */
+  .title-placeholder {
+    display: inline-block;
+    line-height: inherit;
+    vertical-align: middle;
+  }
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   /* The workflow type and the workflow id are identifiers, so they are monospace. */
   .identifier {

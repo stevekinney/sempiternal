@@ -362,9 +362,19 @@ test('[run-frame] while the run is being read the frame is already there: its fi
     await visit(page, runPath());
     // The breadcrumbs, the title and the tabs are real while the description is in flight.
     await expect(
-      page.getByRole('heading', { level: 1, name: workflowId }),
+      page.getByRole('heading', { level: 1, name: 'Loading run' }),
     ).toBeVisible();
     await expect(tabs(page).getByRole('link', { name: 'Now' })).toBeVisible();
+    // The title slot holds a placeholder at the title's size, never the workflow id: that is in the
+    // breadcrumbs already.
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(title).not.toContainText(workflowId);
+    await expect(title.locator('.cinder-skeleton')).toBeVisible();
+    const placeholder = await title.locator('.cinder-skeleton').boundingBox();
+    expect(
+      placeholder?.height ?? 0,
+      `${width}px placeholder height`,
+    ).toBeGreaterThan(16);
     const loading = { header: await measure(), tabs: await tabsBox() };
     release.release();
     await expect(

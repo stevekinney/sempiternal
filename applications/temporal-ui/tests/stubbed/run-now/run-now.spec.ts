@@ -178,7 +178,7 @@ test('[run-now] no worker polls the queue: one warning under the headline with a
     'No worker polls orders, so nothing here will progress.',
   );
   await expect(
-    warning.getByRole('link', { name: 'Diagnose the queue' }),
+    warning.getByRole('link', { name: 'Diagnose this queue' }),
   ).toHaveAttribute(
     'href',
     '/connections/local/namespaces/default/task-queues/orders/workflow',
@@ -784,8 +784,9 @@ test('[run-now] a run the server does not know is a read that failed, said as a 
   await expect(
     page.getByRole('navigation', { name: 'Run sections' }),
   ).toBeVisible();
+  // The run has no type to name, so the title says what the page is, not another identifier.
   await expect(
-    page.getByRole('heading', { level: 1, name: workflowId }),
+    page.getByRole('heading', { level: 1, name: 'Run', exact: true }),
   ).toBeVisible();
 });
 

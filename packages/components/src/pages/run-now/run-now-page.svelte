@@ -473,7 +473,7 @@
               No worker polls <code>{open.queue}</code>, so nothing here will
               progress.
               {#if taskQueueHref !== undefined}
-                <Link href={taskQueueHref}>Diagnose the queue</Link>
+                <Link href={taskQueueHref}>Diagnose this queue</Link>
               {/if}
             </Callout>
           {/if}
