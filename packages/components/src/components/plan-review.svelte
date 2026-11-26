@@ -266,9 +266,8 @@
       <div class="policy" aria-live="polite">
         {#if direct.dispatch === 'review-plan-required'}
           <Callout variant="neutral" title="Plan-only on this host">
-            <code class="identifier">{directLabel}</code> is refused when called directly
-            and nothing is dispatched, so applying this reviewed plan is the only
-            way to do it here.
+            <code class="identifier">{directLabel}</code> is refused when called directly,
+            so this plan is the only way to apply it.
           </Callout>
         {:else if directState === 'forbidden'}
           <Callout variant="warning" title="Direct call refused">
@@ -287,7 +286,7 @@
         {:else if planning.stage === 'review'}
           <Text variant="caption" as="p">
             This host also runs <code class="identifier">{directLabel}</code> directly,
-            without a review. Reviewing is the way to see what it acts on first.
+            without a review.
           </Text>
         {/if}
       </div>

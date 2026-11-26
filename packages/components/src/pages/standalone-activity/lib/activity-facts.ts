@@ -207,7 +207,10 @@ export function headline(
     dot: phase === 'retrying' ? ('warning' as const) : look.dot,
     word: look.word,
   };
-  const withError = lastError === undefined ? {} : { caveat: lastError };
+  // A closed activity's last error is already in its Attempts list and its Result card, so the
+  // spotlight says it only while the activity is open and the error is the news.
+  const withError =
+    lastError === undefined || isClosed(phase) ? {} : { caveat: lastError };
   switch (phase) {
     case 'retrying': {
       const next = wireTimestamp(observation.nextAttemptScheduleTime);

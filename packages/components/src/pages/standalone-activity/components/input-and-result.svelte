@@ -144,6 +144,9 @@
     padding: var(--cinder-space-3);
     color: var(--cinder-text-muted);
     overflow-wrap: anywhere;
+    /* A paragraph's default 'pretty' wrapping breaks a short sentence early to avoid a short last
+       line, which stops it well before the card's edge, so the card is filled line by line. */
+    text-wrap: wrap;
   }
   .again {
     padding: 0 var(--cinder-space-3) var(--cinder-space-3);

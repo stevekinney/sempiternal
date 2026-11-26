@@ -131,6 +131,11 @@ export function defineStandaloneVisualChecks(options: {
             await expect(page.locator('main')).toBeVisible();
             await assertNoOverlap(page);
             if (viewport.touch) await assertTouchTargets(page);
+            // The narrow top bar sticks to the top, which a full-page capture paints over the
+            // middle of the page; it is laid out in flow for the capture so the whole page reads.
+            await page.addStyleTag({
+              content: '.top.narrow { position: static !important; }',
+            });
             await page.screenshot({
               path: testInfo.outputPath(
                 `${file}-${viewport.name}-${colorScheme}.png`,

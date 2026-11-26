@@ -377,8 +377,9 @@
         kind={reason.kind}
         operation={actionOperations[reason.names[0] ?? 'cancel'].descriptor.id}
       />
-      <!-- Said only when the reason does not cover every action, as the Namespaces page does. -->
-      {#if heldReasons.length > 1 || reason.names.length < actions.length}
+      <!-- Said only when the reason covers several actions: a reason for one action already names
+           that action's call in monospace, so naming it again would say it twice. -->
+      {#if reason.names.length > 1}
         <Text variant="caption" as="p">
           Applies to: {reason.names.join(', ')}.
         </Text>
@@ -435,7 +436,7 @@
           noun="attempts"
           shape={{ kind: 'blocks', blocks: [] }}
           empty={{
-            kind: 'done',
+            kind: 'first-use',
             title: 'No failed attempt yet',
             description:
               'Temporal has not recorded a failed attempt for this activity.',
@@ -485,7 +486,7 @@
           { height: [85, 120], lines: 3, as: 'spotlight' },
           { height: [21, 21], lines: 1 },
           { height: [214, 424], lines: 4, as: 'section', cards: 2 },
-          { height: [117, 148], lines: 4, as: 'section', cards: 1 },
+          { height: [117, 148], lines: 3, as: 'section', cards: 1 },
         ],
       }}
     />

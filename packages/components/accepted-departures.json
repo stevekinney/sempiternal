@@ -285,7 +285,7 @@
     },
     {
       "id": "standalone-run-id-row-added",
-      "summary": "The details rail of both standalone pages ends with a Run ID row, in code. The prototype draws no run id, but the page shows one run and its address names it, so the identity stays exact."
+      "summary": "The details rail of both standalone pages ends with a Run ID row, in code, and each plan review gains the same Run ID row after Resource, with its State row labelled State you reviewed. The prototype draws no run id and labels the state State, but a review acts on one run of an id that can be started again, and the review states which state of that run it saw, so the identity stays exact."
     },
     {
       "id": "standalone-states-beyond-the-drawn-ones",
@@ -345,7 +345,7 @@
     },
     {
       "id": "standalone-empty-list-is-an-empty-state",
-      "summary": "A standalone activity with no failed attempt, or a Nexus operation with no schedule time, shows Cinder's empty state under the Attempts or History heading, centred in the content column as every empty state in this app is (Cinder gives it no left-aligned variant, and Executions, Nexus endpoints and the journal draw it the same way), with one sentence saying what Temporal has not reported and no button, because there is nothing to do about a list of past events. No failed attempt uses the success check, since it is good news; no history uses no disc. The prototype draws both lists with entries and has no empty variant."
+      "summary": "A standalone activity with no failed attempt, or a Nexus operation with no schedule time, shows Cinder's empty state under the Attempts or History heading, centred in the content column as every empty state in this app is (Cinder gives it no left-aligned variant, and Executions, Nexus endpoints and the journal draw it the same way), with one sentence saying what Temporal has not reported and no button, because there is nothing to do about a list of past events. Neither uses the success check or any disc. The prototype draws both lists with entries and has no empty variant."
     },
     {
       "id": "standalone-identifiers-are-monospace",

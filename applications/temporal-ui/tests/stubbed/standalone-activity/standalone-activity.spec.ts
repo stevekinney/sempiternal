@@ -461,7 +461,11 @@ test('[standalone-activity] an action the host holds back is disabled and gives 
     ),
   });
   await expect(page.locator('[data-capability-kind="disabled"]')).toBeVisible();
-  await expect(page.getByText('Applies to: reset.')).toBeVisible();
+  // One held action: the reason names its call once and no 'Applies to' line says it again.
+  await expect(
+    page.locator('[data-capability-call="standalone-activity.reset"]'),
+  ).toBeVisible();
+  await expect(page.getByText('Applies to:')).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Review reset' }),
   ).toBeDisabled();

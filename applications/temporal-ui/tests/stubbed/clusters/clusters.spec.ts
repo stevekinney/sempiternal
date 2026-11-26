@@ -209,6 +209,9 @@ test('[clusters] a plan-only host offers no direct command and says so', async (
     .click();
   await expect(page.getByText('Plan-only on this host')).toBeVisible();
   await expect(
+    page.locator('.cinder-callout code', { hasText: 'cluster.remove' }),
+  ).toBeVisible();
+  await expect(
     page.getByRole('button', { name: 'Run it directly' }),
   ).toHaveCount(0);
 });

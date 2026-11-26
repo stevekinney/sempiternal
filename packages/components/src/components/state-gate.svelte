@@ -35,7 +35,7 @@
           lines: number;
           /**
            * `section` is a heading bar over a pair of side-by-side cards (they stack when narrow, as
-           * the page's own pair does) or, with `cards: 1`, over a run of lines. `spotlight` is a short
+           * the page's own pair does) or, with `cards: 1`, over `lines` bars that share the block's height. `spotlight` is a short
            * status bar over a tall value bar, and a caveat bar under them when `lines` is 3 or more,
            * the way the page's own spotlight is drawn.
            */
@@ -136,7 +136,11 @@
                 <div class="section">
                   <Skeleton width="9rem" height="1rem" />
                   {#if block.cards === 1}
-                    <Skeleton lines={block.lines} width="60%" />
+                    <div class="rows">
+                      {#each { length: block.lines } as _, index (index)}
+                        <div class="bar"><Skeleton width="60%" /></div>
+                      {/each}
+                    </div>
                   {:else}
                     <div class="pair">
                       <Skeleton variant="card" lines={block.lines} />
@@ -217,6 +221,17 @@
     grid-template-rows: auto minmax(0, 1fr);
     gap: var(--cinder-space-3);
     block-size: 100%;
+  }
+  /* The rows share the block's height equally, so a list that loads into fewer rows than the block
+     was measured for leaves no empty hole under the last bar. */
+  .rows {
+    display: grid;
+    grid-auto-rows: minmax(0, 1fr);
+    min-block-size: 0;
+  }
+  .bar {
+    display: flex;
+    align-items: center;
   }
   .spotlight {
     display: grid;

@@ -198,7 +198,8 @@ describe('[standalone-activity] the focal value', () => {
       noon,
     );
     expect(view.value).toBe('Failed after 5 attempts');
-    expect(view.caveat).toBe('Last error: "boom"');
+    // The error is in the Attempts list and the Result card, so a closed activity's spotlight leaves it out.
+    expect(view.caveat).toBeUndefined();
     expect(
       headline(describe_({ status: 'failed', attempt: 1 }), noon).value,
     ).toBe('Failed on the first attempt');

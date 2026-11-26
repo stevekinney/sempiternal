@@ -121,8 +121,10 @@ export function headline(
   const phase = operationPhase(info);
   const look = phaseLooks[phase];
   const message = lastFailureMessage(description);
+  // A closed operation's last error is already in its History and its Result card, so the
+  // spotlight says it only while the operation is open and the error is the news.
   const lastError =
-    message === undefined || message === ''
+    message === undefined || message === '' || isClosed(phase)
       ? undefined
       : `Last error: "${message}"`;
   const cancellation = info.cancellationInfo;
@@ -178,7 +180,13 @@ export function headline(
               : 'Completed',
       };
     case 'failed':
-      return { ...base, value: 'Failed' };
+      return {
+        ...base,
+        value:
+          closedAt !== undefined
+            ? `Failed at ${clockOrDate(closedAt, now)}`
+            : 'Failed',
+      };
     case 'timed-out':
       return {
         ...base,

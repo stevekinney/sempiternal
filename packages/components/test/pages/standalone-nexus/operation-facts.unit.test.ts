@@ -178,6 +178,21 @@ describe('[standalone-nexus] the focal value', () => {
       ).value,
     ).toBe('Timed out after 30 s');
   });
+
+  test('a failed operation names when it failed and leaves its error to the History and the Result card', () => {
+    const view = headline(
+      operation(
+        {
+          status: 'failed',
+          observation: { closeTime: stamp(local(21, 14)) },
+        },
+        { lastAttemptFailure: failure('boom') },
+      ),
+      noon,
+    );
+    expect(view.value).toBe('Failed at 9:14 PM');
+    expect(view.caveat).toBeUndefined();
+  });
 });
 
 describe('[standalone-nexus] history and identity', () => {

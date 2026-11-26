@@ -258,7 +258,9 @@ test('[standalone-nexus] a failed operation states what failed', async ({
       }),
     }),
   );
-  await expect(page.locator('.cinder-spotlight__value')).toHaveText('Failed');
+  await expect(page.locator('.cinder-spotlight__value')).toHaveText(
+    /^Failed( at .+)?$/,
+  );
   await expect(
     page.getByRole('region', { name: 'Result', exact: true }),
   ).toContainText('payments handler returned 503');
@@ -514,7 +516,11 @@ test('[standalone-nexus] an action the host holds back is disabled and gives the
   await expect(
     page.locator('[data-capability-kind="forbidden"]'),
   ).toBeVisible();
-  await expect(page.getByText('Applies to: terminate.')).toBeVisible();
+  // One held action: the reason names its call once and no 'Applies to' line says it again.
+  await expect(
+    page.locator('[data-capability-call="standalone-nexus.terminate"]'),
+  ).toBeVisible();
+  await expect(page.getByText('Applies to:')).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Review terminate' }),
   ).toBeDisabled();
