@@ -35,4 +35,11 @@
   .cinder-spotlight__value {
     color: var(--cinder-text-default);
   }
+
+  /* A payload's one-line summary wraps instead of cutting at an ellipsis: a value that does not fit
+     the card is a value the person cannot read, and only the JSON switch would show it. */
+  .cinder-payload-inspector__inline {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }

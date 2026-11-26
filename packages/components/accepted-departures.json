@@ -502,6 +502,78 @@
     {
       "id": "workflow-chain-open-chain-trace-callout",
       "summary": "While the newest run is still open the neutral trace callout reads 'The trace read every run so far' and says a later Event can add a relation, where a closed chain's reads 'The trace is complete'. The prototype lists a running chain only as a note."
+    },
+    {
+      "id": "standalone-delete-offered-only-when-closed",
+      "summary": "On a retrying activity the prototype draws Review delete enabled beside Review cancel, Review terminate and Review reset. Here Review delete is disabled while the activity is open, with a line under the header that says an open activity cannot be deleted and to cancel or terminate it first, and a closed activity disables the other three with the matching line. The host's plan refuses a delete of an open run and a cancel, terminate or reset of a closed one, and the prototype's own Nexus page already draws the closed case this way."
+    },
+    {
+      "id": "standalone-next-attempt-shown-as-a-time",
+      "summary": "The retrying focal value and the result placeholder read 'Attempt 3 of 5 starts at 9:34 PM' where the prototype counts down 'starts in 8 s'. A page that reads the activity once has no countdown it can keep true, so it names the time Temporal reports as the next attempt, in the viewer's local 12-hour time, with the date when that is not today."
+    },
+    {
+      "id": "standalone-attempts-list-last-failure-only",
+      "summary": "Attempts lists the one failed attempt Temporal still reports, and the attempt that is running, with a line under the list saying Temporal keeps the last failed attempt and not one record for each. The prototype draws attempts 1 and 2 as two rows."
+    },
+    {
+      "id": "standalone-started-names-its-day",
+      "summary": "The Started row reads 'Today at 9:31 PM' when the activity was scheduled today and 'Nov 20 at 9:31 PM' on another day, where the prototype always says Today."
+    },
+    {
+      "id": "standalone-run-id-row-added",
+      "summary": "The details rail of both standalone pages ends with a Run ID row, in code, and each plan review gains the same Run ID row after Resource, with its State row labelled State you reviewed. The prototype draws no run id and labels the state State, but a review acts on one run of an id that can be started again, and the review states which state of that run it saw, so the identity stays exact."
+    },
+    {
+      "id": "standalone-states-beyond-the-drawn-ones",
+      "summary": "The prototype draws a retrying activity and a completed Nexus operation. The other states a real activity or operation can be in (waiting for a worker, running, paused, failed, canceled, terminated, timed out; scheduled, running, backing off, blocked, failed) use the same layout with the focal value, caution and enabled actions the data names, an open Nexus operation reads Review cancel and Review terminate where the completed one reads a disabled Cancel and Terminate, and a result that failed or could not be read, or a payload that is not plain text, is a card shaped like the prototype's Not yet card."
+    },
+    {
+      "id": "standalone-nexus-handler-start-not-recorded",
+      "summary": "History lists Scheduled, a failed attempt and the close, with no 'Handler started the operation' row, because Temporal reports no time for it. A line under the list says so."
+    },
+    {
+      "id": "standalone-nexus-task-queue-not-reported",
+      "summary": "The details rail of a standalone Nexus operation has no Task queue row. The operation names its endpoint, service and operation and no task queue, and the page does not invent one."
+    },
+    {
+      "id": "standalone-nexus-endpoint-links-to-the-list",
+      "summary": "The Endpoint row links to the Nexus endpoints list, not to that endpoint's detail as the prototype does. The operation names its endpoint by name, and the detail address takes an endpoint id, so a link to the detail would be a guess."
+    },
+    {
+      "id": "standalone-gate-states-not-drawn",
+      "summary": "The prototype names, but does not draw, the state where the server does not enable standalone activities or standalone Nexus operations. Each page keeps its heading and description, and shows the host's capability reason in the band every other page uses for a refusal, so the feature is named once by the description and the reason says what to do."
+    },
+    {
+      "id": "standalone-touch-action-rows-sit-44px-apart",
+      "summary": "On a touch screen the header actions of the standalone pages that wrap onto a second row sit 20px apart (24px buttons, a 44px pitch) where the prototype wraps them 8px apart, so the 44px touch region around each button does not overlap its neighbour's. The prototype's 390 wrap puts Review delete on its own line with the same short gap."
+    },
+    {
+      "id": "standalone-history-title-is-the-loudest-line",
+      "summary": "In the Attempts and History lists the entry title is drawn at 15px semibold with its time beside it on one line, so the title is the loudest line of each entry and the time never wraps onto a second line at 390. The prototype draws the bold time louder than a muted title and wraps '9:33 PM' over two lines on a phone."
+    },
+    {
+      "id": "standalone-loading-reserves-the-measured-page",
+      "summary": "While a standalone page is read it draws grey placeholder bars in the shape of a loaded page with a short payload: the spotlight, the attempts bar, the Input and result heading over two cards side by side (stacked on a phone), the list heading over its first row, and the details rail. The header keeps its real heading and the same action buttons, disabled, with an invisible status word under a bar and, on a Nexus page, a bar where the endpoint's name will be. The prototype draws no loading state. A payload longer or shorter than the stub's, or a list of another length, changes the page's height below the placeholder and never above it."
+    },
+    {
+      "id": "standalone-empty-list-is-an-empty-state",
+      "summary": "A standalone activity with no failed attempt, or a Nexus operation with no schedule time, shows Cinder's empty state under the Attempts or History heading, centred in the content column as every empty state in this app is (Cinder gives it no left-aligned variant, and Executions, Nexus endpoints and the journal draw it the same way), with one sentence saying what Temporal has not reported and no button, because there is nothing to do about a list of past events. Neither uses the success check or any disc. The prototype draws both lists with entries and has no empty variant."
+    },
+    {
+      "id": "standalone-identifiers-are-monospace",
+      "summary": "The activity or operation id in the page title, and the endpoint named in a Nexus page's description, are set in the monospace face. The prototype sets them in the proportional heading and body face. The owner's rule is that every identifier the page prints is monospace; an identifier that Cinder takes as a plain string (a plan step's detail line) stays proportional."
+    },
+    {
+      "id": "standalone-review-effects-name-what-temporal-does",
+      "summary": "The plan review's effect lines name what Temporal does (a running attempt learns of a cancellation at its next heartbeat and can still finish; terminate closes the activity at once without telling a running attempt), and its last step reads 'Temporal shows the activity as Canceled' where the prototype's sample reads 'Temporal shows a cancellation request on resize-image-42' and a shorter effect line. The apply button, the title ('Request cancellation of' and the id in monospace), the Resource row that says what the id is, and the sentence-first shape match the prototype."
+    },
+    {
+      "id": "standalone-nexus-closed-actions-keep-their-review-labels",
+      "summary": "On a closed standalone Nexus operation the Cancel and Terminate buttons read 'Review cancel' and 'Review terminate', disabled, where the prototype draws 'Cancel' and 'Terminate'. The labels are the same while the page loads and after it answers, so the header's buttons keep their words and widths when the data arrives."
+    },
+    {
+      "id": "standalone-plan-only-note-names-the-call-in-monospace",
+      "summary": "On a host that runs an action only from a reviewed plan, the callout's title is 'Plan-only on this host' and the call it is about is named in monospace in its body, where the prototype draws the apply button, 'Run it directly' and a monospace line instead of a callout. 'Run it directly' appears when the host also runs the action directly, which the visual specs capture as 'cancel review with a direct path'."
     }
   ]
 }

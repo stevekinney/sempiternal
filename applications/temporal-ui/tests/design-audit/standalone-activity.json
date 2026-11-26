@@ -1,0 +1,13 @@
+{
+  "rows": {
+    "standalone-activity#layout": {
+      "test": "[standalone-activity] has no layout problems at 1280x800 in light"
+    },
+    "standalone-activity#the-server-does-not-enable-standalone-activities-so": {
+      "test": "[standalone-activity] the server does not enable standalone activities, so the page says so"
+    },
+    "standalone-activity#activity-retrying": {
+      "test": "[standalone-activity] a retrying activity shows the attempt, the next attempt time and the last error"
+    }
+  }
+}

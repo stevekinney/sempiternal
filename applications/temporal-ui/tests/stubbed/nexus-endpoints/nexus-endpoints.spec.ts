@@ -291,8 +291,9 @@ test('[nexus-endpoints] a plan-only host offers no direct command and says so', 
     ...planHandlers(() => accepted()),
   });
   await page.getByRole('button', { name: 'Review delete of payments' }).click();
+  await expect(page.getByText('Plan-only on this host')).toBeVisible();
   await expect(
-    page.getByText('nexus-endpoint.delete is plan-only on this host'),
+    page.locator('.cinder-callout code', { hasText: 'nexus-endpoint.delete' }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Run it directly' }),

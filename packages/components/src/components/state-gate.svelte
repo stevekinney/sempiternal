@@ -41,9 +41,23 @@
         blocks: {
           height: Pair;
           lines: number;
-          as?: 'lines' | 'card' | 'grouped' | 'headline';
+          /**
+           * `headline` is a status word over the one big value. `section` is a heading bar over a pair of side-by-side cards (they stack when narrow, as
+           * the page's own pair does) or, with `cards: 1`, over `lines` bars that share the block's height. `spotlight` is a short
+           * status bar over a tall value bar, and a caveat bar under them when `lines` is 3 or more,
+           * the way the page's own spotlight is drawn.
+           */
+          as?:
+            | 'lines'
+            | 'card'
+            | 'grouped'
+            | 'headline'
+            | 'section'
+            | 'spotlight';
           /** A `grouped` block whose list opens with a heading line, so the card sits where it will. */
           header?: boolean;
+          /** For `section`: how many cards sit under the heading bar. */
+          cards?: 1 | 2;
         }[];
       };
   type Empty = {
@@ -195,6 +209,31 @@
                   <Skeleton height="2.25rem" width="50%" />
                   <Skeleton height="0.75rem" width="40%" />
                 </div>
+                            {:else if block.as === 'spotlight'}
+                <div class="spotlight">
+                  <Skeleton width="25%" height="0.9rem" />
+                  <Skeleton width="70%" height="100%" />
+                  {#if block.lines > 2}<Skeleton
+                      width="45%"
+                      height="0.9rem"
+                    />{/if}
+                </div>
+              {:else if block.as === 'section'}
+                <div class="section">
+                  <Skeleton width="9rem" height="1rem" />
+                  {#if block.cards === 1}
+                    <div class="rows">
+                      {#each { length: block.lines } as _, index (index)}
+                        <div class="bar"><Skeleton width="60%" /></div>
+                      {/each}
+                    </div>
+                  {:else}
+                    <div class="pair">
+                      <Skeleton variant="card" lines={block.lines} />
+                      <Skeleton variant="card" lines={block.lines} />
+                    </div>
+                  {/if}
+                </div>
               {:else if block.as === 'grouped'}
                 {#if block.header}
                   <!-- The list's own heading line and the gap under it, as the loaded list draws. -->
@@ -318,6 +357,43 @@
   .headline {
     display: grid;
     gap: var(--cinder-space-2);
+  }
+  /* A heading bar over its content, one step apart like a Section's heading and its body. The
+     content takes the rest of the block, so the cards stand where the loaded cards will and the
+     block holds the height measured from the loaded page. */
+  .section {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--cinder-space-3);
+    block-size: 100%;
+  }
+  /* The rows share the block's height equally, so a list that loads into fewer rows than the block
+     was measured for leaves no empty hole under the last bar. */
+  .rows {
+    display: grid;
+    grid-auto-rows: minmax(0, 1fr);
+    min-block-size: 0;
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+  }
+  .spotlight {
+    display: grid;
+    grid-template-rows: auto minmax(0, 2rem) auto;
+    gap: var(--cinder-space-2);
+    align-content: start;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+    gap: var(--cinder-space-4);
+    min-block-size: 0;
+  }
+  .pair > :global(*) {
+    block-size: 100%;
+    min-block-size: 0;
   }
   .block {
     block-size: var(--block);

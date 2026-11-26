@@ -336,17 +336,15 @@
       {#if direct !== undefined && (planning.stage === 'review' || planning.stage === 'applying' || planning.stage === 'failed')}
         <div class="policy" aria-live="polite">
           {#if direct.dispatch === 'review-plan-required'}
-            <Callout
-              variant="neutral"
-              title={`${directLabel} is plan-only on this host`}
-            >
-              A direct call is refused and nothing is dispatched, so applying
-              this reviewed plan is the only way to do it here.
+            <Callout variant="neutral" title="Plan-only on this host">
+              <code class="identifier">{directLabel}</code> is refused when called
+              directly, so this plan is the only way to apply it.
             </Callout>
           {:else if directState === 'forbidden'}
             <Callout variant="warning" title="Direct call refused">
-              The host requires a reviewed plan for <code>{directLabel}</code>.
-              Nothing was sent to Temporal (outcome: not-dispatched).
+              The host requires a reviewed plan for <code class="identifier">
+                {directLabel}
+              </code>. Nothing was sent to Temporal (outcome: not-dispatched).
               <code class="error-code" data-error-code="FORBIDDEN">
                 FORBIDDEN
               </code>
@@ -579,6 +577,11 @@
     font-family: var(--cinder-font-mono);
     font-size: 0.92em;
   }
+  .identifier {
+    font-family: var(--cinder-font-mono);
+    font-size: 0.9em;
+    overflow-wrap: anywhere;
+  }
   .error-code {
     color: var(--cinder-text-muted);
     overflow-wrap: anywhere;
@@ -634,6 +637,13 @@
     align-items: center;
     justify-content: flex-end;
     inline-size: 100%;
+  }
+  /* A button's 44px touch region reaches past its face, so stacked buttons on a touch screen sit far
+     enough apart that no two regions overlap. */
+  @media (pointer: coarse) {
+    .actions {
+      row-gap: var(--cinder-space-5);
+    }
   }
   @media (max-width: 22rem) {
     .actions {

@@ -1,0 +1,13 @@
+{
+  "rows": {
+    "standalone-nexus#layout": {
+      "test": "[standalone-nexus] has no layout problems at 1280x800 in light"
+    },
+    "standalone-nexus#standalone-nexus-is-gated-separately-and-may-be": {
+      "test": "[standalone-nexus] standalone Nexus is gated separately and may be disabled"
+    },
+    "standalone-nexus#nexus-completed": {
+      "test": "[standalone-nexus] a completed operation shows its duration, input, result and history"
+    }
+  }
+}
