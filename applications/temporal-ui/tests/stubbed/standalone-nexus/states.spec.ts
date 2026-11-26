@@ -183,7 +183,7 @@ test('[standalone-nexus] the operation id, the endpoint in the description and t
   ).toBeVisible();
 });
 
-test('[standalone-nexus] a review is titled as a sentence with the operation in monospace, closes with an X, and sits under the header', async ({
+test('[standalone-nexus] a review is titled as a sentence with the operation in monospace, and closes with an X', async ({
   page,
 }) => {
   await installGatewayStub(page, {
@@ -193,7 +193,8 @@ test('[standalone-nexus] a review is titled as a sentence with the operation in 
   });
   await visit(page, path);
   await page.getByRole('button', { name: 'Review delete' }).click();
-  const title = page.getByRole('heading', { level: 3 });
+  const review = page.locator('[data-plan-review]');
+  const title = review.getByRole('heading', { level: 2 });
   await expect(title).toHaveText(`Delete ${operationId}`);
   await expect(title.locator('code')).toHaveText(operationId);
   const close = page.getByRole('button', { name: 'Close review' });
@@ -202,15 +203,6 @@ test('[standalone-nexus] a review is titled as a sentence with the operation in 
   await expect(close.locator('svg')).toBeVisible();
   const face = await close.boundingBox();
   expect(face?.width).toBeCloseTo(face?.height ?? -1, 0);
-  const header = await page.locator('main h1').boundingBox();
-  const review = await page.locator('[data-plan-stage]').boundingBox();
-  const spotlight = await page.locator('.cinder-spotlight').boundingBox();
-  expect(review?.y ?? 0).toBeGreaterThan(
-    (header?.y ?? 0) + (header?.height ?? 0),
-  );
-  expect((review?.y ?? 0) + (review?.height ?? 0)).toBeLessThanOrEqual(
-    spotlight?.y ?? 0,
-  );
   await close.click();
   await expect(page.locator('[data-plan-stage]')).toHaveCount(0);
 });

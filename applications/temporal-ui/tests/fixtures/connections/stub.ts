@@ -182,6 +182,8 @@ export type ConnectionStub = {
    * read is still in flight and then release it. Keyed by operation id.
    */
   hold?: Record<string, Promise<unknown>>;
+  /** Answers for the operations of a built page the spec navigates to, under this stub's own. */
+  extra?: StubHandlers;
 };
 
 const failure = (
@@ -192,7 +194,7 @@ const failure = (
 });
 
 function handlersFor(stub: ConnectionStub): StubHandlers {
-  const answers = answersFor(stub);
+  const answers = { ...stub.extra, ...answersFor(stub) };
   return Object.fromEntries(
     Object.entries(answers).map(([operation, answer]) => [
       operation,

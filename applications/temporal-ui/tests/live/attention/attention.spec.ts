@@ -35,6 +35,7 @@ const headingOf = (id: string, namespace: string): string | undefined =>
   ({
     attention: namespace,
     'project-status': 'Project status',
+    executions: 'Executions',
     connections: 'Connections',
     namespaces: 'Namespaces',
     clusters: 'Clusters',

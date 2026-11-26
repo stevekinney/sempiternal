@@ -329,17 +329,22 @@ const states: State[] = [
   {
     name: 'rows-partly-selected',
     count: 6,
-    // Some rows and not all: the select-all control shows its mixed mark.
+    // Some rows and not all: the select-all control shows its mixed mark. Read at the end of the
+    // page, where the docked bar sits after the last row, as the selected state is.
     viewportOnly: true,
+    endOfPage: true,
     handlers: () => searchPages([orders(6)]),
     act: async (page) => {
       for (const id of ['order-1', 'order-2'])
         await page
           .getByRole('checkbox', { name: `Select ${id}`, exact: true })
           .check();
-      await expect(
-        page.getByRole('group', { name: 'Selected runs' }),
-      ).toBeVisible();
+      const bar = page.getByRole('group', { name: 'Selected runs' });
+      await expect(bar).toBeVisible();
+      await page.evaluate(() =>
+        window.scrollTo(0, document.documentElement.scrollHeight),
+      );
+      await expect(bar).toBeInViewport({ ratio: 1 });
     },
   },
   {

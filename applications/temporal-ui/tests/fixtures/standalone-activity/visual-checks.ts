@@ -35,10 +35,18 @@ async function assertTouchTargets(page: Page): Promise<void> {
     // The Fields and JSON switch and the copy control inside a payload card belong to Cinder's
     // PayloadInspector, which paints them smaller than 44 px on a touch screen; that is reported
     // to Cinder and not worked around here.
+    // Behind an open modal dialog (a plan review as a bottom sheet) the page is inert, so only
+    // what the sheet holds can be pressed.
+    const modal = document.querySelector(
+      'dialog[open][data-cinder-modal="true"]',
+    );
     const controls = [
-      ...document.querySelectorAll('main button, main [role="button"]'),
+      ...document.querySelectorAll(
+        'main button, main [role="button"], dialog[open] button',
+      ),
     ].filter((element) => {
       if (element.closest('.cinder-payload-inspector') !== null) return false;
+      if (modal !== null && !modal.contains(element)) return false;
       const box = element.getBoundingClientRect();
       return (
         box.width > 0 &&

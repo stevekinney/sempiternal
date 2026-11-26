@@ -6,6 +6,7 @@ import {
   namespaceListHandler,
 } from '../../support/gateway-stub.ts';
 import { visit, reload } from '../../support/navigation.ts';
+import { attentionStub, calmState } from '../../fixtures/attention/stubs.ts';
 
 type Route = {
   id: string;
@@ -38,6 +39,8 @@ const base = '/connections/local/namespaces/default';
 
 test.beforeEach(async ({ page }) => {
   await installGatewayStub(page, {
+    // Attention is built, so choosing it reads what that page reads.
+    ...attentionStub(calmState()),
     ...namespaceListHandler(['default', 'orders']),
     'connection.capabilities': capabilityHandler('review-plan-required'),
   });
@@ -158,10 +161,10 @@ test('[shell] a namespace choice on a route with a namespace parameter lands on 
   await visit(page, `${base}/schedules/nightly`);
   await choose(page, 'Namespace', 'orders');
   await expect(page).toHaveURL('/connections/local/namespaces/orders');
-  await expect(page.locator('[data-route-id]')).toHaveAttribute(
-    'data-route-id',
-    'attention',
-  );
+  // The calm Attention page, which the stub answers, offers the way on to every execution.
+  await expect(
+    page.getByRole('link', { name: 'See every execution' }),
+  ).toBeVisible();
 });
 
 // A route is built once its page exists: a kit page folder, or for the root redirect the app's own
@@ -212,11 +215,11 @@ test('[shell] an identifier with a slash, a percent sign, a space and non-ASCII 
   page,
 }) => {
   const identifier = 'order/42 100%é中';
-  await visit(page, `${base}/workflows/${encodeURIComponent(identifier)}`);
+  await visit(page, `${base}/schedules/${encodeURIComponent(identifier)}`);
   const marker = page.locator('[data-route-status="unbuilt"]');
-  await expect(marker).toHaveAttribute('data-route-id', 'workflow-chain');
+  await expect(marker).toHaveAttribute('data-route-id', 'schedules');
   const parameters = JSON.parse(
     (await marker.getAttribute('data-route-parameters')) ?? '{}',
-  ) as { workflowId: string };
-  expect(parameters.workflowId).toBe(identifier);
+  ) as { scheduleId: string };
+  expect(parameters.scheduleId).toBe(identifier);
 });

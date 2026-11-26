@@ -16,6 +16,7 @@ import {
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
 import { visit } from '../../support/navigation.ts';
+import { attentionStub, calmState } from '../../fixtures/attention/stubs.ts';
 import { freezeTimers, thawTimers } from '../../support/two-press.ts';
 
 const list = '/connections/local/nexus-endpoints';
@@ -69,10 +70,13 @@ test('[nexus-endpoints] a worker target and an external target each render their
   ).toBeVisible();
 });
 
-test('[nexus-endpoints] the namespace and task queue of a worker target link to pages that are not built yet', async ({
+test('[nexus-endpoints] the namespace and task queue of a worker target link to the Attention page and to a page that is not built yet', async ({
   page,
 }) => {
-  await open(page, endpointHandlers());
+  await open(page, {
+    ...attentionStub(calmState()),
+    ...endpointHandlers(),
+  });
   await page.getByRole('link', { name: 'payments-nexus' }).click();
   await expect(page.locator('[data-route-status="unbuilt"]')).toHaveAttribute(
     'data-route-id',
@@ -87,10 +91,10 @@ test('[nexus-endpoints] the namespace and task queue of a worker target link to 
     .getByRole('link', { name: 'payments', exact: true })
     .last()
     .click();
-  await expect(page.locator('[data-route-status="unbuilt"]')).toHaveAttribute(
-    'data-route-id',
-    'attention',
-  );
+  // The calm Attention page, which the stub answers, offers the way on to every execution.
+  await expect(
+    page.getByRole('link', { name: 'See every execution' }),
+  ).toBeVisible();
 });
 
 test('[nexus-endpoints] the detail route reads nexus-endpoint.describe with the endpointId parameter', async ({

@@ -8,6 +8,7 @@ import {
 } from '../../fixtures/connections/stub.ts';
 import { animationsFinished } from '../../support/animation.ts';
 import { visit } from '../../support/navigation.ts';
+import { attentionStub, calmState } from '../../fixtures/attention/stubs.ts';
 import {
   longestLineInCharacters,
   widthInCharacters,
@@ -407,7 +408,10 @@ test('[connections] the namespaces under Recent namespaces come from the connect
     },
   ]);
   await installConnectionsStub(page, {
-    local: { namespaces: ['alpha', 'beta', 'gamma'] },
+    local: {
+      namespaces: ['alpha', 'beta', 'gamma'],
+      extra: attentionStub(calmState()),
+    },
     staging: healthy,
   });
   await visit(page, '/connections');
@@ -422,12 +426,13 @@ test('[connections] the namespaces under Recent namespaces come from the connect
   await expect(links.nth(1)).toHaveText(/alpha/);
   await expect(links.nth(2)).toHaveText(/gamma/);
   await expect(list.getByText('Last used')).toHaveCount(1);
-  // The namespace page is not built in this milestone, so the link lands on the placeholder.
+  // A namespace link lands on that namespace's Attention page.
   await links.nth(1).click();
-  await expect(page.locator('[data-route-status="unbuilt"]')).toHaveAttribute(
-    'data-route-id',
-    'attention',
-  );
+  await expect(page).toHaveURL('/connections/local/namespaces/alpha');
+  // The calm Attention page, which the stub answers, offers the way on to every execution.
+  await expect(
+    page.getByRole('link', { name: 'See every execution' }),
+  ).toBeVisible();
 });
 
 test('[connections] no namespace name is hard-coded: a second stubbed list shows only its own names', async ({
