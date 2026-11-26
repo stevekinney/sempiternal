@@ -1,11 +1,12 @@
 // Several scripts read the built output of the workspace packages instead of their source: the
 // operation-id check and the reference generator import `packages/temporal-cli/dist` and
 // `packages/temporal-web/dist`, the single-runtime check builds the application against the
-// components and `temporal-svelte` output, and the tooling tests import the same files. A clean checkout has
-// no `dist` folder, so `pnpm check:ui`, `pnpm reference:check` or `pnpm test:unit` run first on a
-// cold tree failed with ERR_MODULE_NOT_FOUND for `packages/temporal-web/dist/index.js`. This script
-// makes sure those outputs exist and runs the root `build` (which prepares Cinder first) when one is missing. It never rebuilds a present output: a rebuild removes `dist`
-// first, which breaks a dev server or a parallel test run that is importing it.
+// components and `temporal-svelte` output, and the tooling tests import the same files. A clean
+// checkout has no `dist` folder, so `pnpm check:ui`, `pnpm reference:check` or `pnpm test:unit` run
+// first on a cold tree failed with ERR_MODULE_NOT_FOUND for `packages/temporal-web/dist/index.js`.
+// This script makes sure those outputs exist and runs the root `build` (which prepares Cinder
+// first) when one is missing. It never rebuilds a present output: a rebuild removes `dist` first,
+// which breaks a dev server or a parallel test run that is importing it.
 //
 // Usage: node tooling/ensure-built.ts [--check]
 
