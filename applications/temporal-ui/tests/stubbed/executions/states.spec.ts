@@ -58,6 +58,10 @@ test('[executions] a query the server rejects shows the server message and keeps
   await expect(
     page.getByText('invalid query: unable to find SearchAttribute "Nope"'),
   ).toBeVisible();
+  // The server's answer says it once; the filter's own prediction does not repeat it.
+  await expect(
+    page.getByText('Search Attribute not reported by this namespace'),
+  ).toHaveCount(0);
   await expectQuery(page, "Nope = 'x'");
   await expect(page).toHaveURL(/query=Nope/);
   await expect(table(page)).toHaveCount(0);
@@ -351,10 +355,8 @@ test('[executions] exact-Run details cover at most 20 rows and count observed, f
   await expect(
     page.getByRole('columnheader', { name: 'Exact-Run details' }),
   ).toBeVisible();
-  await expect(
-    page.getByText('Exact-Run details cover the first 20 rows'),
-  ).toContainText(
-    'Exact-Run details cover the first 20 rows of each page of 25: 16 described, 2 not authorized, 1 not found, 1 unavailable, 10 not requested.',
+  await expect(page.getByText('Exact-Run details: 16 described')).toContainText(
+    'Exact-Run details: 16 described, 2 not authorized, 1 not found, 1 unavailable, 10 not requested.',
   );
   expect(store.calls.run.at(-1)?.enrichment).toEqual({ max: 20 });
   await expect(table(page).getByText('Not requested')).toHaveCount(10);

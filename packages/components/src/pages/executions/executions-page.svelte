@@ -506,6 +506,7 @@
   <TypedFilter
     attributes={attributeList}
     query={draft}
+    rejected={readError?.code === 'INVALID_INPUT'}
     onadd={(predicate) =>
       commit(draft.trim() ? `${draft.trim()} AND ${predicate}` : predicate)}
   />
@@ -628,9 +629,7 @@
           </DataTable>
           {#if enriching}
             <Footnote>
-              Exact-Run details cover the first {enrichmentMaximum} rows of each page
-              of
-              {pageSize}: {detailCounts.observed} described, {detailCounts.forbidden}
+              Exact-Run details: {detailCounts.observed} described, {detailCounts.forbidden}
               not authorized, {detailCounts.missing} not found{#if detailCounts.other},
                 {detailCounts.other}
                 unavailable{/if}, {detailCounts.skipped} not requested. A row that

@@ -60,7 +60,9 @@
   let exporting = $state(false);
   let importing = $state(false);
   let confirmDelete = $state(false);
-  let notice = $state('');
+  let notice = $state<
+    { verb: string; name: string; rest?: string } | undefined
+  >();
   let deleteFailure = $state<OperationError | undefined>();
   let exported = $state.raw<ViewBundle | undefined>();
 
@@ -81,7 +83,7 @@
   function choose(next: string) {
     confirmDelete = false;
     deleteFailure = undefined;
-    notice = '';
+    notice = undefined;
     onchoose(next === '' ? undefined : next);
   }
 
@@ -102,7 +104,7 @@
         undefined,
         'Delete view',
       );
-      notice = `Deleted view ${name}.`;
+      notice = { verb: 'Deleted', name };
       onremoved();
     } catch (error) {
       deleteFailure =
@@ -207,7 +209,8 @@
         </div>
         {#if run.effectiveQuery !== undefined && run.asOf !== undefined}
           <Text variant="caption">
-            View {active} runs <code>{run.effectiveQuery}</code>, as of
+            View <code>{active}</code> runs <code>{run.effectiveQuery}</code>,
+            as of
             {localTime(run.asOf, true)}. A next page must send the same as-of
             time, so a view that moves with the clock does not shift under a
             continuation.
@@ -236,7 +239,9 @@
       </Text>
     </div>
     {#if active === undefined && notice}
-      <Text variant="caption" as="span">{notice}</Text>
+      <Text variant="caption" as="span">
+        {notice.verb} view <code>{notice.name}</code>.{notice.rest ?? ''}
+      </Text>
     {:else if active === undefined}
       <Text variant="caption">
         Choose a view to run its query here, or save the query below under a
@@ -251,7 +256,11 @@
   {query}
   {commands}
   onsaved={(name) => {
-    notice = `Saved view ${name}. Anyone using the same views directory can run it.`;
+    notice = {
+      verb: 'Saved',
+      name,
+      rest: ' Anyone using the same views directory can run it.',
+    };
     onchoose(name);
   }}
 />

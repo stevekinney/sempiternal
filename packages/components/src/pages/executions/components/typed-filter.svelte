@@ -27,11 +27,14 @@
   let {
     attributes,
     query,
+    rejected = false,
     onadd,
   }: {
     attributes: AttributeEntry[];
     /** The query in the filter, checked against the attributes the namespace reports. */
     query: string;
+    /** The server has already refused the query, so predicting that it will is no longer news. */
+    rejected?: boolean;
     onadd: (predicate: string) => void;
   } = $props();
 
@@ -103,7 +106,7 @@
   }
 </script>
 
-{#if unreported.length > 0}
+{#if unreported.length > 0 && !rejected}
   <Callout
     variant="warning"
     title="Search Attribute not reported by this namespace"
