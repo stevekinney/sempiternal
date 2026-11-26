@@ -243,6 +243,27 @@ for (const target of pages) {
     // The first column and the actions stay.
     expect(hidden[0]?.hidden).toBe(false);
     expect(hidden.at(-1)?.hidden).toBe(false);
+    // The table fits its room: it does not scroll inside its frame, and every row's last control
+    // stays clear of the table's edge instead of touching it.
+    const fit = await page.evaluate(() => {
+      const table = document.querySelector('table') as HTMLElement;
+      const frame = table.closest('.cinder-table-scroll') as HTMLElement | null;
+      const edge = (frame ?? table).getBoundingClientRect().right;
+      return {
+        scrolls: frame !== null && frame.scrollWidth > frame.clientWidth,
+        gaps: [...table.querySelectorAll('tbody tr')].map((row) => {
+          const button = row.querySelector(
+            'td:last-child button, th:last-child button',
+          );
+          return button === null
+            ? null
+            : edge - button.getBoundingClientRect().right;
+        }),
+      };
+    });
+    expect(fit.scrolls).toBe(false);
+    for (const gap of fit.gaps)
+      if (gap !== null) expect(gap).toBeGreaterThanOrEqual(8);
     // Nothing scrolls sideways and no row of the table is covered by the drawer.
     const covered = await page.evaluate(() => {
       const drawer = document
