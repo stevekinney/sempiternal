@@ -2,7 +2,7 @@
 
 This plan turns the 26-route prototype at `~/Developer/corvidae/tmp/temporal-ui-design` into a publishable page kit and a SvelteKit app, wired to the real gateway in `temporal-web` and `temporal-svelte`. It is written for executors who have no memory outside this file, the repository and git history. Every criterion is binary and every milestone ends with commands that must exit 0.
 
-"The prototype" means the read-only directory above. The kit is `packages/components/` (package `@temporal-toolkit/components`) and the app is `applications/temporal-ui/` (package `temporal-ui`). All paths are relative to the worktree `/Users/stevekinney/.agent-worktrees/claude/temporal-toolkit-ui` on branch `temporal-ui`. Nothing is written to `~/Developer/temporal-toolkit`, and no branch is ever switched.
+"The prototype" means the read-only directory above, and its approved version is 29.3: v29.3 is the single approved design for every page. Its location and version are pinned in `tooling/prototype-reference.json` (the directory, the version and a digest of its `src/`), which the snapshot tool (`tooling/snapshot-prototype-routes.ts`) and the design-review checker (`tooling/check-design-review.ts`) read through `tooling/prototype-reference.ts`; the route manifest records `prototypeVersion`, every `evidence/m<n>/design-review.md` states "prototype version 29.3", and the checker fails on any other stated version or on a prototype whose digest differs. Reviews made against v28 stay valid because v29.3 changed only the run pages and the shared rules recorded under "Shared rules". The kit is `packages/components/` (package `@temporal-toolkit/components`) and the app is `applications/temporal-ui/` (package `temporal-ui`). All paths are relative to the worktree `/Users/stevekinney/.agent-worktrees/claude/temporal-toolkit-ui` on branch `temporal-ui`. Nothing is written to `~/Developer/temporal-toolkit`, and no branch is ever switched.
 
 ## Goals
 
@@ -119,7 +119,7 @@ Always read `error.detail.outcome` and `retry`. `UNKNOWN_OUTCOME` routes to `rec
 | run-failure | `workflow.result`, `history.page`, `workflow.describe` | none | none |
 | run-messages | `application.describe`, `workflow.metadata`, `workflow.query`, `task-queue.section` | `workflow.poll-update`, `workflow-stream.poll` | `workflow.signal`, `workflow.update` |
 | run-payloads | `workflow.describe`, `payload.decode` | none | none |
-| run-actions | `workflow.reset-points`, `workflow.reset-plan`, `plan.*`, `history.export`, `history.export-diagnostic` | none | `workflow.request-cancellation`, `workflow.terminate`, `workflow.reset` (via `workflow.apply-reset-plan`), `workflow.pause`, `workflow.change-version`, `workflow.delete` |
+| run-actions | `workflow.reset-points`, `workflow.reset-plan`, `plan.*`, `history.export`, `history.export-diagnostic` | none | `workflow.request-cancellation`, `workflow.terminate`, `workflow.reset` (via `workflow.apply-reset-plan`), `workflow.pause`, `workflow.resume`, `workflow.change-version`, `workflow.delete` |
 | standalone-activity, standalone-nexus | `standalone-*.describe` | `standalone-*.result` | cancel, terminate and delete via plan (activity also reset) |
 | schedules | `schedule.list`, `schedule.count`, `schedule.describe`, `schedule.matching-times` | none | `schedule.patch` (trigger, pause, resume, backfill), `schedule.delete` via plan |
 | task-queue | `task-queue.section`, `task-queue.diagnose`, `task-queue.telemetry`, `task-queue.partitions` | none | `worker-fleet.prepare`, `worker-fleet.apply` |
@@ -528,7 +528,32 @@ Verification for M2:
 
 Routes: `run-now`, `run-history`, `run-failure`, `run-messages`, `run-payloads`, `run-actions`. Links to platform routes (M4) render the placeholder.
 
-Dependencies: M3-A first (the frame and shared run components). B to E start after A merges.
+Process: build Now as the vertical slice first (M3-A's frame and shared run components, and M3-B's Now page, with its stubbed, visual and design-audit specs passing), then stop for the owner's live review of that slice. Only after the review is answered do the remaining pages fan out: History, Failure, Payloads, Messages and Actions start from the reviewed frame and components, so a correction to the slice is made once and not in five pages. A workstream that finishes ahead of the review waits; it does not start the next page.
+
+Dependencies: M3-A first (the frame and shared run components), then the Now slice and its review. B (History), C, D and E start after the review.
+
+### Shared rules before any run page
+
+These landed on the branch before any run page, because every page depends on them and none of them is a per-page decision.
+
+- Touch targets: under a coarse pointer every interactive control reaches 44px where a touch lands, set once in the shell stylesheet (`applications/temporal-ui/src/lib/shell/cinder-overrides.css`, one `@media (pointer: coarse)` rule) and not per page. `applications/temporal-ui/tests/support/touch-targets.ts` measures it with `elementFromPoint` and runs for every route and state at 390x844 and 768x1024 touch; a run page gets it by using `defineVisualChecks` or `defineTouchTargetChecks` with its route id.
+- Turned-off copy: one sentence everywhere a call is turned off for a connection, `Turned off for this connection. Whoever runs the host or the server decides whether it is enabled. This page cannot change it.`, with the call name as a monospace suffix, from `capabilityCopy.disabled` in `CapabilityReason` and every place that draws it. A page that holds one call back adds a consequence after it (`The run stays paused.`) and never writes its own turned-off sentence.
+- Pinned design reference: prototype version 29.3, see the opening of this plan.
+
+### Owner's reviewer's criteria for the run pages
+
+The owner's reviewer (Agentic Engineering) approved v29.3 on these binary criteria. Each is an acceptance criterion of the workstream named in brackets below and needs a stubbed spec, which runs in `temporal-ui-stubbed` (desktop) and `temporal-ui-stubbed-phone`, unless it says it is measured another way. They are repeated under each workstream's acceptance list.
+
+- [M3-E] Resume ships with Pause: `workflow.resume` has its own capability gate and the same steps pipeline as Pause; if Resume cannot be built in M3, Pause is not offered either.
+- [M3-E] An unknown outcome stops the last step of Actions with a neutral "unknown" mark and no spinner, while the callout carries the meaning.
+- [M3-B] A closed run's Now rail never offers `Change the version`.
+- [M3-B] History kind badges (Child and the rest) are neutral; colour is for outcome only.
+- [M3-A] Running badge text meets 4.5:1 contrast on its tint in light and dark, measured in a spec; Cinder renders the `info` Badge like neutral, so Running takes an accent tone, and the gap is recorded in `documentation/temporal-ui/cinder-changes.md`.
+- [M3-A] At 390 the back link and the run label are visibly separate (separate lines or a clear separator) and never read as one string.
+- [M3-B] Identifiers in headings and drawer values are monospace (the Now headline's activity name, the History drawer's workflow IDs); where Cinder takes only a string title, a Cinder gap is recorded.
+- [M3-E] `Load later reset points` is a link or a button.
+- [M3-E] On a closed run, Pause under "For open runs only" states only that reason.
+- [M3-A, B, C, D, E] Loading shapes: the first block is within 2px of the loaded first block, and each section's height is within 3% of its loaded state, at 390, 768 and 1280, spec-measured on each page's own placeholder.
 
 ### M3-A: Run frame and shared run components
 
@@ -540,6 +565,9 @@ Acceptance:
 - The frame has no Example Select; breadcrumbs link to Executions and the workflow chain through `host.links`.
 - A unit test of `run-derivations` covers an open activity item, a closed item and the now marker (Frontier input), and the frontier svg has a text alternative and non-zero size at 390 and 1280.
 - Version box data (deployment, build, pinned or auto-upgrade, override author) is derived from `workflow.describe` in a unit test with no prototype `version.override` state anywhere (residue guard).
+- The Running badge's text meets 4.5:1 contrast against its tint in light and dark, measured in a stubbed spec from the rendered colours. It uses an accent tone because Cinder's `info` Badge renders like neutral (COR-2314), and `documentation/temporal-ui/cinder-changes.md` records the gap.
+- At 390 the back link and the run label are on separate lines or have a clear separator: a stubbed spec asserts the two boxes do not share a line, or that a separator element sits between them, and never that they read as one string.
+- The frame's loading placeholder holds the loaded frame's shape: its first block is within 2px of the loaded first block's top and height, at 390, 768 and 1280, spec-measured.
 
 ### M3-B: Run now and run history
 
@@ -555,6 +583,10 @@ Acceptance:
 - Open Nexus operation items on the Now page issue `attached-nexus.describe` with the operation id and render its state, with the request body asserted; a run with none issues zero such requests.
 - Page-coded states (stubbed, one assertion each): the versioning rail shows deployment, build, pinned or auto-upgrade and who set an override from `workflow.describe`, without the `Worker version, example` label; the task-queue facts show `backlog unreported` when statistics are absent and `Unavailable: <code>` on error and never `0`; the Frontier lens draws the `now` marker for an open run and none for a closed run.
 - Attached-activity actions are not drawn and not built; zero `attached-activity.*` requests.
+- A closed run's Now rail never offers `Change the version` (stubbed assertion on a completed, a failed and a terminated run); an open run's rail offers it.
+- History kind badges (Child and the rest) are neutral variants in every state; only the outcome tint carries colour (stubbed assertion on the rendered badge class for each kind).
+- Identifiers in headings and drawer values are monospace: the Now headline's activity name and the History drawer's workflow IDs compute to the monospace font family. Where Cinder takes only a string title, the gap is recorded in `documentation/temporal-ui/cinder-changes.md`.
+- Loading shapes for Now (open and closed) and History: first block within 2px of the loaded first block and each section's height within 3% of its loaded state at 390, 768 and 1280 (spec-measured); the History placeholder draws the loaded page's row count.
 - Visual passes for Now and History with a 200-event stub.
 
 ### M3-C: Failure and payloads
@@ -563,10 +595,11 @@ Files: `packages/components/src/pages/run-failure/**`, `packages/components/src/
 
 Acceptance:
 
-- Failure: the not-failed EmptyState links to the failing child or coordinator when one exists, the root cause Spotlight distinguishes retryable from non-retryable, chain labels for application, activity, child workflow, timeout, canceled and terminated, the body-not-recorded state and the unreadable-child-history state, and the stack collapsible shows its line count (one stubbed assertion each).
+- Failure: a run that has not closed with a failure has no Failure tab and its address opens Now (row `failure-tab-not-offered`; prototype version 29.3 draws no not-failed EmptyState), the root cause Spotlight distinguishes retryable from non-retryable, chain labels for application, activity, child workflow, timeout, canceled and terminated, the body-not-recorded state and the unreadable-child-history state, and the stack collapsible shows its line count (one stubbed assertion each).
 - Payloads: selecting a payload (`?payload=`) shows encoding, byte size and event link; an encrypted payload stays encoded until `Decode with codec` is pressed, after which `payload.decode` is sent exactly once (counted from intercepted requests); decode refusal and too-large-inline states render; a host without `payloads` shows kind `not-installed` for decode, not an error.
 - `payload.download` is not drawn and not built (the payloads page draws only `Decode with codec`); zero requests.
 - A unit test and grep assert no browser code imports a codec endpoint or credential.
+- Loading shapes for Failure and Payloads: first block within 2px of the loaded first block and each section's height within 3% of its loaded state at 390, 768 and 1280 (spec-measured); the Payloads placeholder's row count follows the run.
 - Design audit and visual checks pass.
 
 ### M3-D: Messages
@@ -581,6 +614,7 @@ Acceptance:
 - A closed run refuses signals and updates but allows queries; no worker holds back queries and updates but records signals (stubbed).
 - The progress pipeline renders preflight, dispatched, accepted and seen in history; receipt store outcomes none-found, accepted, prepared, conflict and not-configured each render; a rejected update shows that it leaves no event anywhere else.
 - Live spec: send a signal to an open seeded run and observe it as an event in the history route (built by M3-B).
+- Loading shapes for Messages: the placeholder follows the scenario (open, closed, no manifest, metadata source); first block within 2px of the loaded first block and each section's height within 3% of its loaded state at 390, 768 and 1280 (spec-measured).
 - Design audit and visual checks pass.
 
 ### M3-E: Actions
@@ -591,9 +625,13 @@ Acceptance:
 
 - Reset: reset points paged by 10, event lookup, `workflow.reset-plan` then `workflow.apply-reset-plan` with the plan digest (request bodies asserted), guaranteed and unknown consequences shown.
 - Change version offers the four override types and shows `Waiting to observe` while the target build has no poller; the read-back comes from `workflow.describe`.
-- The change-version warning `Its history must replay on the new build` renders for a move between builds, and reset consequences list kept events, activities and timers that run again, and whether the current run is terminated or left alone (stubbed, one assertion each).
+- The change-version warning `If the workflow code changed between builds without a patch, the next workflow task fails as nondeterministic.` renders for a move between builds, and reset consequences list kept events, activities and timers that run again, and whether the current run is terminated or left alone (stubbed, one assertion each).
 - Cancel (`workflow.request-cancellation`), terminate and delete use `PlanReview` or the direct path per capability; closed runs disable version, cancel and terminate; open runs disable delete (stubbed).
-- `Pause this run` sends `workflow.pause` (disabled with its reason when the host's evidence says pause is unsupported); resume and change-priority are not drawn and not built, and zero requests are asserted.
+- `Pause this run` sends `workflow.pause` and, once the run is paused, the same row is `Resume this run` and sends `workflow.resume`. Each has its own capability gate (`workflow.pause` and `workflow.resume` are checked separately, and each is held back with the shared turned-off sentence when the host turns it off, with `The run stays paused.` after the sentence for Resume) and the same steps pipeline (sent, accepted, seen in Describe), asserted from intercepted request bodies. Resume ships with Pause: if Resume cannot be built, Pause is not offered either. Change-priority is not drawn and not built, and zero requests are asserted.
+- An unknown outcome stops the last step of the Pause, Resume and Change-version pipelines with a neutral `unknown` mark and no spinner, while the callout carries the meaning (stubbed assertion that no step has a busy indicator once the outcome is unknown).
+- `Load later reset points` is a link or a button (a role assertion).
+- On a closed run, Pause (and Resume) sit under `For open runs only` and state only that reason, with no capability sentence beside it.
+- Loading shapes for Actions (open and closed): first block within 2px of the loaded first block and each section's height within 3% of its loaded state at 390, 768 and 1280 (spec-measured).
 - A host requiring review removes the direct path; an expired plan, a plan rejected because the run changed, and an unsupported action shown disabled with its reason each render (stubbed).
 - Both Export buttons call `history.export` and `history.export-diagnostic` and hand the viewer a file (a Playwright download event with non-empty content).
 - An unknown outcome blocks retry and links to the command journal (built in M1).
@@ -613,6 +651,7 @@ Verification for M3:
 - `pnpm test:browser`
 - `node tooling/check-ui-residue.ts && node tooling/check-ui-routes.ts && node tooling/check-ui-scope.ts && node tooling/check-ui-operation-ids.ts && node tooling/check-single-svelte.ts && node tooling/check-cinder-overrides.ts`
 - `node tooling/check-design-audit.ts --routes run-now,run-history,run-failure,run-messages,run-payloads,run-actions`
+- `node tooling/snapshot-prototype-routes.ts --check` and `pnpm run check:ui`
 - the recorded design review at `documentation/temporal-ui/evidence/m3/design-review.md`, checked by `node tooling/check-design-review.ts --routes <this milestone's routes>` (no `departure` outside `packages/components/accepted-departures.json`)
 
 ## M4: Platform and administration
@@ -762,7 +801,7 @@ These commands are named in prototype route notes or by earlier research, but ei
 - `cluster.connect`: the `Connect cluster` button has no form.
 - `schedule.create` and `schedule.update`: the `New schedule` button and the stale-token state have no create or edit form.
 - `workflow.signal-with-start` and `workflow.update-with-start`: listed in notes, no control.
-- `workflow.resume` and `workflow.change-priority`: only `Pause this run` is drawn.
+- `workflow.change-priority`: no control. (`workflow.resume` is drawn, as the Pause row once a run is paused, and is built in M3-E; Pause is not offered without it.)
 - `attached-activity.pause`, `attached-activity.resume`, `attached-activity.reset` and `attached-activity.update-options`: no control on the run pages.
 - `standalone-activity.pause`, `standalone-activity.resume` and `standalone-activity.update-options`: only cancel, terminate, reset and delete are drawn.
 - `task-queue.change-configuration` and `worker.update-configuration`: no control; the workers page draws none.
