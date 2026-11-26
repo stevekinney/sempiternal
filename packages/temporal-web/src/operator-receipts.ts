@@ -15,9 +15,7 @@ import { workflowOperations } from './workflow.js';
 
 export { startReceiptSchema };
 type StartReceipt = z.infer<typeof startReceiptSchema>;
-export type OperatorEnvelope = OperationEnvelope<unknown> & {
-  receipt?: StartReceipt;
-};
+export type OperatorEnvelope = OperationEnvelope<unknown>;
 type Target = {
   context: string;
   namespace: string;

@@ -96,8 +96,14 @@ export const failureSchema = z.strictObject({
   error: operationErrorSchema,
   receipt: envelopeReceiptSchema.optional(),
 });
+/** The envelope as the schemas above accept it: a result or an error, each with the optional receipt. */
 export type OperationEnvelope<Output> =
-  | { version: typeof protocolVersion; ok: true; data: Output }
+  | {
+      version: typeof protocolVersion;
+      ok: true;
+      data: Output;
+      receipt?: z.infer<typeof envelopeReceiptSchema>;
+    }
   | z.infer<typeof failureSchema>;
 
 export class TemporalOperationError extends Error {

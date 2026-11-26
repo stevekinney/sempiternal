@@ -11,6 +11,7 @@ The owner's standing rules for the Temporal UI, from his live review on 2026-11-
 ## Loading, empty and changing data
 
 - A page loads with a placeholder that holds the shape of what's coming, never a bare line of text (item 3).
+- The shared state gate (`packages/components/src/components/state-gate.svelte`) draws the placeholder. A `table` shape may say it is `selectable`, how its columns are `align`ed, the `widths` each column takes and whether it has a `footer`, so the placeholder holds the room the loaded table takes (item 3). A table without those leaves them out.
 - Data arriving never moves what's already on screen: rows don't grow and sections don't push others down (item 4).
 - An empty state sits on the page's left edge like everything else, framed as an empty list with a next step, never floating centred (item 5).
 

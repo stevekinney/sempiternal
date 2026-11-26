@@ -10,3 +10,13 @@ None. M0 made no change to Cinder.
 
 - The workspace pins Svelte 5.58.0 while Cinder's own `node_modules` holds Svelte 5.57.1 (and `@lucide/svelte` links to 5.57.0 and 5.57.1). Through a `link:`, Vite follows the symlink to Cinder's real path, where a second runtime is possible. M0 does not change Cinder for this. It resolves every `svelte` import to the application's copy (`tooling/single-svelte-runtime.ts`) and proves one runtime with `tooling/check-single-svelte.ts`, including a negative control that guarantees a second runtime and must fail.
 - `PayloadInspector` cuts its one-line summary (a few short pairs, shown when every value is 36 characters or fewer) at an ellipsis when the card is narrower than the line, so the standalone activity Result card read "URL s3://media-uploads/resized/42.webp, Width…" on desktop and phone with the value cut off. Cinder has no prop to switch the summary off or to wrap it. M2-D adds one rule to the application's override stylesheet that lets the summary wrap (override budget raised from 3 to 4), and the underlying behaviour is for Cinder to change.
+
+## Application overrides
+
+Every rule in `applications/temporal-ui/src/lib/shell/cinder-overrides.css` (inside `@layer app.overrides`, budget 5 in `cinder-overrides.budget.json`) has an entry here. The first four are the prototype's own global overrides (plan.md lists them); the fifth is the payload summary rule from M2-D.
+
+- `.cinder-copy-button[data-cinder-icon-only]`: an icon-only copy control that follows a value is quiet and inline (the text's own size, no frame, icon scaled with the text). Prototype v28 override.
+- `.cinder-payload-inspector__title`: a payload card's count sits on the label's line, so the header is one line tall. Prototype v28 override.
+- `.cinder-description-list__row[data-cinder-linked] dd`: a linked description row keeps its chevron beside a value that wraps. Prototype v28 override.
+- `.cinder-spotlight__value`: a spotlight's value is status text, not a link, so it takes the heading colour (`--cinder-text-default`) and the status tone stays on its dot and label. This is prototype v28's own global override (`src/app.svelte` in the design prototype, around line 182), not a defect in the application. Whether Cinder should offer this itself is Cinder's decision.
+- `.cinder-payload-inspector__inline`: a payload's one-line summary wraps (`white-space: normal`, `overflow-wrap: anywhere`) instead of cutting at an ellipsis. See the `PayloadInspector` gap above.

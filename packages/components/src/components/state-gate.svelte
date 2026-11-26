@@ -6,6 +6,14 @@
   //            action and none of the page's filters or counts;
   //   loaded:  the page's own content.
   // The page decides the state from its own request; the gate only draws it.
+  //
+  // The `table` shape takes four optional hints so the placeholder holds the room the loaded table
+  // will take (the real-loading-states rule: nothing below it moves when the rows arrive):
+  //   selectable: the loaded table has a selection column, and stacked rows a select-all row;
+  //   align:      how each column aligns (`end` for a duration);
+  //   widths:     the share of the width each column usually takes;
+  //   footer:     the loaded table has a pager line, so the placeholder keeps its room.
+  // Each is left out by a table that has none of that, and then the placeholder is unchanged.
   import type { Snippet } from 'svelte';
   import {
     EmptyState,

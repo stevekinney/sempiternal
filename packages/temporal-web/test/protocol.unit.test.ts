@@ -20,6 +20,7 @@ import {
   workflowExecutionSchema,
   workflowUpdateSchema,
 } from '../src/index.js';
+import type { OperationEnvelope } from '../src/index.js';
 import {
   inspectPayloadsOutcome,
   inspectSinglePayloadOutcome,
@@ -392,4 +393,16 @@ test('the operation envelopes accept the receipt a guarded write returns and no 
     failureSchema.safeParse({ ...failure, extra: 1 }).success,
     false,
   );
+  // The exported type carries the receipt the schemas accept, so a typed envelope can hold one.
+  const typed: OperationEnvelope<unknown> = successSchema.parse({
+    ...success,
+    receipt,
+  }) as OperationEnvelope<unknown>;
+  const typedWithReceipt: OperationEnvelope<unknown> = {
+    version: protocolVersion,
+    ok: true,
+    data: null,
+    receipt,
+  };
+  assert.deepEqual(typed.receipt, typedWithReceipt.receipt);
 });
