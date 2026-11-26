@@ -10,16 +10,20 @@
 //                  exactly one block step (24px) or, for a section, one section step (32px) under
 //                  the box above it, within 2px, measured on rendered boxes so a `display: contents`
 //                  wrapper is seen through. The header block and a first block that is not a
-//                  section are covered. Measured at 390 and 1280.
+//                  section are covered. A rail that stacks below the content (an `aside` in a one
+//                  column layout) is measured the same way; a rail beside it is not. Measured at
+//                  390, 1024 and 1280.
 //   R1c sub-blocks: inside a section, sub-blocks sit at most one block step apart, so always closer
-//                  than the section step. Measured at 390 and 1280.
+//                  than the section step, and a section with no content ends where its text ends.
+//                  Measured at 390 and 1280.
 //   R2 left edge:  a surface's outer edge, and text that is not inside a surface (a heading, a
 //                  paragraph, a caption, a label above a group), starts where the page heading's
 //                  text starts, within 1px. A centred empty state has no edge and is not measured.
 //                  Measured at 390 and 1280.
 //   R3 proximity:  a control's description sits 0-8px under it and at least twice as close to it as
-//                  to what follows; a control that acts on a list above it sits within 16px of the
-//                  list. Measured at 390 and 1280.
+//                  to what follows; a pick group's helper sits 0-8px under its options and its
+//                  options 0-8px under its legend; a control that acts on a list above it sits
+//                  within 16px of the list. Measured at 390 and 1280.
 //   R4 action rows: an action row holds only actions (a button beside a badge is metadata in an
 //                  action row), and a row of mixed-height children aligns on baseline or centre,
 //                  never `align-items: end`. Measured at 390 and 1280.
@@ -27,8 +31,8 @@
 //                  column of the table has 80px or more of unused width. Measured at 1280 and 1024.
 //
 //   R6 composition: one control per action (no two buttons with the same name in one block of the
-//                  page) and an empty group of options explains itself in words. Measured at 390
-//                  and 1280.
+//                  page) and no empty group of options (the section that offers it says why, once).
+//                  Measured at 390 and 1280.
 //
 // Exemptions are named and dated in `exemptions` below, and each carries its reason.
 //
@@ -206,6 +210,55 @@ function findViolations(input: {
     }
   }
 
+  // R1b, rails: a rail that stacks below the content (an `aside` in a one-column layout, such as
+  // the Chain details under the runs, or the run's rail under its page) is not a child of a
+  // `page-layout` stack and is left out of the main column's own list above, so it is measured
+  // here. It sits one section step under the box above it when it opens with a section, and one
+  // block step when it does not. A rail beside the content has nothing above it and is not measured.
+  if (rules.includes('R1b')) {
+    const blockStep = stepOf('--cinder-space-6');
+    const sectionStep = stepOf('--cinder-space-8');
+    for (const rail of main.querySelectorAll('aside:not(.cinder-callout)')) {
+      if (!visible(rail) || exemptFrom('R1b', rail)) continue;
+      if (
+        rail.closest(
+          'dialog, [role="dialog"], [inert], [hidden], .cinder-drawer, .cinder-collapsible, details, [data-run-details]',
+        ) !== null
+      )
+        continue;
+      const parent = rail.parentElement;
+      if (parent === null) continue;
+      const top = rail.getBoundingClientRect().top;
+      let above: Element | undefined;
+      let aboveBottom = -Infinity;
+      for (const sibling of parent.children) {
+        if (sibling === rail || !visible(sibling)) continue;
+        if (
+          ['fixed', 'sticky', 'absolute'].includes(
+            getComputedStyle(sibling).position,
+          )
+        )
+          continue;
+        const bottom = sibling.getBoundingClientRect().bottom;
+        if (bottom <= top + 0.5 && bottom > aboveBottom) {
+          above = sibling;
+          aboveBottom = bottom;
+        }
+      }
+      if (above === undefined) continue;
+      const gap = round(top - aboveBottom);
+      const isSection =
+        rail.matches('.cinder-section') ||
+        rail.querySelector(':scope > .cinder-section:first-child') !== null;
+      const expected = isSection ? sectionStep : blockStep;
+      if (Math.abs(gap - expected) > 2)
+        fail(
+          'R1b',
+          `the rail ${describe(rail)} stacks ${gap}px under ${describe(above)}, not the ${isSection ? 'section' : 'block'} step of ${expected}px`,
+        );
+    }
+  }
+
   // R1c: inside a section, sub-blocks are no further apart than one block step.
   if (rules.includes('R1c')) {
     const blockStep = stepOf('--cinder-space-6');
@@ -230,6 +283,34 @@ function findViolations(input: {
             `${describe(below)} is ${gap}px under ${describe(above)} inside a section, over the block step of ${blockStep}px and nearer the section step`,
           );
       }
+    }
+  }
+
+  // R1c, description-only sections: a section with no content ends where its text ends. Cinder
+  // leaves a step under a section's header for the content that follows, and with none the step
+  // would stack on the next section's, so the text would sit further from the next heading than
+  // the section step.
+  if (rules.includes('R1c')) {
+    for (const section of main.querySelectorAll('.cinder-section')) {
+      if (!visible(section) || !inColumn(section, 'R1c')) continue;
+      const content = section.querySelector(
+        ':scope > .cinder-section__content',
+      );
+      const hasContent =
+        content !== null &&
+        [...content.children].some((child) => visible(child));
+      if (hasContent) continue;
+      const header = section.querySelector(':scope > .cinder-section__header');
+      if (header === null) continue;
+      const slack = round(
+        section.getBoundingClientRect().bottom -
+          header.getBoundingClientRect().bottom,
+      );
+      if (Math.abs(slack) > 1)
+        fail(
+          'R1c',
+          `the section ${describe(section)} has no content but ends ${slack}px under its own text; a section with only a description ends where the text ends`,
+        );
     }
   }
 
@@ -316,13 +397,17 @@ function findViolations(input: {
     for (const group of main.querySelectorAll('fieldset')) {
       if (!visible(group) || !inColumn(group, 'R6')) continue;
       if (group.querySelector('input, select, textarea') !== null) continue;
+      // The placeholder rows drawn while the options load are not an empty group.
+      if (group.querySelector('.cinder-skeleton, [data-skeleton]') !== null)
+        continue;
       const legend = (group.querySelector('legend')?.textContent ?? '').trim();
       const words = (group.textContent ?? '').trim().replace(/\s+/g, ' ');
-      if (words === legend || words === '')
-        fail(
-          'R6',
-          `the empty group ${describe(group)} has no options and says nothing about why`,
-        );
+      fail(
+        'R6',
+        words === legend || words === ''
+          ? `the empty group ${describe(group)} has no options and says nothing about why`
+          : `the empty group ${describe(group)} is drawn with no options; a group with nothing to pick is left out, and the section that offers it says why, once`,
+      );
     }
   }
 
@@ -446,6 +531,35 @@ function findViolations(input: {
           fail(
             'R3',
             `the description ${describe(description)} is ${round(gap)}px from its control but ${round(after)}px from ${describe(next)}, which is not twice as far`,
+          );
+      }
+    }
+    // A pick group's helper sits under its options, within one small step, and its options sit
+    // under its legend the same way, so the legend, the options and the helper read as one group.
+    for (const group of main.querySelectorAll('.cinder-checkbox-group')) {
+      if (!visible(group) || !inColumn(group, 'R3')) continue;
+      const items = group.querySelector('.cinder-checkbox-group__items');
+      const helper = group.querySelector('.cinder-checkbox-group__description');
+      const legend = group.querySelector('legend');
+      if (items === null || !visible(items)) continue;
+      if (helper !== null && visible(helper)) {
+        const gap =
+          helper.getBoundingClientRect().top -
+          items.getBoundingClientRect().bottom;
+        if (gap < 0 || gap > 8)
+          fail(
+            'R3',
+            `the helper ${describe(helper)} of the pick group ${describe(group)} is ${round(gap)}px under its options, not 0-8px`,
+          );
+      }
+      if (legend !== null && visible(legend)) {
+        const gap =
+          items.getBoundingClientRect().top -
+          legend.getBoundingClientRect().bottom;
+        if (gap < 0 || gap > 8)
+          fail(
+            'R3',
+            `the options of the pick group ${describe(group)} are ${round(gap)}px under its legend, not 0-8px`,
           );
       }
     }
@@ -611,7 +725,9 @@ export const rhythmViewports: readonly {
     touch: false,
     rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R5', 'R6'],
   },
-  { width: 1024, height: 800, touch: false, rules: ['R5'] },
+  // At 1024 the layouts that stack a rail under the content (the workflow chain's) do so, so the
+  // rail's step is measured here as well as at 390.
+  { width: 1024, height: 800, touch: false, rules: ['R1b', 'R5'] },
 ];
 
 export type PageRhythmOptions = {

@@ -124,7 +124,7 @@ test('[harness] R4 fails on a button beside a badge and on end-aligned children 
   );
 });
 
-test('[harness] R6 fails on two buttons for one action and on an empty group that says nothing', async ({
+test('[harness] R6 fails on two buttons for one action and on an empty group, with or without words', async ({
   page: browser,
 }) => {
   await browser.setContent(
@@ -149,12 +149,64 @@ test('[harness] R6 fails on two buttons for one action and on an empty group tha
   await expect(assertPageRhythm(browser, ['R6'])).rejects.toThrow(
     /has no options and says nothing/,
   );
+  // Words inside the group do not excuse it: the section that offers the group says why, once.
   await browser.setContent(
     stack(
       '<fieldset style="margin-top:24px"><legend>Task Queues</legend><p>No worker is polling.</p></fieldset>',
     ),
   );
+  await expect(assertPageRhythm(browser, ['R6'])).rejects.toThrow(
+    /is drawn with no options/,
+  );
+  // Placeholder rows while the options load are not an empty group.
+  await browser.setContent(
+    stack(
+      '<fieldset style="margin-top:24px"><legend>Task Queues</legend><span class="cinder-skeleton">x</span></fieldset>',
+    ),
+  );
   await assertPageRhythm(browser, ['R6']);
+});
+
+test('[harness] R1b fails on a rail that stacks 28px under the content and passes at the section step, and leaves a rail beside the content alone', async ({
+  page: browser,
+}) => {
+  const detail = (gap: number, columns: string) =>
+    `<div class="detail" style="display:grid;grid-template-columns:${columns};column-gap:28px;row-gap:${gap}px;margin-top:24px"><div class="content"><p>Runs</p></div><aside class="rail"><section class="cinder-section"><h3>Chain</h3></section></aside></div>`;
+  await browser.setContent(stack(detail(32, '1fr')));
+  await assertPageRhythm(browser, ['R1b']);
+  await browser.setContent(stack(detail(28, '1fr')));
+  await expect(assertPageRhythm(browser, ['R1b'])).rejects.toThrow(
+    /the rail aside\.rail .* stacks 28px under .*not the section step of 32px/,
+  );
+  // Beside the content, the horizontal gap is not a step and nothing is stacked.
+  await browser.setContent(stack(detail(28, '1fr 15rem')));
+  await assertPageRhythm(browser, ['R1b']);
+});
+
+test('[harness] R1c fails on a section with no content that ends under its own text', async ({
+  page: browser,
+}) => {
+  const section = (headerMargin: number) =>
+    `<section class="cinder-section" style="margin-top:32px"><div class="cinder-section__header" style="margin-bottom:${headerMargin}px"><h2>Task Queues</h2><p>None to read.</p></div><div class="cinder-section__content"></div></section>`;
+  await browser.setContent(stack(section(0)));
+  await assertPageRhythm(browser, ['R1c']);
+  await browser.setContent(stack(section(12)));
+  await expect(assertPageRhythm(browser, ['R1c'])).rejects.toThrow(
+    /has no content but ends 12px under its own text/,
+  );
+});
+
+test('[harness] R3 fails on a pick group whose helper is 20px under its options', async ({
+  page: browser,
+}) => {
+  const group = (gap: number) =>
+    `<fieldset class="cinder-checkbox-group" style="margin-top:24px;border:0;padding:0;display:block"><legend class="cinder-checkbox-group__legend" style="padding:0">Exact Runs</legend><div class="cinder-checkbox-group__items" style="margin-top:4px"><label><input type="checkbox">run-1</label></div><p class="cinder-checkbox-group__description" style="margin-top:${gap}px">Pick up to 8.</p></fieldset>`;
+  await browser.setContent(stack(group(8)));
+  await assertPageRhythm(browser, ['R3']);
+  await browser.setContent(stack(group(20)));
+  await expect(assertPageRhythm(browser, ['R3'])).rejects.toThrow(
+    /under its options, not 0-8px/,
+  );
 });
 
 test('[harness] a named, dated exemption skips only the part of the route it names', async ({

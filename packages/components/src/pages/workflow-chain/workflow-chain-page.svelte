@@ -605,6 +605,9 @@
   @media (max-width: 1100px) {
     .detail {
       grid-template-columns: minmax(0, 1fr);
+      /* Stacked, the rail is a section of the page under the runs, so it sits one section step
+         (32px) below them, and not the 28px column gap meant for the space beside them. */
+      row-gap: var(--cinder-space-8);
     }
     /* Under the runs the rail is a plain list on the page's own edge, like the callouts and tables
        above it; Cinder's default rows inset their text 12px from it. */
