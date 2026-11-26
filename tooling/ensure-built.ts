@@ -1,10 +1,10 @@
 // Several scripts read the built output of the workspace packages instead of their source: the
 // operation-id check and the reference generator import `packages/temporal-cli/dist` and
-// `packages/temporal-web/dist`, and the tooling tests import the same files. A clean checkout has
+// `packages/temporal-web/dist`, the single-runtime check builds the application against the
+// components and `temporal-svelte` output, and the tooling tests import the same files. A clean checkout has
 // no `dist` folder, so `pnpm check:ui`, `pnpm reference:check` or `pnpm test:unit` run first on a
 // cold tree failed with ERR_MODULE_NOT_FOUND for `packages/temporal-web/dist/index.js`. This script
-// makes sure those outputs exist and builds the `temporal-cli` closure (the only packages that
-// produce them) when one is missing. It never rebuilds a present output: a rebuild removes `dist`
+// makes sure those outputs exist and runs the root `build` (which prepares Cinder first) when one is missing. It never rebuilds a present output: a rebuild removes `dist`
 // first, which breaks a dev server or a parallel test run that is importing it.
 //
 // Usage: node tooling/ensure-built.ts [--check]
@@ -21,6 +21,9 @@ export const requiredBuildOutputs = [
   'packages/temporal-web/dist/testing-server.js',
   'packages/temporal-cli/dist/operator-catalog.js',
   'packages/temporal-cli/dist/operator-host.js',
+  // `check-single-svelte.ts` builds the application, which imports both packages' built output.
+  'packages/temporal-svelte/dist/index.js',
+  'packages/components/dist/index.js',
 ];
 
 export function missingBuildOutputs(
@@ -33,10 +36,8 @@ export function missingBuildOutputs(
 export type BuildRunner = () => number;
 
 const buildClosure: BuildRunner = () =>
-  spawnSync('pnpm', ['--filter', 'temporal-cli...', 'run', 'build'], {
-    cwd: root,
-    stdio: 'inherit',
-  }).status ?? 1;
+  spawnSync('pnpm', ['run', 'build'], { cwd: root, stdio: 'inherit' }).status ??
+  1;
 
 /** Builds when an output is missing. Returns the outputs that were missing before it ran. */
 export function ensureBuilt(
