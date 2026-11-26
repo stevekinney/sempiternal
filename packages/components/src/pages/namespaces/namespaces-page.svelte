@@ -106,7 +106,7 @@
   );
 
   const columns = [
-    { key: 'name', label: 'Namespace', rowHeader: true },
+    { key: 'name', label: 'Namespace', rowHeader: true, monospace: true },
     { key: 'state', label: 'State', custom: true },
     {
       key: 'retention',

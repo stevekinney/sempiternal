@@ -246,8 +246,8 @@
           {:else}
             <span class="action">
               <ReviewOpener
-                label="Review deleting"
-                ariaLabel={`Review deleting ${endpoint.name}`}
+                label="Review delete"
+                ariaLabel={`Review delete of ${endpoint.name}`}
                 active={reviewing?.id === endpoint.id}
                 onclick={() => openReview(row)}
               />
@@ -307,6 +307,5 @@
   }
   .name {
     font-family: var(--cinder-font-mono);
-    font-weight: 600;
   }
 </style>

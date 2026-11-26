@@ -26,9 +26,10 @@
     controls?: boolean | 'fit';
     /**
      * Hidden (`display: none`, header and cells together) while a review is open beside the list,
-     * so the table stays a table. `'narrow'` hides it only below 1100px, `true` at every width.
+     * so the table stays a table. `'narrow'` hides it only below 1100px, `'compact'` only below
+     * 1000px, `true` at every width.
      */
-    optional?: boolean | 'narrow';
+    optional?: boolean | 'narrow' | 'compact';
     /**
      * Hidden from 640px to 899px while the table is still a table, with or without a review open,
      * so a row's whole action label is never clipped by the table's edge at tablet width.
@@ -36,7 +37,11 @@
     tablet?: boolean;
   };
   const optionalOf = (column: Column) =>
-    column.optional === 'narrow' ? 'narrow' : column.optional ? '' : undefined;
+    column.optional === 'narrow' || column.optional === 'compact'
+      ? column.optional
+      : column.optional
+        ? ''
+        : undefined;
   let {
     caption,
     columns,
@@ -107,7 +112,9 @@
                   href={String(row[`${column.key}Href`])}
                   onclick={() => onLinkClick?.(row, column.key)}
                 >
-                  {String(row[column.key] ?? '')}
+                  {#if column.monospace}<code class="value">
+                      {String(row[column.key] ?? '')}
+                    </code>{:else}{String(row[column.key] ?? '')}{/if}
                 </Link>{:else if column.monospace}<code class="value">
                   {String(row[column.key] ?? '')}
                 </code>{:else}{String(row[column.key] ?? '')}{/if}
@@ -183,6 +190,12 @@
       display: none;
     }
   }
+  @media (min-width: 900px) and (max-width: 999px) {
+    .fit
+      :global(.cinder-table[data-reviewing-table] [data-optional='compact']) {
+      display: none;
+    }
+  }
   /* Between the stacking width and the width a review sits beside the list, the table is still a
      table but has no room for every column beside a row's whole action label, so it drops the
      columns marked `tablet`, with or without a review open. A table that has stacked keeps every
@@ -202,6 +215,12 @@
       .cinder-table:not([data-cinder-stack-card]) td:last-child .cinder-button
     ) {
     margin-inline-end: var(--cinder-space-2);
+  }
+  /* An identifier in a row header is regular weight, as in the prototype: the monospace face already
+     sets it apart, and a bold one would make three tables read as three treatments. */
+  .fit :global(.cinder-table th[scope='row']),
+  .fit :global(.cinder-table th[scope='row'] a) {
+    font-weight: 400;
   }
   .value {
     font-family: var(--cinder-font-mono);
