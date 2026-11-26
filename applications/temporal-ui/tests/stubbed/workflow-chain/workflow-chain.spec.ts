@@ -5,7 +5,11 @@ import {
 } from '../../support/gateway-stub.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
-import { runHandlers, scenarios } from '../../fixtures/run-now/run-stubs.ts';
+import {
+  runHandlers,
+  runPath,
+  scenarios,
+} from '../../fixtures/run-now/run-stubs.ts';
 import {
   buildMoves,
   chainHandlers,
@@ -407,7 +411,7 @@ test('[workflow-chain] the runs in the relations table link to their run page, w
   await expect(from).toHaveAttribute('href', `${chainPath}/runs/${runIdOf(1)}`);
   // The run page reads the run, so it is answered by the run's own stub.
   await installGatewayStub(page, runHandlers(scenarios.open).handlers);
-  await visit(page, `${chainPath}/runs/${runIdOf(1)}`);
+  await visit(page, runPath());
   await expect(page.locator('[data-run-frame]')).toBeVisible();
   await expect(page.getByText(/^Waiting on activity/)).toBeVisible();
   await expect(page.locator('[data-route-status="unbuilt"]')).toHaveCount(0);
