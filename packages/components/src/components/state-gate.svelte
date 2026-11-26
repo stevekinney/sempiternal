@@ -48,12 +48,7 @@
            * the way the page's own spotlight is drawn.
            */
           as?:
-            | 'lines'
-            | 'card'
-            | 'grouped'
-            | 'headline'
-            | 'section'
-            | 'spotlight';
+            'lines' | 'card' | 'grouped' | 'headline' | 'section' | 'spotlight';
           /** A `grouped` block whose list opens with a heading line, so the card sits where it will. */
           header?: boolean;
           /** For `section`: how many cards sit under the heading bar. */
@@ -209,7 +204,7 @@
                   <Skeleton height="2.25rem" width="50%" />
                   <Skeleton height="0.75rem" width="40%" />
                 </div>
-                            {:else if block.as === 'spotlight'}
+              {:else if block.as === 'spotlight'}
                 <div class="spotlight">
                   <Skeleton width="25%" height="0.9rem" />
                   <Skeleton width="70%" height="100%" />
