@@ -3,6 +3,7 @@ import {
   installGatewayStub,
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
+import { animationsFinished } from '../../support/animation.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
 import { freezeTimers, thawTimers } from '../../support/two-press.ts';
@@ -415,6 +416,8 @@ test('[namespaces] on a phone each namespace is a labelled stacked row and a rea
   await expect(
     page.getByRole('heading', { level: 2, name: 'Delete namespace lab' }),
   ).toBeVisible();
+  // The review slides in, so it is measured once it has stopped moving.
+  await animationsFinished(page.locator('[data-plan-review]'));
   await assertNoOverlap(page);
 });
 

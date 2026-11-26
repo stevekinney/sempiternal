@@ -7,6 +7,7 @@ import {
   planHandlers,
   workerEndpoint,
 } from '../../fixtures/nexus-endpoints/endpoints.ts';
+import { animationsFinished } from '../../support/animation.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import {
   installGatewayStub,
@@ -70,11 +71,13 @@ for (const { title, viewport, colorScheme, name } of checks) {
       await expect(
         page.getByRole('button', { name: 'Apply plan: Delete endpoint' }),
       ).toBeVisible();
+      // The review slides in, so it is measured and captured once it has stopped moving.
+      await animationsFinished(page.locator('body'));
+      await assertNoOverlap(page);
       await page.screenshot({
         path: testInfo.outputPath(`nexus-endpoints-${name}.png`),
         fullPage: true,
       });
-      await assertNoOverlap(page);
     });
   });
 }

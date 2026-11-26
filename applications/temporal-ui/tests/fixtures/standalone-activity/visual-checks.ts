@@ -5,6 +5,7 @@
 // `test-results/` for the milestone's design review.
 
 import { expect, test, type Page } from '@playwright/test';
+import { animationsFinished } from '../../support/animation.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
 
@@ -136,6 +137,8 @@ export function defineStandaloneVisualChecks(options: {
             await visit(page, path);
             await state.ready(page);
             await settle(page);
+            // A plan review slides in; it is measured only once it has stopped moving.
+            await animationsFinished(page.locator('body'));
             await expect(page.locator('main')).toBeVisible();
             await assertNoOverlap(page);
             if (viewport.touch) await assertTouchTargets(page);

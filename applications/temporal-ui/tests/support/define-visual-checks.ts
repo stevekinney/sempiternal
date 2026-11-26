@@ -2,6 +2,7 @@
 // A route's visual spec is a few lines, so layout feedback applies to every similar page.
 
 import { expect, test, type Page } from '@playwright/test';
+import { animationsFinished } from './animation.ts';
 import { assertNoOverlap } from './layout-assertions.ts';
 import { visit } from './navigation.ts';
 
@@ -56,6 +57,8 @@ export function defineVisualChecks({
                 frame();
               }),
           );
+          // A drawer or panel that opens slides in; it is measured only once it has stopped moving.
+          await animationsFinished(page.locator('body'));
           await expect(page.locator('main')).toBeVisible();
           await assertNoOverlap(page);
           // Kept under test-results/ for the milestone's design review.
