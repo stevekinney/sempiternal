@@ -465,7 +465,7 @@
       </Section>
     </div>
     <aside class="rail" aria-label="Activity details">
-      <DescriptionList stack {items} />
+      <DescriptionList variant="two-column" stack {items} />
     </aside>
   </div>
 {:else if detail.initialError}
@@ -485,7 +485,7 @@
         blocks: [
           { height: [85, 120], lines: 3, as: 'spotlight' },
           { height: [21, 21], lines: 1 },
-          { height: [214, 424], lines: 4, as: 'section', cards: 2 },
+          { height: [214, 420.16], lines: 4, as: 'section', cards: 2 },
           { height: [117, 148], lines: 3, as: 'section', cards: 1 },
         ],
       }}
@@ -494,7 +494,10 @@
       <StateGate
         state="loading"
         noun="the activity details"
-        shape={{ kind: 'blocks', blocks: [{ height: [391, 352], lines: 6 }] }}
+        shape={{
+          kind: 'blocks',
+          blocks: [{ height: [391, 346.13], lines: 6 }],
+        }}
       />
     </aside>
   </div>
@@ -570,8 +573,8 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  /* An entry's title is the loudest line of it, so it is raised one step and made semibold, and
-     its time stays beside it on one line: the timeline lets its header wrap, which dropped
+  /* An entry's time stays beside its title on one line, as in the prototype, where the title keeps
+     the timeline's own size and weight so it does not outweigh its time: the timeline lets its header wrap, which dropped
      'PM' onto a line of its own at 390. The title wraps inside its own column instead. */
   .entries :global(.cinder-timeline-item__header) {
     flex-wrap: nowrap;
@@ -584,7 +587,5 @@
   .entries :global(.cinder-timeline-item__title) {
     min-inline-size: 0;
     overflow-wrap: anywhere;
-    font-size: var(--cinder-text-md);
-    font-weight: var(--cinder-font-semibold);
   }
 </style>

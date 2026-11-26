@@ -42,4 +42,20 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
+
+  /* A phone's stacked rows share the heading's start edge: the row has no inset at its start, and a
+     small one at its end that holds a copy button's touch target. Its hairline still divides it
+     from the next. This is prototype v28's own global override. Cinder insets each row by a card's
+     padding. */
+  .cinder-table[data-cinder-stack-card] .cinder-table__body .cinder-table__row {
+    padding-inline: 0 var(--cinder-space-2);
+  }
+
+  /* A selection checkbox's 44px touch target reaches 13px past its box, and the table clips what is
+     past its edge, so a row with one keeps a larger inset at its end than the small one above. */
+  .cinder-table[data-cinder-stack-card]
+    .cinder-table__body
+    .cinder-table__row:has(> .cinder-table__cell--selection) {
+    padding-inline-end: var(--cinder-space-4);
+  }
 }

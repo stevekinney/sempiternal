@@ -159,18 +159,9 @@
     );
   }
 
-  /* On a phone the rows are flat lines between hairlines. Cinder insets each row's text 16px from
-     its hairlines, which left the text 16px in from the page heading above it. The text takes the
-     heading's edge in every table that stacks. A marked row has a surface, so it keeps a step of
-     padding. */
-  .fit
-    :global(
-      .cinder-table[data-cinder-stack-card]
-        .cinder-table__body
-        .cinder-table__row
-    ) {
-    padding-inline: 0;
-  }
+  /* On a phone the rows are flat lines between hairlines, and the application's one override
+     (`cinder-overrides.css`) takes their text to the heading's edge. A marked row has a surface, so
+     it keeps a step of padding. */
   .fit
     :global(
       .cinder-table[data-cinder-stack-card]

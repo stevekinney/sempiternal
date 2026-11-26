@@ -458,7 +458,7 @@
       </Section>
     </div>
     <aside class="rail" aria-label="Operation details">
-      <DescriptionList stack {items} />
+      <DescriptionList variant="two-column" stack {items} />
     </aside>
   </div>
 {:else if detail.initialError}
@@ -572,8 +572,8 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  /* An entry's title is the loudest line of it, so it is raised one step and made semibold, and
-     its time stays beside it on one line: the timeline lets its header wrap, which dropped
+  /* An entry's time stays beside its title on one line, as in the prototype, where the title keeps
+     the timeline's own size and weight so it does not outweigh its time: the timeline lets its header wrap, which dropped
      'PM' onto a line of its own at 390. The title wraps inside its own column instead. */
   .entries :global(.cinder-timeline-item__header) {
     flex-wrap: nowrap;
@@ -586,7 +586,5 @@
   .entries :global(.cinder-timeline-item__title) {
     min-inline-size: 0;
     overflow-wrap: anywhere;
-    font-size: var(--cinder-text-md);
-    font-weight: var(--cinder-font-semibold);
   }
 </style>
