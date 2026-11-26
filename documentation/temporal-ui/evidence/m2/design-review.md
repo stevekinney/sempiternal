@@ -1,6 +1,6 @@
 # M2 design review
 
-Each verdict compares the page captured from the stubbed app by the visual project (390x844 touch and 1280x800, light and dark, loaded and every state) with prototype version 25 at the same sizes, and the rules in `documentation/temporal-ui/design-rules.md`. The per-workstream verdict notes, with the captures read and the findings fixed, are the `m2r-verdicts-a.md` to `m2r-verdicts-d.md` files from the review rounds. Where a verdict file records a row more than once across rounds, the last verdict stands.
+Each verdict compares the page captured from the stubbed app by the visual project (390x844 touch and 1280x800, light and dark, loaded and every state) with prototype version 28 at the same sizes, and the rules in `documentation/temporal-ui/design-rules.md`. The verdicts below are the record; the per-round working notes were kept outside the repository and are not part of the evidence. The captures are reproducible: `applications/temporal-ui/tests/visual` writes the app images, and the approved prototype (design version 28) supplies the other side. Where a row was judged more than once across rounds, the last verdict stands.
 
 ## Executions (M2-A)
 
@@ -60,7 +60,9 @@ workflow-chain#trace-complete | departure | workflow-chain-open-chain-trace-call
 
 ## Standalone activity and standalone Nexus operation (M2-D)
 
-Standalone activity and standalone Nexus operation (workstream M2-D). Each verdict compares the page captured from the stubbed app by the visual project (390x844 touch and 1280x800, light and dark, in the loaded and every state) with prototype version 25 at the same sizes, and the rules in `documentation/temporal-ui/design-rules.md`. The other M2 workstreams add their own rows to this file.
+Standalone activity and standalone Nexus operation (workstream M2-D). Each verdict compares the page captured from the stubbed app by the visual project (390x844 touch and 1280x800, light and dark, in the loaded and every state) with prototype version 28 at the same sizes, and the rules in `documentation/temporal-ui/design-rules.md`. The other M2 workstreams add their own rows to this file.
+
+The plan review is not a separate design row in the manifest, so it is recorded here. Opening a review on either page now matches prototype version 28: the action that opened it reads as a pressed `Cancel under review` (or `Delete under review` on a completed operation) through the shared `ReviewOpener`, as on namespaces, clusters and Nexus endpoints, and is not offered again as if the review were closed. A stubbed spec on each page asserts this.
 
 Shared files this workstream changes outside its own folders, each an integration decision for the merge. `packages/components/src/components/plan-review.svelte` (the plan-only callout title and body, the monospace call, the one-sentence direct-path caveat, coarse-pointer row gap), `packages/components/src/components/state-gate.svelte` (the `section` and `spotlight` placeholder blocks), `applications/temporal-ui/src/lib/shell/cinder-overrides.css` with its budget (3 to 4) and `documentation/temporal-ui/cinder-changes.md` (a payload summary that wraps), and the `clusters` and `nexus-endpoints` plan-only specs, which now assert the callout title and the call in monospace so they keep naming the operation. Every other M2 workstream that edits these files must merge with this branch and re-run the route specs.
 

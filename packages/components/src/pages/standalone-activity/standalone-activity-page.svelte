@@ -6,7 +6,6 @@
   // are not here, because the design draws no control for them.
   import {
     AttemptsIndicator,
-    Button,
     DescriptionList,
     Link,
     PageHeader,
@@ -23,6 +22,7 @@
   import CapabilityReason from '../../components/capability-reason.svelte';
   import Footnote from '../../components/footnote.svelte';
   import ReadFailure from '../../components/read-failure.svelte';
+  import ReviewOpener from '../../components/review-opener.svelte';
   import StateGate from '../../components/state-gate.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
@@ -309,32 +309,32 @@
   {#snippet actions()}
     {#if !gated && detail.initialError === undefined}
       <div class="actions" role="group" aria-label={`Actions on ${activityId}`}>
-        <Button
-          variant="secondary"
-          size="sm"
+        <ReviewOpener
           label="Review cancel"
+          activeLabel="Cancel under review"
           disabled={phase === undefined || !isOpen(phase) || held('cancel')}
+          active={reviewing?.action === 'cancel'}
           onclick={() => review('cancel')}
         />
-        <Button
-          variant="secondary"
-          size="sm"
+        <ReviewOpener
           label="Review terminate"
+          activeLabel="Terminate under review"
           disabled={phase === undefined || !isOpen(phase) || held('terminate')}
+          active={reviewing?.action === 'terminate'}
           onclick={() => review('terminate')}
         />
-        <Button
-          variant="secondary"
-          size="sm"
+        <ReviewOpener
           label="Review reset"
+          activeLabel="Reset under review"
           disabled={phase === undefined || !isOpen(phase) || held('reset')}
+          active={reviewing?.action === 'reset'}
           onclick={() => review('reset')}
         />
-        <Button
-          variant="secondary"
-          size="sm"
+        <ReviewOpener
           label="Review delete"
+          activeLabel="Delete under review"
           disabled={phase === undefined || !isClosed(phase) || held('delete')}
+          active={reviewing?.action === 'delete'}
           onclick={() => review('delete')}
         />
       </div>

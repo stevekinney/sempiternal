@@ -5,7 +5,6 @@
   // direct path where the host allows one. Standalone Nexus has its own server switch, separate
   // from standalone activities, so a server can enable one and not the other.
   import {
-    Button,
     DescriptionList,
     PageHeader,
     Section,
@@ -21,6 +20,7 @@
   import CapabilityReason from '../../components/capability-reason.svelte';
   import Footnote from '../../components/footnote.svelte';
   import ReadFailure from '../../components/read-failure.svelte';
+  import ReviewOpener from '../../components/review-opener.svelte';
   import StateGate from '../../components/state-gate.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
@@ -307,25 +307,25 @@
         role="group"
         aria-label={`Actions on ${operationId}`}
       >
-        <Button
-          variant="secondary"
-          size="sm"
+        <ReviewOpener
           label="Review cancel"
+          activeLabel="Cancel under review"
           disabled={phase === undefined || !isOpen(phase) || held('cancel')}
+          active={reviewing?.action === 'cancel'}
           onclick={() => review('cancel')}
         />
-        <Button
-          variant="secondary"
-          size="sm"
+        <ReviewOpener
           label="Review terminate"
+          activeLabel="Terminate under review"
           disabled={phase === undefined || !isOpen(phase) || held('terminate')}
+          active={reviewing?.action === 'terminate'}
           onclick={() => review('terminate')}
         />
-        <Button
-          variant="secondary"
-          size="sm"
+        <ReviewOpener
           label="Review delete"
+          activeLabel="Delete under review"
           disabled={phase === undefined || !isClosed(phase) || held('delete')}
+          active={reviewing?.action === 'delete'}
           onclick={() => review('delete')}
         />
       </div>

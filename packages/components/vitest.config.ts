@@ -29,6 +29,12 @@ export default defineConfig({
         test: {
           name: 'component',
           include: ['test/**/*.component.test.ts'],
+          // Component files run one at a time. Vitest's Playwright commands (click, type, focus)
+          // find the tester iframe by its name, "vitest-iframe", and every file in parallel gets an
+          // iframe of that name, so a command can land on a neighbour's iframe while it is being
+          // torn down and fail with "Frame was detached". On a cold cache, where files overlap the
+          // most, that failed the first click of a short file every run; serial files never do.
+          fileParallelism: false,
           browser: {
             enabled: true,
             headless: true,

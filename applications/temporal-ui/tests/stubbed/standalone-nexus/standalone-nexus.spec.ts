@@ -433,6 +433,41 @@ test('[standalone-nexus] delete goes through a reviewed plan and the page says t
   expectValid('standalone-nexus.delete', request.input);
 });
 
+test('[standalone-nexus] while the plan review is open the action that opened it reads Cancel under review, pressed, and is not offered again', async ({
+  page,
+}) => {
+  await open(page, {
+    ...operationHandlers({
+      describe: running,
+      result: () => ({ data: pending() }),
+    }),
+    ...planHandlers(() => accepted()),
+  });
+  const opener = page.getByRole('button', { name: 'Review cancel' });
+  await expect(opener).toBeEnabled();
+  await opener.click();
+  await expect(page.locator('[data-plan-review]')).toBeVisible();
+  const pressed = page.getByRole('button', { name: 'Cancel under review' });
+  await expect(pressed).toHaveAttribute('aria-pressed', 'true');
+  await expect(pressed).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('button', { name: 'Review cancel' })).toHaveCount(
+    0,
+  );
+  // The other actions stay as they were: only the one under review changes.
+  await expect(
+    page.getByRole('button', { name: 'Review terminate' }),
+  ).toBeVisible();
+  // Closing the review returns the opener.
+  await page.getByRole('button', { name: 'Close review' }).click();
+  await expect(page.locator('[data-plan-review]')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Review cancel' }),
+  ).toBeEnabled();
+  await expect(
+    page.getByRole('button', { name: 'Cancel under review' }),
+  ).toHaveCount(0);
+});
+
 test('[standalone-nexus] a host that allows it also offers the direct path, which sends the command without a plan', async ({
   page,
 }) => {

@@ -87,6 +87,11 @@ test('[standalone-activity] cancelling a live scratch activity through a reviewe
       timeout: 15_000,
     })
     .toBe('canceled');
+  // The review is still open with its outcome, so its opener still reads as under review.
+  await expect(
+    page.getByRole('button', { name: 'Cancel under review' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Close review' }).click();
   await expect(
     page.getByRole('button', { name: 'Review delete' }),
   ).toBeEnabled();
