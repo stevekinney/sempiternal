@@ -145,6 +145,5 @@
   .detail {
     display: grid;
     gap: var(--cinder-space-3);
-    margin-block-end: var(--cinder-space-5);
   }
 </style>

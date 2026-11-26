@@ -98,13 +98,16 @@
   description="Every command you sent, its outcome, and what Temporal shows about it."
 />
 
-<div class="filter">
-  <SegmentedControl id="journal-filter" label="Show" bind:value={filter}>
-    <Segment value="all">All</Segment>
-    <Segment value="open">Not yet observed</Segment>
-    <Segment value="rejected">Rejected</Segment>
-  </SegmentedControl>
-</div>
+<!-- No control over an empty list: the filter shows once there is something to filter. -->
+{#if entries.length > 0}
+  <div class="filter">
+    <SegmentedControl id="journal-filter" label="Show" bind:value={filter}>
+      <Segment value="all">All</Segment>
+      <Segment value="open">Not yet observed</Segment>
+      <Segment value="rejected">Rejected</Segment>
+    </SegmentedControl>
+  </div>
+{/if}
 
 {#if receiptState.phase === 'missing'}
   <Callout variant="neutral" title="Receipts are not configured here">
@@ -223,8 +226,10 @@
 {/snippet}
 
 <style>
-  .filter {
-    display: contents;
+  /* Cinder gives the control a -3px block margin that would pull it 3px into the step above it. It
+     sits on the block step like any block. A page style: the override budget is full. */
+  .filter :global(.cinder-segmented-control-container) {
+    margin-block: 0;
   }
   /* On a touch screen each choice is a 44px target on its own face, like the buttons under each
      entry, and not a smaller face with a hit region drawn around it. */

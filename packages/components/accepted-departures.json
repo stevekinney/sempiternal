@@ -609,6 +609,10 @@
     {
       "id": "run-now-identifiers-follow-the-read",
       "summary": "The headline names an Activity by the type its scheduling Event carries (monospace), and falls back to its id; the pending list, the cited events and the source line come from `workflow.explain` and the History this page read, so counts, ids and elapsed times are the run's own. Prototype v29.3 draws the sample's names."
+    },
+    {
+      "id": "timeline-marker-column-is-cinders-inset",
+      "summary": "A Timeline (the workflow chain's runs, the command journal) draws a marker column that insets the text 36-41px from the page's left edge, so rule R2 (leading edges share the heading's) does not hold inside it. Cinder owns the column and the budget for overrides is full, so the inset is an accepted departure, recorded 2026-11-26 and listed as a Cinder-side issue (cinder-issues draft 4). The rhythm guard's R2 does not measure inside a Timeline, a description list, a table or a field group for this reason; this entry is the record of that exemption."
     }
   ]
 }

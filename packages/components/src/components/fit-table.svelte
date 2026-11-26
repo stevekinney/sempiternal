@@ -325,6 +325,22 @@
       color: var(--cinder-text-muted);
     }
   }
+  /* A stacked list has no surface, so its first row's own top padding (12px) is only a gap: it put
+     the first row 12px further under the heading or callout above it than a wide table's first line
+     sits (about 40px against 24px at 390). The table's wrapper is pulled up by that padding, so the
+     row keeps the padding (and the reach of its touch target) and its text lands on the same step.
+     The wrapper's box, and the step the page lays out around it, are unchanged. Cinder's stacked
+     mode owns the inset; see documentation/temporal-ui/cinder-changes.md. */
+  .fit :global(.cinder-table-scroll:has(> .cinder-table[data-cinder-stacked])) {
+    margin-block-start: calc(-1 * var(--cinder-space-3));
+  }
+  @media (max-width: 639px) {
+    :global(html:not([data-temporal-ui-hydrated]))
+      .fit
+      :global(.cinder-table-scroll) {
+      margin-block-start: calc(-1 * var(--cinder-space-3));
+    }
+  }
   .value {
     font-family: var(--cinder-font-mono);
     font-size: 0.95em;

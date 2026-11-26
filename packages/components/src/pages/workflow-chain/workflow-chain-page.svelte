@@ -367,7 +367,10 @@
     </div>
     {#if data}
       <aside class="rail" aria-label="Chain details">
-        <DescriptionList stack items={rail as never} />
+        <!-- Headed like the run page's rail, so the two rails share a top line with the column. -->
+        <Section title="Chain" level={3}>
+          <DescriptionList stack items={rail as never} />
+        </Section>
       </aside>
     {:else if !notFound}
       <div class="rail" aria-hidden="true">
@@ -545,10 +548,22 @@
   .content {
     min-inline-size: 0;
   }
-  .runs,
-  .trace {
+  .runs {
     display: grid;
     gap: var(--cinder-space-4);
+  }
+  /* Blocks are stacked by margin alone, so a caption that follows one carries its own, smaller step
+     and a container gap never adds to it (16px + 12px made a caption read as stray). */
+  .trace > :global(* + *) {
+    margin-block-start: var(--cinder-space-4);
+  }
+  .trace > :global([data-footnote]) {
+    margin-block-start: var(--cinder-space-3);
+  }
+  /* The rail's heading reads as higher than its rows' labels, which are bold too, as on the run
+     page. */
+  .rail :global(.cinder-section__title) {
+    font-size: var(--cinder-text-lg);
   }
   /* On a touch screen the copy button beside an identifier is a 44px target, like the buttons. */
   @media (any-pointer: coarse) {

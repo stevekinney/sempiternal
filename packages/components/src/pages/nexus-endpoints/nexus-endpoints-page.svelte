@@ -165,101 +165,108 @@
       {list.pagesRead} of them.
     </Callout>
   {/if}
-  <StateGate
-    state={gateState}
-    noun="Nexus endpoints"
-    shape={{
-      kind: 'table',
-      labels: ['Endpoint', 'Handled by', 'Routes to', 'Version', 'Actions'],
-      rows: 3,
-      // On a touch screen the namespace and task queue links of the first card take room: 241px.
-      row: [69, 192, 241],
-    }}
-    empty={{
-      title: 'This server has no Nexus endpoints',
-      description:
-        'A Nexus call needs an endpoint to route it. None is registered on this connection.',
-      icon: emptyIcon as Snippet,
-    }}
-  >
-    <FitTable
-      caption="Nexus endpoints"
-      columns={[
-        {
-          key: 'name',
-          label: 'Endpoint',
-          rowHeader: true,
-          custom: true,
-          width: '20%',
-        },
-        {
-          key: 'kind',
-          label: 'Handled by',
-          custom: true,
-          width: '20%',
-          optional: true,
-          tablet: true,
-        },
-        { key: 'target', label: 'Routes to', custom: true, width: '30%' },
-        {
-          key: 'version',
-          label: 'Version',
-          custom: true,
-          width: '9%',
-          optional: true,
-          tablet: 'wide',
-        },
-        { key: 'actions', label: 'Actions', custom: true, width: '21%' },
-      ]}
-      rows={shownRows}
-      reviewId={reviewing?.id ?? null}
-      {...selected === undefined ? {} : { linkedId: selected }}
+  <!-- One empty state at a time: when the endpoint asked for could not be read, its error is the
+       page's message, and an empty list under it would be a second one. -->
+  {#if !(gateState === 'empty' && selected !== undefined && detail.initialError)}
+    <StateGate
+      state={gateState}
+      noun="Nexus endpoints"
+      shape={{
+        kind: 'table',
+        labels: ['Endpoint', 'Handled by', 'Routes to', 'Version', 'Actions'],
+        rows: 3,
+        // On a touch screen the namespace and task queue links of the first card take room: 241px.
+        row: [69, 192, 241],
+      }}
+      empty={{
+        title: 'This server has no Nexus endpoints',
+        description:
+          'A Nexus call needs an endpoint to route it. None is registered on this connection.',
+        icon: emptyIcon as Snippet,
+      }}
     >
-      {#snippet cell({ row, key, value })}
-        {@const endpoint = row.endpoint as NexusEndpoint}
-        {@const description = row.description as ReturnType<
-          typeof describeDescription
-        >}
-        {#if key === 'name'}
-          <span class="stack">
-            {#if row.href}<Link href={String(row.href)}>
-                <code class="name">{endpoint.name}</code>
-              </Link>{:else}<code class="name">{endpoint.name}</code>{/if}
-            {#if description.state === 'text'}<Text variant="caption" as="span">
-                {description.text}
-              </Text>{/if}
-          </span>
-        {:else if key === 'kind'}
-          {#if endpoint.target.type === 'worker'}
-            <Badge size="sm" variant="info">A worker</Badge>
-          {:else if endpoint.target.type === 'external'}
-            <Badge size="sm" variant="accent">An external service</Badge>
-          {:else}
-            <Badge size="sm" variant="neutral">Not known</Badge>
-          {/if}
-        {:else if key === 'target'}
-          <span class="raised">
-            <EndpointTarget target={endpoint.target} />
-          </span>
-        {:else if key === 'version'}
-          <Badge size="sm" monospace>v{String(value)}</Badge>
-        {:else if key === 'actions'}
-          {#if row.ghost}
-            <span class="muted">No longer listed</span>
-          {:else}
-            <span class="action">
-              <ReviewOpener
-                label="Review delete"
-                ariaLabel={`Review delete of ${endpoint.name}`}
-                active={reviewing?.id === endpoint.id}
-                onclick={() => openReview(row)}
-              />
+      <FitTable
+        caption="Nexus endpoints"
+        columns={[
+          {
+            key: 'name',
+            label: 'Endpoint',
+            rowHeader: true,
+            custom: true,
+            width: '20%',
+          },
+          {
+            key: 'kind',
+            label: 'Handled by',
+            custom: true,
+            width: '20%',
+            optional: true,
+            tablet: true,
+          },
+          { key: 'target', label: 'Routes to', custom: true, width: '30%' },
+          {
+            key: 'version',
+            label: 'Version',
+            custom: true,
+            width: '9%',
+            optional: true,
+            tablet: 'wide',
+          },
+          { key: 'actions', label: 'Actions', custom: true, width: '21%' },
+        ]}
+        rows={shownRows}
+        reviewId={reviewing?.id ?? null}
+        {...selected === undefined ? {} : { linkedId: selected }}
+      >
+        {#snippet cell({ row, key, value })}
+          {@const endpoint = row.endpoint as NexusEndpoint}
+          {@const description = row.description as ReturnType<
+            typeof describeDescription
+          >}
+          {#if key === 'name'}
+            <span class="stack">
+              {#if row.href}<Link href={String(row.href)}>
+                  <code class="name">{endpoint.name}</code>
+                </Link>{:else}<code class="name">{endpoint.name}</code>{/if}
+              {#if description.state === 'text'}<Text
+                  variant="caption"
+                  as="span"
+                >
+                  {description.text}
+                </Text>{/if}
             </span>
+          {:else if key === 'kind'}
+            {#if endpoint.target.type === 'worker'}
+              <Badge size="sm" variant="info">A worker</Badge>
+            {:else if endpoint.target.type === 'external'}
+              <Badge size="sm" variant="accent">An external service</Badge>
+            {:else}
+              <Badge size="sm" variant="neutral">Not known</Badge>
+            {/if}
+          {:else if key === 'target'}
+            <span class="raised">
+              <EndpointTarget target={endpoint.target} />
+            </span>
+          {:else if key === 'version'}
+            <Badge size="sm" monospace>v{String(value)}</Badge>
+          {:else if key === 'actions'}
+            {#if row.ghost}
+              <span class="muted">No longer listed</span>
+            {:else}
+              <span class="action">
+                <ReviewOpener
+                  label="Review delete"
+                  ariaLabel={`Review delete of ${endpoint.name}`}
+                  active={reviewing?.id === endpoint.id}
+                  onclick={() => openReview(row)}
+                />
+              </span>
+            {/if}
           {/if}
-        {/if}
-      {/snippet}
-    </FitTable>
-  </StateGate>
+        {/snippet}
+      </FitTable>
+    </StateGate>
+  {/if}
 {/if}
 
 {@render reviewPanel()}

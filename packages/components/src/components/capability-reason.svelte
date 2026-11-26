@@ -21,6 +21,7 @@
     observedAt,
     control,
     consequence,
+    appliesTo,
   }: {
     kind: CapabilityKind;
     /** The operation the proposed call names, such as `batch.start`. */
@@ -34,6 +35,8 @@
     control?: string;
     /** What the held-back call leaves as it is, said in the same notice, such as "The run stays paused." */
     consequence?: string;
+    /** The actions one reason covers, said as the callout's own last line. */
+    appliesTo?: readonly string[];
   } = $props();
 
   const copy = $derived(capabilityCopy[kind]);
@@ -84,6 +87,9 @@
       </code>{#if observedAt}
         <span class="error-code">checked {localTime(observedAt, false)}</span>
       {/if}
+      {#if appliesTo !== undefined && appliesTo.length > 0}
+        <p class="applies">Applies to: {appliesTo.join(', ')}.</p>
+      {/if}
     </Callout>
   {/if}
   {#if serverSupport}
@@ -110,6 +116,11 @@
   }
   .reason:empty {
     display: none;
+  }
+  .applies {
+    margin-block: var(--cinder-space-2) 0;
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
   }
   code {
     font-family: var(--cinder-font-mono);

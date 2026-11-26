@@ -120,6 +120,7 @@
       <div
         class="loading"
         class:columns={shape.widths !== undefined}
+        class:flush={!shape.selectable}
         role="status"
         aria-busy="true"
         style={`--row: ${shape.row?.[0] ?? 0}px; --row-phone: ${shape.row?.[1] ?? 0}px; --row-phone-touch: ${shape.row?.[2] ?? shape.row?.[1] ?? 0}px`}
@@ -471,6 +472,20 @@
     }
     :global(html:not([data-temporal-ui-hydrated])) .loading .cell.end {
       justify-content: flex-start;
+    }
+  }
+  /* The loaded stacked list starts 12px higher than Cinder's own row padding would put it (see
+     `fit-table.svelte`), so its placeholder starts there too and nothing moves when the rows arrive. A table with a
+     selection row above its cards (Executions) keeps Cinder's inset. */
+  .flush
+    :global(.cinder-table-scroll:has(> .cinder-table[data-cinder-stacked])) {
+    margin-block-start: calc(-1 * var(--cinder-space-3));
+  }
+  @media (max-width: 639px) {
+    :global(html:not([data-temporal-ui-hydrated]))
+      .flush
+      :global(.cinder-table-scroll) {
+      margin-block-start: calc(-1 * var(--cinder-space-3));
     }
   }
   @media (max-width: 699px) {

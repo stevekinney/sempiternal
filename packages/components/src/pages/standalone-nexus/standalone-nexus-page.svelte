@@ -375,14 +375,8 @@
       <CapabilityReason
         kind={reason.kind}
         operation={actionOperations[reason.names[0] ?? 'cancel'].descriptor.id}
+        appliesTo={reason.names.length > 1 ? reason.names : undefined}
       />
-      <!-- Said only when the reason covers several actions: a reason for one action already names
-           that action's call in monospace, so naming it again would say it twice. -->
-      {#if reason.names.length > 1}
-        <Text variant="caption" as="p">
-          Applies to: {reason.names.join(', ')}.
-        </Text>
-      {/if}
     {/each}
   </div>
 {/if}

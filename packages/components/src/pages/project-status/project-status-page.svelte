@@ -283,10 +283,16 @@
   const runsShown = $derived(
     choicesSettled ? Math.max(1, runs.length) : defaultRuns,
   );
-  const queuesDescription = (count: number) =>
-    `${count} of ${maxStatusQueues} selected.`;
-  const runsDescription = (count: number) =>
-    `${count} of ${maxStatusRuns} selected. Each is read as one exact Run.`;
+  // The count of picks means something only when there is something to pick; with nothing offered
+  // the section says why once, from the same state as the picks below it.
+  const queuesDescription = (count: number, offered: number) =>
+    offered === 0
+      ? 'No worker is polling a Task Queue in this namespace, so there is none to read.'
+      : `${count} of up to ${maxStatusQueues} selected.`;
+  const runsDescription = (count: number, offered: number) =>
+    offered === 0
+      ? 'This namespace has no recent Runs, so there is none to read.'
+      : `${count} of up to ${maxStatusRuns} selected. Each is read as one exact Run.`;
   // One short line, so that the verdict that replaces it, kept to one line at a phone's width when
   // every check that ran passed, does not move the sections below.
   const loadingConnectionDescription = "Doctor's five read-only checks.";
@@ -364,14 +370,7 @@
 {#if failure}
   <Callout variant="warning" title="The snapshot could not be taken">
     <ErrorMessage message={failure.message} code={failure.code} />
-    {#snippet action()}
-      <Button
-        variant="secondary"
-        size="sm"
-        label="Try again"
-        onclick={() => void take()}
-      />
-    {/snippet}
+    Take a new snapshot below to try again.
   </Callout>
 {/if}
 
@@ -432,7 +431,10 @@
       <Section
         title="Task Queues"
         level={2}
-        description={queuesDescription(queuesShown)}
+        description={queuesDescription(
+          queuesShown,
+          choicesSettled ? queueNames.length : maxStatusQueues,
+        )}
       >
         <StateGate
           state="loading"
@@ -445,7 +447,14 @@
           }}
         />
       </Section>
-      <Section title="Runs" level={2} description={runsDescription(runsShown)}>
+      <Section
+        title="Runs"
+        level={2}
+        description={runsDescription(
+          runsShown,
+          choicesSettled ? offeredRuns.length : maxStatusRuns,
+        )}
+      >
         <StateGate
           state="loading"
           noun="the Runs"
@@ -512,13 +521,15 @@
     <Section
       title="Task Queues"
       level={2}
-      description={queuesDescription(queues.length)}
+      description={queuesDescription(queues.length, queueNames.length)}
     >
       {#if queueRows.length === 0}
-        <Text>
-          No Task Queue is selected. Pick one below to see it in the next
-          snapshot.
-        </Text>
+        {#if queueNames.length > 0}
+          <Text>
+            No Task Queue is selected. Pick one below to see it in the next
+            snapshot.
+          </Text>
+        {/if}
       {:else}
         <div class="together">
           {#if sharedQueueFailure !== undefined}
@@ -583,12 +594,18 @@
       {/if}
     </Section>
 
-    <Section title="Runs" level={2} description={runsDescription(runs.length)}>
+    <Section
+      title="Runs"
+      level={2}
+      description={runsDescription(runs.length, offeredRuns.length)}
+    >
       {#if runRows.length === 0}
-        <Text>
-          No Run is selected. Pick exact Runs below to see each one's status in
-          the next snapshot.
-        </Text>
+        {#if offeredRuns.length > 0}
+          <Text>
+            No Run is selected. Pick exact Runs below to see each one's status
+            in the next snapshot.
+          </Text>
+        {/if}
       {:else}
         <div class="together">
           {#if sharedRunFailure !== undefined}
@@ -663,7 +680,7 @@
         <CheckboxGroup
           label="Task Queues"
           description={queueNames.length === 0
-            ? undefined
+            ? 'Start a worker on a Task Queue, then take a new snapshot to list it here.'
             : `Pick up to ${maxStatusQueues}.${queueFull ? ' That is the limit; clear one to pick another.' : ''}`}
         >
           {#each queueNames as name (name)}
@@ -676,18 +693,12 @@
               }
               disabled={queueFull && !queueChoice[name]}
             />
-          {:else}
-            <Text variant="caption" as="span">
-              None to pick. A Task Queue is offered while a worker is polling
-              it, and no worker in this namespace is. Start one, then take a new
-              snapshot to list its queue.
-            </Text>
           {/each}
         </CheckboxGroup>
         <CheckboxGroup
           label="Exact Runs"
           description={offeredRuns.length === 0
-            ? undefined
+            ? 'Start a Workflow, then take a new snapshot to list its Run here.'
             : `Pick up to ${maxStatusRuns}.${sharedRunStatus === undefined ? '' : ` ${allAre(offeredRuns.length)} ${sharedRunStatus}.`}${runFull ? ' That is the limit; clear one to pick another.' : ''}`}
         >
           {#each offeredRuns as item (item.runId)}
@@ -703,11 +714,6 @@
               }
               disabled={runFull && !runChoice[item.runId]}
             />
-          {:else}
-            <Text variant="caption" as="span">
-              None to pick. This namespace has no recent Runs to read. Start a
-              Workflow, then take a new snapshot to list its Run.
-            </Text>
           {/each}
         </CheckboxGroup>
       </div>

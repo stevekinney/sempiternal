@@ -169,12 +169,13 @@
 {#if shownReasons.length > 0}
   <div class="reasons">
     {#each shownReasons as reason (reason.kind)}
-      <CapabilityReason kind={reason.kind} operation="namespace.delete" />
-      {#if reasons.length > 1 || reason.names.length < deletable.length}
-        <Text variant="caption" as="p">
-          Applies to: {reason.names.join(', ')}.
-        </Text>
-      {/if}
+      <CapabilityReason
+        kind={reason.kind}
+        operation="namespace.delete"
+        appliesTo={reasons.length > 1 || reason.names.length < deletable.length
+          ? reason.names
+          : undefined}
+      />
     {/each}
   </div>
 {/if}

@@ -10,7 +10,6 @@
   import Address from '../../../components/address.svelte';
   import ErrorMessage from '../../../components/error-message.svelte';
   import FitTable from '../../../components/fit-table.svelte';
-  import Footnote from '../../../components/footnote.svelte';
   import StateGate from '../../../components/state-gate.svelte';
   import StatusBadge from '../../../components/status-badge.svelte';
   import { getTemporalUiHost, resolveLink } from '../../../host/index.js';
@@ -121,6 +120,13 @@
           <Text variant="caption" as="span">Profiles file</Text>
           <Address value={profilesFile} label="Copy path" path />
         </div>
+      {:else}
+        <!-- It qualifies the profiles file, so it sits with that line and only when no file is read. -->
+        <Text variant="caption">
+          Without a profiles file the local defaults apply: <code>
+            127.0.0.1:7233
+          </code>, no TLS, namespace <code>default</code>.
+        </Text>
       {/if}
       <Text variant="caption">
         To read this connection together with the queues and runs you care
@@ -222,11 +228,6 @@
       {/each}
     </div>
   </div>
-  <Footnote>
-    Without a profiles file the local defaults apply: <code>
-      127.0.0.1:7233
-    </code>, no TLS, namespace <code>default</code>.
-  </Footnote>
 </Section>
 
 <style>
@@ -236,6 +237,17 @@
   .report {
     display: grid;
     gap: var(--cinder-space-4);
+  }
+  /* A report's table sits right under its disclosure's trigger, so it keeps Cinder's own first-row
+     inset (see `fit-table.svelte`): pulling it up would put it over the trigger's touch area. */
+  .report
+    :global(
+      .fit .cinder-table-scroll:has(> .cinder-table[data-cinder-stacked])
+    ),
+  :global(html:not([data-temporal-ui-hydrated]))
+    .report
+    :global(.fit .cinder-table-scroll) {
+    margin-block-start: 0;
   }
   /* The profiles file and the line about project status are one lead-in, a small step apart, and
      the reports start a whole sub-block step after it, so the file path does not read as part of

@@ -205,6 +205,12 @@
     gap: var(--cinder-space-6);
     min-inline-size: 0;
   }
+  /* Cinder gives the tabs a -3px block margin, so the steps above and below them were 21px and not
+     the block step the rest of the app uses (24px). The tabs sit on the step like any block. A page
+     style, not an application override: the budget is full. */
+  .frame > :global(.cinder-segmented-control-container) {
+    margin-block: 0;
+  }
   /* The placeholder holds the title's line, so the header does not move when the type arrives. */
   .title-placeholder {
     display: inline-block;

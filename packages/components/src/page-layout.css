@@ -25,12 +25,3 @@
 .page-layout > * + .page-layout-sections {
   margin-block-start: var(--cinder-space-8);
 }
-
-/* Cinder insets a GroupedList's header and footer by a step so they line up with the text inside
-   its surface. A label above a group is text outside a surface, and it shares the page's left edge
-   with the heading and the surface's own edge. Cinder will offer this itself; see
-   documentation/temporal-ui/cinder-changes.md. */
-.cinder-grouped-list__header,
-.cinder-grouped-list__footer {
-  padding-inline: 0;
-}
