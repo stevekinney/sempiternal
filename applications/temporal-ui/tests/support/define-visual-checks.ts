@@ -1,12 +1,11 @@
 // Generates the four visual checks every route gets: 390x844 and 1280x800, each in light and dark,
-// beside the touch-target checks and the page-rhythm checks (see page-rhythm.ts).
+// beside the touch-target checks, which bring the page-rhythm checks with them (see page-rhythm.ts).
 // A route's visual spec is a few lines, so layout feedback applies to every similar page.
 
 import { expect, test, type Page } from '@playwright/test';
 import { animationsFinished } from './animation.ts';
 import { assertNoOverlap } from './layout-assertions.ts';
 import { visit } from './navigation.ts';
-import { definePageRhythmChecks } from './page-rhythm.ts';
 import { defineTouchTargetChecks } from './touch-targets.ts';
 
 export const visualViewports = [
@@ -32,8 +31,6 @@ export function defineVisualChecks({
 }: VisualCheckOptions): void {
   // Beside the layout checks, every route is measured for touch targets at 390 and 768.
   defineTouchTargetChecks({ routeId, path, fixture, ready });
-  // And for the page's rhythm: section steps, left edge, proximity and table columns.
-  definePageRhythmChecks({ routeId, path, fixture, ready });
   for (const viewport of visualViewports) {
     for (const colorScheme of visualSchemes) {
       test.describe(`[${routeId}] ${viewport.width}x${viewport.height} ${colorScheme}`, () => {

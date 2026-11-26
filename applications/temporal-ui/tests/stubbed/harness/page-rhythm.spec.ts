@@ -57,3 +57,114 @@ test('[harness] R3 fails on a description 12px under its control', async ({
   );
   await expect(assertPageRhythm(browser, ['R3'])).rejects.toThrow(/not 0-8px/);
 });
+
+const stack = (body: string) =>
+  `<!doctype html><style>:root{--cinder-space-6:24px;--cinder-space-8:32px}body{margin:0 16px}h1,p,section,div{margin:0}.page-layout{display:grid}</style><main class="page-layout"><div class="cinder-page-header"><h1>Title</h1><p>Subtitle</p></div>${body}</main>`;
+
+test('[harness] R1b fails on a first block that touches the header, on a wrapper that hides its children with display: contents, and passes on the block step', async ({
+  page: browser,
+}) => {
+  const filter =
+    '<div style="margin-top:24px"><button class="cinder-button">Show</button></div>';
+  await browser.setContent(stack(filter));
+  await assertPageRhythm(browser, ['R1b']);
+  // The journal's regression: the wrapper's children become boxes of the stack, and no margin
+  // reaches them.
+  await browser.setContent(
+    stack(
+      '<div style="display:contents"><button class="cinder-button">Show</button></div>',
+    ),
+  );
+  await expect(assertPageRhythm(browser, ['R1b'])).rejects.toThrow(
+    /not the block step of 24px/,
+  );
+  await browser.setContent(
+    stack(
+      '<section class="cinder-section" style="margin-top:24px"><h2>One</h2></section>',
+    ),
+  );
+  await expect(assertPageRhythm(browser, ['R1b'])).rejects.toThrow(
+    /not the section step of 32px/,
+  );
+});
+
+test('[harness] R1c fails on a sub-block nearly a section step away inside a section', async ({
+  page: browser,
+}) => {
+  const section = (gap: number) =>
+    `<section class="cinder-section" style="margin-top:32px"><div class="cinder-section__content"><div>One</div><p style="margin-top:${gap}px">Two</p></div></section>`;
+  await browser.setContent(stack(section(12)));
+  await assertPageRhythm(browser, ['R1c']);
+  await browser.setContent(stack(section(28)));
+  await expect(assertPageRhythm(browser, ['R1c'])).rejects.toThrow(
+    /28px under/,
+  );
+});
+
+test('[harness] R4 fails on a button beside a badge and on end-aligned children of different heights', async ({
+  page: browser,
+}) => {
+  const row = (alignment: string, badge: string) =>
+    `<div style="display:flex;align-items:${alignment};margin-top:24px"><button class="cinder-button" style="height:40px">Go</button>${badge}</div>`;
+  await browser.setContent(
+    stack(row('center', '<button class="cinder-button">Stop</button>')),
+  );
+  await assertPageRhythm(browser, ['R4']);
+  await browser.setContent(
+    stack(row('end', '<button class="cinder-button">Stop</button>')),
+  );
+  await expect(assertPageRhythm(browser, ['R4'])).rejects.toThrow(
+    /align-items/,
+  );
+  await browser.setContent(
+    stack(row('center', '<span class="cinder-badge">Running</span>')),
+  );
+  await expect(assertPageRhythm(browser, ['R4'])).rejects.toThrow(
+    /mixes an action with a badge/,
+  );
+});
+
+test('[harness] R6 fails on two buttons for one action and on an empty group that says nothing', async ({
+  page: browser,
+}) => {
+  await browser.setContent(
+    stack(
+      '<div style="margin-top:24px"><button>Take a new snapshot</button></div>',
+    ),
+  );
+  await assertPageRhythm(browser, ['R6']);
+  await browser.setContent(
+    stack(
+      '<div style="margin-top:24px"><button>Take a new snapshot</button></div><div style="margin-top:24px"><button>Take a new snapshot</button></div>',
+    ),
+  );
+  await expect(assertPageRhythm(browser, ['R6'])).rejects.toThrow(
+    /two buttons are named .*Take a new snapshot/,
+  );
+  await browser.setContent(
+    stack(
+      '<fieldset style="margin-top:24px"><legend>Task Queues</legend></fieldset>',
+    ),
+  );
+  await expect(assertPageRhythm(browser, ['R6'])).rejects.toThrow(
+    /has no options and says nothing/,
+  );
+  await browser.setContent(
+    stack(
+      '<fieldset style="margin-top:24px"><legend>Task Queues</legend><p>No worker is polling.</p></fieldset>',
+    ),
+  );
+  await assertPageRhythm(browser, ['R6']);
+});
+
+test('[harness] a named, dated exemption skips only the part of the route it names', async ({
+  page: browser,
+}) => {
+  const body =
+    '<section aria-label="Saved views" style="margin-top:24px"><div style="display:flex;align-items:end"><button class="cinder-button" style="height:40px">Go</button><span style="height:10px">x</span></div></section>';
+  await browser.setContent(stack(body));
+  await expect(assertPageRhythm(browser, ['R4'], 'attention')).rejects.toThrow(
+    /align-items/,
+  );
+  await assertPageRhythm(browser, ['R4'], 'executions');
+});

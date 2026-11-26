@@ -6,6 +6,13 @@
 //                  within 2px) under what is above it in the column, the first section included,
 //                  so a container gap stacked on Cinder's section margin (24 + 32 = 56) fails.
 //                  Measured at 390 and 1280.
+//   R1b block step: every direct child of a `page-layout` stack (the main column included) sits
+//                  exactly one block step (24px) or, for a section, one section step (32px) under
+//                  the box above it, within 2px, measured on rendered boxes so a `display: contents`
+//                  wrapper is seen through. The header block and a first block that is not a
+//                  section are covered. Measured at 390 and 1280.
+//   R1c sub-blocks: inside a section, sub-blocks sit at most one block step apart, so always closer
+//                  than the section step. Measured at 390 and 1280.
 //   R2 left edge:  a surface's outer edge, and text that is not inside a surface (a heading, a
 //                  paragraph, a caption, a label above a group), starts where the page heading's
 //                  text starts, within 1px. A centred empty state has no edge and is not measured.
@@ -13,8 +20,17 @@
 //   R3 proximity:  a control's description sits 0-8px under it and at least twice as close to it as
 //                  to what follows; a control that acts on a list above it sits within 16px of the
 //                  list. Measured at 390 and 1280.
+//   R4 action rows: an action row holds only actions (a button beside a badge is metadata in an
+//                  action row), and a row of mixed-height children aligns on baseline or centre,
+//                  never `align-items: end`. Measured at 390 and 1280.
 //   R5 columns:    in a table that is a table (not stacked), no cell's text wraps while another
 //                  column of the table has 80px or more of unused width. Measured at 1280 and 1024.
+//
+//   R6 composition: one control per action (no two buttons with the same name in one block of the
+//                  page) and an empty group of options explains itself in words. Measured at 390
+//                  and 1280.
+//
+// Exemptions are named and dated in `exemptions` below, and each carries its reason.
 //
 // The check reads layout, so it runs in light only: colour does not move anything.
 
@@ -22,10 +38,37 @@ import { expect, test, type Page } from '@playwright/test';
 import { animationsFinished } from './animation.ts';
 import { visit } from './navigation.ts';
 
-export type RhythmRule = 'R1' | 'R2' | 'R3' | 'R5';
+export type RhythmRule =
+  'R1' | 'R1b' | 'R1c' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6';
+
+/**
+ * Parts of a route that a rule does not measure yet, each named, dated and explained, so nothing is
+ * exempt silently. A selector is matched inside the page's main column.
+ */
+export const exemptions: readonly {
+  routeId: string;
+  rules: readonly RhythmRule[];
+  selector: string;
+  recorded: string;
+  reason: string;
+}[] = [
+  {
+    routeId: 'executions',
+    rules: ['R1b', 'R1c', 'R3', 'R4', 'R6'],
+    selector:
+      'section[aria-label="Saved views"], .cinder-filter-bar, .cinder-segmented-control-container',
+    recorded: '2026-11-26',
+    reason:
+      'The control area above the Executions table (segments, filters, query, saved views, enrichment) is being redesigned in the design prototype; it is measured again when that redesign lands.',
+  },
+];
 
 /** Runs in the page: every violation of the rules asked for, each with its numbers. */
-function findViolations(rules: RhythmRule[]): string[] {
+function findViolations(input: {
+  rules: RhythmRule[];
+  exempt: Record<string, string[]>;
+}): string[] {
+  const { rules, exempt } = input;
   const problems: string[] = [];
   const main = document.querySelector('main');
   if (main === null) return ['the page has no main element'];
@@ -44,9 +87,18 @@ function findViolations(rules: RhythmRule[]): string[] {
   };
   // The page rail, a drawer, a disclosure and a review are not the main column.
   const outsideColumn =
-    'aside, dialog, [role="dialog"], .cinder-collapsible, details, [data-run-details], [inert], [hidden]';
-  const inColumn = (element: Element) =>
-    element.closest(outsideColumn) === null;
+    'aside:not(.cinder-callout), dialog, [role="dialog"], .cinder-collapsible, details, [data-run-details], [inert], [hidden]';
+  // A named, dated exemption of a rule for part of the route (see `exemptions`).
+  const exemptFrom = (rule: string, element: Element) =>
+    (exempt[rule] ?? []).some((selector) => element.closest(selector) !== null);
+  const touchesExempt = (rule: string, element: Element) =>
+    exemptFrom(rule, element) ||
+    (exempt[rule] ?? []).some(
+      (selector) => element.querySelector(selector) !== null,
+    );
+  const inColumn = (element: Element, rule?: string) =>
+    element.closest(outsideColumn) === null &&
+    (rule === undefined || !exemptFrom(rule, element));
   const fail = (rule: string, text: string) =>
     problems.push(`${rule}: ${text}`);
 
@@ -60,7 +112,7 @@ function findViolations(rules: RhythmRule[]): string[] {
     const sectionStep = ruler.getBoundingClientRect().height;
     ruler.remove();
     const candidates = [...main.querySelectorAll('*')].filter((element) => {
-      if (!visible(element) || !inColumn(element)) return false;
+      if (!visible(element) || !inColumn(element, 'R1')) return false;
       const position = getComputedStyle(element).position;
       if (position === 'fixed' || position === 'sticky') return false;
       const box = element.getBoundingClientRect();
@@ -69,7 +121,7 @@ function findViolations(rules: RhythmRule[]): string[] {
     const sections = [...main.querySelectorAll('.cinder-section')].filter(
       (section) =>
         visible(section) &&
-        inColumn(section) &&
+        inColumn(section, 'R1') &&
         section.parentElement?.closest('.cinder-section') === null,
     );
     for (const section of sections) {
@@ -90,6 +142,190 @@ function findViolations(rules: RhythmRule[]): string[] {
     }
   }
 
+  // The rendered boxes of an element's children, looking through `display: contents` wrappers and
+  // leaving out whatever takes no place in the column.
+  const stackedChildren = (parent: Element): Element[] => {
+    const boxes: Element[] = [];
+    for (const child of parent.children) {
+      if (getComputedStyle(child).display === 'contents') {
+        boxes.push(...stackedChildren(child));
+        continue;
+      }
+      if (
+        child.matches(
+          'script, style, template, dialog, [popover], [role="dialog"], .cinder-drawer',
+        )
+      )
+        continue;
+      if (!visible(child) || !inColumn(child)) continue;
+      const style = getComputedStyle(child);
+      if (['fixed', 'sticky', 'absolute'].includes(style.position)) continue;
+      const box = child.getBoundingClientRect();
+      if (box.width <= 1 && box.height <= 1) continue;
+      boxes.push(child);
+    }
+    return boxes;
+  };
+  const stepOf = (token: string) => {
+    const ruler = document.createElement('div');
+    ruler.style.cssText = `position:absolute;visibility:hidden;inline-size:1px;block-size:var(${token})`;
+    document.body.appendChild(ruler);
+    const height = ruler.getBoundingClientRect().height;
+    ruler.remove();
+    return height;
+  };
+
+  // R1b: each child of a page-layout stack is one block step, or one section step, under the last.
+  if (rules.includes('R1b')) {
+    const blockStep = stepOf('--cinder-space-6');
+    const sectionStep = stepOf('--cinder-space-8');
+    const stacks = [main, ...main.querySelectorAll('.page-layout')].filter(
+      (stack) => visible(stack) && inColumn(stack),
+    );
+    for (const stack of stacks) {
+      const children = stackedChildren(stack);
+      for (let index = 1; index < children.length; index++) {
+        const above = children[index - 1]!;
+        const below = children[index]!;
+        if (touchesExempt('R1b', above) || touchesExempt('R1b', below))
+          continue;
+        const gap = round(
+          below.getBoundingClientRect().top -
+            above.getBoundingClientRect().bottom,
+        );
+        const isSection =
+          below.matches('.cinder-section, .page-layout-sections') ||
+          below.querySelector(':scope > .cinder-section:first-child') !== null;
+        const expected = isSection ? sectionStep : blockStep;
+        if (Math.abs(gap - expected) > 2)
+          fail(
+            'R1b',
+            `${describe(below)} is ${gap}px under ${describe(above)}, not the ${isSection ? 'section' : 'block'} step of ${expected}px (children: ${children.map((child) => child.tagName.toLowerCase() + '.' + String(child.className).split(' ')[0]).join(' ')})`,
+          );
+      }
+    }
+  }
+
+  // R1c: inside a section, sub-blocks are no further apart than one block step.
+  if (rules.includes('R1c')) {
+    const blockStep = stepOf('--cinder-space-6');
+    for (const content of main.querySelectorAll('.cinder-section__content')) {
+      if (!visible(content) || !inColumn(content)) continue;
+      const children = stackedChildren(content);
+      for (let index = 1; index < children.length; index++) {
+        const above = children[index - 1]!;
+        const below = children[index]!;
+        if (
+          above.matches('.cinder-section') ||
+          below.matches('.cinder-section')
+        )
+          continue;
+        const gap = round(
+          below.getBoundingClientRect().top -
+            above.getBoundingClientRect().bottom,
+        );
+        if (gap > blockStep + 2)
+          fail(
+            'R1c',
+            `${describe(below)} is ${gap}px under ${describe(above)} inside a section, over the block step of ${blockStep}px and nearer the section step`,
+          );
+      }
+    }
+  }
+
+  // R4: an action row holds only actions, and a row of mixed heights is never end-aligned.
+  if (rules.includes('R4')) {
+    const isAction = (element: Element) =>
+      element.matches(
+        'button, [role="button"], a.cinder-button, .cinder-button',
+      ) ||
+      element.querySelector(':scope > button, :scope > .cinder-button') !==
+        null;
+    const isBadge = (element: Element): boolean =>
+      element.matches(
+        '.cinder-badge, .cinder-status-badge, [data-status-badge]',
+      ) ||
+      (element.firstElementChild !== null &&
+        element.children.length === 1 &&
+        isBadge(element.firstElementChild));
+    for (const row of main.querySelectorAll('*')) {
+      const style = getComputedStyle(row);
+      if (
+        style.display !== 'flex' &&
+        style.display !== 'inline-flex' &&
+        style.display !== 'grid'
+      )
+        continue;
+      if (!visible(row) || !inColumn(row, 'R4')) continue;
+      if (row.closest('table, .cinder-table, .cinder-timeline') !== null)
+        continue;
+      const kids = stackedChildren(row);
+      if (kids.length < 2) continue;
+      const heights = new Set(
+        kids.map((kid) => Math.round(kid.getBoundingClientRect().height)),
+      );
+      if (/\bend\b|flex-end/.test(style.alignItems) && heights.size > 1)
+        fail(
+          'R4',
+          `${describe(row)} aligns children of different heights (${[...heights].join(', ')}px) with align-items: ${style.alignItems}; use baseline or centre`,
+        );
+      if (kids.some(isAction) && kids.some(isBadge))
+        fail(
+          'R4',
+          `${describe(row)} mixes an action with a badge in one row; an action row holds only actions and the badge sits with the field it describes`,
+        );
+    }
+  }
+
+  // R6: one control per action, and an empty group of options says why in words.
+  if (rules.includes('R6')) {
+    const seen = new Map<string, Element>();
+    for (const button of main.querySelectorAll('button, a.cinder-button')) {
+      if (!visible(button) || !inColumn(button, 'R6')) continue;
+      // A switch between two views of one thing (Fields and JSON on each payload) is not an action.
+      if (
+        button.closest(
+          '.cinder-segmented-control-container, [role="tablist"], [role="radiogroup"]',
+        ) !== null
+      )
+        continue;
+      // A button repeated down a table, list or card carries its row's name; the same label
+      // twice at the page's own level is two controls for one action.
+      if (
+        button.closest(
+          'tr, li, [role="row"], .cinder-grouped-list-item, .cinder-card, .cinder-callout, [role="listitem"]',
+        ) !== null
+      )
+        continue;
+      const name = (
+        button.getAttribute('aria-label') ??
+        button.textContent ??
+        ''
+      )
+        .trim()
+        .replace(/\s+/g, ' ');
+      if (name === '') continue;
+      const first = seen.get(name);
+      if (first !== undefined)
+        fail(
+          'R6',
+          `two buttons are named "${name}" (${describe(first)} and ${describe(button)}); one control per action`,
+        );
+      else seen.set(name, button);
+    }
+    for (const group of main.querySelectorAll('fieldset')) {
+      if (!visible(group) || !inColumn(group, 'R6')) continue;
+      if (group.querySelector('input, select, textarea') !== null) continue;
+      const legend = (group.querySelector('legend')?.textContent ?? '').trim();
+      const words = (group.textContent ?? '').trim().replace(/\s+/g, ' ');
+      if (words === legend || words === '')
+        fail(
+          'R6',
+          `the empty group ${describe(group)} has no options and says nothing about why`,
+        );
+    }
+  }
+
   // R2: leading edges share the page heading's text edge.
   if (rules.includes('R2')) {
     const heading = main.querySelector('h1');
@@ -100,11 +336,37 @@ function findViolations(rules: RhythmRule[]): string[] {
     };
     const edge = heading === null ? undefined : textLeft(heading);
     if (edge !== undefined) {
+      // A surface is anything drawn as a box with its own edge: Cinder's, and the kit's own
+      // bordered `section.card` (the input and result cards of a standalone page).
       const surfaces =
-        '.cinder-callout, .cinder-table-scroll, .cinder-grouped-list__group, .cinder-card, .cinder-spotlight';
+        '.cinder-callout, .cinder-table-scroll, .cinder-grouped-list__group, .cinder-card, .cinder-spotlight, .cinder-payload-inspector, section.card';
+      // A block beside another (a second column) does not lead the column, so it has no edge to
+      // share with the heading; only what starts a row is measured.
+      const besideAnother = (element: Element) => {
+        for (
+          let node: Element | null = element;
+          node !== null && node !== main;
+          node = node.parentElement
+        ) {
+          const box = node.getBoundingClientRect();
+          for (const sibling of node.parentElement?.children ?? []) {
+            if (sibling === node || !visible(sibling)) continue;
+            const other = sibling.getBoundingClientRect();
+            if (
+              other.right <= box.left + 1 &&
+              Math.min(other.bottom, box.bottom) -
+                Math.max(other.top, box.top) >
+                1
+            )
+              return true;
+          }
+        }
+        return false;
+      };
       for (const element of main.querySelectorAll(surfaces)) {
-        if (!visible(element) || !inColumn(element)) continue;
+        if (!visible(element) || !inColumn(element, 'R2')) continue;
         if (element.parentElement?.closest(surfaces) != null) continue;
+        if (besideAnother(element)) continue;
         const left = element.getBoundingClientRect().left;
         if (Math.abs(left - edge) > 1)
           fail(
@@ -118,14 +380,15 @@ function findViolations(rules: RhythmRule[]): string[] {
       // parts.
       const groupLabel =
         '.cinder-grouped-list__header, .cinder-grouped-list__footer';
-      const exempt =
+      const exemptKinds =
         '.cinder-empty-state, .cinder-page-header, .cinder-timeline, .cinder-description-list, .cinder-table, fieldset, [role="tablist"], [role="radiogroup"]';
       const kinds = `h2, h3, h4, p, .cinder-section__title, .cinder-section__description, [data-footnote], ${groupLabel}`;
       for (const element of main.querySelectorAll(kinds)) {
-        if (!visible(element) || !inColumn(element)) continue;
-        if (element.closest(exempt) !== null) continue;
+        if (!visible(element) || !inColumn(element, 'R2')) continue;
+        if (element.closest(exemptKinds) !== null) continue;
         if (!element.matches(groupLabel) && element.closest(surfaces) !== null)
           continue;
+        if (besideAnother(element)) continue;
         const left = textLeft(element);
         if (left === undefined) continue;
         if (Math.abs(left - edge) > 1)
@@ -144,7 +407,7 @@ function findViolations(rules: RhythmRule[]): string[] {
     for (const description of main.querySelectorAll(
       '[data-footnote], .cinder-toggle-field__description, .cinder-form-field__description',
     )) {
-      if (!visible(description) || !inColumn(description)) continue;
+      if (!visible(description) || !inColumn(description, 'R3')) continue;
       // A description belongs to a control when the control holds it (a toggle's own description)
       // or is the element right above it.
       const own = description.closest(
@@ -188,7 +451,7 @@ function findViolations(rules: RhythmRule[]): string[] {
     }
     // A control that acts on a list sits within a sub-block step of the list above it.
     for (const toggle of main.querySelectorAll('.cinder-toggle-field')) {
-      if (!visible(toggle) || !inColumn(toggle)) continue;
+      if (!visible(toggle) || !inColumn(toggle, 'R3')) continue;
       const list =
         toggle.parentElement?.previousElementSibling ??
         toggle.previousElementSibling;
@@ -243,7 +506,7 @@ function findViolations(rules: RhythmRule[]): string[] {
       return high > low ? high - low : 0;
     };
     for (const table of main.querySelectorAll('table')) {
-      if (!visible(table) || !inColumn(table)) continue;
+      if (!visible(table) || !inColumn(table, 'R5')) continue;
       const head = table.querySelector('thead');
       if (
         head === null ||
@@ -315,8 +578,14 @@ function findViolations(rules: RhythmRule[]): string[] {
 export async function assertPageRhythm(
   page: Page,
   rules: RhythmRule[],
+  routeId?: string,
 ): Promise<void> {
-  const problems = await page.evaluate(findViolations, rules);
+  const exempt: Record<string, string[]> = {};
+  for (const entry of exemptions)
+    if (entry.routeId === routeId)
+      for (const rule of entry.rules)
+        (exempt[rule] ??= []).push(entry.selector);
+  const problems = await page.evaluate(findViolations, { rules, exempt });
   expect(
     problems,
     `the page keeps the rhythm rules ${rules.join(', ')} (${problems.length} violation${problems.length === 1 ? '' : 's'})`,
@@ -330,8 +599,18 @@ export const rhythmViewports: readonly {
   touch: boolean;
   rules: readonly RhythmRule[];
 }[] = [
-  { width: 390, height: 844, touch: true, rules: ['R1', 'R2', 'R3'] },
-  { width: 1280, height: 800, touch: false, rules: ['R1', 'R2', 'R3', 'R5'] },
+  {
+    width: 390,
+    height: 844,
+    touch: true,
+    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R6'],
+  },
+  {
+    width: 1280,
+    height: 800,
+    touch: false,
+    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R5', 'R6'],
+  },
   { width: 1024, height: 800, touch: false, rules: ['R5'] },
 ];
 
@@ -385,7 +664,7 @@ export function definePageRhythmChecks({
               frame();
             }),
         );
-        await assertPageRhythm(page, [...viewport.rules]);
+        await assertPageRhythm(page, [...viewport.rules], routeId);
       });
     });
   }

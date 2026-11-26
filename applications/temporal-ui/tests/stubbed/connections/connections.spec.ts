@@ -518,7 +518,7 @@ test('[connections] the capability footnote holds to the measure of the section 
   expect(characters).toBeLessThanOrEqual(longestLineInCharacters + 1);
 });
 
-test('[connections] the doctor section spaces its callout, its profile reports and its closing line evenly', async ({
+test('[connections] the doctor section spaces its lead-in line, its callout and its profile reports evenly', async ({
   page,
 }) => {
   // `local` has no stub, so its doctor could not run and its report opens on a callout.
@@ -529,11 +529,12 @@ test('[connections] the doctor section spaces its callout, its profile reports a
     .locator('[data-cinder-callout], .cinder-callout')
     .filter({ hasText: 'The doctor could not run its checks' });
   await expect(callout).toBeVisible();
-  const closing = page.getByText(
-    'Without a profiles file the local defaults apply',
-  );
-  // The last profile's report is the last child of the list of reports, trigger and body together.
-  const lastReport = page.locator('.reports > *').last();
+  // The profiles file is in use, so the line about the defaults without one is not drawn.
+  await expect(
+    page.getByText('Without a profiles file the local defaults apply'),
+  ).toHaveCount(0);
+  const leadIn = page.getByText('Profiles file', { exact: true });
+  const firstReport = page.locator('.reports > *').first();
   const box = async (locator: typeof callout) => {
     const rectangle = await locator.boundingBox();
     if (rectangle === null) throw new Error('not rendered');
@@ -541,18 +542,18 @@ test('[connections] the doctor section spaces its callout, its profile reports a
   };
   // A report that opens by itself animates its height, so the gaps are read once it holds still.
   await expect(async () => {
-    const closingBox = await box(closing);
-    const lastBox = await box(lastReport);
+    const leadBox = await box(leadIn);
+    const firstBox = await box(firstReport);
     const calloutBox = await box(callout);
     const nextTrigger = await box(
       page.getByRole('button', {
         name: 'Profile local: address, TLS, codec and credential',
       }),
     );
-    // The line that closes the section is the shared footnote, the same 12px under the reports as
-    // under every other table.
-    expect(closingBox.y - (lastBox.y + lastBox.height)).toBeGreaterThanOrEqual(
-      12,
+    // The lead-in (the profiles file and the line about project status) is a whole sub-block step
+    // (20px) from the reports, so the path does not read as part of them.
+    expect(firstBox.y - (leadBox.y + leadBox.height)).toBeGreaterThanOrEqual(
+      16,
     );
     expect(
       nextTrigger.y - (calloutBox.y + calloutBox.height),
@@ -628,9 +629,9 @@ test('[connections] every footnote sits the same 12px step under what it follows
   await installConnectionsStub(page, { local: healthy, staging: healthy });
   await visit(page, '/connections');
   const footnotes = page.locator('[data-footnote]');
-  await expect(footnotes).toHaveCount(2);
-  // The capability footnote and the doctor footnote are the same shared element, so the gap does
-  // not depend on the section: it was about 9px under one table and 22px under the other.
+  // The capability footnote is the one footnote of the page. The doctor's line about the defaults
+  // qualifies the profiles file, so it sits with that line and is not a footnote after a table.
+  await expect(footnotes).toHaveCount(1);
   const gaps = await footnotes.evaluateAll((elements) =>
     elements.map((element) => {
       const above = element.previousElementSibling?.getBoundingClientRect();

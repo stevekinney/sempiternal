@@ -12,6 +12,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { animationsFinished } from './animation.ts';
 import { assertNoOverlap } from './layout-assertions.ts';
 import { visit } from './navigation.ts';
+import { definePageRhythmChecks } from './page-rhythm.ts';
 import { scrollPage } from './scroll.ts';
 
 /** The phone is measured and captured in both colour schemes, the tablet in light. */
@@ -143,6 +144,9 @@ export function defineTouchTargetChecks({
   fixture,
   ready,
 }: TouchTargetOptions): void {
+  // Every route that is measured for touch is measured for its rhythm, so a route cannot get one
+  // check without the other.
+  definePageRhythmChecks({ routeId, path, fixture, ready });
   for (const viewport of touchViewports) {
     for (const colorScheme of viewport.schemes) {
       const title = `[${routeId}] every control reaches 44 px where a touch lands at ${viewport.width}x${viewport.height} in ${colorScheme}`;

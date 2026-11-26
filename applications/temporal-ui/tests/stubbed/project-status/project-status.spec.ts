@@ -53,8 +53,8 @@ test('[project-status] the first snapshot samples three queues and five runs and
   );
   await expect(page.getByText('9 of 9 reads answered')).toBeVisible();
   await expect(page.getByText('Snapshot 1')).toBeVisible();
-  await expect(page.getByText('3 of 4 selected.')).toBeVisible();
-  await expect(page.getByText('5 of 8 selected.')).toBeVisible();
+  await expect(page.getByText('3 of up to 4 selected.')).toBeVisible();
+  await expect(page.getByText('5 of up to 8 selected.')).toBeVisible();
 });
 
 test('[project-status] one child fails and the rest still show, each with its own result or error', async ({
@@ -301,7 +301,7 @@ test('[project-status] four queues and eight runs is the limit and the checkbox 
   }
   await expect(box(page, 'run-9')).toBeDisabled();
   await expect(box(page, 'run-10')).toBeDisabled();
-  await expect(page.getByText('8 of 8 selected.')).toBeVisible();
+  await expect(page.getByText('8 of up to 8 selected.')).toBeVisible();
 });
 
 test('[project-status] a changed selection says to take a new snapshot to include it until the next snapshot', async ({
@@ -497,9 +497,12 @@ test('[project-status] a snapshot that cannot be taken says so as a sentence wit
     'font-family',
     /mono/i,
   );
+  // One button takes a snapshot, so the failure points to it and does not repeat it.
+  await expect(callout.getByRole('button')).toHaveCount(0);
+  await expect(callout).toContainText('Take a new snapshot below');
   await expect(
-    callout.getByRole('button', { name: 'Try again' }),
-  ).toBeVisible();
+    page.getByRole('button', { name: 'Take a new snapshot' }),
+  ).toHaveCount(1);
 });
 
 test('[project-status] queue names, workflow IDs and the code of an error are monospace', async ({

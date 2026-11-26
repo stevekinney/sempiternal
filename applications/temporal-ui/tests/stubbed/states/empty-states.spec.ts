@@ -9,6 +9,7 @@ import {
   journalHandlers,
   journalPath,
   seedTabCommands,
+  tabCommands,
 } from '../../fixtures/command-journal/journal-stubs.ts';
 import {
   installGatewayStub,
@@ -86,21 +87,29 @@ test('[clusters] an empty list is an empty state under the heading, in the conte
   await expectEmptyState(page, 'No clusters are listed');
 });
 
-test('[command-journal] an empty journal is an empty state under the heading, and a filter that hides every entry offers Clear filters', async ({
+test('[command-journal] an empty journal is an empty state under the heading, with no filter over nothing', async ({
   page,
 }) => {
   await installGatewayStub(page, journalHandlers({ receipts: [] }));
   await seedTabCommands(page, []);
   await visit(page, journalPath);
   await expectEmptyState(page, 'No commands yet');
+  // No control over an empty list: there is nothing to filter.
+  await expect(page.getByRole('radio', { name: 'Rejected' })).toHaveCount(0);
+});
+
+test('[command-journal] a filter that hides every entry offers Clear filters', async ({
+  page,
+}) => {
+  await installGatewayStub(page, journalHandlers({ receipts: [] }));
+  await seedTabCommands(page, [tabCommands[2]]);
+  await visit(page, journalPath);
   await page.getByRole('radio', { name: 'Rejected' }).check();
   const state = page.locator('[data-state-gate="empty"] .cinder-empty-state');
   await expect(
     state.getByRole('heading', { name: 'Nothing matches this filter' }),
   ).toBeVisible();
   await state.getByRole('button', { name: 'Clear filters' }).click();
-  await expect(
-    state.getByRole('heading', { name: 'No commands yet' }),
-  ).toBeVisible();
+  await expect(page.getByText('Signal approve to order-ord-061')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'All' })).toBeChecked();
 });
