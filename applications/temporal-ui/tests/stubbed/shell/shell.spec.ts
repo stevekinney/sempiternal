@@ -48,14 +48,14 @@ test.describe('1280 px', () => {
   test('[shell] the SideNavigation lists only the pages of the namespace the person is in', async ({
     page,
   }) => {
-    await visit(page, `${base}/executions`);
+    await visit(page, `${base}/settings`);
     const navigation = page.getByRole('navigation', { name: 'Pages' });
     await expect(navigation.getByRole('link')).toHaveText([
       'Connection local',
       ...namespacePages,
     ]);
     await expect(
-      navigation.getByRole('link', { name: 'Executions' }),
+      navigation.getByRole('link', { name: 'Namespace settings' }),
     ).toHaveAttribute('aria-current', 'page');
     // The menu offers nothing it cannot open: no disabled rows, and no page of another level.
     await expect(
@@ -74,7 +74,7 @@ test.describe('390 px', () => {
   test('[shell] the navigation is an overlay drawer that lists the namespace pages, closes on choosing a page and on Escape', async ({
     page,
   }) => {
-    await visit(page, `${base}/executions`);
+    await visit(page, `${base}/settings`);
     // No inline navigation pushes the content down: the pages live behind the menu button.
     await expect(page.getByRole('navigation', { name: 'Pages' })).toHaveCount(
       0,
@@ -113,7 +113,7 @@ async function choose(
 test('[shell] the connection menu lists the profiles, and a choice changes the URL and survives a reload', async ({
   page,
 }) => {
-  await visit(page, `${base}/executions`);
+  await visit(page, `${base}/settings`);
   await expect(
     page
       .locator('header.top')
@@ -137,20 +137,16 @@ test('[shell] the connection menu lists the profiles, and a choice changes the U
 test('[shell] the namespace menu lists namespace.list, keeps a route without namespace parameters, and survives a reload', async ({
   page,
 }) => {
-  await visit(page, `${base}/executions`);
+  await visit(page, `${base}/settings`);
   await page.getByRole('button', { name: /^Namespace:/ }).click();
   await expect(page.getByRole('menuitemradio')).toHaveText([
     'default',
     'orders',
   ]);
   await page.getByRole('menuitemradio', { name: 'orders' }).click();
-  await expect(page).toHaveURL(
-    '/connections/local/namespaces/orders/executions',
-  );
+  await expect(page).toHaveURL('/connections/local/namespaces/orders/settings');
   await reload(page);
-  await expect(page).toHaveURL(
-    '/connections/local/namespaces/orders/executions',
-  );
+  await expect(page).toHaveURL('/connections/local/namespaces/orders/settings');
   await expect(
     page.getByRole('button', { name: 'Namespace: orders' }),
   ).toBeVisible();

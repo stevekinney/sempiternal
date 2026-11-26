@@ -22,7 +22,7 @@ for (const viewport of [
       page,
     }) => {
       await installGatewayStub(page, namespaceListHandler(['default']));
-      await visit(page, '/connections/local/namespaces/default/executions');
+      await visit(page, '/connections/local/namespaces/default/settings');
       const box = async (locator: ReturnType<typeof page.locator>) => {
         const found = await locator.boundingBox();
         if (found === null) throw new Error('no box');

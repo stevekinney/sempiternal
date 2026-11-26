@@ -12,7 +12,7 @@ test('[shell] the built stylesheets order the layers cinder.tokens to cinder.uti
 }) => {
   await installGatewayStub(page, namespaceListHandler(['default']));
   // An unbuilt route, so the page reads nothing beyond the namespace list the shell stubs.
-  await visit(page, '/connections/local/namespaces/default/executions');
+  await visit(page, '/connections/local/namespaces/default/settings');
   const appearance = await page.evaluate(() => {
     const names: string[] = [];
     const add = (name: string) => {

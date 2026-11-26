@@ -13,7 +13,10 @@ import {
   observedPendingWork,
   parseQueryPreset,
   referenceKey,
+  failureSchema,
+  protocolVersion,
   serializeQueryPreset,
+  successSchema,
   workflowExecutionSchema,
   workflowUpdateSchema,
 } from '../src/index.js';
@@ -354,5 +357,39 @@ test('exact references and raw query presets round-trip without cursor or select
   assert.deepEqual(parseQueryPreset(serializeQueryPreset(preset)), preset);
   assert.throws(() =>
     parseQueryPreset(JSON.stringify({ ...preset, cursor: 'AA==' })),
+  );
+});
+
+test('the operation envelopes accept the receipt a guarded write returns and no other extra key', () => {
+  const receipt = { operationId: 'workflow.start', requestId: 'request' };
+  const success = {
+    version: protocolVersion,
+    ok: true,
+    data: { execution: { workflowId: 'run' } },
+  };
+  assert.deepEqual(
+    successSchema.parse({ ...success, receipt }).receipt,
+    receipt,
+  );
+  assert.equal(successSchema.safeParse(success).success, true);
+  assert.equal(
+    successSchema.safeParse({ ...success, extra: 1 }).success,
+    false,
+  );
+  const failure = {
+    version: protocolVersion,
+    ok: false,
+    error: {
+      code: 'UNKNOWN_OUTCOME',
+      operationId: 'workflow.start',
+      message: 'unknown',
+      outcome: 'unknown',
+      retry: 'reconcile-first',
+    },
+  };
+  assert.equal(failureSchema.safeParse({ ...failure, receipt }).success, true);
+  assert.equal(
+    failureSchema.safeParse({ ...failure, extra: 1 }).success,
+    false,
   );
 });

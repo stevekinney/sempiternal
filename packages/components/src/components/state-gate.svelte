@@ -24,6 +24,14 @@
         rows: number;
         /** One loaded row's height, measured from the real rows, wide and stacked. */
         row?: Pair;
+        /** The loaded table has a selection column, and stacked rows a select-all row above them. */
+        selectable?: boolean;
+        /** How each column aligns, as the loaded column does (a duration sits at the end). */
+        align?: ('start' | 'end')[];
+        /** The share of the width each column usually takes, as the loaded table settles it. */
+        widths?: string[];
+        /** The loaded table has a pager line under it, which the placeholder keeps the room for. */
+        footer?: boolean;
       }
     | { kind: 'grouped'; rows: number; leading?: boolean; trailing?: boolean }
     | {
@@ -70,25 +78,66 @@
     {#if shape.kind === 'table'}
       <div
         class="loading"
+        class:columns={shape.widths !== undefined}
         role="status"
         aria-busy="true"
         style={`--row: ${shape.row?.[0] ?? 0}px; --row-phone: ${shape.row?.[1] ?? 0}px`}
       >
         <VisuallyHidden>Loading {noun}</VisuallyHidden>
+        {#if shape.selectable}
+          <div class="select-all-room" aria-hidden="true">
+            <Skeleton height="1rem" width="12rem" />
+          </div>
+        {/if}
         <Table caption={`Loading ${noun}`} fit stackBelow="640px">
+          {#if shape.widths}
+            <colgroup>
+              {#if shape.selectable}<col class="selection-column" />{/if}
+              {#each shape.widths as width, column (column)}
+                <col style={`width: ${width}`} />
+              {/each}
+            </colgroup>
+          {/if}
           <Table.Header>
             <Table.Row>
-              {#each shape.labels as label (label)}
-                <Table.HeaderCell>{label}</Table.HeaderCell>
+              {#if shape.selectable}
+                <th
+                  scope="col"
+                  class="cinder-table__header-cell cinder-table__header-cell--selection"
+                >
+                  <span class="mark">
+                    <Skeleton height="1rem" width="1rem" />
+                  </span>
+                </th>
+              {/if}
+              {#each shape.labels as label, column (label)}
+                <Table.HeaderCell
+                  align={shape.align?.[column] === 'end' ? 'right' : 'left'}
+                >
+                  {label}
+                </Table.HeaderCell>
               {/each}
             </Table.Row>
           </Table.Header>
           <Table.Body>
             {#each { length: shape.rows } as _, row (row)}
               <Table.Row>
+                {#if shape.selectable}
+                  <td class="cinder-table__cell cinder-table__cell--selection">
+                    <span class="mark">
+                      <Skeleton height="1rem" width="1rem" />
+                    </span>
+                  </td>
+                {/if}
                 {#each shape.labels as label, column (label)}
-                  <Table.Cell as={column === 0 ? 'th' : 'td'}>
-                    <span class="cell">
+                  <Table.Cell
+                    as={column === 0 ? 'th' : 'td'}
+                    align={shape.align?.[column] === 'end' ? 'right' : 'left'}
+                  >
+                    <span
+                      class="cell"
+                      class:end={shape.align?.[column] === 'end'}
+                    >
                       <Skeleton
                         height="1rem"
                         width={widths[(row + column) % widths.length]}
@@ -100,6 +149,11 @@
             {/each}
           </Table.Body>
         </Table>
+        {#if shape.footer}
+          <div class="footer" aria-hidden="true">
+            <Skeleton height="1rem" width="10rem" />
+          </div>
+        {/if}
       </div>
     {:else if shape.kind === 'blocks'}
       <div
@@ -172,6 +226,47 @@
     flex: 1 1 auto;
     min-block-size: calc(var(--row) - 17px);
   }
+  .cell.end {
+    justify-content: flex-end;
+  }
+  /* The selection column is as narrow as Cinder makes the loaded one, so the columns after it start
+     where the loaded columns do. */
+  .loading :global(.cinder-table__cell--selection),
+  .loading :global(.cinder-table__header-cell--selection) {
+    padding-inline: var(--cinder-space-3);
+    padding-block: var(--cinder-space-2);
+    vertical-align: middle;
+  }
+  /* With the columns sized by a share of the width, the selection column holds the room Cinder's
+     loaded one takes. The stacked cards have no columns. */
+  @media (min-width: 700px) {
+    .loading :global(.cinder-table__cell--selection),
+    .loading :global(.cinder-table__header-cell--selection) {
+      inline-size: 1px;
+    }
+    .columns :global(.selection-column) {
+      inline-size: calc(1.125rem + 2 * var(--cinder-space-3));
+    }
+  }
+  /* The size of Cinder's selection checkbox, which the skeleton alone would collapse to nothing. */
+  .mark {
+    display: flex;
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    align-items: center;
+  }
+  /* The select-all row above the stacked cards and the pager line under the table are only there
+     once the rows are, and take the room they will take. */
+  .select-all-room {
+    display: none;
+    padding-block-end: var(--cinder-space-2);
+  }
+  .footer {
+    display: flex;
+    justify-content: center;
+    /* The loaded pager line sits well under the table: the placeholder holds the same room. */
+    padding-block: 3.5rem 1.4rem;
+  }
   .blocks :global(.cinder-skeleton-group) {
     display: grid;
     gap: 0;
@@ -185,6 +280,9 @@
     overflow: hidden;
   }
   @media (max-width: 699px) {
+    .select-all-room {
+      display: block;
+    }
     .cell {
       min-block-size: 0;
     }

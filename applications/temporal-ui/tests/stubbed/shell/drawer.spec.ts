@@ -15,7 +15,7 @@ test.describe('390 px', () => {
     page,
   }) => {
     await installConnectionsStub(page, { local: { namespaces: ['default'] } });
-    await visit(page, '/connections/local/namespaces/default/executions');
+    await visit(page, '/connections/local/namespaces/default/settings');
     await page.getByRole('button', { name: 'Pages' }).click();
     const drawer = page.getByRole('dialog', { name: 'Pages' });
     await expect(drawer).toBeVisible();

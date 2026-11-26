@@ -29,7 +29,7 @@ for (const viewport of viewports) {
       page,
     }) => {
       await installGatewayStub(page, namespaceListHandler(['default']));
-      await visit(page, '/connections/local/namespaces/default/executions');
+      await visit(page, '/connections/local/namespaces/default/settings');
       const header = page.locator('header.top');
       const items = [
         header.locator('.brand'),

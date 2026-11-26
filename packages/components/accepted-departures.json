@@ -294,6 +294,54 @@
     {
       "id": "plan-review-tables-hide-columns-when-narrow",
       "summary": "Where a table is still a table but narrower than 1100px, with or without a review open, it hides the columns the row's whole action label has no room beside, so no row action is ever cut by the table's edge: Clusters hides Role and Replication, Namespaces hides Keeps runs, and Nexus endpoints hides Version. v28 shows them all and, closed at 1000px, cuts the Clusters and Namespaces buttons ('Review remova', 'Review delete') at the card's edge. From 640px to 899px Clusters hides Role and Replication, Namespaces hides Keeps runs, and Nexus endpoints also hides Handled by, so the task queue a Nexus endpoint routes to is not cut either. All of them show every column again from 1100px (Nexus endpoints shows Handled by from 900px). The Actions column still says 'This server' for the cluster the server is, so the role is not lost where it matters."
+    },
+    {
+      "id": "executions-archive-search-not-built",
+      "summary": "The prototype's archive results state (rows from the archive instead of Visibility) is not built: the design draws no control that starts an archive search, so archival.workflow-search is never requested."
+    },
+    {
+      "id": "executions-example-captions-read-real-data",
+      "summary": "The prototype's 'Example rows' captions for a schedule, a deployment version and unfiltered attributes are sample-only. The app keeps the sentence that is true of a real server (the runs a schedule started, the open runs still pinned to a version read from the rows' own builds) and drops the sample clause; a clause on an attribute the namespace does not report shows the typed filter's warning instead."
+    },
+    {
+      "id": "executions-workflow-id-links-the-run",
+      "summary": "The Workflow ID cell links to the run, as the Run cell does. The prototype links a continuing workflow to its chain page, but that rule needs workflow.trace (one read per row) and the chain page, which belong to milestone M2-C; Executions does not read a trace per row to decide the link, so M2-C adds the rule where the chain page exists."
+    },
+    {
+      "id": "executions-standalone-segments-from-counts",
+      "summary": "The Standalone activities and Nexus operations segments list the first page of what exists (standalone-activity.list and standalone-nexus.list) as a table with the workflow table's columns and states, and the segment label carries the count from the count operation; the shared empty state shows when none exist. When the server does not enable the feature the page says the prototype's own words, 'Standalone Nexus operations are a separately enabled server feature', as the title of an info callout, and then that nothing is listed because this server has not enabled it; the prototype's second sentence, 'On this server none exist yet', is not said, because a server that has not enabled the feature cannot know that none exist. The saved views bar, the headline count, the search box and the attribute filter describe workflows and are not drawn on those segments. The prototype shows one fixed sentence. Only the first page is read, and the pager line under the table, the same line the workflow table has, says how many exist."
+    },
+    {
+      "id": "executions-no-results-uses-the-empty-state",
+      "summary": "A query that matches no runs shows Cinder's EmptyState in the content column with the one Clear filters action, under the filter that is still on the page; the prototype keeps the table's header row above a 'Showing 0 of 0 runs' line. An empty list is framed as an empty state, never a bare table header."
+    },
+    {
+      "id": "executions-start-field-errors-name-the-label",
+      "summary": "A start argument the manifest rejects is named by its field label ('Order ID must match ^ord-[0-9]+$') and does not repeat 'Nothing was sent.' under every field; the prototype writes the argument key and the caveat under each field. The dialog sends no request while any field is rejected, and the caveat is not repeated. A field's 'Matches <pattern>' hint gives way to the error that names the same pattern, so the rule is said once per field."
+    },
+    {
+      "id": "executions-server-rejection-is-a-callout",
+      "summary": "For a query the server rejects, the prototype shows only the typed filter's own inline validation message. The app shows a danger Callout under the filter: a plain sentence first (no rows are shown, the query is still in the filter), then the server's words started with a capital, then the code as a monospace suffix, and keeps the typed query in the field so it can be corrected and sent again with Enter."
+    },
+    {
+      "id": "executions-start-sent-names-the-request",
+      "summary": "The Start request sent Callout names the workflow type, task queue and workflow ID in monospace, says whether the arguments were checked against the manifest, and links to the command journal and to the runs with that workflow ID; the prototype's sentence is a fixed sample ending 'Example: nothing was started.'"
+    },
+    {
+      "id": "executions-start-workflow-id-hint-says-where-it-comes-from",
+      "summary": "The Workflow ID hint reads 'Leave it empty and one is generated from the type' where the prototype says the server generates one, because the dialog itself builds the id from the workflow type and a short request id before it sends the start."
+    },
+    {
+      "id": "executions-select-all-is-a-row-on-phones",
+      "summary": "On a phone the stacked cards have no header row, so select-all is a checkbox row above the cards ('Select all N runs shown') instead of the header cell the prototype's wide table uses; the prototype's stacked row cannot be selected at all in its own phone capture. The selection checkbox sits at the trailing edge of the title line."
+    },
+    {
+      "id": "executions-headline-count-follows-the-read",
+      "summary": "The headline count (N of M match) and the Workflows segment count describe the list that was read. They are blank while the rows load, after a failed read, and on the standalone segments, and the Workflows segment shows the number of runs the query matched, with the namespace total in the headline, where the prototype shows fixed sample numbers. The headline line keeps its height so the count arriving moves nothing."
+    },
+    {
+      "id": "executions-filter-placeholder-is-short",
+      "summary": "The query field's placeholder reads 'Filter with a Visibility query' where the prototype writes an example query, which the field cuts mid-word. Save as view stays disabled until a query is typed and the sentence under the view menu says so; the prototype keeps it enabled."
     }
   ]
 }
