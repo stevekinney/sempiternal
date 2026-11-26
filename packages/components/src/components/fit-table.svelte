@@ -19,6 +19,12 @@
     /** Rendered by the `cell` snippet. */
     custom?: boolean;
     /**
+     * A column of prose: it takes the width the columns of short values leave and wraps. Left out,
+     * a column whose every value is a short string or number is sized to its content. Say `prose`
+     * for a custom cell that draws more than its value (a badge and a sentence).
+     */
+    prose?: boolean;
+    /**
      * Marks a column of form controls or buttons, passed to Cinder's `Table.Cell controls`. `true`
      * stretches each control to the column's width; `'fit'` keeps a control's own size. Either one
      * gives the controls a line of their own when the table stacks, so a row link cannot cover them.
@@ -37,6 +43,21 @@
      */
     tablet?: boolean | 'wide';
   };
+  /** The longest value a column can hold and still be a column of short values: a word, a badge, a number, a time. */
+  const shortest = 28;
+  const isShort = (column: Column, all: Record<string, unknown>[]) =>
+    column.width === undefined &&
+    !column.prose &&
+    !column.controls &&
+    all.every((row) => {
+      const value = row[column.key];
+      return (
+        value === undefined ||
+        value === null ||
+        (['string', 'number', 'boolean'].includes(typeof value) &&
+          String(value).length <= shortest)
+      );
+    });
   const optionalOf = (column: Column) =>
     column.optional === 'narrow' ? 'narrow' : column.optional ? '' : undefined;
   let {
@@ -61,6 +82,14 @@
     reviewId?: string | null;
   } = $props();
 
+  // A column of short values takes its content's width, and the columns that hold prose share what
+  // is left, so a word never wraps while another column has room to spare.
+  const shortColumns = $derived(
+    new Set(
+      columns.filter((column) => isShort(column, rows)).map((c) => c.key),
+    ),
+  );
+
   let root = $state<HTMLElement>();
   $effect(() => {
     if (linkedId === undefined) return;
@@ -84,6 +113,7 @@
       <Table.Row>
         {#each columns as column (column.key)}<Table.HeaderCell
             data-optional={optionalOf(column)}
+            data-short={shortColumns.has(column.key) ? '' : undefined}
             data-tablet={column.tablet === 'wide'
               ? 'wide'
               : column.tablet
@@ -103,6 +133,7 @@
               as={column.rowHeader ? 'th' : 'td'}
               controls={column.controls ?? false}
               data-optional={optionalOf(column)}
+              data-short={shortColumns.has(column.key) ? '' : undefined}
               data-first-paint-label={column.rowHeader
                 ? undefined
                 : column.label}
@@ -172,6 +203,24 @@
         .cinder-table__row:is([data-linked], [data-reviewing])
     ) {
     padding-inline: var(--cinder-space-3);
+  }
+  /* Where the table is a table, its columns are laid out by their content: Cinder's `fit` Table is
+     a fixed layout, which splits the width into equal thirds, so a one-word column held a third of
+     the row and the prose column beside it wrapped. A column of short values (`data-short`) takes
+     its content's width and never wraps; the columns of prose share the rest. A column that passes a
+     `width` keeps it. This awaits a column sizing option in Cinder; see
+     documentation/temporal-ui/cinder-changes.md. */
+  @media (min-width: 640px) {
+    .fit :global(.cinder-table[data-cinder-fit]:not([data-cinder-stack-card])) {
+      table-layout: auto;
+    }
+    .fit :global(.cinder-table:not([data-cinder-stack-card]) [data-short]) {
+      white-space: nowrap;
+    }
+    .fit
+      :global(.cinder-table:not([data-cinder-stack-card]) thead [data-short]) {
+      inline-size: 1%;
+    }
   }
   /* A column width applies where the table is a table; below that the rows stack and need none. */
   @media (min-width: 900px) {
