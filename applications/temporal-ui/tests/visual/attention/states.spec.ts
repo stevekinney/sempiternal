@@ -7,6 +7,7 @@ import {
   busyState,
   calmState,
 } from '../../fixtures/attention/stubs.ts';
+import { scrollPage } from '../../support/scroll.ts';
 
 // The states of Attention beyond the busy page: loading (held in flight and never released, so what
 // is measured is the placeholder), calm, a source that failed, no views directory, and the exact-Run
@@ -101,6 +102,6 @@ defineVisualChecks({
     ).toBeVisible();
     // Clicking the switch scrolled the page to it; the capture is of the page from its top, so the
     // sticky header does not sit over the heading.
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await scrollPage(page, 'top');
   },
 });

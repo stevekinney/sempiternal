@@ -15,6 +15,7 @@ import {
 } from '../../support/gateway-stub.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
+import { scrollPage } from '../../support/scroll.ts';
 import {
   chooseSegment,
   typeQuery,
@@ -68,16 +69,16 @@ const settle = async (
   // Every state is measured and captured from the top of the page, except one that is about the end
   // of it. The sticky shell header sits above the content at the top and not over it, and it is
   // never set aside for a measurement.
+  if (!keepScroll) await scrollPage(page, 'top');
   await page.evaluate(
-    ({ keep, hold }) => {
-      if (!hold) window.scrollTo(0, 0);
+    ({ keep }) => {
       if (keep) return;
       // A dialog's body scrolls inside it; a submit can leave it scrolled to a field, which would
       // cut the first lines against the header.
       for (const element of document.querySelectorAll('dialog[open] *'))
         if (element.scrollTop > 0) element.scrollTop = 0;
     },
-    { keep: keepDialogScroll, hold: keepScroll },
+    { keep: keepDialogScroll },
   );
   // A section that opens or a notice that appears can replace the node being measured, which ends
   // that measurement with an abort, so it is made again on the node that is there now.
@@ -320,9 +321,7 @@ const states: State[] = [
           .check();
       const bar = page.getByRole('group', { name: 'Selected runs' });
       await expect(bar).toBeVisible();
-      await page.evaluate(() =>
-        window.scrollTo(0, document.documentElement.scrollHeight),
-      );
+      await scrollPage(page, 'end');
       await expect(bar).toBeInViewport({ ratio: 1 });
     },
   },
@@ -341,9 +340,7 @@ const states: State[] = [
           .check();
       const bar = page.getByRole('group', { name: 'Selected runs' });
       await expect(bar).toBeVisible();
-      await page.evaluate(() =>
-        window.scrollTo(0, document.documentElement.scrollHeight),
-      );
+      await scrollPage(page, 'end');
       await expect(bar).toBeInViewport({ ratio: 1 });
     },
   },

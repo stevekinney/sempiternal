@@ -12,6 +12,7 @@ import {
   workflowIds,
   type Scenario,
 } from '../../fixtures/project-status/stubs.ts';
+import { scrollPage } from '../../support/scroll.ts';
 
 // The states of Project status beyond the partial answer: loading (the first snapshot held in
 // flight and never released), every child answered, no doctor handler, every child failed, and the
@@ -116,7 +117,7 @@ defineVisualChecks({
     for (const id of workflowIds.slice(0, 5)) await choose(page, id).uncheck();
     await page.getByRole('button', { name: 'Take a new snapshot' }).click();
     await expect(page.getByText('No Task Queue is selected.')).toBeVisible();
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await scrollPage(page, 'top');
   },
 });
 
@@ -129,7 +130,7 @@ defineVisualChecks({
     await expect(page.getByText('9 of 9 reads answered')).toBeVisible();
     await choose(page, 'search').check();
     await expect(page.getByText('Refresh to include it.')).toBeVisible();
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await scrollPage(page, 'top');
   },
 });
 

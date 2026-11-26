@@ -6,6 +6,7 @@ import {
 } from '../../fixtures/command-journal/journal-stubs.ts';
 import { defineVisualChecks } from '../../support/define-visual-checks.ts';
 import { installGatewayStub } from '../../support/gateway-stub.ts';
+import { scrollPage } from '../../support/scroll.ts';
 
 defineVisualChecks({
   routeId: 'command-journal',
@@ -28,6 +29,6 @@ defineVisualChecks({
       page.locator('[data-journal-entry] .cinder-callout'),
     ).toHaveCount(7);
     // Clicking the last check scrolled the page, and the sticky header would cover a link there.
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await scrollPage(page, 'top');
   },
 });

@@ -26,6 +26,7 @@ import {
   chainPath,
   shortChain,
 } from '../../fixtures/workflow-chain/stub-data.ts';
+import { scrollPage } from '../../support/scroll.ts';
 
 // The states the other visual files leave out: the workflow chain loading, not found and failed,
 // the namespaces and command journal failures, and the Nexus endpoints plan review. Each is
@@ -159,6 +160,6 @@ defineVisualChecks({
       .click();
     await expect(page.locator('[data-plan-review]')).toBeVisible();
     await expect(page.locator('tr[data-reviewing]')).toHaveCount(1);
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await scrollPage(page, 'top');
   },
 });

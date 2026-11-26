@@ -38,11 +38,22 @@ function findProblems(): Finding[] {
       style.display !== 'none'
     );
   });
+  // A header or bar that sticks or docks to the viewport passes over whatever scrolls under it, by
+  // design. Once the page has scrolled, a control inside such a bar is not measured against a
+  // control outside it; at the top of the page, where nothing is under the bar, it still is.
+  const pinned = (element: Element) => {
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      const position = getComputedStyle(node).position;
+      if (position === 'sticky' || position === 'fixed') return node;
+    }
+    return null;
+  };
   for (let first = 0; first < interactive.length; first += 1) {
     for (let second = first + 1; second < interactive.length; second += 1) {
       const one = interactive[first] as Element;
       const other = interactive[second] as Element;
       if (one.contains(other) || other.contains(one)) continue;
+      if (window.scrollY > 0 && pinned(one) !== pinned(other)) continue;
       const a = one.getBoundingClientRect();
       const b = other.getBoundingClientRect();
       const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);

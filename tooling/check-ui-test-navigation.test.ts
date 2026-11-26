@@ -4,7 +4,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { findDirectNavigation } from './check-ui-test-navigation.ts';
+import {
+  findDirectNavigation,
+  findSmoothScroll,
+} from './check-ui-test-navigation.ts';
 
 test('finds direct goto and reload calls', () => {
   assert.deepEqual(
@@ -33,4 +36,21 @@ test('exits 1 on a spec that navigates directly and 0 once it uses the helper', 
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('finds a document scroll that glides and accepts an instant one', () => {
+  assert.deepEqual(findSmoothScroll('window.scrollTo(0, 0);'), [
+    'window.scrollTo',
+  ]);
+  assert.deepEqual(
+    findSmoothScroll("element.scrollIntoView({ block: 'center' });"),
+    ['scrollIntoView without behavior: instant'],
+  );
+  assert.deepEqual(
+    findSmoothScroll(
+      "element.scrollIntoView({ block: 'center', behavior: 'instant' });",
+    ),
+    [],
+  );
+  assert.deepEqual(findSmoothScroll("await scrollPage(page, 'top');"), []);
 });

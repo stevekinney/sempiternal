@@ -12,6 +12,7 @@ import {
   planHandlers as clusterPlanHandlers,
 } from '../../fixtures/clusters/clusters.ts';
 import { namespaceListHandler } from '../../support/gateway-stub.ts';
+import { scrollPage } from '../../support/scroll.ts';
 
 // The plan review open in its drawer beside the list, with its row marked, in light and dark at both viewports. Measured for
 // overlap and clipped text; the screenshots are kept for the design review.
@@ -29,7 +30,7 @@ defineVisualChecks({
     await page.getByRole('button', { name: 'Review delete of lab' }).click();
     await expect(page.locator('[data-plan-review]')).toBeVisible();
     await expect(page.locator('tr[data-reviewing]')).toHaveCount(1);
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await scrollPage(page, 'top');
   },
 });
 
@@ -48,6 +49,6 @@ defineVisualChecks({
       .getByRole('button', { name: 'Review removal of standby-west' })
       .click();
     await expect(page.locator('[data-plan-review]')).toBeVisible();
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await scrollPage(page, 'top');
   },
 });
