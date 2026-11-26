@@ -427,6 +427,10 @@
       "summary": "The Task Queues and Runs tables have no Result column, where the prototype prints Observed or Unavailable on every row. An answered row says what it found, and a row that did not answer says so with an Unavailable badge before its sentence and code."
     },
     {
+      "id": "project-status-one-snapshot-button-after-the-picks",
+      "summary": "Project status has one button that takes a snapshot, Take a new snapshot, directly under the picks it uses, where the prototype also draws a primary Refresh snapshot in the page header that does the same thing. The two Task Queues and Exact Runs groups are stacked on one left edge and not in two side-by-side columns, a group with nothing to pick says why and what to do, and the picks' descriptions drop the counts the Task Queues and Runs sections already say."
+    },
+    {
       "id": "project-status-choices-say-shared-status-once",
       "summary": "A Run choice is labelled with its workflow ID alone, where the prototype adds the status to every label ('run-1, Completed'). When every offered Run has the same status the group's description says so once, and a status shows under a choice only where Runs differ."
     },

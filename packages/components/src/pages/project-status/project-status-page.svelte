@@ -308,6 +308,8 @@
     choicesSettled ? offeredRuns.length : maxStatusRuns,
   );
 
+  const allAre = (count: number) =>
+    count === 1 ? 'The one offered is' : `All ${count} offered are`;
   // Runs the picker offers share one status in the usual case, so it is said once for the group
   // and a status shows on a row only where it differs.
   const sharedRunStatus = $derived(
@@ -351,20 +353,10 @@
   headingLevel={1}
   title="Project status"
   description={description as Snippet}
->
-  {#snippet actions()}
-    <Button
-      variant="primary"
-      size="sm"
-      label="Refresh snapshot"
-      disabled={taking}
-      onclick={() => void take()}
-    />
-  {/snippet}
-</PageHeader>
+/>
 
 <Callout variant="neutral" title="The browser takes repeated snapshots">
-  This page takes a new snapshot each time you refresh and does not watch in
+  This page takes a new snapshot each time you ask for one and does not watch in
   between. <code>temporal connection status --watch</code> streams versioned NDJSON
   samples instead; that stream is the CLI's, and this page does not have it.
 </Callout>
@@ -408,15 +400,17 @@
       {snapshot.completedAt - snapshot.startedAt} ms later. Every read below happened
       in that time.
       {#if stale}<strong class="stale">
-          The selection has changed since this snapshot. Refresh to include it.
+          The selection has changed since this snapshot. Take a new snapshot to
+          include it.
         </strong>{/if}
     </Footnote>
   </div>
 {/if}
 
-<!-- Every section, the picks included, sits one section gap from what is above it and from the
-     next, so the rhythm is the same whether a table, a caption or a placeholder comes before. -->
-<div class="sections">
+<!-- Every section, the picks included, sits one section step from what is above it and from the
+     next (the kit's `page-layout` rule), so the rhythm is the same whether a table, a caption or a
+     placeholder comes before. -->
+<div class="sections page-layout">
   {#if snapshot === undefined}
     {#if failure === undefined}
       <Section
@@ -447,7 +441,7 @@
             kind: 'table',
             labels: ['Task Queue', 'What it found'],
             rows: queuesShown,
-            row: [56, 109.1],
+            row: [36.6, 109.1],
           }}
         />
       </Section>
@@ -615,7 +609,14 @@
                 monospace: true,
               },
               ...(sharedRunFailure === undefined
-                ? [{ key: 'status', label: 'What it found', custom: true }]
+                ? [
+                    {
+                      key: 'status',
+                      label: 'What it found',
+                      custom: true,
+                      prose: true,
+                    },
+                  ]
                 : []),
             ]}
             rows={runRows}
@@ -661,7 +662,9 @@
       <div class="picks">
         <CheckboxGroup
           label="Task Queues"
-          description={`Up to ${maxStatusQueues}. ${queues.length} selected.${queueFull ? ' That is the limit; clear one to pick another.' : ''}`}
+          description={queueNames.length === 0
+            ? undefined
+            : `Pick up to ${maxStatusQueues}.${queueFull ? ' That is the limit; clear one to pick another.' : ''}`}
         >
           {#each queueNames as name (name)}
             <Checkbox
@@ -673,11 +676,19 @@
               }
               disabled={queueFull && !queueChoice[name]}
             />
+          {:else}
+            <Text variant="caption" as="span">
+              None to pick. A Task Queue is offered while a worker is polling
+              it, and no worker in this namespace is. Start one, then take a new
+              snapshot to list its queue.
+            </Text>
           {/each}
         </CheckboxGroup>
         <CheckboxGroup
           label="Exact Runs"
-          description={`Up to ${maxStatusRuns}. ${runs.length} selected.${sharedRunStatus === undefined ? '' : ` All ${offeredRuns.length} are ${sharedRunStatus}.`}${runFull ? ' That is the limit; clear one to pick another.' : ''}`}
+          description={offeredRuns.length === 0
+            ? undefined
+            : `Pick up to ${maxStatusRuns}.${sharedRunStatus === undefined ? '' : ` ${allAre(offeredRuns.length)} ${sharedRunStatus}.`}${runFull ? ' That is the limit; clear one to pick another.' : ''}`}
         >
           {#each offeredRuns as item (item.runId)}
             <Checkbox
@@ -692,6 +703,11 @@
               }
               disabled={runFull && !runChoice[item.runId]}
             />
+          {:else}
+            <Text variant="caption" as="span">
+              None to pick. This namespace has no recent Runs to read. Start a
+              Workflow, then take a new snapshot to list its Run.
+            </Text>
           {/each}
         </CheckboxGroup>
       </div>
@@ -712,9 +728,10 @@
         />
       </Footnote>
     {/if}
+    <!-- The one action that uses the picks, straight after them. -->
     <div class="take">
       <Button
-        variant="secondary"
+        variant="primary"
         label="Take a new snapshot"
         disabled={taking}
         onclick={() => void take()}
@@ -727,14 +744,6 @@
   .focal {
     display: grid;
   }
-  /* The page's own column gap, plus Cinder's step between one section and the next, sits before
-     every section: the container takes the step itself and its grid keeps the column gap, so the
-     first section is as far from what is above it as the others are from each other. */
-  .sections {
-    display: grid;
-    gap: var(--cinder-space-6);
-    margin-block-start: var(--cinder-space-8);
-  }
   .together {
     display: grid;
     gap: var(--cinder-space-4);
@@ -745,11 +754,12 @@
     align-items: center;
     block-size: 19.93px;
   }
+  /* The two groups choose what the next snapshot reads and the button below takes it, so they read
+     as one block: stacked on one left edge, a sub-block step apart, with the button a step under
+     the last of them. */
   .picks {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-    gap: var(--cinder-space-6);
-    align-items: start;
+    gap: var(--cinder-space-5);
   }
   /* Queue names and workflow IDs are identifiers; Cinder takes a checkbox label as a string. Only
      the label is set in monospace, so a status beside it stays in the page's own face. */
@@ -759,10 +769,6 @@
   }
   .take {
     margin-block-start: var(--cinder-space-4);
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--cinder-space-3);
-    align-items: end;
   }
   .wrap {
     overflow-wrap: anywhere;

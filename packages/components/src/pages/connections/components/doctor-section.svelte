@@ -115,19 +115,21 @@
   description="Each server comes from a named profile. Doctor runs five read-only checks against it, and never reads the files a profile points to."
 >
   <div class="stack">
-    {#if profilesFile !== undefined}
-      <div class="file">
-        <Text variant="caption" as="span">Profiles file</Text>
-        <Address value={profilesFile} label="Copy path" path />
-      </div>
-    {/if}
-    <Text variant="caption">
-      To read this connection together with the queues and runs you care about,
-      open
-      {#if statusHref}<Link href={statusHref}>
-          project status
-        </Link>{:else}project status{/if}.
-    </Text>
+    <div class="lead">
+      {#if profilesFile !== undefined}
+        <div class="file">
+          <Text variant="caption" as="span">Profiles file</Text>
+          <Address value={profilesFile} label="Copy path" path />
+        </div>
+      {/if}
+      <Text variant="caption">
+        To read this connection together with the queues and runs you care
+        about, open
+        {#if statusHref}<Link href={statusHref}>
+            project status
+          </Link>{:else}project status{/if}.
+      </Text>
+    </div>
     <div class="reports">
       {#each profiles as profile (profile.id)}
         {@const doctor = reads.get(profile.id)?.doctor}
@@ -228,14 +230,23 @@
 </Section>
 
 <style>
-  /* The lead-in line and each profile's report keep the same 16px between them, and a report keeps
-     it between its callout, its table and its details. The closing line is the shared footnote, the
-     same step under the reports as under every other table. */
-  .stack,
+  /* Each profile's report keeps 16px between its callout, its table and its details. The closing
+     line is the shared footnote, the same step under the reports as under every other table. */
   .reports,
   .report {
     display: grid;
     gap: var(--cinder-space-4);
+  }
+  /* The profiles file and the line about project status are one lead-in, a small step apart, and
+     the reports start a whole sub-block step after it, so the file path does not read as part of
+     the reports under it. */
+  .stack {
+    display: grid;
+    gap: var(--cinder-space-5);
+  }
+  .lead {
+    display: grid;
+    gap: var(--cinder-space-2);
   }
   code {
     font-family: var(--cinder-font-mono);

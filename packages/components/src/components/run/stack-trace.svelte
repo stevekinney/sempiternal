@@ -163,11 +163,12 @@
     display: grid;
     gap: var(--cinder-space-4);
   }
+  /* The button and the reason it cannot run are one control: the reason is its description, so it
+     sits a small step under the button and not beside it. */
   .ask {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--cinder-space-3);
-    align-items: center;
+    display: grid;
+    justify-items: start;
+    gap: var(--cinder-space-2);
   }
   .outcome {
     display: grid;

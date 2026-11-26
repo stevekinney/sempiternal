@@ -357,8 +357,8 @@
 </StateGate>
 
 {#if gateState === 'loaded' && rows.length > 0}
-  <!-- The page's own gap is the one step between sections, so the section adds none of its own. -->
-  <div class="sections">
+  <!-- The kit's `page-layout` rule is the one step between sections. -->
+  <div class="sections page-layout">
     <Section
       title="Views behind these"
       level={2}
@@ -387,14 +387,11 @@
               <Toggle
                 id="view-enrichment"
                 label="Look closer at the runs behind recent-failures"
+                description="Looking closer reads the first 20 rows of the view, each as its own exact Run."
+                descriptionPlacement="below"
                 bind:checked={enrich}
               />
-              {#if !enrich}
-                <Footnote>
-                  Looking closer reads the first 20 rows of the view, each as
-                  its own exact Run.
-                </Footnote>
-              {:else}
+              {#if enrich}
                 <div class="enriched">
                   {#if enriched.initialError}
                     <ReadFailure
@@ -470,9 +467,12 @@
 {/if}
 
 <style>
+  /* The toggle acts on the list above it, so it sits a sub-block step under it (closer than the
+     next section, a whole section step away), and its own explanation is the toggle's description,
+     which Cinder sets tight under the label. */
   .enrich {
     display: grid;
-    margin-block-start: var(--cinder-space-4);
+    margin-block-start: var(--cinder-space-3);
   }
   .enriched {
     margin-block-start: var(--cinder-space-3);
