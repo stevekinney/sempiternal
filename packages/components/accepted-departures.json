@@ -458,6 +458,50 @@
     {
       "id": "attention-views-description-is-one-line",
       "summary": "The Views section description reads 'Saved Visibility queries. Open one to run it. Built-in views are read-only.' on one line at 1280px, where the prototype's sentence is longer and the first draft of this page wrapped it to an orphan."
+    },
+    {
+      "id": "workflow-chain-description-not-shipped",
+      "summary": "The page header has no description line. The prototype describes the sample account entity ('An account entity that continues as new after each batch of deposits'); a workflow id carries no description, and the Runs, newest first heading below already says what the page lists, so a line of our own would repeat it."
+    },
+    {
+      "id": "workflow-chain-build-reasons-not-derived",
+      "summary": "The runs on the rail carry no Kept its pin, Upgraded or Ramped badge and no sentence about why a run is on its build. The prototype draws them for sample runs; the reads the page makes (workflow.describe, workflow.trace, workflow.search) do not say whether a run kept a pin, upgraded or was ramped, so the shipped rail shows the build and the separator where it changed."
+    },
+    {
+      "id": "workflow-chain-sample-copy-removed",
+      "summary": "The sample-only copy is not shipped: the 'Builds are an example' caption under Runs, the Example parent and child row at the end of the relations table and the caption that explains it. The relations table lists only the edges the trace returned, with one caption saying where a successor and a parent and child relation are read from."
+    },
+    {
+      "id": "workflow-chain-states-from-the-read",
+      "summary": "The page says what each read established where the prototype draws sample runs only: a neutral callout when earlier runs aged out of retention, a line under a run whose description was not found, refused or whose workflow task has not completed, a line when the trace could not be read, and a warning when Visibility could not list the runs. The runs and the trace still draw as in the prototype."
+    },
+    {
+      "id": "workflow-chain-rail-follows-the-read",
+      "summary": "The rail's Runs value names the earlier runs' statuses when they are not all Continued as new, Events across all runs says how many runs report a count when some do not, and the Build changes and Builds rows are absent for a chain that reported no build. The prototype's sample chain always shows the same three values."
+    },
+    {
+      "id": "workflow-chain-identifiers-monospace",
+      "summary": "The workflow id in the page heading and each run's title on the rail (the word Run and its shortened id) are set in monospace, and the run id in each Established by cell is monospace too. The prototype sets them in the proportional face; the owner's rule is that every identifier the UI prints is monospace, and Cinder's Timeline takes the entry title as one string, so the word Run is monospace with its id."
+    },
+    {
+      "id": "workflow-chain-loading-heading-is-the-id",
+      "summary": "While the chain is read the heading is the workflow id, which the route already carries, where the prototype's loading state heads the page 'Workflow chain'. The placeholders below it are the prototype's: two description lines and two cards."
+    },
+    {
+      "id": "workflow-chain-not-found-state",
+      "summary": "A workflow id with no run shows an empty state on the page's left edge ('No workflow with this id', a sentence naming the namespace in monospace, and an Open Executions button beneath it; the id is the page heading, so the sentence does not repeat it). The prototype draws no such state for this route; the page would otherwise show an empty chain."
+    },
+    {
+      "id": "workflow-chain-says-each-thing-once",
+      "summary": "The runs on the rail do not repeat what is the same on every row: earlier runs carry no Continued as new badge when the rail's Runs value already says each one but the last continued as new, and no run carries a Closed by Event line, because the relations table names the Event that established each edge. A trace that could not be read says so once in its callout, not as Not inspected under every run. The runs not inspected, the runs cut off at the event limit and the runs whose History aged out are counted once, in the trace and retention callouts, and no run line repeats them; the complete callout does not repeat the limits the Trace limits select shows. The prototype repeats these on every sample run."
+    },
+    {
+      "id": "workflow-chain-relation-column-only-when-it-differs",
+      "summary": "When every edge is the same relation the relations table hides its Relation column where it is a table, and its footnote names that relation once; stacked on a phone each row keeps Successor as its title above the From run, To run and Established by labels, as the prototype draws it. The prototype's wide column reads Successor on every row. A chain that holds both a successor and a parent and child relation shows the column at every width."
+    },
+    {
+      "id": "workflow-chain-open-chain-trace-callout",
+      "summary": "While the newest run is still open the neutral trace callout reads 'The trace read every run so far' and says a later Event can add a relation, where a closed chain's reads 'The trace is complete'. The prototype lists a running chain only as a note."
     }
   ]
 }
