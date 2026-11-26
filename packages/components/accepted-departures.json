@@ -314,6 +314,14 @@
     {
       "id": "executions-start-field-errors-name-the-label",
       "summary": "A start argument the manifest rejects is named by its field label ('Order ID must match ^ord-[0-9]+$') and does not repeat 'Nothing was sent.' under every field; the prototype writes the argument key and the caveat under each field. The dialog sends no request while any field is rejected, and the caveat is not repeated."
+    },
+    {
+      "id": "executions-server-rejection-is-a-callout",
+      "summary": "For a query the server rejects, the prototype shows only the typed filter's own inline validation message. The app shows the server's message in a warning Callout under the filter, the code as a monospace suffix, and keeps the typed query in the field so it can be corrected and sent again with Enter."
+    },
+    {
+      "id": "executions-start-sent-names-the-request",
+      "summary": "The Start request sent Callout names the workflow type, task queue and workflow ID in monospace, says whether the arguments were checked against the manifest, and links to the command journal and to the runs with that workflow ID; the prototype's sentence is a fixed sample ending 'Example: nothing was started.'"
     }
   ]
 }
