@@ -159,7 +159,9 @@
 {/snippet}
 
 {#if placement === 'rail'}
-  <div class="rail-groups" data-run-details="rail">{@render groups()}</div>
+  <div class="rail-groups page-layout" data-run-details="rail">
+    {@render groups()}
+  </div>
 {:else}
   <!-- Where the rail is not, the run's facts follow the story: the answer comes first, and who the run is waits in a disclosure. -->
   <div class="compact" data-run-details="disclosure" data-shape-block="details">
@@ -170,9 +172,6 @@
 {/if}
 
 <style>
-  .rail-groups {
-    display: contents;
-  }
   .rail-groups.stacked {
     display: grid;
     gap: var(--cinder-space-5);

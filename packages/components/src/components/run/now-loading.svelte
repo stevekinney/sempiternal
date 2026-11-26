@@ -127,10 +127,21 @@
     gap: var(--cinder-space-7);
     align-items: start;
   }
+  /* The loaded column's rhythm (the kit's `page-layout` rule): a block step between blocks, a
+     section step before each block that is a section, and the source line a small step under what
+     it cites. */
   .column {
     display: grid;
-    gap: var(--cinder-space-6);
     min-inline-size: 0;
+  }
+  .column > * + * {
+    margin-block-start: var(--cinder-space-6);
+  }
+  .column > :is(.pending, .chart, .events, .stack) {
+    margin-block-start: var(--cinder-space-8);
+  }
+  .column > .source {
+    margin-block-start: var(--cinder-space-2);
   }
   .block {
     overflow: hidden;
@@ -179,7 +190,7 @@
   }
   .events {
     gap: var(--cinder-space-2);
-    block-size: 233.5px;
+    block-size: 241.5px;
   }
   .source {
     block-size: 36.2px;
@@ -257,7 +268,7 @@
   }
   .rail {
     display: grid;
-    gap: var(--cinder-space-6);
+    gap: var(--cinder-space-8);
     align-content: start;
     min-inline-size: 0;
   }

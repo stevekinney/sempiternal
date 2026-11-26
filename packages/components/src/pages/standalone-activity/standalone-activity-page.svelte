@@ -409,7 +409,7 @@
   </Text>
 {:else if description !== undefined && view !== undefined}
   <div class="detail">
-    <div class="content">
+    <div class="content page-layout">
       <Spotlight value={view.value} status={view.dot} statusLabel={view.word}>
         {#snippet caveat()}{#if view.caveat}{view.caveat}{/if}{/snippet}
       </Spotlight>
@@ -485,7 +485,7 @@
         blocks: [
           { height: [85, 120], lines: 3, as: 'spotlight' },
           { height: [21, 21], lines: 1 },
-          { height: [214, 420.16], lines: 4, as: 'section', cards: 2 },
+          { height: [182, 388.16], lines: 4, as: 'section', cards: 2 },
           { height: [117, 148], lines: 3, as: 'section', cards: 1 },
         ],
       }}
@@ -544,8 +544,6 @@
     align-items: start;
   }
   .content {
-    display: grid;
-    gap: var(--cinder-space-6);
     min-inline-size: 0;
   }
   .rail {

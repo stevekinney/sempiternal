@@ -326,7 +326,7 @@
       </ErrorMessage>
     </Callout>
   {/if}
-  <div class="detail" class:single={notFound}>
+  <div class="detail page-layout-sections" class:single={notFound}>
     <div class="content">
       {#if notFound}
         <div class="not-found" data-chain-not-found>
@@ -353,7 +353,7 @@
             blocks: [
               { height: [56, 56], lines: 2 },
               { height: [220, 220], lines: 5 },
-              { height: [56, 56], lines: 2 },
+              { height: [56, 56], lines: 2, before: 'section' },
               { height: [96, 96], lines: 2, as: 'card' },
               { height: [160, 160], lines: 3, as: 'card' },
             ],
@@ -543,8 +543,6 @@
     align-items: start;
   }
   .content {
-    display: grid;
-    gap: var(--cinder-space-6);
     min-inline-size: 0;
   }
   .runs,

@@ -3,13 +3,14 @@
   // the first row together. Below 1100px the rail is not drawn and the page moves its facts into
   // the content (a "Run details" disclosure), so a narrow screen reads the story first.
   import type { Snippet } from 'svelte';
+  import '../../page-layout.css';
 
   let { rail, children }: { rail?: Snippet; children: Snippet } = $props();
 </script>
 
 <div class="body" class:with-rail={rail} data-run-body>
-  <div class="content">{@render children()}</div>
-  {#if rail}<aside class="rail" aria-label="Run details">
+  <div class="content page-layout">{@render children()}</div>
+  {#if rail}<aside class="rail page-layout" aria-label="Run details">
       {@render rail()}
     </aside>{/if}
 </div>
@@ -17,7 +18,7 @@
 <style>
   .body {
     display: grid;
-    gap: var(--cinder-space-6);
+    gap: var(--cinder-space-8);
     min-inline-size: 0;
     align-items: start;
   }
@@ -25,22 +26,11 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);
     gap: var(--cinder-space-7);
   }
-  .content {
-    display: grid;
-    gap: var(--cinder-space-6);
-    min-inline-size: 0;
-    align-content: start;
-  }
+  /* The content column and the rail keep the kit's `page-layout` rhythm: a section sits one section
+     step under what is above it, and nothing adds to that step. */
+  .content,
   .rail {
-    display: grid;
-    gap: var(--cinder-space-6);
     min-inline-size: 0;
-  }
-  /* The grid's gap is the one space between sections. Cinder adds its own top margin to a section
-     that follows another, which doubled it. */
-  .content > :global(.cinder-section),
-  .rail > :global(.cinder-section) {
-    margin-block-start: 0;
   }
   /* A rail group's heading must read as higher than its rows' labels, which are bold too. */
   .rail :global(.cinder-section__title) {

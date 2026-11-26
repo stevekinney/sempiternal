@@ -1,0 +1,36 @@
+/* The vertical rhythm of a page's column, written once.
+
+   A `page-layout` container stacks its children with no gap of its own. Blocks that belong
+   together (a header, a callout, a spotlight and its caption) sit one block step apart. A section,
+   a wrapper whose first child is a section, or a wrapper marked `page-layout-sections` (a section
+   column beside a rail), sits one section step (Cinder's own
+   `--cinder-space-8`) under whatever is above it, and that step is the whole distance. Cinder's
+   `.cinder-section + .cinder-section` margin is the same step, so the two never add up the way a
+   container `gap` plus that margin did (24px + 32px = 56px).
+
+   Inside a section, sub-blocks use the smaller steps (`--cinder-space-3` to `--cinder-space-6`),
+   always smaller than the section step. */
+.page-layout {
+  display: grid;
+  align-content: start;
+  min-inline-size: 0;
+}
+/* A drawer, a dialog or a popover is fixed to the window and takes no place in the column, so the
+   step must not move it. */
+.page-layout > * + *:not(dialog, [popover], [role='dialog'], .cinder-drawer) {
+  margin-block-start: var(--cinder-space-6);
+}
+.page-layout > * + .cinder-section,
+.page-layout > * + :has(> .cinder-section:first-child),
+.page-layout > * + .page-layout-sections {
+  margin-block-start: var(--cinder-space-8);
+}
+
+/* Cinder insets a GroupedList's header and footer by a step so they line up with the text inside
+   its surface. A label above a group is text outside a surface, and it shares the page's left edge
+   with the heading and the surface's own edge. Cinder will offer this itself; see
+   documentation/temporal-ui/cinder-changes.md. */
+.cinder-grouped-list__header,
+.cinder-grouped-list__footer {
+  padding-inline: 0;
+}

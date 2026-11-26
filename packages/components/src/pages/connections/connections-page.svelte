@@ -35,43 +35,34 @@
   );
 </script>
 
-<div class="connections">
-  <PageHeader
-    headingLevel={1}
-    title="Connections"
-    description="Choose a Temporal server."
+<PageHeader
+  headingLevel={1}
+  title="Connections"
+  description="Choose a Temporal server."
+/>
+
+{#each profiles as profile (profile.id)}
+  <ProfileProbe
+    {profile}
+    transport={transportFor(profile.id)}
+    onreads={(created) => reads.set(profile.id, created)}
   />
+{/each}
 
-  {#each profiles as profile (profile.id)}
-    <ProfileProbe
-      {profile}
-      transport={transportFor(profile.id)}
-      onreads={(created) => reads.set(profile.id, created)}
-    />
-  {/each}
+<ServersSection {profiles} {reads} />
 
-  <ServersSection {profiles} {reads} />
+<DoctorSection {profiles} {reads} {selected} {profilesFile} />
 
-  <DoctorSection {profiles} {reads} {selected} {profilesFile} />
+<RecentNamespacesSection
+  profile={selected}
+  reads={selected === undefined ? undefined : reads.get(selected.id)}
+/>
 
-  <RecentNamespacesSection
-    profile={selected}
-    reads={selected === undefined ? undefined : reads.get(selected.id)}
-  />
-
-  <!-- Last on the page, so the answer to what a host holds back (a few rows, or none) arrives below
+<!-- Last on the page, so the answer to what a host holds back (a few rows, or none) arrives below
        everything else and moves nothing. -->
-  {#if selected !== undefined}
-    <CapabilitiesSection
-      profile={selected}
-      transport={transportFor(selected.id)}
-    />
-  {/if}
-</div>
-
-<style>
-  /* The page keeps its place in the layout: the wrapper only gives the rules below a scope. */
-  .connections {
-    display: contents;
-  }
-</style>
+{#if selected !== undefined}
+  <CapabilitiesSection
+    profile={selected}
+    transport={transportFor(selected.id)}
+  />
+{/if}

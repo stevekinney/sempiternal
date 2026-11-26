@@ -15,6 +15,7 @@
   //   footer:     the loaded table has a pager line, so the placeholder keeps its room.
   // Each is left out by a table that has none of that, and then the placeholder is unchanged.
   import type { Snippet } from 'svelte';
+  import '../page-layout.css';
   import {
     EmptyState,
     Skeleton,
@@ -51,6 +52,8 @@
         blocks: {
           height: Pair;
           lines: number;
+          /** The block starts a section, so it sits a section step under the block above, as the loaded page's does. */
+          before?: 'section';
           /**
            * `headline` is a status word over the one big value. `section` is a heading bar over a pair of side-by-side cards (they stack when narrow, as
            * the page's own pair does) or, with `cards: 1`, over `lines` bars that share the block's height. `spotlight` is a short
@@ -106,7 +109,7 @@
   const widths = ['70%', '45%', '55%', '35%', '60%', '40%'];
 </script>
 
-<div class="gate" data-state-gate={state}>
+<div class="gate page-layout" data-state-gate={state}>
   {#if state === 'loading'}
     {#if placeholder}
       <div class="custom" role="status" aria-busy="true">
@@ -205,6 +208,8 @@
           {#each shape.blocks as block, index (index)}
             <div
               class="block"
+              data-before={block.before ??
+                (block.as === 'section' ? 'section' : undefined)}
               style={`--block: ${block.height[0]}px; --block-phone: ${block.height[1]}px`}
             >
               {#if block.as === 'headline'}
@@ -285,9 +290,10 @@
 
 <style>
   /* The same gap as the page's own column, so a gate adds no space of its own. */
+  /* The rhythm between what a gate holds (a spotlight over a list, two sections) is the kit's
+     `page-layout` rule, so a section inside a gate sits the same step under what is above it as one
+     directly in the page does. */
   .gate {
-    display: grid;
-    gap: var(--cinder-space-6);
     min-inline-size: 0;
   }
   .gate:empty {
@@ -353,9 +359,17 @@
     display: grid;
     gap: 0;
   }
+  /* The loaded page's rhythm (the kit's `page-layout` rule): a block step between blocks and a
+     section step before a block that starts a section. */
   .blocks.spaced :global(.cinder-skeleton-group) {
     display: grid;
-    gap: var(--cinder-space-6);
+    gap: 0;
+  }
+  .blocks.spaced .block + .block {
+    margin-block-start: var(--cinder-space-6);
+  }
+  .blocks.spaced .block[data-before='section'] {
+    margin-block-start: var(--cinder-space-8);
   }
   /* A grouped list's heading is 19.5px of text and 8.2px under it before its card begins. */
   .list-header {

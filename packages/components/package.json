@@ -21,6 +21,7 @@
       "svelte": "./dist/pages/*/index.js",
       "default": "./dist/pages/*/index.js"
     },
+    "./page-layout.css": "./dist/page-layout.css",
     "./route-manifest.json": "./route-manifest.json"
   },
   "scripts": {

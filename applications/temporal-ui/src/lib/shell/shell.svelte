@@ -3,6 +3,7 @@
   import type { Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { reviewPanel } from '@temporal-toolkit/components';
+  import '@temporal-toolkit/components/page-layout.css';
   import type { ConnectionProfile } from '#lib/server/profiles.js';
   import Navigation from './navigation.svelte';
   import { buildNavigation, phoneNavigationLabel } from './navigation-model.js';
@@ -123,7 +124,7 @@
       </div>
     </Drawer>
     <div class="rail"><Navigation {model} /></div>
-    <main id="main">{@render children()}</main>
+    <main id="main" class="page-layout">{@render children()}</main>
   </div>
 </div>
 
@@ -261,10 +262,9 @@
   .drawer-body {
     min-inline-size: 0;
   }
+  /* The page column's rhythm is the kit's `page-layout` rule: one block step between blocks, one
+     section step before a section, and no container gap to stack with Cinder's section margin. */
   main {
     min-inline-size: 0;
-    display: grid;
-    gap: var(--cinder-space-6);
-    align-content: start;
   }
 </style>
