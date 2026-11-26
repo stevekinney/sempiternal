@@ -161,6 +161,10 @@
     );
   });
   const items = $derived(itemsOf(events, { zero, nowMilliseconds }));
+  // The last step the chart shows as failed, which a failed run's result names under its message.
+  const failedStep = $derived(
+    closed ? items.findLast((item) => item.outcome === 'failed') : undefined,
+  );
 
   // Each pending Nexus operation is described once, by the Event that scheduled it.
   let nexus = $state.raw<ReadonlyMap<string, AttachedNexus | 'unavailable'>>(
@@ -194,10 +198,13 @@
   const headline = $derived(
     explanation === undefined
       ? undefined
-      : headlineOf(explanation, (item) =>
-          item.kind === 'activity'
-            ? (activityNameAt(events, item.eventId) ?? item.id)
-            : item.id,
+      : headlineOf(
+          explanation,
+          (item) =>
+            item.kind === 'activity'
+              ? (activityNameAt(events, item.eventId) ?? item.id)
+              : item.id,
+          runState?.phase === 'open' ? runState.workers : 'unknown',
         ),
   );
   const caveatSentence = $derived(
@@ -327,7 +334,11 @@
       <div class="over-time">
         {#if open !== undefined && (connection === 'idle' || connection === 'connecting' || connection === 'following') && !gap}
           <span class="following">
-            <StatusDot status="online" label="Following new events" />
+            <!-- With no worker the run will not progress by itself, so following it is not a good sign and the dot is not green. -->
+            <StatusDot
+              status={open.workers === 'none' ? 'neutral' : 'online'}
+              label="Following new events"
+            />
           </span>
         {/if}
         {#if gap}
@@ -354,12 +365,26 @@
             The chart draws the most recent events this page keeps.
           </Text>
         {/if}
-        <Frontier
-          {items}
-          asOfMs={nowMilliseconds === undefined ? null : nowMilliseconds - zero}
-          colorBy={closed ? 'outcome' : 'kind'}
-          {eventHref}
-        />
+        {#if items.length === 0}
+          <!-- With nothing to draw, a chart is only an axis, so the section says so in a line. -->
+          <Text as="p" data-over-time-empty>
+            {#if closed}
+              This run started no activities, timers or child workflows.
+            {:else}
+              Nothing has started yet. Activities, timers and child workflows
+              appear here as they begin.
+            {/if}
+          </Text>
+        {:else}
+          <Frontier
+            {items}
+            asOfMs={nowMilliseconds === undefined
+              ? null
+              : nowMilliseconds - zero}
+            colorBy={closed ? 'outcome' : 'kind'}
+            {eventHref}
+          />
+        {/if}
       </div>
     </Section>
   </div>
@@ -423,7 +448,13 @@
             {/if}
           </Callout>
         {/if}
-        <ClosedResult {execution} {description} reading={result} bind:follow />
+        <ClosedResult
+          {execution}
+          {description}
+          reading={result}
+          bind:follow
+          {failedStep}
+        />
       </div>
       {@render chart()}
       {@render details('disclosure')}

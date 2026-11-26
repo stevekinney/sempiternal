@@ -218,7 +218,6 @@ const closedCases: {
     headline: 'Failed after 2.2 s',
     rows: [
       ['Closing event', 'Event 19'],
-      ['Failure', 'Card declined'],
       ['Retry state', 'retry-policy-not-set'],
     ],
     absent: ['Result', 'Reason given'],
@@ -287,10 +286,9 @@ test('[run-now] a closed result links its closing event, its failure and its pay
   await expect(
     result.getByRole('link', { name: /Closing event/ }),
   ).toHaveAttribute('href', `${history}?event=19`);
-  await expect(result.getByRole('link', { name: /Failure/ })).toHaveAttribute(
-    'href',
-    `${runPath()}/failure`,
-  );
+  await expect(
+    result.getByRole('link', { name: 'See the failure' }),
+  ).toHaveAttribute('href', `${runPath()}/failure`);
   await openRun(page, scenarios.completed);
   await expect(
     page.locator('[data-closed-result]').getByRole('link', { name: /Result/ }),
@@ -812,4 +810,162 @@ test('[run-now] there is no empty state: a run always has its Started event, so 
     await expect(page.getByText(/^No (events|activity)/)).toHaveCount(0);
     await expect(page.locator('[data-frontier]')).toBeVisible();
   }
+});
+
+test('[run-now] a failed run leads with why it failed: the message and the failing step sit under the headline, above the facts, in the danger tone', async ({
+  page,
+}) => {
+  await openRun(page, scenarios.failed);
+  const result = page.locator('[data-closed-result]');
+  const callout = result.locator('[data-failure-callout]');
+  await expect(callout).toHaveAttribute('data-cinder-variant', 'danger');
+  await expect(callout).toContainText('Card declined');
+  await expect(callout).toContainText('It failed in activity chargeCard');
+  const box = async (locator: Locator) =>
+    (await locator.boundingBox()) ?? { y: 0, height: 0 };
+  const heading = await box(result.locator('.cinder-spotlight'));
+  const reason = await box(callout);
+  const firstFact = await box(
+    result.locator('.cinder-description-list__row').first(),
+  );
+  expect(reason.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+  expect(firstFact.y).toBeGreaterThanOrEqual(reason.y + reason.height);
+  // The message is said once: it is not a row as well.
+  await expect(
+    result.locator('.cinder-description-list__row', { hasText: 'Failure' }),
+  ).toHaveCount(0);
+  // The facts sit in a container of their own, as the open run's lists do.
+  await expect(
+    result.locator('.cinder-card', {
+      has: page.locator('.cinder-description-list'),
+    }),
+  ).toHaveCount(1);
+  // A run that did not fail has no such callout.
+  await openRun(page, scenarios.completed);
+  await expect(page.locator('[data-failure-callout]')).toHaveCount(0);
+});
+
+test('[run-now] a run that continued as new offers its successor as the main action, and the follow toggle sits in a container with its explanation', async ({
+  page,
+}) => {
+  await openRun(page, scenarios.continuedAsNew);
+  const result = page.locator('[data-closed-result]');
+  await expect(
+    result.getByRole('link', { name: 'Open the run it continued into' }),
+  ).toHaveAttribute('href', runPath(nextRunId));
+  await expect(
+    result.locator('.cinder-card', {
+      has: page.getByRole('switch', { name: 'Follow successor runs' }),
+    }),
+  ).toHaveCount(1);
+});
+
+test('[run-now] a Workflow Task that no worker will take is not described as a worker deciding, and a run no worker polls does not follow with a green dot', async ({
+  page,
+}) => {
+  await openRun(page, {
+    status: 'running',
+    blocker: 'workflow-task',
+    workers: 'none',
+  });
+  await expect(headline(page)).toHaveText('Waiting for a worker');
+  await expect(page.getByText('The worker is deciding')).toHaveCount(0);
+  // The run is still followed (a Signal can still arrive), but the dot is not the green of a run that is fine.
+  const dot = page.locator('.following .cinder-status-dot');
+  await expect(dot).toHaveAttribute('data-cinder-status', 'neutral');
+  await expect(dot).toContainText('Following new events');
+  await openRun(page, { status: 'running', blocker: 'workflow-task' });
+  await expect(headline(page)).toHaveText(
+    'The worker is deciding what to do next',
+  );
+  await expect(dot).toHaveAttribute('data-cinder-status', 'online');
+});
+
+test('[run-now] a run that has started nothing says so in a line instead of drawing an empty axis', async ({
+  page,
+}) => {
+  await openRun(page, {
+    status: 'running',
+    blocker: 'workflow-task',
+    bare: true,
+  });
+  await expect(page.locator('[data-over-time-empty]')).toContainText(
+    'Nothing has started yet.',
+  );
+  await expect(page.locator('[data-frontier]')).toHaveCount(0);
+  await openRun(page, { status: 'completed', bare: true });
+  await expect(page.locator('[data-over-time-empty]')).toContainText(
+    'This run started no activities, timers or child workflows.',
+  );
+  await expect(page.locator('[data-frontier]')).toHaveCount(0);
+  await openRun(page, scenarios.open);
+  await expect(page.locator('[data-over-time-empty]')).toHaveCount(0);
+  await expect(page.locator('[data-frontier]')).toBeVisible();
+});
+
+test('[run-now] a bar that waited for a worker keeps its label on the part where it ran, never across the seam', async ({
+  page,
+}) => {
+  for (const scenario of [scenarios.completed, scenarios.failed]) {
+    await openRun(page, scenario);
+    const crossing = await page.evaluate(() => {
+      const found: string[] = [];
+      for (const bar of document.querySelectorAll('[data-frontier] .bar')) {
+        const waiting = bar.querySelector('.waiting');
+        const running = bar.querySelector('.running');
+        const label = bar.querySelector('.label');
+        if (!waiting || !running || !label) continue;
+        const seam = running.getBoundingClientRect().left;
+        const text = label.getBoundingClientRect();
+        if (text.left < seam - 1 && text.right > seam + 1)
+          found.push(label.textContent ?? '');
+      }
+      return found;
+    });
+    expect(crossing).toEqual([]);
+  }
+});
+
+test('[run-now] a run that could not be read shows an error and no status placeholder, and offers to read again under the message', async ({
+  page,
+}) => {
+  await openRun(
+    page,
+    { status: 'running', describeFails: 'UNAVAILABLE' },
+    { unread: true },
+  );
+  const failure = page.locator('[data-read-failure="UNAVAILABLE"]');
+  await expect(failure).toContainText('The run could not be read');
+  await expect(failure.locator('.cinder-callout')).toHaveAttribute(
+    'data-cinder-variant',
+    'danger',
+  );
+  // Nothing is loading, so the header holds no placeholder pill.
+  await expect(page.locator('[data-run-header] .cinder-skeleton')).toHaveCount(
+    0,
+  );
+  const message = await failure
+    .getByText('The server did not answer.')
+    .boundingBox();
+  const button = await failure
+    .getByRole('button', { name: 'Read again' })
+    .boundingBox();
+  expect(button?.y ?? 0).toBeGreaterThan(message?.y ?? 0);
+});
+
+test('[run-now] a closed run that reports no worker versioning has no Versioning group, and an open one still does', async ({
+  page,
+}) => {
+  await openRun(page, scenarios.completed);
+  const closedRail = await facts(page);
+  await expect(
+    closedRail.getByRole('heading', { name: 'Versioning' }),
+  ).toHaveCount(0);
+  await expect(
+    closedRail.getByText('reports no worker versioning'),
+  ).toHaveCount(0);
+  await openRun(page, scenarios.open);
+  await expect(
+    (await facts(page)).getByRole('heading', { name: 'Versioning' }),
+  ).toBeVisible();
 });

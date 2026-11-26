@@ -109,7 +109,7 @@
 {/snippet}
 {#snippet runValue()}
   <span class="identifier">
-    <code>{shortRun(runId)}</code>
+    <code title={runId}>{shortRun(runId)}</code>
     <CopyButton
       value={runId}
       label="Copy the run ID"
@@ -138,20 +138,24 @@
       </Section>
     </div>
   {/if}
-  <div data-shape-block={`${placement}-versioning`}>
-    <Section title="Versioning" level={3}>
-      <div class="group">
-        {#if versionFacts.length > 0}
-          <DescriptionList items={versionFacts as never} stack />
-        {:else}
-          <p class="none">This run reports no worker versioning.</p>
-        {/if}
-        {#if changeVersionHref !== undefined}<Link href={changeVersionHref}>
-            Change the version
-          </Link>{/if}
-      </div>
-    </Section>
-  </div>
+  <!-- A group with nothing to say is not drawn: a closed run that reports no versioning has no
+       facts and no way to change its version, so the heading would head an empty section. -->
+  {#if versionFacts.length > 0 || changeVersionHref !== undefined}
+    <div data-shape-block={`${placement}-versioning`}>
+      <Section title="Versioning" level={3}>
+        <div class="group">
+          {#if versionFacts.length > 0}
+            <DescriptionList items={versionFacts as never} stack />
+          {:else}
+            <p class="none">This run reports no worker versioning.</p>
+          {/if}
+          {#if changeVersionHref !== undefined}<Link href={changeVersionHref}>
+              Change the version
+            </Link>{/if}
+        </div>
+      </Section>
+    </div>
+  {/if}
 {/snippet}
 
 {#if placement === 'rail'}

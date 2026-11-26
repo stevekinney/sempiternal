@@ -51,6 +51,8 @@ export function caveatOf(explanation: WorkflowExplanation): string | undefined {
 export type Headline =
   | { kind: 'paused' }
   | { kind: 'deciding' }
+  /** A Workflow Task is pending and no worker polls the queue, so nothing is deciding anything. */
+  | { kind: 'no-worker' }
   | {
       kind: 'waiting';
       /** What the first pending item is, such as `activity`, and its name when there is one. */
@@ -64,13 +66,15 @@ export type Headline =
 export function headlineOf(
   explanation: WorkflowExplanation,
   nameOf: (item: PendingWork) => string | undefined,
+  workers: 'polling' | 'none' | 'unknown' = 'unknown',
 ): Headline {
   const { blocking } = explanation;
   if (blocking.state === 'paused') return { kind: 'paused' };
   if (blocking.state !== 'observed-pending-work') return { kind: 'unknown' };
   const first = blocking.work[0];
   if (first === undefined) return { kind: 'unknown' };
-  if (first.kind === 'workflow-task') return { kind: 'deciding' };
+  if (first.kind === 'workflow-task')
+    return workers === 'none' ? { kind: 'no-worker' } : { kind: 'deciding' };
   return {
     kind: 'waiting',
     noun: first.kind === 'child-workflow' ? 'child workflow' : first.kind,
@@ -86,6 +90,8 @@ export function headlineText(headline: Headline): string {
       return 'This run is paused';
     case 'deciding':
       return 'The worker is deciding what to do next';
+    case 'no-worker':
+      return 'Waiting for a worker';
     case 'unknown':
       return 'The observations leave the blocker unknown';
     case 'waiting':

@@ -145,7 +145,9 @@
     >
       {#snippet title()}<code class="identifier">{heading}</code>{/snippet}
       {#snippet status()}
-        {#if state === undefined}
+        {#if state === undefined && reading.initialError !== undefined}
+          <!-- The run could not be read, so there is no status to wait for and none is invented. -->
+        {:else if state === undefined}
           <span class="status-placeholder" aria-hidden="true">
             <Skeleton height="18px" width="4.5rem" />
           </span>
@@ -210,6 +212,13 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 0;
+    margin-block-end: var(--cinder-space-2);
+  }
+  /* The run's label is the trail's last step, not a second title: at heading weight it competed
+     with the title under it, so on a phone it reads in the body weight and the muted colour. */
+  :global(.run-crumbs[data-cinder-collapsed] .cinder-breadcrumbs__current) {
+    font-weight: 400;
+    color: var(--cinder-text-muted);
   }
   /* Six short tabs fit one row on a phone once their side padding is a little tighter. */
   @media (max-width: 479px) {

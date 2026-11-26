@@ -76,6 +76,9 @@ export function checkScope(repositoryRoot: string): string[] {
   const excluded = read<{ commands: { id: string }[] }>(
     'excluded-commands.json',
   ).commands;
+  const departures = read<{ departures: { id: string }[] }>(
+    'accepted-departures.json',
+  ).departures;
   const plan = readFileSync(
     join(repositoryRoot, 'documentation/temporal-ui/plan.md'),
     'utf8',
@@ -111,6 +114,19 @@ export function checkScope(repositoryRoot: string): string[] {
     problems.push(
       `the drawn:false set differs from excluded-commands.json: ${JSON.stringify({ notDrawn, listed })}`,
     );
+  }
+
+  // A departure that says a command is not built must name a command that is still excluded: a
+  // command that moved into the build must not keep saying it is absent.
+  const excludedIds = new Set(listed);
+  for (const { id } of departures) {
+    const command = id.startsWith('excluded-command:')
+      ? id.slice('excluded-command:'.length)
+      : undefined;
+    if (command !== undefined && !excludedIds.has(command))
+      problems.push(
+        `accepted-departures.json has ${id}, but ${command} is not in excluded-commands.json`,
+      );
   }
 
   const built = drawn

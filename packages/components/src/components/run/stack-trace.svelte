@@ -91,7 +91,7 @@
 <Section
   title="Where the code is waiting"
   level={2}
-  description="A Query: the worker reports where each coroutine is stopped. It leaves no event in the history."
+  description="A Query: the worker says where its code is stopped. It adds no event."
 >
   <div class="stack" data-stack-trace>
     <SegmentedControl

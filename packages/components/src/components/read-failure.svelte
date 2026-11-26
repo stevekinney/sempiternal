@@ -1,7 +1,8 @@
 <script lang="ts">
   // A read that failed. A refusal of access renders the capability reason that names whose
   // decision it was, because each kind has its own remedy; anything else renders the failure as a
-  // sentence with its code after it, and a way to read again, which is safe for a read. A thing
+  // sentence with its code after it (in the danger tone, because a read that failed is an error and
+  // not a caution), and a way to read again under the message, which is safe for a read. A thing
   // that is not there is not read again, because a second read cannot find it.
   import { Button, Callout } from '@lostgradient/cinder';
   import type { OperationError } from 'temporal-web';
@@ -34,7 +35,11 @@
   {#if kind !== undefined}
     <CapabilityReason {kind} operation={error.operationId} />
   {:else}
-    <Callout variant="warning" title={`${heading} could not be read`}>
+    <Callout
+      variant="danger"
+      title={`${heading} could not be read`}
+      actionLayout="stacked-start"
+    >
       <ErrorMessage message={error.message} code={error.code} />
       {#snippet action()}
         {#if onretry !== undefined && error.code !== 'NOT_FOUND'}

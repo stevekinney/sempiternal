@@ -94,26 +94,40 @@
   const laneHeight = $derived(coarse ? 44 : 24);
   const top = $derived(asOfMs !== null ? 20 : 8);
   const height = $derived(top + laneCount * (laneHeight + 6) + 22);
-  const label = (item: Bar) => {
+  const fitted = (item: Bar, room: number) => {
     const text =
       item.attempt && item.attempt > 1
         ? `${item.name}, attempt ${item.attempt}`
         : item.name;
-    const room = x(item.to) - x(item.from) - 10;
     if (text.length * 6.6 <= room) return text;
     if (item.name.length * 6.6 <= room) return item.name;
     // A bar too short for its name shows the start of it; the line under the chart has the whole name.
     const fit = Math.floor(room / 6.6) - 1;
     return fit >= 4 ? `${item.name.slice(0, fit)}…` : '';
   };
+  /**
+   * Where a bar's label sits and what it says. A bar that waited for a worker has a light fill then
+   * a dark one, and a label across the seam is hard to read on both, so the label stays on the dark
+   * (running) part when its name fits there, and spans the whole bar only when it does not.
+   */
+  const place = (item: Bar): { text: string; center: number } => {
+    const x1 = x(item.from);
+    const x2 = Math.max(x(item.to), x1 + 2);
+    if (item.startedAt !== undefined && item.startedAt > item.from) {
+      const runStart = x(item.startedAt);
+      const text = fitted(item, x2 - runStart - 10);
+      if (text !== '' && !text.endsWith('…'))
+        return { text, center: (runStart + x2) / 2 };
+    }
+    return { text: fitted(item, x2 - x1 - 10), center: (x1 + x2) / 2 };
+  };
+  const label = (item: Bar) => place(item).text;
   /** A vertical line, broken wherever it would cross a bar's label. */
   const verticalPath = (at: number, from0: number, to: number) => {
     const gaps = lanes
-      .map((item) => ({ item, text: label(item) }))
+      .map((item) => ({ item, ...place(item) }))
       .filter(({ text }) => text)
-      .map(({ item, text }) => {
-        const center =
-          (x(item.from) + Math.max(x(item.to), x(item.from) + 2)) / 2;
+      .map(({ item, text, center }) => {
         const half = (text.length * 6.6) / 2 + 3;
         const y = top + item.lane * (laneHeight + 6);
         return {
@@ -252,14 +266,14 @@
             rx="3"
             class="outline"
           />
-          {#if label(item)}
+          {#if place(item).text}
             <text
-              x={(x1 + x2) / 2}
+              x={place(item).center}
               y={y + laneHeight / 2 + 4}
               text-anchor="middle"
               class="label"
             >
-              {label(item)}
+              {place(item).text}
             </text>
           {/if}
         </g>
@@ -285,7 +299,10 @@
       </li>
     {/each}
     {#if colorBy === 'outcome' && lanes.some((item) => item.kind === 'timer')}
-      <li><span class="swatch dashed" aria-hidden="true"></span>Timer</li>
+      <li>
+        <span class="swatch dashed" aria-hidden="true"></span>Timer (dashed
+        edge)
+      </li>
     {/if}
     {#if lanes.some((item) => item.startedAt !== undefined && x(item.startedAt) - x(item.from) >= 3)}
       <li>
@@ -370,13 +387,16 @@
     stroke-width: 1;
   }
   .running {
-    fill-opacity: 0.45;
+    fill-opacity: 0.5;
   }
   .waiting {
-    fill-opacity: 0.14;
+    fill-opacity: 0.28;
   }
   .open .running {
-    fill-opacity: 0.3;
+    fill-opacity: 0.36;
+  }
+  .open .waiting {
+    fill-opacity: 0.18;
   }
   .info .running,
   .info .waiting {
@@ -463,13 +483,10 @@
     );
     border-color: var(--cinder-status-danger-solid);
   }
+  /* The waiting part of a bar is a lighter shade of the bar's own colour, so its swatch is neutral. */
   .swatch.faint {
-    background: color-mix(
-      in srgb,
-      var(--cinder-status-info-solid) 14%,
-      transparent
-    );
-    border-color: var(--cinder-status-info-solid);
+    background: color-mix(in srgb, var(--cinder-text-muted) 22%, transparent);
+    border-color: var(--cinder-text-muted);
   }
   .swatch.dashed {
     background: transparent;

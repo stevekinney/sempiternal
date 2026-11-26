@@ -98,6 +98,8 @@ export type RunScenario = {
   stackTrace?:
     { text: string } | { fails: string; message: string } | { rejected: true };
   workflowType?: string;
+  /** A run that has started no activity, timer or child workflow: its chart has nothing to draw. */
+  bare?: boolean;
 };
 
 const time = (seconds: number) => {
@@ -178,6 +180,23 @@ export function timelineOf(scenario: RunScenario) {
     });
   };
   taskCycle(0);
+  if (scenario.bare === true) {
+    let bareClose: string | undefined;
+    if (open) {
+      add('workflow-task-scheduled', 0.1, { taskQueue: { name: queue } });
+    } else {
+      bareClose = add('workflow-execution-completed', 0.2, {
+        result: { payloads: [jsonPayload({ order: 'paid' })] },
+      });
+    }
+    return {
+      events,
+      observed: open ? 0.1 : 0.2,
+      closeEventId: bareClose,
+      charge: '1',
+      cooldown: '1',
+    };
+  }
   const reserve = add('activity-task-scheduled', 0.06, {
     activityId: '1',
     activityType: { name: 'reserveStock' },

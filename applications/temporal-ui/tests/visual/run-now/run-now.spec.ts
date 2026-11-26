@@ -9,7 +9,7 @@ import {
 import { hold } from '../../support/hold.ts';
 import { installGatewayStub } from '../../support/gateway-stub.ts';
 
-// The states of Now the design review reads: an open run, an open run with no worker, a closed
+// The states of Now the design review reads: an open run, an open run with no worker, an open run that has started nothing, a closed
 // run (completed, failed, continued as new), the placeholder while the run is being read, and a
 // read that failed. The frame is the same in every one, and is read beside them.
 
@@ -33,6 +33,21 @@ defineRunCaptures({
   fixture: answered(scenarios.noWorker),
   ready: async (page) => {
     await expect(page.getByText(/No worker polls/)).toBeVisible();
+  },
+});
+
+defineRunCaptures({
+  id: 'run-now-open-bare',
+  path: runPath(),
+  fixture: answered({
+    status: 'running',
+    blocker: 'workflow-task',
+    workers: 'none',
+    bare: true,
+  }),
+  ready: async (page) => {
+    await expect(page.getByText('Waiting for a worker')).toBeVisible();
+    await expect(page.getByText('Nothing has started yet.')).toBeVisible();
   },
 });
 

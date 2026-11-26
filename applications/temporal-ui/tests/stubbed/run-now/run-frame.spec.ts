@@ -388,3 +388,16 @@ test('[run-frame] while the run is being read the frame is already there: its fi
     Object.assign(release, next);
   }
 });
+
+test('[run-frame] a tab whose page is not built names the page in a sentence, with no group prefix and no raw route template', async ({
+  page,
+}) => {
+  await openRun(page, scenarios.open);
+  await visit(page, `${runPath()}/history`);
+  const placeholder = page.locator('[data-route-status="unbuilt"]');
+  await expect(placeholder).toContainText(
+    'History is part of the design and has a place in the navigation, but its page has not been built.',
+  );
+  await expect(placeholder).not.toContainText('Run:');
+  await expect(placeholder.locator('code')).toHaveCount(0);
+});

@@ -1,18 +1,20 @@
 // The one place that names the approved design. Prototype version 29.3 is the single design for
 // every page; the snapshot tool, the design-review checker and anything else that reads the
 // prototype take its location and its version from `tooling/prototype-reference.json` through this
-// module, so there is nothing to keep in step. `TEMPORAL_UI_PROTOTYPE_DIRECTORY` replaces the
+// module, so there is nothing to keep in step. The frozen `src/` is committed under
+// `documentation/temporal-ui/prototype-v29.3`, so the pin does not depend on a temporary directory
+// that a reboot or a cleanup can remove. `TEMPORAL_UI_PROTOTYPE_DIRECTORY` replaces the
 // location for one run (a checkout somewhere else); it never replaces the version, and the digest
 // below still has to match, so a different prototype cannot be read by accident.
 
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 
 export type PrototypeReference = {
   /** The approved design version, such as `29.3`. */
   version: string;
-  /** Where the frozen prototype lives, with `preview.html` and `src/` inside it. */
+  /** Where the frozen prototype's `src/` lives: a path from the repository root, or an absolute path. */
   directory: string;
   /** A digest of every file under `src/`, so an edited or replaced prototype is noticed. */
   sourceDigest: string;
@@ -23,10 +25,16 @@ export const referencePath = join(
   'prototype-reference.json',
 );
 
+const repositoryRoot = resolve(import.meta.dirname, '..');
+
 export function loadReference(path = referencePath): PrototypeReference {
-  const reference = JSON.parse(
-    readFileSync(path, 'utf8'),
-  ) as PrototypeReference;
+  const pinned = JSON.parse(readFileSync(path, 'utf8')) as PrototypeReference;
+  const reference = {
+    ...pinned,
+    directory: isAbsolute(pinned.directory)
+      ? pinned.directory
+      : resolve(repositoryRoot, pinned.directory),
+  };
   const override = process.env.TEMPORAL_UI_PROTOTYPE_DIRECTORY;
   return override === undefined || override === ''
     ? reference

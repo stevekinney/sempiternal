@@ -6,6 +6,14 @@
   import type { UnbuiltRoute } from '#lib/unbuilt.js';
 
   let { data }: { data: UnbuiltRoute } = $props();
+
+  // The registry labels a page "Run: history". The group before the colon reads like a prefix in a
+  // sentence, so the page is named by what follows it: "History".
+  const name = $derived.by(() => {
+    const [, ...rest] = data.label.split(': ');
+    const page = rest.length > 0 ? rest.join(': ') : data.label;
+    return `${page.charAt(0).toUpperCase()}${page.slice(1)}`;
+  });
 </script>
 
 <svelte:head>
@@ -20,19 +28,6 @@
   <EmptyState
     headingLevel={2}
     title="This page is not built yet"
-    description={`${data.label} is part of the design and has a place in the navigation, but its page has not been built.`}
-  >
-    <!-- The path breaks only at its slashes, so a narrow screen never splits a segment. -->
-    <code>
-      {#each data.pattern.split('/') as segment, index (index)}{#if index > 0}/<wbr
-          />{/if}{segment}{/each}
-    </code>
-  </EmptyState>
+    description={`${name} is part of the design and has a place in the navigation, but its page has not been built.`}
+  />
 </div>
-
-<style>
-  code {
-    overflow-wrap: normal;
-    word-break: normal;
-  }
-</style>

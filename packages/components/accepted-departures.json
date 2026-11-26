@@ -127,11 +127,6 @@
       "control": null
     },
     {
-      "id": "excluded-command:workflow.resume",
-      "summary": "workflow.resume is not built. The prototype draws no control for this command.",
-      "control": null
-    },
-    {
       "id": "excluded-command:workflow.change-priority",
       "summary": "workflow.change-priority is not built. The prototype draws no control for this command.",
       "control": null

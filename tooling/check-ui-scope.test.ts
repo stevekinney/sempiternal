@@ -116,3 +116,25 @@ test('reads the built commands from the plan table', () => {
   assert.ok(built.has('standalone-activity.reset'));
   assert.ok(!built.has('namespace.register'));
 });
+
+test('a departure that says a built command is not built fails', () => {
+  const root = copyOfCommittedFiles();
+  try {
+    const path = join(root, 'packages/components/accepted-departures.json');
+    const file = JSON.parse(readFileSync(path, 'utf8')) as {
+      departures: { id: string; summary: string; control: null }[];
+    };
+    file.departures.push({
+      id: 'excluded-command:workflow.resume',
+      summary: 'workflow.resume is not built.',
+      control: null,
+    });
+    writeFileSync(path, JSON.stringify(file));
+    assert.match(
+      checkScope(root).join('\n'),
+      /excluded-command:workflow\.resume, but workflow\.resume is not in excluded-commands\.json/,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

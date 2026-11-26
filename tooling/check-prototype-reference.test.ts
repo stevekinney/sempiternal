@@ -17,13 +17,22 @@ function prototype(routes: string): string {
   return directory;
 }
 
-// Whether the prototype on this machine is the pinned one is `snapshot-prototype-routes.ts --check`'s
-// question, because the prototype is a machine-local directory. This test must not need it.
 test('the pinned reference names version 29.3, a location and a digest', () => {
   const reference = loadReference();
   assert.equal(reference.version, '29.3');
   assert.notEqual(reference.directory, '');
   assert.match(reference.sourceDigest, /^[0-9a-f]{64}$/);
+});
+
+// The frozen prototype source is committed in the repository, so the pin is durable: its location
+// is inside the repository and its digest is the pinned one, with no temporary directory involved.
+test('the pinned prototype is committed in the repository and matches its digest', () => {
+  const reference = loadReference();
+  assert.ok(
+    reference.directory.startsWith(join(import.meta.dirname, '..')),
+    `${reference.directory} is not inside the repository`,
+  );
+  assert.deepEqual(checkPrototype(reference.directory, reference), []);
 });
 
 test('a prototype whose source changed is refused, naming the pinned version', () => {

@@ -4,45 +4,38 @@ import Page from '../../src/routes/[...unbuilt]/+page.svelte';
 
 const data = {
   status: 'unbuilt',
-  routeId: 'run-now',
-  label: 'Run: now',
+  routeId: 'run-history',
+  label: 'Run: history',
   pattern:
-    '/connections/:connectionId/namespaces/:namespace/workflows/:workflowId/runs/:runId',
+    '/connections/:connectionId/namespaces/:namespace/workflows/:workflowId/runs/:runId/history',
   parameters: {},
 };
 
-test('the route path keeps its text and offers a break opportunity only after each slash', async () => {
+test('the placeholder names the page in a sentence, without the registry prefix or the raw route template', async () => {
   const screen = await render(Page, { data } as never);
-  const code = screen.container.querySelector('code') as HTMLElement;
-  expect(code.textContent).toBe(data.pattern);
-  const breaks = [...code.querySelectorAll('wbr')];
-  expect(breaks).toHaveLength(data.pattern.split('/').length - 1);
-  for (const point of breaks)
-    expect(point.previousSibling?.textContent?.endsWith('/')).toBe(true);
-  const style = getComputedStyle(code);
-  expect(style.overflowWrap).toBe('normal');
-  expect(style.wordBreak).toBe('normal');
+  const text = screen.container.textContent ?? '';
+  expect(text).toContain(
+    'History is part of the design and has a place in the navigation, but its page has not been built.',
+  );
+  expect(text).not.toContain('Run:');
+  expect(text).not.toContain(':runId');
+  expect(screen.container.querySelector('code')).toBeNull();
 });
 
-test('a narrow path wraps between segments and never inside one', async () => {
+test('the placeholder keeps the markers the browser tests read', async () => {
   const screen = await render(Page, { data } as never);
-  const code = screen.container.querySelector('code') as HTMLElement;
-  code.style.display = 'block';
-  code.style.inlineSize = '18rem';
-  const range = document.createRange();
-  const lines = new Map<number, string>();
-  const text = code.firstChild?.parentNode as HTMLElement;
-  const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    for (let index = 0; index < (node.textContent ?? '').length; index += 1) {
-      range.setStart(node, index);
-      range.setEnd(node, index + 1);
-      const top = Math.round(range.getBoundingClientRect().top);
-      lines.set(top, (lines.get(top) ?? '') + (node.textContent ?? '')[index]);
-    }
-  }
-  expect(lines.size).toBeGreaterThan(1);
-  const rows = [...lines.values()];
-  // Every line but the last ends with a slash: a line only ever breaks after one.
-  for (const row of rows.slice(0, -1)) expect(row.endsWith('/')).toBe(true);
+  const marker = screen.container.querySelector(
+    '[data-route-status="unbuilt"]',
+  ) as HTMLElement;
+  expect(marker.dataset.routeId).toBe('run-history');
+  expect(marker.dataset.routeParameters).toBe('{}');
+});
+
+test('a label with no group prefix is capitalised as it is', async () => {
+  const screen = await render(Page, {
+    data: { ...data, label: 'schedules' },
+  } as never);
+  expect(screen.container.textContent).toContain(
+    'Schedules is part of the design',
+  );
 });

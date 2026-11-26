@@ -55,6 +55,17 @@ describe('the headline', () => {
     ).toBe('The worker is deciding what to do next');
   });
 
+  it('says the run waits for a worker, not that one is deciding, when none polls the queue', () => {
+    const blocking = explanation(pending({ kind: 'workflow-task' }));
+    expect(headlineOf(blocking, name, 'none')).toEqual({ kind: 'no-worker' });
+    expect(headlineText(headlineOf(blocking, name, 'none'))).toBe(
+      'Waiting for a worker',
+    );
+    expect(headlineOf(blocking, name, 'polling')).toEqual({
+      kind: 'deciding',
+    });
+  });
+
   it('says a paused run is paused, and an unknown blocker is unknown', () => {
     expect(
       headlineText(

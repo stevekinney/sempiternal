@@ -2,11 +2,14 @@
   // What `workflow.result` returned for a closed run: how it ended and what only the result knows.
   // The header and the headline already say the status and the rail the run, so the facts here are
   // only the closing event, the failure or the result, the retry state, and the run it continued
-  // into. With "Follow successor runs" it keeps going through each successor until one is not
-  // continued, and says where it stopped.
+  // into. A run that failed leads with its failure, in a callout under the headline, and a run that
+  // continued leads with a way into its successor. With "Follow successor runs" it keeps going
+  // through each successor until one is not continued, and says where it stopped.
   import {
     Badge,
+    Button,
     Callout,
+    Card,
     Collapsible,
     DescriptionList,
     Link,
@@ -38,12 +41,15 @@
     description,
     reading,
     follow = $bindable(false),
+    failedStep,
   }: {
     execution: WorkflowExecution;
     description: WorkflowDescription;
     /** The page reads the result, so the page can hold its loading shape until it has arrived. */
     reading: ReadResource<WorkflowResult>;
     follow?: boolean;
+    /** The last activity, timer or child workflow the chart shows as failed, when there is one. */
+    failedStep?: { kind: string; name: string; attempt?: number };
   } = $props();
 
   const host = getTemporalUiHost();
@@ -77,9 +83,13 @@
       ? result.execution
       : undefined,
   );
+  const ownRun = $derived({
+    workflowId: execution.workflowId,
+    runId: execution.runId,
+  });
   const facts = $derived.by(() => {
     if (result === undefined) return [];
-    const own = { workflowId: execution.workflowId, runId: execution.runId };
+    const own = ownRun;
     const items: { term: string; definition: unknown; href?: string }[] = [];
     const closing = runLink('run-history', own);
     items.push({
@@ -89,14 +99,6 @@
         ? {}
         : { href: withQuery(closing, { event: result.eventId }) }),
     });
-    if (result.status === 'failed' && result.failure?.message !== undefined) {
-      const failure = runLink('run-failure', own);
-      items.push({
-        term: 'Failure',
-        definition: result.failure.message,
-        ...(failure === undefined ? {} : { href: failure }),
-      });
-    }
     if (result.status === 'terminated' && result.reason !== undefined)
       items.push({ term: 'Reason given', definition: result.reason });
     if (result.status === 'completed') {
@@ -125,6 +127,18 @@
     }
     return items;
   });
+  // A failed run says why first: its message is the callout under the headline, not a row.
+  const failureMessage = $derived(
+    result?.status === 'failed' ? result.failure?.message : undefined,
+  );
+  const failureHref = $derived(runLink('run-failure', ownRun));
+  const nextHref = $derived(
+    result !== undefined &&
+      'nextExecution' in result &&
+      result.nextExecution !== undefined
+      ? runLink('run-now', result.nextExecution)
+      : undefined,
+  );
   const retryText = $derived(
     result !== undefined && 'retryState' in result
       ? (retryStateText[result.retryState] ?? retryStateText.unknown)
@@ -144,29 +158,60 @@
     />
   {:else if result !== undefined}
     <Spotlight value={headline} />
-    <DescriptionList items={facts as never} />
+    {#if failureMessage !== undefined}
+      <Callout variant="danger" title={failureMessage} data-failure-callout>
+        {#if failedStep !== undefined}
+          It failed in {failedStep.kind === 'child'
+            ? 'child workflow'
+            : failedStep.kind}
+          <code>{failedStep.name}</code>{failedStep.attempt !== undefined &&
+          failedStep.attempt > 1
+            ? `, attempt ${failedStep.attempt}`
+            : ''}.
+        {/if}
+        {#if failureHref !== undefined}
+          <Link href={failureHref}>See the failure</Link>
+        {/if}
+      </Callout>
+    {/if}
+    {#if nextHref !== undefined}
+      <div class="next">
+        <Button
+          variant="primary"
+          label="Open the run it continued into"
+          href={nextHref}
+        />
+      </div>
+    {/if}
+    <Card edge="border" padding="none">
+      <DescriptionList items={facts as never} />
+    </Card>
 
     {#if description.status === 'continued-as-new' || result.status === 'continued-as-new' || followed !== undefined}
-      <Toggle
-        id="follow-runs"
-        label="Follow successor runs"
-        bind:checked={follow}
-      />
-      {#if follow && followed !== undefined}
-        <Callout variant="neutral" title="Followed the chain to its end">
-          It stopped at
-          {#if stoppedHref !== undefined}<Link href={stoppedHref}>
-              run <code>{shortRun(followed.runId)}</code>
-            </Link>{:else}run <code>{shortRun(followed.runId)}</code>{/if},
-          which ended <StatusBadge word={label} />. That run's result is the
-          answer the chain gave.
-        </Callout>
-      {:else if !follow}
-        <Text variant="caption">
-          Without following, the result is the run it continued into, and the
-          wait ends there.
-        </Text>
-      {/if}
+      <Card edge="border">
+        <div class="chain">
+          <Toggle
+            id="follow-runs"
+            label="Follow successor runs"
+            bind:checked={follow}
+          />
+          {#if follow && followed !== undefined}
+            <Callout variant="neutral" title="Followed the chain to its end">
+              It stopped at
+              {#if stoppedHref !== undefined}<Link href={stoppedHref}>
+                  run <code>{shortRun(followed.runId)}</code>
+                </Link>{:else}run <code>{shortRun(followed.runId)}</code>{/if},
+              which ended <StatusBadge word={label} />. That run's result is the
+              answer the chain gave.
+            </Callout>
+          {:else if !follow}
+            <Text variant="caption">
+              Without following, the result is the run it continued into, and
+              the wait ends there.
+            </Text>
+          {/if}
+        </div>
+      </Card>
     {/if}
 
     <div class="reading">
@@ -209,6 +254,10 @@
   .result {
     display: grid;
     gap: var(--cinder-space-5);
+  }
+  .chain {
+    display: grid;
+    gap: var(--cinder-space-3);
   }
   .reading {
     display: grid;

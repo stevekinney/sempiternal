@@ -178,14 +178,14 @@
     block-size: 36.2px;
   }
   .stack {
-    block-size: 180.9px;
+    block-size: 161.4px;
   }
   .result {
     gap: var(--cinder-space-4);
     block-size: 245.6px;
   }
   [data-now-loading='closed-failed'] .result {
-    block-size: 366.3px;
+    block-size: 386.6px;
   }
   .kv {
     display: flex;
@@ -215,12 +215,21 @@
     .source {
       block-size: 54.2px;
     }
+    /* The stack trace's description is two lines on a phone, and a failed run's message wraps. */
+    .stack {
+      block-size: 180.9px;
+    }
+    [data-now-loading='closed-failed'] .result {
+      block-size: 406.2px;
+    }
   }
   @media (max-width: 480px) {
+    [data-now-loading='closed'] .chart,
     [data-now-loading='closed-failed'] .chart {
       block-size: 199.4px;
     }
     @media (pointer: coarse) {
+      [data-now-loading='closed'] .chart,
       [data-now-loading='closed-failed'] .chart {
         block-size: 239.4px;
       }
