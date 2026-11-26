@@ -8,7 +8,7 @@ The Namespaces, Nexus endpoints and Clusters layout rows were re-verified for th
 
 The Shell has no design row. Its header, scope menus and phone drawer were compared in the same round: at 390 the wordmark steps back to the brand mark in the app and in the prototype, so the full "local / Choose a namespace" scope shows with no truncation; the drawer and the connection menu match the prototype apart from the annotation chrome (the Design group and the Design notes switch), which is the accepted prototype-annotation-chrome-not-shipped departure.
 
-Root rows: the prototype draws the redirect as an explanatory page, and the app shows where each rule lands (the chooser, the not-yet-built namespace page, and never a sign-in path), as the root-signed-out-rule departure says. Connections rows: the app draws the same sections as the prototype (Servers, the capability table, Doctor and profiles with the failing report open, Recent namespaces), stacked on a phone, and differs by the departures named on each row.
+Root rows: the prototype draws the redirect as an explanatory page, and the app shows where each rule lands (the chooser, the namespace page, the only connection's namespaces when it has several, and never a sign-in path), as the root-signed-out-rule departure says. Connections rows: the app draws the same sections as the prototype (Servers, the capability table, Doctor and profiles with the failing report open, Recent namespaces), stacked on a phone, and differs by the departures named on each row.
 
 Row notes for the three rows that were open defects. On the Command journal the time now sits beside the title on one line at 390 in every entry (the prototype wraps it above a long title), the Rejected dot is a neutral hollow dot, there is no Namespace meta item, and the update observation links Open the run while the batch-stop observation carries the separator and the already-finished sentence. On Namespaces the reason carries no checked time. It holds only the namespace the host refused and says so with Applies to, because connection.capabilities checks one named namespace.
 
@@ -17,6 +17,7 @@ root#layout | departure | root-signed-out-rule
 root#signed-out-hosted-only | not-applicable | Not applicable under local trust
 root#one-connection-and-one-namespace | departure | root-signed-out-rule
 root#a-remembered-namespace-that-still-exists-and-still | departure | root-signed-out-rule
+root#one-connection-with-several-namespaces-which-shows-its | departure | root-signed-out-rule
 root#anything-else-which-shows-the-connection-chooser | departure | root-signed-out-rule
 connections#layout | departure | example-controls-removed, loading-reserves-a-typical-row-count, connections-capabilities-section-last
 connections#a-doctor-check-that-fails-such-as-tls | match
