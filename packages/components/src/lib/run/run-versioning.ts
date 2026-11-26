@@ -107,7 +107,5 @@ export function resetRunIdOf(
   description: Pick<WorkflowDescription, 'observation'>,
 ): string | undefined {
   const parsed = observation.safeParse(description.observation);
-  return parsed.success
-    ? parsed.data.workflowExtendedInfo?.resetRunId
-    : undefined;
+  return parsed.success ? parsed.data.workflowExtendedInfo : undefined;
 }

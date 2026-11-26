@@ -140,3 +140,8 @@ test('the script exits non-zero on a scratch file containing sampleRuns, and zer
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('the prototype reset run constant is residue, and the server field named as a key is not', () => {
+  assert.deepEqual(findResidue('const x = resetRunId;'), ['reset run id']);
+  assert.deepEqual(findResidue('z.looseObject({ resetRunId: text })'), []);
+});

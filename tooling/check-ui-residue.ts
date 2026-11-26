@@ -20,7 +20,8 @@ export const residuePatterns: { name: string; pattern: RegExp }[] = [
   { name: 'uncaptured run', pattern: /\bUncapturedRun\b/ },
   { name: 'chain workflow id', pattern: /\bchainWorkflowId\b/ },
   { name: 'run choices', pattern: /\brunChoices\b/ },
-  { name: 'reset run id', pattern: /\bresetRunId\b/ },
+  // The prototype's constant is a value; the server's own `resetRunId` field is named as a key (`resetRunId:`).
+  { name: 'reset run id', pattern: /\bresetRunId\b(?!\s*:)/ },
   { name: 'location hash', pattern: /\blocation\.hash\b/ },
   { name: 'host policy', pattern: /\bhostPolicy\b/ },
   { name: 'design notes literal', pattern: /(["'`])design-notes\1/ },
