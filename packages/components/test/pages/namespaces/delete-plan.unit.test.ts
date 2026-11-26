@@ -45,10 +45,8 @@ describe('describeDeletePlan', () => {
     }
   });
 
-  test('keeps only the limits the plan carries, because the irreversibility is one of the effects', () => {
-    expect(describeDeletePlan(plan(2)).limitations).toEqual([
-      'Apply is not atomic.',
-    ]);
+  test("leaves out the host's generic state-can-change line, and the irreversibility is one of the effects", () => {
+    expect(describeDeletePlan(plan(2)).limitations).toBeUndefined();
     expect(deletePlanCopy('lab').effects).toContain('This cannot be undone.');
   });
 });

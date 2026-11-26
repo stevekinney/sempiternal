@@ -350,7 +350,7 @@ test('[namespaces] has no layout problems on the connection namespaces route', a
   await assertNoOverlap(page);
 });
 
-test('[namespaces] the delete review names the namespace in its title, lists its state and what the plan does not cover, and says it cannot be undone as an effect', async ({
+test('[namespaces] the delete review names the namespace in its title, lists its state, and says it cannot be undone as an effect', async ({
   page,
 }) => {
   await open(
@@ -374,12 +374,10 @@ test('[namespaces] the delete review names the namespace in its title, lists its
   await expect(
     review.locator('.list', { hasText: 'If you apply it' }),
   ).toContainText('This cannot be undone.');
-  const uncovered = review.locator('.list', {
-    hasText: 'What this plan does not cover',
-  });
-  await expect(uncovered).toContainText('Apply is not atomic.');
-  await expect(uncovered).not.toContainText('cannot be undone');
-  // The state-can-change caveat is not repeated in every review.
+  // A delete plan carries only the host's generic state-can-change line, which the review leaves out
+  // like the Clusters and Nexus reviews do, so there is no empty section.
+  await expect(review).not.toContainText('What this plan does not cover');
+  await expect(review).not.toContainText('Apply is not atomic');
   await expect(review).not.toContainText('the state can still change');
 });
 

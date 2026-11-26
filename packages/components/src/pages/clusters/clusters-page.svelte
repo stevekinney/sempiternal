@@ -169,7 +169,13 @@
       caption="Clusters"
       columns={[
         { key: 'name', label: 'Cluster', rowHeader: true, monospace: true },
-        { key: 'role', label: 'Role', custom: true, optional: 'narrow' },
+        {
+          key: 'role',
+          label: 'Role',
+          custom: true,
+          optional: 'narrow',
+          tablet: true,
+        },
         { key: 'address', label: 'Address', custom: true, optional: true },
         { key: 'connection', label: 'Connection', custom: true },
         {
@@ -177,6 +183,7 @@
           label: 'Replication',
           custom: true,
           optional: true,
+          tablet: true,
         },
         { key: 'actions', label: 'Actions', custom: true },
       ]}

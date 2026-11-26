@@ -57,8 +57,9 @@ const stateWords: Record<number, string> = {
 
 /**
  * What the review shows for a delete: the state the plan was prepared against, then its lifetime and
- * digest, and the plan's own limits. The title already names the namespace, so no row repeats it, and
- * "cannot be undone" is one of the review's effects.
+ * digest. The title already names the namespace, so no row repeats it, and "cannot be undone" is one
+ * of the review's effects. A delete plan carries only the host's generic line that the state can
+ * change after the check, which the apply checklist already says, so the review leaves it out.
  */
 export function describeDeletePlan(plan: OperationPlan): PlanFacts {
   const facts = describeOperationPlan(plan);
@@ -67,7 +68,7 @@ export function describeDeletePlan(plan: OperationPlan): PlanFacts {
   )?.stateCode;
   const state = stateCode === undefined ? undefined : stateWords[stateCode];
   return withTargetFacts(
-    facts,
+    { ...facts, limitations: undefined },
     state === undefined ? [] : [{ term: 'State', definition: state }],
   );
 }

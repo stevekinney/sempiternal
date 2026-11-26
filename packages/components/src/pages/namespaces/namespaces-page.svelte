@@ -108,7 +108,12 @@
   const columns = [
     { key: 'name', label: 'Namespace', rowHeader: true },
     { key: 'state', label: 'State', custom: true },
-    { key: 'retention', label: 'Keeps runs', optional: 'narrow' as const },
+    {
+      key: 'retention',
+      label: 'Keeps runs',
+      optional: 'narrow' as const,
+      tablet: true,
+    },
     { key: 'archival', label: 'Archives to', custom: true, optional: true },
     {
       key: 'description',

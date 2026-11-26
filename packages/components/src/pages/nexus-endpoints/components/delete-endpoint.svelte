@@ -8,8 +8,6 @@
   import { getTemporalUiHost } from '../../../host/context.js';
   import {
     describeOperationPlan,
-    withTargetFacts,
-    type FactItem,
     type PlanFacts,
   } from '../../../lib/plan-facts.js';
   import { createDirectDispatch } from '../../../resources/direct-dispatch.svelte.js';
@@ -50,16 +48,9 @@
     }),
   );
 
+  /** The title names the endpoint and the version is sent with the apply, so no row repeats either. */
   function describe(plan: OperationPlan): PlanFacts {
-    const facts = describeOperationPlan(plan);
-    const evidence: FactItem[] = [
-      {
-        term: 'Version',
-        definition: `v${endpoint.version}, the version you reviewed`,
-      },
-      { term: 'Endpoint ID', definition: { type: 'code', value: endpoint.id } },
-    ];
-    return withTargetFacts(facts, evidence);
+    return describeOperationPlan(plan);
   }
 </script>
 

@@ -4,7 +4,8 @@
   // cell a link. A review opens in a drawer beside the list (`PlanReview`), never inside the table:
   // the row it belongs to is marked as the current row and nothing else is tinted. While a review
   // is open the table keeps its columns and drops the ones marked `optional`, so it stays a table
-  // at 1000px instead of stacking.
+  // at 1000px instead of stacking. Between 640px and 900px it drops the `tablet` columns even when
+  // no review is open, so a row's action is never clipped by the table's edge.
   import type { Snippet } from 'svelte';
   import { Link, Table } from '@lostgradient/cinder';
 
@@ -28,6 +29,11 @@
      * so the table stays a table. `'narrow'` hides it only below 1100px, `true` at every width.
      */
     optional?: boolean | 'narrow';
+    /**
+     * Hidden from 640px to 899px while the table is still a table, with or without a review open,
+     * so a row's whole action label is never clipped by the table's edge at tablet width.
+     */
+    tablet?: boolean;
   };
   const optionalOf = (column: Column) =>
     column.optional === 'narrow' ? 'narrow' : column.optional ? '' : undefined;
@@ -76,6 +82,7 @@
       <Table.Row>
         {#each columns as column (column.key)}<Table.HeaderCell
             data-optional={optionalOf(column)}
+            data-tablet={column.tablet ? '' : undefined}
             style={column.width ? `--column-width: ${column.width}` : undefined}
           >
             {column.label}
@@ -90,6 +97,7 @@
               as={column.rowHeader ? 'th' : 'td'}
               controls={column.controls ?? false}
               data-optional={optionalOf(column)}
+              data-tablet={column.tablet ? '' : undefined}
             >
               {#if cell && column.custom}{@render cell({
                   row,
@@ -172,6 +180,15 @@
   }
   @media (min-width: 900px) and (max-width: 1099px) {
     .fit :global(.cinder-table[data-reviewing-table] [data-optional='narrow']) {
+      display: none;
+    }
+  }
+  /* Between the stacking width and the width a review sits beside the list, the table is still a
+     table but has no room for every column beside a row's whole action label, so it drops the
+     columns marked `tablet`, with or without a review open. A table that has stacked keeps every
+     field. */
+  @media (min-width: 640px) and (max-width: 899px) {
+    .fit :global(.cinder-table:not([data-cinder-stack-card]) [data-tablet]) {
       display: none;
     }
   }

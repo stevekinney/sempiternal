@@ -37,7 +37,7 @@ connections#a-result-per-proposed-call-up-to-20 | match | the table lists only t
 connections#advertises-schedules | match | the footnote reads that Temporal advertises Schedules, which describes its software and not your access, as the prototype's footnote does
 connections#does-not-advertise-schedules | match | the footnote reads that Temporal does not advertise Schedules; the prototype draws only the advertising case
 namespaces#a-deletion-plan-that-expired-or-whose-namespace | match | the expired callout leads with the plain sentence and ends with CONFLICT as a small monospace suffix, as the changed callout does; the unproven check steps are not drawn (plan-review-checks-shown-only-as-proven)
-nexus-endpoints#an-update-rejected-because-the-endpoint-version-changed | departure | plan-review-endpoint-evidence, example-controls-removed, namespaces-breadcrumb-scope-is-unselected, prototype-annotation-chrome-not-shipped
+nexus-endpoints#an-update-rejected-because-the-endpoint-version-changed | departure | example-controls-removed, namespaces-breadcrumb-scope-is-unselected, prototype-annotation-chrome-not-shipped
 clusters#a-server-whose-cluster-cursor-repeats-which-the | departure | clusters-cursor-repeat-state-not-drawn
 command-journal#an-observation-that-matches-the-request-without-proving | match | the page intro says once that what Temporal shows is evidence now and not proof that the command caused it, and no entry repeats it
 command-journal#a-host-with-no-receipt-directory-so-starts | departure | kept-by-this-app-tab-local-history, journal-observed-entries-not-recorded

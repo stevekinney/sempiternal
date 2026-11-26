@@ -284,6 +284,43 @@ for (const target of pages) {
       ),
     ).toBe(true);
   });
+
+  test(`[plan-review] on ${target.id} at 768px the table is whole with no review open: it does not scroll and no row action touches its edge`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await installGatewayStub(page, target.handlers());
+    await visit(page, target.path);
+    const table = page.getByRole('table', { name: target.caption });
+    await expect(table).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: target.opener }),
+    ).toBeVisible();
+    const fit = await page.evaluate(() => {
+      const table = document.querySelector('table') as HTMLElement;
+      const frame = table.closest('.cinder-table-scroll') as HTMLElement | null;
+      const edge = (frame ?? table).getBoundingClientRect().right;
+      return {
+        stacked: table.hasAttribute('data-cinder-stacked'),
+        scrolls:
+          frame !== null &&
+          (frame.scrollWidth > frame.clientWidth ||
+            table.scrollWidth > table.clientWidth),
+        gaps: [...table.querySelectorAll('tbody tr')].map((row) => {
+          const button = row.querySelector(
+            'td:last-child button, th:last-child button',
+          );
+          return button === null
+            ? null
+            : edge - button.getBoundingClientRect().right;
+        }),
+      };
+    });
+    expect(fit.stacked).toBe(false);
+    expect(fit.scrolls).toBe(false);
+    for (const gap of fit.gaps)
+      if (gap !== null) expect(gap).toBeGreaterThanOrEqual(8);
+  });
 }
 
 test('[plan-review] the review is a panel beside the list at 900px and wider, and a modal sheet below', async ({

@@ -41,10 +41,6 @@
       "summary": "Example controls and sample-only captions (the unfiltered-attributes caption and the Worker version, example label) are not shipped; the pages read real data."
     },
     {
-      "id": "plan-review-endpoint-evidence",
-      "summary": "The Nexus endpoint delete review words the Version row with the real version (v4, the version you reviewed) and adds an Endpoint ID row, because the review carries the data it acts on instead of the prototype's sample wording."
-    },
-    {
       "id": "nexus-endpoint-name-links-to-detail",
       "summary": "The endpoint name in the Nexus endpoints list is a link to the read-only detail view the read-only-detail-views departure adds, so it takes Cinder's link style instead of the prototype's bold monospace text. The detail view shows the identity, version, handler, address, timestamps and a labelled description, and sits above the list."
     },
@@ -301,11 +297,11 @@
     },
     {
       "id": "plan-review-state-caveat-is-in-the-checks",
-      "summary": "The review does not print its own sentence that the state can still change before the dispatch; the apply checklist says the current state is read just before dispatch and a state that changed is refused with its own message. The host's plan still carries one limitation line of that kind ('Temporal can change a target after this precondition check. Apply is not atomic.'), which the review shows once under 'What this plan does not cover' because it is the plan's own text. v28 shows no such line, so whether to hide it is an open owner question."
+      "summary": "The review does not print its own sentence that the state can still change before the dispatch; the apply checklist says the current state is read just before dispatch and a state that changed is refused with its own message. The Namespaces delete review leaves out the host's generic limitation line of that kind, so no review states it and the 'What this plan does not cover' section appears only where a plan has a substantive limit, as v28 shows."
     },
     {
       "id": "plan-review-clusters-hides-role-when-narrow",
-      "summary": "While a review is open below 1100px the Clusters table hides its Role column as well as Address and Replication, which are the columns v28 hides. With the app's 'Review removing' label, the four remaining columns overflow the table's frame at 1000px and the button touches its edge. The Actions column still says 'This server' for the cluster the server is, so the role is not lost where it matters."
+      "summary": "While a review is open below 1100px the Clusters table hides its Role column as well as Address and Replication, which are the columns v28 hides. With the app's 'Review removing' label, the four remaining columns overflow the table's frame at 1000px and the button touches its edge. From 640px to 899px, with or without a review open, it also hides Replication, and the Namespaces table hides Keeps runs, so a row's action is not clipped at tablet width. The Actions column still says 'This server' for the cluster the server is, so the role is not lost where it matters."
     }
   ]
 }
