@@ -140,8 +140,50 @@ const storedRequest = z.strictObject({
 /** How many receipt files a listing reads at once. */
 const listReadConcurrency = 16;
 
-/** How many receipts one namespace may hold before a listing refuses and points to the exact ID. */
-const listReceiptLimit = 2000;
+/**
+ * How many receipt IDs a listing keeps in memory at once. A directory of any size is streamed
+ * name by name and only this many of the smallest IDs after the cursor are held, so a namespace
+ * with a long history lists page by page and never refuses.
+ */
+const listWindow = 256;
+
+/**
+ * Stream a directory's names and return the smallest `count` receipt IDs above `after`, in order.
+ * Only a start's own file counts: its acceptance beside it is the same receipt. Memory is bounded
+ * by `count`, whatever the directory holds.
+ */
+async function smallestReceiptIds(
+  path: string,
+  after: string | undefined,
+  count: number,
+  signal: AbortSignal,
+): Promise<string[]> {
+  const directory = await opendir(path).catch((error: unknown) => {
+    if (hasCode(error, 'ENOENT')) return undefined;
+    throw error;
+  });
+  if (!directory) return [];
+  const kept: string[] = [];
+  for await (const entry of directory) {
+    signal.throwIfAborted();
+    if (!entry.isFile() || !/^[0-9a-f]{64}\.json$/.test(entry.name)) continue;
+    const operationId = entry.name.slice(0, -5);
+    if (after !== undefined && operationId <= after) continue;
+    if (kept.length === count && operationId > (kept.at(-1) as string))
+      continue;
+    // Insert in order; the largest falls off once the window is full.
+    let low = 0;
+    let high = kept.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if ((kept[middle] as string) < operationId) low = middle + 1;
+      else high = middle;
+    }
+    kept.splice(low, 0, operationId);
+    if (kept.length > count) kept.pop();
+  }
+  return kept;
+}
 
 /**
  * Start receipts live in one directory per namespace, named by the namespace's digest, so a
@@ -310,52 +352,38 @@ export function installStoredReceipts(store: StartReceiptStore) {
       if (!(await checkDirectory(store.directory))) return { receipts: [] };
       const own = namespaceDirectory(store.directory, namespace);
       if (!(await checkDirectory(own))) return { receipts: [] };
-      const directory = await opendir(own).catch((error: unknown) => {
-        if (hasCode(error, 'ENOENT')) return undefined;
-        throw error;
-      });
-      if (!directory) return { receipts: [] };
-      const ids: string[] = [];
-      let scanned = 0;
-      for await (const entry of directory) {
-        context.signal.throwIfAborted();
-        // Only a start's own file counts: its acceptance beside it is the same receipt.
-        if (!entry.isFile() || !/^[0-9a-f]{64}\.json$/.test(entry.name))
-          continue;
-        if (++scanned > listReceiptLimit)
-          throw new TemporalOperationError({
-            code: 'CONFLICT',
-            operationId: list.descriptor.id,
-            message:
-              'This namespace holds more receipts than a listing reads. Read a receipt by its exact ID.',
-            outcome: 'not-dispatched',
-            retry: 'do-not-retry',
-          });
-        const operationId = entry.name.slice(0, -5);
-        if (after === undefined || operationId > after) ids.push(operationId);
-      }
       const receipts: StoredStartReceipt[] = [];
-      const ordered = ids.sort();
-      // Only this namespace's receipts are read, so a page load grows with this namespace's history
-      // and not with the whole store's. A bounded number are read together, and the answer is
-      // taken in the same sorted order, so the page, the cursor and the limit mean what they
-      // always did.
-      for (
-        let start = 0;
-        start < ordered.length;
-        start += listReadConcurrency
-      ) {
-        const summaries = await Promise.all(
-          ordered
-            .slice(start, start + listReadConcurrency)
-            .map((operationId) => summarize(operationId, namespace, context)),
+      // The names are streamed a window at a time, in sorted order after the cursor. A receipt that
+      // belongs to another endpoint or connection is skipped, so a window may not fill a page: the
+      // next window starts after the last ID of this one, until the page is full or the directory
+      // is exhausted. A page load grows with this namespace's history, never the whole store's.
+      let cursor = after;
+      for (;;) {
+        const names = await smallestReceiptIds(
+          own,
+          cursor,
+          Math.max(listWindow, limit + 1),
+          context.signal,
         );
-        for (const receipt of summaries) {
-          if (!receipt) continue;
-          if (receipts.length === limit)
-            return { receipts, cursor: receipts.at(-1)?.operationId };
-          receipts.push(receipt);
+        for (
+          let start = 0;
+          start < names.length;
+          start += listReadConcurrency
+        ) {
+          const summaries = await Promise.all(
+            names
+              .slice(start, start + listReadConcurrency)
+              .map((operationId) => summarize(operationId, namespace, context)),
+          );
+          for (const receipt of summaries) {
+            if (!receipt) continue;
+            if (receipts.length === limit)
+              return { receipts, cursor: receipts.at(-1)?.operationId };
+            receipts.push(receipt);
+          }
         }
+        if (names.length < Math.max(listWindow, limit + 1)) break;
+        cursor = names.at(-1);
       }
       return { receipts };
     }),

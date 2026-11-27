@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
+  digest,
   installStoredReceipts,
   namespaceDirectory,
   runWithStartReceipt,
@@ -165,22 +166,117 @@ test('a listing reads only its own namespace and counts a start once, so a direc
   }
 });
 
-test('a namespace with more receipts than a listing reads refuses and points to the exact ID, without reading any', async () => {
+/** Writes one valid stored start request straight into a namespace's directory. */
+async function writeReceipt(
+  own: string,
+  namespace: string,
+  index: number,
+  receiptEndpoint = endpoint,
+) {
+  const requestId = `${namespace}-request-${index}`;
+  const operationId = digest('workflow.start', endpoint, namespace, requestId);
+  await writeFile(
+    join(own, `${operationId}.json`),
+    JSON.stringify({
+      receipt: { operationId, requestId },
+      target: {
+        context: 'local',
+        namespace,
+        workflowId: `${namespace}-workflow-${index}`,
+      },
+      endpoint: receiptEndpoint,
+      fingerprint: digest(requestId),
+    }),
+    { mode: 0o600 },
+  );
+  return operationId;
+}
+
+async function page(
+  directory: string,
+  namespace: string,
+  limit: number,
+  after?: string,
+) {
+  const executor = createOperationExecutor(
+    installStoredReceipts({ directory, endpoint, principal }),
+  );
+  const answer = await executor.execute(
+    'receipt.list',
+    { namespace, limit, ...(after ? { after } : {}) },
+    scope,
+    request,
+  );
+  if (!answer.ok) throw new Error(answer.error.message);
+  return storedReceiptOperations.list.output.parse(answer.data);
+}
+
+test('a namespace with more than two thousand receipts lists its first page and the next, and every receipt once', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'temporal-listing-limit-'));
   try {
     const own = namespaceDirectory(directory, 'crowded');
     await mkdir(own, { recursive: true, mode: 0o700 });
-    for (let index = 0; index < 2001; index += 1)
-      await writeFile(
-        join(own, `${index.toString(16).padStart(64, '0')}.json`),
-        '',
-        { mode: 0o600 },
+    const ids: string[] = [];
+    for (let index = 0; index < 2100; index += 1)
+      ids.push(await writeReceipt(own, 'crowded', index));
+    ids.sort();
+    const first = await page(directory, 'crowded', 100);
+    assert.deepEqual(
+      first.receipts.map((receipt) => receipt.operationId),
+      ids.slice(0, 100),
+      'the first page is the smallest hundred IDs',
+    );
+    assert.equal(first.cursor, ids[99]);
+    const second = await page(directory, 'crowded', 100, first.cursor);
+    assert.deepEqual(
+      second.receipts.map((receipt) => receipt.operationId),
+      ids.slice(100, 200),
+      'the next page starts after the cursor',
+    );
+    // The cursor walks the whole history, with nothing refused and nothing twice.
+    const seen: string[] = [];
+    let after: string | undefined;
+    for (let pages = 0; pages < 30; pages += 1) {
+      const next = await page(directory, 'crowded', 100, after);
+      seen.push(...next.receipts.map((receipt) => receipt.operationId));
+      if (next.cursor === undefined) break;
+      after = next.cursor;
+    }
+    assert.deepEqual(seen, ids);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('a page fills even when most of the receipts nearest the cursor belong to another endpoint', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'temporal-listing-skip-'));
+  try {
+    const own = namespaceDirectory(directory, 'mixed');
+    await mkdir(own, { recursive: true, mode: 0o700 });
+    const mine: string[] = [];
+    // Two thirds are another endpoint's, so one window of IDs holds fewer than a page of this one's.
+    for (let index = 0; index < 1500; index += 1) {
+      const foreign = index % 3 !== 0;
+      const id = await writeReceipt(
+        own,
+        'mixed',
+        index,
+        foreign ? 'grpc://elsewhere:7233' : endpoint,
       );
-    const answer = await list(directory, 'crowded');
-    assert.equal(answer.ok, false);
-    if (answer.ok) return;
-    assert.equal(answer.error.code, 'CONFLICT');
-    assert.match(answer.error.message, /exact ID/);
+      if (!foreign) mine.push(id);
+    }
+    mine.sort();
+    const seen: string[] = [];
+    let after: string | undefined;
+    for (let pages = 0; pages < 40; pages += 1) {
+      const next = await page(directory, 'mixed', 100, after);
+      if (next.cursor !== undefined)
+        assert.equal(next.receipts.length, 100, 'a page with a cursor is full');
+      seen.push(...next.receipts.map((receipt) => receipt.operationId));
+      if (next.cursor === undefined) break;
+      after = next.cursor;
+    }
+    assert.deepEqual(seen, mine);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
