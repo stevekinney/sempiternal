@@ -299,11 +299,6 @@ export function orderEdges(
     .map(({ edge }) => edge);
 }
 
-export const shortRun = (runId: string) => `…${runId.slice(-6)}`;
-
-/** A short run id inside a sentence: a word joiner keeps the ellipsis on the same line as the digits. */
-export const shortRunInline = (runId: string) => `…\u2060${runId.slice(-6)}`;
-
 const statusWords: Record<WorkflowDescription['status'], string> = {
   unspecified: 'Unknown',
   unknown: 'Unknown',

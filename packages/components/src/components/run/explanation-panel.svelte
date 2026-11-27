@@ -137,7 +137,9 @@
                     ? `, attempt ${item.attempt}${allowed ? ` of ${allowed}` : allowed === 0 ? ', retries without limit' : ''}`
                     : ''}
                 </span>
-                {#if item.eventId}<code>#{item.eventId}</code>{/if}
+                {#if item.eventId}<span class="event-number">
+                    Event <code>#{item.eventId}</code>
+                  </span>{/if}
               </span>
               {#if item.kind === 'nexus' && nexusFailure(item.eventId)}
                 <span class="failure">
@@ -193,7 +195,9 @@
         <GroupedList>
           {#each cited as event (event.eventId)}
             <GroupedListItem href={eventHref(event.eventId)}>
-              {#snippet lead()}<code>#{event.eventId}</code>{/snippet}
+              {#snippet lead()}<span class="event-number stacked">
+                  <span class="kind">Event</span><code>#{event.eventId}</code>
+                </span>{/snippet}
               {#snippet title()}{eventLabel(event.type)}{/snippet}
               {#snippet subtitle()}{eventSeconds(event) === undefined
                   ? ''
@@ -257,5 +261,19 @@
   }
   code {
     font-family: var(--cinder-font-mono);
+  }
+  /* An Event's number carries its kind: "Event #2" in a sentence, and the word over the number in
+     the list's lead column. */
+  .event-number {
+    white-space: nowrap;
+  }
+  .event-number.stacked {
+    display: inline-grid;
+    justify-items: start;
+  }
+  .event-number .kind {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-xs);
+    line-height: var(--cinder-leading-snug);
   }
 </style>

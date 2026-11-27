@@ -7,6 +7,14 @@ type Finding = string;
 
 export type OverlapOptions = {
   /**
+   * A recorded tolerance (2026-11-26), asked for by exactly two Executions states and waiting for
+   * the owner's approval: `rows-selected` and `rows-partly-selected`, which are read at the end of a
+   * page longer than the phone viewport, where the sticky header covers whatever rows have scrolled
+   * under it. No scroll position can clear that: with a header that holds to the top and rows under
+   * it, some row always sits beneath the header's controls, and `scroll-padding` only moves what a
+   * page scrolls *to*, not the rows above it. Every other state is read from the top and checked in
+   * full.
+   *
    * For a page that is read scrolled (a state about the end of the page): content that has scrolled
    * partly beneath the sticky header at the top is covered by design, as it is whenever a person
    * scrolls. Only that pair is let be: an in-flow control against a header pinned to the top. A

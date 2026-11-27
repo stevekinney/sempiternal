@@ -6,7 +6,6 @@ import {
   queryEquals,
   rowAttribute,
   rowDuration,
-  shortRun,
   statusWord,
   toRow,
   type SearchEntry,
@@ -79,7 +78,6 @@ describe('row model', () => {
   it('names a run by its last six characters and keys it by its exact reference', () => {
     const row = toRow(entryWith({}), 2_000_000);
     expect(row.run).toBe('…abcdef');
-    expect(shortRun('x'.repeat(30) + '123456')).toBe('…123456');
     expect(row.status).toBe('Running');
     expect(row.id).toContain('order-1');
     expect(row.id).toContain('00000000-0000-4000-8000-000000abcdef');

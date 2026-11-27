@@ -230,6 +230,15 @@
     font-weight: var(--cinder-font-normal);
     line-height: var(--cinder-leading-snug);
   }
+  /* The status badge belongs to the line that names the type, not to the muted kind line above it.
+     Cinder starts the badge at the top of the title, which beside the title is the kind line, so
+     it sits at the bottom, level with the type. On a phone Cinder gives the badge a line of its own
+     under the title, where this has no effect. */
+  :global(
+    .run-title .cinder-page-header__status[data-cinder-placement='inline']
+  ) {
+    align-self: flex-end;
+  }
   /* The placeholder holds the title's line, so the header does not move when the type arrives. */
   .title-placeholder {
     display: inline-block;

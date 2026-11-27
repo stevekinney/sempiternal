@@ -17,7 +17,8 @@
   import { getTemporalUiHost } from '../../../host/context.js';
   import { resolveLink } from '../../../host/links.js';
   import { createGatedRead } from '../resources/gated-read.svelte.js';
-  import { durationText, shortRun, statusWord } from '../lib/execution-rows.js';
+  import { shortRun } from '../../../lib/run/identifiers.js';
+  import { durationText, statusWord } from '../lib/execution-rows.js';
   import {
     listStandaloneActivities,
     listStandaloneNexus,

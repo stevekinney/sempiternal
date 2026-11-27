@@ -10,7 +10,7 @@
     Link,
     Section,
   } from '@lostgradient/cinder';
-  import { shortRun } from '../../lib/run/identifiers.js';
+  import RunIdentifier from '../run-identifier.svelte';
   import type { RunVersioning } from '../../lib/run/run-versioning.js';
 
   type Fact = {
@@ -108,14 +108,7 @@
   </span>
 {/snippet}
 {#snippet runValue()}
-  <span class="identifier">
-    <code title={runId}>{shortRun(runId)}</code>
-    <CopyButton
-      value={runId}
-      label="Copy the run ID"
-      copiedLabel="Run ID copied"
-    />
-  </span>
+  <RunIdentifier {runId} />
 {/snippet}
 
 {#snippet groups()}

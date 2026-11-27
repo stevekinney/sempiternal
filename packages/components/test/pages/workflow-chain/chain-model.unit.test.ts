@@ -11,10 +11,7 @@ import {
   limitsCanReadFurther,
   traceStoppedCopy,
 } from '../../../src/pages/workflow-chain/lib/trace-copy.js';
-import {
-  historyNote,
-  buildNote,
-} from '../../../src/pages/workflow-chain/lib/run-notes.js';
+import { buildNote } from '../../../src/pages/workflow-chain/lib/run-notes.js';
 import { traceLimitOf } from '../../../src/pages/workflow-chain/lib/trace-limits.js';
 import { workflowIdQuery } from '../../../src/pages/workflow-chain/lib/query.js';
 import { describe, execution, runId } from './support.js';
@@ -125,8 +122,6 @@ suite('buildChain', () => {
     );
     expect(runs.at(-1)?.build.kind).toBe('aged-out');
     expect(buildChanges(runs)).toHaveLength(1);
-    // The callout that names aged-out runs says so once; no run repeats it.
-    expect(historyNote(runs.at(-1)!)).toBeUndefined();
   });
 
   test('no run repeats what a callout says once, or names the Event that closed it', () => {
@@ -134,8 +129,7 @@ suite('buildChain', () => {
       { number: 1, build: 'a', events: 9 },
       { number: 2, build: 'a', events: 9 },
     ]);
-    for (const run of runs) expect(historyNote(run)).toBeUndefined();
-    expect(historyNote({ ...runs[0]!, status: 'running' })).toBe('Still open');
+    for (const run of runs) expect(buildNote(run)).toBeUndefined();
   });
 
   test('a description that failed for another reason names the code', () => {

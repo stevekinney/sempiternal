@@ -244,7 +244,7 @@
       closed:
         item.observation.state === 'observed'
           ? closedText(item.observation.data.closeTime)
-          : '',
+          : undefined,
       unavailableCode:
         item.observation.state === 'unavailable'
           ? item.observation.code
@@ -659,9 +659,11 @@
               {:else}
                 <span class="wrap">
                   <StatusBadge word={String(value)} />
-                  <span class="closed">
-                    {String(row.closed)}
-                  </span>
+                  {#if row.closed !== undefined}
+                    <span class="closed">
+                      {String(row.closed)}
+                    </span>
+                  {/if}
                 </span>
               {/if}
             {/snippet}

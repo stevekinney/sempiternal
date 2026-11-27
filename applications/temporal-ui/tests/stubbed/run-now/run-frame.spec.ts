@@ -80,6 +80,46 @@ test('[run-frame] the title names its kind in a muted line above the monospace w
   expect(parts?.kindAbove).toBe(true);
 });
 
+test('[run-frame] the status badge is level with the workflow type beside the title, and under the type on a phone, never beside the kind line', async ({
+  page,
+}) => {
+  await openRun(page, scenarios.open);
+  const measure = () =>
+    page.evaluate(() => {
+      const title = document.querySelector('[data-run-header] h1');
+      const type = title?.querySelector('code')?.getBoundingClientRect();
+      const kind = title?.querySelector('.kind')?.getBoundingClientRect();
+      const badge = document
+        .querySelector('[data-run-header] .cinder-badge')
+        ?.getBoundingClientRect();
+      if (!type || !kind || !badge) return undefined;
+      return {
+        middle: badge.top + badge.height / 2,
+        typeTop: type.top,
+        typeBottom: type.bottom,
+        kindBottom: kind.bottom,
+        badgeTop: badge.top,
+      };
+    });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const wide = await measure();
+  expect(wide).toBeDefined();
+  if (wide === undefined) return;
+  // Level with the type: the badge's centre is within a quarter of the type's height of the type's
+  // centre, so a badge beside the muted kind line above it fails.
+  const typeMiddle = (wide.typeTop + wide.typeBottom) / 2;
+  expect(Math.abs(wide.middle - typeMiddle)).toBeLessThanOrEqual(
+    (wide.typeBottom - wide.typeTop) / 4,
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  const narrow = await measure();
+  expect(narrow).toBeDefined();
+  if (narrow === undefined) return;
+  // Cinder gives a phone's badge a line of its own under the title: under the type, not beside the
+  // muted kind line.
+  expect(narrow.badgeTop).toBeGreaterThanOrEqual(narrow.typeBottom - 2);
+});
+
 test('[run-frame] the status is derived once: an open run with no worker is Running in the header and warned about in the body, and a paused run is Paused in both', async ({
   page,
 }) => {

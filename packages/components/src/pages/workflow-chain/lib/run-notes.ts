@@ -1,13 +1,7 @@
-// The sentences under a run on the rail. Each one says something the response established.
+// The sentence under a run on the rail. It says something the response established. How far the
+// trace read, which runs aged out of retention and that a run is still open are said once, by the
+// callouts and the status badge, not under every run they apply to.
 import type { ChainRun } from './chain-model.js';
-
-/**
- * What is true of this run alone. How far the trace read, and which runs aged out of retention,
- * are said once by the callouts that count them, not under every run they apply to.
- */
-export function historyNote(run: ChainRun): string | undefined {
-  return run.status === 'running' ? 'Still open' : undefined;
-}
 
 /** What is known about the build when the run has none to show. */
 export function buildNote(run: ChainRun): string | undefined {

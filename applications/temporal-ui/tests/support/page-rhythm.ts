@@ -31,13 +31,19 @@
 //                  column of the table has 80px or more of unused width. Measured at 1280 and 1024.
 //
 //   R6 composition: one control per action (no two buttons with the same name in one block of the
-//                  page) and no empty group of options (the section that offers it says why, once).
-//                  Measured at 390 and 1280.
+//                  page), no empty group of options (the section that offers it says why, once), and
+//                  a status badge is never followed by its own paraphrase (Running, then "still
+//                  open"): each fact is said once. Measured at 390 and 1280.
 //   R7 kinds:      an identifier that titles the page or a stacked card carries its kind, as words in
 //                  the same heading or cell (Workflow, Namespace, Workflow ID), so a bare monospace
-//                  title fails. Measured at 390 and 1280.
+//                  title fails. A status badge drawn beside a title sits level with the identifier,
+//                  never with the kind line above it, and an Event number (#2) has the word Event
+//                  beside it. Measured at 390 and 1280.
 //
-// Exemptions are named and dated in `exemptions` below, and each carries its reason.
+// Exemptions are named and dated in `exemptions` below, and each carries its reason. The one overlap
+// tolerance, for two Executions states read at the end of a page under the phone's sticky header, is
+// recorded in `layout-assertions.ts` (`contentMayScrollUnderHeader`, 2026-11-26) and waits for the
+// owner's approval.
 //
 // The check reads layout, so it runs in light only: colour does not move anything.
 
@@ -426,6 +432,38 @@ function findViolations(input: {
     }
   }
 
+  // R6, one fact once: a status badge is not followed by a sentence that says the same thing.
+  if (rules.includes('R6')) {
+    const paraphrases: Record<string, RegExp> = {
+      running: /^(still )?(open|running|in progress|active|ongoing)\b/i,
+    };
+    const normalize = (text: string | null) =>
+      (text ?? '').trim().replace(/\s+/g, ' ');
+    for (const badge of main.querySelectorAll('[data-status-badge]')) {
+      if (!visible(badge) || !inColumn(badge, 'R6')) continue;
+      const word = normalize(badge.textContent).toLowerCase();
+      const following: string[] = [];
+      for (const start of [badge, badge.parentElement]) {
+        let next = start?.nextElementSibling ?? null;
+        for (let count = 0; next !== null && count < 2; count += 1) {
+          if (visible(next)) following.push(normalize(next.textContent));
+          next = next.nextElementSibling;
+        }
+      }
+      const paraphrase = paraphrases[word];
+      const repeated = following.find(
+        (text) =>
+          text.toLowerCase() === word ||
+          (paraphrase !== undefined && paraphrase.test(text)),
+      );
+      if (repeated !== undefined)
+        fail(
+          'R6',
+          `the status badge "${normalize(badge.textContent)}" is followed by "${repeated.slice(0, 40)}", which says it again; a fact is said once`,
+        );
+    }
+  }
+
   // R7: a title that is an identifier says what kind of thing it names.
   if (rules.includes('R7')) {
     const titles = [
@@ -464,6 +502,73 @@ function findViolations(input: {
         fail(
           'R7',
           `${describe(title)} is an identifier with no kind beside it; say what it names (Workflow, Namespace, Activity) in words outside the monospace`,
+        );
+    }
+  }
+
+  // R7, a status badge beside a title is level with the identifier, not the kind line above it.
+  if (rules.includes('R7')) {
+    for (const status of main.querySelectorAll(
+      '[data-cinder-placement="inline"]',
+    )) {
+      const title = status
+        .closest('.cinder-page-header__title-line')
+        ?.querySelector('h1');
+      if (!title || !visible(status) || !visible(title)) continue;
+      const badge = status.getBoundingClientRect();
+      const box = title.getBoundingClientRect();
+      // On a phone the badge is drawn under the title, not beside it, and the title's own line is
+      // above it, so only a badge that shares the title's rows is measured.
+      if (badge.top >= box.bottom - 1) continue;
+      const lines: DOMRect[] = [];
+      const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const parent = node.parentElement;
+        if (
+          parent === null ||
+          !visible(parent) ||
+          (node.textContent ?? '').trim() === '' ||
+          !/mono/i.test(getComputedStyle(parent).fontFamily)
+        )
+          continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        lines.push(...range.getClientRects());
+      }
+      if (lines.length === 0) continue;
+      // Level means the badge's centre is within a quarter of a line of the identifier's centre: the
+      // edge of the line box is not enough, since the kind line above it ends there.
+      const middle = badge.top + badge.height / 2;
+      if (
+        !lines.some(
+          (line) =>
+            Math.abs(middle - (line.top + line.height / 2)) <= line.height / 4,
+        )
+      )
+        fail(
+          'R7',
+          `${describe(status)} sits at y=${round(middle)}, beside the kind line and not level with the identifier (${lines.map((line) => `${round(line.top)}-${round(line.bottom)}`).join(', ')}) it describes`,
+        );
+    }
+    // An Event number is a bare identifier too: the word Event is beside it, in the same line or
+    // stacked over it.
+    for (const number of main.querySelectorAll('code, span, a')) {
+      if (
+        number.children.length > 0 ||
+        !/^#\d+$/.test((number.textContent ?? '').trim()) ||
+        !visible(number) ||
+        !inColumn(number, 'R7')
+      )
+        continue;
+      const holder = number.parentElement;
+      const words = (holder?.textContent ?? '').replace(
+        (number.textContent ?? '').trim(),
+        '',
+      );
+      if (holder === null || !/\bevent\b/i.test(words))
+        fail(
+          'R7',
+          `${describe(number)} is an Event number with no kind beside it; write Event #n`,
         );
     }
   }

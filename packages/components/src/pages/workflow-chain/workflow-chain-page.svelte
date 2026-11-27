@@ -25,15 +25,15 @@
   import StatusBadge from '../../components/status-badge.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
+  import { shortRun, shortRunInline } from '../../lib/run/identifiers.js';
   import { localTime } from '../../lib/time.js';
+  import RunIdentifier from '../../components/run-identifier.svelte';
   import RunLine from './components/run-line.svelte';
   import {
     buildChain,
     buildChanges,
     buildSpans,
     orderEdges,
-    shortRun,
-    shortRunInline,
     statusWord,
     traceFacts,
     usesBuilds,
@@ -246,17 +246,19 @@
       const href = link('run-now', { workflowId, runId: newestRunId });
       items.push({
         term: 'Current run',
-        definition: { type: 'identifier', value: newestRunId },
+        definition: currentRun,
         ...(href === undefined ? {} : { href }),
       });
     }
-    items.push({
-      term: 'Events across all runs',
-      definition:
-        knownEvents.length === chain.length
-          ? String(eventTotal)
-          : `${eventTotal} in the ${knownEvents.length} runs that report a count`,
-    });
+    // A chain of one run has its count on that run's line, so the total would say it twice.
+    if (chain.length > 1)
+      items.push({
+        term: 'Events across all runs',
+        definition:
+          knownEvents.length === chain.length
+            ? String(eventTotal)
+            : `${eventTotal} in the ${knownEvents.length} runs that report a count`,
+      });
     if (hasBuilds) {
       items.push({ term: 'Build changes', definition: changesSnippet });
       items.push({
@@ -526,6 +528,15 @@
   >
     <path d="M4 6h16M4 12h16M4 18h10" />
   </svg>
+{/snippet}
+{#snippet currentRun()}
+  {#if newestRunId !== undefined}
+    <RunIdentifier
+      runId={newestRunId}
+      copyLabel="Copy Current run"
+      copiedLabel="Current run copied"
+    />
+  {/if}
 {/snippet}
 {#snippet runsSnippet()}
   {chain.length}{#if allContinued}, each one but the last

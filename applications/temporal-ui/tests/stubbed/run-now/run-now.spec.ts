@@ -243,7 +243,7 @@ const closedCases: {
   {
     scenario: scenarios.continuedAsNew,
     headline: 'Continued as new after 2.2 s',
-    rows: [['Continued into', 'c0ffee00']],
+    rows: [['Continued into', '…000002']],
     absent: ['Failure', 'Result', 'Retry state'],
   },
 ];

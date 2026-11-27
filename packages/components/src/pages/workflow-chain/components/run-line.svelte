@@ -5,7 +5,7 @@
   import { Badge, Text } from '@lostgradient/cinder';
   import StatusBadge from '../../../components/status-badge.svelte';
   import { statusWord, type ChainRun } from '../lib/chain-model.js';
-  import { buildNote, historyNote } from '../lib/run-notes.js';
+  import { buildNote } from '../lib/run-notes.js';
 
   let {
     run,
@@ -16,7 +16,6 @@
     hideStatus?: boolean;
   } = $props();
 
-  const history = $derived(historyNote(run));
   const note = $derived(buildNote(run));
 </script>
 
@@ -35,9 +34,6 @@
       </Text>
     {/if}
   </div>
-  {#if history !== undefined}
-    <Text variant="caption" as="span">{history}</Text>
-  {/if}
   {#if note !== undefined}
     <Text variant="caption" as="span">
       {note}

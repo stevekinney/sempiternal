@@ -30,6 +30,7 @@
     type ResultStatus,
   } from '../../lib/run/result-copy.js';
   import ReadFailure from '../read-failure.svelte';
+  import RunIdentifier from '../run-identifier.svelte';
   import StatusBadge from '../status-badge.svelte';
   import type {
     WorkflowDescription,
@@ -121,7 +122,7 @@
       const next = runLink('run-now', result.nextExecution);
       items.push({
         term: 'Continued into',
-        definition: { type: 'identifier', value: result.nextExecution.runId },
+        definition: continuedInto,
         ...(next === undefined ? {} : { href: next }),
       });
     }
@@ -147,7 +148,24 @@
   const stoppedHref = $derived(
     followed === undefined ? undefined : runLink('run-now', followed),
   );
+  const continuedRunId = $derived(
+    result !== undefined &&
+      'nextExecution' in result &&
+      result.nextExecution !== undefined
+      ? result.nextExecution.runId
+      : undefined,
+  );
 </script>
+
+{#snippet continuedInto()}
+  {#if continuedRunId !== undefined}
+    <RunIdentifier
+      runId={continuedRunId}
+      copyLabel="Copy Continued into"
+      copiedLabel="Continued into copied"
+    />
+  {/if}
+{/snippet}
 
 <div class="result" data-closed-result>
   {#if reading.initialError}

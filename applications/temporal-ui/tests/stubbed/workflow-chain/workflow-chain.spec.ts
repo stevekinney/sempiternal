@@ -205,10 +205,25 @@ test('[workflow-chain] a chain that is still running shows its Current run and a
   await expect(newest).toContainText(
     'Build not known yet: this run has not completed a workflow task',
   );
-  await expect(newest).toContainText('Still open');
+  // A running run says so once, by its badge: no sentence under it says it again.
+  await expect(newest).not.toContainText('Still open');
   await expect(
     timeline(page).locator(`[data-run-id="${runIdOf(1)}"]`),
   ).not.toContainText('Current run');
+});
+
+test('[workflow-chain] a chain of one run says its event count once, on the run, and names the run the way every other page does', async ({
+  page,
+}) => {
+  await open(page, { runs: [{ number: 1, status: 'running', events: 3 }] });
+  const rail = page.getByRole('complementary', { name: 'Chain details' });
+  await expect(
+    timeline(page).locator(`[data-run-id="${runIdOf(1)}"]`),
+  ).toContainText('3 events');
+  await expect(rail).not.toContainText('Events across all runs');
+  // The rail's Current run is the same short id as the timeline's run, with the whole id on hover.
+  await expect(rail.getByText(shortOf(1))).toBeVisible();
+  await expect(rail.getByText(shortOf(1))).toHaveAttribute('title', runIdOf(1));
 });
 
 test('[workflow-chain] a run that has not completed a workflow task says its build is not known and draws no build change', async ({

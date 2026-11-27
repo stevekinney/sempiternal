@@ -188,6 +188,60 @@ test('[harness] R7 fails on a monospace title with no kind beside it and passes 
   await assertPageRhythm(browser, ['R7']);
 });
 
+test('[harness] R7 fails on a status badge level with the kind line and passes once it is level with the identifier', async ({
+  page: browser,
+}) => {
+  const header = (align: string) =>
+    `<!doctype html><main><div class="cinder-page-header__title-line" style="display:flex;align-items:flex-start;gap:12px"><h1 style="margin:0;font-size:32px;line-height:1.2"><span style="display:block;font-size:14px;line-height:1.3">Workflow type</span><code style="font-family:monospace">uiScratchWorkflow</code></h1><div data-cinder-placement="inline" style="align-self:${align};min-height:38px;display:flex;align-items:center"><span style="font-size:12px">Running</span></div></div></main>`;
+  await browser.setContent(header('flex-start'));
+  await expect(assertPageRhythm(browser, ['R7'])).rejects.toThrow(
+    /beside the kind line and not level with the identifier/,
+  );
+  await browser.setContent(header('flex-end'));
+  await assertPageRhythm(browser, ['R7']);
+  // A badge on a line of its own under the title, as on a phone, is not beside it.
+  await browser.setContent(
+    `<!doctype html><main><div class="cinder-page-header__title-line"><h1 style="margin:0"><span style="display:block">Workflow type</span><code style="font-family:monospace">uiScratchWorkflow</code></h1><div data-cinder-placement="inline"><span>Running</span></div></div></main>`,
+  );
+  await assertPageRhythm(browser, ['R7']);
+});
+
+test('[harness] R7 fails on an Event number with no kind and passes with the word Event beside it', async ({
+  page: browser,
+}) => {
+  await browser.setContent(
+    '<!doctype html><main><h1>Run</h1><p>scheduled <code>#2</code></p></main>',
+  );
+  await expect(assertPageRhythm(browser, ['R7'])).rejects.toThrow(
+    /Event number with no kind/,
+  );
+  await browser.setContent(
+    '<!doctype html><main><h1>Run</h1><p>scheduled <span>Event <code>#2</code></span></p><span><span>Event</span><code>#1</code></span></main>',
+  );
+  await assertPageRhythm(browser, ['R7']);
+});
+
+test('[harness] R6 fails on a status badge followed by its own paraphrase and passes when it is not', async ({
+  page: browser,
+}) => {
+  const row = (after: string) =>
+    `<!doctype html><main><div><span data-status-badge>Running</span>${after}</div></main>`;
+  await browser.setContent(row('<span>still open</span>'));
+  await expect(assertPageRhythm(browser, ['R6'])).rejects.toThrow(
+    /status badge .{0,4}Running.{0,4} is followed by .{0,6}still open/,
+  );
+  await browser.setContent(row('<span>Still open</span>'));
+  await expect(assertPageRhythm(browser, ['R6'])).rejects.toThrow(
+    /says it again/,
+  );
+  await browser.setContent(
+    '<!doctype html><main><div><span data-status-badge>Completed</span><span>closed 1:14:46 AM</span></div></main>',
+  );
+  await assertPageRhythm(browser, ['R6']);
+  await browser.setContent(row('<span>2 events</span>'));
+  await assertPageRhythm(browser, ['R6']);
+});
+
 test('[harness] R1b measures a disclosure in the column as a block, so the blocks either side of it are not read as one gap that holds its height', async ({
   page: browser,
 }) => {

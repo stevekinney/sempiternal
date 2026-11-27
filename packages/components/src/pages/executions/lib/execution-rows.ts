@@ -8,6 +8,7 @@ import {
 } from 'temporal-web';
 import { interpretPayload } from 'temporal-web/codecs';
 import type { z } from 'zod';
+import { shortRun } from '../../../lib/run/identifiers.js';
 import type { searchWorkflows } from '../operations.js';
 
 export type SearchEntry = z.output<
@@ -30,11 +31,6 @@ export function statusWord(status: string): string {
   return Object.hasOwn(statusWords, status)
     ? (statusWords[status] as string)
     : 'Unknown';
-}
-
-/** The last six characters of a Run ID, which is how the table names a run. */
-export function shortRun(runId: string): string {
-  return `…${runId.slice(-6)}`;
 }
 
 /** A length of time the way the design writes it: 840 ms, 2.40 s, 14 min, 3 h, 6 days. */

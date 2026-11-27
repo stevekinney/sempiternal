@@ -121,8 +121,8 @@ describe('project status model', () => {
     });
   });
 
-  test('a run that has not closed says it is still open', () => {
-    expect(closedText(undefined)).toBe('still open');
+  test('a run that has not closed says nothing, because its status badge says it is open', () => {
+    expect(closedText(undefined)).toBeUndefined();
     expect(closedText({ seconds: '1795600060', nanos: 0 })).toMatch(
       /^closed \d{1,2}:\d{2}:\d{2} [AP]M$/,
     );

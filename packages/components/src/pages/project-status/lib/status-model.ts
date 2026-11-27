@@ -213,11 +213,14 @@ export function queueFindings(diagnosis: {
   };
 }
 
-/** `closed 1:14:46 AM` or `still open`, from a run's own close time. */
+/**
+ * `closed 1:14:46 AM`, from a run's own close time. A run with none is open, which its status
+ * badge already says, so there is no sentence for it.
+ */
 export function closedText(
   closeTime: { seconds: string; nanos: number } | undefined,
-): string {
-  if (closeTime === undefined) return 'still open';
+): string | undefined {
+  if (closeTime === undefined) return undefined;
   return `closed ${localTime(Number(closeTime.seconds) * 1000 + closeTime.nanos / 1_000_000, true)}`;
 }
 
