@@ -573,7 +573,12 @@ for (const state of states) {
           await settle(page, state.keepDialogScroll, state.endOfPage);
           // A dialog covers the viewport, so it is captured as the viewport shows it.
           const modal = (await page.locator('dialog[open]').count()) > 0;
-          if (!modal) await assertNoOverlap(page);
+          // A state read at the end of the page is scrolled, so a row under the sticky header at the
+          // top is covered as it is for a person scrolling; the docked bar is checked as always.
+          if (!modal)
+            await assertNoOverlap(page, {
+              contentMayScrollUnderHeader: state.endOfPage === true,
+            });
           await page.screenshot({
             path: testInfo.outputPath(
               `executions-${state.name}-${viewport.name}-${colorScheme}.png`,

@@ -41,6 +41,27 @@
 
   let drawerOpen = $state(false);
   let menuAnchor = $state<HTMLElement | null>(null);
+  let header = $state<HTMLElement | null>(null);
+
+  // On a phone the header is pinned to the top, so a control the page scrolls to (a focused field,
+  // a link to a section, a control scrolled into view) must stop below it and not under it. The
+  // document keeps room for the header's own height as scroll padding, read from the header so it
+  // follows its wrapping.
+  $effect(() => {
+    if (header === null) return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() =>
+      root.style.setProperty(
+        '--shell-header-height',
+        `${header?.getBoundingClientRect().height ?? 0}px`,
+      ),
+    );
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--shell-header-height');
+    };
+  });
 
   // Opening a page closes the drawer, and so does widening the window past the phone layout.
   $effect(() => {
@@ -58,7 +79,7 @@
 </script>
 
 <div class="shell" data-review={reviewPanel.open ? '' : undefined}>
-  <header class="top">
+  <header class="top" bind:this={header}>
     <div class="brand">
       <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
         <circle
@@ -171,8 +192,14 @@
     border-block-end: var(--cinder-border-width) solid
       var(--cinder-border-muted);
   }
-  /* On a phone the header stays in view for the whole page. */
+  /* On a phone the header stays in view for the whole page, and the page scrolls to a control below
+     it: the room the header takes, and a small step more, is kept as scroll padding. */
   @media (max-width: 899px) {
+    :global(html) {
+      scroll-padding-block-start: calc(
+        var(--shell-header-height, 0px) + var(--cinder-space-2)
+      );
+    }
     .top {
       gap: var(--cinder-space-2);
       position: sticky;

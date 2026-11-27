@@ -5,8 +5,19 @@ import type { Page } from '@playwright/test';
 
 type Finding = string;
 
+export type OverlapOptions = {
+  /**
+   * For a page that is read scrolled (a state about the end of the page): content that has scrolled
+   * partly beneath the sticky header at the top is covered by design, as it is whenever a person
+   * scrolls. Only that pair is let be: an in-flow control against a header pinned to the top. A
+   * docked bar, two pinned controls and every pair of unpinned controls are checked as always, and
+   * a page at its top is checked in full whatever this says.
+   */
+  contentMayScrollUnderHeader?: boolean;
+};
+
 /** Runs in the page: returns a description of every layout problem it finds. */
-function findProblems(): Finding[] {
+function findProblems(options: OverlapOptions = {}): Finding[] {
   const problems: Finding[] = [];
   const describe = (element: Element) =>
     `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}${typeof element.className === 'string' && element.className ? `.${element.className.split(/\s+/).filter(Boolean).slice(0, 2).join('.')}` : ''} "${(element.textContent ?? '').trim().slice(0, 40)}"`;
@@ -38,16 +49,19 @@ function findProblems(): Finding[] {
       style.display !== 'none'
     );
   });
-  // A sticky header or a docked bar stays put while the page scrolls under it, so a control that has
-  // scrolled partly beneath one is covered by design, and where a scrolled page stops against it
-  // depends on the height of every row above, not on a fault in any of them. A page at its top has
-  // nothing scrolled under anything, so there the pinned bar is checked like any other control.
-  const pinned = (element: Element) => {
+  // What pins an element, if anything: a header holds to the top edge, a docked bar to the bottom.
+  // Computed `top` and `bottom` are resolved to pixels for a pinned box, so the edge it holds to is
+  // read from where it sits in the window.
+  const pin = (element: Element): 'top' | 'bottom' | undefined => {
     for (let node: Element | null = element; node; node = node.parentElement) {
       const position = getComputedStyle(node).position;
-      if (position === 'sticky' || position === 'fixed') return true;
+      if (position !== 'sticky' && position !== 'fixed') continue;
+      const box = node.getBoundingClientRect();
+      return box.top + box.height / 2 < window.innerHeight / 2
+        ? 'top'
+        : 'bottom';
     }
-    return false;
+    return undefined;
   };
   const scrolled = window.scrollY > 0;
   for (let first = 0; first < interactive.length; first += 1) {
@@ -55,7 +69,10 @@ function findProblems(): Finding[] {
       const one = interactive[first] as Element;
       const other = interactive[second] as Element;
       if (one.contains(other) || other.contains(one)) continue;
-      if (scrolled && pinned(one) !== pinned(other)) continue;
+      if (options.contentMayScrollUnderHeader && scrolled) {
+        const pins = [pin(one), pin(other)];
+        if (pins.includes('top') && pins.includes(undefined)) continue;
+      }
       const a = one.getBoundingClientRect();
       const b = other.getBoundingClientRect();
       const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
@@ -114,8 +131,11 @@ function findProblems(): Finding[] {
 }
 
 /** Fails when the page scrolls sideways, controls overlap, text is clipped, or a chart is empty. */
-export async function assertNoOverlap(page: Page): Promise<void> {
-  const problems = await page.evaluate(findProblems);
+export async function assertNoOverlap(
+  page: Page,
+  options?: OverlapOptions,
+): Promise<void> {
+  const problems = await page.evaluate(findProblems, options);
   if (problems.length > 0)
     throw new Error(
       `The layout has ${problems.length} problem(s):\n- ${problems.join('\n- ')}`,
@@ -124,16 +144,16 @@ export async function assertNoOverlap(page: Page): Promise<void> {
 
 /** Only the horizontal-scroll rule, for pages where the rest does not apply. */
 export async function assertNoHorizontalScroll(page: Page): Promise<void> {
-  const problems = (await page.evaluate(findProblems)).filter((problem) =>
-    problem.startsWith('horizontal page scroll'),
+  const problems = (await page.evaluate(findProblems, undefined)).filter(
+    (problem) => problem.startsWith('horizontal page scroll'),
   );
   if (problems.length > 0) throw new Error(problems.join('\n'));
 }
 
 /** Only the chart rules: every canvas or chart svg has a size and a text alternative. */
 export async function assertChartsAreDrawn(page: Page): Promise<void> {
-  const problems = (await page.evaluate(findProblems)).filter((problem) =>
-    problem.startsWith('chart'),
+  const problems = (await page.evaluate(findProblems, undefined)).filter(
+    (problem) => problem.startsWith('chart'),
   );
   if (problems.length > 0) throw new Error(problems.join('\n'));
 }

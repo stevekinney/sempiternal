@@ -7,6 +7,12 @@ import {
 } from '../../support/gateway-stub.ts';
 import { visit, reload } from '../../support/navigation.ts';
 import { attentionStub, calmState } from '../../fixtures/attention/stubs.ts';
+import {
+  baseHandlers,
+  orders,
+  path as executionsPath,
+  searchPages,
+} from '../../fixtures/executions/stub-data.ts';
 
 type Route = {
   id: string;
@@ -101,6 +107,40 @@ test.describe('390 px', () => {
     await page.keyboard.press('Escape');
     await expect(drawer(page)).toBeHidden();
     await expect(menu).toBeFocused();
+  });
+
+  test('[shell] a control the page scrolls to stops below the pinned header, not under it', async ({
+    page,
+  }) => {
+    await installGatewayStub(page, baseHandlers(searchPages([orders(25)])));
+    await visit(page, executionsPath);
+    const links = page
+      .getByRole('table', { name: 'Workflow executions' })
+      .getByRole('link', { name: /^order-/ });
+    await expect(links.first()).toBeVisible();
+    const header = page.locator('header.top');
+    // The room is read from the header once the shell is on the page.
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          document.documentElement.style.getPropertyValue(
+            '--shell-header-height',
+          ),
+        ),
+      )
+      .toMatch(/^[\d.]+px$/);
+    for (const index of [10, 20]) {
+      await links.nth(index).evaluate((element) => {
+        element.scrollIntoView({ block: 'start', behavior: 'instant' });
+      });
+      const headerBottom = (await header.boundingBox())?.y ?? 0;
+      const top = (await links.nth(index).boundingBox())?.y ?? 0;
+      const headerHeight = (await header.boundingBox())?.height ?? 0;
+      expect(
+        top,
+        `link ${index} stops under the header (header ends at ${headerBottom + headerHeight})`,
+      ).toBeGreaterThanOrEqual(headerBottom + headerHeight);
+    }
   });
 });
 
