@@ -62,11 +62,10 @@ export const exemptions: readonly {
   {
     routeId: 'executions',
     rules: ['R1b', 'R1c', 'R3', 'R4', 'R6'],
-    selector:
-      'section[aria-label="Saved views"], .cinder-filter-bar, .cinder-segmented-control-container',
+    selector: '.cinder-filter-bar, .cinder-segmented-control-container',
     recorded: '2026-11-26',
     reason:
-      'The control area above the Executions table (segments, filters, query, saved views, enrichment) is being redesigned in the design prototype; it is measured again when that redesign lands.',
+      'The segments and the filter bar above the Executions table are being redesigned in the design prototype; they are measured again when that redesign lands. The saved views section above them is measured.',
   },
 ];
 
@@ -106,6 +105,18 @@ function findViolations(input: {
   const inColumn = (element: Element, rule?: string) =>
     element.closest(outsideColumn) === null &&
     (rule === undefined || !exemptFrom(rule, element));
+  // A disclosure that sits in the column as one of its blocks (the run's closed "Run details")
+  // takes a place between the blocks around it, so its own box is measured as a block; what is
+  // inside it is not the column. Without this the blocks either side of it read as one gap that
+  // holds the disclosure's height.
+  const isDisclosureBlock = (element: Element) =>
+    element.matches('.cinder-collapsible, details, [data-run-details]') &&
+    !element.matches('[inert], [hidden], aside') &&
+    element.parentElement?.closest(outsideColumn) === null;
+  const inColumnOrDisclosure = (element: Element, rule?: string) =>
+    inColumn(element, rule) ||
+    (isDisclosureBlock(element) &&
+      (rule === undefined || !exemptFrom(rule, element)));
   const fail = (rule: string, text: string) =>
     problems.push(`${rule}: ${text}`);
 
@@ -119,7 +130,8 @@ function findViolations(input: {
     const sectionStep = ruler.getBoundingClientRect().height;
     ruler.remove();
     const candidates = [...main.querySelectorAll('*')].filter((element) => {
-      if (!visible(element) || !inColumn(element, 'R1')) return false;
+      if (!visible(element) || !inColumnOrDisclosure(element, 'R1'))
+        return false;
       const position = getComputedStyle(element).position;
       if (position === 'fixed' || position === 'sticky') return false;
       const box = element.getBoundingClientRect();
@@ -164,7 +176,7 @@ function findViolations(input: {
         )
       )
         continue;
-      if (!visible(child) || !inColumn(child)) continue;
+      if (!visible(child) || !inColumnOrDisclosure(child)) continue;
       const style = getComputedStyle(child);
       if (['fixed', 'sticky', 'absolute'].includes(style.position)) continue;
       const box = child.getBoundingClientRect();
@@ -550,10 +562,15 @@ function findViolations(input: {
           '.cinder-toggle-field__label, .cinder-form-field__label',
         );
         if (label === null || !visible(label)) continue;
+        // The description sits under what is right above it in its field: the label for a switch,
+        // and the control (a select's box) for a field that draws its control before its helper.
+        const above = description.previousElementSibling;
+        const under =
+          above !== null && above !== label && visible(above) ? above : label;
         control = own;
         gap =
           description.getBoundingClientRect().top -
-          label.getBoundingClientRect().bottom;
+          under.getBoundingClientRect().bottom;
       } else {
         const previous = description.previousElementSibling;
         if (previous === null || !previous.matches(controlKinds)) continue;
@@ -568,7 +585,13 @@ function findViolations(input: {
           `the description ${describe(description)} is ${round(gap)}px under its control ${describe(control)}, not 0-8px`,
         );
       const next = description.nextElementSibling;
-      if (next !== null && visible(next)) {
+      // A live region that is drawn as a 1px box for assistive technology (a field's empty error)
+      // is not what follows the description.
+      const hiddenForSight =
+        next !== null &&
+        (getComputedStyle(next).clip === 'rect(0px, 0px, 0px, 0px)' ||
+          next.getBoundingClientRect().height <= 1);
+      if (next !== null && visible(next) && !hiddenForSight) {
         const after =
           next.getBoundingClientRect().top -
           description.getBoundingClientRect().bottom;

@@ -135,12 +135,17 @@
     },
     { label: `Run ${shortRun(runId)}` },
   ]);
-  // The title is the workflow type or, until the run is read, a placeholder at the title's size:
-  // never the workflow id, which is already in the breadcrumbs. A run that cannot be read has no
-  // type to show, so the title says what the page is.
+  // The title is the workflow type, under a muted line that says it is one, or, until the run is
+  // read, the same line over a placeholder at the title's size: never the workflow id, which is
+  // already in the breadcrumbs. A run that cannot be read has no type to show, so the title says
+  // what the page is. The accessible name carries the kind, as the line above the type does.
   const heading = $derived(data?.description.workflowType);
   const titleText = $derived(
-    heading ?? (reading.initialError === undefined ? 'Loading run' : 'Run'),
+    heading === undefined
+      ? reading.initialError === undefined
+        ? 'Workflow type, loading run'
+        : 'Run'
+      : `Workflow type ${heading}`,
   );
 </script>
 
@@ -154,8 +159,11 @@
     >
       {#snippet title()}
         {#if heading !== undefined}
-          <code class="identifier">{heading}</code>
+          <span class="kind">Workflow type</span><code class="identifier">
+            {heading}
+          </code>
         {:else if reading.initialError === undefined}
+          <span class="kind">Workflow type</span>
           <span class="title-placeholder">
             <span class="visually-hidden">Loading run</span>
             <span aria-hidden="true">
@@ -213,6 +221,14 @@
      style, not an application override: the budget is full. */
   .frame > :global(.cinder-segmented-control-container) {
     margin-block: 0;
+  }
+  /* The kind of the identifier under it, as the namespace, chain, activity and Nexus pages draw it. */
+  .kind {
+    display: block;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-normal);
+    line-height: var(--cinder-leading-snug);
   }
   /* The placeholder holds the title's line, so the header does not move when the type arrives. */
   .title-placeholder {

@@ -188,6 +188,21 @@ test('[harness] R7 fails on a monospace title with no kind beside it and passes 
   await assertPageRhythm(browser, ['R7']);
 });
 
+test('[harness] R1b measures a disclosure in the column as a block, so the blocks either side of it are not read as one gap that holds its height', async ({
+  page: browser,
+}) => {
+  const block = (margin: number) =>
+    `<div style="margin-top:${margin}px;height:40px">Block</div>`;
+  const disclosure = (margin: number) =>
+    `<div class="cinder-collapsible" data-run-details="disclosure" style="margin-top:${margin}px;height:54px"><button class="cinder-button">Run details</button></div>`;
+  // 24px between each block and the disclosure: the disclosure's own height is not a gap.
+  await browser.setContent(stack(block(24) + disclosure(24) + block(24)));
+  await assertPageRhythm(browser, ['R1b']);
+  // 40px under it is a gap that is wrong, and is named.
+  await browser.setContent(stack(block(24) + disclosure(24) + block(40)));
+  await expect(assertPageRhythm(browser, ['R1b'])).rejects.toThrow(/40px/);
+});
+
 test('[harness] R1b fails on a rail that stacks 28px under the content and passes at the section step, and leaves a rail beside the content alone', async ({
   page: browser,
 }) => {
@@ -234,7 +249,7 @@ test('[harness] a named, dated exemption skips only the part of the route it nam
   page: browser,
 }) => {
   const body =
-    '<section aria-label="Saved views" style="margin-top:24px"><div style="display:flex;align-items:end"><button class="cinder-button" style="height:40px">Go</button><span style="height:10px">x</span></div></section>';
+    '<div class="cinder-filter-bar" style="margin-top:24px"><div style="display:flex;align-items:end"><button class="cinder-button" style="height:40px">Go</button><span style="height:10px">x</span></div></div>';
   await browser.setContent(stack(body));
   await expect(assertPageRhythm(browser, ['R4'], 'attention')).rejects.toThrow(
     /align-items/,

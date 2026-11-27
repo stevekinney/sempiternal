@@ -120,7 +120,7 @@
 
 {#snippet groups()}
   <div data-shape-block={`${placement}-run`}>
-    <Section title="Run" level={3}>
+    <Section title="This run" level={3}>
       <div class="group">
         <DescriptionList items={runFacts as never} stack />
       </div>

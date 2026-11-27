@@ -182,39 +182,45 @@
 
 {#if between}{@render between()}{/if}
 
-{#if cited.length}
-  <div data-shape-block="events">
-    <Section title="Recent events it cites" level={2}>
-      <GroupedList>
-        {#each cited as event (event.eventId)}
-          <GroupedListItem href={eventHref(event.eventId)}>
-            {#snippet lead()}<code>#{event.eventId}</code>{/snippet}
-            {#snippet title()}{eventLabel(event.type)}{/snippet}
-            {#snippet subtitle()}{eventSeconds(event) === undefined
-                ? ''
-                : `+${elapsed(eventSeconds(event) ?? 0)}`}{/snippet}
-          </GroupedListItem>
-        {/each}
-      </GroupedList>
-      {#if historyHref !== undefined}
-        <Text as="p" class="more">
-          <Link href={historyHref}>View the whole History</Link>
-        </Text>
-      {/if}
-    </Section>
-  </div>
-{/if}
+<!-- The source line belongs to the reading above it: the events it cites and, with none, the work
+     it names. One block of the column, so the column keeps its block step and the line sits a
+     small step under the list it describes. -->
+<!-- With the events it is a section column, so the page's section step reaches the section inside. -->
+<div class="reading" class:page-layout-sections={cited.length > 0}>
+  {#if cited.length}
+    <div data-shape-block="events">
+      <Section title="Recent events it cites" level={2}>
+        <GroupedList>
+          {#each cited as event (event.eventId)}
+            <GroupedListItem href={eventHref(event.eventId)}>
+              {#snippet lead()}<code>#{event.eventId}</code>{/snippet}
+              {#snippet title()}{eventLabel(event.type)}{/snippet}
+              {#snippet subtitle()}{eventSeconds(event) === undefined
+                  ? ''
+                  : `+${elapsed(eventSeconds(event) ?? 0)}`}{/snippet}
+            </GroupedListItem>
+          {/each}
+        </GroupedList>
+        {#if historyHref !== undefined}
+          <Text as="p" class="more">
+            <Link href={historyHref}>View the whole History</Link>
+          </Text>
+        {/if}
+      </Section>
+    </div>
+  {/if}
 
-<Text variant="caption" as="p" data-shape-block="source">
-  Source: <code>workflow.explain</code> at +{elapsed(
-    explanation.workflow.observedAt - zero,
-  )}{history.state === 'complete'
-    ? `, History read in full (${history.eventCount} events)`
-    : history.state === 'partial'
-      ? `, History read to Event ${history.lastEventId ?? ''}`
-      : ''}. Open Activities come from Describe, because the History records an
-  Activity's start only once its attempt ends.
-</Text>
+  <Text variant="caption" as="p" data-shape-block="source">
+    Source: <code>workflow.explain</code> at +{elapsed(
+      explanation.workflow.observedAt - zero,
+    )}{history.state === 'complete'
+      ? `, History read in full (${history.eventCount} events)`
+      : history.state === 'partial'
+        ? `, History read to Event ${history.lastEventId ?? ''}`
+        : ''}. Open Activities come from Describe, because the History records
+    an Activity's start only once its attempt ends.
+  </Text>
+</div>
 
 <style>
   /* The link to the whole History ends the list: 8px under the group and on the page's left edge,
@@ -222,9 +228,10 @@
   [data-shape-block='events'] :global(.more) {
     margin-block-start: var(--cinder-space-2);
   }
-  /* The source line belongs to the reading above it, so it sits a small step under it and not a
-     block step, which would read as a block of its own. */
-  :global(.page-layout) > :global([data-shape-block='source']) {
+  /* The source line belongs to the list above it, so it sits a small step under it and not a block
+     step, which would read as a block of its own. */
+  .reading
+    > :global([data-shape-block='events'] + [data-shape-block='source']) {
     margin-block-start: var(--cinder-space-2);
   }
   /* The caption under this line paints over the padding an inline link draws, so on a touch screen the link is a block of its own height (44px). */

@@ -241,10 +241,6 @@
         item.observation.state === 'observed'
           ? statusWord(item.observation.data.status)
           : '',
-      type:
-        item.observation.state === 'observed'
-          ? (item.observation.data.workflowType ?? '')
-          : '',
       closed:
         item.observation.state === 'observed'
           ? closedText(item.observation.data.closeTime)
@@ -663,9 +659,7 @@
               {:else}
                 <span class="wrap">
                   <StatusBadge word={String(value)} />
-                  {#if row.type !== ''}<code>
-                      {String(row.type)}
-                    </code>{', '}{/if}<span class="closed">
+                  <span class="closed">
                     {String(row.closed)}
                   </span>
                 </span>

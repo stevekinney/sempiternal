@@ -47,6 +47,39 @@ test('[run-frame] the header says one status for the run, and every tab says the
   }
 });
 
+test('[run-frame] the title names its kind in a muted line above the monospace workflow type, and the accessible name carries both', async ({
+  page,
+}) => {
+  await openRun(page, scenarios.open);
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(title).toHaveAccessibleName('Workflow type order');
+  const parts = await title.evaluate((element) => {
+    const kind = element.querySelector('.kind');
+    const type = element.querySelector('code');
+    if (!kind || !type) return undefined;
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--cinder-text-muted)';
+    document.body.appendChild(probe);
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      kind: kind.textContent?.trim(),
+      kindColor: getComputedStyle(kind).color,
+      muted,
+      typeFont: getComputedStyle(type).fontFamily,
+      kindFont: getComputedStyle(kind).fontFamily,
+      kindAbove:
+        kind.getBoundingClientRect().bottom <=
+        type.getBoundingClientRect().top + 1,
+    };
+  });
+  expect(parts?.kind).toBe('Workflow type');
+  expect(parts?.kindColor).toBe(parts?.muted);
+  expect(parts?.typeFont).toMatch(/mono/i);
+  expect(parts?.kindFont).not.toMatch(/mono/i);
+  expect(parts?.kindAbove).toBe(true);
+});
+
 test('[run-frame] the status is derived once: an open run with no worker is Running in the header and warned about in the body, and a paused run is Paused in both', async ({
   page,
 }) => {
@@ -361,7 +394,10 @@ test('[run-frame] while the run is being read the frame is already there: its fi
     await visit(page, runPath());
     // The breadcrumbs, the title and the tabs are real while the description is in flight.
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Loading run' }),
+      page.getByRole('heading', {
+        level: 1,
+        name: /^Workflow type\s+Loading run$/,
+      }),
     ).toBeVisible();
     await expect(tabs(page).getByRole('link', { name: 'Now' })).toBeVisible();
     // The title slot holds a placeholder at the title's size, never the workflow id: that is in the
