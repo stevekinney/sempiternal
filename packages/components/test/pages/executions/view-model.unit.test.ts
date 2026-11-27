@@ -10,9 +10,23 @@ import {
   maximumBundleBytes,
   maximumPortableViews,
   viewNamePattern,
+  viewTitle,
   windowText,
 } from '../../../src/pages/executions/lib/view-model.js';
 import { sealSavedViewBundle } from 'temporal-web';
+
+describe('view titles', () => {
+  it('reads a view name as a title and leaves the name itself for the tooltip', () => {
+    expect(viewTitle('recent-failures')).toBe('Recent failures');
+    expect(viewTitle('task-issues')).toBe('Task issues');
+    expect(viewTitle('a')).toBe('A');
+    expect(viewTitle('failed-orders-7-days')).toBe('Failed orders 7 days');
+  });
+
+  it('is empty for no view', () => {
+    expect(viewTitle('')).toBe('');
+  });
+});
 
 describe('view names', () => {
   it('accepts the gateway pattern and nothing else', () => {

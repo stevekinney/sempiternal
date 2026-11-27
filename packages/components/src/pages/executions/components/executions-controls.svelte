@@ -606,25 +606,27 @@
 
 <div class="area" data-disabled={disabled ? '' : undefined}>
   <div class="bar">
-    <SegmentedControl
-      id="execution-kinds"
-      label="Show"
-      labelVisible={false}
-      value={segmentValue}
-      onValueChange={onsegment}
-    >
-      {#each segments as segment (segment.value)}
-        <Segment
-          value={segment.value}
-          count={segment.count}
-          aria-label={segment.count === undefined
-            ? segment.name
-            : `${segment.name}, ${segment.count === 'pending' ? 'loading' : segment.count}`}
-        >
-          {segment.label}
-        </Segment>
-      {/each}
-    </SegmentedControl>
+    <div class="kinds">
+      <SegmentedControl
+        id="execution-kinds"
+        label="Show"
+        labelVisible={false}
+        value={segmentValue}
+        onValueChange={onsegment}
+      >
+        {#each segments as segment (segment.value)}
+          <Segment
+            value={segment.value}
+            count={segment.count}
+            aria-label={segment.count === undefined
+              ? segment.name
+              : `${segment.name}, ${segment.count === 'pending' ? 'loading' : segment.count}`}
+          >
+            {segment.label}
+          </Segment>
+        {/each}
+      </SegmentedControl>
+    </div>
     {#if !disabled}
       <!-- Every applied filter first, in the order the query has them, then the ways to add one. -->
       <div
@@ -906,6 +908,14 @@
 </Popover>
 
 <style>
+  /* Under a touch each kind is a finger tall. Cinder draws a 44px hit area around an option, but the
+     control scrolls sideways, which clips that area to the painted box, so the option is as tall as
+     the area itself (gap:segmented-control-touch-clip). */
+  @media (pointer: coarse) {
+    .kinds :global(.cinder-segmented-control-option) {
+      min-block-size: var(--cinder-touch-target-min, 2.75rem);
+    }
+  }
   .area {
     display: grid;
     gap: var(--cinder-space-2);

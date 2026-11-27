@@ -57,13 +57,11 @@
      v29.3's own coarse-pointer set, applied app-wide. It is one rule in the budget because every
      declaration sits inside one media query. */
   @media (pointer: coarse) {
-    /* A segment is at least a finger wide and tall. Cinder reaches 44px with a hit area drawn around
-       the option, but the control scrolls sideways, which clips that area to the painted box; the
-       payload card's switch, which never needs to scroll, lets it show. The kinds above the
-       Executions rows are such a control on a phone. */
+    /* A segment is at least a finger wide. Cinder reaches 44px tall with a hit area drawn around the
+       option, but the control scrolls sideways, which clips that area to the painted box; the
+       payload card's switch, which never needs to scroll, lets it show. */
     .cinder-segmented-control-option {
       min-inline-size: 44px;
-      min-block-size: 44px;
     }
 
     /* The tabs of a run are links in a strip that scrolls sideways, which clips the hit area Cinder

@@ -194,7 +194,7 @@ test('[executions] saving a view sends view.save with its name, query and window
     name: /Save current query as view/,
   });
   await expect(save).toBeDisabled();
-  await expect(save).toContainText('Add a filter or type a query first.');
+  await expect(save).toContainText('Add a filter or type a query first');
   await page.keyboard.press('Escape');
   await typeQuery(page, "WorkflowType = 'approval'");
   menu = await openViews(page);
