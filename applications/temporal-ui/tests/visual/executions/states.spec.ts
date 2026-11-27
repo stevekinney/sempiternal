@@ -13,7 +13,7 @@ import {
   installGatewayStub,
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
-import { assertNoOverlap } from '../../support/layout-assertions.ts';
+import { assertNoOverlapWhereItIsRead } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
 import { scrollPage } from '../../support/scroll.ts';
 import {
@@ -573,11 +573,11 @@ for (const state of states) {
           await settle(page, state.keepDialogScroll, state.endOfPage);
           // A dialog covers the viewport, so it is captured as the viewport shows it.
           const modal = (await page.locator('dialog[open]').count()) > 0;
-          // A state read at the end of the page is scrolled, so a row under the sticky header at the
-          // top is covered as it is for a person scrolling; the docked bar is checked as always.
+          // Every state is checked at the top, where the page loads. A state about the end of the
+          // page is checked there too, with only the sticky header's own band set aside.
           if (!modal)
-            await assertNoOverlap(page, {
-              contentMayScrollUnderHeader: state.endOfPage === true,
+            await assertNoOverlapWhereItIsRead(page, {
+              atEnd: state.endOfPage === true,
             });
           await page.screenshot({
             path: testInfo.outputPath(

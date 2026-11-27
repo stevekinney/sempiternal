@@ -2,26 +2,21 @@
 // fails with a message that names the offending elements instead of a bare boolean.
 
 import type { Page } from '@playwright/test';
+import { scrollPage } from './scroll.ts';
 
 type Finding = string;
 
 export type OverlapOptions = {
   /**
-   * A recorded tolerance (2026-11-26), asked for by exactly two Executions states and waiting for
-   * the owner's approval: `rows-selected` and `rows-partly-selected`, which are read at the end of a
-   * page longer than the phone viewport, where the sticky header covers whatever rows have scrolled
-   * under it. No scroll position can clear that: with a header that holds to the top and rows under
-   * it, some row always sits beneath the header's controls, and `scroll-padding` only moves what a
-   * page scrolls *to*, not the rows above it. Every other state is read from the top and checked in
-   * full.
-   *
-   * For a page that is read scrolled (a state about the end of the page): content that has scrolled
-   * partly beneath the sticky header at the top is covered by design, as it is whenever a person
-   * scrolls. Only that pair is let be: an in-flow control against a header pinned to the top. A
-   * docked bar, two pinned controls and every pair of unpinned controls are checked as always, and
-   * a page at its top is checked in full whatever this says.
+   * Set aside the sticky header's own band, and nothing else: a pair of one control inside a pinned
+   * `header` and one in-flow control (a sticky side rail, another pinned bar and a docked bar are
+   * not the header). It is for the check at the end of a page that is longer than the
+   * viewport, where content has scrolled under the header, which is how a sticky header works.
+   * A docked bar against content, two pinned controls and every pair of in-flow controls are
+   * checked as always. The check at the top of the page, which is where a page loads, never sets
+   * this, so a header never covers a control there (see `assertNoOverlapWhereItIsRead`).
    */
-  contentMayScrollUnderHeader?: boolean;
+  ignoreStickyHeaderBand?: boolean;
 };
 
 /** Runs in the page: returns a description of every layout problem it finds. */
@@ -60,26 +55,25 @@ function findProblems(options: OverlapOptions = {}): Finding[] {
   // What pins an element, if anything: a header holds to the top edge, a docked bar to the bottom.
   // Computed `top` and `bottom` are resolved to pixels for a pinned box, so the edge it holds to is
   // read from where it sits in the window.
-  const pin = (element: Element): 'top' | 'bottom' | undefined => {
+  // A pinned `header` is the page's sticky header: the one band content may scroll under.
+  const pin = (element: Element): 'header' | 'top' | 'bottom' | undefined => {
     for (let node: Element | null = element; node; node = node.parentElement) {
       const position = getComputedStyle(node).position;
       if (position !== 'sticky' && position !== 'fixed') continue;
       const box = node.getBoundingClientRect();
-      return box.top + box.height / 2 < window.innerHeight / 2
-        ? 'top'
-        : 'bottom';
+      if (box.top + box.height / 2 >= window.innerHeight / 2) return 'bottom';
+      return node.tagName === 'HEADER' ? 'header' : 'top';
     }
     return undefined;
   };
-  const scrolled = window.scrollY > 0;
   for (let first = 0; first < interactive.length; first += 1) {
     for (let second = first + 1; second < interactive.length; second += 1) {
       const one = interactive[first] as Element;
       const other = interactive[second] as Element;
       if (one.contains(other) || other.contains(one)) continue;
-      if (options.contentMayScrollUnderHeader && scrolled) {
+      if (options.ignoreStickyHeaderBand) {
         const pins = [pin(one), pin(other)];
-        if (pins.includes('top') && pins.includes(undefined)) continue;
+        if (pins.includes('header') && pins.includes(undefined)) continue;
       }
       const a = one.getBoundingClientRect();
       const b = other.getBoundingClientRect();
@@ -148,6 +142,23 @@ export async function assertNoOverlap(
     throw new Error(
       `The layout has ${problems.length} problem(s):\n- ${problems.join('\n- ')}`,
     );
+}
+
+/**
+ * The overlap check where a person reads the page. First at the top (scrollY 0), where the page
+ * loads, in full: no pair is set aside. A page that is read at its end (`atEnd`) is then checked
+ * there too, with only the sticky header's own band set aside, because content scrolls under a
+ * sticky header. The page is left at the end for the capture that follows.
+ */
+export async function assertNoOverlapWhereItIsRead(
+  page: Page,
+  { atEnd = false }: { atEnd?: boolean } = {},
+): Promise<void> {
+  await scrollPage(page, 'top');
+  await assertNoOverlap(page);
+  if (!atEnd) return;
+  await scrollPage(page, 'end');
+  await assertNoOverlap(page, { ignoreStickyHeaderBand: true });
 }
 
 /** Only the horizontal-scroll rule, for pages where the rest does not apply. */
