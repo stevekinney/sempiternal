@@ -81,7 +81,7 @@ export function entryFromStartReceipt(
     title: `Start ${receipt.workflowId}`,
     state: accepted ? 'Accepted' : 'Unconfirmed',
     detail: accepted
-      ? 'Accepted. The receipt records the run that accepted it.'
+      ? 'The receipt records the run that accepted it.'
       : 'The receipt never recorded which run accepted this start, so it is unconfirmed. The request may or may not have reached Temporal.',
     source: 'host-receipt',
     hostReceipt: { runRecorded: accepted },
@@ -154,12 +154,12 @@ function detailOfCommand(command: TabCommand, state: string): string {
   const kept = command.receipt;
   if (command.status === 'success') {
     if (command.operation === 'workflow.update' && kept !== undefined)
-      return 'Accepted by the workflow.';
+      return "The workflow's validator passed it.";
     if (command.operation === 'batch.start' && kept !== undefined)
       return 'Applied from a reviewed plan.';
     if (command.operation === 'workflow.signal')
-      return "Accepted. Waiting to see the signal in the run's history.";
-    return 'Accepted. Waiting to see the effect in Temporal.';
+      return "Waiting to see the signal in the run's history.";
+    return 'Waiting to see the effect in Temporal.';
   }
   const message = command.error?.message ?? 'The command failed.';
   if (state === 'Unknown') {
@@ -172,9 +172,9 @@ function detailOfCommand(command: TabCommand, state: string): string {
   }
   if (state === 'Rejected')
     return command.operation === 'workflow.update'
-      ? `Rejected by the workflow's validator: "${withoutFinalStop(message)}". A rejected write leaves no receipt and no event; only this app records it.`
-      : `Rejected: ${message} A rejected command can leave no event, so only this app records it.`;
-  return `Failed: ${message}`;
+      ? `The workflow's validator said "${withoutFinalStop(message)}". A rejected write leaves no receipt and no event; only this app records it.`
+      : `${message} A rejected command can leave no event, so only this app records it.`;
+  return message;
 }
 
 function targetsOfReceipt(

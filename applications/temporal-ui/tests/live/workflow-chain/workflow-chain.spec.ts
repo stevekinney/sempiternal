@@ -25,10 +25,9 @@ test('[workflow-chain] a started workflow with no worker is a chain of one open 
     await expect(
       page.getByText('The trace found no relation between runs'),
     ).toBeVisible();
+    // The one run is its line, which links to the run; the rail names it no second time.
     await expect(
-      page
-        .getByRole('complementary', { name: 'Chain details' })
-        .getByRole('link', { name: /Current run/ }),
+      page.getByRole('link', { name: /^Open run …/ }),
     ).toHaveAttribute(
       'href',
       `/connections/live/namespaces/default/workflows/${encodeURIComponent(workflowId)}/runs/${runId}`,

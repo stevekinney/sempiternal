@@ -142,7 +142,7 @@ describe('tab commands', () => {
       }),
     );
     expect(rejected.detail).toBe(
-      'Rejected by the workflow\'s validator: "too big". A rejected write leaves no receipt and no event; only this app records it.',
+      'The workflow\'s validator said "too big". A rejected write leaves no receipt and no event; only this app records it.',
     );
     const stopped = entryFromTabCommand(
       command({

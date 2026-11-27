@@ -6,7 +6,7 @@
   let { word, tone }: { word: string; tone?: Tone } = $props();
 </script>
 
-<span class="status">
+<span class="status" data-status-badge>
   <Badge size="sm" variant={tone ?? toneOf(word)}>{word}</Badge>
 </span>
 

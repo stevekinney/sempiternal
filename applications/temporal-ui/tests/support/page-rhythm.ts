@@ -40,19 +40,27 @@
 //                  never with the kind line above it, and an Event number (#2) has the word Event
 //                  beside it. Measured at 390 and 1280.
 //
-// Exemptions are named and dated in `exemptions` below, and each carries its reason. The one overlap
-// tolerance, for two Executions states read at the end of a page under the phone's sticky header, is
-// recorded in `layout-assertions.ts` (`contentMayScrollUnderHeader`, 2026-11-26) and waits for the
-// owner's approval.
+//   R8 once:       a count or an identifier shown in the rail is not shown again in the trail above
+//                  the page or in its prose, and a bare count in the rail is not the number of
+//                  items the page lists beside it ("Runs 1" beside one run). Measured at 390 and
+//                  1280.
+//
+// Exemptions are named and dated in `exemptions` below, and each carries its reason. R8 also reads
+// as one fact a list's one item (the item of a list of one is the rail's value said twice, one of
+// several is a pointer), leaves out a review drawer, and leaves out the server's own words (quoted
+// or after an "error:" or "failed:" label). The overlap check is in `layout-assertions.ts`: every
+// state is read at the top of the page in full, and a state about the end of a page is also read
+// there with the sticky shell header's own band set aside, which is the one set-aside it has.
 //
 // The check reads layout, so it runs in light only: colour does not move anything.
 
 import { expect, test, type Page } from '@playwright/test';
 import { animationsFinished } from './animation.ts';
 import { visit } from './navigation.ts';
+import { statusTones } from '../../../../packages/components/src/lib/status-tone.ts';
 
 export type RhythmRule =
-  'R1' | 'R1b' | 'R1c' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7';
+  'R1' | 'R1b' | 'R1c' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8';
 
 /**
  * Parts of a route that a rule does not measure yet, each named, dated and explained, so nothing is
@@ -75,12 +83,93 @@ export const exemptions: readonly {
   },
 ];
 
+/**
+ * What each status word of the status model (`statusTones`, the one map of every word a badge
+ * renders) is paraphrased as. The stem of every word in the model is derived, so a status added to
+ * the model is covered without a line here; the synonyms below add the other ways to say it.
+ */
+export const statusSynonyms: Readonly<Record<string, readonly string[]>> = {
+  Running: ['open', 'in progress', 'active', 'ongoing', 'executing', 'live'],
+  Started: ['begun', 'underway', 'under way'],
+  Completed: ['finished', 'done', 'succeeded', 'closed successfully'],
+  Failed: ['errored', 'did not succeed', 'unsuccessful'],
+  'Failed twice': ['errored twice', 'two failures'],
+  Terminated: ['stopped', 'ended', 'killed'],
+  Canceled: ['cancelled', 'withdrawn'],
+  'Timed out': ['expired', 'ran out of time'],
+  Paused: ['on hold', 'suspended'],
+  Healthy: ['ok', 'fine', 'working'],
+  Approved: ['accepted', 'signed off'],
+  Rejected: ['declined', 'refused'],
+  Connected: ['online', 'reachable'],
+  Disconnected: ['offline', 'cut off'],
+  Unreachable: ['cannot be reached', "can't be reached"],
+  Active: ['enabled', 'live'],
+  Draining: ['winding down'],
+  Deleting: ['being removed', 'being deleted'],
+  'Continued as new': ['restarted as a new run', 'handed on'],
+  'Heartbeat stopped': ['no heartbeat', 'stopped heartbeating'],
+  Stuck: ['not progressing', 'making no progress'],
+};
+
+const escapeForPattern = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The pattern for a word and its other forms: a word that ends in an inflection (failed, running,
+ * completed) is matched as its stem plus any inflection (fail, failed, fails, failing), so a
+ * sentence that opens with "Run details" is not read as a paraphrase of Running, and a word with
+ * none (healthy, unknown) is matched as written.
+ */
+const formsOf = (word: string) => {
+  const lower = word.toLowerCase();
+  const trimmed = lower.replace(/(ing|ed|es|s|d|e)$/, '');
+  if (trimmed === lower || trimmed.length < 3) return escapeForPattern(lower);
+  const doubled = /(.)\1$/.test(trimmed);
+  const stem = doubled ? trimmed.slice(0, -1) : trimmed;
+  const last = stem.slice(-1);
+  return `${escapeForPattern(stem)}${doubled ? `${last}?` : ''}(?:e|es|ed|d|s|ing)`;
+};
+
+/**
+ * One pattern source per status word, keyed by the lower-case word: a sentence that starts with
+ * the word's own stem (the first word inflected, the rest as written) or any of its synonyms, with
+ * the small words people put before it ("It is still ...").
+ */
+export function statusParagraphPatterns(): Record<string, string> {
+  const lead =
+    '^(?:(?:it|this|the run|the workflow|this run|this workflow)\\s+)?(?:(?:is|was|has|have|has been|are|now|still|currently|just)\\s+)*';
+  const patterns: Record<string, string> = {};
+  for (const status of Object.keys(statusTones)) {
+    const [first = '', ...rest] = status.split(' ');
+    const own = [
+      formsOf(first),
+      ...rest.map((word) => escapeForPattern(word.toLowerCase())),
+    ].join('\\s+');
+    // A synonym restates the status only when it ends the thought ("Still open", "open since
+    // 6:52"), so a button's label that opens with the same word ("Open the run") is not one.
+    const ends =
+      '(?=\\s*(?:$|[.,;:]|since\\b|for\\b|now\\b|right\\b|at\\b|until\\b|and\\b))';
+    const alternatives = [
+      `(?:${own})`,
+      ...(statusSynonyms[status] ?? []).map(
+        (phrase) =>
+          `(?:${escapeForPattern(phrase).replace(/\s+/g, '\\s+')})${ends}`,
+      ),
+    ];
+    patterns[status.toLowerCase()] =
+      `${lead}(?:${alternatives.join('|')})(?![\\w])`;
+  }
+  return patterns;
+}
+
 /** Runs in the page: every violation of the rules asked for, each with its numbers. */
 function findViolations(input: {
   rules: RhythmRule[];
   exempt: Record<string, string[]>;
+  paragraphPatterns: Record<string, string>;
 }): string[] {
-  const { rules, exempt } = input;
+  const { rules, exempt, paragraphPatterns } = input;
   const problems: string[] = [];
   const main = document.querySelector('main');
   if (main === null) return ['the page has no main element'];
@@ -434,9 +523,12 @@ function findViolations(input: {
 
   // R6, one fact once: a status badge is not followed by a sentence that says the same thing.
   if (rules.includes('R6')) {
-    const paraphrases: Record<string, RegExp> = {
-      running: /^(still )?(open|running|in progress|active|ongoing)\b/i,
-    };
+    const paraphrases: Record<string, RegExp> = Object.fromEntries(
+      Object.entries(paragraphPatterns).map(([word, source]) => [
+        word,
+        new RegExp(source, 'i'),
+      ]),
+    );
     const normalize = (text: string | null) =>
       (text ?? '').trim().replace(/\s+/g, ' ');
     for (const badge of main.querySelectorAll('[data-status-badge]')) {
@@ -461,6 +553,115 @@ function findViolations(input: {
           'R6',
           `the status badge "${normalize(badge.textContent)}" is followed by "${repeated.slice(0, 40)}", which says it again; a fact is said once`,
         );
+    }
+  }
+
+  // R8, one fact once across the page's regions: what the rail says is not said again in the trail
+  // above the page or in its prose, and a bare count in the rail is not the size of a list beside it.
+  if (rules.includes('R8')) {
+    const normalize = (text: string | null) =>
+      (text ?? '').trim().replace(/\s+/g, ' ');
+    const railSelector =
+      'aside:not(.cinder-callout):not(.cinder-drawer), [data-run-details]';
+    // The visible rails, and a closed "Run details" disclosure, whose rows are on the page once opened.
+    const rails = [...main.querySelectorAll(railSelector)].filter(
+      (rail) =>
+        visible(rail) &&
+        rail.parentElement?.closest(railSelector) === null &&
+        rail.closest('dialog, [role="dialog"], [inert], [hidden]') === null,
+    );
+    if (rails.length > 0) {
+      const body = main.cloneNode(true) as HTMLElement;
+      for (const rail of body.querySelectorAll(railSelector)) rail.remove();
+      for (const element of body.querySelectorAll(
+        'dialog, [role="dialog"], aside.cinder-drawer, [inert], [hidden], script, style',
+      ))
+        element.remove();
+      const elsewhere = normalize(body.textContent);
+      const singular = (word: string) =>
+        word.toLowerCase().replace(/ies$/, 'y').replace(/s$/, '');
+      const reported = new Set<string>();
+      const pattern = (token: string) =>
+        new RegExp(
+          `(?<![\\w-])${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`,
+        );
+      // Where the page says a token again, as a whole word ("orders" is not found inside
+      // "reorders" or "orders-queue"). One of several listed items that the rail points at (the
+      // rail's Current run among the runs of a chain) selects an item and does not restate it; the
+      // one item of a list of one is the same fact said twice.
+      const itemSelector =
+        'li, [role="listitem"], [role="row"], tr, .cinder-timeline-item';
+      const saidAgain = (token: string): string | undefined => {
+        const wanted = pattern(token);
+        const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = normalize(node.textContent);
+          const at = wanted.exec(text)?.index;
+          if (at === undefined) continue;
+          // The server's own words, which a page marks (`data-server-text`), quotes or follows with
+          // a label ("Last error:", "Attempt 2 failed:"), are not the page's prose: an endpoint named in a handler's
+          // message is not the endpoint said again.
+          const before = text.slice(0, at);
+          const quoted = (before.match(/["“]/g)?.length ?? 0) % 2 === 1;
+          const afterLabel =
+            /\b(?:errors?|failed|failure|refused)\b[^.]*:\s/i.test(before);
+          const verbatim =
+            node.parentElement?.closest('[data-server-text]') != null;
+          if (quoted || afterLabel || verbatim) continue;
+          const item = node.parentElement?.closest(itemSelector) ?? null;
+          const siblings = item?.parentElement?.children.length ?? 0;
+          if (item !== null && siblings > 1) continue;
+          return `${node.parentElement ? describe(node.parentElement) : ''}: …${text.slice(Math.max(0, at - 24), at + token.length + 24)}…`;
+        }
+        return undefined;
+      };
+      const say = (
+        kind: string,
+        rail: Element,
+        token: string,
+        context = '',
+      ) => {
+        const key = `${kind}|${token}`;
+        if (reported.has(key)) return;
+        reported.add(key);
+        fail(
+          'R8',
+          `${kind} "${token}" is in the rail (${describe(rail)}) and again in the page's trail or prose${context === '' ? '' : ` (${context})`}; a fact is said once`,
+        );
+      };
+      for (const rail of rails) {
+        // Identifiers: a short id (…df64e9), an Event number (#2) and anything set in code.
+        const identifiers = new Set<string>();
+        for (const match of normalize(rail.textContent).matchAll(
+          /…[0-9A-Za-z]{4,}|#\d+/g,
+        ))
+          identifiers.add(match[0]);
+        for (const code of rail.querySelectorAll('code'))
+          if (normalize(code.textContent).length >= 4)
+            identifiers.add(normalize(code.textContent));
+        for (const token of identifiers) {
+          const context = saidAgain(token);
+          if (context !== undefined)
+            say('the identifier', rail, token, context);
+        }
+        // Counts: a row whose value is a bare number, against the same count said in words, and
+        // against the number of items of that name listed beside the rail.
+        for (const term of rail.querySelectorAll('dt')) {
+          const value = normalize(term.nextElementSibling?.textContent ?? '');
+          if (!/^\d+$/.test(value)) continue;
+          const label = normalize(term.textContent);
+          const noun = singular(label.split(' ').pop() ?? label);
+          const said = new RegExp(`\\b${value}\\s+${noun}(?:s|es)?\\b`, 'i');
+          if (said.test(elsewhere)) say('the count', rail, `${value} ${noun}`);
+          const listed = body.querySelectorAll(`[data-${noun}-id]`).length;
+          if (listed === Number(value))
+            say(
+              'the count',
+              rail,
+              `${label} ${value} (the page lists ${listed} ${noun}${listed === 1 ? '' : 's'})`,
+            );
+        }
+      }
     }
   }
 
@@ -872,7 +1073,11 @@ export async function assertPageRhythm(
     if (entry.routeId === routeId)
       for (const rule of entry.rules)
         (exempt[rule] ??= []).push(entry.selector);
-  const problems = await page.evaluate(findViolations, { rules, exempt });
+  const problems = await page.evaluate(findViolations, {
+    rules,
+    exempt,
+    paragraphPatterns: statusParagraphPatterns(),
+  });
   expect(
     problems,
     `the page keeps the rhythm rules ${rules.join(', ')} (${problems.length} violation${problems.length === 1 ? '' : 's'})`,
@@ -890,13 +1095,13 @@ export const rhythmViewports: readonly {
     width: 390,
     height: 844,
     touch: true,
-    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R6', 'R7'],
+    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R6', 'R7', 'R8'],
   },
   {
     width: 1280,
     height: 800,
     touch: false,
-    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'],
+    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'],
   },
   // At 1024 the layouts that stack a rail under the content (the workflow chain's) do so, so the
   // rail's step is measured here as well as at 390.

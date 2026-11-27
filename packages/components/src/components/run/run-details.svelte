@@ -5,12 +5,10 @@
   // and the page decides where it goes.
   import {
     Collapsible,
-    CopyButton,
     DescriptionList,
     Link,
     Section,
   } from '@lostgradient/cinder';
-  import RunIdentifier from '../run-identifier.svelte';
   import type { RunVersioning } from '../../lib/run/run-versioning.js';
 
   type Fact = {
@@ -20,8 +18,6 @@
     wide?: boolean;
   };
   let {
-    workflowId,
-    runId,
     events,
     queue,
     versioning,
@@ -32,8 +28,6 @@
   }: {
     /** `rail` is the column beside the content; `disclosure` is the closed "Run details" under it, for a page too narrow for a rail. */
     placement: 'rail' | 'disclosure';
-    workflowId: string;
-    runId: string;
     /** How many events the History holds, when the description says. */
     events: number | undefined;
     /** The queue group; left out for a closed run, which has no queue to diagnose. */
@@ -88,37 +82,25 @@
       facts.push({ term: 'Override', definition: overrideText });
     return facts;
   });
-  const runFacts = $derived.by((): Fact[] => [
-    { term: 'Workflow ID', definition: workflowIdValue, wide: true },
-    { term: 'Run', definition: runValue },
-    ...(events === undefined
+  // The run's own name is its breadcrumb (the workflow and the run), so the group holds only what
+  // the trail does not say: how many events the History holds.
+  const runFacts = $derived.by((): Fact[] =>
+    events === undefined
       ? []
-      : [{ term: 'Events', definition: String(events) }]),
-  ]);
+      : [{ term: 'Events', definition: String(events) }],
+  );
 </script>
 
-{#snippet workflowIdValue()}
-  <span class="identifier">
-    <code>{workflowId}</code>
-    <CopyButton
-      value={workflowId}
-      label="Copy the workflow ID"
-      copiedLabel="Workflow ID copied"
-    />
-  </span>
-{/snippet}
-{#snippet runValue()}
-  <RunIdentifier {runId} />
-{/snippet}
-
 {#snippet groups()}
-  <div data-shape-block={`${placement}-run`}>
-    <Section title="This run" level={3}>
-      <div class="group">
-        <DescriptionList items={runFacts as never} stack />
-      </div>
-    </Section>
-  </div>
+  {#if runFacts.length > 0}
+    <div data-shape-block={`${placement}-run`}>
+      <Section title="This run" level={3}>
+        <div class="group">
+          <DescriptionList items={runFacts as never} stack />
+        </div>
+      </Section>
+    </div>
+  {/if}
   {#if queue !== undefined}
     <div data-shape-block={`${placement}-queue`}>
       <Section title="Task queue" level={3}>
@@ -195,19 +177,5 @@
   /* A group's rows start where its heading does: the list's own inset is taken off. */
   .group :global(.cinder-description-list__row) {
     padding-inline: 0;
-  }
-  .identifier {
-    display: inline-flex;
-    align-items: baseline;
-    gap: var(--cinder-space-1);
-    min-inline-size: 0;
-    max-inline-size: 100%;
-  }
-  .identifier code {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-inline-size: 0;
-    font-family: var(--cinder-font-mono);
   }
 </style>

@@ -289,15 +289,15 @@ test('[command-journal] entries read as the design words them, and a rejection q
   await open(page);
   const rejected = entryTitled(page, 'amend(15)');
   await expect(rejected).toContainText(
-    'Rejected by the workflow\'s validator: "amount exceeds limit". A rejected write leaves no receipt and no event; only this app records it.',
+    'The workflow\'s validator said "amount exceeds limit". A rejected write leaves no receipt and no event; only this app records it.',
   );
   await expect(rejected).not.toContainText('limit."."');
   await expect(rejected).not.toContainText('limit.".');
   await expect(entryTitled(page, 'Update amend(9)')).toContainText(
-    'Accepted by the workflow.',
+    "The workflow's validator passed it.",
   );
   await expect(entryTitled(page, 'Signal approve')).toContainText(
-    "Accepted. Waiting to see the signal in the run's history.",
+    "Waiting to see the signal in the run's history.",
   );
   await expect(entryTitled(page, 'Terminate order')).toContainText(
     'Outcome unknown: the request timed out. Check what Temporal shows before retrying; the run may already be Terminated.',

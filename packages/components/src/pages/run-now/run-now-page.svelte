@@ -397,8 +397,6 @@
   {#if versioning !== undefined}
     <RunDetails
       {placement}
-      workflowId={execution.workflowId}
-      runId={execution.runId}
       events={description === undefined
         ? undefined
         : historyLengthOf(description)}
@@ -473,8 +471,7 @@
           {/if}
           {#if open?.workers === 'none'}
             <Callout variant="warning">
-              No worker polls <code>{open.queue}</code>, so nothing here will
-              progress.
+              No worker polls this queue, so nothing here will progress.
               {#if taskQueueHref !== undefined}
                 <Link href={taskQueueHref}>Diagnose this queue</Link>
               {/if}

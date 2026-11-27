@@ -89,7 +89,7 @@ test('[run-now] pending work observed: each item links to the event that opened 
   ).toHaveAttribute('href', history);
   // Where the observation came from is one caption, and operation ids are out of the body copy.
   await expect(page.locator('[data-shape-block="source"]')).toContainText(
-    'workflow.explain at +2.35 s, History read in full (16 events)',
+    'workflow.explain at +2.35 s, History read in full',
   );
 });
 
@@ -175,7 +175,7 @@ test('[run-now] no worker polls the queue: one warning under the headline with a
   const warning = page.locator('[data-shape-block="headline"] .cinder-callout');
   await expect(warning).toHaveCount(1);
   await expect(warning).toContainText(
-    'No worker polls orders, so nothing here will progress.',
+    'No worker polls this queue, so nothing here will progress.',
   );
   await expect(
     warning.getByRole('link', { name: 'Diagnose this queue' }),
@@ -620,20 +620,25 @@ test('[run-now] a server that reports no queue statistics says backlog unreporte
   await expect(queue.getByText(/^0/)).toHaveCount(0);
 });
 
-test('[run-now] the run facts have copy buttons and keep a long workflow id whole on one line', async ({
+test('[run-now] the run facts say the event count once and name neither the workflow id nor the run, which the trail already names', async ({
   page,
 }) => {
   await openRun(page, scenarios.open);
   const rail = await facts(page);
-  await expect(
-    rail.getByRole('button', { name: 'Copy the workflow ID' }),
-  ).toBeVisible();
-  await expect(
-    rail.getByRole('button', { name: 'Copy the run ID' }),
-  ).toBeVisible();
-  await expect(rail.getByText(`…${runId.slice(-6)}`)).toBeVisible();
   await expect(rail.getByText('Events', { exact: true })).toBeVisible();
   await expect(rail.getByText('16', { exact: true })).toBeVisible();
+  await expect(
+    rail.getByRole('button', { name: /Copy the (workflow|run) ID/ }),
+  ).toHaveCount(0);
+  await expect(rail.getByText(`…${runId.slice(-6)}`)).toHaveCount(0);
+  await expect(
+    page
+      .getByRole('navigation', { name: /breadcrumb/i })
+      .getByText(`…${runId.slice(-6)}`),
+  ).toBeVisible();
+  await expect(page.locator('[data-shape-block="source"]')).not.toContainText(
+    '16 events',
+  );
 });
 
 test('[run-now] no attached-activity request is ever made, and the page offers no control for one', async ({

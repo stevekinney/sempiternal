@@ -101,7 +101,7 @@
       </div>
       <div class="rail">
         <div class="group run" data-shape-block="rail-run">
-          <Skeleton height="1.75rem" width="6rem" />{@render facts(3)}
+          <Skeleton height="1.75rem" width="6rem" />{@render facts(1)}
         </div>
         {#if !closed}<div class="group queue" data-shape-block="rail-queue">
             <Skeleton height="1.75rem" width="8rem" />{@render facts(3)}
@@ -279,7 +279,7 @@
     align-content: start;
   }
   .group.run {
-    block-size: 205.5px;
+    block-size: 88.1px;
   }
   .group.queue {
     block-size: 238.5px;

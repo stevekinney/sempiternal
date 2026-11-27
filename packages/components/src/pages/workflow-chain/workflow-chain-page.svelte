@@ -236,21 +236,25 @@
         ...(href === undefined ? {} : { href }),
       });
     }
-    const runsHref = executionsLink(workflowIdQuery(workflowId));
-    items.push({
-      term: 'Runs',
-      definition: runsSnippet,
-      ...(runsHref === undefined ? {} : { href: runsHref }),
-    });
-    if (newestRunId !== undefined) {
-      const href = link('run-now', { workflowId, runId: newestRunId });
+    // A chain of one run is its one line: the count of runs is that line, and "Current run" names the
+    // run the line already names, so a chain of one has neither row.
+    if (chain.length > 1) {
+      const runsHref = executionsLink(workflowIdQuery(workflowId));
       items.push({
-        term: 'Current run',
-        definition: currentRun,
-        ...(href === undefined ? {} : { href }),
+        term: 'Runs',
+        definition: runsSnippet,
+        ...(runsHref === undefined ? {} : { href: runsHref }),
       });
+      if (newestRunId !== undefined) {
+        const href = link('run-now', { workflowId, runId: newestRunId });
+        items.push({
+          term: 'Current run',
+          definition: currentRun,
+          ...(href === undefined ? {} : { href }),
+        });
+      }
     }
-    // A chain of one run has its count on that run's line, so the total would say it twice.
+    // The total of events across runs is a row only when there is more than one run to add up.
     if (chain.length > 1)
       items.push({
         term: 'Events across all runs',
@@ -417,6 +421,8 @@
           {#if run}
             <RunLine
               {run}
+              href={link('run-now', run)}
+              label={`Open run ${shortRun(run.runId)}`}
               hideStatus={allContinued && run.runId !== newestRunId}
             />
           {/if}

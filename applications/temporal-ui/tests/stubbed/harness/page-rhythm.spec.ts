@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { assertPageRhythm } from '../../support/page-rhythm.ts';
+import { assertPageRhythm, statusSynonyms } from '../../support/page-rhythm.ts';
+import { statusTones } from '../../../../../packages/components/src/lib/status-tone.ts';
 
 // The page-rhythm check reads layout, so it is itself held to account on small pages whose spacing
 // is known: a check that cannot fail would let every route pass for the wrong reason.
@@ -240,6 +241,125 @@ test('[harness] R6 fails on a status badge followed by its own paraphrase and pa
   await assertPageRhythm(browser, ['R6']);
   await browser.setContent(row('<span>2 events</span>'));
   await assertPageRhythm(browser, ['R6']);
+});
+
+// The sentence that restates a status, built from the word itself in the forms people write it.
+const restatements = (word: string) => {
+  const lower = word.toLowerCase();
+  return [lower, `is ${lower}`, `It is still ${lower}`];
+};
+
+test('[harness] R6 fails on a paraphrase of every status the badge renders, derived from the status model', async ({
+  page: browser,
+}) => {
+  for (const status of Object.keys(statusTones)) {
+    for (const sentence of [
+      ...restatements(status),
+      ...(statusSynonyms[status] ?? []).map((phrase) => `Still ${phrase}`),
+    ]) {
+      await browser.setContent(
+        `<!doctype html><main><div><span data-status-badge>${status}</span><span>${sentence}</span></div></main>`,
+      );
+      await expect(
+        assertPageRhythm(browser, ['R6']),
+        `${status} then "${sentence}"`,
+      ).rejects.toThrow(/says it again/);
+    }
+    // A sentence that is about something else passes.
+    await browser.setContent(
+      `<!doctype html><main><div><span data-status-badge>${status}</span><span>2 events at 6:52 AM</span></div></main>`,
+    );
+    await assertPageRhythm(browser, ['R6']);
+  }
+  // The stem is not a prefix match: a sentence that opens with "Run details" is not Running again.
+  await browser.setContent(
+    '<!doctype html><main><div><span data-status-badge>Running</span><span>Run details</span></div></main>',
+  );
+  await assertPageRhythm(browser, ['R6']);
+  // A button that opens with a synonym's word is not the status again.
+  await browser.setContent(
+    '<!doctype html><main><div><span data-status-badge>Running</span><a class="cinder-button">Open the run</a></div></main>',
+  );
+  await assertPageRhythm(browser, ['R6']);
+});
+
+test('[harness] every synonym is for a status the model has', () => {
+  for (const status of Object.keys(statusSynonyms))
+    expect(Object.keys(statusTones), status).toContain(status);
+});
+
+test('[harness] R8 fails on an identifier or a count in the rail that the trail or prose says again, and passes when each is said once', async ({
+  page: browser,
+}) => {
+  const view = (trail: string, prose: string, rail: string, list = '') =>
+    `<!doctype html><main><nav class="cinder-breadcrumbs">${trail}</nav><h1>Title</h1><p>${prose}</p>${list}<aside aria-label="Details"><dl><div><dt>Run</dt><dd><span>${rail}</span></dd></div></dl></aside></main>`;
+  // An identifier in the trail and again in the rail.
+  await browser.setContent(view('Run …df64e9', 'Nothing yet', '…df64e9'));
+  await expect(assertPageRhythm(browser, ['R8'])).rejects.toThrow(
+    /identifier .{1,4}…df64e9.{1,4} is in the rail/,
+  );
+  // An identifier in prose and again in the rail.
+  await browser.setContent(view('Home', 'The run …df64e9 is open', '…df64e9'));
+  await expect(assertPageRhythm(browser, ['R8'])).rejects.toThrow(
+    /identifier .{1,4}…df64e9/,
+  );
+  // An identifier set in code, an Event number.
+  await browser.setContent(
+    view('Workflow m3-slice-demo', 'Nothing yet', '<code>m3-slice-demo</code>'),
+  );
+  await expect(assertPageRhythm(browser, ['R8'])).rejects.toThrow(
+    /identifier .{1,4}m3-slice-demo/,
+  );
+  await browser.setContent(view('Home', 'Event #2 is pending', '#2'));
+  await expect(assertPageRhythm(browser, ['R8'])).rejects.toThrow(
+    /identifier .{1,4}#2/,
+  );
+  // A count in the rail and the same count in words in prose.
+  await browser.setContent(
+    `<!doctype html><main><p>History read in full (2 events)</p><aside><dl><div><dt>Events</dt><dd>2</dd></div></dl></aside></main>`,
+  );
+  await expect(assertPageRhythm(browser, ['R8'])).rejects.toThrow(
+    /count .{1,4}2 event/,
+  );
+  // A bare count that is the size of the list beside it.
+  await browser.setContent(
+    `<!doctype html><main><ul><li data-run-id="a">Run …aaaaaa</li></ul><aside><dl><div><dt>Runs</dt><dd>1</dd></div></dl></aside></main>`,
+  );
+  await expect(assertPageRhythm(browser, ['R8'])).rejects.toThrow(
+    /Runs 1 \(the page lists 1 run\)/,
+  );
+  // The one run of a list of one is the rail's Current run said twice; one of several is a pointer.
+  const runs = (items: number) =>
+    `<!doctype html><main><ul>${Array.from({ length: items }, (_, index) => `<li>Run …00000${index}</li>`).join('')}</ul><aside><dl><div><dt>Current run</dt><dd>…000000</dd></div></dl></aside></main>`;
+  await browser.setContent(runs(1));
+  await expect(assertPageRhythm(browser, ['R8'])).rejects.toThrow(
+    /identifier .{1,4}…000000/,
+  );
+  await browser.setContent(runs(3));
+  await assertPageRhythm(browser, ['R8']);
+  // A drawer is not the rail, and a word inside a longer name is not the identifier again.
+  await browser.setContent(
+    '<!doctype html><main><p>Cancel resize-image-42 now</p><aside class="cinder-drawer"><code>resize-image-42</code></aside><aside><code>resize</code></aside></main>',
+  );
+  await assertPageRhythm(browser, ['R8']);
+  // The server's own words are not the page's prose: quoted, or after an error label.
+  await browser.setContent(
+    '<!doctype html><main><p>Last error: "payments handler returned 503"</p><p>Attempt 2 failed: payments handler returned 503</p><p data-server-text>payments handler returned 503</p><aside><code>payments</code></aside></main>',
+  );
+  await assertPageRhythm(browser, ['R8']);
+  await browser.setContent(
+    '<!doctype html><main><p>No worker polls payments, so nothing will progress.</p><aside><code>payments</code></aside></main>',
+  );
+  await expect(assertPageRhythm(browser, ['R8'])).rejects.toThrow(
+    /identifier .{1,4}payments/,
+  );
+  // Said once each: the rail's facts are not in the trail or the prose.
+  await browser.setContent(view('Home', 'Nothing yet', '…df64e9'));
+  await assertPageRhythm(browser, ['R8']);
+  await browser.setContent(
+    `<!doctype html><main><p>History read in full</p><aside><dl><div><dt>Events</dt><dd>2</dd></div></dl></aside></main>`,
+  );
+  await assertPageRhythm(browser, ['R8']);
 });
 
 test('[harness] R1b measures a disclosure in the column as a block, so the blocks either side of it are not read as one gap that holds its height', async ({

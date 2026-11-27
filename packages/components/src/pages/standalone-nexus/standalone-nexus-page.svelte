@@ -338,14 +338,7 @@
   >
     {operationId}
   </code>{/snippet}
-{#snippet summary()}{#if loading}A standalone Nexus operation on the
-    <span class="endpoint-hold" aria-hidden="true">
-      <code class="identifier">payments</code>
-      <Skeleton width="100%" height="0.75rem" />
-    </span> endpoint.{:else if endpoint === undefined}A standalone Nexus
-    operation, started without a workflow.{:else}A standalone Nexus operation on
-    the
-    <code class="identifier">{endpoint}</code> endpoint.{/if}{/snippet}
+{#snippet summary()}A standalone Nexus operation, started without a workflow.{/snippet}
 
 {#if description !== undefined && phase !== undefined}
   <Text
@@ -518,21 +511,6 @@
     position: absolute;
     inset-block-start: 0.3rem;
     inset-inline-start: 0;
-  }
-  /* The endpoint is not known while the read is out, so a bar stands over a name of the usual length where it will be and the
-     sentence around it is the one the page ends with. */
-  .endpoint-hold {
-    position: relative;
-    display: inline-block;
-  }
-  .endpoint-hold code {
-    visibility: hidden;
-  }
-  .endpoint-hold :global(.cinder-skeleton) {
-    position: absolute;
-    inset-block-start: 50%;
-    inset-inline: 0;
-    transform: translateY(-50%);
   }
   .kind {
     display: block;

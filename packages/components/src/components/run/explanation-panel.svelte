@@ -218,7 +218,7 @@
     Source: <code>workflow.explain</code> at +{elapsed(
       explanation.workflow.observedAt - zero,
     )}{history.state === 'complete'
-      ? `, History read in full (${history.eventCount} events)`
+      ? ', History read in full'
       : history.state === 'partial'
         ? `, History read to Event ${history.lastEventId ?? ''}`
         : ''}. Open Activities come from Describe, because the History records

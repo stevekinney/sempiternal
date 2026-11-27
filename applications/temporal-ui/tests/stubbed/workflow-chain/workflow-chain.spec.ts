@@ -212,18 +212,23 @@ test('[workflow-chain] a chain that is still running shows its Current run and a
   ).not.toContainText('Current run');
 });
 
-test('[workflow-chain] a chain of one run says its event count once, on the run, and names the run the way every other page does', async ({
+test('[workflow-chain] a chain of one run says its event count, its run and its run count once, on the run line, which links to the run, and the rail repeats none of them', async ({
   page,
 }) => {
   await open(page, { runs: [{ number: 1, status: 'running', events: 3 }] });
   const rail = page.getByRole('complementary', { name: 'Chain details' });
+  const line = timeline(page).locator(`[data-run-id="${runIdOf(1)}"]`);
+  await expect(line).toContainText('3 events');
   await expect(
-    timeline(page).locator(`[data-run-id="${runIdOf(1)}"]`),
-  ).toContainText('3 events');
+    timeline(page).getByRole('link', { name: `Open run ${shortOf(1)}` }),
+  ).toHaveAttribute('href', new RegExp(`/runs/${runIdOf(1)}$`));
   await expect(rail).not.toContainText('Events across all runs');
-  // The rail's Current run is the same short id as the timeline's run, with the whole id on hover.
-  await expect(rail.getByText(shortOf(1))).toBeVisible();
-  await expect(rail.getByText(shortOf(1))).toHaveAttribute('title', runIdOf(1));
+  // The run is the one line beside the rail: the rail has no Runs count and no Current run, and
+  // the short run id is on the page once.
+  await expect(rail.getByText('Runs', { exact: true })).toHaveCount(0);
+  await expect(rail.getByText('Current run', { exact: true })).toHaveCount(0);
+  await expect(rail.getByText(shortOf(1))).toHaveCount(0);
+  await expect(page.getByText(shortOf(1))).toHaveCount(1);
 });
 
 test('[workflow-chain] a run that has not completed a workflow task says its build is not known and draws no build change', async ({

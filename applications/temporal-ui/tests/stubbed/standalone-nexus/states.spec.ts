@@ -161,7 +161,7 @@ for (const width of calloutWidths) {
   });
 }
 
-test('[standalone-nexus] the operation id, the endpoint in the description and the values in the details rail are monospace', async ({
+test('[standalone-nexus] the operation id and the values in the details rail are monospace, and the endpoint is named once, in the rail', async ({
   page,
 }) => {
   await installGatewayStub(page, { ...shell, ...operationHandlers() });
@@ -172,14 +172,16 @@ test('[standalone-nexus] the operation id, the endpoint in the description and t
     .locator('main h1 code')
     .evaluate((element) => getComputedStyle(element).fontFamily);
   expect(family).toMatch(/mono|Menlo|Consolas|monospace/i);
+  // The endpoint is named once, in the rail, and not again in the description under the title.
   await expect(
-    page.locator('main .cinder-page-header__description code, main p code', {
-      hasText: 'payments',
-    }),
-  ).not.toHaveCount(0);
+    page.locator('main .cinder-page-header__description code'),
+  ).toHaveCount(0);
   const rail = page.getByRole('complementary', { name: 'Operation details' });
   await expect(
     rail.locator('code', { hasText: 'payments.charge' }),
+  ).toBeVisible();
+  await expect(
+    rail.locator('code', { hasText: /^payments$/ }).first(),
   ).toBeVisible();
 });
 

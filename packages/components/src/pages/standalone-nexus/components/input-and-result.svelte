@@ -87,7 +87,9 @@
           {closedWord}
         </Badge>
       </header>
-      <p>{failure.message ?? 'The operation failed without a message.'}</p>
+      <p data-server-text={failure.message === undefined ? undefined : ''}>
+        {failure.message ?? 'The operation failed without a message.'}
+      </p>
     </section>
   {:else if result.phase === 'failed'}
     <section class="card" aria-label="Result" data-result="unread">
