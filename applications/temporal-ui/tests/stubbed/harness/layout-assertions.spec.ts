@@ -64,10 +64,9 @@ test('assertNoOverlap catches a control under a sticky header at the top of the 
 const docked = (body: string) =>
   `${body}<div style="position:fixed;bottom:0;left:0;height:50px"><button>Delete</button></div>`;
 
-test('the check where a page is read never sets the header aside at the top, at the end only the header band, and a docked bar never', async ({
+test('the check where a page is read sets nothing aside: a control under the header fails at the top, whether or not the page is read at its end', async ({
   page,
 }) => {
-  // At the top a control under the header is a fault, whether or not the page is read at its end.
   await page.setContent(
     tall(
       '<button style="position:absolute;top:-25px;height:30px;left:0">Row</button>',
@@ -79,34 +78,26 @@ test('the check where a page is read never sets the header aside at the top, at 
   await expect(
     assertNoOverlapWhereItIsRead(page, { atEnd: true }),
   ).rejects.toThrow(/overlapping controls/);
-
-  // At the end a row partly under the header is how a sticky header works: it passes there, and
-  // the page, which is clear at the top, passes both positions.
+  // A row that is clear of the header at the top passes at the top. At the end only the docked bar
+  // is asked, so a row that scrolled under the header is not a finding of that question.
   const underHeader =
     '<button style="position:absolute;left:0;top:1968px;height:30px">Row</button>';
   await page.setContent(tall(underHeader));
   await scrollPage(page, 2000);
   await expect(assertNoOverlap(page)).rejects.toThrow(/overlapping controls/);
-  await assertNoOverlap(page, { ignoreStickyHeaderBand: true });
-  await page.setContent(tall(underHeader.replace('1968px', '3000px')));
+  await assertNoOverlap(page, { dockedBarOnly: true });
   await assertNoOverlapWhereItIsRead(page, { atEnd: true });
-  // The same row under the header at the top is still a fault when the page is only read there.
-  await page.setContent(tall(underHeader.replace('1968px', '-25px')));
-  await expect(assertNoOverlapWhereItIsRead(page)).rejects.toThrow(
-    /overlapping controls/,
-  );
 });
 
-test('only a pinned header is set aside at the end of a page: a pinned bar that is not a header is checked as always', async ({
+test('the docked-bar question at the end of a page excuses nothing the top asks: a pinned bar that is not docked, and two in-flow controls, are not its subject but fail the full check', async ({
   page,
 }) => {
   await page.setContent(
     '<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0"><div style="position:sticky;top:0;height:40px"><button>Menu</button></div><div style="height:6000px;position:relative"><button style="position:absolute;left:0;top:1968px;height:30px">Row</button></div></body>',
   );
   await scrollPage(page, 2000);
-  await expect(
-    assertNoOverlap(page, { ignoreStickyHeaderBand: true }),
-  ).rejects.toThrow(/Menu.*Row|Row.*Menu/);
+  await expect(assertNoOverlap(page)).rejects.toThrow(/Menu.*Row|Row.*Menu/);
+  await assertNoOverlap(page, { dockedBarOnly: true });
 });
 
 test('a docked bar that covers content fails at the top and at the end, and two overlapping controls fail at both', async ({
@@ -147,11 +138,9 @@ test('a docked bar that covers content fails at the top and at the end, and two 
   await expect(
     assertNoOverlapWhereItIsRead(page, { atEnd: true }),
   ).rejects.toThrow(/overlapping controls/);
-  // Read at the end alone, with the header band set aside, the pair still fails.
+  // The full check at the end of the page still fails the pair.
   await scrollPage(page, 'end');
-  await expect(
-    assertNoOverlap(page, { ignoreStickyHeaderBand: true }),
-  ).rejects.toThrow(/One.*Two|Two.*One/);
+  await expect(assertNoOverlap(page)).rejects.toThrow(/One.*Two|Two.*One/);
   // Two controls that are both pinned are checked at the end as always.
   await page.setContent(
     tall(

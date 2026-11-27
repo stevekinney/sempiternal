@@ -149,7 +149,7 @@ export function bridgesOf(styleText: string): string[] {
  * The `:global(...)` selectors that name no Cinder class or attribute: they reach into the DOM of a
  * component the page renders (an element type, a class the page passed in) without a `.cinder-`
  * token, so the check cannot tell a Cinder element from the page's own child. They are counted and
- * listed by `--list-reach-ins`, not gated.
+ * listed by `--list-reach-ins`, and held to a ceiling in the budget file so the count cannot grow.
  */
 export function reachInsOf(styleText: string): string[] {
   const found = new Set<string>();
@@ -301,6 +301,26 @@ export function checkBridges(
   return { problems, listedCount: listed.length };
 }
 
+/**
+ * A ratchet on a count of restyles: it fails when there are more than the ceiling allows, and when
+ * there are fewer, so a retired bridge lowers the ceiling and the number can only go down.
+ */
+export function checkCeiling(
+  found: number,
+  ceiling: number,
+  what: string,
+): string[] {
+  if (found > ceiling)
+    return [
+      `${found} ${what} exceed the ceiling of ${ceiling} in cinder-overrides.budget.json (retire one, or have the owner raise the ceiling)`,
+    ];
+  if (found < ceiling)
+    return [
+      `${found} ${what} are under the ceiling of ${ceiling}: lower the ceiling in cinder-overrides.budget.json to ${found}`,
+    ];
+  return [];
+}
+
 export function checkOverrides(css: string, budget: number): string[] {
   const { rules, outsideLayer } = inspectOverrides(css);
   const problems: string[] = [];
@@ -321,14 +341,13 @@ if (import.meta.main) {
     join(shell, 'cinder-overrides.css'),
   );
   const css = readFileSync(stylesheet, 'utf8');
-  const budget = (
-    JSON.parse(
-      readFileSync(
-        argument('--budget', join(shell, 'cinder-overrides.budget.json')),
-        'utf8',
-      ),
-    ) as { value: number }
-  ).value;
+  const budgetFile = JSON.parse(
+    readFileSync(
+      argument('--budget', join(shell, 'cinder-overrides.budget.json')),
+      'utf8',
+    ),
+  ) as { value: number; bridges: number; reachIns: number };
+  const budget = budgetFile.value;
   const found = findBridges(root, stylesheet);
   const reachIns = findReachIns(root, stylesheet);
   if (process.argv.includes('--list-reach-ins')) {
@@ -359,10 +378,18 @@ if (import.meta.main) {
   );
   const bridges = checkBridges(found, documentation);
   problems.push(...bridges.problems);
+  problems.push(
+    ...checkCeiling(found.length, budgetFile.bridges, 'listed bridges'),
+    ...checkCeiling(
+      reachIns.length,
+      budgetFile.reachIns,
+      ':global reach-ins that name no Cinder class',
+    ),
+  );
   for (const problem of problems) console.error(problem);
   if (problems.length === 0)
     console.log(
-      `Cinder overrides are within budget (${inspectOverrides(css).rules} of ${budget}) and all ${bridges.listedCount} listed bridges match the rules found. ${reachIns.length} further :global reach-ins name no Cinder class and are not gated (--list-reach-ins).`,
+      `Cinder overrides are within budget (${inspectOverrides(css).rules} of ${budget}) and all ${bridges.listedCount} listed bridges match the rules found (ceiling ${budgetFile.bridges}). ${reachIns.length} further :global reach-ins name no Cinder class, held to a ceiling of ${budgetFile.reachIns} (--list-reach-ins).`,
     );
   process.exit(problems.length === 0 ? 0 : 1);
 }

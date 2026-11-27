@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   bridgesOf,
   checkBridges,
+  checkCeiling,
   checkOverrides,
   findBridges,
   inspectOverrides,
@@ -135,4 +136,16 @@ test('the repository documents every bridge it holds, and each listing is agains
   const { problems, listedCount } = checkBridges(bridges, documentation);
   assert.deepEqual(problems, []);
   assert.equal(listedCount, bridges.length);
+});
+
+test('a ceiling fails above it, and below it until it is lowered', () => {
+  assert.deepEqual(checkCeiling(5, 5, 'bridges'), []);
+  assert.match(
+    checkCeiling(6, 5, 'bridges').join(),
+    /6 bridges exceed the ceiling of 5/,
+  );
+  assert.match(
+    checkCeiling(4, 5, 'bridges').join(),
+    /lower the ceiling in cinder-overrides.budget.json to 4/,
+  );
 });

@@ -137,9 +137,6 @@
                     ? `, attempt ${item.attempt}${allowed ? ` of ${allowed}` : allowed === 0 ? ', retries without limit' : ''}`
                     : ''}
                 </span>
-                {#if item.eventId}<span class="event-number">
-                    Event <code>#{item.eventId}</code>
-                  </span>{/if}
               </span>
               {#if item.kind === 'nexus' && nexusFailure(item.eventId)}
                 <span class="failure">

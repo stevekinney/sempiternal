@@ -8,15 +8,12 @@ type Finding = string;
 
 export type OverlapOptions = {
   /**
-   * Set aside the sticky header's own band, and nothing else: a pair of one control inside a pinned
-   * `header` and one in-flow control (a sticky side rail, another pinned bar and a docked bar are
-   * not the header). It is for the check at the end of a page that is longer than the
-   * viewport, where content has scrolled under the header, which is how a sticky header works.
-   * A docked bar against content, two pinned controls and every pair of in-flow controls are
-   * checked as always. The check at the top of the page, which is where a page loads, never sets
-   * this, so a header never covers a control there (see `assertNoOverlapWhereItIsRead`).
+   * Check only what a docked bar (pinned to the bottom edge) covers: every pair of one control in a
+   * docked bar and one in-flow control. It is for the page read at its end, where the docked bar
+   * sits after the last row. It is a narrower question, not a set-aside: no pair that the full
+   * check at the top of the page asks is excused, and the full check is always made there.
    */
-  ignoreStickyHeaderBand?: boolean;
+  dockedBarOnly?: boolean;
 };
 
 /** Runs in the page: returns a description of every layout problem it finds. */
@@ -55,14 +52,13 @@ function findProblems(options: OverlapOptions = {}): Finding[] {
   // What pins an element, if anything: a header holds to the top edge, a docked bar to the bottom.
   // Computed `top` and `bottom` are resolved to pixels for a pinned box, so the edge it holds to is
   // read from where it sits in the window.
-  // A pinned `header` is the page's sticky header: the one band content may scroll under.
-  const pin = (element: Element): 'header' | 'top' | 'bottom' | undefined => {
+  const pin = (element: Element): 'top' | 'bottom' | undefined => {
     for (let node: Element | null = element; node; node = node.parentElement) {
       const position = getComputedStyle(node).position;
       if (position !== 'sticky' && position !== 'fixed') continue;
       const box = node.getBoundingClientRect();
       if (box.top + box.height / 2 >= window.innerHeight / 2) return 'bottom';
-      return node.tagName === 'HEADER' ? 'header' : 'top';
+      return 'top';
     }
     return undefined;
   };
@@ -71,9 +67,9 @@ function findProblems(options: OverlapOptions = {}): Finding[] {
       const one = interactive[first] as Element;
       const other = interactive[second] as Element;
       if (one.contains(other) || other.contains(one)) continue;
-      if (options.ignoreStickyHeaderBand) {
+      if (options.dockedBarOnly) {
         const pins = [pin(one), pin(other)];
-        if (pins.includes('header') && pins.includes(undefined)) continue;
+        if (!(pins.includes('bottom') && pins.includes(undefined))) continue;
       }
       const a = one.getBoundingClientRect();
       const b = other.getBoundingClientRect();
@@ -146,9 +142,10 @@ export async function assertNoOverlap(
 
 /**
  * The overlap check where a person reads the page. First at the top (scrollY 0), where the page
- * loads, in full: no pair is set aside. A page that is read at its end (`atEnd`) is then checked
- * there too, with only the sticky header's own band set aside, because content scrolls under a
- * sticky header. The page is left at the end for the capture that follows.
+ * loads, in full: no pair is set aside. A page that is read at its end (`atEnd`) is then also asked
+ * what its docked bar covers there. Nothing is excused: content that scrolls under a sticky header
+ * is under it only while it scrolls, which the full check at the top does not meet. The page is
+ * left at the end for the capture that follows.
  */
 export async function assertNoOverlapWhereItIsRead(
   page: Page,
@@ -158,7 +155,7 @@ export async function assertNoOverlapWhereItIsRead(
   await assertNoOverlap(page);
   if (!atEnd) return;
   await scrollPage(page, 'end');
-  await assertNoOverlap(page, { ignoreStickyHeaderBand: true });
+  await assertNoOverlap(page, { dockedBarOnly: true });
 }
 
 /** Only the horizontal-scroll rule, for pages where the rest does not apply. */

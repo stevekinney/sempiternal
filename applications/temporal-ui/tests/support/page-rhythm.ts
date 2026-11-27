@@ -45,12 +45,22 @@
 //                  items the page lists beside it ("Runs 1" beside one run). Measured at 390 and
 //                  1280.
 //
+//   R8 also holds an Event number to one place in the view: "Event #2" in a pending row and again
+//                  in a list of cited events is the same fact twice, and a citation is not an
+//                  exemption (the row that points at an event is the link, the list says its number).
+//
+//   R9 text edge:  a quiet (ghost) button or link that stands alone on its own row under a line of
+//                  text starts its label where that line's text starts, within 1px, so a button
+//                  with its own padding (Cinder's `flush` option removes it) fails. Measured at 390
+//                  and 1280, in the rail and the Timeline as in the column.
+//
 // Exemptions are named and dated in `exemptions` below, and each carries its reason. R8 also reads
 // as one fact a list's one item (the item of a list of one is the rail's value said twice, one of
 // several is a pointer), leaves out a review drawer, and leaves out the server's own words (quoted
-// or after an "error:" or "failed:" label). The overlap check is in `layout-assertions.ts`: every
-// state is read at the top of the page in full, and a state about the end of a page is also read
-// there with the sticky shell header's own band set aside, which is the one set-aside it has.
+// or after an "error:" or "failed:" label). Those are its only exemptions, and the rail-pointer one
+// applies to the rail's counts and identifiers only: an Event number has none. The overlap check is
+// in `layout-assertions.ts`: every state is read at the top of the page in full and sets nothing
+// aside; a page read at its end is also checked there for what a docked bar covers.
 //
 // The check reads layout, so it runs in light only: colour does not move anything.
 
@@ -60,7 +70,7 @@ import { visit } from './navigation.ts';
 import { statusTones } from '../../../../packages/components/src/lib/status-tone.ts';
 
 export type RhythmRule =
-  'R1' | 'R1b' | 'R1c' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8';
+  'R1' | 'R1b' | 'R1c' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8' | 'R9';
 
 /**
  * Parts of a route that a rule does not measure yet, each named, dated and explained, so nothing is
@@ -665,6 +675,30 @@ function findViolations(input: {
     }
   }
 
+  // R8 (Event numbers): one Event number appears in one place in the view. A citation is not an
+  // exemption: a pending row that names its start event and a list of cited events that holds the
+  // same event say it twice.
+  if (rules.includes('R8')) {
+    const seen = new Map<string, Element>();
+    for (const number of main.querySelectorAll('code, span, a')) {
+      const text = (number.textContent ?? '').trim();
+      if (
+        number.children.length > 0 ||
+        !/^#\d+$/.test(text) ||
+        !visible(number) ||
+        number.closest('dialog, [role="dialog"], [inert], [hidden]') !== null
+      )
+        continue;
+      const first = seen.get(text);
+      if (first === undefined) seen.set(text, number);
+      else
+        fail(
+          'R8',
+          `Event ${text} is said twice in the view (${describe(first.parentElement ?? first)} and ${describe(number.parentElement ?? number)}); a fact is said once, and a citation is not an exemption`,
+        );
+    }
+  }
+
   // R7: a title that is an identifier says what kind of thing it names.
   if (rules.includes('R7')) {
     const titles = [
@@ -845,6 +879,59 @@ function findViolations(input: {
             `the text ${describe(element)} starts at ${round(left)}px, the heading's text at ${round(edge)}px`,
           );
       }
+    }
+  }
+
+  // R9: a quiet button or link that stands alone on its row starts on the text edge of the line it
+  // follows, so its words line up with that text and not with its own padding.
+  if (rules.includes('R9')) {
+    const textLeft = (element: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return [...range.getClientRects()].find((box) => box.width > 0)?.left;
+    };
+    const quiet =
+      'button.cinder-button.button-variant-ghost:not([data-cinder-icon-only]), a.cinder-button.button-variant-ghost:not([data-cinder-icon-only])';
+    for (const control of document.querySelectorAll(quiet)) {
+      if (
+        !visible(control) ||
+        control.closest('dialog, [role="dialog"], [inert], [hidden]') !== null
+      )
+        continue;
+      // The block the control stands in: climb while the control is its parent's only visible child.
+      let block: Element = control;
+      while (
+        block.parentElement !== null &&
+        block.parentElement !== main &&
+        [...block.parentElement.children].filter(visible).length === 1
+      )
+        block = block.parentElement;
+      const holder = block.parentElement;
+      if (holder === null) continue;
+      const row = block.getBoundingClientRect();
+      const items = [...holder.children].filter(visible);
+      const beside = items.some((other) => {
+        if (other === block) return false;
+        const box = other.getBoundingClientRect();
+        return (
+          Math.min(box.bottom, row.bottom) - Math.max(box.top, row.top) > 1
+        );
+      });
+      if (beside) continue;
+      const above = items
+        .slice(0, items.indexOf(block))
+        .reverse()
+        .find((other) => (other.textContent ?? '').trim() !== '');
+      if (above === undefined) continue;
+      const label = control.querySelector('.cinder-button__label') ?? control;
+      const left = textLeft(label);
+      const edge = textLeft(above);
+      if (left === undefined || edge === undefined) continue;
+      if (Math.abs(left - edge) > 1)
+        fail(
+          'R9',
+          `${describe(control)} starts at ${round(left)}px, the text above it (${describe(above)}) at ${round(edge)}px; draw it flush`,
+        );
     }
   }
 
@@ -1095,13 +1182,13 @@ export const rhythmViewports: readonly {
     width: 390,
     height: 844,
     touch: true,
-    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R6', 'R7', 'R8'],
+    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R6', 'R7', 'R8', 'R9'],
   },
   {
     width: 1280,
     height: 800,
     touch: false,
-    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'],
+    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9'],
   },
   // At 1024 the layouts that stack a rail under the content (the workflow chain's) do so, so the
   // rail's step is measured here as well as at 390.

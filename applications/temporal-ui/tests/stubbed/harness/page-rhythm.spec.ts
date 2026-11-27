@@ -430,3 +430,33 @@ test('[harness] a named, dated exemption skips only the part of the route it nam
   );
   await assertPageRhythm(browser, ['R4'], 'executions');
 });
+
+test('[harness] R8 fails on an Event number said twice in the view, a citation included, and passes when it is said once', async ({
+  page: browser,
+}) => {
+  const event = (number: number) =>
+    `<span class="event-number">Event <code>#${number}</code></span>`;
+  await browser.setContent(
+    `<!doctype html><main><h1>Run</h1><ul><li>Activity ${event(2)}</li></ul><section><h2>Recent events it cites</h2><ul><li>${event(2)}</li><li>${event(3)}</li></ul></section></main>`,
+  );
+  await expect(assertPageRhythm(browser, ['R8'])).rejects.toThrow(
+    /Event #2 is said twice/,
+  );
+  await browser.setContent(
+    `<!doctype html><main><h1>Run</h1><ul><li>Activity</li></ul><section><h2>Recent events it cites</h2><ul><li>${event(2)}</li><li>${event(3)}</li></ul></section></main>`,
+  );
+  await assertPageRhythm(browser, ['R8']);
+});
+
+test('[harness] R9 fails on a ghost button inset from the line above it and passes when it is flush', async ({
+  page: browser,
+}) => {
+  const view = (margin: string) =>
+    `<!doctype html><style>body{margin:0 16px}div{display:grid;gap:8px}.open{justify-self:start}button{padding:0 12px;border:1px solid transparent;margin-inline-start:${margin}}</style><main><h1>Title</h1><aside><div><span>Completed, 4 events</span><div class="open"><button class="cinder-button button-variant-ghost"><span class="cinder-button__label">Open run</span></button></div></div></aside></main>`;
+  await browser.setContent(view('0'));
+  await expect(assertPageRhythm(browser, ['R9'])).rejects.toThrow(
+    /starts at 29px, the text above it .{0,60} at 16px/,
+  );
+  await browser.setContent(view('-13px'));
+  await assertPageRhythm(browser, ['R9']);
+});

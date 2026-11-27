@@ -7,6 +7,7 @@
   import type { Snippet } from 'svelte';
   import {
     Breadcrumbs,
+    CopyButton,
     PageHeader,
     Segment,
     SegmentedControl,
@@ -187,6 +188,26 @@
           <StatusBadge word={statusWordOf(state)} />
         {/if}
       {/snippet}
+      {#snippet actions()}
+        <!-- The trail and the title say the run's name once; these copy the full identifiers it
+             shortens, and name their kind without saying the value again. -->
+        <span class="copy-actions">
+          <CopyButton
+            value={workflowId}
+            label="Copy the workflow ID"
+            copiedLabel="Workflow ID copied"
+          >
+            Copy workflow ID
+          </CopyButton>
+          <CopyButton
+            value={runId}
+            label="Copy the run ID"
+            copiedLabel="Run ID copied"
+          >
+            Copy run ID
+          </CopyButton>
+        </span>
+      {/snippet}
       {#snippet breadcrumbs()}
         <Breadcrumbs class="run-crumbs" items={crumbs} />
         <!-- The kind of the identifier sits above the title, outside it: Cinder places the inline
@@ -230,6 +251,16 @@
      style, not an application override: the budget is full. */
   .frame > :global(.cinder-segmented-control-container) {
     margin-block: 0;
+  }
+  /* The trail is painted over the title so its touch area lands on it; the buttons sit under the
+     trail in a run that could not be read (no kind line between), so they are painted over it in
+     turn and keep their own touch area. */
+  .copy-actions {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-2);
   }
   /* The kind of the identifier under it, as the namespace, chain, activity and Nexus pages draw it. */
   .kind {

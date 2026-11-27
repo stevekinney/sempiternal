@@ -641,6 +641,23 @@ test('[run-now] the run facts say the event count once and name neither the work
   );
 });
 
+test('[run-now] the full workflow id and the full run id are each copyable from the header, which does not say either again', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openRun(page, scenarios.open);
+  const header = page.locator('[data-run-header]');
+  const copy = async (name: string) => {
+    await header.getByRole('button', { name }).click();
+    return page.evaluate(() => navigator.clipboard.readText());
+  };
+  expect(await copy('Copy the workflow ID')).toBe(workflowId);
+  expect(await copy('Copy the run ID')).toBe(runId);
+  // The words on the buttons name the kind, never the value.
+  await expect(header).not.toContainText(runId);
+});
+
 test('[run-now] no attached-activity request is ever made, and the page offers no control for one', async ({
   page,
 }) => {

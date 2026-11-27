@@ -53,7 +53,7 @@
   {/if}
   {#if href !== undefined}
     <div class="open">
-      <Button {href} variant="ghost" size="sm" aria-label={label}>
+      <Button {href} variant="ghost" size="sm" flush aria-label={label}>
         Open run
       </Button>
     </div>

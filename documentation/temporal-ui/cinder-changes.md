@@ -47,6 +47,8 @@ Every rule in `applications/temporal-ui/src/lib/shell/cinder-overrides.css` (ins
 
 The keys the listed bridges below cite. Each is a place where a Cinder component does not offer what the page needs, so the kit or a page restyles Cinder's own class. None of them is a rule of the budgeted override stylesheet; each is listed so the count of bridges is visible and each can be retired when Cinder ships the piece.
 
+The number of bridges is held, not only listed: `cinder-overrides.budget.json` carries `bridges` (every listed restyle of a Cinder class outside the override stylesheet) and `reachIns` (every `:global` rule that reaches into a child component without naming a Cinder class), and `tooling/check-cinder-overrides.ts` fails when either count is above its ceiling, and when it is below, until the ceiling is lowered. A new bridge therefore needs the owner to raise a ceiling, and a retired one lowers it. None of the gap keys below has a COR issue yet; the primary coordinator files them (the keys are the issue list), and each listing then cites the issue.
+
 - [gap:table-review-row] `Table` has no stronger "current row" tint for a row whose review is open beside the list (Cinder's 8% tint is too faint).
 - [gap:table-column-sizing] The `fit` `Table` is a fixed layout that splits the width equally; see "Fit Table column sizing" above. The same bridge drops optional and tablet columns beside a review, keeps a row's whole action label, and keeps the last column's button off the edge.
 - [gap:table-row-header-weight] A `Table` row header (an identifier) has no weight option; Cinder draws it bold.
