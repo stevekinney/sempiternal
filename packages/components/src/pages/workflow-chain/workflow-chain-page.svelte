@@ -286,10 +286,20 @@
     new Set(edgeRows.map((row) => row.relation)).size > 1,
   );
   const columns = $derived([
-    { key: 'relation', label: 'Relation' },
-    { key: 'from', label: 'From run', monospace: true },
-    { key: 'to', label: 'To run', monospace: true },
-    { key: 'seen', label: 'Established by', custom: true },
+    { key: 'relation', label: 'Relation', sizing: 'content' as const },
+    {
+      key: 'from',
+      label: 'From run',
+      monospace: true,
+      sizing: 'content' as const,
+    },
+    { key: 'to', label: 'To run', monospace: true, sizing: 'content' as const },
+    {
+      key: 'seen',
+      label: 'Established by',
+      custom: true,
+      sizing: 'fill' as const,
+    },
   ]);
   const footnote = $derived.by(() => {
     const relations = new Set(edgeRows.map((row) => row.relation));
@@ -638,11 +648,6 @@
       /* Stacked, the rail is a section of the page under the runs, so it sits one section step
          (32px) below them, and not the 28px column gap meant for the space beside them. */
       row-gap: var(--cinder-space-8);
-    }
-    /* Under the runs the rail is a plain list on the page's own edge, like the callouts and tables
-       above it; Cinder's default rows inset their text 12px from it. */
-    .rail :global(.cinder-description-list__row) {
-      padding-inline: 0;
     }
   }
 </style>

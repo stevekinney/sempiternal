@@ -226,28 +226,30 @@
   {#snippet header()}
     <div class="head">
       <h2 id="review-title">{copy.title} <code>{copy.resource}</code></h2>
-      <Button
-        iconOnly
-        variant="ghost"
-        size="sm"
-        label="Close review"
-        onclick={() => (open = false)}
-      >
-        {#snippet leadingIcon()}
-          <svg
-            viewBox="0 0 24 24"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
-        {/snippet}
-      </Button>
+      <span class="close">
+        <Button
+          iconOnly
+          variant="ghost"
+          size="sm"
+          label="Close review"
+          onclick={() => (open = false)}
+        >
+          {#snippet leadingIcon()}
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          {/snippet}
+        </Button>
+      </span>
     </div>
   {/snippet}
 
@@ -474,11 +476,6 @@
   ) {
     width: min(24rem, 100vw);
   }
-  /* A bottom sheet spans the viewport at every width below 900px, whatever its size token. */
-  :global(.plan-review .cinder-drawer__panel[data-cinder-placement='bottom']) {
-    width: 100%;
-    max-width: 100vw;
-  }
   /* The title takes the room and wraps inside it; the close X keeps its size at the header's right
      edge, on the title's first line. */
   .head {
@@ -492,7 +489,7 @@
   .head h2 {
     flex: 1 1 0;
   }
-  .head :global(.cinder-button) {
+  .close {
     flex: none;
   }
   /* The header's top padding matches its side padding, on a sheet as well as a panel. */
@@ -503,13 +500,6 @@
   /* The close X sits at the title's end, so the drawer's own corner control steps aside. */
   :global(.plan-review .cinder-drawer__close) {
     display: none;
-  }
-  /* The body takes focus when a sheet opens so a screen reader starts in it; it is not a control,
-     so it draws no ring. */
-  :global(.plan-review .cinder-drawer__body:focus),
-  :global(.plan-review .cinder-drawer__body:focus-visible) {
-    outline: none;
-    box-shadow: none;
   }
   :global(.plan-review .cinder-drawer__header) {
     justify-content: flex-start;
@@ -622,13 +612,10 @@
     align-items: baseline;
   }
   /* One action row on one line: the direct command first, the solid danger apply at the trailing
-     edge. Only below 22rem does it stack, with the primary on top. */
-  .primary,
-  .actions :global(.cinder-button) {
+     edge. Each action sits in an element that holds its size (the direct one's own wrapper is in
+     inline-confirm-flow.svelte), so the row never shrinks a button. */
+  .primary {
     flex: none;
-  }
-  .actions :global(.cinder-button__label) {
-    white-space: nowrap;
   }
   .actions {
     display: flex;

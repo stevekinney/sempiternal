@@ -12,8 +12,13 @@
   type Column = {
     key: string;
     label: string;
-    /** Share of the width, such as `30%`, for a column that must not wrap. It applies where the table is a table. */
-    width?: string;
+    /**
+     * How the column takes its width where the table is a table, passed to Cinder's
+     * `Table.HeaderCell sizing`. `'content'` is for a column of short values (a status word, a
+     * badge, an identifier, a count, a button): as wide as its widest value, and it never wraps.
+     * `'fill'` is for prose: it takes the width the content columns leave and wraps.
+     */
+    sizing?: 'content' | 'fill';
     rowHeader?: boolean;
     monospace?: boolean;
     /**
@@ -23,12 +28,6 @@
     identifier?: boolean;
     /** Rendered by the `cell` snippet. */
     custom?: boolean;
-    /**
-     * A column of prose: it takes the width the columns of short values leave and wraps. Left out,
-     * a column whose every value is a short string or number is sized to its content. Say `prose`
-     * for a custom cell that draws more than its value (a badge and a sentence).
-     */
-    prose?: boolean;
     /**
      * Marks a column of form controls or buttons, passed to Cinder's `Table.Cell controls`. `true`
      * stretches each control to the column's width; `'fit'` keeps a control's own size. Either one
@@ -48,21 +47,6 @@
      */
     tablet?: boolean | 'wide';
   };
-  /** The longest value a column can hold and still be a column of short values: a word, a badge, a number, a time. */
-  const shortest = 28;
-  const isShort = (column: Column, all: Record<string, unknown>[]) =>
-    column.width === undefined &&
-    !column.prose &&
-    !column.controls &&
-    all.every((row) => {
-      const value = row[column.key];
-      return (
-        value === undefined ||
-        value === null ||
-        (['string', 'number', 'boolean'].includes(typeof value) &&
-          String(value).length <= shortest)
-      );
-    });
   const optionalOf = (column: Column) =>
     column.optional === 'narrow' ? 'narrow' : column.optional ? '' : undefined;
   let {
@@ -87,14 +71,6 @@
     reviewId?: string | null;
   } = $props();
 
-  // A column of short values takes its content's width, and the columns that hold prose share what
-  // is left, so a word never wraps while another column has room to spare.
-  const shortColumns = $derived(
-    new Set(
-      columns.filter((column) => isShort(column, rows)).map((c) => c.key),
-    ),
-  );
-
   let root = $state<HTMLElement>();
   $effect(() => {
     if (linkedId === undefined) return;
@@ -118,13 +94,12 @@
       <Table.Row>
         {#each columns as column (column.key)}<Table.HeaderCell
             data-optional={optionalOf(column)}
-            data-short={shortColumns.has(column.key) ? '' : undefined}
+            sizing={column.sizing}
             data-tablet={column.tablet === 'wide'
               ? 'wide'
               : column.tablet
                 ? ''
                 : undefined}
-            style={column.width ? `--column-width: ${column.width}` : undefined}
           >
             {column.label}
           </Table.HeaderCell>{/each}
@@ -138,7 +113,6 @@
               as={column.rowHeader ? 'th' : 'td'}
               controls={column.controls ?? false}
               data-optional={optionalOf(column)}
-              data-short={shortColumns.has(column.key) ? '' : undefined}
               data-identifier={column.rowHeader &&
               (column.monospace || column.identifier)
                 ? ''
@@ -172,7 +146,7 @@
         {#if reviewId && String(row.id) === reviewId}
           <Table.Row current data-reviewing="">{@render cells()}</Table.Row>
         {:else if linkedId !== undefined && String(row.id) === linkedId}
-          <Table.Row aria-current="true" data-linked="">
+          <Table.Row current data-linked="">
             {@render cells()}
           </Table.Row>
         {:else}
@@ -184,24 +158,6 @@
 </div>
 
 <style>
-  /* The row a link named reads as selected, the way a selected row does elsewhere in Cinder. The
-     fill is on the row, not its cells: on a phone each cell is its own block, and filling them
-     leaves unpainted gaps between them. */
-  .fit :global(tr[data-linked]) {
-    background: var(--cinder-selected-background);
-  }
-  /* The row under review is Table's current row, with a stronger tint than Cinder's 8%, which is
-     too faint beside an open review. It marks the row only: no region around it is tinted, and no
-     stripe is drawn, because the table's surface is rounded. */
-  .fit :global(.cinder-table .cinder-table__row[data-reviewing]),
-  .fit :global(.cinder-table .cinder-table__row[data-reviewing]:hover) {
-    background: color-mix(
-      in oklch,
-      var(--cinder-accent-solid),
-      transparent 82%
-    );
-  }
-
   /* A stacked card's title is its row header, and Cinder draws it with no label. When the title is
      an identifier (a monospace row header) it says what kind it is, in the column's own header
      text above it. Generated content, so it sits outside the title's two-line clamp and out of the
@@ -220,42 +176,30 @@
     font-weight: var(--cinder-font-normal);
   }
 
-  /* On a phone the rows are flat lines between hairlines, and the application's one override
-     (`cinder-overrides.css`) takes their text to the heading's edge. A marked row has a surface, so
-     it keeps a step of padding. */
+  /* The row under review is Table's current row, with a stronger tint than Cinder's 8%, which is
+     too faint beside an open review. It marks the row only: no region around it is tinted, and no
+     stripe is drawn, because the table's surface is rounded. A stacked row keeps Cinder's own tint,
+     which it draws past the row's start so the text never touches the tint's edge. */
   .fit
     :global(
-      .cinder-table[data-cinder-stack-card]
-        .cinder-table__body
-        .cinder-table__row:is([data-linked], [data-reviewing])
+      .cinder-table:not([data-cinder-stack-card])
+        .cinder-table__row[data-reviewing]
+    ),
+  .fit
+    :global(
+      .cinder-table:not([data-cinder-stack-card])
+        .cinder-table__row[data-reviewing]:hover
     ) {
-    padding-inline: var(--cinder-space-3);
+    background: color-mix(
+      in oklch,
+      var(--cinder-accent-solid),
+      transparent 82%
+    );
   }
-  /* Where the table is a table, its columns are laid out by their content: Cinder's `fit` Table is
-     a fixed layout, which splits the width into equal thirds, so a one-word column held a third of
-     the row and the prose column beside it wrapped. A column of short values (`data-short`) takes
-     its content's width and never wraps; the columns of prose share the rest. A column that passes a
-     `width` keeps it. This awaits a column sizing option in Cinder; see
-     documentation/temporal-ui/cinder-changes.md. */
-  @media (min-width: 640px) {
-    .fit :global(.cinder-table[data-cinder-fit]:not([data-cinder-stack-card])) {
-      table-layout: auto;
-    }
-    .fit :global(.cinder-table:not([data-cinder-stack-card]) [data-short]) {
-      white-space: nowrap;
-    }
-    .fit
-      :global(.cinder-table:not([data-cinder-stack-card]) thead [data-short]) {
-      inline-size: 1%;
-    }
-  }
-  /* A column width applies where the table is a table; below that the rows stack and need none. */
+
+  /* While a review is open beside the list the table keeps its columns and drops the optional
+     ones, so it is still a table at 1000px. */
   @media (min-width: 900px) {
-    .fit :global(thead th[style*='--column-width']) {
-      inline-size: var(--column-width);
-    }
-    /* While a review is open beside the list the table keeps its columns and drops the optional
-       ones, so it is still a table at 1000px. */
     .fit :global(.cinder-table[data-reviewing-table] [data-optional='']) {
       display: none;
     }

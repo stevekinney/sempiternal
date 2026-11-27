@@ -176,10 +176,30 @@
                 {#if report !== undefined}<FitTable
                     caption={`Doctor checks for ${profile.id}`}
                     columns={[
-                      { key: 'check', label: 'Check', rowHeader: true },
-                      { key: 'status', label: 'Result', custom: true },
-                      { key: 'message', label: 'What it found', custom: true },
-                      { key: 'code', label: 'Code', custom: true },
+                      {
+                        key: 'check',
+                        label: 'Check',
+                        rowHeader: true,
+                        sizing: 'content',
+                      },
+                      {
+                        key: 'status',
+                        label: 'Result',
+                        custom: true,
+                        sizing: 'content',
+                      },
+                      {
+                        key: 'message',
+                        label: 'What it found',
+                        custom: true,
+                        sizing: 'fill',
+                      },
+                      {
+                        key: 'code',
+                        label: 'Code',
+                        custom: true,
+                        sizing: 'content',
+                      },
                     ]}
                     rows={doctorChecks.map((check) => ({
                       id: `${profile.id}-${check.key}`,

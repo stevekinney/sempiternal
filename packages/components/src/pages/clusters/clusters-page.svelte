@@ -168,18 +168,42 @@
     <FitTable
       caption="Clusters"
       columns={[
-        { key: 'name', label: 'Cluster', rowHeader: true, monospace: true },
-        { key: 'role', label: 'Role', custom: true, tablet: 'wide' },
-        { key: 'address', label: 'Address', custom: true, optional: true },
-        { key: 'connection', label: 'Connection', custom: true },
+        {
+          key: 'name',
+          label: 'Cluster',
+          rowHeader: true,
+          monospace: true,
+          sizing: 'content',
+        },
+        {
+          key: 'role',
+          label: 'Role',
+          custom: true,
+          tablet: 'wide',
+          sizing: 'content',
+        },
+        {
+          key: 'address',
+          label: 'Address',
+          custom: true,
+          optional: true,
+          sizing: 'fill',
+        },
+        {
+          key: 'connection',
+          label: 'Connection',
+          custom: true,
+          sizing: 'content',
+        },
         {
           key: 'replication',
           label: 'Replication',
           custom: true,
           optional: true,
           tablet: 'wide',
+          sizing: 'content',
         },
-        { key: 'actions', label: 'Actions', custom: true },
+        { key: 'actions', label: 'Actions', custom: true, sizing: 'content' },
       ]}
       rows={shownRows}
       reviewId={reviewing === undefined ? null : (reviewedSnapshot?.id ?? null)}

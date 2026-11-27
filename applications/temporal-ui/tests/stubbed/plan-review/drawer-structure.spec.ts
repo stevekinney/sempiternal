@@ -169,11 +169,16 @@ for (const target of pages) {
       .first()
       .evaluate((element) => getComputedStyle(element).backgroundColor);
     expect(panel).toBe(normal);
-    // Exactly one row of the table has a surface of its own: the row under review, as the current row.
+    // Exactly one row of the table has a surface of its own: the row under review, as the current
+    // row. A table draws its row's tint on the row; a stacked row (a phone) draws it on the row's
+    // `::after`, which reaches one gutter past the row's start.
     const painted = await table.locator('tbody tr').evaluateAll((rows) =>
       rows.map((row) => ({
         reviewing: row.hasAttribute('data-reviewing'),
-        painted: getComputedStyle(row).backgroundColor !== 'rgba(0, 0, 0, 0)',
+        painted:
+          getComputedStyle(row).backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+          getComputedStyle(row, '::after').backgroundColor !==
+            'rgba(0, 0, 0, 0)',
       })),
     );
     expect(painted.filter((row) => row.painted)).toEqual([

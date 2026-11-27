@@ -189,7 +189,11 @@
   {#if cited.length}
     <div data-shape-block="events">
       <Section title="Recent events it cites" level={2}>
-        <GroupedList>
+        <GroupedList
+          more={historyHref === undefined
+            ? undefined
+            : { label: 'View the whole History', href: historyHref }}
+        >
           {#each cited as event (event.eventId)}
             <GroupedListItem href={eventHref(event.eventId)}>
               {#snippet lead()}<span class="event-number stacked">
@@ -202,11 +206,6 @@
             </GroupedListItem>
           {/each}
         </GroupedList>
-        {#if historyHref !== undefined}
-          <Text as="p" class="more">
-            <Link href={historyHref}>View the whole History</Link>
-          </Text>
-        {/if}
       </Section>
     </div>
   {/if}
@@ -224,27 +223,11 @@
 </div>
 
 <style>
-  /* The link to the whole History ends the list: 8px under the group and on the page's left edge,
-     like the group's own header. Cinder will draw this itself (COR-2765). */
-  [data-shape-block='events'] :global(.more) {
-    margin-block-start: var(--cinder-space-2);
-  }
   /* The source line belongs to the list above it, so it sits a small step under it and not a block
      step, which would read as a block of its own. */
   .reading
     > :global([data-shape-block='events'] + [data-shape-block='source']) {
     margin-block-start: var(--cinder-space-2);
-  }
-  /* The caption under this line paints over the padding an inline link draws, so on a touch screen the link is a block of its own height (44px). */
-  @media (pointer: coarse) {
-    :global(.more a.cinder-link:only-child) {
-      display: inline-block;
-      padding-block: 13px;
-    }
-    /* The link's own 13px of touch padding already parts it from the list. */
-    [data-shape-block='events'] :global(.more) {
-      margin-block-start: 0;
-    }
   }
   .facts {
     display: inline-flex;

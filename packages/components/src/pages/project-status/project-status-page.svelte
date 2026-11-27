@@ -495,9 +495,24 @@
         <FitTable
           caption="Connection checks"
           columns={[
-            { key: 'check', label: 'Check', rowHeader: true },
-            { key: 'status', label: 'Result', custom: true },
-            { key: 'message', label: 'What it found', custom: true },
+            {
+              key: 'check',
+              label: 'Check',
+              rowHeader: true,
+              sizing: 'content',
+            },
+            {
+              key: 'status',
+              label: 'Result',
+              custom: true,
+              sizing: 'content',
+            },
+            {
+              key: 'message',
+              label: 'What it found',
+              custom: true,
+              sizing: 'fill',
+            },
           ]}
           rows={checkRows}
         >
@@ -554,9 +569,17 @@
                 label: 'Task Queue',
                 rowHeader: true,
                 monospace: true,
+                sizing: 'content',
               },
               ...(sharedQueueFailure === undefined
-                ? [{ key: 'found', label: 'What it found', custom: true }]
+                ? [
+                    {
+                      key: 'found',
+                      label: 'What it found',
+                      custom: true,
+                      sizing: 'fill' as const,
+                    },
+                  ]
                 : []),
             ]}
             rows={queueRows}
@@ -631,6 +654,7 @@
                 label: 'Workflow ID',
                 rowHeader: true,
                 monospace: true,
+                sizing: 'content',
               },
               ...(sharedRunFailure === undefined
                 ? [
@@ -638,7 +662,7 @@
                       key: 'status',
                       label: 'What it found',
                       custom: true,
-                      prose: true,
+                      sizing: 'fill' as const,
                     },
                   ]
                 : []),

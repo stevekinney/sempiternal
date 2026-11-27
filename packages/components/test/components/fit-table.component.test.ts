@@ -47,7 +47,7 @@ test('a monospace column that links keeps its link and sets the value in the mon
   expect(getComputedStyle(value as Element).fontFamily).toMatch(/mono/i);
 });
 
-test('the linked row is one continuous fill on the row, not on each stacked cell', async () => {
+test("the linked row is Cinder's current row: one continuous tint drawn past the row's start, with the text on the same edge as every other row", async () => {
   const screen = await render(FitTable, {
     caption: 'Endpoints',
     columns: [
@@ -80,23 +80,30 @@ test('the linked row is one continuous fill on the row, not on each stacked cell
     .poll(() => screen.container.querySelector('table[data-cinder-stacked]'))
     .not.toBeNull();
   const row = screen.container.querySelector('tr[data-linked]') as HTMLElement;
-  const rowFill = getComputedStyle(row).backgroundColor;
-  expect(rowFill).not.toBe('rgba(0, 0, 0, 0)');
+  expect(row.hasAttribute('data-cinder-current')).toBe(true);
+  expect(row.getAttribute('aria-current')).toBe('true');
+  // Cinder draws a stacked row's tint on the row's `::after`, which reaches one gutter past the
+  // row's start, so the row itself and its cells paint nothing.
+  expect(getComputedStyle(row).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+  expect(getComputedStyle(row, '::after').backgroundColor).not.toBe(
+    'rgba(0, 0, 0, 0)',
+  );
   for (const cell of row.querySelectorAll('td, th')) {
     expect(getComputedStyle(cell).backgroundColor).toBe('rgba(0, 0, 0, 0)');
   }
   const other = screen.container.querySelectorAll('tbody tr')[1] as HTMLElement;
   expect(getComputedStyle(other).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-  // The row is as wide as every other. It has a surface, so its text steps in one space-3 step
-  // (12px) off the tint's edge. A plain row's text takes the heading's edge from the application's
-  // one stacked-row override, which this component test does not load; the `stacked-row-edge` browser
-  // spec measures it.
+  expect(getComputedStyle(other, '::after').backgroundColor).toBe(
+    'rgba(0, 0, 0, 0)',
+  );
+  // The row is as wide as every other and its text starts where a plain row's does.
   const rowBox = row.getBoundingClientRect();
   const otherBox = other.getBoundingClientRect();
   expect(rowBox.width).toBeCloseTo(otherBox.width, 0);
   expect(rowBox.left).toBeCloseTo(otherBox.left, 0);
   const text = row.querySelector('th, td')?.getBoundingClientRect();
-  expect(text?.left).toBeCloseTo(otherBox.left + 12, 0);
+  const otherText = other.querySelector('th, td')?.getBoundingClientRect();
+  expect(text?.left).toBeCloseTo(otherText?.left ?? NaN, 0);
   // The table has no overflow of its own.
   const table = screen.container.querySelector('table') as HTMLElement;
   expect(table.scrollWidth).toBeLessThanOrEqual(table.clientWidth);

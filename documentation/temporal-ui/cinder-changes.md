@@ -14,12 +14,12 @@ None. M0 made no change to Cinder.
 - `Breadcrumbs` takes plain-string labels, so an identifier in a trail (the namespace, the workflow id, the run) cannot be monospace through the component. The run frame sets them in one `:global` rule in `run-frame.svelte` (a kit component style, not a rule of the application's override stylesheet). `PageHeader` takes a snippet for its title, so the run's title is a real `code` element and needs no override. A `Callout` title is a string too, so no run page puts an identifier in a callout title.
 - `EmptyState` has no alignment variant (it is centred on the content column), so the placeholder of a run tab whose page is not built reads centred under the left-aligned header and tabs. The placeholder is temporary, and Cinder's EmptyState is the place to offer a start-aligned form.
 - `Section`'s `description` is held to a measure of 60 characters, which wrapped the stack trace's description onto a second line at 768 and 1280. The copy is shortened to fit one line instead of overriding the measure.
-- A phone's collapsed `Breadcrumbs` trail is a back link and the current page on one line, which read as one string (`order-4f2a Run …000001`). The run frame stacks the two on lines of their own (`.run-crumbs[data-cinder-collapsed]`); Cinder could offer a separator or a stacked form.
+- A phone's `Breadcrumbs` trail is a back link and the current page on one line, which read as one string. The run frame stacks the two on lines of their own (`.run-crumbs[data-cinder-phone-below]`, under 640px); COR-2795 asks Cinder for a stacked form. Cinder (COR-2770) now picks the phone form in CSS on the first paint, so the application's own first-paint rules and the `data-cinder-collapsed` rules are gone.
 - A `Breadcrumbs` list clips its overflow (`overflow: hidden`), so the touch area of a link, which Cinder's own padding extends 12px above and below, is cut to the line's 24px, and the title under the trail paints over it. The shell sets `overflow: clip visible` on the list under a coarse pointer, and the run frame paints the trail over the title.
 - A `SegmentedControl` in its `navigation` variant scrolls sideways, which clips the hit area Cinder draws around each option, so the run's tabs reached 34.5px tall under a coarse pointer. The shell gives a navigation segment a 44px height under a coarse pointer (v29.3's own rule for segments).
 - A disabled Segment is barely distinct from an idle one, so a page leaves out a kind it cannot offer instead of drawing it disabled.
 - Under a coarse pointer Cinder draws a Button, Checkbox and Tab at 44px, but leaves smaller: a small `SegmentedControl` option (the payload inspector's Fields and JSON switch), the payload tree's disclosure rows, a link that stands alone in a table cell or a description value, and the hit area of an icon-only copy button that sits at the edge of a clipped cell. A `CheckboxGroup` also lets its description overlap the last checkbox's hit area, and a table header cell lets the toolbar above it paint over a checkbox's hit area. The application sets all of these once, in one rule (below); Cinder is the place to fix them.
-- `Breadcrumbs` and `Table` decide their phone form in script (`useViewportBelow`, which reads `false` on the server), so the server's HTML is always the wide form: the whole trail, and a table that has not stacked. On a phone the run page's trail therefore first paints on one line and collapses to a back link and the current page at hydration, which moves the title down about 26px (`first-paint.spec.ts` holds the title's vertical position to the hydrated one at 1280 only, for this reason). The application cannot choose the collapsed form from CSS, because Cinder leaves the ancestors out of the page in script rather than hiding them. Cinder could render both forms and let a container or viewport query choose, the way the application's shell now lays out its sidebar, rail and menu button. The loading placeholder of a table (`StateGate`'s `table` shape, a Cinder `Table`) is the wide table in the server's HTML, so on a phone its column labels printed over each other (Namespaces: "Namespace" over "State") until hydration; until the app runs, the placeholder is one bar per row at the stacked row's height (`state-gate.svelte`, one `html:not([data-temporal-ui-hydrated])` block under 640px). `FilterBar` has the same fault: its server HTML is the wide form, with the search field squeezed to no width and its input spilling 25px past the page edge at 390px, so the Executions page clips the squeezed field until the app runs (`html:not([data-temporal-ui-hydrated])`, one page rule). A table whose rows the server renders (the Connections page's Servers table, from the profiles file) is laid out as stacked rows by CSS until the app runs (`fit-table.svelte`, one `html:not([data-temporal-ui-hydrated])` block under 640px, with each cell's column label in `data-first-paint-label` because Cinder copies it in script), so its first paint is the stacked shape and not a wide table clipped by its card. The run page's trail is drawn the collapsed way by CSS in the same time (`run-frame.svelte`), so the title does not move when the app hydrates. Cinder rendering both forms, and letting a query choose, would make both unnecessary. A table whose rows arrive after hydration (every other page) first paints its loading shape, which is CSS.
+- `Table` and `FilterBar` decide their phone form in script (`useViewportBelow`, which reads `false` on the server), so the server's HTML of a table is the wide form until the app runs. The kit's first-paint rules in `fit-table.svelte` and `state-gate.svelte` (and `data-first-paint-label`) stand in until COR-2771 and COR-2772 merge. `Breadcrumbs` no longer has the problem (COR-2770): measured on a run page at 390, the title is at y=167.89 with JavaScript off and on, where it moved 26px at hydration before.
 
 - Timeline marker column: Cinder's `Timeline` insets each entry's text 36-41px from the page's left edge to make room for its marker rail. The application cannot bridge it inside the override budget (full), so it is an accepted departure, `timeline-marker-column-is-cinders-inset` in `packages/components/accepted-departures.json`, and the rhythm guard (`tests/support/page-rhythm.ts`) does not measure R2 inside a Timeline. It belongs in Cinder (a marker-column width token or an option to draw the marker outside the text's edge).
 - The rhythm guard no longer exempts any part of a route. The control area above the Executions table was exempt from R1b, R1c, R3, R4 and R6 from 2026-11-26 while the design prototype redesigned it; the redesign is built, the exemption is removed from `exemptions` in `tests/support/page-rhythm.ts`, and R1 to R9 measure the control area like the rest of the page.
@@ -45,18 +45,17 @@ The redesigned control area above the Executions rows (`packages/components/src/
 
 ## Application overrides
 
-Every rule in `applications/temporal-ui/src/lib/shell/cinder-overrides.css` (inside `@layer app.overrides`, budget 7 in `cinder-overrides.budget.json`) has an entry here. The first four and the stacked-row rule are the prototype's own global overrides (plan.md lists them); the payload summary rule is from M2-D, and the coarse-pointer rule is from the shared run-page rules (budget raised from 6 to 7).
+Every rule in `applications/temporal-ui/src/lib/shell/cinder-overrides.css` (inside `@layer app.overrides`, budget 6 in `cinder-overrides.budget.json`) has an entry here. The first four are the prototype's own global overrides (plan.md lists them); the stacked-row rule is retired (COR-2760); the payload summary rule is from M2-D, and the coarse-pointer rule is from the shared run-page rules (budget raised from 6 to 7, then lowered to 6 when the stacked-row rule went).
 
 - `.cinder-copy-button[data-cinder-icon-only]`: an icon-only copy control that follows a value is quiet and inline (the text's own size, no frame, icon scaled with the text). Prototype v28 override.
 - `.cinder-payload-inspector__title`: a payload card's count sits on the label's line, so the header is one line tall. Prototype v28 override.
 - `.cinder-description-list__row[data-cinder-linked] dd`: a linked description row keeps its chevron beside a value that wraps. Prototype v28 override.
 - `.cinder-spotlight__value`: a spotlight's value is status text, not a link, so it takes the heading colour (`--cinder-text-default`) and the status tone stays on its dot and label. This is prototype v28's own global override (`src/app.svelte` in the design prototype, around line 182), not a defect in the application. Whether Cinder should offer this itself is Cinder's decision.
 - `.cinder-payload-inspector__inline`: a payload's one-line summary wraps (`white-space: normal`, `overflow-wrap: anywhere`) instead of cutting at an ellipsis. See the `PayloadInspector` gap above.
-- `.cinder-table[data-cinder-stack-card] .cinder-table__body .cinder-table__row`: a phone's stacked rows take no inset at their start (`padding-inline: 0 var(--cinder-space-2)`), so their text shares the page heading's left edge. This is prototype v28's own global override (`src/app.svelte`, line 187). Cinder insets every card row 16px (`table.css`, the stack-card row rule), which put the Executions run titles at x=32 under a heading at x=16. One rule serves both `DataTable` (Executions) and `FitTable`. This belongs in Cinder, as a prop or a token for the stacked row's inset; it is handed to the Cinder session.
-- Stacked detail lists (workflow chain, standalone activity and Nexus rails): each page sets `.rail :global(.cinder-description-list__row) { padding-inline: 0 }` under 1100px in its own style, so a detail row's text shares the page edge (Cinder's default row insets it 12px). It keeps v28's bold term, muted value and row hairlines. This belongs in Cinder with the stacked-row inset above.
-- The run page's "View the whole History" link: `explanation-panel.svelte` gives the paragraph after its GroupedList `margin-block-start: var(--cinder-space-2)` in its own style, so the link sits 8px under the group (no margin on a coarse pointer, where its 13px touch padding already parts it). The link is text outside a surface, so it starts on the page's left edge, like the group's header and footer (see the GroupedList bridge below). It is a page style, not an application override, because the budget is full. Cinder will draw this itself through GroupedList's `more` link (COR-2765); remove the page style when that ships.
-- GroupedList header and footer inset: Cinder gives `.cinder-grouped-list__header` and `__footer` `padding-inline: var(--cinder-space-4)` (`grouped-list.css`, line 20) to line up with the row text inside the surface. The owner reads the page edge, so a label above a group shares the heading's left edge (measured: "Needs you" at x=310 against 294). Only the Attention page draws a GroupedList with a header, so `attention-page.svelte` sets both to `padding-inline: 0` in its own style, scoped to the `.needs` wrapper. It is a page style, not an application override, and not a global rule in kit CSS: the override budget (7) is full and a global rule on a Cinder class is what the budget counts, so the rule stays scoped to the one page that needs it. A second page that draws a GroupedList header or footer either repeats the scoped rule or raises the budget to 8 with the owner's agreement. Awaits COR-2768 (draft 1 in the issue drafts); remove the rule when it ships.
-- Fit Table column sizing: Cinder's `fit` Table is `table-layout: fixed`, so the width splits into equal thirds (`table.css`, line 402). Project status held one-word Check and Result columns at 298px each while the prose column wrapped. `fit-table.svelte` sets `table-layout: auto` where the table is a table (from 640px, and not stacked) and holds a column whose every value is a short string or number (28 characters or fewer, no `width`, not `prose`, not `controls`) to `white-space: nowrap` and `inline-size: 1%`, so it takes its content's width and the prose column takes the rest. It awaits a column sizing option in Cinder (draft 2); remove the bridge when it ships.
+- Stacked detail lists (workflow chain, standalone activity and Nexus rails): resolved by COR-2760. Cinder's default `DescriptionList` row has no inline padding, so the four per-page `.rail`/`.group` rules that took the 12px inset off are gone (measured: the rail's rows start on the heading's edge before and after, and the R2 left-edge check holds on every page).
+- The run page's "View the whole History" link: resolved by COR-2765. `explanation-panel.svelte` passes `more={{ label: 'View the whole History', href }}` to its `GroupedList`, and the trailing paragraph, its spacing rule and the touch-padding rule are gone.
+- GroupedList header and footer inset: resolved by COR-2768. Cinder now puts the header and footer on the group's edge, so the Attention page's `.needs` rule is gone (measured: "Needs you" at x=294 beside the heading at x=294 at 1280, and x=16 at 390, before and after).
+- Fit Table column sizing: resolved for the short columns by COR-2769. `fit-table.svelte` passes each column's `sizing` (`content` for a status word, badge, identifier, count or button; `fill` for prose) to Cinder's `Table.HeaderCell`, so the 28-character heuristic, the percentage widths and `table-layout: auto` are gone. The columns that drop beside a review or at tablet width, and a button's whole label, are still the kit's rules (COR-2789 for hiding a column).
 - Stacked table's first row: Cinder's stacked rows carry `padding-block: var(--cinder-space-3)` (`table.css`, line 515), including the first, which put the first stacked row 12px further under the heading or callout above it than a wide table's first line (about 40px against 24px at 390). `fit-table.svelte` sets the first body row's `padding-block-start: 0` where the table is stacked, and in the first-paint stacked layout. It is kit CSS, not an application override. It belongs in Cinder's stacked mode, with the `fit` Table column-sizing issue (draft 2); remove the bridge when it ships.
 - Page rhythm: Cinder's `.cinder-section + .cinder-section` margin (`section.css`, line 20) is one section step (`--cinder-space-8`), and a container `gap` stacked on it made 56px between sections. `packages/components/src/page-layout.css` (`.page-layout`, used by the shell's `main`, `StateGate`, the run page's content and rail, and the standalone pages' content) stacks blocks with no gap, one block step (`--cinder-space-6`) between blocks and one section step before a section or a wrapper of sections. It is kit CSS, not an application override. It awaits a Cinder stack primitive (draft 3); replace it with the component when it ships.
 - Executions' selection rows: the Executions page's own style gives a stacked row that holds a selection checkbox `--cinder-space-4` at its end, because the checkbox's 44px touch target reaches 13px past its box and the table's `overflow: clip` cut 5px of it under the rule above. It is a page style, not an application override, and it belongs in Cinder with the stacked-row inset.
@@ -68,36 +67,36 @@ The keys the listed bridges below cite. Each is a place where a Cinder component
 
 The number of bridges is held, not only listed: `cinder-overrides.budget.json` carries `bridges` (every listed restyle of a Cinder class outside the override stylesheet) and `reachIns` (every `:global` rule that reaches into a child component without naming a Cinder class), and `tooling/check-cinder-overrides.ts` fails when either count is above its ceiling, and when it is below, until the ceiling is lowered. A new bridge therefore needs the owner to raise a ceiling, and a retired one lowers it. None of the gap keys below has a COR issue yet; the primary coordinator files them (the keys are the issue list), and each listing then cites the issue.
 
-- [gap:table-review-row] `Table` has no stronger "current row" tint for a row whose review is open beside the list (Cinder's 8% tint is too faint).
-- [gap:table-column-sizing] The `fit` `Table` is a fixed layout that splits the width equally; see "Fit Table column sizing" above. The same bridge drops optional and tablet columns beside a review, keeps a row's whole action label, and keeps the last column's button off the edge.
-- [gap:table-row-header-weight] A `Table` row header (an identifier) has no weight option; Cinder draws it bold.
-- [gap:table-stacked-label] A stacked card's title has no label, so the application draws the column's header text above it as generated content.
-- [gap:table-stacked-row-surface] A stacked row that is marked (linked, under review, holding a selection checkbox) has a surface and a touch target that the flat stacked row's inset and the table's clip do not allow for; see "Stacked table's first row" and the stacked-row inset above.
-- [gap:table-stacked-first-row] Cinder's stacked rows carry a top padding on the first row; see "Stacked table's first row" above.
-- [gap:table-first-paint-form] `Table`, `Breadcrumbs` and `FilterBar` decide their phone form in script, so the server's HTML is the wide form; see the paragraph on `useViewportBelow` above.
-- [gap:table-loading-shape] Cinder offers no layout-shaped loading `Table`; `StateGate` draws the placeholder as a Cinder `Table` and sets its selection column and row heights to the loaded ones.
-- [gap:table-hidden-column] `Table` has no way to hide a column that holds one value in every row.
-- [gap:empty-state-action] `EmptyState` centres its title and sentence but ends its action row at the trailing edge of the words' measure, so a lone action sits right of centre under centred words (`empty-state.css`, line 106).
-- [gap:segmented-control-touch-clip] A `SegmentedControl` scrolls sideways, which clips the 44px hit area Cinder draws around an option to the painted box, so under a touch an option reaches only its painted height (`segmented-control.css`, line 47). The shell's coarse-pointer set widens the option; the Executions kinds make theirs a finger tall.
-- [gap:combobox-mono] `Combobox` has no way to draw an option's label in the identifier face: its `code` option draws a second, small identifier after the label, not the label itself (`combobox.svelte`, line 770).
-- [gap:combobox-load-error-rule] `Combobox` draws a rule and a margin under its load-error block to part it from the options, and draws them when there are none (`combobox.css`, line 260). The Add filter list has no options while it is failed, so the rule is taken away there. The upstream fix is the coordinator's to file in COR with a native blocked-by relation.
-- [gap:combobox-option-touch] `Combobox`'s listed option is its tight row padding around one line, about 33px tall on a phone, with no touch height of its own (`_row-item.css`, line 13). The Add filter list is the longest one a finger meets, so its rows are 44px under 640px, through the one rule listed under `add-filter.svelte`. The upstream issue is the coordinator's to file in COR with a native blocked-by relation.
-- [gap:drawer-review-layout] `Drawer` has no sizes for a review beside a list (a panel a little wider than `sm`, a sheet at the viewport width), a header padding that matches its sides, a close control that steps aside for the title's own, or a body that takes focus without a ring and sizes to its content.
-- [gap:button-row-layout] A `Button` in a flex row shrinks and its label wraps; the action row and the drawer's close X hold their size.
-- [gap:button-current-state] `Button` has no current (selected) appearance for the row's review opener.
-- [gap:button-touch-face] A small `Button`'s face is smaller than its 44px hit region, so a touch screen reads the face; see the coarse-pointer paragraph above.
-- [gap:link-touch-block] An inline `Link` draws padding that a caption under it paints over; on a touch screen the link is a block of its own height. Retired by COR-2765.
-- [gap:section-heading-scale] A `Section` title at level 3 does not read as higher than the bold labels of a `DescriptionList` under it, and a stacked section keeps a margin the rail does not want.
-- [gap:section-description-only] A `Section` with only a title and a description keeps the step under its header that is meant for content.
-- [gap:section-step] `Section` plus a container gap made 56px between sections; see "Page rhythm" above. A stack primitive (draft 3) retires `page-layout.css`.
-- [gap:description-list-row-inset] A `DescriptionList` row insets its text 12px from the page edge; see "Stacked detail lists" above.
-- [gap:timeline-item-header] `Timeline` lets an entry's header wrap, sizes the title as the entry's text and has no monospace title, so the time dropped onto its own line; see also the marker column above.
-- [gap:skeleton-hold-layout] A `Skeleton` and `SkeletonGroup` have no hold: the page lays a bar over the text it stands for, hides the status dot under it and sets the group's gap to the page's block step.
-- [gap:empty-state-alignment] `EmptyState` has no start-aligned form or title-first order; see the `EmptyState` gap above.
-- [gap:segmented-control-margin] `SegmentedControl` carries a -3px block margin that pulls it into the step above it.
-- [gap:segmented-control-option-padding] `SegmentedControl` options have no compact padding, so six short run tabs do not fit one phone row.
-- [gap:breadcrumbs-form] `Breadcrumbs` takes plain-string labels (no monospace identifiers) and its collapsed phone form reads as one string; see the `Breadcrumbs` gaps above.
-- [gap:dropdown-trigger-shrink] A `Dropdown` trigger does not give way to an ellipsis when the room runs out, so the scope switcher shrinks it.
+- COR-2788 (`table-review-row`): `Table` has no stronger "current row" tint for a row whose review is open beside the list (Cinder's 8% tint is too faint).
+- COR-2789 (`table-column-sizing`): The `fit` `Table` is a fixed layout that splits the width equally; see "Fit Table column sizing" above. The same bridge drops optional and tablet columns beside a review, keeps a row's whole action label, and keeps the last column's button off the edge.
+- COR-2798 (`table-row-header-weight`): A `Table` row header (an identifier) has no weight option; Cinder draws it bold.
+- COR-2790 (`table-stacked-label`): A stacked card's title has no label, so the application draws the column's header text above it as generated content.
+- COR-2790 (`table-stacked-row-surface`): A stacked row that is marked (linked, under review, holding a selection checkbox) has a surface and a touch target that the flat stacked row's inset and the table's clip do not allow for; see "Stacked table's first row" and the stacked-row inset above.
+- COR-2790 (`table-stacked-first-row`): Cinder's stacked rows carry a top padding on the first row; see "Stacked table's first row" above.
+- COR-2771 (`table-first-paint-form`): `Table`, `Breadcrumbs` and `FilterBar` decide their phone form in script, so the server's HTML is the wide form; see the paragraph on `useViewportBelow` above.
+- COR-2799 (`table-loading-shape`): Cinder offers no layout-shaped loading `Table`; `StateGate` draws the placeholder as a Cinder `Table` and sets its selection column and row heights to the loaded ones.
+- COR-2789 (`table-hidden-column`): `Table` has no way to hide a column that holds one value in every row.
+- COR-2759 (`empty-state-action`): `EmptyState` centres its title and sentence but ends its action row at the trailing edge of the words' measure, so a lone action sits right of centre under centred words (`empty-state.css`, line 106).
+- [gap:segmented-control-touch-clip] A `SegmentedControl` scrolls sideways, which clips the 44px hit area Cinder draws around an option to the painted box, so under a touch an option reaches only its painted height (`segmented-control.css`, line 47). The shell's coarse-pointer set widens the option; the Executions kinds make theirs a finger tall. No COR issue covers it yet.
+- COR-2805 (`combobox-mono`): `Combobox` has no way to draw an option's label in the identifier face: its `code` option draws a second, small identifier after the label, not the label itself (`combobox.svelte`, line 770).
+- [gap:combobox-load-error-rule] `Combobox` draws a rule and a margin under its load-error block to part it from the options, and draws them when there are none (`combobox.css`, line 260). The Add filter list has no options while it is failed, so the rule is taken away there. The upstream fix is the coordinator's to file in COR with a native blocked-by relation. No COR issue covers it yet.
+- COR-2805 (`combobox-option-touch`): `Combobox`'s listed option is its tight row padding around one line, about 33px tall on a phone, with no touch height of its own (`_row-item.css`, line 13). The Add filter list is the longest one a finger meets, so its rows are 44px under 640px, through the one rule listed under `add-filter.svelte`. The upstream issue is the coordinator's to file in COR with a native blocked-by relation.
+- COR-2791 (`drawer-review-layout`): `Drawer` has no sizes for a review beside a list (a panel a little wider than `sm`, a sheet at the viewport width), a header padding that matches its sides, a close control that steps aside for the title's own, or a body that takes focus without a ring and sizes to its content.
+- COR-2801 (`button-current-state`): `Button` has no current (selected) appearance for the row's review opener.
+- COR-2803 (`button-touch-face`): A small `Button`'s face is smaller than its 44px hit region, so a touch screen reads the face; see the coarse-pointer paragraph above.
+- COR-2792 (`section-heading-scale`): A `Section` title at level 3 does not read as higher than the bold labels of a `DescriptionList` under it, and a stacked section keeps a margin the rail does not want.
+- COR-2792 (`section-description-only`): A `Section` with only a title and a description keeps the step under its header that is meant for content.
+- COR-2797 (`section-step`): `Section` plus a container gap made 56px between sections; see "Page rhythm" above. A stack primitive (draft 3) retires `page-layout.css`.
+- COR-2793 (`timeline-item-header`): `Timeline` lets an entry's header wrap, sizes the title as the entry's text and has no monospace title, so the time dropped onto its own line; see also the marker column above.
+- COR-2800 (`skeleton-hold-layout`): A `Skeleton` and `SkeletonGroup` have no hold: the page lays a bar over the text it stands for, hides the status dot under it and sets the group's gap to the page's block step.
+- COR-2759 (`empty-state-alignment`): `EmptyState` has no start-aligned form or title-first order; see the `EmptyState` gap above.
+- COR-2794 (`segmented-control-option-padding`): `SegmentedControl` options have no compact padding, so six short run tabs do not fit one phone row.
+- COR-2795 (`breadcrumbs-form`): `Breadcrumbs` takes plain-string labels (no monospace identifiers) and its collapsed phone form reads as one string; see the `Breadcrumbs` gaps above.
+- COR-2802 (`dropdown-trigger-shrink`): A `Dropdown` trigger does not give way to an ellipsis when the room runs out, so the scope switcher shrinks it.
+- `button-row-layout`: Not a gap, resolved: a wrapper that sets `flex: none` holds a button in a row (`plan-review.svelte`, `inline-confirm-flow.svelte`); Cinder never wraps a label.
+- `segmented-control-margin`: Not a gap, resolved: Cinder's -3px margin cancels its own 3px focus-ring padding, so the pill sits on the block step; the page rules that zeroed it added 3px above and below (measured on the run tabs: 24px with Cinder's margin, 27px with the rule).
+- `select-field-reading-width`: Not a gap, resolved: a field that needs a reading width goes in `Container` with `maxWidth="prose"`, `centered={false}` and `padded={false}`. No rule of the kit needed it at d1072f4, so nothing was converted.
+- COR-2760 (`description-list-row-inset`) and COR-2765 (`link-touch-block`) are resolved in Cinder and their bridges are gone. COR-2768 (a GroupedList header on the group's edge) and COR-2769 (column sizing for the short columns) are resolved too. COR-2805 covers `combobox-mono` and `combobox-option-touch`.
 
 ## Listed bridges
 
@@ -105,134 +104,110 @@ The number of bridges is held, not only listed: `cinder-overrides.budget.json` c
 
 ### applications/temporal-ui/src/lib/shell/scope-switcher.svelte
 
-- `.scope .cinder-dropdown-trigger`: On a phone the namespace segment of the scope gives way and ends in an ellipsis, so the scope never runs under the menu button (gap:dropdown-trigger-shrink)
+- `.scope .cinder-dropdown-trigger`: On a phone the namespace segment of the scope gives way and ends in an ellipsis, so the scope never runs under the menu button (COR-2802)
 
 ### packages/components/src/components/fit-table.svelte
 
-- `.fit .cinder-table .cinder-table__row[data-reviewing]`: The row under review takes a stronger tint than Cinder's current row, and marks that row only (gap:table-review-row)
-- `.fit .cinder-table .cinder-table__row[data-reviewing]:hover`: The row under review takes a stronger tint than Cinder's current row, and marks that row only (gap:table-review-row)
-- `.fit .cinder-table td .cinder-button`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (gap:table-column-sizing)
-- `.fit .cinder-table th[scope='row']`: An identifier in a row header is regular weight, as in the prototype (gap:table-row-header-weight)
-- `.fit .cinder-table th[scope='row'] a`: An identifier in a row header is regular weight, as in the prototype (gap:table-row-header-weight)
-- `.fit .cinder-table-scroll:has(> .cinder-table[data-cinder-stacked])`: A stacked list has no surface, so its first row's own top padding is dropped to sit where a wide table's first line does (gap:table-stacked-first-row)
-- `.fit .cinder-table:not([data-cinder-stack-card]) [data-short]`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (gap:table-column-sizing)
-- `.fit .cinder-table:not([data-cinder-stack-card]) [data-tablet]`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (gap:table-column-sizing)
-- `.fit .cinder-table:not([data-cinder-stack-card]) [data-tablet='wide']`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (gap:table-column-sizing)
-- `.fit .cinder-table:not([data-cinder-stack-card]) td:last-child .cinder-button`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (gap:table-column-sizing)
-- `.fit .cinder-table:not([data-cinder-stack-card]) thead [data-short]`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (gap:table-column-sizing)
-- `.fit .cinder-table[data-cinder-fit]:not([data-cinder-stack-card])`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (gap:table-column-sizing)
-- `.fit .cinder-table[data-cinder-stack-card] .cinder-table__body .cinder-table__cell[data-cinder-stack-title][data-identifier]::before`: A stacked card's identifier title says its kind, in the column's own header text, as generated content (gap:table-stacked-label)
-- `.fit .cinder-table[data-cinder-stack-card] .cinder-table__body .cinder-table__row:is([data-linked], [data-reviewing])`: A marked stacked row has a surface, so it keeps a step of inset at its start that the application's one stacked-row override takes off the flat rows (gap:table-stacked-row-surface)
-- `.fit .cinder-table[data-reviewing-table] [data-optional='']`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (gap:table-column-sizing)
-- `.fit .cinder-table[data-reviewing-table] [data-optional='narrow']`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (gap:table-column-sizing)
-- `.fit .cinder-table[data-reviewing-table]:not([data-cinder-stack-card]) .value`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (gap:table-column-sizing)
-- `html:not([data-temporal-ui-hydrated]) .fit .cinder-table`: Until the app runs, a table whose rows the server renders is drawn as the stacked rows, because Cinder stacks a table in script (gap:table-first-paint-form)
-- `html:not([data-temporal-ui-hydrated]) .fit .cinder-table__body`: Until the app runs, a table whose rows the server renders is drawn as the stacked rows, because Cinder stacks a table in script (gap:table-first-paint-form)
-- `html:not([data-temporal-ui-hydrated]) .fit .cinder-table__body .cinder-table__cell`: Until the app runs, a table whose rows the server renders is drawn as the stacked rows, because Cinder stacks a table in script (gap:table-first-paint-form)
-- `html:not([data-temporal-ui-hydrated]) .fit .cinder-table__body .cinder-table__cell[data-first-paint-label]::before`: Until the app runs, a table whose rows the server renders is drawn as the stacked rows, because Cinder stacks a table in script (gap:table-first-paint-form)
-- `html:not([data-temporal-ui-hydrated]) .fit .cinder-table__body .cinder-table__row`: Until the app runs, a table whose rows the server renders is drawn as the stacked rows, because Cinder stacks a table in script (gap:table-first-paint-form)
-- `html:not([data-temporal-ui-hydrated]) .fit .cinder-table-scroll`: Until the app runs, a table whose rows the server renders is drawn as the stacked rows, because Cinder stacks a table in script (gap:table-first-paint-form)
+- `.fit .cinder-table:not([data-cinder-stack-card]) .cinder-table__row[data-reviewing]`: The row under review takes a stronger tint than Cinder's current row where the table is a table; a stacked row keeps Cinder's own tint (COR-2788)
+- `.fit .cinder-table:not([data-cinder-stack-card]) .cinder-table__row[data-reviewing]:hover`: The row under review takes a stronger tint than Cinder's current row where the table is a table; a stacked row keeps Cinder's own tint (COR-2788)
+
+- `.fit .cinder-table td .cinder-button`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (COR-2789)
+- `.fit .cinder-table th[scope='row']`: An identifier in a row header is regular weight, as in the prototype (COR-2798)
+- `.fit .cinder-table th[scope='row'] a`: An identifier in a row header is regular weight, as in the prototype (COR-2798)
+- `.fit .cinder-table-scroll:has(> .cinder-table[data-cinder-stacked])`: A stacked list has no surface, so its first row's own top padding is dropped to sit where a wide table's first line does (COR-2790)
+- `.fit .cinder-table:not([data-cinder-stack-card]) [data-tablet]`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (COR-2789)
+- `.fit .cinder-table:not([data-cinder-stack-card]) [data-tablet='wide']`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (COR-2789)
+- `.fit .cinder-table:not([data-cinder-stack-card]) td:last-child .cinder-button`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (COR-2789)
+- `.fit .cinder-table[data-cinder-stack-card] .cinder-table__body .cinder-table__cell[data-cinder-stack-title][data-identifier]::before`: A stacked card's identifier title says its kind, in the column's own header text, as generated content (COR-2790)
+- `.fit .cinder-table[data-reviewing-table] [data-optional='']`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (COR-2789)
+- `.fit .cinder-table[data-reviewing-table] [data-optional='narrow']`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (COR-2789)
+- `.fit .cinder-table[data-reviewing-table]:not([data-cinder-stack-card]) .value`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (COR-2789)
+- `html:not([data-temporal-ui-hydrated]) .fit .cinder-table`: Until the app runs, a table whose rows the server renders is drawn as the stacked rows, because Cinder stacks a table in script (COR-2771)
+- `html:not([data-temporal-ui-hydrated]) .fit .cinder-table__body`: Until the app runs, a table whose rows the server renders is drawn as the stacked rows, because Cinder stacks a table in script (COR-2771)
+- `html:not([data-temporal-ui-hydrated]) .fit .cinder-table__body .cinder-table__cell`: Until the app runs, a table whose rows the server renders is drawn as the stacked rows, because Cinder stacks a table in script (COR-2771)
+- `html:not([data-temporal-ui-hydrated]) .fit .cinder-table__body .cinder-table__cell[data-first-paint-label]::before`: Until the app runs, a table whose rows the server renders is drawn as the stacked rows, because Cinder stacks a table in script (COR-2771)
+- `html:not([data-temporal-ui-hydrated]) .fit .cinder-table__body .cinder-table__row`: Until the app runs, a table whose rows the server renders is drawn as the stacked rows, because Cinder stacks a table in script (COR-2771)
+- `html:not([data-temporal-ui-hydrated]) .fit .cinder-table-scroll`: Until the app runs, a table whose rows the server renders is drawn as the stacked rows, because Cinder stacks a table in script (COR-2771)
 
 ### packages/components/src/components/plan-review.svelte
 
-- `.actions .cinder-button`: The action row stays on one line: the buttons do not shrink and their labels do not wrap (gap:button-row-layout)
-- `.actions .cinder-button__label`: The action row stays on one line: the buttons do not shrink and their labels do not wrap (gap:button-row-layout)
-- `.head .cinder-button`: The close X keeps its size at the header's end beside a wrapping title (gap:button-row-layout)
-- `.plan-review .cinder-drawer__body`: The review drawer takes a panel width, a sheet width, a header padding, a title-end close control, no focus ring on its body and the body's own height (gap:drawer-review-layout)
-- `.plan-review .cinder-drawer__body:focus`: The review drawer takes a panel width, a sheet width, a header padding, a title-end close control, no focus ring on its body and the body's own height (gap:drawer-review-layout)
-- `.plan-review .cinder-drawer__body:focus-visible`: The review drawer takes a panel width, a sheet width, a header padding, a title-end close control, no focus ring on its body and the body's own height (gap:drawer-review-layout)
-- `.plan-review .cinder-drawer__close`: The review drawer takes a panel width, a sheet width, a header padding, a title-end close control, no focus ring on its body and the body's own height (gap:drawer-review-layout)
-- `.plan-review .cinder-drawer__header`: The review drawer takes a panel width, a sheet width, a header padding, a title-end close control, no focus ring on its body and the body's own height (gap:drawer-review-layout)
-- `.plan-review .cinder-drawer__panel .cinder-drawer__header`: The review drawer takes a panel width, a sheet width, a header padding, a title-end close control, no focus ring on its body and the body's own height (gap:drawer-review-layout)
-- `.plan-review .cinder-drawer__panel[data-cinder-placement='bottom']`: The review drawer takes a panel width, a sheet width, a header padding, a title-end close control, no focus ring on its body and the body's own height (gap:drawer-review-layout)
-- `.plan-review .cinder-drawer__panel[data-cinder-placement='right'][data-cinder-size='sm']`: The review drawer takes a panel width, a sheet width, a header padding, a title-end close control, no focus ring on its body and the body's own height (gap:drawer-review-layout)
+- `.plan-review .cinder-drawer__body`: The review drawer takes a panel width, a sheet width, a header padding, a title-end close control, no focus ring on its body and the body's own height (COR-2791)
+- `.plan-review .cinder-drawer__close`: The review drawer takes a panel width, a sheet width, a header padding, a title-end close control, no focus ring on its body and the body's own height (COR-2791)
+- `.plan-review .cinder-drawer__header`: The review drawer takes a panel width, a sheet width, a header padding, a title-end close control, no focus ring on its body and the body's own height (COR-2791)
+- `.plan-review .cinder-drawer__panel .cinder-drawer__header`: The review drawer takes a panel width, a sheet width, a header padding, a title-end close control, no focus ring on its body and the body's own height (COR-2791)
+- `.plan-review .cinder-drawer__panel[data-cinder-placement='right'][data-cinder-size='sm']`: The review drawer takes a panel width, a sheet width, a header padding, a title-end close control, no focus ring on its body and the body's own height (COR-2791)
 
 ### packages/components/src/components/review-opener.svelte
 
-- `.current .cinder-button`: The button of the row under review reads as the current one (selected tint, default cursor, no wrap) (gap:button-current-state)
-- `.current .cinder-button__label`: The button of the row under review reads as the current one (selected tint, default cursor, no wrap) (gap:button-current-state)
+- `.current .cinder-button`: The button of the row under review reads as the current one (selected tint, default cursor, no wrap) (COR-2801)
+- `.current .cinder-button__label`: The button of the row under review reads as the current one (selected tint, default cursor, no wrap) (COR-2801)
 
 ### packages/components/src/components/run/explanation-panel.svelte
 
-- `.more a.cinder-link:only-child`: The History link under the events list is a block of its own height on a touch screen; it goes when GroupedList draws its own more link (COR-2765 gap:link-touch-block)
-
 ### packages/components/src/components/run/now-loading.svelte
 
-- `.shape .cinder-skeleton-group`: The loading placeholder's blocks stack at the page's block step (gap:skeleton-hold-layout)
+- `.shape .cinder-skeleton-group`: The loading placeholder's blocks stack at the page's block step (COR-2800)
 
 ### packages/components/src/components/run/run-body.svelte
 
-- `.rail .cinder-section__title`: A rail group's heading reads as higher than its rows' bold labels (gap:section-heading-scale)
+- `.rail .cinder-section__title`: A rail group's heading reads as higher than its rows' bold labels (COR-2792)
 
 ### packages/components/src/components/run/run-details.svelte
 
-- `.group .cinder-description-list__row`: A rail group's rows start where its heading does: the list's own inset is taken off (gap:description-list-row-inset)
-- `.rail-groups.stacked .cinder-section`: The rail groups stack as a page's sections do: no section margin and a larger title than the rows' labels (gap:section-heading-scale)
-- `.rail-groups.stacked .cinder-section__title`: The rail groups stack as a page's sections do: no section margin and a larger title than the rows' labels (gap:section-heading-scale)
+- `.rail-groups.stacked .cinder-section`: The rail groups stack as a page's sections do: no section margin and a larger title than the rows' labels (COR-2792)
+- `.rail-groups.stacked .cinder-section__title`: The rail groups stack as a page's sections do: no section margin and a larger title than the rows' labels (COR-2792)
 
 ### packages/components/src/components/run/run-frame.svelte
 
-- `.frame > .cinder-segmented-control-container`: Cinder gives the tabs a -3px block margin that pulled them into the step above; they sit on the block step like any block (gap:segmented-control-margin)
-- `.run-crumbs .cinder-breadcrumbs__back-label`: The trail's identifiers are monospace and, collapsed on a phone, stack on lines of their own with the current page in the body weight (gap:breadcrumbs-form)
-- `.run-crumbs .cinder-breadcrumbs__current`: The trail's identifiers are monospace and, collapsed on a phone, stack on lines of their own with the current page in the body weight (gap:breadcrumbs-form)
-- `.run-crumbs[data-cinder-collapsed]`: The trail's identifiers are monospace and, collapsed on a phone, stack on lines of their own with the current page in the body weight (gap:breadcrumbs-form)
-- `.run-crumbs[data-cinder-collapsed] .cinder-breadcrumbs__current`: The trail's identifiers are monospace and, collapsed on a phone, stack on lines of their own with the current page in the body weight (gap:breadcrumbs-form)
-- `#run-tabs .cinder-segmented-control-option`: Six short tabs fit one row on a phone once their side padding is tighter (gap:segmented-control-option-padding)
-- `html:not([data-temporal-ui-hydrated]) .run-crumbs:not([data-cinder-collapsed])`: Until the app runs, the trail is drawn the collapsed way by CSS (a back link and the current page on lines of their own), because Cinder decides the collapsed form in script and the title moved 26px at hydration (gap:table-first-paint-form gap:breadcrumbs-form)
-- `html:not([data-temporal-ui-hydrated]) .run-crumbs:not([data-cinder-collapsed]) .cinder-breadcrumbs__current`: Until the app runs, the trail is drawn the collapsed way by CSS (a back link and the current page on lines of their own), because Cinder decides the collapsed form in script and the title moved 26px at hydration (gap:table-first-paint-form gap:breadcrumbs-form)
-- `html:not([data-temporal-ui-hydrated]) .run-crumbs:not([data-cinder-collapsed]) .cinder-breadcrumbs__separator`: Until the app runs, the trail is drawn the collapsed way by CSS (a back link and the current page on lines of their own), because Cinder decides the collapsed form in script and the title moved 26px at hydration (gap:table-first-paint-form gap:breadcrumbs-form)
-- `html:not([data-temporal-ui-hydrated]) .run-crumbs:not([data-cinder-collapsed]) li:nth-child(-n + 2)`: Until the app runs, the trail is drawn the collapsed way by CSS (a back link and the current page on lines of their own), because Cinder decides the collapsed form in script and the title moved 26px at hydration (gap:table-first-paint-form gap:breadcrumbs-form)
-- `html:not([data-temporal-ui-hydrated]) .run-crumbs:not([data-cinder-collapsed]) li:nth-child(3)`: Until the app runs, the trail is drawn the collapsed way by CSS (a back link and the current page on lines of their own), because Cinder decides the collapsed form in script and the title moved 26px at hydration (gap:table-first-paint-form gap:breadcrumbs-form)
-- `html:not([data-temporal-ui-hydrated]) .run-crumbs:not([data-cinder-collapsed]) li:nth-child(3) a`: Until the app runs, the trail is drawn the collapsed way by CSS (a back link and the current page on lines of their own), because Cinder decides the collapsed form in script and the title moved 26px at hydration (gap:table-first-paint-form gap:breadcrumbs-form)
-- `html:not([data-temporal-ui-hydrated]) .run-crumbs:not([data-cinder-collapsed]) li:nth-child(3)::before`: Until the app runs, the trail is drawn the collapsed way by CSS (a back link and the current page on lines of their own), because Cinder decides the collapsed form in script and the title moved 26px at hydration (gap:table-first-paint-form gap:breadcrumbs-form)
-- `html:not([data-temporal-ui-hydrated]) .run-crumbs:not([data-cinder-collapsed]) ol`: Until the app runs, the trail is drawn the collapsed way by CSS (a back link and the current page on lines of their own), because Cinder decides the collapsed form in script and the title moved 26px at hydration (gap:table-first-paint-form gap:breadcrumbs-form)
+- `.run-crumbs[data-cinder-phone-below]`: On a phone the trail's back link and the current page sit on lines of their own, with the current page in the body weight (COR-2795)
+- `.run-crumbs[data-cinder-phone-below] .cinder-breadcrumbs__current`: On a phone the trail's back link and the current page sit on lines of their own, with the current page in the body weight (COR-2795)
+
+- `.run-crumbs .cinder-breadcrumbs__back-label`: The trail's identifiers are monospace and, collapsed on a phone, stack on lines of their own with the current page in the body weight (COR-2795)
+- `.run-crumbs .cinder-breadcrumbs__current`: The trail's identifiers are monospace and, collapsed on a phone, stack on lines of their own with the current page in the body weight (COR-2795)
+- `#run-tabs .cinder-segmented-control-option`: Six short tabs fit one row on a phone once their side padding is tighter (COR-2794)
 
 ### packages/components/src/components/state-gate.svelte
 
-- `.gate .cinder-empty-state-action`: An empty state's action is centred under its centred words, as the title and sentence are (gap:empty-state-action)
-- `.blocks .cinder-skeleton-group`: A placeholder's blocks hold the loaded page's rhythm (block step, section step) and the loaded pager line's room (gap:skeleton-hold-layout)
-- `.blocks.spaced .cinder-skeleton-group`: A placeholder's blocks hold the loaded page's rhythm (block step, section step) and the loaded pager line's room (gap:skeleton-hold-layout)
-- `.flush .cinder-table-scroll:has(> .cinder-table[data-cinder-stacked])`: The loading table's selection column and rows hold the room the loaded ones take, so nothing moves when the rows arrive (gap:table-loading-shape)
-- `.loading .cinder-table__body .cinder-table__row`: The loading table's selection column and rows hold the room the loaded ones take, so nothing moves when the rows arrive (gap:table-loading-shape)
-- `.loading .cinder-table__cell--selection`: The loading table's selection column and rows hold the room the loaded ones take, so nothing moves when the rows arrive (gap:table-loading-shape)
-- `.loading .cinder-table__header-cell--selection`: The loading table's selection column and rows hold the room the loaded ones take, so nothing moves when the rows arrive (gap:table-loading-shape)
-- `html:not([data-temporal-ui-hydrated]) .loading .cinder-table-scroll`: Until the app runs, the loading placeholder of a table is one bar per stacked row, because Cinder's Table is the wide form in the server's HTML (gap:table-first-paint-form)
-- `html:not([data-temporal-ui-hydrated]) .loading .cinder-table`: Until the app runs, the loading placeholder of a table is one bar per stacked row, because Cinder's Table is the wide form in the server's HTML (gap:table-first-paint-form)
-- `html:not([data-temporal-ui-hydrated]) .loading .cinder-table__body`: Until the app runs, the loading placeholder of a table is one bar per stacked row, because Cinder's Table is the wide form in the server's HTML (gap:table-first-paint-form)
-- `html:not([data-temporal-ui-hydrated]) .loading .cinder-table__body .cinder-table__row`: Until the app runs, the loading placeholder of a table is one bar per stacked row, because Cinder's Table is the wide form in the server's HTML (gap:table-first-paint-form)
-- `html:not([data-temporal-ui-hydrated]) .loading .cinder-table__body .cinder-table__row > :is(td, th)`: Until the app runs, the loading placeholder of a table is one bar per stacked row, because Cinder's Table is the wide form in the server's HTML (gap:table-first-paint-form)
-- `html:not([data-temporal-ui-hydrated]) .loading .cinder-table__body .cinder-table__row > .cinder-table__cell--selection`: Until the app runs, the loading placeholder of a table is one bar per stacked row, because Cinder's Table is the wide form in the server's HTML (gap:table-first-paint-form)
+- `.gate .cinder-empty-state-action`: An empty state's action is centred under its centred words, as the title and sentence are (COR-2759)
+- `.blocks .cinder-skeleton-group`: A placeholder's blocks hold the loaded page's rhythm (block step, section step) and the loaded pager line's room (COR-2800)
+- `.blocks.spaced .cinder-skeleton-group`: A placeholder's blocks hold the loaded page's rhythm (block step, section step) and the loaded pager line's room (COR-2800)
+- `.flush .cinder-table-scroll:has(> .cinder-table[data-cinder-stacked])`: The loading table's selection column and rows hold the room the loaded ones take, so nothing moves when the rows arrive (COR-2799)
+- `.loading .cinder-table__body .cinder-table__row`: The loading table's selection column and rows hold the room the loaded ones take, so nothing moves when the rows arrive (COR-2799)
+- `.loading .cinder-table__cell--selection`: The loading table's selection column and rows hold the room the loaded ones take, so nothing moves when the rows arrive (COR-2799)
+- `.loading .cinder-table__header-cell--selection`: The loading table's selection column and rows hold the room the loaded ones take, so nothing moves when the rows arrive (COR-2799)
+- `html:not([data-temporal-ui-hydrated]) .loading .cinder-table-scroll`: Until the app runs, the loading placeholder of a table is one bar per stacked row, because Cinder's Table is the wide form in the server's HTML (COR-2771)
+- `html:not([data-temporal-ui-hydrated]) .loading .cinder-table`: Until the app runs, the loading placeholder of a table is one bar per stacked row, because Cinder's Table is the wide form in the server's HTML (COR-2771)
+- `html:not([data-temporal-ui-hydrated]) .loading .cinder-table__body`: Until the app runs, the loading placeholder of a table is one bar per stacked row, because Cinder's Table is the wide form in the server's HTML (COR-2771)
+- `html:not([data-temporal-ui-hydrated]) .loading .cinder-table__body .cinder-table__row`: Until the app runs, the loading placeholder of a table is one bar per stacked row, because Cinder's Table is the wide form in the server's HTML (COR-2771)
+- `html:not([data-temporal-ui-hydrated]) .loading .cinder-table__body .cinder-table__row > :is(td, th)`: Until the app runs, the loading placeholder of a table is one bar per stacked row, because Cinder's Table is the wide form in the server's HTML (COR-2771)
+- `html:not([data-temporal-ui-hydrated]) .loading .cinder-table__body .cinder-table__row > .cinder-table__cell--selection`: Until the app runs, the loading placeholder of a table is one bar per stacked row, because Cinder's Table is the wide form in the server's HTML (COR-2771)
 
 ### packages/components/src/page-layout.css
 
-- `.page-layout > * + :has(> .cinder-section:first-child)`: A column stacks its blocks one block step apart and a section one section step after what is above it; Cinder's own section margin plus a container gap made 56px. The .cinder-drawer selector only excludes a fixed drawer from the step (gap:section-step)
-- `.page-layout > * + .cinder-section`: A column stacks its blocks one block step apart and a section one section step after what is above it; Cinder's own section margin plus a container gap made 56px. The .cinder-drawer selector only excludes a fixed drawer from the step (gap:section-step)
-- `.page-layout > * + *:not(dialog, [popover], [role='dialog'], .cinder-drawer)`: A column stacks its blocks one block step apart and a section one section step after what is above it; Cinder's own section margin plus a container gap made 56px. The .cinder-drawer selector only excludes a fixed drawer from the step (gap:section-step)
+- `.page-layout > * + :has(> .cinder-section:first-child)`: A column stacks its blocks one block step apart and a section one section step after what is above it; Cinder's own section margin plus a container gap made 56px. The .cinder-drawer selector only excludes a fixed drawer from the step (COR-2797)
+- `.page-layout > * + .cinder-section`: A column stacks its blocks one block step apart and a section one section step after what is above it; Cinder's own section margin plus a container gap made 56px. The .cinder-drawer selector only excludes a fixed drawer from the step (COR-2797)
+- `.page-layout > * + *:not(dialog, [popover], [role='dialog'], .cinder-drawer)`: A column stacks its blocks one block step apart and a section one section step after what is above it; Cinder's own section margin plus a container gap made 56px. The .cinder-drawer selector only excludes a fixed drawer from the step (COR-2797)
 
 ### packages/components/src/pages/attention/attention-page.svelte
 
-- `.needs .cinder-grouped-list__footer`: A label above a GroupedList shares the page heading's left edge, not the row text's inset (COR-2768)
-- `.needs .cinder-grouped-list__header`: A label above a GroupedList shares the page heading's left edge, not the row text's inset (COR-2768)
-
 ### packages/components/src/pages/command-journal/command-journal-page.svelte
 
-- `.filter .cinder-segmented-control-container`: Cinder gives the control a -3px block margin that pulled it into the step above; it sits on the block step like any block (gap:segmented-control-margin)
-- `.journal .cinder-timeline-item__header`: An entry's title is raised a step and semibold, and its time stays beside it on one line at every width (gap:timeline-item-header)
-- `.journal .cinder-timeline-item__time`: An entry's title is raised a step and semibold, and its time stays beside it on one line at every width (gap:timeline-item-header)
-- `.journal .cinder-timeline-item__title`: An entry's title is raised a step and semibold, and its time stays beside it on one line at every width (gap:timeline-item-header)
+- `.journal .cinder-timeline-item__header`: An entry's title is raised a step and semibold, and its time stays beside it on one line at every width (COR-2793)
+- `.journal .cinder-timeline-item__time`: An entry's title is raised a step and semibold, and its time stays beside it on one line at every width (COR-2793)
+- `.journal .cinder-timeline-item__title`: An entry's title is raised a step and semibold, and its time stays beside it on one line at every width (COR-2793)
 
 ### packages/components/src/pages/command-journal/components/journal-entry.svelte
 
-- `.checks .cinder-button`: The follow-up reads are 44px targets on a touch screen, not a small face with a hit region drawn around it (gap:button-touch-face)
+- `.checks .cinder-button`: The follow-up reads are 44px targets on a touch screen, not a small face with a hit region drawn around it (COR-2803)
 
 ### packages/components/src/pages/connections/components/doctor-section.svelte
 
-- `.report .fit .cinder-table-scroll:has(> .cinder-table[data-cinder-stacked])`: A report's table sits under its disclosure's trigger, so it keeps Cinder's first-row inset (and, until the app runs, the stacked layout) (gap:table-stacked-first-row gap:table-first-paint-form)
-- `html:not([data-temporal-ui-hydrated]) .report .fit .cinder-table-scroll`: A report's table sits under its disclosure's trigger, so it keeps Cinder's first-row inset (and, until the app runs, the stacked layout) (gap:table-stacked-first-row gap:table-first-paint-form)
+- `.report .fit .cinder-table-scroll:has(> .cinder-table[data-cinder-stacked])`: A report's table sits under its disclosure's trigger, so it keeps Cinder's first-row inset (and, until the app runs, the stacked layout) (COR-2790 COR-2771)
+- `html:not([data-temporal-ui-hydrated]) .report .fit .cinder-table-scroll`: A report's table sits under its disclosure's trigger, so it keeps Cinder's first-row inset (and, until the app runs, the stacked layout) (COR-2790 COR-2771)
 
 ### packages/components/src/pages/executions/components/add-filter.svelte
 
-- `[id$='-attribute-listbox'] .cinder-combobox__option-label`: An attribute is an identifier, so each listed name is drawn in the identifier face, and under 640px each row is 44px tall because Cinder's option row has no touch height (gap:combobox-mono gap:combobox-option-touch)
+- `[id$='-attribute-listbox'] .cinder-combobox__option-label`: An attribute is an identifier, so each listed name is drawn in the identifier face, and under 640px each row is 44px tall because Cinder's option row has no touch height (COR-2805 COR-2805)
 - `.cinder-combobox__content:has([id$='-attribute-listbox']) .cinder-combobox__load-error`: A failed attribute list is a message and a button with no options under it, so the rule Cinder draws under the message has nothing to part it from (gap:combobox-load-error-rule)
 
 ### packages/components/src/pages/executions/components/executions-controls.svelte
@@ -241,42 +216,39 @@ The number of bridges is held, not only listed: `cinder-overrides.budget.json` c
 
 ### packages/components/src/pages/executions/executions-page.svelte
 
-- `.page .cinder-table[data-cinder-stack-card] .cinder-table__body .cinder-table__cell[data-cinder-stack-title]::before`: A stacked card's Workflow ID title says its kind (gap:table-stacked-label)
-- `.page .cinder-table[data-cinder-stack-card] .cinder-table__cell--selection`: A stacked row's selection checkbox sits on the title's line at the trailing edge, and its 44px touch target gets the room the table's clip would cut (gap:table-stacked-row-surface)
-- `.page .cinder-table[data-cinder-stack-card] .cinder-table__header-cell--selection`: A stacked row's selection checkbox sits on the title's line at the trailing edge, and its 44px touch target gets the room the table's clip would cut (gap:table-stacked-row-surface)
-- `.page .cinder-table[data-cinder-stack-card] .cinder-table__row:has(> .cinder-table__cell--selection)`: A stacked row's selection checkbox sits on the title's line at the trailing edge, and its 44px touch target gets the room the table's clip would cut (gap:table-stacked-row-surface)
+- `.page .cinder-table[data-cinder-stack-card] .cinder-table__body .cinder-table__cell[data-cinder-stack-title]::before`: A stacked card's Workflow ID title says its kind (COR-2790)
+- `.page .cinder-table[data-cinder-stack-card] .cinder-table__cell--selection`: A stacked row's selection checkbox sits on the title's line at the trailing edge, and its 44px touch target gets the room the table's clip would cut (COR-2790)
+- `.page .cinder-table[data-cinder-stack-card] .cinder-table__header-cell--selection`: A stacked row's selection checkbox sits on the title's line at the trailing edge, and its 44px touch target gets the room the table's clip would cut (COR-2790)
+- `.page .cinder-table[data-cinder-stack-card] .cinder-table__row:has(> .cinder-table__cell--selection)`: A stacked row's selection checkbox sits on the title's line at the trailing edge, and its 44px touch target gets the room the table's clip would cut (COR-2790)
 
 ### packages/components/src/pages/project-status/project-status-page.svelte
 
-- `.cinder-section.description-only > .cinder-section__header`: A section that is only a title and a description ends where its description ends, with no step under it (gap:section-description-only)
+- `.cinder-section.description-only > .cinder-section__header`: A section that is only a title and a description ends where its description ends, with no step under it (COR-2792)
 
 ### packages/components/src/pages/standalone-activity/standalone-activity-page.svelte
 
-- `.entries .cinder-timeline-item__header`: An entry's time stays beside its title on one line, and the title keeps the timeline's size and weight (gap:timeline-item-header)
-- `.entries .cinder-timeline-item__time`: An entry's time stays beside its title on one line, and the title keeps the timeline's size and weight (gap:timeline-item-header)
-- `.entries .cinder-timeline-item__title`: An entry's time stays beside its title on one line, and the title keeps the timeline's size and weight (gap:timeline-item-header)
-- `.note-hold .cinder-skeleton`: A placeholder bar is laid over the text it stands for, so the line keeps its height when the value arrives (gap:skeleton-hold-layout)
-- `.rail .cinder-description-list__row`: Under the entries the rail is a plain list on the page's own edge; Cinder's rows inset their text 12px (gap:description-list-row-inset)
-- `.status-hold .cinder-skeleton`: A placeholder bar is laid over the text it stands for, so the line keeps its height when the value arrives (gap:skeleton-hold-layout)
-- `.status-hold .cinder-status-dot`: A placeholder bar is laid over the text it stands for, so the line keeps its height when the value arrives (gap:skeleton-hold-layout)
+- `.entries .cinder-timeline-item__header`: An entry's time stays beside its title on one line, and the title keeps the timeline's size and weight (COR-2793)
+- `.entries .cinder-timeline-item__time`: An entry's time stays beside its title on one line, and the title keeps the timeline's size and weight (COR-2793)
+- `.entries .cinder-timeline-item__title`: An entry's time stays beside its title on one line, and the title keeps the timeline's size and weight (COR-2793)
+- `.note-hold .cinder-skeleton`: A placeholder bar is laid over the text it stands for, so the line keeps its height when the value arrives (COR-2800)
+- `.status-hold .cinder-skeleton`: A placeholder bar is laid over the text it stands for, so the line keeps its height when the value arrives (COR-2800)
+- `.status-hold .cinder-status-dot`: A placeholder bar is laid over the text it stands for, so the line keeps its height when the value arrives (COR-2800)
 
 ### packages/components/src/pages/standalone-nexus/standalone-nexus-page.svelte
 
-- `.entries .cinder-timeline-item__header`: An entry's time stays beside its title on one line, and the title keeps the timeline's size and weight (gap:timeline-item-header)
-- `.entries .cinder-timeline-item__time`: An entry's time stays beside its title on one line, and the title keeps the timeline's size and weight (gap:timeline-item-header)
-- `.entries .cinder-timeline-item__title`: An entry's time stays beside its title on one line, and the title keeps the timeline's size and weight (gap:timeline-item-header)
-- `.note-hold .cinder-skeleton`: A placeholder bar is laid over the text it stands for, so the line keeps its height when the value arrives (gap:skeleton-hold-layout)
-- `.rail .cinder-description-list__row`: Under the entries the rail is a plain list on the page's own edge; Cinder's rows inset their text 12px (gap:description-list-row-inset)
-- `.status-hold .cinder-skeleton`: A placeholder bar is laid over the text it stands for, so the line keeps its height when the value arrives (gap:skeleton-hold-layout)
-- `.status-hold .cinder-status-dot`: A placeholder bar is laid over the text it stands for, so the line keeps its height when the value arrives (gap:skeleton-hold-layout)
+- `.entries .cinder-timeline-item__header`: An entry's time stays beside its title on one line, and the title keeps the timeline's size and weight (COR-2793)
+- `.entries .cinder-timeline-item__time`: An entry's time stays beside its title on one line, and the title keeps the timeline's size and weight (COR-2793)
+- `.entries .cinder-timeline-item__title`: An entry's time stays beside its title on one line, and the title keeps the timeline's size and weight (COR-2793)
+- `.note-hold .cinder-skeleton`: A placeholder bar is laid over the text it stands for, so the line keeps its height when the value arrives (COR-2800)
+- `.status-hold .cinder-skeleton`: A placeholder bar is laid over the text it stands for, so the line keeps its height when the value arrives (COR-2800)
+- `.status-hold .cinder-status-dot`: A placeholder bar is laid over the text it stands for, so the line keeps its height when the value arrives (COR-2800)
 
 ### packages/components/src/pages/workflow-chain/workflow-chain-page.svelte
 
-- `.not-found .cinder-empty-state`: The not-found state is start-aligned under the left-aligned header, title first (gap:empty-state-alignment)
-- `.not-found .cinder-empty-state-action`: The not-found state is start-aligned under the left-aligned header, title first (gap:empty-state-alignment)
-- `.not-found .cinder-empty-state-details`: The not-found state is start-aligned under the left-aligned header, title first (gap:empty-state-alignment)
-- `.not-found .cinder-empty-state-title`: The not-found state is start-aligned under the left-aligned header, title first (gap:empty-state-alignment)
-- `.rail .cinder-description-list__row`: Under the runs the rail is a plain list on the page's own edge; Cinder's rows inset their text 12px (gap:description-list-row-inset)
-- `.rail .cinder-section__title`: The rail's heading reads as higher than its rows' labels, as on the run page (gap:section-heading-scale)
-- `.relations.uniform .cinder-table:not([data-cinder-stack-card]) tr > :first-child`: A relations table whose first column holds one value in every row hides that column (gap:table-hidden-column)
-- `.runs .cinder-timeline-item__title`: A run's timeline title is monospace, as the identifier it is (gap:timeline-item-header)
+- `.not-found .cinder-empty-state`: The not-found state is start-aligned under the left-aligned header, title first (COR-2759)
+- `.not-found .cinder-empty-state-action`: The not-found state is start-aligned under the left-aligned header, title first (COR-2759)
+- `.not-found .cinder-empty-state-details`: The not-found state is start-aligned under the left-aligned header, title first (COR-2759)
+- `.not-found .cinder-empty-state-title`: The not-found state is start-aligned under the left-aligned header, title first (COR-2759)
+- `.rail .cinder-section__title`: The rail's heading reads as higher than its rows' labels, as on the run page (COR-2792)
+- `.relations.uniform .cinder-table:not([data-cinder-stack-card]) tr > :first-child`: A relations table whose first column holds one value in every row hides that column (COR-2789)
+- `.runs .cinder-timeline-item__title`: A run's timeline title is monospace, as the identifier it is (COR-2793)

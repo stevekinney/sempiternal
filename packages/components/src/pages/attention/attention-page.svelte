@@ -471,14 +471,6 @@
 {/if}
 
 <style>
-  /* Cinder insets a GroupedList's header and footer by a step so they line up with the row text
-     inside the surface. "Needs you" is a label above a group, text outside a surface, so it shares
-     the page heading's left edge. This is a page style, not an application override: the override
-     budget is full. Awaits COR-2768; see documentation/temporal-ui/cinder-changes.md. */
-  .needs :global(.cinder-grouped-list__header),
-  .needs :global(.cinder-grouped-list__footer) {
-    padding-inline: 0;
-  }
   /* The toggle acts on the list above it, so it sits a sub-block step under it (closer than the
      next section, a whole section step away), and its own explanation is the toggle's description,
      which Cinder sets tight under the label. */

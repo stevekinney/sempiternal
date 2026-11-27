@@ -106,22 +106,46 @@
   );
 
   const columns = [
-    { key: 'name', label: 'Namespace', rowHeader: true, monospace: true },
-    { key: 'state', label: 'State', custom: true },
+    {
+      key: 'name',
+      label: 'Namespace',
+      rowHeader: true,
+      monospace: true,
+      sizing: 'content' as const,
+    },
+    {
+      key: 'state',
+      label: 'State',
+      custom: true,
+      sizing: 'content' as const,
+    },
     {
       key: 'retention',
       label: 'Keeps runs',
       optional: 'narrow' as const,
       tablet: 'wide' as const,
+      sizing: 'content' as const,
     },
-    { key: 'archival', label: 'Archives to', custom: true, optional: true },
+    {
+      key: 'archival',
+      label: 'Archives to',
+      custom: true,
+      optional: true,
+      sizing: 'fill' as const,
+    },
     {
       key: 'description',
       label: 'Description',
       custom: true,
       optional: true,
+      sizing: 'fill' as const,
     },
-    { key: 'actions', label: 'Actions', custom: true },
+    {
+      key: 'actions',
+      label: 'Actions',
+      custom: true,
+      sizing: 'content' as const,
+    },
   ];
 
   /** The row as it was when the review opened, kept under the review if the list drops it. */
@@ -250,7 +274,7 @@
         'Actions',
       ],
       rows: 3,
-      row: [48.7, 192.1],
+      row: [45, 192.1],
     }}
     empty={{
       title: 'No namespaces on this connection',

@@ -174,8 +174,4 @@
     margin: 0;
     color: var(--cinder-text-muted);
   }
-  /* A group's rows start where its heading does: the list's own inset is taken off. */
-  .group :global(.cinder-description-list__row) {
-    padding-inline: 0;
-  }
 </style>

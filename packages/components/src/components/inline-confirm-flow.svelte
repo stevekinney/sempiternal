@@ -94,8 +94,10 @@
 {/if}
 
 <style>
+  /* The wrapper holds the button's size in an action row, so the row never shrinks its label. */
   .quiet {
     display: inline-flex;
+    flex: none;
     align-items: center;
   }
   .visually-hidden {

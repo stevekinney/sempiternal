@@ -226,11 +226,6 @@
 {/snippet}
 
 <style>
-  /* Cinder gives the control a -3px block margin that would pull it 3px into the step above it. It
-     sits on the block step like any block. A page style: the override budget is full. */
-  .filter :global(.cinder-segmented-control-container) {
-    margin-block: 0;
-  }
   /* On a touch screen each choice is a 44px target on its own face, like the buttons under each
      entry, and not a smaller face with a hit region drawn around it. */
   @media (any-pointer: coarse) {

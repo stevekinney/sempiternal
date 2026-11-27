@@ -246,12 +246,6 @@
     gap: var(--cinder-space-6);
     min-inline-size: 0;
   }
-  /* Cinder gives the tabs a -3px block margin, so the steps above and below them were 21px and not
-     the block step the rest of the app uses (24px). The tabs sit on the step like any block. A page
-     style, not an application override: the budget is full. */
-  .frame > :global(.cinder-segmented-control-container) {
-    margin-block: 0;
-  }
   /* The trail is painted over the title so its touch area lands on it; the buttons sit under the
      trail in a run that could not be read (no kind line between), so they are painted over it in
      turn and keep their own touch area. */
@@ -303,87 +297,19 @@
     position: relative;
     z-index: 1;
   }
-  /* On a phone the trail is a back link and the run's label. They sit on lines of their own, so the
-     two never read as one run-on string. */
-  :global(.run-crumbs[data-cinder-collapsed]) {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-    margin-block-end: var(--cinder-space-2);
-  }
-  /* The run's label is the trail's last step, not a second title: at heading weight it competed
-     with the title under it, so on a phone it reads in the body weight and the muted colour. */
-  :global(.run-crumbs[data-cinder-collapsed] .cinder-breadcrumbs__current) {
-    font-weight: 400;
-    color: var(--cinder-text-muted);
-  }
-  /* Cinder decides the phone's collapsed trail in script, so the server's trail is the whole
-     one on a single line, and the title moved down 26px when the app hydrated. Until it runs, below
-     the collapsing width, the trail is drawn as the collapsed one is: the parent and the run's
-     label on lines of their own. See documentation/temporal-ui/cinder-changes.md. */
+  /* On a phone Cinder draws the trail as a back link and the run's label (its own CSS picks the form
+     from the first paint, so the title never moves when the app runs). They sit on lines of their
+     own here, so the two never read as one run-on string, and the run's label is the trail's last
+     step, not a second title: at heading weight it competed with the title under it, so it reads in
+     the body weight and the muted colour. COR-2795 covers a stacked form in Cinder. */
   @media (max-width: 639px) {
-    :global(
-      html:not([data-temporal-ui-hydrated])
-        .run-crumbs:not([data-cinder-collapsed])
-        ol
-    ) {
-      display: flex;
+    :global(.run-crumbs[data-cinder-phone-below]) {
       flex-direction: column;
       align-items: flex-start;
       gap: 0;
+      margin-block-end: var(--cinder-space-2);
     }
-    :global(
-      html:not([data-temporal-ui-hydrated])
-        .run-crumbs:not([data-cinder-collapsed])
-        li:nth-child(-n + 2)
-    ),
-    :global(
-      html:not([data-temporal-ui-hydrated])
-        .run-crumbs:not([data-cinder-collapsed])
-        .cinder-breadcrumbs__separator
-    ) {
-      display: none;
-    }
-    :global(
-      html:not([data-temporal-ui-hydrated])
-        .run-crumbs:not([data-cinder-collapsed])
-        li:nth-child(3)
-    ) {
-      display: flex;
-      align-items: baseline;
-      gap: 6px;
-      padding-inline-start: 8px;
-    }
-    :global(
-      html:not([data-temporal-ui-hydrated])
-        .run-crumbs:not([data-cinder-collapsed])
-        li:nth-child(3)::before
-    ) {
-      content: '\2039';
-    }
-    :global(
-      html:not([data-temporal-ui-hydrated])
-        .run-crumbs:not([data-cinder-collapsed])
-        li:nth-child(3)
-        a
-    ) {
-      max-inline-size: none;
-      overflow: visible;
-      text-overflow: clip;
-      white-space: nowrap;
-    }
-    :global(
-      html:not([data-temporal-ui-hydrated])
-        .run-crumbs:not([data-cinder-collapsed])
-    ) {
-      margin-block-end: calc(var(--cinder-space-2) - 3px);
-    }
-    :global(
-      html:not([data-temporal-ui-hydrated])
-        .run-crumbs:not([data-cinder-collapsed])
-        .cinder-breadcrumbs__current
-    ) {
+    :global(.run-crumbs[data-cinder-phone-below] .cinder-breadcrumbs__current) {
       font-weight: 400;
       color: var(--cinder-text-muted);
     }

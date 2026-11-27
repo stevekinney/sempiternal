@@ -194,26 +194,26 @@
             rowHeader: true,
             identifier: true,
             custom: true,
-            width: '20%',
+            sizing: 'fill',
           },
           {
             key: 'kind',
             label: 'Handled by',
             custom: true,
-            width: '20%',
+            sizing: 'content',
             optional: true,
             tablet: true,
           },
-          { key: 'target', label: 'Routes to', custom: true, width: '30%' },
+          { key: 'target', label: 'Routes to', custom: true, sizing: 'fill' },
           {
             key: 'version',
             label: 'Version',
             custom: true,
-            width: '9%',
+            sizing: 'content',
             optional: true,
             tablet: 'wide',
           },
-          { key: 'actions', label: 'Actions', custom: true, width: '21%' },
+          { key: 'actions', label: 'Actions', custom: true, sizing: 'content' },
         ]}
         rows={shownRows}
         reviewId={reviewing?.id ?? null}

@@ -843,6 +843,27 @@ function findViolations(input: {
         if (!visible(element) || !inColumn(element, 'R2')) continue;
         if (element.parentElement?.closest(surfaces) != null) continue;
         if (besideAnother(element)) continue;
+        // A stacked table draws no surface: its scroll box has no frame or fill and reaches one
+        // gutter past the content's start so a current row's tint can (Cinder, COR-2760). What
+        // starts a row is the title's text, so that is what shares the heading's edge.
+        if (
+          element.matches('.cinder-table-scroll') &&
+          element.querySelector(':scope > table[data-cinder-stack-card]') !==
+            null
+        ) {
+          const title =
+            element.querySelector(
+              '.cinder-table__body .cinder-table__cell[data-cinder-stack-title]',
+            ) ??
+            element.querySelector('.cinder-table__body .cinder-table__cell');
+          const titleLeft = title === null ? undefined : textLeft(title);
+          if (titleLeft !== undefined && Math.abs(titleLeft - edge) > 1)
+            fail(
+              'R2',
+              `the stacked rows of ${describe(element)} start their text at ${round(titleLeft)}px, the heading's text at ${round(edge)}px`,
+            );
+          continue;
+        }
         const left = element.getBoundingClientRect().left;
         if (Math.abs(left - edge) > 1)
           fail(

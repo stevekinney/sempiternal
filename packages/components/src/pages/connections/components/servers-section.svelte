@@ -119,12 +119,17 @@
         rowHeader: true,
         identifier: true,
         custom: true,
-        width: '22%',
+        sizing: 'content',
       },
-      { key: 'address', label: 'Address', custom: true, width: '30%' },
-      { key: 'health', label: 'Health', custom: true, width: '14%' },
-      { key: 'version', label: 'Temporal', custom: true, width: '14%' },
-      { key: 'namespaces', label: 'Namespaces', custom: true, width: '20%' },
+      { key: 'address', label: 'Address', custom: true, sizing: 'content' },
+      { key: 'health', label: 'Health', custom: true, sizing: 'content' },
+      { key: 'version', label: 'Temporal', custom: true, sizing: 'content' },
+      {
+        key: 'namespaces',
+        label: 'Namespaces',
+        custom: true,
+        sizing: 'content',
+      },
     ]}
     {rows}
   >

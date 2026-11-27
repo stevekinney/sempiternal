@@ -131,10 +131,30 @@
         <FitTable
           caption="Actions that are not plainly available"
           columns={[
-            { key: 'action', label: 'Action', rowHeader: true },
-            { key: 'where', label: 'Where it is used', custom: true },
-            { key: 'result', label: 'Result', custom: true },
-            { key: 'why', label: 'What it means', custom: true },
+            {
+              key: 'action',
+              label: 'Action',
+              rowHeader: true,
+              sizing: 'content',
+            },
+            {
+              key: 'where',
+              label: 'Where it is used',
+              custom: true,
+              sizing: 'fill',
+            },
+            {
+              key: 'result',
+              label: 'Result',
+              custom: true,
+              sizing: 'content',
+            },
+            {
+              key: 'why',
+              label: 'What it means',
+              custom: true,
+              sizing: 'fill',
+            },
           ]}
           rows={exceptionRows}
         >
@@ -157,8 +177,13 @@
           <FitTable
             caption="Available actions"
             columns={[
-              { key: 'action', label: 'Action', rowHeader: true },
-              { key: 'where', label: 'Where it is used' },
+              {
+                key: 'action',
+                label: 'Action',
+                rowHeader: true,
+                sizing: 'content',
+              },
+              { key: 'where', label: 'Where it is used', sizing: 'fill' },
             ]}
             rows={availableRows}
           />

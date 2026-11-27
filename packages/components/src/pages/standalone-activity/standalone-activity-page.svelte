@@ -578,11 +578,6 @@
          (24px) below them, and not the 28px column gap meant for the space beside them. */
       row-gap: var(--cinder-space-6);
     }
-    /* Under the entries the rail is a plain list on the page's own edge, like the callouts and
-       tables above it; Cinder's default rows inset their text 12px from it. */
-    .rail :global(.cinder-description-list__row) {
-      padding-inline: 0;
-    }
   }
   /* An entry's time stays beside its title on one line, as in the prototype, where the title keeps
      the timeline's own size and weight so it does not outweigh its time: the timeline lets its header wrap, which dropped

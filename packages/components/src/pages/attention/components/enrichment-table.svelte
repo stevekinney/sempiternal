@@ -40,9 +40,10 @@
       label: 'Workflow ID',
       rowHeader: true,
       monospace: true,
+      sizing: 'content',
     },
-    { key: 'type', label: 'Type', monospace: true },
-    { key: 'details', label: 'Details', custom: true },
+    { key: 'type', label: 'Type', monospace: true, sizing: 'content' },
+    { key: 'details', label: 'Details', custom: true, sizing: 'fill' },
   ]}
   rows={tableRows}
 >
