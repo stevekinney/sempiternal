@@ -530,6 +530,7 @@
 {/snippet}
 {#snippet cross()}
   <svg
+    class="cross"
     viewBox="0 0 24 24"
     width="12"
     height="12"
@@ -695,7 +696,7 @@
           value={draft}
           aria-invalid={rejected ? 'true' : undefined}
           aria-describedby={queryDescription ? 'query-description' : undefined}
-          style="resize: none; min-block-size: var(--query-minimum, 0); max-block-size: var(--query-maximum, 7.5rem);"
+          style="resize: none; min-block-size: var(--query-minimum, 0); max-block-size: var(--query-maximum, 7.5rem); padding-block-end: var(--query-pad-end, var(--cinder-space-1-5));"
           oninput={(event: Event) => {
             editing = true;
             draft = (event.currentTarget as HTMLTextAreaElement).value;
@@ -1020,6 +1021,9 @@
     padding-inline: var(--cinder-space-3);
     border-radius: var(--cinder-radius-full);
   }
+  .cross {
+    flex: none;
+  }
   .chip[data-applied] .trigger {
     padding-inline-end: var(--cinder-space-1);
     border-start-end-radius: 0;
@@ -1031,7 +1035,9 @@
   .value {
     font-weight: var(--cinder-font-semibold);
   }
+  /* The label gives way to the ellipsis, never the control: the cross keeps its size. */
   .remove {
+    flex: none;
     align-self: stretch;
     justify-content: center;
     padding-inline: var(--cinder-space-2);
@@ -1130,9 +1136,12 @@
     .query {
       --query-minimum: var(--cinder-touch-target-min, 2.75rem);
     }
+    /* Two whole lines and no more: the box has no bottom padding while it is capped, or the top of
+       a third line would show in it. Its border and top padding are all that is added to the lines. */
     .query[data-applied] {
+      --query-pad-end: 0px;
       --query-maximum: calc(
-        2 * var(--cinder-text-sm) * var(--cinder-leading-normal) + 2 *
+        2 * var(--cinder-text-sm) * var(--cinder-leading-normal) +
           var(--cinder-space-1-5) + 2px
       );
     }

@@ -481,10 +481,10 @@ The owner approved the redesign of the control area above the Executions rows on
 | R03 | The kinds show Workflows, Activities and Nexus with their counts, zero included | `controls.spec.ts` (the kinds) |
 | R04 | Applied chips first in query order, then the shortcuts, then Add filter, always last and visible | `controls.spec.ts` (the applied chips come first) |
 | R05 | A shortcut that does not fit drops out, nothing folds into a menu, Add filter reaches every attribute | `controls.spec.ts` (a shortcut that does not fit) |
-| R06 | A wide applied chip is capped with an ellipsis and Add filter stays on row one at 1280 | `controls.spec.ts` (a wide applied chip) |
+| R06 | A wide applied chip is capped with an ellipsis, its remove control keeps its size, and Add filter stays on row one at 1280 | `controls.spec.ts` (a wide applied chip) |
 | R07 | A full-width monospace query box; editing it updates the chips and editing a chip updates it | `controls.spec.ts` (the query box), `states.spec.ts` (round trip) |
 | R08 | On a phone the Filter N button sits beside the box; its sheet lists the applied filters first, each once with a 44px remove control, then the add rows | `controls.spec.ts` (the Filter button) |
-| R09 | On a phone with filters applied the box caps at two lines | `controls.spec.ts` (two lines) |
+| R09 | On a phone with filters applied the box caps at two whole lines, with no part of a third showing, and scrolls inside | `controls.spec.ts` (two lines) |
 | R10 | One Status picker layout and anchor below the box, applied or not, with muted counts | `controls.spec.ts` (the Status picker) |
 | R11 | The Add filter popover opens below the box; the attribute list shows monospace names with types; loading and failed are real, with a working Try again | `controls.spec.ts` (below the query box), `filters.spec.ts` (attributes) |
 | R12 | An unreported attribute's caption names it in monospace | `states.spec.ts` (unreported attribute) |
@@ -495,8 +495,8 @@ The owner approved the redesign of the control area above the Executions rows on
 | R17 | Height budget with no filters: 240px or less at 1280, 300px or less at 390, from the viewport top to the table top | `controls.spec.ts` (the budget, wide and phone) |
 | R18 | 44px touch targets at 390 on every control, below the fold included | `controls.spec.ts` (every control reaches 44px), and the touch checks every route runs |
 | R19 | Escape closes each popover in one press and returns focus to its opener; Delete lands on the next chip; an add lands on the new chip; the last removal lands on Add filter | `controls.spec.ts` (Escape; Delete) |
-| R20 | The no-JavaScript first paint shows the query with no clipping or overflow at 390 and 1280 | `controls.spec.ts` (without JavaScript) |
-| R21 | Batches' Add filter uses the same markup and behaviour | Not built: there is no Batches page in the kit yet (M4-A). The add flow is one component, `components/add-filter.svelte`, for that page to use |
+| R20 | The no-JavaScript first paint shows the query with no clipping or overflow at 390 and 1280, and the box ends on a whole line | `controls.spec.ts` (without JavaScript) |
+| R21 | Batches' Add filter uses the same markup and behaviour | Open, carried by M4-A: the Batches page and its design-audit rows are that milestone's, and a page without them fails `check:ui`, so the row cannot be met before it. It is not met and not waived; the owner decides whether to hold the redesign for it. The add flow is one component, `components/add-filter.svelte`, for that page to use |
 | R22 | No horizontal scroll at 320, 390, 768, 1280 and 1920, light and dark | `controls.spec.ts` (nothing scrolls sideways) |
 
 Owner decisions applied: the height budget above, with the box capped at two lines on a phone and the full text one tap away in the sheet; Load more, a wide chip and the Status counts as the last prototype review left them; the phone kinds are one switcher named "Show" (the owner's earlier "Show: Workflows" wording for the folded select now names the switcher). On a phone the stacked cards select all from the More menu, because a row of its own would put the table over the 300px budget. The rhythm guard's Executions exemption is removed, so R1 to R9 measure the control area.

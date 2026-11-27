@@ -15,10 +15,10 @@ Each verdict compares the page captured from the real application (a dev server 
 | R03 kinds with counts, zero included | match | `controls.spec.ts` (the kinds) |
 | R04 applied chips first in query order, then shortcuts, then Add filter | match | `controls.spec.ts` (order) |
 | R05 a shortcut that does not fit drops out, nothing folds | match | `controls.spec.ts` (does not fit) |
-| R06 a wide chip is capped with an ellipsis and Add filter stays on row one at 1280 | match | `controls.spec.ts` (wide chip) |
+| R06 a wide chip is capped with an ellipsis, its remove control and cross keep their size, and Add filter stays on row one at 1280 | match | `controls.spec.ts` (wide chip) |
 | R07 monospace query box in both directions | match | `controls.spec.ts` (query box) |
 | R08 phone: Filter N beside the box, applied first, 44px remove, then add rows | match | `controls.spec.ts` (Filter button) |
-| R09 phone: box capped at two lines when filters are applied | match | `controls.spec.ts` (two lines) |
+| R09 phone: box capped at two whole lines when filters are applied (no bottom padding while capped, so no third line shows) | match | `controls.spec.ts` (two lines) |
 | R10 one Status picker layout and anchor, muted counts | match | `controls.spec.ts` (Status picker) |
 | R11 Add filter below the box; mono names with types; loading and failed with Try again | departure: the selected value and the placeholder are proportional (`gap:combobox-mono`) | `controls.spec.ts`, `filters.spec.ts` |
 | R12 unreported attribute named in monospace | match | `states.spec.ts` |
@@ -30,7 +30,7 @@ Each verdict compares the page captured from the real application (a dev server 
 | R18 44px touch targets at 390 | departure: the attribute list's option rows are 33px under a touch (Cinder, `gap:combobox-option-touch`) | `controls.spec.ts` and the touch check of every route |
 | R19 keyboard | match | `controls.spec.ts` (Escape; Delete) |
 | R20 no-JavaScript first paint | match | `controls.spec.ts` (without JavaScript) |
-| R21 Batches' Add filter | not applicable: there is no Batches page in the kit (planned for M4-A) | the add flow is one component, `components/add-filter.svelte` |
+| R21 Batches' Add filter | open, not met: there is no Batches page in the kit (M4-A), and a page without its design-audit rows fails `check:ui` | the add flow is one component, `components/add-filter.svelte` |
 | R22 no horizontal scroll at 320, 390, 768, 1280, 1920 in light and dark | match | `controls.spec.ts` (nothing scrolls sideways) |
 
 ## Departures from the prototype

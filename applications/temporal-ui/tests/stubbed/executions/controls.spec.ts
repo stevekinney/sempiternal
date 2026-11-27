@@ -216,6 +216,20 @@ test.describe('on a wide screen', () => {
           };
     });
     expect(cut).toEqual({ overflows: true, ellipsis: 'ellipsis' });
+    // Only the label gives way: the remove control and its cross keep the size an uncapped chip has.
+    const crosses = await row
+      .getByRole('button', { name: /^Remove filter/ })
+      .evaluateAll((buttons) =>
+        buttons.map((button) => ({
+          width: button.getBoundingClientRect().width,
+          cross: button.querySelector('svg')?.getBoundingClientRect().width,
+        })),
+      );
+    expect(crosses.length).toBeGreaterThan(1);
+    for (const control of crosses) {
+      expect(control.width).toBeGreaterThanOrEqual(24);
+      expect(control.cross).toBeGreaterThanOrEqual(11);
+    }
     // The whole text is in the query box, and in the chip's editor.
     await expect(queryBox(page)).toHaveValue(long);
     await custom.click();
@@ -575,21 +589,22 @@ test.describe('on a phone', () => {
   }) => {
     await open(page, searchPages([orders(3)]), withQuery(three));
     const field = queryBox(page);
+    // The visible text area is exactly two lines: the box has no bottom padding while it is capped,
+    // so no part of a third line shows under the second.
     const measured = await field.evaluate((node) => {
       const style = getComputedStyle(node);
       const line = Number.parseFloat(style.lineHeight);
-      const padding =
-        Number.parseFloat(style.paddingTop) +
-        Number.parseFloat(style.paddingBottom) +
-        Number.parseFloat(style.borderTopWidth) +
-        Number.parseFloat(style.borderBottomWidth);
+      const visible =
+        node.clientHeight -
+        Number.parseFloat(style.paddingTop) -
+        Number.parseFloat(style.paddingBottom);
       return {
-        height: node.getBoundingClientRect().height,
-        twoLines: line * 2 + padding,
+        visible,
+        twoLines: line * 2,
         scrolls: node.scrollHeight > node.clientHeight,
       };
     });
-    expect(measured.height).toBeLessThanOrEqual(measured.twoLines + 1);
+    expect(Math.abs(measured.visible - measured.twoLines)).toBeLessThan(1);
     expect(measured.scrolls).toBe(true);
     // The whole text is one tap away: the sheet names every applied filter in full.
     await page.getByRole('button', { name: 'Filter, 3 applied' }).click();
@@ -707,6 +722,21 @@ test.describe('without JavaScript', () => {
       });
       expect(measured.overflow).toBeLessThanOrEqual(0);
       expect(measured.clipped).toBe(0);
+      // On a phone the box is capped, and it never ends part-way down a line: what shows is a whole
+      // number of lines, so a reader sees a clean cut where the text scrolls on, not half of a line.
+      // Wider, the box is one field tall and grows to its text, with no cut at all.
+      const lines = await field.evaluate((node) => {
+        const style = getComputedStyle(node);
+        const line = Number.parseFloat(style.lineHeight);
+        const visible =
+          node.clientHeight -
+          Number.parseFloat(style.paddingTop) -
+          Number.parseFloat(style.paddingBottom);
+        return visible / line;
+      });
+      if (viewport.width < 640) {
+        expect(Math.abs(lines - Math.round(lines))).toBeLessThan(0.05);
+      }
     });
   }
 });
