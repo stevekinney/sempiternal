@@ -77,6 +77,18 @@
       label: `${name}${isBuiltInView(name) ? ', built in' : ''}`,
     })),
   ]);
+  // What the View control says about itself, and what the enrichment switch says about itself: the
+  // two used to share one paragraph under the switch.
+  const viewDescription = $derived(
+    active === undefined && notice === undefined
+      ? 'Choose a view to run its query here, or type a query below and save it as a view.'
+      : undefined,
+  );
+  const enrichmentDescription = $derived(
+    active === undefined
+      ? 'Details come from running a saved view, and a query you type yourself has none.'
+      : `Describes the first ${enrichmentMaximum} rows of each page, one exact Run at a time, so a row can be unavailable on its own.`,
+  );
   const custom = $derived(names.filter((name) => !isBuiltInView(name)));
   const builtIn = $derived(active !== undefined && isBuiltInView(active));
 
@@ -146,15 +158,18 @@
       />
     </Callout>
   {:else}
+    <!-- Each sentence is the description of the one control it is about, so it sits under that
+         control in Cinder's own description style and not in a paragraph under the other one. -->
+    <Select
+      id="view-select"
+      label="View"
+      size="sm"
+      value={active ?? ''}
+      onValueChange={choose}
+      {options}
+      {...viewDescription === undefined ? {} : { description: viewDescription }}
+    />
     <div class="row">
-      <Select
-        id="view-select"
-        label="View"
-        size="sm"
-        value={active ?? ''}
-        onValueChange={choose}
-        {options}
-      />
       <Button
         variant="secondary"
         size="sm"
@@ -220,28 +235,15 @@
         {/if}
       </div>
     {/if}
-    <div class="enrich">
-      <Toggle
-        id="view-enrichment"
-        label="Add exact-Run details to each page of rows"
-        checked={enrich}
-        onValueChange={onenrich}
-        disabled={active === undefined}
-      />
-      <Text variant="caption" as="p">
-        {#if active === undefined && notice === undefined}
-          Choose a view to run its query here. Details come from running a saved
-          view, and a query you type yourself has none. To save a query as a
-          view, type it below first.
-        {:else if active === undefined}
-          Details come from running a saved view, and a query you type yourself
-          has none.
-        {:else}
-          Describes the first {enrichmentMaximum} rows of each page, one exact Run
-          at a time, so a row can be unavailable on its own.
-        {/if}
-      </Text>
-    </div>
+    <Toggle
+      id="view-enrichment"
+      label="Add exact-Run details to each page of rows"
+      checked={enrich}
+      onValueChange={onenrich}
+      disabled={active === undefined}
+      description={enrichmentDescription}
+      descriptionPlacement="below"
+    />
     {#if active === undefined && notice}
       <Text variant="caption" as="span">
         {notice.verb} view <code>{notice.name}</code>.{notice.rest ?? ''}
@@ -280,11 +282,20 @@
     display: grid;
     gap: var(--cinder-space-3);
   }
+  /* The view's name is short, so the control keeps a reading width instead of the column's. */
+  .views > :global(.cinder-select-field) {
+    max-inline-size: min(100%, 40rem);
+  }
+  /* The switch's description sits one small step (4px) under its label, as every description in the
+     app sits under its control. */
+  .views :global(.cinder-toggle-field__text) {
+    gap: var(--cinder-space-1);
+  }
   .row {
     display: flex;
     flex-wrap: wrap;
     gap: var(--cinder-space-3);
-    align-items: end;
+    align-items: center;
   }
   .detail {
     display: grid;
@@ -294,10 +305,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--cinder-space-2);
-  }
-  .enrich {
-    display: grid;
-    gap: var(--cinder-space-1);
   }
   code {
     font-family: var(--cinder-font-mono);

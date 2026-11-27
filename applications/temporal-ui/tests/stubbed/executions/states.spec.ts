@@ -487,7 +487,9 @@ test('[executions] while the runs are read it shows a table-shaped placeholder a
   await expect(page.getByText(/^Reading /)).toHaveCount(0);
   // The headline counts a list that was read, so while it loads the line holds its place and
   // says nothing.
-  await expect(page.getByText(/\d+ (of \d+ )?match/)).toHaveCount(0);
+  await expect(
+    page.getByText('Every workflow run in this namespace.'),
+  ).toHaveCount(0);
   const top = (selector: string) =>
     page.evaluate(
       (value) => document.querySelector(value)?.getBoundingClientRect().top,
@@ -523,7 +525,9 @@ test('[executions] while the runs are read it shows a table-shaped placeholder a
   ).toBeLessThan(2);
   expect(await top('h1')).toBe(before.heading);
   expect(await top('[aria-label="Execution filters"]')).toBe(before.filters);
-  await expect(page.getByText('42 of 42 match')).toBeVisible();
+  await expect(
+    page.getByText('Every workflow run in this namespace.'),
+  ).toBeVisible();
 });
 
 test('[executions] a failed read carries no count in the headline', async ({

@@ -19,7 +19,7 @@ test('[workflow-chain] a started workflow with no worker is a chain of one open 
     ).toBeVisible();
     const run = page.locator(`[data-run-id="${runId}"]`);
     await expect(run).toContainText('Running');
-    await expect(run).toContainText('Current run');
+    await expect(run).not.toContainText('Current run');
     // No worker has taken a workflow task, so the server reports no build for the run yet.
     await expect(run).toContainText('Build not known yet');
     await expect(

@@ -193,7 +193,14 @@ test('[workflow-chain] a chain that is still running shows its Current run and a
   });
   const newest = timeline(page).locator(`[data-run-id="${runIdOf(2)}"]`);
   await expect(newest).toContainText('Running');
-  await expect(newest).toContainText('Current run');
+  // The current run is said once, by the chain's facts, and not again on its line.
+  await expect(newest).not.toContainText('Current run');
+  await expect(
+    page
+      .getByRole('complementary', { name: 'Chain details' })
+      .getByRole('link', { name: /Current run/ }),
+  ).toHaveAttribute('href', new RegExp(`/runs/${runIdOf(2)}$`));
+  await expect(page.getByText('Current run', { exact: true })).toHaveCount(1);
   await expect(newest).toContainText('3 events');
   await expect(newest).toContainText(
     'Build not known yet: this run has not completed a workflow task',

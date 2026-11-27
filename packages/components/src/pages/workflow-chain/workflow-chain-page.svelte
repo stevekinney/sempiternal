@@ -415,7 +415,6 @@
           {#if run}
             <RunLine
               {run}
-              current={run.runId === newestRunId}
               hideStatus={allContinued && run.runId !== newestRunId}
             />
           {/if}

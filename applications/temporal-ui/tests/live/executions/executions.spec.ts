@@ -34,7 +34,9 @@ test('[executions] the seeded namespace lists its seeded workflows', async ({
   await expect(
     page.getByRole('table', { name: 'Workflow executions' }),
   ).toBeVisible();
-  await expect(page.getByText(/^\d+ of \d+ match$/)).toBeVisible();
+  await expect(
+    page.getByText('Every workflow run in this namespace.'),
+  ).toBeVisible();
   // Every workflow the fixture seeds is named with the fixture's own prefix.
   await expect(rows(page).filter({ hasText: prefix }).first()).toBeVisible();
 });

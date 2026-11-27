@@ -1,6 +1,7 @@
 <script lang="ts">
   // One run of the chain as the rail draws it: its status, the build it ran on, its event count,
-  // and the sentence that says how far the trace read it.
+  // and the sentence that says how far the trace read it. Which run is the current one is said once,
+  // by the "Current run" row of the chain's facts, not again on its line.
   import { Badge, Text } from '@lostgradient/cinder';
   import StatusBadge from '../../../components/status-badge.svelte';
   import { statusWord, type ChainRun } from '../lib/chain-model.js';
@@ -8,11 +9,9 @@
 
   let {
     run,
-    current,
     hideStatus = false,
   }: {
     run: ChainRun;
-    current: boolean;
     /** The rail already says every earlier run continued as new, so the badge is not repeated. */
     hideStatus?: boolean;
   } = $props();
@@ -26,7 +25,6 @@
     {#if run.status !== undefined && !hideStatus}
       <StatusBadge word={statusWord(run.status)} />
     {/if}
-    {#if current}<Badge size="sm" variant="accent">Current run</Badge>{/if}
     {#if run.build.kind === 'known'}
       <Badge size="sm" monospace>{run.build.label}</Badge>
     {/if}

@@ -210,17 +210,21 @@
   const nexusCount = $derived(toCount(nexus.result));
   const format = (value: number) => value.toLocaleString('en-US');
   // A count belongs to a list that was read: while the rows are loading or the read failed, the
-  // headline says nothing about them, so it carries no count.
-  // The line itself is always there, so the count arriving moves nothing.
+  // headline says nothing about them. The Workflows segment beside it already carries the count of
+  // the runs that match, so the headline never repeats it: it says what the list is and, when a
+  // query narrows it, what it is out of. The line itself is always there, so what arrives moves
+  // nothing.
   const description = $derived(
     segment !== 'workflows' ||
       reading ||
       readError !== undefined ||
       matchingCount === undefined
       ? '\u00a0'
-      : totalCount === undefined
-        ? `${format(matchingCount)} match`
-        : `${format(matchingCount)} of ${format(totalCount)} match`,
+      : (effectiveQuery ?? '') === ''
+        ? 'Every workflow run in this namespace.'
+        : totalCount === undefined
+          ? 'The runs that match the query.'
+          : `The runs that match the query, out of ${format(totalCount)} in this namespace.`,
   );
 
   const commands = createCommandOperation({
@@ -578,8 +582,8 @@
           kind: 'table',
           labels: ['Workflow ID', 'Run', 'Type', 'Status', 'Duration'],
           rows: pageSize,
-          // The stacked card is 142px; on a touch screen its Run and Type links take room, 191.5px.
-          row: [40.5, 162.1, 211.6],
+          // The stacked card is 159.5px; on a touch screen every labelled row takes 44px, 257.5px.
+          row: [40.5, 159.5, 257.5],
           selectable: true,
           widths: ['22%', '19%', '15%', '22%', '18%'],
           align: ['start', 'start', 'start', 'start', 'end'],
@@ -814,6 +818,21 @@
     font-family: var(--cinder-font-sans);
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-normal);
+  }
+  /* On a touch screen the Run and Type links take 44px each and Status and Duration take a line, so
+     the rows of a stacked card were 48, 16 and 4px apart. Every labelled row takes the touch height
+     there, so the rows keep one pitch whatever each holds. */
+  @media (pointer: coarse) {
+    .page
+      :global(
+        .cinder-table[data-cinder-stack-card]
+          .cinder-table__body
+          .cinder-table__cell[data-cinder-stack-label]:not(
+            [data-cinder-stack-title]
+          )
+      ) {
+      min-block-size: var(--cinder-touch-target-min);
+    }
   }
   code {
     font-family: var(--cinder-font-mono);
