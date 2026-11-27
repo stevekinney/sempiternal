@@ -22,8 +22,11 @@ export const table = (page: Page) =>
 export const rowCount = (page: Page) => table(page).getByRole('rowheader');
 
 export {
+  appliedFilters,
   chooseSegment,
+  closeFilterSheet,
   expectQuery,
+  pressAdd,
   searchField,
   typeQuery,
 } from '../../fixtures/executions/interactions.ts';

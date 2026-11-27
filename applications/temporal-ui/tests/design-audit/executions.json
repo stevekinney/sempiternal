@@ -13,7 +13,7 @@
       "test": "[executions] a built-in view cannot be changed or deleted"
     },
     "executions#a-host-with-no-views-directory-so-views": {
-      "test": "[executions] a host with no views directory shows the Callout naming --views-directory PATH and no example Toggle"
+      "test": "[executions] a host with no views directory says so in the menus: a plain sentence, then the flag as a small monospace suffix, and no Callout"
     },
     "executions#start-arguments-the-manifest-rejects-before-anything-is": {
       "test": "[executions] start arguments the manifest rejects send no request"
@@ -37,7 +37,7 @@
       "test": "[executions] a query on a schedule id shows the schedule link"
     },
     "executions#unfiltered-attributes-caption": {
-      "test": "[executions] a clause on an attribute the namespace does not report shows the typed filter warning"
+      "test": "[executions] a clause on an attribute the namespace does not report is said under the box, with its name in the identifier face"
     },
     "executions#server-rejected-query": {
       "test": "[executions] a query the server rejects shows the server message and keeps the typed query"

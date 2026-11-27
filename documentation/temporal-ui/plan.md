@@ -453,22 +453,53 @@ Dependencies: all four workstreams parallel.
 
 ### M2-A: Executions
 
-Files: `packages/components/src/pages/executions/**` (including `components/` for saved views bar, typed filter and the start dialog), `packages/components/test/pages/executions/**`, `applications/temporal-ui/src/routes/connections/[connectionId]/namespaces/[namespace]/executions/**`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/executions/**`.
+Files: `packages/components/src/pages/executions/**` (including `components/` for the controls above the rows, the Add filter flow, the phone's Filter sheet, the Views and More menus and the start dialog), `packages/components/test/pages/executions/**`, `applications/temporal-ui/src/routes/connections/[connectionId]/namespaces/[namespace]/executions/**`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/executions/**`.
 
 Acceptance:
 
 - Live spec: the seeded namespace lists its seeded workflows; `?query=` round-trips through `createVisibilityNavigation` and survives a reload.
 - Load more appends the next page without duplicating `referenceKey` (stubbed, row count 25 then 50).
 - Saved views (`view.list`, `view.run`, `view.save`, `view.delete`, `view.export`, `view.import`): list, run, save (name must match `^[a-z0-9][a-z0-9-]{0,63}$` and an invalid name sends no request), delete via inline confirm, export (at most 100 views and 512 KiB), import with checksum verification and existing names skipped (stubbed, one assertion each). A built-in view cannot be changed or deleted.
-- A host with no views directory shows the Callout naming `--views-directory PATH` and no example Toggle.
-- The typed filter builds a clause per attribute type from `namespace.search-attributes` and treats an unknown type conservatively (stubbed).
+- A host with no views directory says so in the Views and More menus: one plain sentence, then `--views-directory PATH` as a small monospace suffix, with the export, import and save items disabled and saying why. There is no Callout and no example Toggle.
+- The Add filter flow builds a clause per attribute type from `namespace.search-attributes` (an attribute, an operator in plain words, a value control that follows both) and treats an unknown type conservatively (stubbed). Add filter is never disabled: a missing or wrong value is explained under its field, and focus goes there.
 - Start dialog: typed form from `application.describe`; plain inputs without a manifest; raw JSON with the warning; arguments the manifest rejects send zero POSTs; a successful start sends `workflow.start` and shows the `Start request sent` Callout stating the run id is not yet known. Live: start a seeded workflow type and find it by `WorkflowId`.
 - Selecting rows and pressing the docked `Start a batch on N` action links to the batches route with the selected workflow ids in the URL (asserted from the link `href`; in M2 the target is the batches placeholder). The `batch.start` plan request body carrying those ids is asserted in M4-A.
-- The enrichment toggle shows at most 20 exact-run rows with observed, forbidden, missing, other and skipped counters (stubbed).
+- Exact-Run details (the More menu's "Add exact-Run details", disabled with its reason until a view is chosen) show at most 20 exact-run rows with observed, forbidden, missing, other and skipped counters (stubbed).
 - The Standalone activities and Nexus operations segments show counts from `standalone-activity.count` and `standalone-nexus.count`, and the prototype's `separately enabled server feature` copy renders when the server does not enable them (stubbed both ways). Archive search and signal-with-start are not drawn and not built: zero requests to `archival.workflow-search` and `workflow.signal-with-start`.
 - Page-coded states (stubbed, one assertion each): a query the server rejects shows the server's message and keeps the typed query; no results renders the EmptyState; a `TemporalWorkerDeploymentVersion = '<name>:<build>'` query shows the pinned builds read from each row's attribute (two different builds in two stubs, never a literal build); a `TemporalScheduledById = '<id>'` query shows the schedule link when `host.links.schedules` exists and text otherwise; the sample-only `Example rows` caption does not exist (grep) and a clause on an attribute absent from `namespace.search-attributes` shows the typed filter's warning instead.
 - `packages/components/src/lib/batch-selection.ts` encodes and decodes the selected workflow ids for the batches URL, with a unit test for round trip, the 100-id cap and ids containing `/`, `%` and non-ASCII characters. The Start-a-batch link's `href` is asserted to decode to exactly the selected ids, which is the only M2 check of the plan side; M4-A asserts the `batch.start` plan body.
 - Design audit passes for `executions`; visual passes with a dense 25-row stub.
+
+#### Executions control-area redesign
+
+The owner approved the redesign of the control area above the Executions rows on 2026-11-26 ("Yes, build it"). It replaces the saved-views bar, the enrichment toggle row, the `FilterBar` and the Collapsible typed filter. The Visibility query string is the single state: the kinds, the applied chips, the shortcut chips and Add filter are projections of it, and every change writes the whole text back. Each row is binary and is held by the spec named beside it (all under `applications/temporal-ui/tests/stubbed/executions/`, at 1280 and 390 on a touch screen, unless a row says otherwise).
+
+| Row | What is true | Held by |
+| --- | --- | --- |
+| R01 | No Collapsible, saved-views bar, View select or enrichment toggle row on the page | `executions.spec.ts` (the page has no Collapsible) |
+| R02 | The header shows the title, the count as its status, Views, More and Start workflow: one line at 1280, two lines at 390 | `controls.spec.ts` (header, wide and phone) |
+| R03 | The kinds show Workflows, Activities and Nexus with their counts, zero included | `controls.spec.ts` (the kinds) |
+| R04 | Applied chips first in query order, then the shortcuts, then Add filter, always last and visible | `controls.spec.ts` (the applied chips come first) |
+| R05 | A shortcut that does not fit drops out, nothing folds into a menu, Add filter reaches every attribute | `controls.spec.ts` (a shortcut that does not fit) |
+| R06 | A wide applied chip is capped with an ellipsis and Add filter stays on row one at 1280 | `controls.spec.ts` (a wide applied chip) |
+| R07 | A full-width monospace query box; editing it updates the chips and editing a chip updates it | `controls.spec.ts` (the query box), `states.spec.ts` (round trip) |
+| R08 | On a phone the Filter N button sits beside the box; its sheet lists the applied filters first, each once with a 44px remove control, then the add rows | `controls.spec.ts` (the Filter button) |
+| R09 | On a phone with filters applied the box caps at two lines | `controls.spec.ts` (two lines) |
+| R10 | One Status picker layout and anchor below the box, applied or not, with muted counts | `controls.spec.ts` (the Status picker) |
+| R11 | The Add filter popover opens below the box; the attribute list shows monospace names with types; loading and failed are real, with a working Try again | `controls.spec.ts` (below the query box), `filters.spec.ts` (attributes) |
+| R12 | An unreported attribute's caption names it in monospace | `states.spec.ts` (unreported attribute) |
+| R13 | Views menu: human titles; with no views directory a plain sentence then the flag as a small monospace suffix | `views.spec.ts`, `states.spec.ts` (no views directory) |
+| R14 | More menu: enrichment, import and export; a disabled item says why | `states.spec.ts` (exact-Run details, no views directory) |
+| R15 | The empty state's action is centred under its text | `controls.spec.ts` (an empty state centres its action) |
+| R16 | Phone cards: the checkbox is on the Workflow ID line and no line holds only a checkbox | `controls.spec.ts` (a card holds its checkbox) |
+| R17 | Height budget with no filters: 240px or less at 1280, 300px or less at 390, from the viewport top to the table top | `controls.spec.ts` (the budget, wide and phone) |
+| R18 | 44px touch targets at 390 on every control, below the fold included | `controls.spec.ts` (every control reaches 44px), and the touch checks every route runs |
+| R19 | Escape closes each popover in one press and returns focus to its opener; Delete lands on the next chip; an add lands on the new chip; the last removal lands on Add filter | `controls.spec.ts` (Escape; Delete) |
+| R20 | The no-JavaScript first paint shows the query with no clipping or overflow at 390 and 1280 | `controls.spec.ts` (without JavaScript) |
+| R21 | Batches' Add filter uses the same markup and behaviour | Not built: there is no Batches page in the kit yet (M4-A). The add flow is one component, `components/add-filter.svelte`, for that page to use |
+| R22 | No horizontal scroll at 320, 390, 768, 1280 and 1920, light and dark | `controls.spec.ts` (nothing scrolls sideways) |
+
+Owner decisions applied: the height budget above, with the box capped at two lines on a phone and the full text one tap away in the sheet; Load more, a wide chip and the Status counts as the last prototype review left them; the phone kinds are one switcher named "Show" (the owner's earlier "Show: Workflows" wording for the folded select now names the switcher). On a phone the stacked cards select all from the More menu, because a row of its own would put the table over the 300px budget. The rhythm guard's Executions exemption is removed, so R1 to R9 measure the control area.
 
 ### M2-B: Attention and project status
 

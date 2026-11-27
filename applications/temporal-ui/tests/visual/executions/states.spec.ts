@@ -17,7 +17,9 @@ import { assertNoOverlapWhereItIsRead } from '../../support/layout-assertions.ts
 import { visit } from '../../support/navigation.ts';
 import { scrollPage } from '../../support/scroll.ts';
 import {
+  appliedFilters,
   chooseSegment,
+  pressAdd,
   typeQuery,
 } from '../../fixtures/executions/interactions.ts';
 import {
@@ -286,24 +288,107 @@ const states: State[] = [
     },
   },
   {
-    name: 'typed-filter-open',
+    name: 'three-filters',
+    count: 6,
+    handlers: () => searchPages([orders(6)]),
+    at: `${path}?query=${encodeURIComponent("ExecutionStatus IN ('Failed', 'TimedOut') AND WorkflowType = 'order' AND OrderTotal > 400")}`,
+  },
+  {
+    name: 'custom-query-chip',
+    count: 6,
+    handlers: () => searchPages([orders(6)]),
+    at: `${path}?query=${encodeURIComponent("ExecutionStatus = 'Failed' AND (WorkflowType = 'order' OR TaskQueue = 'orders')")}`,
+  },
+  {
+    name: 'add-filter-open',
     count: 6,
     handlers: () => searchPages([orders(6)]),
     act: async (page) => {
-      await page
-        .getByRole('button', { name: 'Add a filter by attribute type' })
-        .click();
-      await page
-        .getByLabel('Attribute', { exact: true })
-        .selectOption('OrderTotal');
-      await page
+      await pressAdd(page, 'Add filter');
+      const form = page.getByRole('dialog', { name: 'Add a filter' });
+      await form
+        .getByRole('combobox', { name: 'Attribute' })
+        .fill('OrderTotal');
+      await page.getByRole('option', { name: /^OrderTotal\b/ }).click();
+      await form
         .getByLabel('Operator', { exact: true })
         .selectOption('BETWEEN');
-      await page.getByLabel('From', { exact: true }).fill('100');
-      await page.getByRole('button', { name: 'Add to the query' }).click();
+      await form.getByRole('spinbutton', { name: 'From' }).fill('100');
+      await form
+        .getByRole('button', { name: 'Add filter', exact: true })
+        .click();
       await expect(
-        page.getByText('Enter both ends of the range'),
+        form.getByText('Enter both ends of the range.'),
       ).toBeVisible();
+    },
+  },
+  {
+    name: 'add-filter-attributes',
+    count: 6,
+    handlers: () => searchPages([orders(6)]),
+    act: async (page) => {
+      await pressAdd(page, 'Add filter');
+      await expect(
+        page.getByRole('option', { name: /^WorkflowId\b/ }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'status-picker',
+    count: 6,
+    handlers: () => searchPages([orders(6)]),
+    act: async (page) => {
+      await pressAdd(page, 'Status');
+      await expect(page.getByRole('dialog', { name: 'Status' })).toBeVisible();
+    },
+  },
+  {
+    name: 'edit-chip',
+    count: 6,
+    handlers: () => searchPages([orders(6)]),
+    at: `${path}?query=${encodeURIComponent('OrderTotal > 400')}`,
+    act: async (page) => {
+      const applied = await appliedFilters(page);
+      await applied
+        .getByRole('button', { name: /^Edit filter OrderTotal/ })
+        .click();
+      await expect(
+        page.getByRole('dialog', { name: 'Edit filter' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'filter-sheet',
+    count: 6,
+    handlers: () => searchPages([orders(6)]),
+    at: `${path}?query=${encodeURIComponent("ExecutionStatus = 'Failed' AND OrderTotal > 400")}`,
+    act: async (page) => {
+      // The sheet is the phone's form of the row of chips, so a wide screen shows the row itself.
+      await appliedFilters(page);
+    },
+  },
+  {
+    name: 'views-menu',
+    count: 6,
+    handlers: () => ({
+      ...searchPages([orders(6)]),
+      ...viewStore([failedOrders]).handlers,
+    }),
+    act: async (page) => {
+      await page.locator('main button[aria-haspopup="menu"]').first().click();
+      await expect(page.getByRole('menu')).toBeVisible();
+    },
+  },
+  {
+    name: 'more-menu',
+    count: 6,
+    handlers: () => ({
+      ...searchPages([orders(6)]),
+      ...viewStore([failedOrders]).handlers,
+    }),
+    act: async (page) => {
+      await page.getByRole('button', { name: 'More' }).click();
+      await expect(page.getByRole('menu')).toBeVisible();
     },
   },
   {
@@ -458,7 +543,10 @@ const states: State[] = [
     handlers: () => ({ ...searchPages([orders(6)]), ...viewStore().handlers }),
     act: async (page) => {
       await typeQuery(page, "WorkflowType = 'approval'");
-      await page.getByRole('button', { name: 'Save as view' }).click();
+      await page.locator('main button[aria-haspopup="menu"]').first().click();
+      await page
+        .getByRole('menuitem', { name: /Save current query as view/ })
+        .click();
       await dialog(page).getByLabel('Name', { exact: true }).fill('Bad Name');
       await dialog(page).getByRole('button', { name: 'Save view' }).click();
       await expect(
@@ -475,9 +563,10 @@ const states: State[] = [
     }),
     at: `${path}?view=failed-orders`,
     act: async (page) => {
-      await page.getByRole('button', { name: 'Delete view' }).click();
+      await page.locator('main button[aria-haspopup="menu"]').first().click();
+      await page.getByRole('menuitem', { name: /Delete view/ }).click();
       await expect(
-        page.getByRole('group', { name: 'Delete this view?' }),
+        page.getByRole('dialog', { name: 'Delete the view Failed orders?' }),
       ).toBeVisible();
     },
   },
@@ -497,7 +586,8 @@ const states: State[] = [
       }),
     }),
     act: async (page) => {
-      await page.getByRole('button', { name: 'Export views' }).click();
+      await page.getByRole('button', { name: 'More' }).click();
+      await page.getByRole('menuitem', { name: /Export views/ }).click();
       await dialog(page).getByRole('button', { name: 'Seal bundle' }).click();
       await expect(
         dialog(page).getByText('Version 1, saved-views'),
@@ -527,13 +617,15 @@ const states: State[] = [
       }),
     }),
     act: async (page) => {
-      await page.getByRole('button', { name: 'Export views' }).click();
+      await page.getByRole('button', { name: 'More' }).click();
+      await page.getByRole('menuitem', { name: /Export views/ }).click();
       await dialog(page).getByRole('button', { name: 'Seal bundle' }).click();
       await expect(
         dialog(page).getByText('Version 1, saved-views'),
       ).toBeVisible();
       await dialog(page).getByRole('button', { name: 'Close' }).last().click();
-      await page.getByRole('button', { name: 'Import views' }).click();
+      await page.getByRole('button', { name: 'More' }).click();
+      await page.getByRole('menuitem', { name: /Import views/ }).click();
       await dialog(page)
         .getByRole('button', { name: 'Use the bundle I just exported' })
         .click();

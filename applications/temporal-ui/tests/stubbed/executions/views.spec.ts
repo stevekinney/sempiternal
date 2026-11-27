@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { sealSavedViewBundle } from 'temporal-web';
 import {
   entry,
@@ -8,7 +8,13 @@ import {
   searchPages,
   viewStore,
 } from '../../fixtures/executions/stub-data.ts';
-import { expectQuery, open, rowCount, typeQuery } from './support.ts';
+import {
+  appliedFilters,
+  closeFilterSheet,
+  open,
+  rowCount,
+  typeQuery,
+} from './support.ts';
 
 const failedOrders = savedView(
   'failed-orders',
@@ -20,32 +26,53 @@ const slowApprovals = savedView(
   "WorkflowType = 'approval' AND ExecutionStatus = 'Running'",
 );
 
-const dialog = (page: import('@playwright/test').Page) =>
-  page.getByRole('dialog');
-const viewSelect = (page: import('@playwright/test').Page) =>
-  page.getByLabel('View', { exact: true });
+const dialog = (page: Page) => page.getByRole('dialog');
+/** The Views menu button in the page header: its name is "Views", or the open view's title. */
+const viewsButton = (page: Page) =>
+  page.locator('main button[aria-haspopup="menu"]').first();
+const moreButton = (page: Page) => page.getByRole('button', { name: 'More' });
+async function openViews(page: Page) {
+  await viewsButton(page).click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  return menu;
+}
+async function chooseView(page: Page, title: string) {
+  const menu = await openViews(page);
+  await menu.getByRole('menuitemradio', { name: title }).click();
+}
 
-test('[executions] view.list fills the View menu with the built-in and saved views', async ({
+test('[executions] view.list fills the Views menu with the built-in and saved views, under human titles', async ({
   page,
 }) => {
   const store = viewStore([failedOrders]);
   await open(page, { ...searchPages([orders(5)]), ...store.handlers });
-  await expect(viewSelect(page)).toBeVisible();
-  await expect(viewSelect(page).locator('option')).toHaveText([
-    'No view, my own query',
-    'failed-orders',
-    'recent-failures, built in',
-    'task-issues, built in',
-  ]);
+  const menu = await openViews(page);
+  // The title is the item's name, and the identifier it comes from is its tooltip's.
+  for (const title of [
+    'No view',
+    'Recent failures',
+    'Task issues',
+    'Failed orders',
+  ])
+    await expect(
+      menu.getByRole('menuitemradio', { name: title }),
+    ).toBeVisible();
+  await expect(menu.getByRole('menuitemradio')).toHaveCount(4);
+  await expect(
+    menu.getByRole('menuitemradio', { name: 'No view' }),
+  ).toHaveAttribute('aria-checked', 'true');
+  await expect(menu.getByRole('group', { name: 'Built in' })).toBeVisible();
+  await expect(menu.getByRole('group', { name: 'Saved' })).toBeVisible();
   expect(store.calls.list).toBe(1);
 });
 
-test('[executions] choosing a view runs it through view.run and shows its query and window', async ({
+test('[executions] choosing a view runs it through view.run, shows its query in the box and its window as chips, and keeps the time of the run in a tooltip', async ({
   page,
 }) => {
   const store = viewStore([failedOrders]);
   await open(page, { ...searchPages([orders(5)]), ...store.handlers });
-  await viewSelect(page).selectOption('failed-orders');
+  await chooseView(page, 'Failed orders');
   await expect(page).toHaveURL(/[?&]view=failed-orders(&|$)/);
   await expect(rowCount(page)).toHaveCount(3);
   expect(store.calls.run[0]).toMatchObject({
@@ -53,18 +80,70 @@ test('[executions] choosing a view runs it through view.run and shows its query 
     name: 'failed-orders',
     pageSize: 25,
   });
-  await expect(page.getByText('the last 7 days')).toBeVisible();
-  await expect(page.getByText(/View failed-orders runs/)).toContainText(
-    "WorkflowType = 'order' AND ExecutionStatus = 'Failed'",
+  await expect(viewsButton(page)).toHaveText('Failed orders');
+  // The box holds the query the view ran, window included, so the person can read what it is.
+  const box = page.getByRole('textbox', { name: 'Visibility query' });
+  await expect(box).toHaveValue(
+    /^\(WorkflowType = 'order' AND ExecutionStatus = 'Failed'\) AND StartTime >= "2026-11-13T21:45:00\.000Z"$/,
   );
-  await expect(page.getByText(/View failed-orders runs/)).toContainText(
-    /as of\s+\d{1,2}:\d{2}:\d{2}\s[AP]M\./,
-  );
-  // The filter holds the view's own query, so the person can read what it is.
-  await expectQuery(
-    page,
-    "WorkflowType = 'order' AND ExecutionStatus = 'Failed'",
-  );
+  // The chips read the same text: the view, its own clauses, then the window.
+  const applied = await appliedFilters(page);
+  await expect(
+    applied.getByRole('button', { name: 'Remove filter View: Failed orders' }),
+  ).toBeVisible();
+  await expect(
+    applied.getByRole('button', { name: 'Edit filter Status: Failed' }),
+  ).toBeVisible();
+  await expect(
+    applied.getByRole('button', {
+      name: /^Edit filter Started: at or after Nov 13/,
+    }),
+  ).toBeVisible();
+  await closeFilterSheet(page);
+  // The time of the run is in the view chip's tooltip and nowhere else in the page.
+  await expect(page.getByText(/^As of /)).toHaveCount(0);
+});
+
+test("[executions] removing the view chip leaves the view and keeps the query as the person's own", async ({
+  page,
+}) => {
+  const store = viewStore([failedOrders]);
+  await open(page, { ...searchPages([orders(5)]), ...store.handlers });
+  await chooseView(page, 'Failed orders');
+  await expect(rowCount(page)).toHaveCount(3);
+  await (
+    await appliedFilters(page)
+  )
+    .getByRole('button', { name: 'Remove filter View: Failed orders' })
+    .click();
+  await closeFilterSheet(page);
+  await expect(page).not.toHaveURL(/view=/);
+  await expect(page).toHaveURL(/query=/);
+  await expect(viewsButton(page)).toHaveText('Views');
+  const kept = await appliedFilters(page);
+  await expect(
+    kept.getByRole('button', { name: /^Remove filter View:/ }),
+  ).toHaveCount(0);
+  await expect(
+    kept.getByRole('button', { name: 'Edit filter Status: Failed' }),
+  ).toBeVisible();
+});
+
+test('[executions] editing the text of a view leaves it, and drops the exact-Run details that only a view can have', async ({
+  page,
+}) => {
+  const store = viewStore([failedOrders]);
+  await open(page, { ...searchPages([orders(5)]), ...store.handlers });
+  await chooseView(page, 'Failed orders');
+  await expect(viewsButton(page)).toHaveText('Failed orders');
+  await moreButton(page).click();
+  await page
+    .getByRole('menuitemcheckbox', { name: 'Add exact-Run details' })
+    .click();
+  await expect(page).toHaveURL(/enrich=on/);
+  await typeQuery(page, "WorkflowType = 'approval'");
+  await expect(page).not.toHaveURL(/view=|enrich=/);
+  await expect(viewsButton(page)).toHaveText('Views');
 });
 
 test('[executions] a link that names a view opens it, which is how Attention links here', async ({
@@ -76,7 +155,7 @@ test('[executions] a link that names a view opens it, which is how Attention lin
     { ...searchPages([orders(5)]), ...store.handlers },
     '/connections/local/namespaces/orders/executions?view=failed-orders',
   );
-  await expect(viewSelect(page)).toHaveValue('failed-orders');
+  await expect(viewsButton(page)).toHaveText('Failed orders');
   await expect(rowCount(page)).toHaveCount(3);
 });
 
@@ -85,13 +164,15 @@ test('[executions] a built-in view cannot be changed or deleted', async ({
 }) => {
   const store = viewStore([failedOrders]);
   await open(page, { ...searchPages([orders(5)]), ...store.handlers });
-  await viewSelect(page).selectOption('recent-failures');
-  await expect(page.getByText('Built in, read-only')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Delete view' })).toHaveCount(
+  await chooseView(page, 'Recent failures');
+  const menu = await openViews(page);
+  await expect(menu.getByRole('menuitem', { name: /Delete view/ })).toHaveCount(
     0,
   );
   // Saving over its name is refused before anything is sent.
-  await page.getByRole('button', { name: 'Save as view' }).click();
+  await menu
+    .getByRole('menuitem', { name: /Save current query as view/ })
+    .click();
   await dialog(page)
     .getByLabel('Name', { exact: true })
     .fill('recent-failures');
@@ -107,8 +188,19 @@ test('[executions] saving a view sends view.save with its name, query and window
 }) => {
   const store = viewStore();
   await open(page, { ...searchPages([orders(5)]), ...store.handlers });
+  // With nothing in the box there is nothing to save, and the item says what to do.
+  let menu = await openViews(page);
+  const save = menu.getByRole('menuitem', {
+    name: /Save current query as view/,
+  });
+  await expect(save).toBeDisabled();
+  await expect(save).toContainText('Add a filter or type a query first.');
+  await page.keyboard.press('Escape');
   await typeQuery(page, "WorkflowType = 'approval'");
-  await page.getByRole('button', { name: 'Save as view' }).click();
+  menu = await openViews(page);
+  await menu
+    .getByRole('menuitem', { name: /Save current query as view/ })
+    .click();
   await dialog(page)
     .getByLabel('Name', { exact: true })
     .fill('Not A Valid Name');
@@ -131,13 +223,13 @@ test('[executions] saving a view sends view.save with its name, query and window
       sinceSeconds: 3600,
     },
   ]);
+  await expect(page.getByText('Saved view slow-approvals')).toBeVisible();
   // The list is read again, so the new view is in the menu.
-  await expect(viewSelect(page).locator('option')).toContainText([
-    'No view, my own query',
-    'recent-failures, built in',
-    'slow-approvals',
-    'task-issues, built in',
-  ]);
+  menu = await openViews(page);
+  await expect(
+    menu.getByRole('menuitemradio', { name: 'Slow approvals' }),
+  ).toBeVisible();
+  await expect(menu.getByRole('menuitemradio')).toHaveCount(4);
 });
 
 test('[executions] deleting a view asks first and sends view.delete only after the confirmation', async ({
@@ -145,26 +237,21 @@ test('[executions] deleting a view asks first and sends view.delete only after t
 }) => {
   const store = viewStore([failedOrders]);
   await open(page, { ...searchPages([orders(5)]), ...store.handlers });
-  await viewSelect(page).selectOption('failed-orders');
-  await page.getByRole('button', { name: 'Delete view' }).click();
-  await expect(
-    page.getByText(
-      'The view failed-orders is removed. Its query is not deleted.',
-    ),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('group', { name: 'Delete this view?' }).locator('code'),
-  ).toHaveText('failed-orders');
+  await chooseView(page, 'Failed orders');
+  const menu = await openViews(page);
+  await menu.getByRole('menuitem', { name: /Delete view/ }).click();
+  const confirm = page.getByRole('dialog', {
+    name: 'Delete the view Failed orders?',
+  });
+  await expect(confirm).toBeVisible();
+  await expect(confirm.locator('code')).toHaveText('failed-orders');
   expect(store.calls.delete).toHaveLength(0);
-  await page
-    .getByRole('group', { name: 'Delete this view?' })
-    .getByRole('button', { name: 'Delete view' })
-    .click();
+  await confirm.getByRole('button', { name: 'Delete view' }).click();
   await expect
     .poll(() => store.calls.delete)
     .toEqual([{ namespace, name: 'failed-orders' }]);
-  await expect(page.getByText('Deleted view failed-orders.')).toBeVisible();
-  await expect(viewSelect(page)).toHaveValue('');
+  await expect(page.getByText('Deleted view failed-orders')).toBeVisible();
+  await expect(viewsButton(page)).toHaveText('Views');
 });
 
 async function bundleOf(
@@ -200,7 +287,8 @@ test('[executions] exporting seals the chosen views and shows the bundle with it
       return { data: bundle };
     },
   });
-  await page.getByRole('button', { name: 'Export views' }).click();
+  await moreButton(page).click();
+  await page.getByRole('menuitem', { name: /Export views/ }).click();
   await expect(
     page.getByText(
       'Seals up to 100 custom views into one versioned bundle of at most 512 KiB. Built-in views are not exported.',
@@ -238,7 +326,8 @@ test('[executions] an export the host refuses shows its message and nothing is s
       },
     }),
   });
-  await page.getByRole('button', { name: 'Export views' }).click();
+  await moreButton(page).click();
+  await page.getByRole('menuitem', { name: /Export views/ }).click();
   await page.getByRole('button', { name: 'Seal bundle' }).click();
   await expect(
     page.getByText('Select a smaller group of views for this export.'),
@@ -262,7 +351,8 @@ test('[executions] importing verifies the checksum, sends view.import and report
       };
     },
   });
-  await page.getByRole('button', { name: 'Import views' }).click();
+  await moreButton(page).click();
+  await page.getByRole('menuitem', { name: /Import views/ }).click();
   await dialog(page)
     .getByLabel('Bundle', { exact: true })
     .fill(JSON.stringify(bundle));
@@ -292,7 +382,8 @@ test('[executions] an edited bundle fails its checksum and nothing is sent', asy
       return { data: { imported: [], skipped: [] } };
     },
   });
-  await page.getByRole('button', { name: 'Import views' }).click();
+  await moreButton(page).click();
+  await page.getByRole('menuitem', { name: /Import views/ }).click();
   const edited = JSON.stringify(bundle).replace(
     'nightly-audit',
     'nightly-audix',

@@ -34,21 +34,23 @@ test('[executions] the seeded namespace lists its seeded workflows', async ({
   await expect(
     page.getByRole('table', { name: 'Workflow executions' }),
   ).toBeVisible();
+  // The header says how many runs there are, from the server's own count.
   await expect(
-    page.getByText('Every workflow run in this namespace.'),
+    page.getByRole('status').filter({ hasText: /\d+ runs?/ }),
   ).toBeVisible();
   // Every workflow the fixture seeds is named with the fixture's own prefix.
   await expect(rows(page).filter({ hasText: prefix }).first()).toBeVisible();
 });
 
-test('[executions] a query typed in the filter goes into the address and survives a reload', async ({
+test('[executions] a query typed in the box goes into the address and survives a reload', async ({
   page,
 }) => {
   const { path, probe, probeType } = seeded();
   await visit(page, path);
   const query = `WorkflowId = '${probe.workflowId}'`;
-  await page.getByRole('searchbox').fill(query);
-  await page.getByRole('searchbox').press('Enter');
+  const box = page.getByRole('textbox', { name: 'Visibility query' });
+  await box.fill(query);
+  await box.press('Enter');
   // The address holds the query however the platform spells a space or an apostrophe.
   await expect
     .poll(() => new URL(page.url()).searchParams.get('query'))
@@ -59,7 +61,13 @@ test('[executions] a query typed in the filter goes into the address and survive
   ).toBeVisible();
   await expect(page.getByRole('table')).toContainText(probeType);
   await reload(page);
-  await expect(page.getByRole('searchbox')).toHaveValue(query);
+  await expect(
+    page.getByRole('textbox', { name: 'Visibility query' }),
+  ).toHaveValue(query);
+  // The same query is a chip, so the filter is read in both places.
+  await expect(
+    page.getByRole('button', { name: /^Edit filter Workflow ID/ }).first(),
+  ).toBeVisible();
   await expect(rows(page)).toHaveCount(1);
 });
 

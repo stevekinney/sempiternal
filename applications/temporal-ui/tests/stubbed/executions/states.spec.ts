@@ -59,10 +59,17 @@ test('[executions] a query the server rejects shows the server message and keeps
   await expect(
     page.getByText('Invalid query: unable to find SearchAttribute "Nope"'),
   ).toBeVisible();
-  // The server's answer says it once; the filter's own prediction does not repeat it.
+  // The server's answer says it once; the box's own prediction does not repeat it.
+  await expect(page.getByText(/is not reported by this namespace/)).toHaveCount(
+    0,
+  );
+  // The box is in its error state and has focus, so the person lands where the fix is.
   await expect(
-    page.getByText('Search Attribute not reported by this namespace'),
-  ).toHaveCount(0);
+    page.getByRole('textbox', { name: 'Visibility query' }),
+  ).toHaveAttribute('aria-invalid', 'true');
+  await expect(
+    page.getByRole('textbox', { name: 'Visibility query' }),
+  ).toBeFocused();
   await expectQuery(page, "Nope = 'x'");
   await expect(page).toHaveURL(/query=Nope/);
   await expect(table(page)).toHaveCount(0);
@@ -181,26 +188,25 @@ test('[executions] a query on a schedule id shows the schedule link', async ({
   ).toBeVisible();
 });
 
-test('[executions] a clause on an attribute the namespace does not report shows the typed filter warning', async ({
+test('[executions] a clause on an attribute the namespace does not report is said under the box, with its name in the identifier face', async ({
   page,
 }) => {
   const requests = await open(page, searchPages([orders(3)]));
   await typeQuery(page, "Imaginary = 'x' AND WorkflowType = 'order'", false);
-  await expect(
-    page.getByText('Search Attribute not reported by this namespace'),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('complementary', {
-      name: 'Search Attribute not reported by this namespace',
-    }),
-  ).toContainText(
-    'The query names Imaginary, which is not in the Search Attributes this namespace reports',
+  // Said as the box is read, before Enter, once the attribute list is known.
+  const caption = page.getByText(/is not reported by this namespace/);
+  await expect(caption).toContainText(
+    'Imaginary is not reported by this namespace, so the server will refuse it or match nothing.',
   );
+  const name = caption.locator('code', { hasText: 'Imaginary' });
+  expect(
+    await name.evaluate((node) => getComputedStyle(node).fontFamily),
+  ).toMatch(/mono/i);
   // A reported attribute, in any case, is not warned about.
   await typeQuery(page, "workflowtype = 'order'", false);
-  await expect(
-    page.getByText('Search Attribute not reported by this namespace'),
-  ).toHaveCount(0);
+  await expect(page.getByText(/is not reported by this namespace/)).toHaveCount(
+    0,
+  );
   // The prototype's sample-only caption does not exist.
   await expect(page.getByText('Example rows')).toHaveCount(0);
   expect(
@@ -231,8 +237,11 @@ test('[executions] the standalone segments list what exists, drop the workflow f
   await expect(page.getByText('separately enabled server feature')).toHaveCount(
     0,
   );
-  // A Visibility query and its attribute filter describe workflows, not standalone activities.
-  await expect(page.getByRole('searchbox')).toHaveCount(0);
+  // A Visibility query and its filters describe workflows, not standalone activities.
+  await expect(
+    page.getByRole('textbox', { name: 'Visibility query' }),
+  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add filter' })).toHaveCount(0);
   await chooseSegment(page, /Nexus operations/);
   // Not enabled, so the page says the feature is separate, in the prototype's own words, and that
   // nothing is listed because this server has not enabled it.
@@ -306,15 +315,39 @@ test('[executions] selected rows dock a Start a batch link whose address carries
   );
 });
 
-test('[executions] select-all selects every row shown, on a wide screen and on a phone, and clears them again', async ({
+test('[executions] select-all selects every row shown, from the header checkbox on a wide screen and from the More menu on a phone, and clears them again', async ({
   page,
 }) => {
   await open(page, searchPages([orders(4)]));
   await expect(rowCount(page)).toHaveCount(4);
+  const bar = page.getByRole('group', { name: 'Selected runs' });
+  const phone = (page.viewportSize()?.width ?? 1280) < 640;
+  if (phone) {
+    // Stacked cards have no header row to hold the box, so the menu does, and takes no height above
+    // the rows.
+    await expect(
+      page.getByRole('checkbox', { name: /^Select all/ }),
+    ).toHaveCount(0);
+    const toggle = async () => {
+      await page.getByRole('button', { name: 'More' }).click();
+      await page
+        .getByRole('menuitemcheckbox', { name: 'Select all runs shown' })
+        .click();
+      await page.keyboard.press('Escape');
+    };
+    await toggle();
+    await expect(bar).toContainText('4 selected');
+    await page.getByRole('checkbox', { name: 'Select order-2' }).uncheck();
+    await expect(bar).toContainText('3 selected');
+    await toggle();
+    await expect(bar).toContainText('4 selected');
+    await toggle();
+    await expect(bar).toHaveCount(0);
+    return;
+  }
   const all = page.getByRole('checkbox', { name: /^Select all/ });
   await expect(all).toHaveCount(1);
   await all.check();
-  const bar = page.getByRole('group', { name: 'Selected runs' });
   await expect(bar).toContainText('4 selected');
   await page.getByRole('checkbox', { name: 'Select order-2' }).uncheck();
   await expect(bar).toContainText('3 selected');
@@ -382,8 +415,9 @@ test('[executions] exact-Run details cover at most 20 rows and count observed, f
   await expect(
     page.getByRole('columnheader', { name: 'Exact-Run details' }),
   ).toHaveCount(0);
+  await page.getByRole('button', { name: 'More' }).click();
   await page
-    .getByRole('switch', { name: 'Add exact-Run details to each page of rows' })
+    .getByRole('menuitemcheckbox', { name: 'Add exact-Run details' })
     .click();
   await expect(page).toHaveURL(/enrich=on/);
   await expect(
@@ -400,18 +434,23 @@ test('[executions] exact-Run details cover at most 20 rows and count observed, f
   await expect(rowCount(page)).toHaveCount(30);
 });
 
-test('[executions] the enrichment toggle is off until a view is chosen', async ({
+test('[executions] exact-Run details are off until a view is chosen, and the item says why', async ({
   page,
 }) => {
   await open(page, { ...searchPages([orders(5)]), ...viewStore().handlers });
-  await expect(
-    page.getByRole('switch', {
-      name: 'Add exact-Run details to each page of rows',
-    }),
-  ).toBeDisabled();
+  await page.getByRole('button', { name: 'More' }).click();
+  const item = page.getByRole('menuitemcheckbox', {
+    name: 'Add exact-Run details',
+  });
+  await expect(item).toBeDisabled();
+  await expect(item).toContainText(
+    'Applies to a saved view, so every page reads the same moment.',
+  );
+  // The old enrichment switch and its paragraph are not on the page.
+  await expect(page.getByRole('switch')).toHaveCount(0);
 });
 
-test('[executions] a host with no views directory shows the Callout naming --views-directory PATH and no example Toggle', async ({
+test('[executions] a host with no views directory says so in the menus: a plain sentence, then the flag as a small monospace suffix, and no Callout', async ({
   page,
 }) => {
   await installGatewayStub(
@@ -433,19 +472,34 @@ test('[executions] a host with no views directory shows the Callout naming --vie
     }),
   );
   await visit(page, path);
+  await expect(rowCount(page)).toHaveCount(3);
+  await page.getByRole('button', { name: 'Views' }).click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toContainText('Views are not available');
+  const flag = menu.locator('code', { hasText: '--views-directory PATH' });
+  await expect(flag).toBeVisible();
+  expect(
+    await flag.evaluate((node) => getComputedStyle(node).fontFamily),
+  ).toMatch(/mono/i);
+  // The flag is read whole: it sits on one line.
+  const box = await flag.boundingBox();
+  expect(box?.height ?? 99).toBeLessThan(24);
   await expect(
     page.getByText('Saved views are not configured here'),
-  ).toBeVisible();
-  await expect(page.getByText('--views-directory PATH')).toBeVisible();
-  await expect(page.getByRole('switch')).toHaveCount(0);
-  await expect(
-    page.getByText('Example: the host has a views directory'),
   ).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Save as view' })).toHaveCount(
-    0,
+  await page.keyboard.press('Escape');
+  // The More menu holds its items with the reason, and the page works as usual.
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(
+    page.getByRole('menuitem', { name: /Export views/ }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole('menuitem', { name: /Import views/ }),
+  ).toBeDisabled();
+  await expect(page.getByRole('menu')).toContainText(
+    'Views are not available on this host.',
   );
-  // The filter works as usual.
-  await expect(rowCount(page)).toHaveCount(3);
+  await expect(page.getByRole('switch')).toHaveCount(0);
 });
 
 void namespace;
@@ -485,20 +539,17 @@ test('[executions] while the runs are read it shows a table-shaped placeholder a
       .locator('tbody tr'),
   ).toHaveCount(25);
   await expect(page.getByText(/^Reading /)).toHaveCount(0);
-  // The headline counts a list that was read, so while it loads the line holds its place and
-  // says nothing.
+  // The header counts a list that was read, so while it loads it holds a placeholder and says no
+  // number.
   await expect(
-    page.getByText('Every workflow run in this namespace.'),
+    page.getByRole('status').filter({ hasText: /\d+ runs?/ }),
   ).toHaveCount(0);
-  // No count shows while the list is read: the Workflows segment, which says the count once, holds
-  // only its name (on a phone, the Show menu that folds the segments).
-  const workflows = page
-    .getByRole('radio', { name: /Workflows/ })
-    .or(page.getByRole('combobox', { name: 'Show' }))
-    .first();
+  // No count shows while the list is read: every kind holds a placeholder where its count goes, so
+  // none of them appears and moves the others.
+  const workflows = page.getByRole('radio', { name: /Workflows/ });
   await expect(workflows).toBeVisible();
   await expect(workflows).not.toContainText(/\d/);
-  await expect(workflows).not.toHaveAccessibleName(/\d/);
+  await expect(workflows).toHaveAccessibleName(/loading/);
   const top = (selector: string) =>
     page.evaluate(
       (value) => document.querySelector(value)?.getBoundingClientRect().top,
@@ -508,6 +559,7 @@ test('[executions] while the runs are read it shows a table-shaped placeholder a
     heading: await top('h1'),
     gate: await top('[data-state-gate]'),
     filters: await top('[aria-label="Execution filters"]'),
+    query: await top('#visibility-query'),
   };
   const edges = async () => {
     const found: Record<string, number> = {};
@@ -534,10 +586,11 @@ test('[executions] while the runs are read it shows a table-shaped placeholder a
   ).toBeLessThan(2);
   expect(await top('h1')).toBe(before.heading);
   expect(await top('[aria-label="Execution filters"]')).toBe(before.filters);
+  expect(await top('#visibility-query')).toBe(before.query);
+  // Read, the header says how many runs there are and the same kind carries the count it did not have.
   await expect(
-    page.getByText('Every workflow run in this namespace.'),
+    page.getByRole('status').filter({ hasText: /\d+ runs?/ }),
   ).toBeVisible();
-  // Read, the same segment carries the count it did not have.
   await expect(workflows).toContainText(/\d/);
 });
 
@@ -556,7 +609,10 @@ test('[executions] a failed read carries no count in the headline', async ({
     })),
   );
   await expect(page.locator('[data-read-failure="UNAVAILABLE"]')).toBeVisible();
-  await expect(page.getByText(/match$/)).toHaveCount(0);
+  await expect(page.getByText(/ runs?( match)?$/)).toHaveCount(0);
+  await expect(
+    page.getByRole('status').filter({ hasText: /\d+ runs?/ }),
+  ).toHaveCount(0);
 });
 
 test('[executions] a namespace with no runs is an empty state in the content column that carries the one Start action', async ({
@@ -642,13 +698,16 @@ test.describe('on a phone', () => {
     isMobile: true,
   });
 
-  test('[executions] the segment menu reads "Show", the owner-approved change to the prototype\'s "Status"', async ({
+  test('[executions] the kinds are one switcher named "Show" on a phone, the owner-approved wording for the control the prototype called "Status"', async ({
     page,
   }) => {
     await open(page, searchPages([orders(3)]));
-    const menu = page.getByRole('combobox', { name: 'Show' });
-    await expect(menu).toBeVisible();
-    await expect(menu).toContainText(/Show:\s*Workflows/);
+    // The redesign keeps the three kinds on one row at every width, so the phone's folded select,
+    // and its "Show: Workflows" label, is the switcher's own name now.
+    const kinds = page.getByRole('radiogroup', { name: 'Show' });
+    await expect(kinds).toBeVisible();
+    await expect(kinds.getByRole('radio')).toHaveCount(3);
+    await expect(page.getByRole('combobox', { name: 'Show' })).toHaveCount(0);
     await expect(page.getByRole('combobox', { name: 'Status' })).toHaveCount(0);
   });
 });
