@@ -190,7 +190,9 @@
   }
   .events {
     gap: var(--cinder-space-2);
-    block-size: 241.5px;
+    /* The list and its `more` link: Cinder's link has the touch reach built in, so the block is the
+       same height with a mouse and under a touch. */
+    block-size: 237.3px;
   }
   .source {
     block-size: 36.2px;
@@ -221,9 +223,6 @@
     [data-now-loading='closed-failed'] .chart {
       --band: 130px;
       block-size: 207.9px;
-    }
-    .events {
-      block-size: 259.5px;
     }
   }
   @media (max-width: 699px) {

@@ -35,6 +35,11 @@
         rows: number;
         /** One loaded row's height, measured from the real rows, wide and stacked. */
         row?: RowHeights;
+        /**
+         * `row` is a row that holds its 1px hairline, and the loaded last row has none (Executions'
+         * rows are measured that way), so the placeholder's last stacked row is 1px shorter.
+         */
+        lastRowHasNoRule?: boolean;
         /** The loaded table has a selection column, and stacked rows a select-all row above them, unless `selectAllRow` is false. */
         selectable?: boolean;
         /** False when the loaded stacked rows draw no select-all row of their own (the page selects all elsewhere), so the placeholder reserves none. */
@@ -165,7 +170,12 @@
           </Table.Header>
           <Table.Body>
             {#each { length: shape.rows } as _, row (row)}
-              <Table.Row>
+              <!-- The loaded last row has no hairline under it, which is the 1px its measured height holds. -->
+              <Table.Row
+                style={shape.lastRowHasNoRule && row === shape.rows - 1
+                  ? '--rule: 1px'
+                  : undefined}
+              >
                 {#if shape.selectable}
                   <td class="cinder-table__cell cinder-table__cell--selection">
                     <span class="mark">
@@ -334,6 +344,17 @@
     padding-block: var(--cinder-space-2);
     vertical-align: middle;
   }
+  /* The loaded header row holds the select-all checkbox, which makes it taller than the labels
+     alone: 40px, and 52px on a touch screen (the shell's coarse-pointer rule). The placeholder's
+     header is as tall, so the first row sits where the loaded first row does. */
+  .loading :global(.cinder-table__header-cell--selection) {
+    block-size: 40px;
+  }
+  @media (pointer: coarse) {
+    .loading :global(.cinder-table__header-cell--selection) {
+      block-size: 52px;
+    }
+  }
   /* With the columns sized by a share of the width, the selection column holds the room Cinder's
      loaded one takes. The stacked cards have no columns. */
   @media (min-width: 700px) {
@@ -358,11 +379,17 @@
     display: none;
     padding-block-end: var(--cinder-space-2);
   }
+  /* The loaded pager (Cinder's LoadMore) is the next block of the column, a block step under the
+     table, and 65px tall with its summary and button on a line 25px from its top. The placeholder
+     is the same box at the same place, so the pager does not move when the rows arrive. */
   .footer {
     display: flex;
     justify-content: center;
-    /* The loaded pager line sits well under the table: the placeholder holds the same room. */
-    padding-block: 3.5rem 1.4rem;
+    align-items: flex-start;
+    box-sizing: border-box;
+    margin-block-start: var(--cinder-space-6);
+    block-size: 65px;
+    padding-block-start: 31px;
   }
   .blocks :global(.cinder-skeleton-group) {
     display: grid;
@@ -515,13 +542,14 @@
     }
     /* A stacked row is one block; its height is the loaded row's. */
     .loading :global(.cinder-table__body .cinder-table__row) {
-      min-block-size: var(--row-phone);
+      min-block-size: calc(var(--row-phone) - var(--rule, 0px));
     }
     @media (pointer: coarse) {
       .loading :global(.cinder-table__body .cinder-table__row) {
-        min-block-size: var(--row-phone-touch);
+        min-block-size: calc(var(--row-phone-touch) - var(--rule, 0px));
       }
     }
+
     .block {
       block-size: var(--block-phone);
     }

@@ -733,6 +733,7 @@
           // touch screen the Run and Type links take 44px each and Status and Duration stay a line,
           // 208.5px.
           row: [40.5, 159.5, 208.5],
+          lastRowHasNoRule: true,
           selectable: true,
           // The cards select all from the More menu, so there is no select-all line above them.
           selectAllRow: false,

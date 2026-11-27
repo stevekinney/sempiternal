@@ -592,6 +592,61 @@ test('[executions] while the runs are read it shows a table-shaped placeholder a
   await expect(workflows).toContainText(/\d/);
 });
 
+// Data arriving never moves what is on screen: on a full page that has more to load, the placeholder's
+// first row, its table and the pager line sit where the loaded ones do, within half a pixel, at every
+// wide width (1280 and 1024) and on a phone (390), where the stacked rows' last hairline is the 1px.
+for (const width of [1280, 1024, 390]) {
+  test(`[executions] the loading placeholder's first row, table and pager sit where the loaded ones do at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const release = hold();
+    const answer = searchPages([orders(25), orders(25, 26)])['workflow.search'];
+    if (answer === undefined) throw new Error('No workflow.search handler');
+    await installGatewayStub(
+      page,
+      baseHandlers({
+        'workflow.search': async (input) => {
+          await release.released;
+          return answer(input);
+        },
+      }),
+    );
+    await visit(page, path);
+    await expect(
+      page.getByRole('table', { name: 'Loading workflow runs' }),
+    ).toBeVisible();
+    const measure = (pager: string) =>
+      page.evaluate((pager) => {
+        const top = (selector: string) =>
+          document.querySelector(selector)?.getBoundingClientRect().top ?? NaN;
+        const table = document.querySelector('table');
+        return {
+          firstRow: top('table tbody tr:first-child'),
+          table: table?.getBoundingClientRect().height ?? NaN,
+          pager: top(pager),
+        };
+      }, pager);
+    const placeholder = await measure('[data-state-gate="loading"] .footer');
+    release.release();
+    await expect(rowCount(page)).toHaveCount(25);
+    await expect(page.locator('.cinder-load-more')).toBeVisible();
+    const loaded = await measure('.cinder-load-more');
+    expect(
+      Math.abs(placeholder.firstRow - loaded.firstRow),
+      `first row top, ${width}px`,
+    ).toBeLessThanOrEqual(0.5);
+    expect(
+      Math.abs(placeholder.table - loaded.table),
+      `table height, ${width}px`,
+    ).toBeLessThanOrEqual(0.5);
+    expect(
+      Math.abs(placeholder.pager - loaded.pager),
+      `pager top, ${width}px`,
+    ).toBeLessThanOrEqual(0.5);
+  });
+}
+
 test('[executions] a failed read carries no count in the headline', async ({
   page,
 }) => {
