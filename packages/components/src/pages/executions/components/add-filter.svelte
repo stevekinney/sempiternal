@@ -225,7 +225,7 @@
   const common = ['WorkflowId', 'TaskQueue'];
   const options = $derived(
     [
-      ...catalog.filter((item) => common.includes(item.name)),
+      ...common.flatMap((name) => catalog.filter((item) => item.name === name)),
       ...catalog.filter((item) => !common.includes(item.name)),
     ].map((item) => ({
       value: item.name,

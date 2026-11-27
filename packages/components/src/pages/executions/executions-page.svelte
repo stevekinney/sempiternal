@@ -498,7 +498,8 @@
     value: number | undefined,
     failed: boolean,
   ): number | 'pending' | undefined {
-    if (failed) return undefined;
+    // A list that could not be read has counts that will not arrive, so none is promised.
+    if (failed || readError !== undefined) return undefined;
     return countsShown && value !== undefined ? value : 'pending';
   }
   const segments = $derived([
