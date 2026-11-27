@@ -159,11 +159,13 @@
     >
       {#snippet title()}
         {#if heading !== undefined}
-          <span class="kind">Workflow type</span><code class="identifier">
+          <span class="visually-hidden">Workflow type </span><code
+            class="identifier"
+          >
             {heading}
           </code>
         {:else if reading.initialError === undefined}
-          <span class="kind">Workflow type</span>
+          <span class="visually-hidden">Workflow type </span>
           <span class="title-placeholder">
             <span class="visually-hidden">Loading run</span>
             <span aria-hidden="true">
@@ -187,6 +189,13 @@
       {/snippet}
       {#snippet breadcrumbs()}
         <Breadcrumbs class="run-crumbs" items={crumbs} />
+        <!-- The kind of the identifier sits above the title, outside it: Cinder places the inline
+             status level with the title's first line, so the status lands level with the type and
+             no Cinder class is restyled. The heading says the kind in words for a screen reader,
+             and this line is hidden from one so it is heard once. -->
+        {#if heading !== undefined || reading.initialError === undefined}
+          <span class="kind" aria-hidden="true">Workflow type</span>
+        {/if}
       {/snippet}
     </PageHeader>
   </div>
@@ -229,15 +238,6 @@
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-normal);
     line-height: var(--cinder-leading-snug);
-  }
-  /* The status badge belongs to the line that names the type, not to the muted kind line above it.
-     Cinder starts the badge at the top of the title, which beside the title is the kind line, so
-     it sits at the bottom, level with the type. On a phone Cinder gives the badge a line of its own
-     under the title, where this has no effect. */
-  :global(
-    .run-title .cinder-page-header__status[data-cinder-placement='inline']
-  ) {
-    align-self: flex-end;
   }
   /* The placeholder holds the title's line, so the header does not move when the type arrives. */
   .title-placeholder {

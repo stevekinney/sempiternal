@@ -47,14 +47,16 @@ test('[run-frame] the header says one status for the run, and every tab says the
   }
 });
 
-test('[run-frame] the title names its kind in a muted line above the monospace workflow type, and the accessible name carries both', async ({
+test('[run-frame] the title names its kind in a muted line above the monospace workflow type, and the accessible name carries both once', async ({
   page,
 }) => {
   await openRun(page, scenarios.open);
   const title = page.getByRole('heading', { level: 1 });
   await expect(title).toHaveAccessibleName('Workflow type order');
+  // The kind line sits above the heading, hidden from a screen reader, which the heading's own
+  // accessible name replaces; Cinder then places the inline status level with the type.
   const parts = await title.evaluate((element) => {
-    const kind = element.querySelector('.kind');
+    const kind = document.querySelector('[data-run-header] .kind');
     const type = element.querySelector('code');
     if (!kind || !type) return undefined;
     const probe = document.createElement('span');
@@ -88,7 +90,9 @@ test('[run-frame] the status badge is level with the workflow type beside the ti
     page.evaluate(() => {
       const title = document.querySelector('[data-run-header] h1');
       const type = title?.querySelector('code')?.getBoundingClientRect();
-      const kind = title?.querySelector('.kind')?.getBoundingClientRect();
+      const kind = document
+        .querySelector('[data-run-header] .kind')
+        ?.getBoundingClientRect();
       const badge = document
         .querySelector('[data-run-header] .cinder-badge')
         ?.getBoundingClientRect();
@@ -351,9 +355,7 @@ test('[run-frame] the content and the rail start on the same row from 1100px, an
   const disclosure = page.locator('[data-run-details="disclosure"]');
   await expect(disclosure).toBeVisible();
   await disclosure.getByRole('button', { name: 'Run details' }).click();
-  await expect(
-    disclosure.getByText('Workflow ID', { exact: true }),
-  ).toBeVisible();
+  await expect(disclosure.getByText('Events', { exact: true })).toBeVisible();
   await expect(
     disclosure.getByRole('heading', { name: 'Task queue' }),
   ).toBeVisible();
