@@ -35,8 +35,10 @@
         rows: number;
         /** One loaded row's height, measured from the real rows, wide and stacked. */
         row?: RowHeights;
-        /** The loaded table has a selection column, and stacked rows a select-all row above them. */
+        /** The loaded table has a selection column, and stacked rows a select-all row above them, unless `selectAllRow` is false. */
         selectable?: boolean;
+        /** False when the loaded stacked rows draw no select-all row of their own (the page selects all elsewhere), so the placeholder reserves none. */
+        selectAllRow?: boolean;
         /** How each column aligns, as the loaded column does (a duration sits at the end). */
         align?: ('start' | 'end')[];
         /** The share of the width each column usually takes, as the loaded table settles it. */
@@ -126,7 +128,7 @@
         style={`--row: ${shape.row?.[0] ?? 0}px; --row-phone: ${shape.row?.[1] ?? 0}px; --row-phone-touch: ${shape.row?.[2] ?? shape.row?.[1] ?? 0}px`}
       >
         <VisuallyHidden>Loading {noun}</VisuallyHidden>
-        {#if shape.selectable}
+        {#if shape.selectable && shape.selectAllRow !== false}
           <div class="select-all-room" aria-hidden="true">
             <Skeleton height="1rem" width="12rem" />
           </div>
@@ -487,11 +489,21 @@
     :global(.cinder-table-scroll:has(> .cinder-table[data-cinder-stacked])) {
     margin-block-start: calc(-1 * var(--cinder-space-3));
   }
+  .flush {
+    --first-paint-pull: calc(-1 * var(--cinder-space-3));
+  }
+  /* Cinder's stacked table has no surface, so the server's placeholder, which is the wide table,
+     gives up its border and its background too: the border is 1px at the top and again at the
+     bottom, and it put the first row 1px lower than the hydrated placeholder holds it. */
   @media (max-width: 639px) {
     :global(html:not([data-temporal-ui-hydrated]))
-      .flush
+      .loading
       :global(.cinder-table-scroll) {
-      margin-block-start: calc(-1 * var(--cinder-space-3));
+      margin-block-start: var(--first-paint-pull, 0px);
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      overflow: visible;
     }
   }
   @media (max-width: 699px) {

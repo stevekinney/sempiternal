@@ -135,6 +135,28 @@
     return () => observer.disconnect();
   });
 
+  // Pressing Try again takes the focus to a button that goes away when the list loads, and the list
+  // closes with it. When the retry succeeds the list opens again where the person was working, unless
+  // they have since moved to another control.
+  let retrying = $state(false);
+  $effect(() => {
+    if (!retrying || attributes !== 'ready') return;
+    retrying = false;
+    const input = form?.querySelector<HTMLElement>(
+      `#${CSS.escape(fieldIds.attribute)}`,
+    );
+    const away = document.activeElement;
+    if (
+      !input ||
+      (away !== null && away !== document.body && !form?.contains(away))
+    )
+      return;
+    void tick().then(() => {
+      input.focus();
+      if (input.getAttribute('aria-expanded') !== 'true') input.click();
+    });
+  });
+
   const known = $derived(attributeNamed(catalog, attributeName));
   const type = $derived<AttributeType>(known?.type ?? 'unknown');
   const operators = $derived(operatorsByType[type]);
@@ -370,7 +392,10 @@
     loading={attributes === 'loading'}
     loadingLabel="Loading attributes"
     {loadError}
-    onRetry={onretry}
+    onRetry={() => {
+      retrying = true;
+      onretry();
+    }}
     sheetBelow={false}
     error={errorFor('first') && !attributeName ? problem?.message : undefined}
   />
@@ -589,6 +614,16 @@
      name after the label, not in it). */
   :global([id$='-attribute-listbox'] .cinder-combobox__option-label) {
     font-family: var(--cinder-font-mono);
+  }
+  /* The failed list is a message and a button with no options under it, so the rule Cinder draws
+     under the message, which parts it from the options, has nothing to part it from
+     (gap:combobox-load-error-rule). */
+  :global(
+    .cinder-combobox__content:has([id$='-attribute-listbox'])
+      .cinder-combobox__load-error
+  ) {
+    border-block-end: 0;
+    margin-block-end: 0;
   }
   /* Under a finger each listed attribute is 44px tall (gap:combobox-option-touch: Cinder's option
      row is its tight padding around one line, about 33px, with no touch height of its own). The

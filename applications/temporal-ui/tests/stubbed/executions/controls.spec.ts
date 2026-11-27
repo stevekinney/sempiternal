@@ -13,6 +13,7 @@ import {
 } from '../../fixtures/executions/stub-data.ts';
 import { installGatewayStub } from '../../support/gateway-stub.ts';
 import { assertTouchTargets } from '../../support/touch-targets.ts';
+import { hold } from '../../support/hold.ts';
 import { visit, visitServerRendered } from '../../support/navigation.ts';
 import { open, rowCount, table } from './support.ts';
 
@@ -668,6 +669,79 @@ test.describe('on a phone', () => {
     expect(lines!.checkTop - lines!.rowTop).toBeLessThan(40);
   });
 
+  test('[executions] a card gives 44px only to the rows that hold a link, and the plain rows stay compact', async ({
+    page,
+  }) => {
+    await open(page, searchPages([orders(3)]));
+    await expect(rowCount(page)).toHaveCount(3);
+    const cells = await page.evaluate(() =>
+      [
+        ...(document
+          .querySelector('.cinder-table__body .cinder-table__row')
+          ?.querySelectorAll<HTMLElement>('[data-cinder-stack-label]') ?? []),
+      ].map((cell) => ({
+        label: cell.dataset.cinderStackLabel ?? '',
+        height: cell.getBoundingClientRect().height,
+        link: cell.querySelector('a') !== null,
+      })),
+    );
+    expect(cells.map((cell) => cell.label)).toEqual([
+      'Workflow ID',
+      'Run',
+      'Type',
+      'Status',
+      'Duration',
+    ]);
+    for (const cell of cells.filter(({ label }) => label !== 'Workflow ID')) {
+      if (cell.link)
+        expect(cell.height, cell.label).toBeGreaterThanOrEqual(43.5);
+      // A row of plain text is one line and its padding, nowhere near a finger.
+      else expect(cell.height, cell.label).toBeLessThanOrEqual(24);
+    }
+  });
+
+  test('[executions] the placeholder card is as tall as the loaded card and starts where it starts, so loading does not move the rows', async ({
+    page,
+  }) => {
+    const release = hold();
+    const answer = searchPages([orders(25)])['workflow.search'];
+    if (answer === undefined) throw new Error('No workflow.search handler');
+    await installGatewayStub(
+      page,
+      baseHandlers({
+        'workflow.search': async (input) => {
+          await release.released;
+          return answer(input);
+        },
+      }),
+    );
+    await visit(page, path);
+    const first = (selector: string) =>
+      page.evaluate((value) => {
+        const row = document.querySelector(value)?.getBoundingClientRect();
+        return row === undefined
+          ? undefined
+          : { top: row.top, height: row.height };
+      }, selector);
+    await expect(
+      page.getByRole('table', { name: 'Loading workflow runs' }),
+    ).toBeVisible();
+    const placeholder = await first('[data-state-gate="loading"] tbody tr');
+    release.release();
+    await expect(rowCount(page)).toHaveCount(25);
+    const loaded = await first('.cinder-table__body .cinder-table__row');
+    expect(placeholder).toBeDefined();
+    expect(loaded).toBeDefined();
+    expect(
+      Math.abs(placeholder!.height - loaded!.height),
+      `placeholder ${placeholder!.height}px, loaded ${loaded!.height}px`,
+    ).toBeLessThanOrEqual(0.5);
+    expect(
+      Math.abs(placeholder!.top - loaded!.top),
+      `first row at ${placeholder!.top}px loading, ${loaded!.top}px loaded`,
+    ).toBeLessThanOrEqual(0.5);
+  });
+
   test('[executions] every control reaches 44px where a touch lands, Load more and the row checkboxes below the fold included', async ({
     page,
   }) => {
@@ -749,14 +823,69 @@ test.describe('without JavaScript', () => {
       if (viewport.width < 640) {
         expect(Math.abs(lines - Math.round(lines))).toBeLessThan(0.05);
       }
-      // Without script there is no sheet to read the rest in, so the box shows every line of the
-      // query: it is capped to two lines only once the app runs.
-      const hidden = await field.evaluate(
-        (node) => node.scrollHeight - node.clientHeight,
-      );
-      expect(hidden).toBeLessThanOrEqual(1);
+      // Without script there is no sheet to read the rest in, so the box is the same two lines on a
+      // phone as it is once the app runs, and a reader scrolls it to the rest: nothing is clipped
+      // mid-line and nothing is out of reach. Wider, the box grows to its text and hides nothing.
+      const hidden = await field.evaluate((node) => ({
+        lines: node.scrollHeight - node.clientHeight,
+        scrolls: ['auto', 'scroll'].includes(getComputedStyle(node).overflowY),
+      }));
+      if (viewport.width < 640) {
+        expect(hidden.lines).toBeGreaterThan(1);
+        expect(hidden.scrolls).toBe(true);
+      } else {
+        expect(hidden.lines).toBeLessThanOrEqual(1);
+      }
     });
   }
+});
+
+test.describe('hydration does not move the page', () => {
+  test('[executions] at 390 with three clauses the query box and the first row are where the script-off paint put them', async ({
+    browser,
+  }, info) => {
+    const baseURL = String(info.project.use.baseURL);
+    const open = (script: boolean) =>
+      browser.newContext({
+        baseURL,
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+        javaScriptEnabled: script,
+      });
+    const measure = (page: Page) =>
+      page.evaluate(() => ({
+        box:
+          document.querySelector('#visibility-query')?.getBoundingClientRect()
+            .height ?? -1,
+        row:
+          document
+            .querySelector('.cinder-table__body .cinder-table__row')
+            ?.getBoundingClientRect().top ?? -1,
+      }));
+    const server = await open(false);
+    const hydrated = await open(true);
+    try {
+      const first = await server.newPage();
+      await visitServerRendered(first, withQuery(three));
+      const painted = await measure(first);
+      const second = await hydrated.newPage();
+      // The gateway never answers, so the hydrated page stays in the loading shape the server drew.
+      await hydrated.route('**/temporal/*', () => new Promise(() => undefined));
+      await visit(second, withQuery(three));
+      const settled = await measure(second);
+      expect(painted.box).toBeGreaterThan(0);
+      expect(painted.row).toBeGreaterThan(0);
+      expect(Math.abs(settled.box - painted.box)).toBeLessThanOrEqual(0.5);
+      expect(
+        Math.abs(settled.row - painted.row),
+        `first row at ${painted.row}px server, ${settled.row}px hydrated`,
+      ).toBeLessThanOrEqual(0.5);
+    } finally {
+      await server.close();
+      await hydrated.close();
+    }
+  });
 });
 
 test.describe('at every width', () => {

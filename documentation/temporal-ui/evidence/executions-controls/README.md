@@ -29,14 +29,15 @@ Each verdict compares the page captured from the real application (a dev server 
 | R17 height budget 240 and 300 | match | `controls.spec.ts` (budget, wide and phone) |
 | R18 44px touch targets at 390 | departure: the attribute list's option rows are 33px under a touch (Cinder, `gap:combobox-option-touch`) | `controls.spec.ts` and the touch check of every route |
 | R19 keyboard | match | `controls.spec.ts` (Escape; Delete) |
-| R20 no-JavaScript first paint | match | `controls.spec.ts` (without JavaScript) |
-| R21 Batches' Add filter | open, not met: there is no Batches page in the kit (M4-A), and a page without its design-audit rows fails `check:ui` | the add flow is one component, `components/add-filter.svelte` |
+| R20 no-JavaScript first paint | match, with the two-line cap applied from the first paint in CSS: a reader without script scrolls the box to read all of it, and the server and hydrated paints are the same height | `controls.spec.ts` (without JavaScript; hydration does not move the page) |
+| R21 Batches' Add filter | deferred to M4-A by the owner on 2026-11-27, with a criterion there that Batches' Add filter reuses `add-filter.svelte` with the same markup and behaviour. Open, not met: there is no Batches page in the kit (M4-A), and a page without its design-audit rows fails `check:ui` | the add flow is one component, `components/add-filter.svelte` |
 | R22 no horizontal scroll at 320, 390, 768, 1280, 1920 in light and dark | match | `controls.spec.ts` (nothing scrolls sideways) |
 
 ## Departures from the prototype
 
 - The count reads what it counts: `42 runs`, `3 of 42 runs match`, and on Activities and Nexus `N activities` and `N Nexus operations`, where the prototype read `0 runs` on every other kind because it had none.
-- A phone selects all from the More menu, not from a row of its own: the row put the table 10px over the 300px budget. This is a design decision the owner has not seen.
+- A phone selects all from the More menu ("Select all runs shown"), not from a row of its own: the row put the table 10px over the 300px budget. The owner approved this departure on 2026-11-27.
+- On a touch screen only the rows of a stacked card that hold a link (Run and Type) take 44px; Status and Duration are a line.
 - A namespace with no workflow runs shows the empty state alone, as the specification says, so its Activities and Nexus are not reachable from that page until it has a run.
 - The visual project captures the popover states on a phone only, where they are a modal sheet, and does not capture the two menus: a non-modal panel drawn over page controls reads as overlapping controls to the overlap check, and the stubbed specs measure where each one opens.
 - The two selected-rows states of the visual project use two runs on a phone, because with three or more one card's checkbox lands under the docked bar's Clear button where the page loads.

@@ -365,12 +365,6 @@
   const seen = (element: HTMLElement | null) =>
     !!element && element.getClientRects().length > 0;
   let queryBox: HTMLElement | null = $state(null);
-  // The phone's two-line cap on the query box starts once the app runs: the sheet that holds the
-  // rest of the text needs script, so the page drawn without it shows the whole query.
-  let ready = $state(false);
-  $effect(() => {
-    ready = true;
-  });
   function show(next: Mode, event: Event | HTMLElement | null) {
     mode = next;
     const target =
@@ -697,7 +691,7 @@
         class="query"
         bind:this={queryBox}
         data-applied={items.length ? '' : undefined}
-        data-capped={ready && items.length ? '' : undefined}
+        data-capped={items.length ? '' : undefined}
       >
         <Textarea
           id="visibility-query"
@@ -1153,8 +1147,9 @@
       display: block;
     }
     /* The query is the main field and a text field, so it is drawn at the touch height itself, and
-       with filters applied it stops at two lines and scrolls inside once the app runs: the sheet has the whole
-       text, and the page drawn without script has no sheet, so there the box shows every line. */
+       with filters applied it stops at two lines and scrolls inside from the first paint, so the server's box and
+       the hydrated box are the same height. The sheet has the whole text, and a page drawn without
+       script scrolls the box to read the rest. */
     .query {
       --query-minimum: var(--cinder-touch-target-min, 2.75rem);
     }

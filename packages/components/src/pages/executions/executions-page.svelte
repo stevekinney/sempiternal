@@ -729,9 +729,13 @@
           kind: 'table',
           labels: ['Workflow ID', 'Run', 'Type', 'Status', 'Duration'],
           rows: pageSize,
-          // The stacked card is 159.5px; on a touch screen every labelled row takes 44px, 257.5px.
-          row: [40.5, 159.5, 257.5],
+          // A loaded row that is not the last holds its 1px rule: 40.5px wide and 159.5px stacked. On a
+          // touch screen the Run and Type links take 44px each and Status and Duration stay a line,
+          // 208.5px.
+          row: [40.5, 159.5, 208.5],
           selectable: true,
+          // The cards select all from the More menu, so there is no select-all line above them.
+          selectAllRow: false,
           widths: ['22%', '19%', '15%', '22%', '18%'],
           align: ['start', 'start', 'start', 'start', 'end'],
           footer: true,
@@ -946,21 +950,6 @@
     font-family: var(--cinder-font-sans);
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-normal);
-  }
-  /* On a touch screen the Run and Type links take 44px each and Status and Duration take a line, so
-     the rows of a stacked card were 48, 16 and 4px apart. Every labelled row takes the touch height
-     there, so the rows keep one pitch whatever each holds. */
-  @media (pointer: coarse) {
-    .page
-      :global(
-        .cinder-table[data-cinder-stack-card]
-          .cinder-table__body
-          .cinder-table__cell[data-cinder-stack-label]:not(
-            [data-cinder-stack-title]
-          )
-      ) {
-      min-block-size: var(--cinder-touch-target-min);
-    }
   }
   code {
     font-family: var(--cinder-font-mono);

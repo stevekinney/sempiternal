@@ -269,9 +269,19 @@ test('[executions] while the attribute list loads the field says so, and when it
   await expect(
     page.getByText('Type a query in the box instead.'),
   ).toBeVisible();
+  // Nothing is listed under the message, so Cinder's rule under it parts nothing from nothing.
+  const rule = await page
+    .locator('.cinder-combobox__load-error')
+    .evaluate((node) => ({
+      border: getComputedStyle(node).borderBlockEndWidth,
+      margin: getComputedStyle(node).marginBlockEnd,
+    }));
+  expect(rule).toEqual({ border: '0px', margin: '0px' });
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(
-    dialog.getByRole('combobox', { name: 'Attribute' }),
-  ).toBeEnabled();
+  const attribute = dialog.getByRole('combobox', { name: 'Attribute' });
+  await expect(attribute).toBeEnabled();
   expect(reads).toBe(2);
+  // The list is open again with the attributes in it, where the person pressed Try again.
+  await expect(attribute).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('option').first()).toBeVisible();
 });
