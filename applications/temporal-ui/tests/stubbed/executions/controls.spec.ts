@@ -6,6 +6,7 @@ import {
   path,
   payload,
   searchBy,
+  savedView,
   searchPages,
   standaloneHandlers,
   viewStore,
@@ -376,6 +377,26 @@ test.describe('on a wide screen', () => {
     await visit(page, withQuery(three));
     await expect(rowCount(page)).toHaveCount(25);
     expect((await box(table(page))).y).toBeLessThanOrEqual(top + 1);
+  });
+
+  test("[executions] the time a view ran at is in the view chip's tooltip, and nowhere else on the page", async ({
+    page,
+  }) => {
+    const store = viewStore([
+      savedView('failed-orders', "WorkflowType = 'order'", 604_800),
+    ]);
+    await open(page, { ...searchPages([orders(3)]), ...store.handlers });
+    await page.locator('main button[aria-haspopup="menu"]').first().click();
+    await page.getByRole('menuitemradio', { name: 'Failed orders' }).click();
+    const chip = rowOfChips(page).getByRole('group', {
+      name: /^View: Failed orders/,
+    });
+    await expect(chip).toBeVisible();
+    await expect(page.getByText(/^As of /)).toHaveCount(0);
+    await chip.focus();
+    await expect(page.getByRole('tooltip')).toContainText(
+      /As of \d{1,2}:\d{2}:\d{2}\s[AP]M\. Next pages use the same time\./,
+    );
   });
 
   test('[executions] Escape closes each popover and menu in one press and returns focus to its opener', async ({

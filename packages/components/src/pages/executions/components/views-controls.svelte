@@ -200,7 +200,7 @@
         <Dropdown.Item
           inset
           disabled={!query.trim()}
-          disabledReason="Add a filter or type a query first."
+          disabledReason="Add a filter or type a query first"
           onclick={() => (saving = true)}
         >
           Save current query as view…
@@ -256,7 +256,7 @@
         itemRole="menuitemcheckbox"
         checked={enrich}
         disabled={active === undefined}
-        disabledReason="Applies to a saved view, so every page reads the same moment."
+        disabledReason="Choose a view first."
         onclick={() => onenrich(!enrich)}
       >
         Add exact-Run details

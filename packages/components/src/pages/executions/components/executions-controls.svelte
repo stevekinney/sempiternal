@@ -1028,6 +1028,16 @@
     border-start-end-radius: var(--cinder-radius-full);
     border-end-end-radius: var(--cinder-radius-full);
   }
+  /* A finger needs 44px inside the chip's own 1px edge, and the query box, a text field, is drawn at
+     the touch height itself: it has no hit area to reach past its painted box. */
+  @media (pointer: coarse) {
+    .chip {
+      min-block-size: calc(var(--cinder-touch-target-min, 2.75rem) + 2px);
+    }
+    .query {
+      --query-minimum: var(--cinder-touch-target-min, 2.75rem);
+    }
+  }
   @media (hover: hover) {
     .chip:not([data-applied]):hover {
       background: var(--cinder-surface-hover);

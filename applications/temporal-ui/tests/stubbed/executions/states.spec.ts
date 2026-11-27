@@ -443,9 +443,7 @@ test('[executions] exact-Run details are off until a view is chosen, and the ite
     name: 'Add exact-Run details',
   });
   await expect(item).toBeDisabled();
-  await expect(item).toContainText(
-    'Applies to a saved view, so every page reads the same moment.',
-  );
+  await expect(item).toContainText('Choose a view first.');
   // The old enrichment switch and its paragraph are not on the page.
   await expect(page.getByRole('switch')).toHaveCount(0);
 });

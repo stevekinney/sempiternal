@@ -244,7 +244,7 @@ test('[executions] while the attribute list loads the field says so, and when it
   if (answer === undefined) throw new Error('No attributes handler');
   await open(page, {
     ...searchPages([orders(3)]),
-    'namespace.search-attributes': async (input, calls) => {
+    'namespace.search-attributes': async (input: unknown) => {
       reads += 1;
       if (reads === 1) {
         await release.released;
@@ -257,7 +257,7 @@ test('[executions] while the attribute list loads the field says so, and when it
           },
         };
       }
-      return answer(input, calls);
+      return answer(input);
     },
   });
   const dialog = await openAdd(page);

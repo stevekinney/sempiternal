@@ -564,28 +564,27 @@
     {#snippet actions()}
       {#if !firstUse}
         <div class="header-actions">
-          {#if segment === 'workflows'}
-            <ViewsControls
-              {views}
-              {commands}
-              active={source === 'view' || source === 'pending'
-                ? requestedView
-                : undefined}
-              query={shownQuery}
-              {enrich}
-              onchoose={chooseView}
-              onenrich={setEnrich}
-              onremoved={() => chooseView(undefined)}
-              onnotice={(notice) => (viewNotice = notice)}
-              selectAll={cards.current && rows.length > 0
-                ? {
-                    checked: selected.length === rows.length,
-                    onchange: (next) =>
-                      (selected = next ? rows.map((row) => row.id) : []),
-                  }
-                : undefined}
-            />
-          {/if}
+          <ViewsControls
+            {views}
+            {commands}
+            active={source === 'view' || source === 'pending'
+              ? requestedView
+              : undefined}
+            query={shownQuery}
+            {enrich}
+            onchoose={chooseView}
+            onenrich={setEnrich}
+            onremoved={() => chooseView(undefined)}
+            disabled={segment !== 'workflows'}
+            onnotice={(notice) => (viewNotice = notice)}
+            selectAll={cards.current && rows.length > 0
+              ? {
+                  checked: selected.length === rows.length,
+                  onchange: (next) =>
+                    (selected = next ? rows.map((row) => row.id) : []),
+                }
+              : undefined}
+          />
           <Button
             variant="primary"
             size="sm"
