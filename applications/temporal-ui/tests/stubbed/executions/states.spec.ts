@@ -490,6 +490,15 @@ test('[executions] while the runs are read it shows a table-shaped placeholder a
   await expect(
     page.getByText('Every workflow run in this namespace.'),
   ).toHaveCount(0);
+  // No count shows while the list is read: the Workflows segment, which says the count once, holds
+  // only its name (on a phone, the Show menu that folds the segments).
+  const workflows = page
+    .getByRole('radio', { name: /Workflows/ })
+    .or(page.getByRole('combobox', { name: 'Show' }))
+    .first();
+  await expect(workflows).toBeVisible();
+  await expect(workflows).not.toContainText(/\d/);
+  await expect(workflows).not.toHaveAccessibleName(/\d/);
   const top = (selector: string) =>
     page.evaluate(
       (value) => document.querySelector(value)?.getBoundingClientRect().top,
@@ -528,6 +537,8 @@ test('[executions] while the runs are read it shows a table-shaped placeholder a
   await expect(
     page.getByText('Every workflow run in this namespace.'),
   ).toBeVisible();
+  // Read, the same segment carries the count it did not have.
+  await expect(workflows).toContainText(/\d/);
 });
 
 test('[executions] a failed read carries no count in the headline', async ({
