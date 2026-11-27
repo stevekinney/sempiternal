@@ -117,6 +117,7 @@
         key: 'name',
         label: 'Server',
         rowHeader: true,
+        identifier: true,
         custom: true,
         width: '22%',
       },

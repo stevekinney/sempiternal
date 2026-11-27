@@ -250,7 +250,7 @@
         'Actions',
       ],
       rows: 3,
-      row: [48.7, 172],
+      row: [48.7, 192.1],
     }}
     empty={{
       title: 'No namespaces on this connection',

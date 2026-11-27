@@ -33,6 +33,9 @@
 //   R6 composition: one control per action (no two buttons with the same name in one block of the
 //                  page) and no empty group of options (the section that offers it says why, once).
 //                  Measured at 390 and 1280.
+//   R7 kinds:      an identifier that titles the page or a stacked card carries its kind, as words in
+//                  the same heading or cell (Workflow, Namespace, Workflow ID), so a bare monospace
+//                  title fails. Measured at 390 and 1280.
 //
 // Exemptions are named and dated in `exemptions` below, and each carries its reason.
 //
@@ -43,7 +46,7 @@ import { animationsFinished } from './animation.ts';
 import { visit } from './navigation.ts';
 
 export type RhythmRule =
-  'R1' | 'R1b' | 'R1c' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6';
+  'R1' | 'R1b' | 'R1c' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7';
 
 /**
  * Parts of a route that a rule does not measure yet, each named, dated and explained, so nothing is
@@ -411,6 +414,48 @@ function findViolations(input: {
     }
   }
 
+  // R7: a title that is an identifier says what kind of thing it names.
+  if (rules.includes('R7')) {
+    const titles = [
+      ...main.querySelectorAll('h1, [data-cinder-stack-title]'),
+    ].filter((element) => visible(element) && inColumn(element, 'R7'));
+    for (const title of titles) {
+      const words: { text: string; mono: boolean }[] = [];
+      const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = (node.textContent ?? '').trim();
+        const parent = node.parentElement;
+        if (text === '' || parent === null) continue;
+        // Text that is not drawn (a screen-reader label) is not a kind.
+        if (!visible(parent)) continue;
+        words.push({
+          text,
+          mono: /mono/i.test(getComputedStyle(parent).fontFamily),
+        });
+      }
+      // A kind drawn as generated content above the title (a stacked card's column label) is words
+      // too: it is in the accessibility tree and on the screen, though not in the text nodes.
+      const generated = getComputedStyle(title, '::before');
+      const generatedText = generated.content
+        .replace(/^["']|["']$/g, '')
+        .trim();
+      if (
+        generated.display !== 'none' &&
+        generatedText !== '' &&
+        !['none', 'normal'].includes(generated.content)
+      )
+        words.push({
+          text: generatedText,
+          mono: /mono/i.test(generated.fontFamily),
+        });
+      if (words.length > 0 && words.every((word) => word.mono))
+        fail(
+          'R7',
+          `${describe(title)} is an identifier with no kind beside it; say what it names (Workflow, Namespace, Activity) in words outside the monospace`,
+        );
+    }
+  }
+
   // R2: leading edges share the page heading's text edge.
   if (rules.includes('R2')) {
     const heading = main.querySelector('h1');
@@ -717,13 +762,13 @@ export const rhythmViewports: readonly {
     width: 390,
     height: 844,
     touch: true,
-    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R6'],
+    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R6', 'R7'],
   },
   {
     width: 1280,
     height: 800,
     touch: false,
-    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R5', 'R6'],
+    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'],
   },
   // At 1024 the layouts that stack a rail under the content (the workflow chain's) do so, so the
   // rail's step is measured here as well as at 390.

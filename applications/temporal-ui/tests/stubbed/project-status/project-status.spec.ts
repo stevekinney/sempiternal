@@ -534,7 +534,11 @@ test('[project-status] a value every row shares is said once: no result or time 
       table.getByRole('columnheader', { name: 'Time of read' }),
     ).toHaveCount(0);
   }
-  await expect(page.getByText('All 10 offered are completed.')).toBeVisible();
+  // The picker neither states the shared status nor repeats the limit the Runs section gives.
+  await expect(
+    page.getByText(/^(All \d+ offered are|The one offered is) /),
+  ).toHaveCount(0);
+  await expect(page.getByText('Pick up to')).toHaveCount(0);
   await expect(box(page, 'run-1')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /Completed/ })).toHaveCount(
     0,
@@ -546,10 +550,6 @@ test('[project-status] only the run id in a choice is monospace, not a status be
 }) => {
   await open(page);
   await expect(page.locator('label[for^="pick-run-"]').first()).toHaveCSS(
-    'font-family',
-    /mono/i,
-  );
-  await expect(page.getByText('All 10 offered are completed.')).not.toHaveCSS(
     'font-family',
     /mono/i,
   );
@@ -711,10 +711,18 @@ test('[project-status] a section that is only a description ends where its text 
   expect(Math.abs(gap - measured.step)).toBeLessThan(2);
 });
 
-test('[project-status] a pick group that is shown has its helper under its options, within 8px', async ({
+test('[project-status] a pick group says nothing under its options until its limit is reached, and then within 8px of them', async ({
   page,
 }) => {
   await open(page);
+  const helpers = () =>
+    page.locator('main .cinder-checkbox-group__description').count();
+  expect(await helpers()).toBe(0);
+  // Four queues and eight runs is each limit; the helper is the one sentence the Runs and Task
+  // Queues sections do not already say.
+  await box(page, 'notifications').check();
+  for (const id of workflowIds.slice(5, 8)) await box(page, id).check();
+  expect(await helpers()).toBe(2);
   const gaps = await page.evaluate(() =>
     [...document.querySelectorAll('main .cinder-checkbox-group')].map(
       (group) => ({

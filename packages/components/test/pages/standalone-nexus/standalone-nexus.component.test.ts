@@ -86,7 +86,12 @@ describe('[standalone-nexus] props', () => {
     const first = mount({}, { operationId: 'first-operation' });
     const view = await first.screen;
     await expect
-      .element(view.getByRole('heading', { level: 1, name: 'first-operation' }))
+      .element(
+        view.getByRole('heading', {
+          level: 1,
+          name: 'Nexus operation first-operation',
+        }),
+      )
       .toBeVisible();
     expect(
       ofOperation(first.calls, 'standalone-nexus.describe')[0]?.input,
@@ -100,7 +105,10 @@ describe('[standalone-nexus] props', () => {
     const other = await second.screen;
     await expect
       .element(
-        other.getByRole('heading', { level: 1, name: 'second-operation' }),
+        other.getByRole('heading', {
+          level: 1,
+          name: 'Nexus operation second-operation',
+        }),
       )
       .toBeVisible();
     expect(bodyText()).not.toContain('first-operation');

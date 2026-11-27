@@ -156,7 +156,7 @@
         'Actions',
       ],
       rows: 3,
-      row: [56, 190],
+      row: [56, 210.1],
     }}
     empty={{
       title: 'No clusters are listed',

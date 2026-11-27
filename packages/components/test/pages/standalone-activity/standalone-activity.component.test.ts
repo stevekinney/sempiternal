@@ -99,7 +99,12 @@ describe('[standalone-activity] props', () => {
     const first = mount({}, { activityId: 'first-activity' });
     const view = await first.screen;
     await expect
-      .element(view.getByRole('heading', { level: 1, name: 'first-activity' }))
+      .element(
+        view.getByRole('heading', {
+          level: 1,
+          name: 'Activity first-activity',
+        }),
+      )
       .toBeVisible();
     expect(
       ofOperation(first.calls, 'standalone-activity.describe')[0]?.input,
@@ -113,7 +118,10 @@ describe('[standalone-activity] props', () => {
     const other = await second.screen;
     await expect
       .element(
-        other.getByRole('heading', { level: 1, name: 'second-activity' }),
+        other.getByRole('heading', {
+          level: 1,
+          name: 'Activity second-activity',
+        }),
       )
       .toBeVisible();
     expect(

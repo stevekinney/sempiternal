@@ -193,7 +193,7 @@ test('[run-now] no worker polls the queue: one warning under the headline with a
   });
   await expect(button).toBeDisabled();
   await expect(
-    page.getByText('No worker is polling, so the Query cannot run.'),
+    page.getByText('A Query needs a worker to answer it.'),
   ).toBeVisible();
   expect(asked(stub, 'workflow.stack-trace')).toHaveLength(0);
 });

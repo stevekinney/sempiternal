@@ -16,6 +16,11 @@
     width?: string;
     rowHeader?: boolean;
     monospace?: boolean;
+    /**
+     * The row header is an identifier drawn by the `cell` snippet, so `monospace` cannot say so. A
+     * stacked card then names its kind above it, as it does for a monospace row header.
+     */
+    identifier?: boolean;
     /** Rendered by the `cell` snippet. */
     custom?: boolean;
     /**
@@ -134,6 +139,10 @@
               controls={column.controls ?? false}
               data-optional={optionalOf(column)}
               data-short={shortColumns.has(column.key) ? '' : undefined}
+              data-identifier={column.rowHeader &&
+              (column.monospace || column.identifier)
+                ? ''
+                : undefined}
               data-first-paint-label={column.rowHeader
                 ? undefined
                 : column.label}
@@ -191,6 +200,24 @@
       var(--cinder-accent-solid),
       transparent 82%
     );
+  }
+
+  /* A stacked card's title is its row header, and Cinder draws it with no label. When the title is
+     an identifier (a monospace row header) it says what kind it is, in the column's own header
+     text above it. Generated content, so it sits outside the title's two-line clamp and out of the
+     text the tooltip carries. */
+  .fit
+    :global(
+      .cinder-table[data-cinder-stack-card]
+        .cinder-table__body
+        .cinder-table__cell[data-cinder-stack-title][data-identifier]::before
+    ) {
+    content: attr(data-cinder-stack-label);
+    display: block;
+    color: var(--cinder-text-muted);
+    font-family: var(--cinder-font-sans);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-normal);
   }
 
   /* On a phone the rows are flat lines between hairlines, and the application's one override

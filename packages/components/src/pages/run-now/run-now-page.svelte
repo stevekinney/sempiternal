@@ -234,13 +234,16 @@
       definition: { type: 'code', value: observed.name },
       ...(taskQueueHref === undefined ? {} : { href: taskQueueHref }),
     });
-    facts.push({
-      term: 'Recent pollers',
-      definition:
-        observed.recentPollers.state === 'reported'
-          ? String(observed.recentPollers.count)
-          : `Unavailable: ${observed.recentPollers.code}`,
-    });
+    // The warning under the headline says no worker polls the queue, and links to diagnose it, so
+    // the rail neither counts zero pollers nor repeats the link.
+    if (open?.workers !== 'none')
+      facts.push({
+        term: 'Recent pollers',
+        definition:
+          observed.recentPollers.state === 'reported'
+            ? String(observed.recentPollers.count)
+            : `Unavailable: ${observed.recentPollers.code}`,
+      });
     const statistics = observed.statistics;
     // A backlog of nothing is no information; it shows only when there is work waiting or the read failed.
     if (
@@ -404,7 +407,7 @@
         : { facts: queueFacts }}
       {versioning}
       {changeVersionHref}
-      diagnoseHref={taskQueueHref === undefined ? undefined : taskQueueHref}
+      diagnoseHref={open?.workers === 'none' ? undefined : taskQueueHref}
       {deploymentHref}
     />
   {/if}

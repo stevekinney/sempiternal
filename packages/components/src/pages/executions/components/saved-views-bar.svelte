@@ -229,9 +229,13 @@
         disabled={active === undefined}
       />
       <Text variant="caption" as="p">
-        {#if active === undefined}
-          Details come from running a saved view, so choose one first. A query
-          you type yourself has no enrichment.
+        {#if active === undefined && notice === undefined}
+          Choose a view to run its query here. Details come from running a saved
+          view, and a query you type yourself has none. To save a query as a
+          view, type it below first.
+        {:else if active === undefined}
+          Details come from running a saved view, and a query you type yourself
+          has none.
         {:else}
           Describes the first {enrichmentMaximum} rows of each page, one exact Run
           at a time, so a row can be unavailable on its own.
@@ -241,11 +245,6 @@
     {#if active === undefined && notice}
       <Text variant="caption" as="span">
         {notice.verb} view <code>{notice.name}</code>.{notice.rest ?? ''}
-      </Text>
-    {:else if active === undefined}
-      <Text variant="caption">
-        Choose a view to run its query here. To save a query as a view, type it
-        below first.
       </Text>
     {/if}
   {/if}

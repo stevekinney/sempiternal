@@ -43,10 +43,10 @@ test('[nexus-endpoints] lists the endpoints that nexus-endpoint.list returns', a
   ).toBeVisible();
   const table = page.getByRole('table', { name: 'Nexus endpoints' });
   await expect(
-    table.getByRole('rowheader', { name: /^payments/ }),
+    table.getByRole('rowheader', { name: /^(Endpoint )?payments/ }),
   ).toBeVisible();
   await expect(
-    table.getByRole('rowheader', { name: /^notifications/ }),
+    table.getByRole('rowheader', { name: /^(Endpoint )?notifications/ }),
   ).toBeVisible();
   await expect(table.getByText('Charges and refunds')).toBeVisible();
   expect(operations(requests, 'nexus-endpoint.list')).toHaveLength(1);
@@ -249,7 +249,7 @@ test('[nexus-endpoints] deleting goes through a reviewed plan whose apply sends 
   // move (and is not mounted again to prepare a second plan for an endpoint that is gone).
   const row = page
     .getByRole('table', { name: 'Nexus endpoints' })
-    .getByRole('rowheader', { name: /^payments/ });
+    .getByRole('rowheader', { name: /^(Endpoint )?payments/ });
   await expect(row).toHaveCount(1);
   await expect(
     page

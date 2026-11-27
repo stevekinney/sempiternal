@@ -111,7 +111,7 @@
       />
       {#if !canAsk}
         <Text variant="caption" as="span">
-          No worker is polling, so the Query cannot run.
+          A Query needs a worker to answer it.
         </Text>
       {/if}
     </div>

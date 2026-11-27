@@ -316,16 +316,19 @@
     choicesSettled ? offeredRuns.length : maxStatusRuns,
   );
 
-  const allAre = (count: number) =>
-    count === 1 ? 'The one offered is' : `All ${count} offered are`;
-  // Runs the picker offers share one status in the usual case, so it is said once for the group
-  // and a status shows on a row only where it differs.
+  // The Runs section above says how many are selected out of how many it allows, so the picker
+  // never repeats the limit; it speaks only when the limit is reached.
+  const limitReached = 'That is the limit; clear one to pick another.';
+  // Runs the picker offers share one status in the usual case, and the Runs table above already
+  // says the status of each one selected, so the picker shows a status on a row only where the
+  // offered Runs differ.
   const sharedRunStatus = $derived(
     offeredRuns.length > 0 &&
       offeredRuns.every((item) => item.status === offeredRuns[0]?.status)
       ? statusWord(offeredRuns[0]?.status ?? '').toLowerCase()
       : undefined,
   );
+  const runPickHelper = $derived(runFull ? limitReached : undefined);
 </script>
 
 {#snippet description()}
@@ -345,8 +348,8 @@
      choice, as many as the lists offered, so What to sample and the button below it do not move. -->
 {#snippet placeholder()}
   <div class="picks">
-    {#each [{ label: 'Task Queues', description: `Up to ${maxStatusQueues}.`, count: queuePlaceholderRows }, { label: 'Exact Runs', description: `Up to ${maxStatusRuns}.`, count: runPlaceholderRows }] as group (group.label)}
-      <CheckboxGroup label={group.label} description={group.description}>
+    {#each [{ label: 'Task Queues', count: queuePlaceholderRows }, { label: 'Exact Runs', count: runPlaceholderRows }] as group (group.label)}
+      <CheckboxGroup label={group.label}>
         {#each { length: group.count } as _, row (row)}
           <span class="pick-placeholder">
             <Skeleton height="1rem" width={row % 2 === 0 ? '70%' : '50%'} />
@@ -445,7 +448,7 @@
             kind: 'table',
             labels: ['Task Queue', 'What it found'],
             rows: queuesShown,
-            row: [36.6, 109.1],
+            row: [36.6, 128.7],
           }}
         />
       </Section>
@@ -464,7 +467,7 @@
             kind: 'table',
             labels: ['Workflow ID', 'What it found'],
             rows: runsShown,
-            row: [36.5, 70.3],
+            row: [36.5, 89.75],
           }}
         />
       </Section>
@@ -727,7 +730,7 @@
           {#if queueNames.length > 0}
             <CheckboxGroup
               label="Task Queues"
-              description={`Pick up to ${maxStatusQueues}.${queueFull ? ' That is the limit; clear one to pick another.' : ''}`}
+              description={queueFull ? limitReached : undefined}
             >
               {#each queueNames as name (name)}
                 <Checkbox
@@ -743,10 +746,7 @@
             </CheckboxGroup>
           {/if}
           {#if offeredRuns.length > 0}
-            <CheckboxGroup
-              label="Exact Runs"
-              description={`Pick up to ${maxStatusRuns}.${sharedRunStatus === undefined ? '' : ` ${allAre(offeredRuns.length)} ${sharedRunStatus}.`}${runFull ? ' That is the limit; clear one to pick another.' : ''}`}
-            >
+            <CheckboxGroup label="Exact Runs" description={runPickHelper}>
               {#each offeredRuns as item (item.runId)}
                 <Checkbox
                   id={`pick-run-${item.runId}`}

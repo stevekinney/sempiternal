@@ -20,6 +20,30 @@ test('assertNoOverlap fails for two overlapping buttons', async ({ page }) => {
   await expect(assertNoOverlap(page)).rejects.toThrow(/overlapping controls/);
 });
 
+test('assertNoOverlap lets a control scrolled under a sticky bar be, and still fails the same overlap at the top of the page', async ({
+  page,
+}) => {
+  const bar =
+    '<header style="position:sticky;top:0;height:40px;background:#eee"><button>Menu</button></header>';
+  const rows =
+    '<div style="height:1500px"><button style="position:absolute;top:25px;height:30px">Row</button></div>';
+  await page.setContent(`<main>${bar}${rows}</main>`);
+  // At the top the row's button and the bar's button overlap, and that is a fault.
+  await expect(assertNoOverlap(page)).rejects.toThrow(/overlapping controls/);
+  await page.setContent(
+    `<main>${bar}<div style="height:1500px"><button style="position:absolute;top:1025px;height:30px">Row</button></div></main>`,
+  );
+  await page.evaluate(() => window.scrollTo(0, 1000));
+  // Scrolled, the same row sits partly beneath the pinned bar, which covers it by design.
+  await assertNoOverlap(page);
+  // Two controls that are both unpinned still overlap when the page is scrolled.
+  await page.setContent(
+    '<main><div style="height:3000px"><button style="position:absolute;left:10px;top:1010px;width:120px;height:40px">One</button><button style="position:absolute;left:60px;top:1020px;width:120px;height:40px">Two</button></div></main>',
+  );
+  await page.evaluate(() => window.scrollTo(0, 1000));
+  await expect(assertNoOverlap(page)).rejects.toThrow(/overlapping controls/);
+});
+
 test('the horizontal scroll check fails for a 2000 px wide child', async ({
   page,
 }) => {

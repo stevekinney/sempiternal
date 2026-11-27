@@ -38,11 +38,24 @@ function findProblems(): Finding[] {
       style.display !== 'none'
     );
   });
+  // A sticky header or a docked bar stays put while the page scrolls under it, so a control that has
+  // scrolled partly beneath one is covered by design, and where a scrolled page stops against it
+  // depends on the height of every row above, not on a fault in any of them. A page at its top has
+  // nothing scrolled under anything, so there the pinned bar is checked like any other control.
+  const pinned = (element: Element) => {
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      const position = getComputedStyle(node).position;
+      if (position === 'sticky' || position === 'fixed') return true;
+    }
+    return false;
+  };
+  const scrolled = window.scrollY > 0;
   for (let first = 0; first < interactive.length; first += 1) {
     for (let second = first + 1; second < interactive.length; second += 1) {
       const one = interactive[first] as Element;
       const other = interactive[second] as Element;
       if (one.contains(other) || other.contains(one)) continue;
+      if (scrolled && pinned(one) !== pinned(other)) continue;
       const a = one.getBoundingClientRect();
       const b = other.getBoundingClientRect();
       const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);

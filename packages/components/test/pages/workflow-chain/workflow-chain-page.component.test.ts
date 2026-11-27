@@ -50,7 +50,12 @@ suite('workflow chain page', () => {
       const { transport, calls } = chainOf(workflowId);
       const screen = await render(ChainHost, { transport, workflowId });
       await expect
-        .element(screen.getByRole('heading', { level: 1, name: workflowId }))
+        .element(
+          screen.getByRole('heading', {
+            level: 1,
+            name: `Workflow ${workflowId}`,
+          }),
+        )
         .toBeVisible();
       await expect
         .element(screen.getByText(`Run …000002`).first())

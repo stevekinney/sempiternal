@@ -83,7 +83,9 @@ test('[namespaces] a namespace being deleted shows Already deleting and no actio
   await expect(row.getByRole('button')).toHaveCount(0);
   await expect(row.getByRole('link')).toHaveCount(0);
   await expect(
-    page.getByRole('row', { name: /^lab/ }).getByRole('link', { name: 'lab' }),
+    page
+      .getByRole('row', { name: /^(Namespace )?lab/ })
+      .getByRole('link', { name: 'lab' }),
   ).toBeVisible();
 });
 
@@ -206,9 +208,9 @@ test('[namespaces] applying a reviewed delete sends the digest as the confirmati
     (request) => request.operation === 'plan.apply',
   )?.input as { confirm: string; plan: { digest: string } };
   expect(body.confirm).toBe(body.plan.digest);
-  await expect(page.getByRole('row', { name: /^lab/ })).toContainText(
-    'Already deleting',
-  );
+  await expect(
+    page.getByRole('row', { name: /^(Namespace )?lab/ }),
+  ).toContainText('Already deleting');
 });
 
 test('[namespaces] an action held back by a capability result is disabled and gives the reason', async ({

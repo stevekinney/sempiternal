@@ -342,7 +342,11 @@
   {/snippet}
 </PageHeader>
 
-{#snippet identifier()}<code class="identifier">{activityId}</code>{/snippet}
+{#snippet identifier()}<span class="kind">Activity</span><code
+    class="identifier"
+  >
+    {activityId}
+  </code>{/snippet}
 
 {#if description !== undefined && phase !== undefined}
   <Text
@@ -525,6 +529,13 @@
     position: absolute;
     inset-block-start: 0.3rem;
     inset-inline-start: 0;
+  }
+  .kind {
+    display: block;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-normal);
+    line-height: var(--cinder-leading-snug);
   }
   .identifier {
     font-family: var(--cinder-font-mono);

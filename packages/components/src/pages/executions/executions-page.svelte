@@ -579,7 +579,7 @@
           labels: ['Workflow ID', 'Run', 'Type', 'Status', 'Duration'],
           rows: pageSize,
           // The stacked card is 142px; on a touch screen its Run and Type links take room, 191.5px.
-          row: [40.5, 142, 191.5],
+          row: [40.5, 162.1, 211.6],
           selectable: true,
           widths: ['22%', '19%', '15%', '22%', '18%'],
           align: ['start', 'start', 'start', 'start', 'end'],
@@ -612,7 +612,7 @@
             <div class="select-all">
               <Checkbox
                 id="select-all-runs"
-                label={`Select all ${rows.length} runs shown`}
+                label="Select all runs shown"
                 checked={selected.length === rows.length}
                 indeterminate={selected.length > 0 &&
                   selected.length < rows.length}
@@ -676,10 +676,12 @@
             </Footnote>
           {/if}
         </div>
+        <!-- The headline above states how many runs match, so the footer counts only while there is
+             more to load, beside the button that loads it. -->
         <LoadMore
           hasMore={cursor !== undefined}
           loadedCount={rows.length}
-          {...matchingCount === undefined
+          {...matchingCount === undefined || cursor === undefined
             ? {}
             : { totalCount: Math.max(matchingCount, rows.length) }}
           countNoun="runs"
@@ -796,6 +798,22 @@
         .cinder-table__header-cell--selection
     ) {
     display: none;
+  }
+  /* A stacked card has no header row and Cinder draws its title with no label. The title is a
+     Workflow ID, so it says so, in the column's own header text above it. Generated content, so it
+     stays outside the title's clamp and the text its tooltip carries. */
+  .page
+    :global(
+      .cinder-table[data-cinder-stack-card]
+        .cinder-table__body
+        .cinder-table__cell[data-cinder-stack-title]::before
+    ) {
+    content: attr(data-cinder-stack-label);
+    display: block;
+    color: var(--cinder-text-muted);
+    font-family: var(--cinder-font-sans);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-normal);
   }
   code {
     font-family: var(--cinder-font-mono);

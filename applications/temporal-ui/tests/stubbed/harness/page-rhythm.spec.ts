@@ -167,6 +167,27 @@ test('[harness] R6 fails on two buttons for one action and on an empty group, wi
   await assertPageRhythm(browser, ['R6']);
 });
 
+test('[harness] R7 fails on a monospace title with no kind beside it and passes once the kind is in words', async ({
+  page: browser,
+}) => {
+  const titled = (heading: string) => `<!doctype html><main>${heading}</main>`;
+  await browser.setContent(
+    titled('<h1><code style="font-family:monospace">m3-slice-demo</code></h1>'),
+  );
+  await expect(assertPageRhythm(browser, ['R7'])).rejects.toThrow(
+    /identifier with no kind/,
+  );
+  await browser.setContent(
+    titled(
+      '<h1><span style="display:block">Workflow</span><code style="font-family:monospace">m3-slice-demo</code></h1>',
+    ),
+  );
+  await assertPageRhythm(browser, ['R7']);
+  // A title in words needs no kind.
+  await browser.setContent(titled('<h1>Namespaces</h1>'));
+  await assertPageRhythm(browser, ['R7']);
+});
+
 test('[harness] R1b fails on a rail that stacks 28px under the content and passes at the section step, and leaves a rail beside the content alone', async ({
   page: browser,
 }) => {
