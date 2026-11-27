@@ -590,6 +590,16 @@
   :global([id$='-attribute-listbox'] .cinder-combobox__option-label) {
     font-family: var(--cinder-font-mono);
   }
+  /* Under a finger each listed attribute is 44px tall (gap:combobox-option-touch: Cinder's option
+     row is its tight padding around one line, about 33px, with no touch height of its own). The
+     label pads itself to the height the row's own padding leaves, so the whole row is the target and the rule stays
+     the one listed above. */
+  @media (max-width: 639px) {
+    :global([id$='-attribute-listbox'] .cinder-combobox__option-label) {
+      display: block;
+      padding-block: calc((2.75rem - 2 * var(--cinder-space-1-5) - 1lh) / 2);
+    }
+  }
   @media (min-width: 640px) {
     .fields {
       grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);

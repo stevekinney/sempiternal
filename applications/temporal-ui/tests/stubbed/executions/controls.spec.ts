@@ -216,6 +216,16 @@ test.describe('on a wide screen', () => {
           };
     });
     expect(cut).toEqual({ overflows: true, ellipsis: 'ellipsis' });
+    // A short chip keeps its whole text beside the wide one: only the chip wider than 10rem gives way.
+    const short = await row
+      .getByRole('button', { name: /^Edit filter Status/ })
+      .evaluate((button) => {
+        const value = button.querySelector('.shown');
+        return value === null
+          ? undefined
+          : value.scrollWidth <= value.clientWidth;
+      });
+    expect(short).toBe(true);
     // Only the label gives way: the remove control and its cross keep the size an uncapped chip has.
     const crosses = await row
       .getByRole('button', { name: /^Remove filter/ })
@@ -684,8 +694,10 @@ test.describe('on a phone', () => {
     const found = await box(dialog);
     // Docked to the bottom edge of the viewport.
     expect(found.y + found.height).toBeGreaterThan(844 - 4);
-    // With an attribute chosen, so Cinder's own list of attribute rows is not open: its rows are 33px
-    // under a touch (gap:combobox-option-touch), which is Cinder's to fix.
+    // The list of attribute rows is open here: each row is 44px under a touch (gap:combobox-option-touch).
+    await dialog.getByRole('combobox', { name: 'Attribute' }).click();
+    await expect(page.getByRole('option').first()).toBeVisible();
+    await assertTouchTargets(page);
     await dialog.getByRole('combobox', { name: 'Attribute' }).fill('Region');
     await page.getByRole('option', { name: /^Region\b/ }).click();
     await expect(dialog.getByRole('textbox', { name: 'Value' })).toBeVisible();
@@ -737,6 +749,12 @@ test.describe('without JavaScript', () => {
       if (viewport.width < 640) {
         expect(Math.abs(lines - Math.round(lines))).toBeLessThan(0.05);
       }
+      // Without script there is no sheet to read the rest in, so the box shows every line of the
+      // query: it is capped to two lines only once the app runs.
+      const hidden = await field.evaluate(
+        (node) => node.scrollHeight - node.clientHeight,
+      );
+      expect(hidden).toBeLessThanOrEqual(1);
     });
   }
 });

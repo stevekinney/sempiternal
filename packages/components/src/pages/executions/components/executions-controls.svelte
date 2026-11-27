@@ -213,6 +213,8 @@
   let filtersElement = $state<HTMLElement | null>(null);
   let chipElements = $state<Record<string, HTMLElement | null>>({});
   let measured = $state(false);
+  // The applied chips wider than 10rem: only these give way when the row is short of room.
+  let wide = $state<string[]>([]);
   // A row too narrow to give every applied chip a readable width, and Add filter its own, wraps.
   let wrapped = $state(false);
   function fit() {
@@ -225,13 +227,20 @@
     const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 8;
     const all = [...row.querySelectorAll<HTMLElement>('[data-chip]')];
     const fixed = all.filter((chip) => chip.dataset.chip !== 'shortcut');
-    // Each applied chip keeps at least the width its style gives it (the 8rem in `.filters .applied`).
+    // Each applied chip keeps its own width up to 10rem and a wider one gives way down to 10rem
+    // (`.filters .applied[data-wide]`), so a short chip is never cut beside a wide one.
     const rem =
       Number.parseFloat(getComputedStyle(document.documentElement).fontSize) ||
       16;
     const added = fixed.find((chip) => chip.dataset.chip === 'add');
+    const widest = fixed
+      .filter((chip) => chip !== added && chip.offsetWidth > 10 * rem)
+      .map((chip) => chip.dataset.chipKey ?? '');
+    if (widest.join() !== wide.join()) wide = widest;
     const least =
-      (fixed.length - 1) * 8 * rem +
+      fixed
+        .filter((chip) => chip !== added)
+        .reduce((sum, chip) => sum + Math.min(chip.offsetWidth, 10 * rem), 0) +
       (added?.offsetWidth ?? 0) +
       gap * Math.max(fixed.length - 1, 0);
     if (least > row.clientWidth) {
@@ -356,6 +365,12 @@
   const seen = (element: HTMLElement | null) =>
     !!element && element.getClientRects().length > 0;
   let queryBox: HTMLElement | null = $state(null);
+  // The phone's two-line cap on the query box starts once the app runs: the sheet that holds the
+  // rest of the text needs script, so the page drawn without it shows the whole query.
+  let ready = $state(false);
+  $effect(() => {
+    ready = true;
+  });
   function show(next: Mode, event: Event | HTMLElement | null) {
     mode = next;
     const target =
@@ -551,6 +566,7 @@
     data-chip="applied"
     data-chip-key={item.key}
     data-applied=""
+    data-wide={wide.includes(item.key) ? '' : undefined}
     data-static={item.kind === 'view' ? '' : undefined}
   >
     {#if item.kind === 'view'}
@@ -681,6 +697,7 @@
         class="query"
         bind:this={queryBox}
         data-applied={items.length ? '' : undefined}
+        data-capped={ready && items.length ? '' : undefined}
       >
         <Textarea
           id="visibility-query"
@@ -960,12 +977,16 @@
     flex-wrap: nowrap;
   }
   .filters .applied {
-    flex: 0 var(--applied-shrink, 1) auto;
+    flex: 0 0 auto;
     min-inline-size: 0;
     max-inline-size: var(--applied-maximum, 100%);
   }
-  .filters[data-measured]:not([data-wrapped]) .applied {
-    min-inline-size: 8rem;
+  /* Only a chip wider than 10rem gives way, so a short chip keeps its whole text beside a wide one. */
+  .filters .applied[data-wide] {
+    flex-shrink: var(--applied-shrink, 1);
+  }
+  .filters[data-measured]:not([data-wrapped]) .applied[data-wide] {
+    min-inline-size: 10rem;
   }
   .chip-text {
     min-inline-size: 0;
@@ -1132,13 +1153,14 @@
       display: block;
     }
     /* The query is the main field and a text field, so it is drawn at the touch height itself, and
-       with filters applied it stops at two lines and scrolls inside: the sheet has the whole text. */
+       with filters applied it stops at two lines and scrolls inside once the app runs: the sheet has the whole
+       text, and the page drawn without script has no sheet, so there the box shows every line. */
     .query {
       --query-minimum: var(--cinder-touch-target-min, 2.75rem);
     }
     /* Two whole lines and no more: the box has no bottom padding while it is capped, or the top of
        a third line would show in it. Its border and top padding are all that is added to the lines. */
-    .query[data-applied] {
+    .query[data-capped] {
       --query-pad-end: 0px;
       --query-maximum: calc(
         2 * var(--cinder-text-sm) * var(--cinder-leading-normal) +

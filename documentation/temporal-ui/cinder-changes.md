@@ -80,6 +80,7 @@ The number of bridges is held, not only listed: `cinder-overrides.budget.json` c
 - [gap:empty-state-action] `EmptyState` centres its title and sentence but ends its action row at the trailing edge of the words' measure, so a lone action sits right of centre under centred words (`empty-state.css`, line 106).
 - [gap:segmented-control-touch-clip] A `SegmentedControl` scrolls sideways, which clips the 44px hit area Cinder draws around an option to the painted box, so under a touch an option reaches only its painted height (`segmented-control.css`, line 47). The shell's coarse-pointer set widens the option; the Executions kinds make theirs a finger tall.
 - [gap:combobox-mono] `Combobox` has no way to draw an option's label in the identifier face: its `code` option draws a second, small identifier after the label, not the label itself (`combobox.svelte`, line 770).
+- [gap:combobox-option-touch] `Combobox`'s listed option is its tight row padding around one line, about 33px tall on a phone, with no touch height of its own (`_row-item.css`, line 13). The Add filter list is the longest one a finger meets, so its rows are 44px under 640px, through the one rule listed under `add-filter.svelte`. The upstream issue is the coordinator's to file in COR with a native blocked-by relation.
 - [gap:drawer-review-layout] `Drawer` has no sizes for a review beside a list (a panel a little wider than `sm`, a sheet at the viewport width), a header padding that matches its sides, a close control that steps aside for the title's own, or a body that takes focus without a ring and sizes to its content.
 - [gap:button-row-layout] A `Button` in a flex row shrinks and its label wraps; the action row and the drawer's close X hold their size.
 - [gap:button-current-state] `Button` has no current (selected) appearance for the row's review opener.
@@ -230,7 +231,7 @@ The number of bridges is held, not only listed: `cinder-overrides.budget.json` c
 
 ### packages/components/src/pages/executions/components/add-filter.svelte
 
-- `[id$='-attribute-listbox'] .cinder-combobox__option-label`: An attribute is an identifier, so each listed name is drawn in the identifier face (gap:combobox-mono)
+- `[id$='-attribute-listbox'] .cinder-combobox__option-label`: An attribute is an identifier, so each listed name is drawn in the identifier face, and under 640px each row is 44px tall because Cinder's option row has no touch height (gap:combobox-mono gap:combobox-option-touch)
 
 ### packages/components/src/pages/executions/components/executions-controls.svelte
 

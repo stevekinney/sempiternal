@@ -493,9 +493,9 @@ The owner approved the redesign of the control area above the Executions rows on
 | R15 | The empty state's action is centred under its text | `controls.spec.ts` (an empty state centres its action) |
 | R16 | Phone cards: the checkbox is on the Workflow ID line and no line holds only a checkbox | `controls.spec.ts` (a card holds its checkbox) |
 | R17 | Height budget with no filters: 240px or less at 1280, 300px or less at 390, from the viewport top to the table top | `controls.spec.ts` (the budget, wide and phone) |
-| R18 | 44px touch targets at 390 on every control, below the fold included | `controls.spec.ts` (every control reaches 44px), and the touch checks every route runs |
+| R18 | 44px touch targets at 390 on every control, below the fold included | `controls.spec.ts` (every control reaches 44px, and the Add filter sheet with its attribute list open: each listed row is 44px under 640px, `gap:combobox-option-touch`), and the touch checks every route runs |
 | R19 | Escape closes each popover in one press and returns focus to its opener; Delete lands on the next chip; an add lands on the new chip; the last removal lands on Add filter | `controls.spec.ts` (Escape; Delete) |
-| R20 | The no-JavaScript first paint shows the query with no clipping or overflow at 390 and 1280, and the box ends on a whole line | `controls.spec.ts` (without JavaScript) |
+| R20 | The no-JavaScript first paint shows the whole query with no clipping or overflow at 390 and 1280: the two-line cap on a phone applies only once the app runs, because the page without script has no sheet to read the rest in | `controls.spec.ts` (without JavaScript: the box has no hidden lines) |
 | R21 | Batches' Add filter uses the same markup and behaviour | Open, carried by M4-A: the Batches page and its design-audit rows are that milestone's, and a page without them fails `check:ui`, so the row cannot be met before it. It is not met and not waived; the owner decides whether to hold the redesign for it. The add flow is one component, `components/add-filter.svelte`, for that page to use |
 | R22 | No horizontal scroll at 320, 390, 768, 1280 and 1920, light and dark | `controls.spec.ts` (nothing scrolls sideways) |
 
