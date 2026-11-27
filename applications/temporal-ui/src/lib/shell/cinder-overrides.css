@@ -65,7 +65,7 @@
 
     /* A breadcrumb trail, and the text of a table cell Cinder cuts (every `content` column of a
        sized table), clip their overflow so a long value ends in an ellipsis, which also clips the
-       height of a link's or a button's touch area. They still clip sideways. */
+       height of a link's or a button's touch area. They still clip sideways. Cinder fix: COR-2808. */
     .cinder-payload-inspector__header .cinder-segmented-control,
     .cinder-payload-inspector__header .cinder-segmented-control-container,
     .cinder-breadcrumbs__list,
