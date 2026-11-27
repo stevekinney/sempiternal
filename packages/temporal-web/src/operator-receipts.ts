@@ -1,8 +1,16 @@
 import { defaultOperatorDirectory } from './operator-configuration.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { link, lstat, mkdir, open, opendir, unlink } from 'node:fs/promises';
-import { join } from 'node:path';
+import {
+  link,
+  lstat,
+  mkdir,
+  open,
+  opendir,
+  rename,
+  unlink,
+} from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { protocolVersion, startReceiptSchema } from './protocol.js';
 import { TemporalOperationError } from './protocol.js';
@@ -14,7 +22,6 @@ import type { CallContext } from './server/execute.js';
 import { workflowOperations } from './workflow.js';
 
 export { startReceiptSchema };
-type StartReceipt = z.infer<typeof startReceiptSchema>;
 export type OperatorEnvelope = OperationEnvelope<unknown>;
 type Target = {
   context: string;
@@ -133,6 +140,73 @@ const storedRequest = z.strictObject({
 /** How many receipt files a listing reads at once. */
 const listReadConcurrency = 16;
 
+/** How many receipts one namespace may hold before a listing refuses and points to the exact ID. */
+const listReceiptLimit = 2000;
+
+/**
+ * Start receipts live in one directory per namespace, named by the namespace's digest, so a
+ * listing reads only its own namespace's files and never the whole store's history. The digest
+ * keeps any namespace name a safe single path segment.
+ */
+export function namespaceDirectory(directory: string, namespace: string) {
+  return join(directory, 'by-namespace', digest('namespace', namespace));
+}
+
+/** Create a namespace's receipt directory and check that every level of it is private. */
+async function privateNamespaceDirectory(directory: string, namespace: string) {
+  const leaf = namespaceDirectory(directory, namespace);
+  await mkdir(leaf, { recursive: true, mode: 0o700 });
+  for (const path of [directory, dirname(leaf), leaf])
+    if (!(await checkDirectory(path)))
+      throw new Error('Receipt directory disappeared before write');
+  return leaf;
+}
+
+const adopting = new Map<string, Promise<void>>();
+
+/**
+ * Receipts written before the per-namespace layout sit beside each other in the store's own
+ * directory. Each is moved, once per process, into its namespace's directory (an acceptance first,
+ * so a request is never left without one that exists), and an unreadable file stays where it is.
+ */
+export function adoptFlatReceipts(directory: string): Promise<void> {
+  const known = adopting.get(directory);
+  if (known) return known;
+  const adoption = (async () => {
+    if (!(await checkDirectory(directory))) return;
+    const names = new Set<string>();
+    for await (const entry of await opendir(directory))
+      if (
+        entry.isFile() &&
+        /^[0-9a-f]{64}(\.accepted)?\.json$/.test(entry.name)
+      )
+        names.add(entry.name);
+    for (const name of names) {
+      if (name.endsWith('.accepted.json')) continue;
+      const record = await readReceipt(join(directory, name)).then(
+        (raw) => storedRequest.safeParse(raw),
+        () => undefined,
+      );
+      if (!record?.success) continue;
+      const target = await privateNamespaceDirectory(
+        directory,
+        record.data.target.namespace,
+      );
+      const accepted = name.replace(/\.json$/, '.accepted.json');
+      for (const moved of names.has(accepted) ? [accepted, name] : [name])
+        await rename(join(directory, moved), join(target, moved)).catch(
+          (error: unknown) => {
+            if (!hasCode(error, 'ENOENT')) throw error;
+          },
+        );
+    }
+  })();
+  adopting.set(directory, adoption);
+  // A failure is not remembered: the next call tries again.
+  adoption.catch(() => adopting.delete(directory));
+  return adoption;
+}
+
 /** Install scoped metadata reads for Workflow starts already persisted by this host. */
 export function installStoredReceipts(store: StartReceiptStore) {
   const { get, list } = storedReceiptOperations;
@@ -152,8 +226,9 @@ export function installStoredReceipts(store: StartReceiptStore) {
     context: CallContext,
   ): Promise<StoredStartReceipt | undefined> {
     context.signal.throwIfAborted();
+    const receiptDirectory = namespaceDirectory(store.directory, namespace);
     const raw = await readReceipt(
-      join(store.directory, `${operationId}.json`),
+      join(receiptDirectory, `${operationId}.json`),
     ).catch((error: unknown) => {
       if (!hasCode(error, 'ENOENT')) throw error;
     });
@@ -173,7 +248,7 @@ export function installStoredReceipts(store: StartReceiptStore) {
     )
       throw new Error('Receipt identity does not match its stored request');
     const accepted = await readReceipt(
-      join(store.directory, `${operationId}.accepted.json`),
+      join(receiptDirectory, `${operationId}.accepted.json`),
     ).catch((error: unknown) => {
       if (!hasCode(error, 'ENOENT')) throw error;
     });
@@ -216,6 +291,7 @@ export function installStoredReceipts(store: StartReceiptStore) {
   return [
     installOperation(get, async ({ namespace, operationId }, context) => {
       requireOwner(context, get.descriptor.id);
+      await adoptFlatReceipts(store.directory);
       const receipt = (await checkDirectory(store.directory))
         ? await summarize(operationId, namespace, context)
         : undefined;
@@ -230,39 +306,40 @@ export function installStoredReceipts(store: StartReceiptStore) {
     }),
     installOperation(list, async ({ namespace, after, limit }, context) => {
       requireOwner(context, list.descriptor.id);
+      await adoptFlatReceipts(store.directory);
       if (!(await checkDirectory(store.directory))) return { receipts: [] };
-      const directory = await opendir(store.directory).catch(
-        (error: unknown) => {
-          if (hasCode(error, 'ENOENT')) return undefined;
-          throw error;
-        },
-      );
+      const own = namespaceDirectory(store.directory, namespace);
+      if (!(await checkDirectory(own))) return { receipts: [] };
+      const directory = await opendir(own).catch((error: unknown) => {
+        if (hasCode(error, 'ENOENT')) return undefined;
+        throw error;
+      });
       if (!directory) return { receipts: [] };
       const ids: string[] = [];
       let scanned = 0;
       for await (const entry of directory) {
         context.signal.throwIfAborted();
-        if (++scanned > 2000)
+        // Only a start's own file counts: its acceptance beside it is the same receipt.
+        if (!entry.isFile() || !/^[0-9a-f]{64}\.json$/.test(entry.name))
+          continue;
+        if (++scanned > listReceiptLimit)
           throw new TemporalOperationError({
             code: 'CONFLICT',
             operationId: list.descriptor.id,
             message:
-              'The receipt directory exceeds the bounded listing limit. Read a receipt by its exact ID.',
+              'This namespace holds more receipts than a listing reads. Read a receipt by its exact ID.',
             outcome: 'not-dispatched',
             retry: 'do-not-retry',
           });
-        if (entry.isFile() && /^[0-9a-f]{64}\.json$/.test(entry.name)) {
-          const operationId = entry.name.slice(0, -5);
-          if (after === undefined || operationId > after) ids.push(operationId);
-        }
+        const operationId = entry.name.slice(0, -5);
+        if (after === undefined || operationId > after) ids.push(operationId);
       }
       const receipts: StoredStartReceipt[] = [];
       const ordered = ids.sort();
-      // Every receipt in the directory is read, whichever namespace it belongs to, so a store with
-      // a long history is a long list of small files. Reading them one after another made a page
-      // load grow with that history (and with the number of namespaces listed in turn); a bounded
-      // number are read together instead, and the answer is taken in the same sorted order, so the
-      // page, the cursor and the limit mean what they always did.
+      // Only this namespace's receipts are read, so a page load grows with this namespace's history
+      // and not with the whole store's. A bounded number are read together, and the answer is
+      // taken in the same sorted order, so the page, the cursor and the limit mean what they
+      // always did.
       for (
         let start = 0;
         start < ordered.length;
@@ -318,8 +395,12 @@ export async function runWithStartReceipt(options: {
     endpoint: options.endpoint,
     fingerprint: digest(options.input),
   };
-  const requestPath = join(options.directory, operationId + '.json');
-  const acceptedPath = join(options.directory, operationId + '.accepted.json');
+  const receiptDirectory = namespaceDirectory(
+    options.directory,
+    target.namespace,
+  );
+  const requestPath = join(receiptDirectory, operationId + '.json');
+  const acceptedPath = join(receiptDirectory, operationId + '.accepted.json');
   function fail(
     code: 'CONFLICT' | 'INTERNAL' | 'CANCELED' | 'UNKNOWN_OUTCOME',
     message: string,
@@ -341,7 +422,9 @@ export async function runWithStartReceipt(options: {
     };
   }
   try {
-    await persist(options.directory, requestPath, record);
+    await adoptFlatReceipts(options.directory);
+    await privateNamespaceDirectory(options.directory, target.namespace);
+    await persist(receiptDirectory, requestPath, record);
   } catch (error) {
     if (!hasCode(error, 'EEXIST'))
       return fail(
@@ -421,7 +504,7 @@ export async function runWithStartReceipt(options: {
   const accepted = { ...receipt, runId: data.execution.runId };
   try {
     try {
-      await persist(options.directory, acceptedPath, {
+      await persist(receiptDirectory, acceptedPath, {
         receipt: accepted,
         data,
       });

@@ -107,7 +107,7 @@ Use `workflow metadata`, `workflow stack-trace`, or `workflow trace` with `--wor
 
 ## Recover operation receipts
 
-Use `temporal receipt get --input '{"namespace":"default","operationId":"..."}'` to inspect a persisted Workflow start receipt. `receipt list` accepts the namespace and optional `limit` and `after` cursor. CLI and STDIO MCP use the same private `--receipt-directory` and connection scope. A recorded acceptance carries `evidence: "local-receipt"`. A receipt remains `unconfirmed` when the client never recorded the Run that accepted the request.
+Use `temporal receipt get --input '{"namespace":"default","operationId":"..."}'` to inspect a persisted Workflow start receipt. `receipt list` accepts the namespace and optional `limit` and `after` cursor. CLI and STDIO MCP use the same private `--receipt-directory` and connection scope. Receipts are stored in one directory per namespace under `by-namespace`, so a listing reads only its own namespace, up to 2000 receipts; beyond that, read a receipt by its exact ID. Receipts an earlier version wrote beside each other in the receipt directory are moved into their namespace's directory the first time the directory is used. A recorded acceptance carries `evidence: "local-receipt"`. A receipt remains `unconfirmed` when the client never recorded the Run that accepted the request.
 
 Use `receipt reconcile` or `temporal_receipt_reconcile` with a typed `receipt` to read evidence for an exact Workflow Run, Update ID, or batch job ID. The command performs reads only. A Workflow start receipt without a known Run ID stays unresolved. Describing a Run or batch shows its observed state and does not prove that a particular request caused it.
 
