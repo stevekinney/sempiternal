@@ -300,6 +300,12 @@
   .gate:empty {
     display: none;
   }
+  /* Cinder centres an empty state's title and sentence but ends its action row at the trailing edge
+     of the words' measure, so a lone action sits right of centre under centred words. The action is
+     centred with them (gap-empty-state-action). */
+  .gate :global(.cinder-empty-state-action) {
+    justify-content: center;
+  }
   /* A placeholder row is as tall as the row it stands for: the table's own row padding is 17px
      above and below the content, so the cell holds the rest. */
   .cell {

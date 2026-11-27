@@ -54,7 +54,8 @@
 //                  with its own padding (Cinder's `flush` option removes it) fails. Measured at 390
 //                  and 1280, in the rail and the Timeline as in the column.
 //
-// Exemptions are named and dated in `exemptions` below, and each carries its reason. R8 also reads
+// An exemption is named and dated in `exemptions` below, and carries its reason; none is recorded now,
+// so every rule measures every part of every route. R8 also reads
 // as one fact a list's one item (the item of a list of one is the rail's value said twice, one of
 // several is a pointer), leaves out a review drawer, and leaves out the server's own words (quoted
 // or after an "error:" or "failed:" label). Those are its only exemptions, and the rail-pointer one
@@ -76,22 +77,15 @@ export type RhythmRule =
  * Parts of a route that a rule does not measure yet, each named, dated and explained, so nothing is
  * exempt silently. A selector is matched inside the page's main column.
  */
-export const exemptions: readonly {
+export type RhythmExemption = {
   routeId: string;
   rules: readonly RhythmRule[];
   selector: string;
   recorded: string;
   reason: string;
-}[] = [
-  {
-    routeId: 'executions',
-    rules: ['R1b', 'R1c', 'R3', 'R4', 'R6'],
-    selector: '.cinder-filter-bar, .cinder-segmented-control-container',
-    recorded: '2026-11-26',
-    reason:
-      'The segments and the filter bar above the Executions table are being redesigned in the design prototype; they are measured again when that redesign lands. The saved views section above them is measured.',
-  },
-];
+};
+/** None is recorded: the Executions control area, the last part of any route, is measured by every rule. */
+export const exemptions: readonly RhythmExemption[] = [];
 
 /**
  * What each status word of the status model (`statusTones`, the one map of every word a badge
@@ -1154,9 +1148,10 @@ export async function assertPageRhythm(
   page: Page,
   rules: RhythmRule[],
   routeId?: string,
+  recorded: readonly RhythmExemption[] = exemptions,
 ): Promise<void> {
   const exempt: Record<string, string[]> = {};
-  for (const entry of exemptions)
+  for (const entry of recorded)
     if (entry.routeId === routeId)
       for (const rule of entry.rules)
         (exempt[rule] ??= []).push(entry.selector);

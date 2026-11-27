@@ -1,7 +1,7 @@
-// Builds one Visibility predicate from a Search Attribute, an operator that suits its type, and a
-// value. A type decides which operators exist: a keyword can start with a prefix, a number can sit
-// between two, a boolean can only be true or false, and an attribute of a type this page does not
-// know gets the least, with its value sent as written.
+// What a Search Attribute's type allows. A type decides which operators exist: a keyword can start
+// with a prefix, a number can sit between two, a boolean can only be true or false, and an
+// attribute of a type this page does not know gets the least, with its value sent as written.
+// `query-parts.ts` reads and writes the query through these.
 
 export type AttributeType =
   | 'text'
@@ -122,65 +122,6 @@ export function attributeEntries(reported: {
     ...group(reported.systemAttributes, 'System'),
     ...group(reported.customAttributes, 'This namespace'),
   ];
-}
-
-const quote = (type: AttributeType, value: string) =>
-  type === 'integer' || type === 'double' || type === 'boolean'
-    ? value.trim()
-    : `'${value.trim().replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
-
-/** The Visibility predicate for one attribute, operator and value; undefined while a value is missing. */
-export function clause(
-  name: string,
-  type: AttributeType,
-  chosen: Operator,
-  first: string,
-  second: string,
-): string | undefined {
-  if (chosen.needs === 'none') return `${name} ${chosen.value}`;
-  if (!first.trim()) return undefined;
-  if (chosen.needs === 'two')
-    return second.trim()
-      ? `${name} BETWEEN ${quote(type, first)} AND ${quote(type, second)}`
-      : undefined;
-  if (chosen.needs === 'list') {
-    const parts = first
-      .split(',')
-      .map((part) => part.trim())
-      .filter(Boolean);
-    return parts.length
-      ? `${name} ${chosen.value} (${parts.map((part) => quote(type, part)).join(', ')})`
-      : undefined;
-  }
-  return `${name} ${chosen.value} ${quote(type, first)}`;
-}
-
-/** A sentence for the first problem in the value a clause would carry, or undefined when it can be built. */
-export function clauseProblem(
-  type: AttributeType,
-  chosen: Operator,
-  first: string,
-  second: string,
-): string | undefined {
-  if (chosen.needs === 'none') return undefined;
-  if (chosen.needs === 'two' && (!first.trim() || !second.trim()))
-    return 'Enter both ends of the range';
-  if (chosen.needs === 'list' && !first.split(',').some((part) => part.trim()))
-    return 'Enter at least one value, separated by commas';
-  if (!first.trim()) return 'Enter a value';
-  const numbers = chosen.needs === 'list' ? first.split(',') : [first, second];
-  const checked = chosen.needs === 'two' ? numbers : numbers.slice(0, 1);
-  const values = (chosen.needs === 'list' ? numbers : checked)
-    .map((part) => part.trim())
-    .filter(Boolean);
-  if (type === 'integer' && values.some((value) => !/^-?\d+$/.test(value)))
-    return 'An integer is a whole number';
-  if (
-    (type === 'double' || type === 'integer') &&
-    values.some((value) => !Number.isFinite(Number(value)))
-  )
-    return 'Enter a number';
-  return undefined;
 }
 
 /**

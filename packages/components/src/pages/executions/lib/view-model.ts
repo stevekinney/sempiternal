@@ -7,6 +7,12 @@ export const viewNamePattern = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const viewNameProblem =
   'Use lowercase letters, digits and dashes, starting with a letter or digit, up to 64 long';
 
+/** A view's name is a slug for files and links; people read a title made from it: `recent-failures` is "Recent failures". */
+export const viewTitle = (name: string) =>
+  name === ''
+    ? ''
+    : `${name.charAt(0).toUpperCase()}${name.slice(1).replace(/-/g, ' ')}`;
+
 /** The two views every host ships, read-only. */
 export const builtInViewNames: readonly string[] = [
   'recent-failures',

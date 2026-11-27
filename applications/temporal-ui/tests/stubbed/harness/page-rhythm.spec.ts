@@ -425,10 +425,20 @@ test('[harness] a named, dated exemption skips only the part of the route it nam
   const body =
     '<div class="cinder-filter-bar" style="margin-top:24px"><div style="display:flex;align-items:end"><button class="cinder-button" style="height:40px">Go</button><span style="height:10px">x</span></div></div>';
   await browser.setContent(stack(body));
-  await expect(assertPageRhythm(browser, ['R4'], 'attention')).rejects.toThrow(
-    /align-items/,
-  );
-  await assertPageRhythm(browser, ['R4'], 'executions');
+  const recorded = [
+    {
+      routeId: 'example',
+      rules: ['R4'],
+      selector: '.cinder-filter-bar',
+      recorded: '2026-11-26',
+      reason:
+        'A part of a route that is not measured yet, for this check only.',
+    },
+  ] as const;
+  await expect(
+    assertPageRhythm(browser, ['R4'], 'example', []),
+  ).rejects.toThrow(/align-items/);
+  await assertPageRhythm(browser, ['R4'], 'example', recorded);
 });
 
 test('[harness] R8 fails on an Event number said twice in the view, a citation included, and passes when it is said once', async ({

@@ -9,10 +9,10 @@
     Checkbox,
     DataTable,
     DockedActionBar,
-    FilterBar,
     Link,
     LoadMore,
     PageHeader,
+    Skeleton,
     Text,
   } from '@lostgradient/cinder';
   import type {
@@ -20,13 +20,13 @@
     DataTableColumn,
     DataTableRow,
   } from '@lostgradient/cinder';
-  import { untrack, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import {
     createWorkflowSearchResource,
     getTemporalTransport,
   } from 'temporal-svelte';
-  import { referenceKey, type OperationError } from 'temporal-web';
+  import type { OperationError } from 'temporal-web';
   import ErrorMessage from '../../components/error-message.svelte';
   import Footnote from '../../components/footnote.svelte';
   import ReadFailure from '../../components/read-failure.svelte';
@@ -39,14 +39,15 @@
     exceedsBatchLimit,
     maximumBatchSelection,
   } from '../../lib/batch-selection.js';
+  import { localTime } from '../../lib/time.js';
   import { createCommandOperation } from '../../resources/command-operation.svelte.js';
   import { createReadOperation } from '../../resources/read-operation.svelte.js';
   import { createGatedRead } from './resources/gated-read.svelte.js';
   import EnrichmentCell from './components/enrichment-cell.svelte';
-  import SavedViewsBar from './components/saved-views-bar.svelte';
+  import ExecutionsControls from './components/executions-controls.svelte';
   import StartWorkflowDialog from './components/start-workflow-dialog.svelte';
   import StandaloneList from './components/standalone-list.svelte';
-  import TypedFilter from './components/typed-filter.svelte';
+  import ViewsControls from './components/views-controls.svelte';
   import { countDetails, describeDetail } from './lib/enrichment.js';
   import {
     pinnedVersions,
@@ -55,7 +56,17 @@
     toRow,
     type ExecutionRow,
   } from './lib/execution-rows.js';
-  import { attributeEntries } from './lib/query-clauses.js';
+  import { viewTitle } from './lib/view-model.js';
+  import {
+    attributeEntries,
+    unreportedAttributes,
+  } from './lib/query-clauses.js';
+  import {
+    catalogFor,
+    chipsOf,
+    parseQuery,
+    serializeParts,
+  } from './lib/query-parts.js';
   import type { StartSummary } from './lib/start-form.js';
   import {
     createSearchNavigation,
@@ -120,12 +131,10 @@
   $effect(() => viewRun.activate());
   $effect(() => () => search.dispose());
 
-  // The query in the filter. It follows the address, or the view that is open, until it is typed in.
-  let draft = $state('');
+  // The query in the box. It is the address's query, or the one the open view runs, so the server's
+  // first paint already shows it; typing in the box or a chip changes the address, which leaves the
+  // view.
   const viewQuery = $derived(viewRun.view?.preset.criteria.query);
-  $effect(() => {
-    draft = source === 'view' ? (viewQuery ?? '') : urlQuery;
-  });
   /** The query the rows were read with, which is the view's effective query for a view. */
   const effectiveQuery = $derived(
     source === 'view' ? viewRun.effectiveQuery : urlQuery,
@@ -156,6 +165,10 @@
   );
   /** Whether the list is the whole namespace, so an empty one means nothing has run here yet. */
   const unfiltered = $derived((effectiveQuery ?? '') === '');
+  /** What the query box shows: the query the rows were read with, and the view's own while that is pending. */
+  const shownQuery = $derived(
+    source === 'search' ? urlQuery : (effectiveQuery ?? viewQuery ?? ''),
+  );
 
   let segment = $state('workflows');
 
@@ -210,22 +223,24 @@
   const nexusCount = $derived(toCount(nexus.result));
   const format = (value: number) => value.toLocaleString('en-US');
   // A count belongs to a list that was read: while the rows are loading or the read failed, the
-  // headline says nothing about them. The Workflows segment beside it already carries the count of
-  // the runs that match, so the headline never repeats it: it says what the list is and, when a
-  // query narrows it, what it is out of. The line itself is always there, so what arrives moves
-  // nothing.
-  const description = $derived(
-    segment !== 'workflows' ||
-      reading ||
-      readError !== undefined ||
-      matchingCount === undefined
-      ? '\u00a0'
-      : (effectiveQuery ?? '') === ''
-        ? 'Every workflow run in this namespace.'
-        : totalCount === undefined
-          ? 'The runs that match the query.'
-          : `The runs that match the query, out of ${format(totalCount)} in this namespace.`,
-  );
+  // header says nothing about them. The header's status is the one place the count of the runs that
+  // match is said, so the kinds beside the filters never repeat it as prose.
+  const headerCount = $derived.by(() => {
+    if (segment === 'activities')
+      return activityCount === undefined
+        ? undefined
+        : `${format(activityCount)} activities`;
+    if (segment === 'nexus')
+      return nexusCount === undefined
+        ? undefined
+        : `${format(nexusCount)} Nexus operations`;
+    if (reading || readError !== undefined || matchingCount === undefined)
+      return undefined;
+    const runs = (count: number) => (count === 1 ? 'run' : 'runs');
+    return (effectiveQuery ?? '') === '' || totalCount === undefined
+      ? `${format(matchingCount)} ${runs(matchingCount)}`
+      : `${format(matchingCount)} of ${format(totalCount)} ${runs(totalCount)} match`;
+  });
 
   const commands = createCommandOperation({
     transport,
@@ -379,12 +394,100 @@
       ? []
       : attributeEntries(attributes.result.data),
   );
+  const attributeState = $derived<'ready' | 'loading' | 'failed'>(
+    attributes.result !== undefined
+      ? 'ready'
+      : attributes.initialError !== undefined
+        ? 'failed'
+        : 'loading',
+  );
+  // The query is read against the namespace's attributes, or the system ones until they are known.
+  const catalog = $derived(catalogFor(attributeList));
+  const rejected = $derived(readError?.code === 'INVALID_INPUT');
+  // A clause on an attribute the namespace does not report is the server's to reject, and a person
+  // can see why before pressing Enter. Said only once the list is known, and not once the server has
+  // already refused the query.
+  const unreported = $derived(
+    attributeState === 'ready' && !rejected && segment === 'workflows'
+      ? unreportedAttributes(
+          shownQuery,
+          attributeList.map((item) => item.name),
+        )
+      : [],
+  );
 
+  // How many runs each status has under the other filters: the query without its status clause,
+  // grouped by status. Visibility groups only by status, and not every store can group at all, so a
+  // read that fails simply leaves the counts out.
+  const statusBase = $derived.by(() => {
+    const parsed = parseQuery(catalog, shownQuery);
+    if (parsed.rejected) return undefined;
+    const status = chipsOf(catalog, parsed.parts).find(
+      (chip) => chip.kind === 'status',
+    );
+    const kept = status
+      ? parsed.parts.filter((_, index) => index !== status.index)
+      : parsed.parts;
+    return serializeParts(catalog, kept);
+  });
+  const statusGroups = createGatedRead({
+    operation: countWorkflows,
+    transport,
+    scope,
+    readInput: () => ({
+      criteria: {
+        namespace,
+        query: `${statusBase ?? ''} GROUP BY ExecutionStatus`.trim(),
+      },
+    }),
+    enabled: () =>
+      segment === 'workflows' &&
+      source !== 'pending' &&
+      !reading &&
+      readError === undefined &&
+      statusBase !== undefined,
+  });
+  $effect(() => statusGroups.activate());
+  const statusCounts = $derived.by(() => {
+    const groups = statusGroups.result?.data.groups;
+    if (groups === undefined || groups.length === 0) return undefined;
+    const counts: Record<string, number> = {};
+    for (const group of groups) {
+      const word = decodeGroupValue(group.groupValues[0]);
+      if (word !== undefined) counts[word] = Number(group.count);
+    }
+    return counts;
+  });
+  /** A group's value is a payload holding a JSON string, such as `"Running"`. */
+  function decodeGroupValue(
+    payload: { data?: string | undefined } | undefined,
+  ): string | undefined {
+    if (payload?.data === undefined) return undefined;
+    try {
+      const value: unknown = JSON.parse(atob(payload.data));
+      return typeof value === 'string'
+        ? value.replace(/^WORKFLOW_EXECUTION_STATUS_/, '')
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  // The type picker lists the types the loaded rows hold: Temporal has no call that lists every type.
+  const typeNames = $derived(
+    [
+      ...new Set(rows.map((row) => row.type).filter((type) => type !== '')),
+    ].sort((left, right) => left.localeCompare(right, 'en')),
+  );
+  const workflowIds = $derived(
+    [...new Set(rows.map((row) => row.workflowId))].slice(0, 40),
+  );
+
+  // A query written in the box or by a chip is the person's own, so it leaves any saved view.
   function commit(query: string) {
-    if (source === 'view' && query === (viewQuery ?? '')) return;
     navigation.commitCriteria({ namespace, query });
   }
   function chooseView(name: string | undefined) {
+    viewNotice = undefined;
     host().setSearch({
       [viewParameter]: name,
       [queryParameter]: undefined,
@@ -394,54 +497,109 @@
   function setEnrich(next: boolean) {
     host().setSearch({ [enrichParameter]: next ? 'on' : undefined });
   }
-  // A query is committed with Enter, so a half-typed query is never sent.
-  function onSearchKeydown(event: KeyboardEvent) {
-    if (event.key !== 'Enter') return;
-    if (!(event.target instanceof HTMLInputElement)) return;
-    event.preventDefault();
-    commit(draft);
-  }
+  /** What a save or a delete of a view did, said once above the rows. */
+  let viewNotice = $state.raw<
+    | { kind: 'done'; verb: string; name: string; rest?: string }
+    | { kind: 'failed'; error: OperationError }
+    | undefined
+  >();
 
-  // The counts of the three segments arrive together, once the list they sit beside has been read,
-  // so one count never appears and moves its neighbours while the others are still unknown.
+  // The kinds carry the namespace's counts, which arrive together once the list beside them has
+  // been read, as placeholders until then, so no count appears and moves its neighbours. A count the
+  // server could not give is left out.
   const countsShown = $derived(!reading && readError === undefined);
+  function kindCount(
+    value: number | undefined,
+    failed: boolean,
+  ): number | 'pending' | undefined {
+    if (failed) return undefined;
+    return countsShown && value !== undefined ? value : 'pending';
+  }
   const segments = $derived([
     {
       value: 'workflows',
       label: 'Workflows',
-      ...(countsShown && matchingCount !== undefined
-        ? { count: matchingCount }
-        : {}),
+      name: 'Workflows',
+      count: kindCount(totalCount, false),
     },
     {
       value: 'activities',
-      label: 'Standalone activities',
-      ...(countsShown && activityCount !== undefined
-        ? { count: activityCount }
-        : {}),
+      label: 'Activities',
+      name: 'Standalone activities',
+      count: kindCount(activityCount, activities.initialError !== undefined),
     },
     {
       value: 'nexus',
-      label: 'Nexus operations',
-      ...(countsShown && nexusCount !== undefined ? { count: nexusCount } : {}),
+      label: 'Nexus',
+      name: 'Nexus operations',
+      count: kindCount(nexusCount, nexus.initialError !== undefined),
     },
   ]);
+  const viewChip = $derived(
+    source === 'view' || source === 'pending'
+      ? requestedView === undefined
+        ? null
+        : {
+            name: viewTitle(requestedView),
+            tooltip:
+              viewRun.asOf === undefined
+                ? requestedView
+                : `${requestedView}. As of ${localTime(viewRun.asOf, true)}. Next pages use the same time.`,
+          }
+      : null,
+  );
 
   async function loadMore() {
     await (source === 'view' ? viewRun.loadMore() : search.loadMore());
   }
 </script>
 
+{#snippet headerStatus()}
+  {#if reading}
+    <Skeleton width="6rem" height="1.25rem" label="Loading the count" />
+  {:else if headerCount !== undefined}
+    <span role="status" aria-live="polite">{headerCount}</span>
+  {/if}
+{/snippet}
+
 <div class="page">
-  <PageHeader headingLevel={1} title="Executions" {description}>
+  <!-- The count is the header's inline status, so it shares the title's line on a wide screen, and
+       on a phone Views, More and Start workflow share the count's line instead of taking one of their
+       own. -->
+  <PageHeader
+    headingLevel={1}
+    title="Executions"
+    status={reading || headerCount !== undefined
+      ? (headerStatus as Snippet)
+      : undefined}
+    statusPlacement="inline"
+    narrowActions="beside-status"
+  >
     {#snippet actions()}
       {#if !firstUse}
-        <Button
-          variant="primary"
-          size="sm"
-          label="Start workflow"
-          onclick={() => (startOpen = true)}
-        />
+        <div class="header-actions">
+          {#if segment === 'workflows'}
+            <ViewsControls
+              {views}
+              {commands}
+              active={source === 'view' || source === 'pending'
+                ? requestedView
+                : undefined}
+              query={shownQuery}
+              {enrich}
+              onchoose={chooseView}
+              onenrich={setEnrich}
+              onremoved={() => chooseView(undefined)}
+              onnotice={(notice) => (viewNotice = notice)}
+            />
+          {/if}
+          <Button
+            variant="primary"
+            size="sm"
+            label="Start workflow"
+            onclick={() => (startOpen = true)}
+          />
+        </div>
       {/if}
     {/snippet}
   </PageHeader>
@@ -477,49 +635,45 @@
     onstarted={(summary) => (started = summary)}
   />
 
-  <!-- Saved views and the typed filter are queries over workflows. -->
-  {#if segment === 'workflows'}
-    <SavedViewsBar
-      {views}
-      {commands}
-      active={source === 'view' || source === 'pending'
-        ? requestedView
-        : undefined}
-      query={draft}
-      {enrich}
-      run={{
-        sinceSeconds: viewRun.view?.sinceSeconds,
-        effectiveQuery: viewRun.effectiveQuery,
-        asOf: viewRun.asOf,
-      }}
-      onchoose={chooseView}
-      onenrich={setEnrich}
-      onremoved={() => chooseView(undefined)}
-    />
+  {#if viewNotice?.kind === 'done'}
+    <Callout
+      variant="neutral"
+      title={`${viewNotice.verb} view ${viewNotice.name}`}
+      onDismiss={() => (viewNotice = undefined)}
+    >
+      {viewNotice.rest ?? ''}
+    </Callout>
+  {:else if viewNotice?.kind === 'failed'}
+    <Callout
+      variant="warning"
+      title="The view was not deleted"
+      onDismiss={() => (viewNotice = undefined)}
+    >
+      <ErrorMessage
+        message={viewNotice.error.message}
+        code={viewNotice.error.code}
+      />
+    </Callout>
   {/if}
 
-  <!-- Enter commits the query: a Visibility query is not valid until it is finished. -->
-  <div role="presentation" onkeydown={onSearchKeydown}>
-    <FilterBar
-      aria-label="Execution filters"
+  {#if !firstUse}
+    <ExecutionsControls
+      query={shownQuery}
+      onquery={commit}
       {segments}
-      segmentsLabel="Show"
       segmentValue={segment}
-      searchVisible={segment === 'workflows'}
-      searchQuery={draft}
-      searchPlaceholder="Filter with a Visibility query"
-      onSegmentChange={(value: string) => (segment = value)}
-      onSearchChange={(query: string) => (draft = query)}
-    />
-  </div>
-
-  {#if segment === 'workflows'}
-    <TypedFilter
-      attributes={attributeList}
-      query={draft}
-      rejected={readError?.code === 'INVALID_INPUT'}
-      onadd={(predicate) =>
-        commit(draft.trim() ? `${draft.trim()} AND ${predicate}` : predicate)}
+      onsegment={(value) => (segment = value)}
+      {catalog}
+      {typeNames}
+      {workflowIds}
+      {statusCounts}
+      view={viewChip}
+      onviewexit={() => commit(shownQuery)}
+      disabled={segment !== 'workflows'}
+      attributes={attributeState}
+      onretryattributes={() => void attributes.refresh().catch(() => undefined)}
+      {rejected}
+      {unreported}
     />
   {/if}
 
@@ -551,7 +705,7 @@
       {#if readError.code === 'INVALID_INPUT'}
         <Callout variant="danger" title="The server did not accept this query">
           <ErrorMessage
-            message="No rows are shown. Your query is still in the filter above: change it and press Enter."
+            message="No rows are shown. Your query is still in the box above: change it and press Enter."
             code={readError.code}
           >
             The server said: {sentenceCase(readError.message)}
@@ -605,8 +759,10 @@
               description:
                 'Nothing in this namespace matches the query. Check the attribute names and values, or clear the filter.',
               onClearFilters: () => {
-                draft = '';
                 commit('');
+                void tick().then(() =>
+                  document.getElementById('visibility-query')?.focus(),
+                );
               },
             }}
       >
@@ -761,14 +917,10 @@
     display: grid;
     gap: var(--cinder-space-4);
   }
-  /* Cinder's FilterBar chooses its phone form in script, so the server's HTML is the wide form
-     with the search field squeezed to no width, its input and button spilling 25px past the page
-     edge at 390px. Until the app runs, the squeezed field is clipped to its own box. See
-     documentation/temporal-ui/cinder-changes.md. */
-  :global(html:not([data-temporal-ui-hydrated]))
-    .page
-    :global(.cinder-filter-bar__search) {
-    overflow: clip;
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--cinder-space-3);
   }
   /* A stacked row's selection checkbox sits on the title's line at the trailing edge instead of a
      line of its own, above the title link Cinder stretches over the whole row. The cards have a
