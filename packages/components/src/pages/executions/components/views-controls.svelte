@@ -135,7 +135,8 @@
           <span class="stack">
             <span>Views are not available</span>
             <span class="reason">
-              Views are kept in a directory the host shares.
+              Views are kept in a directory the host shares, so start the CLI
+              and MCP with one.
             </span>
             <span class="suffix"><code>--views-directory PATH</code></span>
           </span>
