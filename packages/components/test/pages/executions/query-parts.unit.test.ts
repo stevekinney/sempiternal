@@ -122,6 +122,48 @@ describe('parsing a query into parts', () => {
   });
 });
 
+describe('the query a view run reports', () => {
+  const effective =
+    '(WorkflowType = \'order\' AND ExecutionStatus = \'Failed\') AND StartTime >= "2026-11-13T21:45:00.000Z" AND StartTime <= "2026-11-20T21:45:00.000Z"';
+
+  it("reads double-quoted times and the view's own query inside its parentheses as chips", () => {
+    const { parts } = parseQuery(catalog, effective);
+    expect(parts.map((part) => part.kind)).toEqual([
+      'predicate',
+      'predicate',
+      'predicate',
+      'predicate',
+    ]);
+    expect(parts[2]).toMatchObject({
+      attribute: 'StartTime',
+      operator: '>=',
+      values: ['2026-11-13T21:45:00.000Z'],
+    });
+    expect(chipsOf(catalog, parts).map((chip) => chip.kind)).toEqual([
+      'type',
+      'status',
+      'predicate',
+      'predicate',
+    ]);
+  });
+
+  it('does not split on an AND or a parenthesis inside a double-quoted string', () => {
+    expect(
+      parseQuery(catalog, 'Region = "a AND (b" AND IsVip = true').parts,
+    ).toHaveLength(2);
+  });
+
+  it('keeps a group that holds an OR as it is, and unwraps a group with none', () => {
+    expect(
+      parseQuery(catalog, "(Region = 'a' OR Region = 'b') AND IsVip = true")
+        .parts,
+    ).toMatchObject([{ kind: 'raw' }, { kind: 'predicate' }]);
+    expect(
+      parseQuery(catalog, "(Region = 'a') AND IsVip = true").parts,
+    ).toMatchObject([{ kind: 'predicate' }, { kind: 'predicate' }]);
+  });
+});
+
 describe('writing parts back', () => {
   it('writes the text a query had, so a catalog that arrives later never rewrites it', () => {
     for (const query of [

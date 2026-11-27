@@ -17,6 +17,7 @@
     Tooltip,
   } from '@lostgradient/cinder';
   import { tick, untrack } from 'svelte';
+  import { unreportedAttributes } from '../lib/query-clauses.js';
   import AddFilter from './add-filter.svelte';
   import FilterSheet from './filter-sheet.svelte';
   import {
@@ -64,8 +65,8 @@
     onretryattributes?: () => void;
     /** The server refused the committed query. */
     rejected?: boolean;
-    /** The committed query names attributes the namespace does not report. */
-    unreported?: string[];
+    /** The names of the attributes the namespace reports, which the box is checked against once they are known. */
+    reportedNames?: string[];
   };
   let {
     query,
@@ -83,7 +84,7 @@
     attributes = 'ready',
     onretryattributes = () => {},
     rejected = false,
-    unreported = [],
+    reportedNames = [],
   }: Props = $props();
 
   // ------------------------------------------------------------------ the query as parts
@@ -172,7 +173,7 @@
           kind: 'custom',
           label: 'Custom query',
           shown: chip.text,
-          text: chip.text,
+          text: `Custom query: ${chip.text}`,
           tooltip: chip.text,
           mono: true,
           chip,
@@ -210,7 +211,10 @@
   // The shortcuts that do not fit beside the applied chips, found by measuring the row.
   let unfit = $state<string[]>([]);
   let filtersElement = $state<HTMLElement | null>(null);
+  let chipElements = $state<Record<string, HTMLElement | null>>({});
   let measured = $state(false);
+  // A row too narrow to give every applied chip a readable width, and Add filter its own, wraps.
+  let wrapped = $state(false);
   function fit() {
     const row = filtersElement;
     if (!row || row.clientWidth === 0) return;
@@ -221,6 +225,28 @@
     const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 8;
     const all = [...row.querySelectorAll<HTMLElement>('[data-chip]')];
     const fixed = all.filter((chip) => chip.dataset.chip !== 'shortcut');
+    // Each applied chip keeps at least the width its style gives it (the 8rem in `.filters .applied`).
+    const rem =
+      Number.parseFloat(getComputedStyle(document.documentElement).fontSize) ||
+      16;
+    const added = fixed.find((chip) => chip.dataset.chip === 'add');
+    const least =
+      (fixed.length - 1) * 8 * rem +
+      (added?.offsetWidth ?? 0) +
+      gap * Math.max(fixed.length - 1, 0);
+    if (least > row.clientWidth) {
+      row.style.removeProperty('--applied-shrink');
+      row.style.removeProperty('--applied-maximum');
+      // No shortcut fits then: what is applied takes the lines it needs, and Add filter reaches the rest.
+      wrapped = true;
+      const dropped = all
+        .filter((chip) => chip.dataset.chip === 'shortcut')
+        .map((chip) => chip.dataset.key ?? '');
+      if (dropped.join() !== unfit.join()) unfit = dropped;
+      measured = true;
+      return;
+    }
+    wrapped = false;
     let used =
       fixed.reduce((sum, chip) => sum + chip.offsetWidth, 0) +
       gap * Math.max(fixed.length - 1, 0);
@@ -271,16 +297,28 @@
   }
   const findAdd = () =>
     document.querySelector<HTMLElement>('.filters [data-chip="add"] button');
-  const chipButton = () =>
-    document.querySelector<HTMLElement>(
-      '.filters .cinder-filter-bar__chip[data-cinder-applied] .chip-text',
-    );
-  // After a removal focus lands on the next chip, or on Add filter when none is left (the Filter
-  // button on a phone, where the chips are in the sheet).
-  async function afterRemove() {
-    await tick();
+  // After a removal focus lands on the chip that took the removed one's place, the one before it
+  // when the last was removed, and Add filter when none is left (the Filter button on a phone, where
+  // the chips are in the sheet).
+  async function afterRemove(key: string) {
+    const position = items
+      .filter((entry) => entry.kind !== 'view')
+      .findIndex((entry) => entry.key === key);
+    removeKey(key);
+    // The query is committed to the address, so the chip is gone a moment later, not on the next tick.
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      await tick();
+      if (
+        !document.querySelector(`.filters [data-chip-key="${CSS.escape(key)}"]`)
+      )
+        break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    const chipButtons = [
+      ...document.querySelectorAll<HTMLElement>('.filters .applied .chip-text'),
+    ];
     (
-      chipButton() ??
+      chipButtons[Math.min(Math.max(position, 0), chipButtons.length - 1)] ??
       (seen(findAdd()) ? findAdd() : null) ??
       phoneButton()?.querySelector('button') ??
       null
@@ -307,10 +345,13 @@
   let phoneWrapper = $state<HTMLElement | null>(null);
   const phoneButton = () => phoneWrapper;
   let sheetOpen = $state(false);
-  // The Filter sheet is a modal drawer; what a row opens waits until it has closed.
+  // The Filter sheet is a modal drawer, and it hands focus back to its button as it finishes closing,
+  // so what a row opens waits until it has closed: opened sooner, the new panel would lose focus to
+  // the button and be dismissed with it.
+  let afterSheet: (() => void) | undefined;
   const later = (action: () => void) => {
+    afterSheet = action;
     sheetOpen = false;
-    setTimeout(action, 320);
   };
   const seen = (element: HTMLElement | null) =>
     !!element && element.getClientRects().length > 0;
@@ -430,7 +471,10 @@
   $effect(() => {
     if (!editing) draft = query;
   });
+  // Enter and leaving the box commit what was typed. Only typing makes a draft, so a box that was not
+  // typed in never writes its text back over a query that has changed under it.
   function commit() {
+    if (!editing) return;
     editing = false;
     if (draft.trim() !== query.trim()) onquery(draft.trim());
     else draft = query;
@@ -449,8 +493,16 @@
     if (rejected)
       void tick().then(() => queryBox?.querySelector('textarea')?.focus());
   });
-  // An attribute the namespace does not report is named in the identifier face, as it is in the chip and the box.
-  const queryDescription = $derived(!rejected && unreported.length > 0);
+  // A clause on an attribute the namespace does not report is the server's to reject, and a person
+  // can see why before pressing Enter: the box is read as it is typed. It is said once the list is
+  // known, and not once the server has already refused the query. The name is in the identifier
+  // face, as it is in the chip and the box.
+  const unreported = $derived(
+    attributes === 'ready' && !rejected && reportedNames.length > 0
+      ? unreportedAttributes(draft, reportedNames)
+      : [],
+  );
+  const queryDescription = $derived(unreported.length > 0);
 
   const suggestions = (attribute: string): string[] =>
     attribute === 'WorkflowType'
@@ -464,7 +516,6 @@
 
 {#snippet plus()}
   <svg
-    class="cinder-icon-xs"
     viewBox="0 0 24 24"
     width="12"
     height="12"
@@ -479,7 +530,6 @@
 {/snippet}
 {#snippet cross()}
   <svg
-    class="cinder-icon-xs"
     viewBox="0 0 24 24"
     width="12"
     height="12"
@@ -494,69 +544,64 @@
 {/snippet}
 
 {#snippet appliedChip(item: Item)}
-  <Tooltip text={item.tooltip}>
-    <span
-      class="cinder-filter-bar__chip applied"
-      data-chip="applied"
-      data-cinder-applied=""
-      data-cinder-static={item.kind === 'view' ? '' : undefined}
-    >
-      {#if item.kind === 'view'}
-        <!-- The view is not a predicate: it names where the text came from. Removing it keeps the query. -->
-        <!-- Focusable so the as-of time in its tooltip is reachable from the keyboard. -->
-        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-        <span
-          class="cinder-filter-bar__chip-trigger"
-          tabindex="0"
-          role="group"
-          aria-label={`View: ${view?.name}. ${view?.tooltip}`}
-        >
-          <span class="cinder-filter-bar__chip-label">View:</span>
-          <span class="cinder-filter-bar__chip-value">{item.shown}</span>
-        </span>
-      {:else}
-        <button
-          type="button"
-          class="cinder-filter-bar__chip-trigger chip-text"
-          data-part-index={item.index}
-          aria-haspopup="dialog"
-          aria-label={`Edit filter ${item.text}`}
-          onclick={(event) => edit(item, event.currentTarget as HTMLElement)}
-          onkeydown={(event) => {
-            if (event.key === 'Delete' || event.key === 'Backspace') {
-              event.preventDefault();
-              removeKey(item.key);
-              void afterRemove();
-            }
-          }}
-        >
-          <span
-            class="cinder-filter-bar__chip-label"
-            class:identifier={item.mono && item.kind !== 'custom'}
-          >
-            {item.label}:
-          </span>
-          <span
-            class="cinder-filter-bar__chip-value shown"
-            class:identifier={item.kind === 'custom'}
-          >
-            {item.shown}
-          </span>
-        </button>
-      {/if}
+  <span
+    class="chip applied"
+    bind:this={chipElements[item.key]}
+    data-chip="applied"
+    data-chip-key={item.key}
+    data-applied=""
+    data-static={item.kind === 'view' ? '' : undefined}
+  >
+    {#if item.kind === 'view'}
+      <!-- The view is not a predicate: it names where the text came from. Removing it keeps the query. -->
+      <!-- Focusable so the as-of time in its tooltip is reachable from the keyboard. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <span
+        class="trigger chip-text"
+        tabindex="0"
+        role="group"
+        aria-label={`View: ${view?.name}. ${view?.tooltip}`}
+      >
+        <span class="label">View:</span>
+        <span class="value shown">{item.shown}</span>
+      </span>
+    {:else}
       <button
         type="button"
-        class="cinder-filter-bar__chip-remove"
-        aria-label={`Remove filter ${item.text}`}
-        onclick={() => {
-          removeKey(item.key);
-          void afterRemove();
+        class="trigger chip-text"
+        data-part-index={item.index}
+        aria-haspopup="dialog"
+        aria-label={`Edit filter ${item.text}`}
+        onclick={(event) => edit(item, event.currentTarget as HTMLElement)}
+        onkeydown={(event) => {
+          if (event.key === 'Delete' || event.key === 'Backspace') {
+            event.preventDefault();
+            void afterRemove(item.key);
+          }
         }}
       >
-        {@render cross()}
+        <span
+          class="label"
+          class:identifier={item.mono && item.kind !== 'custom'}
+        >
+          {item.label}:
+        </span>
+        <span class="value shown" class:identifier={item.kind === 'custom'}>
+          {item.shown}
+        </span>
       </button>
-    </span>
-  </Tooltip>
+    {/if}
+    <button
+      type="button"
+      class="remove"
+      aria-label={`Remove filter ${item.text}`}
+      onclick={() => void afterRemove(item.key)}
+    >
+      {@render cross()}
+    </button>
+  </span>
+  <!-- The tooltip is tied to the chip rather than wrapped around it: a wrapper would be the row's flex item and the chip could not be given its width. -->
+  <Tooltip text={item.tooltip} triggerRef={chipElements[item.key] ?? null} />
 {/snippet}
 
 <div class="area" data-disabled={disabled ? '' : undefined}>
@@ -587,12 +632,13 @@
         role="group"
         aria-label="Execution filters"
         data-measured={measured ? '' : undefined}
+        data-wrapped={wrapped ? '' : undefined}
         bind:this={filtersElement}
       >
         {#each items as item (item.key)}{@render appliedChip(item)}{/each}
         {#each shortcuts as add (add.key)}
           <span
-            class="cinder-filter-bar__chip add-chip"
+            class="chip add-chip"
             data-chip="shortcut"
             data-key={add.key}
             data-unfit={unfit.includes(add.key) ? '' : undefined}
@@ -600,28 +646,26 @@
           >
             <button
               type="button"
-              class="cinder-filter-bar__chip-trigger"
+              class="trigger"
               aria-haspopup="dialog"
               onclick={(event) =>
                 show(addChips[add.key]!, event.currentTarget as HTMLElement)}
             >
-              {@render plus()}<span class="cinder-filter-bar__chip-label">
+              {@render plus()}<span class="label">
                 {add.label}
               </span>
             </button>
           </span>
         {/each}
-        <span class="cinder-filter-bar__chip add-chip" data-chip="add">
+        <span class="chip add-chip" data-chip="add">
           <button
             type="button"
-            class="cinder-filter-bar__chip-trigger"
+            class="trigger"
             aria-haspopup="dialog"
             onclick={(event) =>
               show(addChips['add-filter']!, event.currentTarget as HTMLElement)}
           >
-            {@render plus()}<span class="cinder-filter-bar__chip-label">
-              Add filter
-            </span>
+            {@render plus()}<span class="label"> Add filter </span>
           </button>
         </span>
       </div>
@@ -721,6 +765,11 @@
   }}
   hasStatus={!!statusChip}
   hasType={!!typeChip}
+  onexited={() => {
+    const action = afterSheet;
+    afterSheet = undefined;
+    action?.();
+  }}
 />
 
 <Popover
@@ -882,8 +931,12 @@
     align-items: center;
     gap: var(--cinder-space-2);
   }
+  /* A shortcut that does not fit stays in the row so it can be measured again, but out of sight and
+     at the row's own start, so it never lengthens the page. */
   .filters .add-chip[data-unfit] {
     position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
     visibility: hidden;
     pointer-events: none;
   }
@@ -892,7 +945,7 @@
   }
   /* Once the row has been measured it is a single line: the shortcuts that do not fit are gone, and
      an applied chip that is still too wide gives way, ending its value in an ellipsis. */
-  .filters[data-measured] {
+  .filters[data-measured]:not([data-wrapped]) {
     flex-wrap: nowrap;
   }
   .filters .applied {
@@ -900,7 +953,7 @@
     min-inline-size: 0;
     max-inline-size: var(--applied-maximum, 100%);
   }
-  .filters[data-measured] .applied {
+  .filters[data-measured]:not([data-wrapped]) .applied {
     min-inline-size: 8rem;
   }
   .chip-text {
@@ -912,6 +965,87 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* The chips are the kit's own: Cinder draws the chips of a FilterBar from FilterBar's own style,
+     and that style is only in the page when a FilterBar is, which this page no longer draws (the
+     production build leaves it out). The look is FilterBar's: a dashed chip waits for a value, a
+     tinted solid one is applied (gap:filterbar-composition). */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-block-size: var(--cinder-control-height-md);
+    border: 1px dashed var(--cinder-border-control);
+    border-radius: var(--cinder-radius-full);
+    background: transparent;
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-tight);
+    white-space: nowrap;
+    transition:
+      background-color var(--cinder-duration-fast) var(--cinder-ease-standard),
+      border-color var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+  .chip[data-applied] {
+    border-style: solid;
+    border-color: var(--cinder-accent-border);
+    background: var(--cinder-accent-background);
+    color: var(--cinder-accent-text);
+  }
+  .trigger,
+  .remove {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-space-1);
+    margin: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .trigger {
+    align-self: stretch;
+    padding-inline: var(--cinder-space-3);
+    border-radius: var(--cinder-radius-full);
+  }
+  .chip[data-applied] .trigger {
+    padding-inline-end: var(--cinder-space-1);
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .chip[data-static] .trigger {
+    cursor: default;
+  }
+  .value {
+    font-weight: var(--cinder-font-semibold);
+  }
+  .remove {
+    align-self: stretch;
+    justify-content: center;
+    padding-inline: var(--cinder-space-2);
+    border-start-end-radius: var(--cinder-radius-full);
+    border-end-end-radius: var(--cinder-radius-full);
+  }
+  @media (hover: hover) {
+    .chip:not([data-applied]):hover {
+      background: var(--cinder-surface-hover);
+    }
+  }
+  .trigger:focus-visible,
+  .remove:focus-visible {
+    outline: var(--cinder-ring-width) solid transparent;
+    box-shadow:
+      0 0 0 var(--cinder-ring-offset) var(--cinder-ring-offset-color),
+      0 0 0 calc(var(--cinder-ring-offset) + var(--cinder-ring-width))
+        var(--cinder-ring-color);
+  }
+  @media (forced-colors: active) {
+    .trigger:focus-visible,
+    .remove:focus-visible {
+      outline: var(--cinder-ring-width) solid ButtonText;
+    }
   }
   .query-row {
     display: flex;

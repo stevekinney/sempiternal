@@ -57,10 +57,7 @@
     type ExecutionRow,
   } from './lib/execution-rows.js';
   import { viewTitle } from './lib/view-model.js';
-  import {
-    attributeEntries,
-    unreportedAttributes,
-  } from './lib/query-clauses.js';
+  import { attributeEntries } from './lib/query-clauses.js';
   import {
     catalogFor,
     chipsOf,
@@ -297,6 +294,8 @@
   // A phone gets stacked cards; a wide screen keeps the plain table, whose columns size to their
   // content. Cinder's fit table shares the width evenly, which would wrap a long Workflow ID.
   const phone = new MediaQuery('max-width: 699px');
+  // Stacked cards have no header row, so select-all is a line of the More menu while they are drawn.
+  const cards = new MediaQuery('max-width: 639px');
   const columns = $derived<DataTableColumn[]>([
     {
       key: 'workflowId',
@@ -404,18 +403,6 @@
   // The query is read against the namespace's attributes, or the system ones until they are known.
   const catalog = $derived(catalogFor(attributeList));
   const rejected = $derived(readError?.code === 'INVALID_INPUT');
-  // A clause on an attribute the namespace does not report is the server's to reject, and a person
-  // can see why before pressing Enter. Said only once the list is known, and not once the server has
-  // already refused the query.
-  const unreported = $derived(
-    attributeState === 'ready' && !rejected && segment === 'workflows'
-      ? unreportedAttributes(
-          shownQuery,
-          attributeList.map((item) => item.name),
-        )
-      : [],
-  );
-
   // How many runs each status has under the other filters: the query without its status clause,
   // grouped by status. Visibility groups only by status, and not every store can group at all, so a
   // read that fails simply leaves the counts out.
@@ -487,7 +474,6 @@
     navigation.commitCriteria({ namespace, query });
   }
   function chooseView(name: string | undefined) {
-    viewNotice = undefined;
     host().setSearch({
       [viewParameter]: name,
       [queryParameter]: undefined,
@@ -591,6 +577,13 @@
               onenrich={setEnrich}
               onremoved={() => chooseView(undefined)}
               onnotice={(notice) => (viewNotice = notice)}
+              selectAll={cards.current && rows.length > 0
+                ? {
+                    checked: selected.length === rows.length,
+                    onchange: (next) =>
+                      (selected = next ? rows.map((row) => row.id) : []),
+                  }
+                : undefined}
             />
           {/if}
           <Button
@@ -673,7 +666,7 @@
       attributes={attributeState}
       onretryattributes={() => void attributes.refresh().catch(() => undefined)}
       {rejected}
-      {unreported}
+      reportedNames={attributeList.map((item) => item.name)}
     />
   {/if}
 
@@ -767,20 +760,6 @@
             }}
       >
         <div class="results">
-          {#if phone.current}
-            <!-- The stacked cards have no header row to hold select-all, so it is a row of its own. -->
-            <div class="select-all">
-              <Checkbox
-                id="select-all-runs"
-                label="Select all runs shown"
-                checked={selected.length === rows.length}
-                indeterminate={selected.length > 0 &&
-                  selected.length < rows.length}
-                onValueChange={(next) =>
-                  (selected = next ? rows.map((row) => row.id) : [])}
-              />
-            </div>
-          {/if}
           <DataTable
             caption="Workflow executions"
             {columns}
@@ -910,9 +889,6 @@
   .results {
     min-inline-size: 0;
   }
-  .select-all {
-    padding-block-end: var(--cinder-space-2);
-  }
   .page {
     display: grid;
     gap: var(--cinder-space-4);
@@ -923,8 +899,8 @@
     gap: var(--cinder-space-3);
   }
   /* A stacked row's selection checkbox sits on the title's line at the trailing edge instead of a
-     line of its own, above the title link Cinder stretches over the whole row. The cards have a
-     select-all row of their own on this page, so the visually hidden header checkbox, which Cinder
+     line of its own, above the title link Cinder stretches over the whole row. The cards select
+     all from the More menu in the header, so the visually hidden header checkbox, which Cinder
      leaves on top of the first row's title, is taken out. Both go when Cinder's stacked rows lay
      the selection out themselves. */
   .page

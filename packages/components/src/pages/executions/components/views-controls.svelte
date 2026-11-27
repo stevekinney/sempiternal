@@ -27,6 +27,7 @@
     onenrich,
     onremoved,
     onnotice,
+    selectAll,
   }: {
     views: ReturnType<typeof createSavedViews>;
     commands: ReturnType<typeof createCommandOperation>;
@@ -47,6 +48,12 @@
         | { kind: 'failed'; error: OperationError }
         | undefined,
     ) => void;
+    /**
+     * Selecting every run shown, for the stacked cards of a phone, which have no header row to hold
+     * the box. It is a line of the More menu there, so it takes no height above the rows.
+     */
+    selectAll?:
+      { checked: boolean; onchange: (next: boolean) => void } | undefined;
   } = $props();
 
   const host = getTemporalUiHost();
@@ -234,6 +241,17 @@
       </svg>
     </Dropdown.Trigger>
     <Dropdown.Menu>
+      {#if selectAll}
+        <Dropdown.Item
+          itemRole="menuitemcheckbox"
+          checked={selectAll.checked}
+          closeOnSelect={false}
+          onclick={() => selectAll.onchange(!selectAll.checked)}
+        >
+          Select all runs shown
+        </Dropdown.Item>
+        <Dropdown.Separator />
+      {/if}
       <Dropdown.Item
         itemRole="menuitemcheckbox"
         checked={enrich}

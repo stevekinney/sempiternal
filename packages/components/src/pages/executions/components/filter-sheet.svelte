@@ -21,6 +21,7 @@
     onedit,
     onremove,
     onadd,
+    onexited,
   }: {
     open?: boolean;
     triggerRef?: HTMLElement | null;
@@ -30,6 +31,8 @@
     onedit: (key: string) => void;
     onremove: (key: string) => void;
     onadd: (key: string) => void;
+    /** The sheet has finished closing, so whatever a row opened can open now. */
+    onexited?: () => void;
   } = $props();
 
   const adds = $derived([
@@ -47,6 +50,7 @@
   title="Filters"
   closeLabel="Done"
   {triggerRef}
+  onExitComplete={onexited}
 >
   <div class="sheet">
     {#if items.length}
@@ -137,12 +141,16 @@
     padding: 0;
     display: grid;
   }
-  .row {
+  /* Each line is a finger tall, so the hit areas of two neighbours never overlap: a button reaches 44px
+     where a touch lands only when its line is as tall. */
+  li {
     display: flex;
     align-items: center;
+    min-block-size: var(--cinder-touch-target-min, 2.75rem);
+  }
+  .row {
     justify-content: space-between;
     gap: var(--cinder-space-2);
-    min-block-size: var(--cinder-touch-target-min, 2.75rem);
   }
   .static {
     overflow-wrap: anywhere;

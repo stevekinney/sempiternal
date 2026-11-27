@@ -98,15 +98,15 @@ type Cut = { keyword: 'AND' | 'OR' | 'BETWEEN'; start: number; end: number };
 function scan(text: string): { balanced: boolean; cuts: Cut[] } {
   const cuts: Cut[] = [];
   let depth = 0;
-  let quoted = false;
+  let quoted: string | undefined;
   for (let index = 0; index < text.length; index += 1) {
     const character = text[index] ?? '';
-    if (quoted) {
+    if (quoted !== undefined) {
       if (character === '\\') index += 1;
-      else if (character === "'") quoted = false;
+      else if (character === quoted) quoted = undefined;
       continue;
     }
-    if (character === "'") quoted = true;
+    if (character === "'" || character === '"') quoted = character;
     else if (character === '(') depth += 1;
     else if (character === ')') {
       depth -= 1;
@@ -125,7 +125,7 @@ function scan(text: string): { balanced: boolean; cuts: Cut[] } {
         });
     }
   }
-  return { balanced: !quoted && depth === 0, cuts };
+  return { balanced: quoted === undefined && depth === 0, cuts };
 }
 
 /** Whether the text has an unclosed quote or parenthesis, which no server accepts. */
@@ -159,11 +159,14 @@ function splitTop(text: string): string[] {
 
 const unquote = (token: string) => {
   const trimmed = token.trim();
-  return trimmed.startsWith("'") && trimmed.endsWith("'") && trimmed.length >= 2
+  const quote = trimmed.charAt(0);
+  return (quote === "'" || quote === '"') &&
+    trimmed.endsWith(quote) &&
+    trimmed.length >= 2
     ? trimmed.slice(1, -1).replace(/\\(.)/g, '$1')
     : trimmed;
 };
-const literal = String.raw`('(?:[^'\\]|\\.)*'|[-+]?\d+(?:\.\d+)?|true|false)`;
+const literal = String.raw`('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|[-+]?\d+(?:\.\d+)?|true|false)`;
 const quote = (type: AttributeType, value: string) => {
   const trimmed = value.trim();
   return type === 'integer' || type === 'double' || type === 'boolean'
@@ -280,17 +283,17 @@ function parsePart(catalog: Catalog, text: string): Part {
 function splitTopCommas(text: string): string[] | undefined {
   const items: string[] = [];
   let current = '';
-  let quoted = false;
+  let quoted: string | undefined;
   for (let index = 0; index < text.length; index += 1) {
     const character = text[index] ?? '';
-    if (quoted) {
+    if (quoted !== undefined) {
       current += character;
       if (character === '\\') {
         index += 1;
         current += text[index] ?? '';
-      } else if (character === "'") quoted = false;
-    } else if (character === "'") {
-      quoted = true;
+      } else if (character === quoted) quoted = undefined;
+    } else if (character === "'" || character === '"') {
+      quoted = character;
       current += character;
     } else if (character === ',') {
       items.push(current);
@@ -304,6 +307,30 @@ function splitTopCommas(text: string): string[] | undefined {
     : undefined;
 }
 
+/**
+ * The inside of a part that is one parenthesised group with no OR at its top level, such as the
+ * `(query)` a view run wraps its own query in: `(A AND B)` says what `A AND B` says, so its clauses
+ * can be chips. A group that holds an OR, or is only part of the text, is not unwrapped.
+ */
+function innerOf(text: string): string | undefined {
+  if (!text.startsWith('(') || !text.endsWith(')')) return undefined;
+  const inner = text.slice(1, -1);
+  const info = scan(inner);
+  // The first parenthesis must close at the very end, not earlier: `(A) AND (B)` is two groups.
+  if (!info.balanced || info.cuts.some((cut) => cut.keyword === 'OR'))
+    return undefined;
+  return inner.trim() === '' ? undefined : inner;
+}
+
+function partsOf(catalog: Catalog, text: string): Part[] {
+  return splitTop(text).flatMap((part) => {
+    const inner = innerOf(part);
+    return inner === undefined
+      ? [parsePart(catalog, part)]
+      : partsOf(catalog, inner);
+  });
+}
+
 export type Parsed = { parts: Part[]; rejected: boolean };
 export function parseQuery(catalog: Catalog, text: string): Parsed {
   const trimmed = text.trim();
@@ -312,10 +339,7 @@ export function parseQuery(catalog: Catalog, text: string): Parsed {
   if (!info.balanced) return { parts: [], rejected: true };
   if (info.cuts.some((cut) => cut.keyword === 'OR'))
     return { parts: [{ kind: 'raw', text: trimmed }], rejected: false };
-  return {
-    parts: splitTop(trimmed).map((part) => parsePart(catalog, part)),
-    rejected: false,
-  };
+  return { parts: partsOf(catalog, trimmed), rejected: false };
 }
 
 /** Joins parts with AND. A raw part that holds an OR outside parentheses is wrapped, so appending never changes what it means. */
@@ -516,7 +540,7 @@ export const toUtc = (value: string) => {
     : /T\d\d:\d\d$/.test(trimmed)
       ? `${trimmed}:00`
       : trimmed;
-  return /Z$/.test(full) ? full : `${full}Z`;
+  return full.endsWith('Z') ? full : `${full}Z`;
 };
 export const timeText = (value: string) => toUtc(value).replace(/\.\d+Z$/, 'Z');
 

@@ -278,18 +278,56 @@
   // still chooses it. Escape from an attribute list with nothing typed has nothing to dismiss, so one
   // press closes the whole panel (Cinder's combobox opens its list on focus and keeps the first
   // Escape for itself).
+  // A phone shows this form in Cinder's bottom sheet, and Cinder's combobox chooses an option on
+  // mousedown, which takes the list away before mouseup. The browser then fires the click on the
+  // nearest element both presses share, the sheet's own dialog, and the sheet reads a click on its
+  // dialog as one on its backdrop and closes with the attribute just chosen. A press that began on
+  // an option never reaches the sheet's close (gap:combobox-sheet-click).
+  $effect(() => {
+    if (!form) return;
+    let optionPressedAt = Number.NEGATIVE_INFINITY;
+    const press = (event: MouseEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest('.cinder-combobox__option') !== null
+      )
+        optionPressedAt = event.timeStamp;
+    };
+    const click = (event: MouseEvent) => {
+      if (
+        event.target instanceof HTMLDialogElement &&
+        event.target.contains(form ?? null) &&
+        event.timeStamp - optionPressedAt < 1000
+      ) {
+        event.stopPropagation();
+        optionPressedAt = Number.NEGATIVE_INFINITY;
+      }
+    };
+    document.addEventListener('mousedown', press, true);
+    document.addEventListener('click', click, true);
+    return () => {
+      document.removeEventListener('mousedown', press, true);
+      document.removeEventListener('click', click, true);
+    };
+  });
+
+  // Enter on a highlighted suggestion chooses it, and the choice is what adds: one press, not two.
+  let adding = false;
   function keydown(event: KeyboardEvent) {
     const target = event.target as HTMLElement;
     if (!target.matches('.cinder-combobox__input')) return;
-    if (
-      event.key === 'Enter' &&
-      target.id !== fieldIds.attribute &&
-      (target.getAttribute('aria-expanded') !== 'true' ||
-        !target.getAttribute('aria-activedescendant'))
-    ) {
-      event.preventDefault();
-      event.stopPropagation();
-      void submit();
+    if (event.key === 'Enter' && target.id !== fieldIds.attribute) {
+      if (
+        target.getAttribute('aria-expanded') !== 'true' ||
+        !target.getAttribute('aria-activedescendant')
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        void submit();
+      } else {
+        adding = true;
+        setTimeout(() => (adding = false));
+      }
     } else if (event.key === 'Escape' && !(target as HTMLInputElement).value) {
       event.preventDefault();
       event.stopPropagation();
@@ -456,7 +494,7 @@
               error={errorFor('second')}
             />
           {/if}
-        {:else if type === 'keyword'}
+        {:else if type === 'keyword' && suggested.length > 0}
           <Combobox
             id={fieldIds.first}
             label={valueLabel}
@@ -468,9 +506,15 @@
             onValueChange={(next: string) => {
               first = next;
               clear();
+              if (adding) {
+                adding = false;
+                void tick().then(submit);
+              }
             }}
             bind:textInputValue={typed}
             error={errorFor('first')}
+            noMatchLabel={(text: string) =>
+              text === '' ? 'Type a value' : `Add ${text} as written`}
             sheetBelow={false}
           />
         {:else}
