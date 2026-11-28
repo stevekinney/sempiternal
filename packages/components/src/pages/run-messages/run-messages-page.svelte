@@ -23,6 +23,7 @@
     noManifestCodes,
     sourceOf,
     type ApplicationReading,
+    type FormSource,
     type MetadataState,
   } from './lib/source.js';
   import {
@@ -248,6 +249,22 @@
       source !== undefined &&
       capabilitiesSettled,
   );
+  // Once a run's composer is drawn it stays drawn: a read that starts again afterwards (a run that
+  // closes starts reading its queue, a focus refresh) must not unmount it, which would lose a
+  // message in flight and the result of the last one.
+  let kept = $state.raw<{ runId: string; source: FormSource } | undefined>();
+  $effect(() => {
+    const current = source;
+    const runId = execution.runId;
+    if (ready && current !== undefined) kept = { runId, source: current };
+  });
+  const loadedSource = $derived(
+    ready && source !== undefined
+      ? source
+      : kept?.runId === execution.runId
+        ? kept.source
+        : undefined,
+  );
 </script>
 
 {#if reading.initialError}
@@ -256,14 +273,14 @@
     heading="The run"
     onretry={() => void reading.refresh().catch(() => undefined)}
   />
-{:else if ready && source !== undefined}
+{:else if loadedSource !== undefined}
   {#key execution.runId}
     <MessagesLoaded
       {execution}
       {closed}
       {workers}
       {presence}
-      {source}
+      source={loadedSource}
       {queue}
       {manifestFailure}
       {blocked}

@@ -80,11 +80,33 @@
     </Callout>
   {:else if result.type === 'rejected'}
     <Text variant="h3" as="h3">Result</Text>
-    <Callout variant="warning" title="The workflow rejected this Update">
-      A rejected Update leaves no event anywhere else: the History does not
-      record it, and only the command journal shows it was sent.
-      <code class="error-code">{result.updateId}</code>
-    </Callout>
+    {#if result.recorded.state === 'found'}
+      <Callout variant="warning" title="The workflow failed this Update">
+        It accepted the Update and the Update then failed, so the History
+        records it as event <code>#{result.recorded.eventId}</code>, and the
+        command journal shows it was sent.
+        <code class="error-code">{result.updateId}</code>
+      </Callout>
+      {#if historyHref !== undefined}
+        <Link
+          variant="more"
+          href={withQuery(historyHref, { event: result.recorded.eventId })}
+        >
+          See the event in the History
+        </Link>
+      {/if}
+    {:else}
+      <Callout variant="warning" title="The workflow rejected this Update">
+        {#if result.recorded.state === 'none'}
+          A rejected Update leaves no event anywhere else: the History does not
+          record it, and only the command journal shows it was sent.
+        {:else}
+          The History could not be read to say whether it recorded the Update.
+          The command journal shows it was sent.
+        {/if}
+        <code class="error-code">{result.updateId}</code>
+      </Callout>
+    {/if}
     {#if journalHref !== undefined}
       <Link variant="more" href={journalHref}>
         See it in the command journal
@@ -190,6 +212,12 @@
     {#if result.outcome?.state === 'completed'}
       {@render answerOf(result.outcome.answer)}
     {/if}
+    {#if result.kind === 'update' && result.receipt === 'not-yours'}
+      <Text variant="caption" as="p">
+        This host keeps its receipts for another caller, so only this app
+        records it.
+      </Text>
+    {/if}
     {#if result.kind === 'update' && result.receipt === 'not-configured'}
       <Text variant="caption" as="p">
         Receipts are not configured here, so only this app records it. Whoever
@@ -225,7 +253,7 @@
      stacked with room for both. */
   .links {
     display: grid;
-    gap: var(--cinder-space-6);
+    gap: var(--cinder-space-7);
     justify-items: start;
   }
   code {

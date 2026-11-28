@@ -697,6 +697,18 @@
     {
       "id": "run-messages-query-answer-names-no-worker",
       "summary": "The prototype says which worker and build answered a Query. The gateway's answer carries the payloads and the server's response and does not name the poller, so the page says when it answered and that Queries leave no event."
+    },
+    {
+      "id": "run-messages-generate-id-beside-send",
+      "summary": "`Generate an ID` is a ghost button beside `Send update`, not a button inside the Update ID field as the prototype draws it, because an input with an interactive trailing control reaches 42px under a touch."
+    },
+    {
+      "id": "run-messages-handler-rows-comfortable",
+      "summary": "Handler rows are Cinder's default density, not the prototype's condensed one, because a condensed row with no description reaches 38px under a touch and the density cannot be chosen by a media query in script."
+    },
+    {
+      "id": "run-messages-placeholder-is-one-block-per-section",
+      "summary": "The placeholder is the loaded page's own markup held inert, with one skeleton over the lines above the composer and one over the composer, where the prototype draws shaped bars. It holds the loaded height; the shape follows the reads as they answer."
     }
   ]
 }

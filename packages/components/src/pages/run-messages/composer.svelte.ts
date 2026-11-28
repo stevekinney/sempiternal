@@ -44,7 +44,12 @@ export type Checked = 'manifest' | 'raw-skipped' | 'metadata' | 'unchecked';
 
 /** What the host's receipt store held for an Update. `not-configured` is a host that keeps none. */
 export type ReceiptNote =
-  'none-found' | 'accepted' | 'prepared' | 'not-configured';
+  | 'none-found'
+  | 'accepted'
+  | 'prepared'
+  | 'not-configured'
+  /** The host keeps receipts for another caller, so it holds none for this one. */
+  | 'not-yours';
 
 export type Observation =
   | { state: 'looking' }
@@ -71,7 +76,16 @@ export type Result =
       receipt: ReceiptNote | undefined;
       observation: Observation;
     }
-  | { type: 'rejected'; name: string; updateId: string }
+  | {
+      type: 'rejected';
+      name: string;
+      updateId: string;
+      /** What the History held for the Update when it was looked at once, straight after. */
+      recorded:
+        | { state: 'none' }
+        | { state: 'found'; eventId: string; eventType: string }
+        | { state: 'unreadable' };
+    }
   | {
       type: 'refused';
       reason: 'already-sent' | 'conflict';
@@ -285,6 +299,25 @@ export function createComposer(inputs: ComposerInputs) {
     update({ state: 'not-seen' });
   }
 
+  async function lookOnce(
+    wanted: Wanted,
+    baseline: number | undefined,
+  ): Promise<Extract<Result, { type: 'rejected' }>['recorded']> {
+    if (baseline === undefined) return { state: 'unreadable' };
+    try {
+      const page = await inputs.transport().execute(readNewestHistory, {
+        execution: inputs.execution(),
+        pageSize: 30,
+      });
+      const found = findRecorded(page.entries, wanted, baseline);
+      return found === undefined
+        ? { state: 'none' }
+        : { state: 'found', eventId: found.eventId, eventType: found.type };
+    } catch {
+      return { state: 'unreadable' };
+    }
+  }
+
   async function readReceipt(
     execution: WorkflowExecution,
     id: string,
@@ -300,6 +333,12 @@ export function createComposer(inputs: ComposerInputs) {
         noReceiptStore.includes(error.detail.code)
       )
         return 'not-configured';
+      // The store belongs to another principal: the host sends this caller's Update without one.
+      if (
+        error instanceof TemporalOperationError &&
+        error.detail.code === 'FORBIDDEN'
+      )
+        return 'not-yours';
       return { error: detailOf(error) };
     }
   }
@@ -459,12 +498,21 @@ export function createComposer(inputs: ComposerInputs) {
     }
     if (generation !== mine) return;
     if (reading.stage === 'completed' && reading.outcome.type === 'failure') {
-      // The workflow turned it down before accepting it, which leaves no event in the History.
-      result = { type: 'rejected', name: asked, updateId: id };
+      // A workflow that turns an Update down before accepting it leaves no event, and one that
+      // accepts it and then fails leaves events, and the answer is the same shape. The History is
+      // looked at once, so the page says which it was and does not assume.
+      const recorded = await lookOnce(
+        { kind: 'update', updateId: id },
+        baseline,
+      );
+      if (generation !== mine) return;
+      result = { type: 'rejected', name: asked, updateId: id, recorded };
       return;
     }
     const after =
-      before === 'not-configured' ? before : await readReceipt(execution, id);
+      before === 'not-configured' || before === 'not-yours'
+        ? before
+        : await readReceipt(execution, id);
     if (generation !== mine || result?.type !== 'sent') return;
     result = {
       ...result,
