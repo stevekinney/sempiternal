@@ -287,10 +287,8 @@ test('[run-frame] the Failure tab is offered only to a run that closed with a fa
   await expect(
     tabs(page).getByRole('link', { name: 'Failure' }),
   ).toHaveAttribute('aria-current', 'page');
-  await expect(page.locator('[data-route-status="unbuilt"]')).toHaveAttribute(
-    'data-route-id',
-    'run-failure',
-  );
+  // The Failure page is built: it draws inside the same frame.
+  await expect(page.locator('[data-run-failure]')).toBeVisible();
 });
 
 test('[run-frame] the tabs are one row at every width, with no sideways scroll', async ({

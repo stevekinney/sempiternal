@@ -1,0 +1,22 @@
+{
+  "rows": {
+    "run-failure#layout": {
+      "test": "[run-failure] has no layout problems on the run route"
+    },
+    "run-failure#a-failure-body-the-server-does-not-record": {
+      "test": "[run-failure] a failure the server does not record is built from the event type: the page says so and cites the event that closed the run"
+    },
+    "run-failure#a-child-history-you-are-not-allowed-to": {
+      "test": "[run-failure] a child workflow whose History you are not allowed to read says so once and cites no event inside it"
+    },
+    "run-failure#a-run-that-has-not-closed-with-a": {
+      "test": "[run-failure] a run that has not closed with a failure has no Failure tab, and its address opens Now"
+    },
+    "run-failure#failure-tab-not-offered": {
+      "test": "[run-failure] a run that has not closed with a failure has no Failure tab, and its address opens Now"
+    },
+    "run-failure#root-cause": {
+      "test": "[run-failure] the root cause is the headline of a failed run, and says where it was raised and that it was retryable and ran out of retries"
+    }
+  }
+}
