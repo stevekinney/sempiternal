@@ -6,6 +6,7 @@ import {
   scenarios,
   type RunScenario,
 } from '../../fixtures/run-now/run-stubs.ts';
+import { long } from '../../fixtures/run-history/history-stubs.ts';
 import { hold } from '../../support/hold.ts';
 import { installGatewayStub } from '../../support/gateway-stub.ts';
 
@@ -115,5 +116,27 @@ defineRunCaptures({
   fixture: answered({ status: 'running', describeFails: 'UNAVAILABLE' }),
   ready: async (page) => {
     await expect(page.getByText('The run could not be read')).toBeVisible();
+  },
+});
+
+// A run of 200 events: the chart packs every activity of it, and the page reads the History to
+// draw them, open and closed.
+defineRunCaptures({
+  id: 'run-now-200-events-closed',
+  path: runPath(),
+  fixture: answered(long),
+  ready: async (page) => {
+    await expect(page.getByText(/^Completed after/)).toBeVisible();
+    await expect(page.locator('[data-frontier]')).toBeVisible();
+  },
+});
+
+defineRunCaptures({
+  id: 'run-now-200-events-open',
+  path: runPath(),
+  fixture: answered({ ...long, status: 'running' }),
+  ready: async (page) => {
+    await expect(page.getByText(/^Waiting on activity/)).toBeVisible();
+    await expect(page.locator('[data-frontier]')).toBeVisible();
   },
 });

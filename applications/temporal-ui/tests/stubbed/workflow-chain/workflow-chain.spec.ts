@@ -411,10 +411,23 @@ test('[workflow-chain] a chain that never used worker versioning shows no builds
   await expect(page.getByText('Build not known')).toHaveCount(0);
 });
 
-test('[workflow-chain] each edge links to the run and Event that established it, and the history route is not built yet', async ({
+test('[workflow-chain] each edge links to the run and Event that established it, and the History tab opens on that Event', async ({
   page,
 }) => {
-  await open(page, { runs: shortChain });
+  await open(
+    page,
+    { runs: shortChain },
+    {
+      // The History tab reads the run's events; this chain has none to give.
+      'history.page': async (input) => ({
+        data: {
+          execution: (input as { execution: unknown }).execution,
+          source: 'history',
+          entries: [],
+        },
+      }),
+    },
+  );
   const table = page.getByRole('table', { name: 'Relations between runs' });
   const link = table.getByRole('link', {
     name: `Event 11 in run ${inlineShortOf(1)}`,

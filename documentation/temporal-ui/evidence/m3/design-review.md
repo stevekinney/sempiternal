@@ -35,6 +35,7 @@ run-history#there-is-no-empty-state-history-always-holds | match
 
 - The log's gap is a callout above the table that names the missing event numbers; the table itself draws no marker where the events are missing, so the rows either side of a gap sit together. The callout and the connection line say it, once each.
 - The event panel keeps Cinder's own surface and, as a sheet under 900px, Cinder's focus outline on the panel body when it opens (COR-2791); neither is overridden, because the override ceiling is a ratchet.
+- Under a touch the chart's bars, which are a few pixels wide for a short activity, take a finger-wide target around their middle and are packed into rows by the room those targets take, so a run of 200 events has a target every bar can be tapped by (the 200-event captures of Now and History measure it; the first run of them found 62 bars under 44px wide).
 - The timeline's placeholder is a generic chart-sized block, not measured against the loaded chart (see `deferred-decisions.md`).
 
 ## Notes
