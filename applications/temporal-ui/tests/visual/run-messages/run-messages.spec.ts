@@ -1,5 +1,8 @@
 import { expect, type Page } from '@playwright/test';
-import { defineRunCaptures } from '../../fixtures/run-now/captures.ts';
+import {
+  defineRunCaptures,
+  type RunCapture,
+} from '../../fixtures/run-now/captures.ts';
 import {
   messageRun,
   messagesPath,
@@ -7,12 +10,24 @@ import {
 } from '../../fixtures/run-messages/message-stubs.ts';
 import { hold } from '../../support/hold.ts';
 import { installGatewayStub } from '../../support/gateway-stub.ts';
+import { scrollPage } from '../../support/scroll.ts';
 
 // The states of Messages the design review reads: each source of handlers, a Query answered, a
 // Signal and an Update shown as a pipeline, a typed value the manifest refused, a closed run, a run
 // with no worker, a call the host holds back, a repeated Update refused, an Update the workflow
 // rejected, the placeholder, and a read that was refused. Each is measured at 390 and 768 on a touch
 // screen and at 1280, in light and dark.
+
+// A press that sends scrolls the page to its control, and a sticky header over scrolled content is
+// not a layout problem, so each state is measured from the top, as a person first sees it.
+const capture = (spec: RunCapture) =>
+  defineRunCaptures({
+    ...spec,
+    ready: async (page) => {
+      await spec.ready(page);
+      await scrollPage(page, 'top');
+    },
+  });
 
 const answered = (options: MessageStubOptions) => async (page: Page) => {
   await installGatewayStub(page, messageRun(options).handlers);
@@ -21,8 +36,8 @@ const send = (page: Page, label: string) =>
   page.getByRole('button', { name: label, exact: true });
 const kind = (page: Page, name: string) => page.getByRole('radio', { name });
 
-defineRunCaptures({
-  id: 'run-messages-manifest',
+capture({
+  id: 'run-messages',
   path: messagesPath(),
   fixture: answered({ manifest: 'declared' }),
   ready: async (page) => {
@@ -30,7 +45,7 @@ defineRunCaptures({
   },
 });
 
-defineRunCaptures({
+capture({
   id: 'run-messages-manifest-refused',
   path: messagesPath(),
   fixture: answered({ manifest: 'declared' }),
@@ -43,7 +58,7 @@ defineRunCaptures({
   },
 });
 
-defineRunCaptures({
+capture({
   id: 'run-messages-query',
   path: messagesPath('?kind=query'),
   fixture: answered({ manifest: 'declared' }),
@@ -53,7 +68,7 @@ defineRunCaptures({
   },
 });
 
-defineRunCaptures({
+capture({
   id: 'run-messages-signal-sent',
   path: messagesPath(),
   fixture: answered({ manifest: 'declared' }),
@@ -66,7 +81,7 @@ defineRunCaptures({
   },
 });
 
-defineRunCaptures({
+capture({
   id: 'run-messages-update-sent',
   path: messagesPath('?kind=update'),
   fixture: answered({ manifest: 'declared' }),
@@ -80,7 +95,7 @@ defineRunCaptures({
   },
 });
 
-defineRunCaptures({
+capture({
   id: 'run-messages-metadata',
   path: messagesPath(),
   fixture: answered({ metadata: 'observed' }),
@@ -92,7 +107,7 @@ defineRunCaptures({
   },
 });
 
-defineRunCaptures({
+capture({
   id: 'run-messages-rejected',
   path: messagesPath(),
   fixture: answered({ metadata: 'rejected' }),
@@ -101,7 +116,7 @@ defineRunCaptures({
   },
 });
 
-defineRunCaptures({
+capture({
   id: 'run-messages-none',
   path: messagesPath(),
   fixture: answered({ metadata: 'fails' }),
@@ -110,7 +125,7 @@ defineRunCaptures({
   },
 });
 
-defineRunCaptures({
+capture({
   id: 'run-messages-closed',
   path: messagesPath(),
   fixture: answered({ run: { status: 'completed' }, manifest: 'declared' }),
@@ -122,7 +137,7 @@ defineRunCaptures({
   },
 });
 
-defineRunCaptures({
+capture({
   id: 'run-messages-no-worker',
   path: messagesPath(),
   fixture: answered({
@@ -138,7 +153,7 @@ defineRunCaptures({
   },
 });
 
-defineRunCaptures({
+capture({
   id: 'run-messages-held-back',
   path: messagesPath(),
   fixture: answered({
@@ -152,7 +167,7 @@ defineRunCaptures({
   },
 });
 
-defineRunCaptures({
+capture({
   id: 'run-messages-repeat-refused',
   path: messagesPath('?kind=update'),
   fixture: answered({ manifest: 'declared', receipt: 'accepted' }),
@@ -172,7 +187,7 @@ defineRunCaptures({
   },
 });
 
-defineRunCaptures({
+capture({
   id: 'run-messages-update-rejected',
   path: messagesPath('?kind=update'),
   fixture: answered({ manifest: 'declared', update: 'rejected' }),
@@ -186,7 +201,21 @@ defineRunCaptures({
   },
 });
 
-defineRunCaptures({
+capture({
+  id: 'run-messages-closed-no-worker',
+  path: messagesPath(),
+  fixture: answered({
+    run: { status: 'completed' },
+    manifest: 'declared',
+    pollers: 0,
+  }),
+  ready: async (page) => {
+    await expect(page.locator('[data-worker-presence="none"]')).toBeVisible();
+    await expect(send(page, 'Run query')).toBeDisabled();
+  },
+});
+
+capture({
   id: 'run-messages-closed-query',
   path: messagesPath(),
   fixture: answered({ run: { status: 'completed' }, manifest: 'declared' }),
@@ -196,7 +225,7 @@ defineRunCaptures({
   },
 });
 
-defineRunCaptures({
+capture({
   id: 'run-messages-no-receipt',
   path: messagesPath('?kind=update'),
   fixture: answered({ manifest: 'declared', receipt: 'not-configured' }),
@@ -205,12 +234,12 @@ defineRunCaptures({
     await page.getByLabel('Update ID').fill('amend-12');
     await send(page, 'Send update').click();
     await expect(
-      page.getByText('Receipts are not configured here.'),
+      page.getByText('Receipts are not configured here', { exact: false }),
     ).toBeVisible();
   },
 });
 
-defineRunCaptures({
+capture({
   id: 'run-messages-metadata-no-worker',
   path: messagesPath(),
   fixture: answered({ run: { status: 'running', workers: 'none' } }),
@@ -223,7 +252,7 @@ defineRunCaptures({
   },
 });
 
-defineRunCaptures({
+capture({
   id: 'run-messages-loading',
   path: messagesPath(),
   fixture: async (page) => {
@@ -247,7 +276,7 @@ defineRunCaptures({
   },
 });
 
-defineRunCaptures({
+capture({
   id: 'run-messages-forbidden',
   path: messagesPath(),
   fixture: async (page) => {

@@ -9,6 +9,7 @@ import {
   fontFamilies,
   openRun,
 } from '../../fixtures/run-now/open-run.ts';
+import { messageRun } from '../../fixtures/run-messages/message-stubs.ts';
 import {
   runHandlers,
   runPath,
@@ -172,7 +173,21 @@ test('[run-frame] the tabs are real links to the same run on another tab, and th
 test('[run-frame] navigating among the tabs keeps the frame mounted and reads the run once', async ({
   page,
 }) => {
-  const { stub } = await openRun(page, scenarios.open);
+  // Messages reads the manifest, the queue, the worker's metadata and the host's word on a call.
+  const { handlers: messageHandlers } = messageRun({ metadata: 'observed' });
+  const { stub } = await openRun(page, scenarios.open, {
+    handlers: Object.fromEntries(
+      [
+        'application.describe',
+        'workflow.metadata',
+        'task-queue.section',
+        'connection.capabilities',
+      ].flatMap((operation) => {
+        const handler = messageHandlers[operation];
+        return handler === undefined ? [] : [[operation, handler]];
+      }),
+    ),
+  });
   // The frame element is tagged, and the tag is still on it after each move.
   await page.locator('[data-run-frame]').evaluate((element) => {
     element.setAttribute('data-test-tag', 'mounted');

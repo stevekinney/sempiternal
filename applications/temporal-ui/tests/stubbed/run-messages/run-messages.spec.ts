@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
+import { hold } from '../../support/hold.ts';
+import { installGatewayStub } from '../../support/gateway-stub.ts';
+import { visit } from '../../support/navigation.ts';
 import {
+  messageRun,
   messagesPath,
   openMessages,
   sent,
@@ -95,8 +99,8 @@ test('[run-messages] a worker that lists its handlers names them with no argumen
   await expect(
     page.getByRole('textbox', { name: 'Arguments as a JSON array' }),
   ).toBeVisible();
-  expect(stub.sent('workflow.metadata')).toHaveLength(1);
-  expect(stub.sent('application.describe')).toHaveLength(1);
+  await expect.poll(() => stub.sent('workflow.metadata').length).toBe(1);
+  await expect.poll(() => stub.sent('application.describe').length).toBe(1);
 });
 
 test('[run-messages] a worker that rejects the metadata query is said once, and the handler is typed by name with its arguments unchecked', async ({
@@ -131,6 +135,9 @@ test('[run-messages] a host that declares nothing and cannot ask the worker says
     'Not checked: no manifest or metadata names this handler',
   );
   // The arguments went as the JSON array was written, as wire payloads.
+  await expect
+    .poll(() => stub.sent('workflow.signal').length)
+    .toBeGreaterThan(0);
   expect(stub.sent('workflow.signal')[0]).toMatchObject({
     name: 'nudge',
     arguments: { encoding: 'wire' },
@@ -193,7 +200,7 @@ test('[run-messages] typed arguments the manifest rejects send nothing, say so, 
   await expect(note).toHaveCount(0);
   await send(page, 'Send signal').click();
   await expect(result(page)).toBeVisible();
-  expect(sent(requests, 'workflow.signal')).toBe(1);
+  await expect.poll(() => sent(requests, 'workflow.signal')).toBe(1);
 });
 
 test('[run-messages] raw JSON that is not an array sends nothing and says it was not sent', async ({
@@ -238,6 +245,9 @@ test('[run-messages] a query sends workflow.query for the handler it names, show
   await expect(result(page)).toContainText(
     'Queries leave no event in the history.',
   );
+  await expect
+    .poll(() => stub.sent('workflow.query').length)
+    .toBeGreaterThan(0);
   const [asked] = stub.sent('workflow.query');
   expect(asked).toMatchObject({
     name: 'status',
@@ -272,6 +282,10 @@ test('[run-messages] a signal sends workflow.signal with its handler and typed a
   await page.getByLabel('Approver').fill('dana');
   await send(page, 'Send signal').click();
   await expect(result(page).locator('.cinder-steps')).toBeVisible();
+  await expect.poll(() => stub.sent('workflow.signal').length).toBe(1);
+  await expect
+    .poll(() => stub.sent('workflow.signal').length)
+    .toBeGreaterThan(0);
   const [asked] = stub.sent('workflow.signal');
   expect(asked).toMatchObject({
     name: 'approve',
@@ -279,7 +293,7 @@ test('[run-messages] a signal sends workflow.signal with its handler and typed a
     execution: { workflowId: 'order-4f2a', runId: expect.any(String) },
     requestId: expect.any(String),
   });
-  expect(sent(requests, 'workflow.signal')).toBe(1);
+  await expect.poll(() => sent(requests, 'workflow.signal')).toBe(1);
   expect(sent(requests, 'workflow.update')).toBe(0);
   // Update-with-start is not built: no control offers it, and the page never asks for it.
   expect(
@@ -301,6 +315,10 @@ test('[run-messages] an update needs an Update ID, offers one to generate, and s
   expect(id).toMatch(/^upd-[0-9a-f]{8}$/);
   await send(page, 'Send update').click();
   await expect(result(page).locator('.cinder-steps')).toBeVisible();
+  await expect.poll(() => stub.sent('workflow.update').length).toBe(1);
+  await expect
+    .poll(() => stub.sent('workflow.update').length)
+    .toBeGreaterThan(0);
   const [asked] = stub.sent('workflow.update');
   expect(asked).toMatchObject({
     updateId: id,
@@ -327,6 +345,9 @@ test('[run-messages] raw JSON on a typed handler is sent as written with encodin
   await expect(result(page)).toContainText(
     'Validation skipped: sent as raw JSON with encoding wire',
   );
+  await expect
+    .poll(() => stub.sent('workflow.signal').length)
+    .toBeGreaterThan(0);
   const [asked] = stub.sent('workflow.signal');
   expect(asked).toMatchObject({
     arguments: {
@@ -408,7 +429,7 @@ test('[run-messages] with no worker polling, queries and updates are held back w
   await expect(result(page)).toContainText(
     'No worker is polling, so the workflow has not reacted yet',
   );
-  expect(sent(requests, 'workflow.signal')).toBe(1);
+  await expect.poll(() => sent(requests, 'workflow.signal')).toBe(1);
 });
 
 test('[run-messages] a signal is shown as four observed steps, and the last is the event the History recorded, with a link to it', async ({
@@ -428,6 +449,9 @@ test('[run-messages] a signal is shown as four observed steps, and the last is t
   await expect(steps.first()).toContainText(
     'Signal allowed, arguments matched the project manifest',
   );
+  await expect
+    .poll(() => stub.sent('workflow.signal').length)
+    .toBeGreaterThan(0);
   const [asked] = stub.sent('workflow.signal') as { requestId: string }[];
   await expect(steps.nth(1)).toContainText(asked?.requestId ?? 'no request');
   await expect(steps.nth(3)).toContainText('records it');
@@ -494,8 +518,8 @@ test('[run-messages] an update shows its receipt: the host journaled it, then ma
     'The host then marked its receipt accepted',
   );
   // The receipt was read before the Update was sent, and again after it.
-  expect(stub.sent('receipt.inspect-write')).toHaveLength(2);
-  expect(stub.sent('workflow.update')).toHaveLength(1);
+  await expect.poll(() => stub.sent('receipt.inspect-write').length).toBe(2);
+  await expect.poll(() => stub.sent('workflow.update').length).toBe(1);
 });
 
 test('[run-messages] an update that completes shows its answer beside the pipeline', async ({
@@ -549,7 +573,7 @@ test('[run-messages] a host that keeps no receipts says so once and still sends 
   await expect(
     result(page).locator('.cinder-steps__item').nth(1),
   ).not.toContainText('receipt');
-  expect(stub.sent('workflow.update')).toHaveLength(1);
+  await expect.poll(() => stub.sent('workflow.update').length).toBe(1);
 });
 
 test('[run-messages] an Update ID the host already holds a receipt for is refused before anything is sent, and the receipt and Temporal can be read without sending again', async ({
@@ -582,7 +606,7 @@ test('[run-messages] an Update ID the host already holds a receipt for is refuse
       .getByRole('button', { name: 'Check what Temporal shows' })
       .click();
     await expect(refusal).toContainText('Temporal shows');
-    expect(stub.sent('receipt.reconcile')).toHaveLength(1);
+    await expect.poll(() => stub.sent('receipt.reconcile').length).toBe(1);
     // Neither read sent the Update.
     expect(sent(requests, 'workflow.update')).toBe(0);
     await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -628,7 +652,7 @@ test('[run-messages] an update whose outcome is unknown is not sent again, and s
   await expect(
     refusal.getByRole('button', { name: 'Inspect the local receipt' }),
   ).toBeVisible();
-  expect(stub.sent('workflow.update')).toHaveLength(1);
+  await expect.poll(() => stub.sent('workflow.update').length).toBe(1);
   await expect(send(page, 'Send update')).toBeEnabled();
 });
 
@@ -647,7 +671,7 @@ test('[run-messages] a signal whose outcome is unknown is not sent again and poi
   await expect(
     result(page).getByRole('link', { name: 'Look for it in the History' }),
   ).toBeVisible();
-  expect(stub.sent('workflow.signal')).toHaveLength(1);
+  await expect.poll(() => stub.sent('workflow.signal').length).toBe(1);
 });
 
 test('[run-messages] an update the workflow rejects says the rejection leaves no event anywhere else, and links the command journal', async ({
@@ -668,9 +692,93 @@ test('[run-messages] an update the workflow rejects says the rejection leaves no
   await expect(
     result(page).getByRole('link', { name: 'See it in the command journal' }),
   ).toHaveAttribute('href', /command-journal/);
-  // It is not looked for in the History, because it left nothing there.
+  // The History was looked at, once, before and after, and held nothing for it, so there are no
+  // steps to walk.
   await expect(result(page).locator('.cinder-steps')).toHaveCount(0);
-  expect(sent(requests, 'workflow.update')).toBe(1);
+  await expect.poll(() => sent(requests, 'workflow.update')).toBe(1);
+  expect(sent(requests, 'history.reverse-page')).toBe(2);
+});
+
+test('[run-messages] an update the workflow accepted and then failed is not called a rejection, because the History records it', async ({
+  page,
+}) => {
+  await opened(page, { manifest: 'declared', update: 'failed-after-accepted' });
+  await kind(page, 'Update').click();
+  await page.getByLabel('Note').fill('gift wrap');
+  await page.getByLabel('Update ID').fill('amend-14');
+  await send(page, 'Send update').click();
+  await expect(result(page)).toContainText('The workflow failed this Update');
+  await expect(result(page)).toContainText('the History records it as event');
+  await expect(result(page)).not.toContainText('leaves no event anywhere else');
+  await expect(
+    result(page).getByRole('link', { name: 'See the event in the History' }),
+  ).toHaveAttribute('href', /history\?event=\d+$/);
+});
+
+test('[run-messages] a receipt store that belongs to another caller does not stop an update, and the page says only this app records it', async ({
+  page,
+}) => {
+  const { stub } = await opened(page, {
+    manifest: 'declared',
+    receipt: 'forbidden',
+  });
+  await kind(page, 'Update').click();
+  await page.getByLabel('Note').fill('gift wrap');
+  await page.getByLabel('Update ID').fill('amend-15');
+  await send(page, 'Send update').click();
+  await expect(result(page).locator('.cinder-steps')).toBeVisible();
+  await expect(result(page)).toContainText(
+    'This host keeps its receipts for another caller, so only this app records it.',
+  );
+  await expect.poll(() => stub.sent('workflow.update').length).toBe(1);
+});
+
+test('[run-messages] a composer that has been drawn stays drawn when the run closes under it and the page reads its queue again, and moves to the one thing a closed run answers', async ({
+  page,
+}) => {
+  await wide(page);
+  const running = messageRun({ manifest: 'declared' });
+  const closedRun = messageRun({
+    run: { status: 'completed' },
+    manifest: 'declared',
+  });
+  const handler = (stub: typeof running, operation: string) => {
+    const answer = stub.handlers[operation];
+    if (answer === undefined) throw new Error(`no ${operation} handler`);
+    return answer;
+  };
+  let described = 0;
+  const queue = hold();
+  await page.clock.install();
+  await installGatewayStub(page, {
+    ...running.handlers,
+    // The first reading says the run is open, and every later one says it has closed.
+    'workflow.describe': (input) =>
+      handler(
+        described++ === 0 ? running : closedRun,
+        'workflow.describe',
+      )(input),
+    // A closed run asks its queue, and that answer is held, so the page is reading again.
+    'task-queue.section': async (input) => {
+      if (described > 1) await queue.released;
+      return handler(running, 'task-queue.section')(input);
+    },
+  });
+  await visit(page, messagesPath());
+  await expect(messages(page)).toBeVisible();
+  await page.getByLabel('Approver').fill('dana');
+  await send(page, 'Send signal').click();
+  await expect(result(page).locator('.cinder-steps')).toBeVisible();
+  // The frame reads the run again once the reading is stale and the window is focused.
+  await page.clock.fastForward(31_000);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.locator('[data-run-header]')).toContainText('Completed');
+  await expect(kind(page, 'Query')).toBeChecked();
+  // The queue read is outstanding, and the composer is still the page, not its placeholder.
+  await expect(page.locator('[data-messages-loading]')).toHaveCount(0);
+  await expect(messages(page)).toBeVisible();
+  queue.release();
+  await expect(send(page, 'Run query')).toBeEnabled();
 });
 
 test('[run-messages] a call the host holds back shows its reason beside a disabled button and sends nothing', async ({

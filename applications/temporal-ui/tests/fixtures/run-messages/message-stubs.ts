@@ -117,9 +117,22 @@ export type MessageStubOptions = {
   /** What `workflow.metadata` says. */
   metadata?: 'observed' | 'rejected' | 'fails';
   /** What the host's receipt store holds for an Update ID before the page sends. */
-  receipt?: 'none-found' | 'accepted' | 'prepared' | 'not-configured';
+  receipt?:
+    | 'none-found'
+    | 'accepted'
+    | 'prepared'
+    | 'not-configured'
+    /** The store belongs to another caller, so reading it is forbidden. */
+    | 'forbidden';
   /** How the server answers `workflow.update`. */
-  update?: 'accepted' | 'completed' | 'rejected' | 'conflict' | 'unknown';
+  update?:
+    | 'accepted'
+    | 'completed'
+    | 'rejected'
+    /** The workflow accepted it, which the History records, and then failed it. */
+    | 'failed-after-accepted'
+    | 'conflict'
+    | 'unknown';
   signal?: 'ok' | 'unknown' | 'fails';
   /** The task queue's pollers, for a run the explanation did not cover. */
   pollers?: number;
@@ -323,7 +336,11 @@ export function messageRun(options: MessageStubOptions = {}): MessageStub {
           'The server did not answer in time.',
           'unknown',
         );
-      if (mode === 'rejected')
+      if (mode === 'rejected' || mode === 'failed-after-accepted') {
+        if (mode === 'failed-after-accepted')
+          stub.follow.push('workflow-execution-update-accepted', {
+            protocolInstanceId: asked.updateId,
+          });
         return {
           data: {
             stage: 'completed' as const,
@@ -339,6 +356,7 @@ export function messageRun(options: MessageStubOptions = {}): MessageStub {
             },
           },
         };
+      }
       if (receipt === 'none-found') receipt = 'accepted';
       stub.follow.push('workflow-execution-update-accepted', {
         protocolInstanceId: asked.updateId,
@@ -368,6 +386,11 @@ export function messageRun(options: MessageStubOptions = {}): MessageStub {
       record('receipt.inspect-write', input);
       if (receipt === 'not-configured')
         return refuse('INVALID_INPUT', 'Unknown operation.');
+      if (receipt === 'forbidden')
+        return refuse(
+          'FORBIDDEN',
+          'This receipt store belongs to another principal.',
+        );
       return {
         data:
           receipt === 'none-found'

@@ -65,10 +65,12 @@ The Failure page (`packages/components/src/pages/run-failure/`) is built from Ci
 
 ### The Messages page (M3-D)
 
-The Messages page (`packages/components/src/pages/run-messages/`) is built from Cinder's `SegmentedControl`, `SelectableRow`, `FormField`, `Input`, `Textarea`, `Select`, `Steps`, `PayloadInspector`, `DescriptionList`, `Callout`, `Badge`, `Link`, `Section` and `Skeleton`. It adds no `:global` rule and no line to the override ceiling. Three gaps came up:
+The Messages page (`packages/components/src/pages/run-messages/`) is built from Cinder's `SegmentedControl`, `SelectableRow`, `FormField`, `Input`, `Textarea`, `Select`, `Steps`, `PayloadInspector`, `DescriptionList`, `Callout`, `Badge`, `Link`, `Section` and `Skeleton`. It adds no `:global` rule and no line to the override ceiling. Five gaps came up:
 
 - `Steps` in its `status` variant has no mark for a step that will not finish (`src/components/steps/steps.svelte`, lines 108 to 124): the first step that is not done always draws `cinder-steps__spinner`, and `skipped` exists only in the stepper variant (lines 66 to 69 of the same file). A signal the History never shows, and an Update whose outcome is unknown, cannot end on a neutral mark with no spinner, so the page drops the step and says so in a caption. The Actions tab's unknown-outcome criterion needs the same mark.
 - `Steps` takes a step's `label` and `description` as a string or a `Snippet`, and a snippet held in a value is typed against Cinder's own copy of Svelte's types, which the kit's copy is not assignable to (`src/components/steps/steps.types.ts`, lines 18 to 32). The page passes each description through one cast. The two copies are the version skew recorded under Cinder gaps in the plan.
+- An `Input` with an interactive trailing control (`trailingInteractive`) is 42px tall under a touch inside a 44px group (`src/components/input/input.css`, the group at lines 400 to 411 draws the border and the input inside it is the element a touch measures), so the field reaches 42px where a plain `Input` reaches 44. The page puts `Generate an ID` beside the send button instead.
+- A condensed `SelectableRow` with no description is 38px tall under a touch (`src/components/selectable-row/selectable-row.css`, lines 20 to 23, which set the padding to `--cinder-space-2` and have no coarse-pointer rule). The page uses the default density for every handler row, because choosing the density from a media query in script is not allowed.
 - `Callout` takes its title as a string only (`src/components/callout/callout.types.ts`, line 67), so a refusal's title cannot hold the Update ID in monospace; the ID is in the line under it, in a `code` element, as on the Failure page.
 
 ## Application overrides
