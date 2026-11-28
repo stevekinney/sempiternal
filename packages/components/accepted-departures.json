@@ -641,6 +641,42 @@
     {
       "id": "run-history-unreadable-events-say-why",
       "summary": "When the History cannot be read the page draws the capability reason the refusal names (or the failure as a sentence with its code after it) in place of the log, under the run's frame. Prototype v29.3's History draws no unreadable state, because it has no controls that a host could hold back."
+    },
+    {
+      "id": "run-failure-chain-drawn-by-the-page",
+      "summary": "The chain of layers that wrapped the root cause is an ordered list with a dot and a line drawn by the page, not Cinder's `Timeline`. Prototype v29.3 uses `Timeline` and hides the empty time cell it draws with a `:global` rule, which the override ceiling does not allow; the Timeline's marker-column inset also puts the text 36px in from the page edge. Cinder gap recorded in `cinder-changes.md` (timeline-item.svelte, line 158)."
+    },
+    {
+      "id": "run-failure-retry-line-is-its-own-line",
+      "summary": "Whether the root cause could have been retried is a line of its own under `Raised inside ...`, in the shorter words `Retryable; its retries ran out.` (or `Retryable.`, or a `Non-retryable` badge), where the prototype puts a longer sentence or the badge in the same paragraph. One line whichever it is, so the placeholder holds the loaded height at 390; the sentence is drawn only for an application failure."
+    },
+    {
+      "id": "run-failure-layer-names-workflow-only-for-a-child",
+      "summary": "A layer names its workflow only when the workflow is not this run's (a layer inside a child workflow is named in the root cause's sentence and links to the child). The prototype prints `Workflow <id>` under every layer, which says the run's own id (already in the breadcrumbs and the title) once for each layer."
+    },
+    {
+      "id": "run-failure-cited-events-are-more-links",
+      "summary": "A cited event is a `more` link (`Event #13 Activity task started` with a chevron) on a row 44px tall under a touch, with what it says about the layer beside it, where the prototype draws a plain link. `more` is the only Link form with a coarse-pointer hit area, and an inline link in a list is not a sentence. Cinder gap recorded in `cinder-changes.md` (link.css, lines 41 to 77)."
+    },
+    {
+      "id": "run-failure-reads-the-child-history",
+      "summary": "The events a layer inside a child workflow cites come from the child's own History, read once for each child the failure passed through; a child whose History cannot be read is said once, above the chain, and cites nothing. The prototype reads the child's sample run."
+    },
+    {
+      "id": "run-payloads-detail-link-says-no-event-number",
+      "summary": "The open payload's link to its event reads `See it in the History`, and the list row says the event's number, because the rhythm guard (R8) holds an Event number to one place in the view. The prototype prints `Event #N` in the row and again in the detail."
+    },
+    {
+      "id": "run-payloads-too-large-follows-a-size-limit",
+      "summary": "A payload over 64 KiB is never drawn inline, whether it was recorded that way or the codec returned it: the callout names its size and links to the event that holds it. The prototype shows that state as one of the example outcomes of decoding."
+    },
+    {
+      "id": "run-payloads-encoded-covers-every-unreadable-encoding",
+      "summary": "A payload in an encoding the page has no reader for, not only an encrypted one, stays encoded until it is decoded on purpose, and its row says `Encoded` (an encrypted one says `Encrypted`). The prototype has one encrypted example."
+    },
+    {
+      "id": "run-payloads-reads-the-history",
+      "summary": "The payloads are found in the run's own History (the workflow's input and result, each activity's input and result, each signal's input), read to its end; the prototype lists them from the sample run. A host without payload operations shows decoding's reason (`not-installed`) in place of the button."
     }
   ]
 }
