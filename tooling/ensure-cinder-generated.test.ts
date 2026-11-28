@@ -20,6 +20,7 @@ import {
   metadataOutputs,
   staleOutputs,
   tokenOutputs,
+  unresolvedTsconfigExtends,
   typeOutputs,
 } from './ensure-cinder-generated.ts';
 
@@ -80,6 +81,45 @@ test('runs the narrowest script for a missing token output, and types when they 
       ensureCinderGenerated(directory, () => 3),
       3,
     );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('runs the install when a Cinder tsconfig extends a package whose workspace link is dangling', () => {
+  const directory = fakeCinder();
+  try {
+    writeFileSync(
+      join(directory, 'tsconfig.json'),
+      JSON.stringify({ extends: '@scope/configuration/browser.json' }),
+    );
+    assert.equal(
+      unresolvedTsconfigExtends(directory),
+      '@scope/configuration/browser.json',
+    );
+    mkdirSync(join(directory, 'node_modules/@scope'), { recursive: true });
+    symlinkSync(
+      join(directory, 'moved-away'),
+      join(directory, 'node_modules/@scope/configuration'),
+    );
+    assert.deepEqual(
+      staleOutputs(directory).map((item) => item.script),
+      ['install'],
+    );
+    const calls: string[] = [];
+    assert.equal(
+      ensureCinderGenerated(directory, (script) => (calls.push(script), 0)),
+      0,
+    );
+    assert.deepEqual(calls, ['install']);
+    rmSync(join(directory, 'node_modules/@scope/configuration'));
+    mkdirSync(join(directory, 'node_modules/@scope/configuration'));
+    writeFileSync(
+      join(directory, 'node_modules/@scope/configuration/browser.json'),
+      '{}',
+    );
+    assert.equal(unresolvedTsconfigExtends(directory), undefined);
+    assert.deepEqual(staleOutputs(directory), []);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

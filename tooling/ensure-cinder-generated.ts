@@ -9,7 +9,7 @@
 // Usage: node tooling/ensure-cinder-generated.ts [--cinder <directory>] [--check]
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 export const defaultCinderDirectory =
@@ -29,8 +29,34 @@ export const metadataOutputs = ['.metadata/components.json'];
 /** Outputs of the `types` script. */
 export const typeOutputs = ['.types/src/index.d.ts'];
 
-export type CinderScript = 'tokens:seed' | 'metadata' | 'types';
+export type CinderScript = 'install' | 'tokens:seed' | 'metadata' | 'types';
 export type Staleness = { script: CinderScript; reason: string };
+
+/**
+ * The package a Cinder tsconfig extends, when it extends one by name and that name does not
+ * resolve from Cinder's `node_modules`. Vite's transform reads the nearest tsconfig of every Cinder
+ * source file it compiles, so an `extends` that cannot be resolved fails the whole application
+ * build with `Tsconfig not found`. Cinder's workspace links are made by its own install, and they
+ * go stale when corvidae moves a workspace package (as it did when `internal/typescript` became
+ * `configuration/typescript`), leaving a dangling symlink that `existsSync` reports as missing.
+ */
+export function unresolvedTsconfigExtends(
+  cinderDirectory: string,
+): string | undefined {
+  for (const name of ['tsconfig.json', 'tsconfig.browser.json']) {
+    const path = join(cinderDirectory, name);
+    if (!existsSync(path)) continue;
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as {
+      extends?: string | string[];
+    };
+    for (const specifier of [parsed.extends ?? []].flat()) {
+      if (specifier.startsWith('.') || specifier.startsWith('/')) continue;
+      if (!existsSync(join(cinderDirectory, 'node_modules', specifier)))
+        return specifier;
+    }
+  }
+  return undefined;
+}
 
 /**
  * Which scripts need to run, and why. An empty array means everything is present and fresh. The
@@ -39,6 +65,13 @@ export type Staleness = { script: CinderScript; reason: string };
  */
 export function staleOutputs(cinderDirectory: string): Staleness[] {
   const stale: Staleness[] = [];
+  const unresolved = unresolvedTsconfigExtends(cinderDirectory);
+  if (unresolved !== undefined) {
+    stale.push({
+      script: 'install',
+      reason: `tsconfig extends ${unresolved}, which does not resolve from Cinder's node_modules (its workspace links are stale)`,
+    });
+  }
   const entry = join(cinderDirectory, 'src/index.ts');
   const entryTime = existsSync(entry) ? statSync(entry).mtimeMs : 0;
   const missingMetadata = metadataOutputs.find(
@@ -90,12 +123,12 @@ export function ensureCinderGenerated(
   }
   for (const { script, reason } of staleOutputs(cinderDirectory)) {
     console.error(
-      `Cinder generated files are stale (${reason}); running bun run ${script}.`,
+      `Cinder generated files are stale (${reason}); running ${script === 'install' ? 'bun install --frozen-lockfile' : `bun run ${script}`}.`,
     );
     const code = run(script, cinderDirectory);
     if (code !== 0) {
       console.error(
-        `bun run ${script} failed with exit code ${code} in ${cinderDirectory}.`,
+        `${script === 'install' ? 'bun install' : `bun run ${script}`} failed with exit code ${code} in ${cinderDirectory}.`,
       );
       return code;
     }
@@ -104,10 +137,14 @@ export function ensureCinderGenerated(
 }
 
 function runBun(script: string, directory: string): number {
-  const result = spawnSync('bun', ['run', script], {
-    cwd: directory,
-    stdio: 'inherit',
-  });
+  const result = spawnSync(
+    'bun',
+    script === 'install' ? ['install', '--frozen-lockfile'] : ['run', script],
+    {
+      cwd: directory,
+      stdio: 'inherit',
+    },
+  );
   if (result.error !== undefined) {
     console.error(
       `Could not start Bun (${result.error.message}). Install Bun, which Cinder's generators need while Cinder is linked from local source.`,
