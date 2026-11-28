@@ -4,6 +4,16 @@ This plan turns the 26-route prototype at `~/Developer/corvidae/tmp/temporal-ui-
 
 "The prototype" means the read-only directory above, and its approved version is 29.3: v29.3 is the single approved design for every page. Its location and version are pinned in `tooling/prototype-reference.json` (the directory, the version and a digest of its `src/`), The frozen `src/` of v29.3 is committed at `documentation/temporal-ui/prototype-v29.3/src`, and the pin names it relative to the repository, so no check depends on a temporary directory (`TEMPORAL_UI_PROTOTYPE_DIRECTORY` still names another copy for one run). The pin is read by the snapshot tool (`tooling/snapshot-prototype-routes.ts`) and the design-review checker (`tooling/check-design-review.ts`) read through `tooling/prototype-reference.ts`; the route manifest records `prototypeVersion`, every `evidence/m<n>/design-review.md` states "prototype version 29.3", and the checker fails on any other stated version or on a prototype whose digest differs. Reviews made against v28 stay valid because v29.3 changed only the run pages and the shared rules recorded under "Shared rules". The kit is `packages/components/` (package `@temporal-toolkit/components`) and the app is `applications/temporal-ui/` (package `temporal-ui`). All paths are relative to the worktree `/Users/stevekinney/.agent-worktrees/claude/temporal-toolkit-ui` on branch `temporal-ui`. Nothing is written to `~/Developer/temporal-toolkit`, and no branch is ever switched.
 
+## Review process
+
+On 2026-11-28 the owner changed the review process: "I think we should just wait until the very end for my feedback and just try to get all of the milestones completed first." What follows applies from that date to every remaining milestone:
+
+- No milestone, prototype round or shared pattern waits for the owner's sign-off. The build finishes M2 and goes straight on through M3, M4 and M5.
+- When a choice would have waited for the owner, the build takes the recommended option, applies it, and records it in `documentation/temporal-ui/deferred-decisions.md` with what it affects and the alternative. The owner reviews that list, and the whole app, once at the end.
+- The design-first step stays: a cold critique in the prototype (v29.3 for the run pages, v30.1 for M4), Agentic Engineering's review, and the surviving design rows becoming binary acceptance criteria. Only the owner's review is deferred.
+- The quality bar stays: every gate runs, and nothing is skipped, suppressed or given a raised limit. Cinder gaps are still filed in COR.
+- The owner's yes is still needed for anything irreversible or outward-facing: pushing `temporal-ui`, publishing Cinder, merging to `main`. Those wait for the end. M5-D's Cinder pin depends on a published Cinder release, so it may be the one criterion left open at the final review.
+
 ## Goals
 
 - Implement every shipping prototype route as a real page that reads and writes through the gateway, never through sample data.
@@ -559,7 +569,7 @@ Verification for M2:
 
 Routes: `run-now`, `run-history`, `run-failure`, `run-messages`, `run-payloads`, `run-actions`. Links to platform routes (M4) render the placeholder.
 
-Process: build Now as the vertical slice first (M3-A's frame and shared run components, and M3-B's Now page, with its stubbed, visual and design-audit specs passing), then stop for the owner's live review of that slice. Only after the review is answered do the remaining pages fan out: History, Failure, Payloads, Messages and Actions start from the reviewed frame and components, so a correction to the slice is made once and not in five pages. A workstream that finishes ahead of the review waits; it does not start the next page.
+Process: build Now as the vertical slice first (M3-A's frame and shared run components, and M3-B's Now page, with its stubbed, visual and design-audit specs passing), then the remaining pages fan out: History, Failure, Payloads, Messages and Actions start from the slice's frame and components, so a correction to the slice is made once and not in five pages. The slice was built first and reviewed. The owner's per-milestone review is replaced by the final review (see "Review process" at the start of this plan).
 
 Dependencies: M3-A first (the frame and shared run components), then the Now slice and its review. B (History), C, D and E start after the review.
 
