@@ -52,17 +52,61 @@
         : outcome === 'open'
           ? 'info'
           : 'success';
+  const pad = 8;
+  const earliest = $derived(
+    items.length
+      ? Math.min(
+          ...items.map((item) => item.from),
+          ...marks.map((mark) => mark.at),
+        )
+      : 0,
+  );
+  const finish = $derived(
+    asOfMs ?? Math.max(1, ...items.map((item) => item.to)),
+  );
+  // The axis starts where the first item does, rounded down to a grain that suits the run's length.
+  const grain = $derived(
+    Math.max(
+      1,
+      10 ** Math.floor(Math.log10(Math.max(1, finish - earliest))) / 10,
+    ),
+  );
+  const start = $derived(
+    items.length ? Math.max(0, Math.floor(earliest / grain) * grain) : 0,
+  );
+  const end = $derived(Math.max(finish, start + 1));
+  const x = (t: number) =>
+    pad +
+    ((Math.max(start, Math.min(end, t)) - start) / (end - start)) *
+      (width - pad * 2);
+  /**
+   * Where a bar can be touched. A bar of a short item is a few pixels wide, so under a touch its
+   * target is widened to a finger around the bar's middle, and the lanes below keep two bars whose
+   * targets would overlap in different rows.
+   */
+  const reach = (item: RunItem) => {
+    const left = x(item.from);
+    const right = Math.max(x(item.to), left + 2);
+    if (!coarse || right - left >= 44) return { left, right };
+    // A bar at the chart's end keeps its target inside the chart, a little off its middle.
+    const middle = Math.min(Math.max((left + right) / 2, 22), width - 22);
+    return { left: middle - 22, right: middle + 22 };
+  };
   const lanes = $derived.by((): Bar[] => {
     const ends: number[] = [];
     return [...items]
       .sort((a, b) => a.from - b.from)
       .map((item) => {
-        let lane = ends.findIndex((end) => end <= item.from);
+        // A mouse packs bars by time; a touch packs them by the room their targets take.
+        const { left, right } = reach(item);
+        let lane = ends.findIndex((end) =>
+          coarse ? end <= left : end <= item.from,
+        );
         if (lane === -1) {
           lane = ends.length;
           ends.push(0);
         }
-        ends[lane] = item.to;
+        ends[lane] = coarse ? right : item.to;
         const kindTone: Tone =
           item.kind === 'timer'
             ? 'warning'
@@ -79,33 +123,6 @@
   const laneCount = $derived(
     Math.max(1, ...lanes.map((item) => item.lane + 1)),
   );
-  const pad = 8;
-  const earliest = $derived(
-    lanes.length
-      ? Math.min(
-          ...lanes.map((item) => item.from),
-          ...marks.map((mark) => mark.at),
-        )
-      : 0,
-  );
-  const finish = $derived(
-    asOfMs ?? Math.max(1, ...lanes.map((item) => item.to)),
-  );
-  // The axis starts where the first item does, rounded down to a grain that suits the run's length.
-  const grain = $derived(
-    Math.max(
-      1,
-      10 ** Math.floor(Math.log10(Math.max(1, finish - earliest))) / 10,
-    ),
-  );
-  const start = $derived(
-    lanes.length ? Math.max(0, Math.floor(earliest / grain) * grain) : 0,
-  );
-  const end = $derived(Math.max(finish, start + 1));
-  const x = (t: number) =>
-    pad +
-    ((Math.max(start, Math.min(end, t)) - start) / (end - start)) *
-      (width - pad * 2);
   const laneHeight = $derived(coarse ? 44 : 24);
   const top = $derived(asOfMs !== null ? 20 : 8);
   // Ticks that fall close together (a signal and the marker recorded in the same moment) take
@@ -262,6 +279,7 @@
         {@const y = top + item.lane * (laneHeight + 6)}
         {@const x1 = x(item.from)}
         {@const x2 = Math.max(x(item.to), x1 + 2)}
+        {@const hit = reach(item)}
         <g
           class={`bar ${item.tone} ${item.kind}`}
           class:open={item.outcome === 'open'}
@@ -275,6 +293,15 @@
             (event.key === 'Enter' || event.key === ' ') &&
             (event.preventDefault(), choose(item.key))}
         >
+          {#if coarse}
+            <rect
+              x={hit.left}
+              {y}
+              width={hit.right - hit.left}
+              height={laneHeight}
+              fill="transparent"
+            />
+          {/if}
           {#if item.startedAt !== undefined && item.startedAt > item.from}
             <rect
               x={x1}
