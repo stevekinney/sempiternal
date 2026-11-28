@@ -613,6 +613,34 @@
     {
       "id": "timeline-marker-column-is-cinders-inset",
       "summary": "A Timeline (the workflow chain's runs, the command journal) draws a marker column that insets the text 36-41px from the page's left edge, so rule R2 (leading edges share the heading's) does not hold inside it. Cinder owns the column and the budget for overrides is full, so the inset is an accepted departure, recorded 2026-11-26 and listed as a Cinder-side issue (cinder-issues draft 4). The rhythm guard's R2 does not measure inside a Timeline, a description list, a table or a field group for this reason; this entry is the record of that exemption."
+    },
+    {
+      "id": "run-history-kind-badges-are-neutral",
+      "summary": "The Kind badges of the History log (Workflow, Activity, Timer, Child, Message, SDK, Task) are all neutral. Prototype v29.3 gives each family its own tone (activity info, timer warning, child success, message accent), which the timeline lens needs and the log does not: in the log colour is for outcome only, carried by the Type column's badge. The owner's reviewer set this as an acceptance criterion when approving v29.3."
+    },
+    {
+      "id": "run-history-shows-every-event-by-default",
+      "summary": "The History log shows every event, workflow tasks included, drawn quiet, with a `Workflow tasks` switch that folds them away. Prototype v29.3 folds workflow tasks away by default. The placeholder draws one row for each event the run's description says it holds, up to the first page, and the loaded log has exactly those rows, so nothing moves when the events arrive; a default that hides a count the description cannot give would not hold that."
+    },
+    {
+      "id": "run-history-event-title-leaves-out-its-number-in-the-log",
+      "summary": "Beside the log the event's panel is titled by its type alone, because the log marks the row that opened it and already says its number there; the timeline, which has no row, titles the panel with the number as well. Prototype v29.3 titles the panel `#id type` in both."
+    },
+    {
+      "id": "run-history-reads-the-events-it-is-given",
+      "summary": "Each row's summary, each identifier in it (activity names, timer ids, signal names, child workflow ids) and the times come from the events the page read, an identifier in monospace; an activity that starts or closes is named from the event that scheduled it. Prototype v29.3 draws the sample's summaries, and a worker's identity shortened by a pattern over its sample."
+    },
+    {
+      "id": "run-history-gap-and-follow-failure-are-said",
+      "summary": "A gap in the History is a warning that names the missing event numbers and says the page stopped following, and a follow that fails says so with its code after it. The connection indicator says `Stopped following at a gap in History`, `New events are no longer followed`, `The run has closed` or `Closed after <duration>`. Prototype v29.3's History draws only live or closed, because it has no gap and no failing connection to draw."
+    },
+    {
+      "id": "run-history-reset-is-named-by-the-continuing-event",
+      "summary": "The prototype's reset state is drawn on History as the event panel's `Continued as` link, which the page draws from the event that records the next run (continued as new, and a retry or cron run). A reset's new run is not an event of the run that was reset, so History does not name it; the Now page does, from `resetRunId` in the description, and the run-now spec holds it."
+    },
+    {
+      "id": "run-history-unreadable-events-say-why",
+      "summary": "When the History cannot be read the page draws the capability reason the refusal names (or the failure as a sentence with its code after it) in place of the log, under the run's frame. Prototype v29.3's History draws no unreadable state, because it has no controls that a host could hold back."
     }
   ]
 }

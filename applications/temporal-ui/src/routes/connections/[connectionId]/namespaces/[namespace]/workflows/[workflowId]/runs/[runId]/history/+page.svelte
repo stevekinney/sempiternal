@@ -1,8 +1,7 @@
 <script lang="ts">
-  import UnbuiltRoute from '#lib/unbuilt-route.svelte';
-  import type { PageData } from './$types';
-
-  let { data }: { data: PageData } = $props();
+  import { runHistoryPage as RunHistory } from '@temporal-toolkit/components';
 </script>
 
-<UnbuiltRoute {data} />
+<svelte:head><title>Run history | Temporal</title></svelte:head>
+
+<RunHistory />

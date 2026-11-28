@@ -41,6 +41,16 @@ export const allowedUses: Record<string, AllowedUse> = {
     reason:
       'the stacked cards and their select-all row draw rows the page read through the gateway; the server renders only the loading shape, which is CSS',
   },
+  'packages/components/src/pages/run-history/run-history-page.svelte': {
+    kind: 'after-hydration',
+    reason:
+      'the phone list and the table, and the table dropping its Kind column where it is tight, draw events the page read through the gateway; the server renders only the loading shape, which is CSS',
+  },
+  'packages/components/src/pages/run-history/components/event-drawer.svelte': {
+    kind: 'after-hydration',
+    reason:
+      'an event is opened by a person or an address after the page has read its events, so it never renders on the server; its drawer is a bottom sheet or a side panel by the width at that moment',
+  },
   'packages/components/src/components/run/frontier.svelte': {
     kind: 'after-hydration',
     reason:
