@@ -51,6 +51,11 @@ export const allowedUses: Record<string, AllowedUse> = {
     reason:
       'an event is opened by a person or an address after the page has read its events, so it never renders on the server; its drawer is a bottom sheet or a side panel by the width at that moment',
   },
+  'packages/components/src/pages/run-payloads/run-payloads-page.svelte': {
+    kind: 'after-hydration',
+    reason:
+      'the list beside the open payload, and the list that opens a payload in a sheet, draw payloads the page read through the gateway; the server renders only the loading shape, which is CSS',
+  },
   'packages/components/src/components/run/frontier.svelte': {
     kind: 'after-hydration',
     reason:

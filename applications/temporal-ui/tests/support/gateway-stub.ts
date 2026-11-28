@@ -6,6 +6,7 @@
 
 import type { Page, Route } from '@playwright/test';
 import * as web from 'temporal-web';
+import * as codecs from 'temporal-web/codecs';
 import type { OperationError } from 'temporal-web';
 
 type AnyOperation = {
@@ -26,9 +27,15 @@ const isOperation = (value: unknown): value is AnyOperation =>
   typeof (value as AnyOperation).descriptor?.id === 'string' &&
   typeof (value as AnyOperation).output?.safeParse === 'function';
 
-/** Every operation temporal-web exports, by id, found by walking its exported operation groups. */
+/**
+ * Every operation temporal-web exports, by id, found by walking its exported operation groups. The
+ * payload operations are exported from the `temporal-web/codecs` entry, so that one is walked too.
+ */
 export function collectOperations(
-  exports: Record<string, unknown> = web as Record<string, unknown>,
+  exports: Record<string, unknown> = {
+    ...(web as Record<string, unknown>),
+    ...(codecs as Record<string, unknown>),
+  },
 ): Map<string, AnyOperation> {
   const operations = new Map<string, AnyOperation>();
   for (const value of Object.values(exports)) {
