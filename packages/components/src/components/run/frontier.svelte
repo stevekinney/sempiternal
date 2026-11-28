@@ -5,7 +5,7 @@
   // and offers its event. `colorBy` says whether a bar's colour is its kind (an open run) or its
   // outcome (a closed one). With `asOfMs` the chart marks "Now" across what is still open, and a
   // closed run passes none, so a closed run never draws a marker.
-  import { Badge, Link } from '@lostgradient/cinder';
+  import { Badge, Button, Link } from '@lostgradient/cinder';
   import { elapsed, type RunItem } from '../../lib/run/run-derivations.js';
 
   type Tone = 'info' | 'warning' | 'success' | 'danger';
@@ -14,6 +14,8 @@
     asOfMs = null,
     colorBy = 'kind',
     eventHref,
+    marks = [],
+    onOpenEvent,
   }: {
     items: readonly RunItem[];
     /** Milliseconds from the start of the run to now, for an open run. A closed run passes none. */
@@ -21,6 +23,10 @@
     colorBy?: 'kind' | 'outcome';
     /** Where an item's opening event lives. */
     eventHref?: (eventId: string) => string | undefined;
+    /** Events with no duration, such as a signal or a marker, drawn as ticks under the bars. */
+    marks?: readonly { eventId: string; label: string; at: number }[];
+    /** Opens an event in the page that draws the chart, in place of the link `eventHref` gives. */
+    onOpenEvent?: (eventId: string) => void;
   } = $props();
 
   let width = $state(640);
@@ -75,7 +81,12 @@
   );
   const pad = 8;
   const earliest = $derived(
-    lanes.length ? Math.min(...lanes.map((item) => item.from)) : 0,
+    lanes.length
+      ? Math.min(
+          ...lanes.map((item) => item.from),
+          ...marks.map((mark) => mark.at),
+        )
+      : 0,
   );
   const finish = $derived(
     asOfMs ?? Math.max(1, ...lanes.map((item) => item.to)),
@@ -97,7 +108,30 @@
       (width - pad * 2);
   const laneHeight = $derived(coarse ? 44 : 24);
   const top = $derived(asOfMs !== null ? 20 : 8);
-  const height = $derived(top + laneCount * (laneHeight + 6) + 22);
+  // Ticks that fall close together (a signal and the marker recorded in the same moment) take
+  // separate rows, so no tick covers another and each can be tapped.
+  const markSize = $derived(coarse ? 44 : 26);
+  const markLanes = $derived.by(() => {
+    const ends: number[] = [];
+    const gap = coarse ? 44 : 18;
+    return [...marks]
+      .sort((a, b) => a.at - b.at)
+      .map((mark) => {
+        const at = x(mark.at);
+        let lane = ends.findIndex((end) => at - end >= gap);
+        if (lane === -1) {
+          lane = ends.length;
+          ends.push(at);
+        } else ends[lane] = at;
+        return { mark, lane };
+      });
+  });
+  const markRow = $derived(
+    marks.length
+      ? Math.max(1, ...markLanes.map(({ lane }) => lane + 1)) * markSize
+      : 0,
+  );
+  const height = $derived(top + laneCount * (laneHeight + 6) + markRow + 22);
   const fitted = (item: Bar, room: number) => {
     const text =
       item.attempt && item.attempt > 1
@@ -180,6 +214,9 @@
 
   let chosenKey = $state<string | null>(null);
   const chosen = $derived(lanes.find((item) => item.key === chosenKey));
+  const chosenMark = $derived(
+    marks.find((mark) => `mark:${mark.eventId}` === chosenKey),
+  );
   const choose = (key: string) => (chosenKey = chosenKey === key ? null : key);
   const legend = $derived(
     colorBy === 'outcome'
@@ -282,6 +319,32 @@
           {/if}
         </g>
       {/each}
+      {#each markLanes as { mark, lane } (mark.eventId)}
+        {@const markTop =
+          top + laneCount * (laneHeight + 6) + 4 + lane * markSize}
+        {@const key = `mark:${mark.eventId}`}
+        <g
+          class="mark"
+          class:chosen={chosenKey === key}
+          role="button"
+          tabindex="0"
+          aria-pressed={chosenKey === key}
+          aria-label={`${mark.label}, event ${mark.eventId}`}
+          onclick={() => choose(key)}
+          onkeydown={(event) =>
+            (event.key === 'Enter' || event.key === ' ') &&
+            (event.preventDefault(), choose(key))}
+        >
+          <rect
+            x={x(mark.at) - 22}
+            y={markTop - 4}
+            width="44"
+            height={markSize}
+            fill="transparent"
+          />
+          <path d={`M ${x(mark.at)} ${markTop} l 7 7 l -7 7 l -7 -7 z`} />
+        </g>
+      {/each}
       {#if asOfMs !== null}
         <path d={verticalPath(x(asOfMs), top - 6, height - 20)} class="now" />
         <text
@@ -296,6 +359,19 @@
     </svg>
   </div>
   <ul class="legend" aria-label="Legend">
+    {#if marks.length}
+      <li>
+        <svg
+          class="diamond"
+          viewBox="0 0 14 14"
+          width="12"
+          height="12"
+          aria-hidden="true"
+        >
+          <path d="M 7 0 l 7 7 l -7 7 l -7 -7 z" />
+        </svg>Signals and markers
+      </li>
+    {/if}
     {#each legend as entry (entry.text)}
       <li>
         <span class={`swatch ${entry.tone}`} aria-hidden="true"
@@ -331,8 +407,34 @@
             ? `, attempt ${chosen.attempt}`
             : ''}, {tick(chosen.from)} for {elapsed(chosen.to - chosen.from)}
         </span>
-        {#if href !== undefined}
+        {#if onOpenEvent !== undefined}
+          <Button
+            variant="secondary"
+            size="sm"
+            label={`Open event #${chosen.openingEventId}`}
+            onclick={() => onOpenEvent(chosen.openingEventId)}
+          />
+        {:else if href !== undefined}
           <Link {href}>Open event <code>#{chosen.openingEventId}</code></Link>
+        {/if}
+      </div>
+    {:else if chosenMark}
+      <div class="line" data-frontier-choice>
+        <code>{chosenMark.label}</code>
+        <span class="facts">
+          Event {chosenMark.eventId}, {tick(chosenMark.at)}
+        </span>
+        {#if onOpenEvent !== undefined}
+          <Button
+            variant="secondary"
+            size="sm"
+            label={`Open event #${chosenMark.eventId}`}
+            onclick={() => onOpenEvent(chosenMark.eventId)}
+          />
+        {:else if eventHref?.(chosenMark.eventId) !== undefined}
+          <Link href={eventHref(chosenMark.eventId) ?? ''}>
+            Open event <code>#{chosenMark.eventId}</code>
+          </Link>
         {/if}
       </div>
     {/if}
@@ -376,8 +478,24 @@
     fill: var(--cinder-text-default);
     pointer-events: none;
   }
-  .bar {
+  .bar,
+  .mark {
     cursor: pointer;
+  }
+  .mark path {
+    fill: var(--cinder-accent-solid);
+  }
+  .mark:focus-visible {
+    outline: none;
+  }
+  .mark:focus-visible path,
+  .mark.chosen path {
+    stroke: var(--cinder-text-default);
+    stroke-width: 2;
+  }
+  .diamond {
+    display: block;
+    fill: var(--cinder-accent-solid);
   }
   .bar:focus-visible {
     outline: none;
