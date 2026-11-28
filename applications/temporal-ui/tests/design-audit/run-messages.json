@@ -1,0 +1,52 @@
+{
+  "rows": {
+    "run-messages#layout": {
+      "test": "[run-messages] has no layout problems on the run route"
+    },
+    "run-messages#typed-forms-from-the-project-manifest-a-registered": {
+      "test": "[run-messages] a project manifest lists the handlers of the run, names its file and revision, and gives each argument its own field"
+    },
+    "run-messages#arguments-the-manifest-rejects-before-anything-is-sent": {
+      "test": "[run-messages] typed arguments the manifest rejects send nothing, say so, and leave the request count where it was"
+    },
+    "run-messages#metadata-the-worker-rejects": {
+      "test": "[run-messages] a worker that rejects the metadata query is said once, and the handler is typed by name with its arguments unchecked"
+    },
+    "run-messages#no-registered-contract-so-forms-take-raw-json": {
+      "test": "[run-messages] a worker that lists its handlers names them with no argument schema, so forms take raw JSON and nothing is checked"
+    },
+    "run-messages#a-rejected-update-which-only-the-command-journal": {
+      "test": "[run-messages] an update the workflow rejects says the rejection leaves no event anywhere else, and links the command journal"
+    },
+    "run-messages#a-query-against-a-closed-run-which-still": {
+      "test": "[run-messages] a closed run refuses signals and updates and says why, and still allows a query"
+    },
+    "run-messages#no-worker-polling-the-task-queue-queries-and": {
+      "test": "[run-messages] with no worker polling, queries and updates are held back with the worker notice, and signals are still recorded"
+    },
+    "run-messages#a-closed-run-which-refuses-signals-and-updates": {
+      "test": "[run-messages] a closed run refuses signals and updates and says why, and still allows a query"
+    },
+    "run-messages#a-repeated-write-is-refused-until-it-is": {
+      "test": "[run-messages] an Update ID the host already holds a receipt for is refused before anything is sent, and the receipt and Temporal can be read without sending again"
+    },
+    "run-messages#no-receipt-store": {
+      "test": "[run-messages] a host that keeps no receipts says so once and still sends the update"
+    },
+    "run-messages#raw-json-unchecked": {
+      "test": "[run-messages] a host that declares nothing and cannot ask the worker says no manifest or contract names the handlers, and sends arguments as raw JSON unchecked"
+    },
+    "run-messages#no-application-manifest": {
+      "test": "[run-messages] a host that declares nothing and cannot ask the worker says no manifest or contract names the handlers, and sends arguments as raw JSON unchecked"
+    },
+    "run-messages#metadata-query-rejected": {
+      "test": "[run-messages] a worker that rejects the metadata query is said once, and the handler is typed by name with its arguments unchecked"
+    },
+    "run-messages#metadata-needs-worker": {
+      "test": "[run-messages] with no worker polling and no manifest, handler names need a worker to be listed, so the name is typed and signals are still recorded"
+    },
+    "run-messages#update-receipt-refusal": {
+      "test": "[run-messages] an Update ID the host already holds a receipt for is refused before anything is sent, and the receipt and Temporal can be read without sending again"
+    }
+  }
+}
