@@ -14,8 +14,12 @@ const hostEntry = fileURLToPath(
 const buildDirectory = process.env.TEMPORAL_UI_BUILD_DIRECTORY;
 const frameworkDirectory = process.env.TEMPORAL_UI_FRAMEWORK_DIRECTORY;
 const secondRuntime = process.env.TEMPORAL_UI_SECOND_SVELTE_RUNTIME_FROM;
+// Those checks start their own Vite server with a changed configuration. Sharing the default cache
+// would make it re-bundle dependencies there and delete the bundle a running dev server serves.
+const cacheDirectory = process.env.TEMPORAL_UI_VITE_CACHE_DIRECTORY;
 
 export default defineConfig({
+  ...(cacheDirectory === undefined ? {} : { cacheDir: cacheDirectory }),
   plugins: [
     ...(secondRuntime === undefined
       ? []

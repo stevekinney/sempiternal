@@ -96,6 +96,7 @@ async function runCheck(options: {
     TEMPORAL_UI_BUILD_DIRECTORY: join(scratch, 'build'),
     TEMPORAL_UI_FRAMEWORK_DIRECTORY: join(scratch, 'framework'),
     TEMPORAL_UI_BUILD_SOURCEMAP: 'true',
+    TEMPORAL_UI_VITE_CACHE_DIRECTORY: join(scratch, 'vite-cache'),
     ...(options.negativeControl
       ? { TEMPORAL_UI_SECOND_SVELTE_RUNTIME_FROM: defaultCinderDirectory }
       : {}),
@@ -134,6 +135,11 @@ async function runCheck(options: {
     };
     const probes: Record<string, string | undefined> = {};
     try {
+      // A probe server on the shared cache deletes the bundle a running dev server is serving.
+      if (resolve(server.config.cacheDir) !== resolve(scratch, 'vite-cache'))
+        throw new Error(
+          `The probe server must use the scratch cache, not ${server.config.cacheDir}.`,
+        );
       for (const [label, importer] of Object.entries(importers)) {
         const resolved = await server.pluginContainer.resolveId(
           'svelte/internal/client',
