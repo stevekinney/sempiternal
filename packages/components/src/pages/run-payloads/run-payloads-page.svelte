@@ -10,6 +10,7 @@
   import { MediaQuery } from 'svelte/reactivity';
   import {
     Badge,
+    Callout,
     Drawer,
     EmptyState,
     GroupedList,
@@ -26,6 +27,7 @@
   } from 'temporal-web';
   import { payloadOperations } from 'temporal-web/codecs';
   import { getRunContext } from '../../components/run/run-reading.svelte.js';
+  import ErrorMessage from '../../components/error-message.svelte';
   import ReadFailure from '../../components/read-failure.svelte';
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
@@ -84,9 +86,19 @@
       }
     });
   });
+  // The History is read to its end, to twenty pages, or to the page that could not be read: a page
+  // that fails stops the reading and is said, and the payloads read so far are listed.
+  const paginationError = $derived(history.paginationError);
   const historyDone = $derived(
     historyIndex !== undefined &&
-      (historyIndex.cursor === undefined || pagesRead >= 20),
+      (historyIndex.cursor === undefined ||
+        pagesRead >= 20 ||
+        paginationError !== undefined),
+  );
+  const historyTruncated = $derived(
+    historyDone &&
+      historyIndex?.cursor !== undefined &&
+      paginationError === undefined,
   );
   const events = $derived<readonly HistoryEvent[]>(historyIndex?.events ?? []);
   const payloads = $derived(recordedPayloadsOf(events));
@@ -152,6 +164,20 @@
   // What decoding has done to each payload so far. The call goes out on the press, once.
   let attempts = $state.raw<Readonly<Record<string, Attempt>>>({});
   const generations = new Map<string, number>();
+  // The page is kept when the address moves to another run's Payloads, and a payload is named by
+  // its event and its place, which another run shares: what one run decoded is never shown under
+  // another's.
+  let shownRun = untrack(() => execution.runId);
+  $effect(() => {
+    const id = execution.runId;
+    untrack(() => {
+      if (id === shownRun) return;
+      shownRun = id;
+      attempts = {};
+      generations.clear();
+      pagesRead = 0;
+    });
+  });
   const setAttempt = (id: string, attempt: Attempt | undefined) => {
     const next = { ...attempts };
     if (attempt === undefined) delete next[id];
@@ -229,6 +255,23 @@
   });
 </script>
 
+{#snippet readNotice()}
+  {#if paginationError !== undefined}
+    <Callout variant="warning" title="Some History could not be read">
+      <ErrorMessage
+        message={paginationError.message}
+        code={paginationError.code}
+      >
+        The list holds the payloads of the events read before it.
+      </ErrorMessage>
+    </Callout>
+  {:else if historyTruncated}
+    <Text variant="caption">
+      The page read the first 10,000 events, so a later payload is not listed.
+    </Text>
+  {/if}
+{/snippet}
+
 {#snippet badge(item: RecordedPayload)}
   {#if badgeOf(item) === 'Signal'}
     <Badge size="sm" variant="neutral">Signal</Badge>
@@ -285,6 +328,11 @@
   />
 {:else if data === undefined || runState === undefined || !historyDone}
   <PayloadsLoading rows={estimate} />
+{:else if payloads.length === 0 && (paginationError !== undefined || historyTruncated)}
+  <!-- Nothing was found in what was read, which is not the same as the run having none. -->
+  <div class="page-layout" data-run-payloads data-payloads-unread>
+    {@render readNotice()}
+  </div>
 {:else if payloads.length === 0}
   <div class="page-layout" data-run-payloads data-payloads-empty>
     <EmptyState
@@ -307,6 +355,7 @@
     <div data-shape-block="heading">
       <Text variant="h3" as="h2">{count}</Text>
     </div>
+    {@render readNotice()}
     <div class="split" data-shape-block="split">
       {#if narrow.current}
         <!-- Where the detail opens in a sheet, each row says it opens something: a chevron. -->

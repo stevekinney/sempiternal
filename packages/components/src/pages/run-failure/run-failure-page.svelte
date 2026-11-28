@@ -95,9 +95,19 @@
       }
     });
   });
+  // The History is read to its end, to twenty pages, or to the page that could not be read: a page
+  // that fails stops the reading and is said, and the events read so far are cited.
+  const paginationError = $derived(history.paginationError);
   const historyDone = $derived(
     historyIndex !== undefined &&
-      (historyIndex.cursor === undefined || pagesRead >= 20),
+      (historyIndex.cursor === undefined ||
+        pagesRead >= 20 ||
+        paginationError !== undefined),
+  );
+  const historyTruncated = $derived(
+    historyDone &&
+      historyIndex?.cursor !== undefined &&
+      paginationError === undefined,
   );
   const events = $derived<readonly HistoryEvent[]>(historyIndex?.events ?? []);
 
@@ -148,15 +158,33 @@
             });
           },
           (error: unknown) => {
-            if (!(error instanceof TemporalOperationError)) throw error;
             childReadings = new Map(childReadings).set(childId, {
               state: 'unreadable',
-              code: error.detail.code,
-              message: error.detail.message,
+              code:
+                error instanceof TemporalOperationError
+                  ? error.detail.code
+                  : 'INTERNAL',
+              message:
+                error instanceof TemporalOperationError
+                  ? error.detail.message
+                  : 'The request could not be completed.',
             });
           },
         );
     }
+  });
+  // The page is kept when the address moves to another run's Failure, so what was read for one run
+  // (its pages, its children) is never read as another's.
+  let shownRun = untrack(() => execution.runId);
+  $effect(() => {
+    const id = execution.runId;
+    untrack(() => {
+      if (id === shownRun) return;
+      shownRun = id;
+      pagesRead = 0;
+      childReadings = new Map();
+      requested.clear();
+    });
   });
   const childrenDone = $derived(
     (firstPass?.children ?? []).every((child) =>
@@ -340,6 +368,21 @@
         <div class="cover"><Skeleton height="100%" width="100%" /></div>
       {/if}
     </div>
+
+    {#if paginationError !== undefined && !holding}
+      <Callout variant="warning" title="Some History could not be read">
+        <ErrorMessage
+          message={paginationError.message}
+          code={paginationError.code}
+        >
+          The events cited below are the ones read before it.
+        </ErrorMessage>
+      </Callout>
+    {:else if historyTruncated && !holding}
+      <Text variant="caption">
+        The page read the first 10,000 events, so a later event is not cited.
+      </Text>
+    {/if}
 
     {#each unreadable as [workflowId, one] (workflowId)}
       <Callout

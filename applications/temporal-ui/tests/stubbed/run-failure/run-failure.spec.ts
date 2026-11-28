@@ -22,7 +22,8 @@ import {
 // up through a child workflow.
 
 const failure = (page: Page) => page.locator('[data-run-failure]');
-const spotlight = (page: Page) => page.locator('.cinder-spotlight');
+const spotlight = (page: Page) =>
+  page.locator('[data-run-failure] .cinder-spotlight');
 const chain = (page: Page) => page.getByRole('list', { name: 'Failure chain' });
 const tabs = (page: Page) =>
   page.getByRole('navigation', { name: 'Run sections' });
@@ -113,6 +114,30 @@ test('[run-failure] each layer that wrapped the root cause is labelled by its ki
   await expect(chain(page).locator('.cinder-badge').first()).toHaveText(
     'chargeCard',
   );
+});
+
+test('[run-failure] an application error that wrapped another is labelled Application error, and the one inside it is the root cause', async ({
+  page,
+}) => {
+  await openFailure(page, { layers: ['application', 'application'] });
+  await expect(chain(page).locator('.label')).toHaveText(['Application error']);
+  await expect(spotlight(page)).toContainText('Card declined');
+});
+
+test('[run-failure] a page of History that cannot be read is said once, and the events read before it are still cited', async ({
+  page,
+}) => {
+  // The first page holds the events up to the failed activity attempt (#13), and the page after it fails.
+  await openFailure(page, { historyFailsAfter: 13 });
+  const notice = page.locator('.cinder-callout', {
+    hasText: 'Some History could not be read',
+  });
+  await expect(notice).toBeVisible();
+  await expect(notice.locator('[data-error-code]')).toHaveText('UNAVAILABLE');
+  await expect(spotlight(page)).toContainText('Card declined');
+  // The attempt that raised it was read; the events that closed the run were not.
+  await expect(failure(page).locator('.origin .events li')).toHaveCount(1);
+  await expect(chain(page).locator('.events li')).toHaveCount(0);
 });
 
 test('[run-failure] a failure the server does not record is built from the event type: the page says so and cites the event that closed the run', async ({

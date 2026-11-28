@@ -9,7 +9,7 @@ import {
   payloadsPath,
   sent,
 } from '../../fixtures/run-payloads/payload-stubs.ts';
-import { runPath } from '../../fixtures/run-now/run-stubs.ts';
+import { nextRunId, runPath } from '../../fixtures/run-now/run-stubs.ts';
 
 // The Payloads tab, read from the stubbed gateway. A wide screen draws the list beside the open
 // payload and a phone draws the list and opens a payload in a sheet, so the specs that read one of
@@ -21,7 +21,8 @@ const phone = (page: Page) => page.setViewportSize({ width: 390, height: 844 });
 const payloads = (page: Page) => page.locator('[data-run-payloads]');
 const list = (page: Page) =>
   page.getByRole('navigation', { name: /payloads in this run$/ });
-const detail = (page: Page) => page.locator('[data-payload-id]');
+const detail = (page: Page) =>
+  page.locator('[data-run-payloads] [data-payload-id]');
 const decodeButton = (page: Page) =>
   page.getByRole('button', { name: 'Decode with codec' });
 
@@ -168,6 +169,38 @@ test('[run-payloads] an encrypted payload stays encoded until Decode with codec 
   expect(sent(requests, 'payload.decode')).toBe(1);
 });
 
+test('[run-payloads] moving to another run keeps the page but not what one run decoded: the same payload of the next run is encoded again until it is pressed', async ({
+  page,
+}) => {
+  await wide(page);
+  const { requests } = await openPayloads(page, withEncrypted);
+  await page.locator('[data-run-frame]').evaluate((element) => {
+    element.setAttribute('data-test-tag', 'mounted');
+  });
+  await decodeButton(page).click();
+  await expect(detail(page).locator('.cinder-payload-inspector')).toBeVisible();
+  expect(sent(requests, 'payload.decode')).toBe(1);
+  // A client-side move, the way a link in the app moves, so the page is not made again.
+  await page.evaluate(
+    (href) => {
+      const link = document.createElement('a');
+      link.href = href;
+      document.body.append(link);
+      link.click();
+    },
+    `${runPath(nextRunId)}/payloads`,
+  );
+  await expect(page).toHaveURL(`${runPath(nextRunId)}/payloads`);
+  await expect(
+    page.locator('[data-run-frame][data-test-tag="mounted"]'),
+  ).toHaveCount(1);
+  await expect(decodeButton(page)).toBeVisible();
+  await expect(detail(page).locator('.cinder-payload-inspector')).toHaveCount(
+    0,
+  );
+  expect(sent(requests, 'payload.decode')).toBe(1);
+});
+
 test('[run-payloads] pressing Decode with codec twice while it is in flight sends one call, and the control shows that it is decoding', async ({
   page,
 }) => {
@@ -250,29 +283,62 @@ test('[run-payloads] a payload too large to show inline is named by its size and
   );
 });
 
-test('[run-payloads] a host without payload operations says decoding is not installed in place of the button, and that is not an error', async ({
+test('[run-payloads] a host without payload operations says why decoding is not offered in place of the button, and that is not an error: not-installed for a host that does not know the call, host-configuration for one that has it unconfigured', async ({
   page,
 }) => {
   await wide(page);
-  const { requests } = await openPayloads(page, {
-    ...withEncrypted,
-    notInstalled: true,
+  for (const [installation, kind, title] of [
+    [
+      'unknown-operation',
+      'not-installed',
+      'This host does not install this operation',
+    ],
+    [
+      'host-configuration-required',
+      'host-configuration',
+      'This host has not been set up for this',
+    ],
+  ] as const) {
+    const { requests } = await openPayloads(page, {
+      ...withEncrypted,
+      decodeInstallation: installation,
+    });
+    const reason = detail(page).locator('[data-capability-kind]');
+    await expect(reason).toHaveAttribute('data-capability-kind', kind);
+    await expect(reason).toHaveAttribute(
+      'data-capability-operation',
+      'payload.decode',
+    );
+    await expect(reason).toContainText(title);
+    // The control is held back, drawn disabled above the reason, and never sends a call.
+    await expect(decodeButton(page)).toBeDisabled();
+    await expect(
+      detail(page).locator('.cinder-callout[data-variant="danger"]'),
+    ).toHaveCount(0);
+    expect(sent(requests, 'payload.decode')).toBe(0);
+  }
+});
+
+test('[run-payloads] a page of History that cannot be read is said, and the payloads read before it are listed; when none was read the page does not claim the run has none', async ({
+  page,
+}) => {
+  await wide(page);
+  // Eight events in: the workflow's input, an activity with its input and its result.
+  await openPayloads(page, { activities: 3, historyFailsAfter: 8 });
+  const notice = page.locator('.cinder-callout', {
+    hasText: 'Some History could not be read',
   });
-  const reason = detail(page).locator('[data-capability-kind]');
-  await expect(reason).toHaveAttribute('data-capability-kind', 'not-installed');
-  await expect(reason).toHaveAttribute(
-    'data-capability-operation',
-    'payload.decode',
+  await expect(notice).toBeVisible();
+  await expect(notice.locator('[data-error-code]')).toHaveText('UNAVAILABLE');
+  await expect(payloads(page)).toBeVisible();
+  await expect(list(page).getByRole('button')).toHaveCount(3);
+  // Nothing in what was read: the page says what was not read, not that the run has no payloads.
+  await openPayloads(page, { activities: 3, historyFailsAfter: 1, input: [] });
+  await expect(page.locator('[data-payloads-unread]')).toContainText(
+    'Some History could not be read',
   );
-  await expect(reason).toContainText(
-    'This host does not install this operation',
-  );
-  // The control is held back, drawn disabled above the reason, and never sends a call.
-  await expect(decodeButton(page)).toBeDisabled();
-  await expect(
-    detail(page).locator('.cinder-callout[data-variant="danger"]'),
-  ).toHaveCount(0);
-  expect(sent(requests, 'payload.decode')).toBe(0);
+  await expect(page.locator('[data-payloads-empty]')).toHaveCount(0);
+  await expect(page.getByText('This run has no payloads')).toHaveCount(0);
 });
 
 test('[run-payloads] the page draws only Decode with codec: there is no download control and payload.download is never sent', async ({

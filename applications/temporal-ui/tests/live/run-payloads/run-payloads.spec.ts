@@ -69,11 +69,11 @@ test('[run-payloads] a seeded run with no input says it has no payloads, and a S
     });
     await visit(page, path(workflowId, runId));
     const list = page.getByRole('navigation', {
-      name: '1 payload in this run',
+      name: /payloads? in this run$/,
     });
     await expect(list.getByRole('button')).toHaveCount(1, { timeout: 15_000 });
     await expect(list).toContainText('Signal note');
-    const detail = page.locator('[data-payload-id]');
+    const detail = page.locator('[data-run-payloads] [data-payload-id]');
     await expect(detail.locator('.chips .cinder-badge').first()).toHaveText(
       'json/plain',
     );
@@ -84,6 +84,48 @@ test('[run-payloads] a seeded run with no input says it has no payloads, and a S
     await expect(
       page.getByRole('button', { name: 'Decode with codec' }),
     ).toHaveCount(0);
+    // A second Signal carries a payload sealed by a codec. It stays encoded, and the real host,
+    // which was given no `payloads` option, says decoding needs configuring and sends nothing.
+    await gateway(page, request, baseURL, 'workflow.signal', {
+      execution: {
+        kind: 'workflow-execution',
+        connectionId: 'live',
+        namespace: 'default',
+        workflowId,
+        runId,
+      },
+      requestId: `run-payloads-live-sealed-${Date.now()}`,
+      name: 'sealed',
+      arguments: {
+        encoding: 'wire',
+        payloads: [
+          {
+            metadata: {
+              encoding: Buffer.from('binary/encrypted').toString('base64'),
+            },
+            data: Buffer.from('sealed-by-a-codec').toString('base64'),
+          },
+        ],
+      },
+    });
+    await visit(page, path(workflowId, runId));
+    await expect(list.getByRole('button')).toHaveCount(2, { timeout: 15_000 });
+    await list.getByRole('button', { name: /Signal sealed/ }).click();
+    await expect(detail.locator('.chips .cinder-badge').first()).toHaveText(
+      'binary/encrypted',
+    );
+    const reason = detail.locator('[data-capability-kind]');
+    await expect(reason).toHaveAttribute(
+      'data-capability-kind',
+      'host-configuration',
+    );
+    await expect(reason).toHaveAttribute(
+      'data-capability-operation',
+      'payload.decode',
+    );
+    await expect(
+      page.getByRole('button', { name: 'Decode with codec' }),
+    ).toBeDisabled();
   } finally {
     await scratch.close();
   }

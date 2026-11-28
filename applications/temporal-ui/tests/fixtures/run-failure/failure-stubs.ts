@@ -64,6 +64,8 @@ export type FailureOptions = {
   notRecorded?: boolean;
   /** A child workflow's History: readable, or refused. */
   childHistory?: 'readable' | 'forbidden';
+  /** This run's History first page holds this many events, and the page after it fails. */
+  historyFailsAfter?: number;
   /** Handlers a spec replaces. */
   handlers?: StubHandlers;
 };
@@ -242,10 +244,32 @@ export function failureRun(options: FailureOptions = {}): RunStub {
         retryStateCode: 4,
       },
     }),
-    'history.page': (input) => {
+    'history.page': async (input) => {
       const asked = (input as { execution: { workflowId: string } }).execution
         .workflowId;
-      if (asked !== childWorkflowId) return history(input);
+      if (asked !== childWorkflowId) {
+        const limit = options.historyFailsAfter;
+        if (limit === undefined) return history(input);
+        if ((input as { cursor?: string }).cursor !== undefined)
+          return {
+            error: {
+              code: 'UNAVAILABLE' as const,
+              message: 'The server did not answer.',
+              retry: 'safe-to-retry' as const,
+              outcome: 'not-dispatched' as const,
+            },
+          };
+        const answer = await history(input);
+        if (!('data' in answer)) return answer;
+        const page = answer.data as { entries: Event[] };
+        return {
+          data: {
+            ...page,
+            entries: page.entries.slice(0, limit),
+            cursor: Buffer.from(String(limit)).toString('base64'),
+          },
+        };
+      }
       stub.calls.push({ operation: 'history.page:child', input });
       if (options.childHistory === 'forbidden') return forbidden;
       return {

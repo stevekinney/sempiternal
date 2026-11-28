@@ -66,14 +66,21 @@ export async function openScratch(address: string, namespace: string) {
       }
     },
 
-    /** Starts a workflow that waits to be told to finish, so it stays open until `close` removes it. */
-    async startWorkflow(kind = 'workflow') {
+    /**
+     * Starts a workflow that waits to be told to finish, so it stays open until `close` removes it,
+     * or, with `failing`, one that fails at once when a worker runs it (see `worker`).
+     */
+    async startWorkflow(
+      kind = 'workflow',
+      options: { failing?: boolean } = {},
+    ) {
       const workflowId = `ui-scratch-${kind}-${suffix}-${workflowIds.length}`;
-      const handle = await client.workflow.start('uiScratchWorkflow', {
-        workflowId,
-        taskQueue,
-        args: [],
-      });
+      const handle = await client.workflow.start(
+        options.failing === true
+          ? 'uiScratchFailingWorkflow'
+          : 'uiScratchWorkflow',
+        { workflowId, taskQueue, args: [] },
+      );
       workflowIds.push(workflowId);
       return { workflowId, runId: handle.firstExecutionRunId };
     },

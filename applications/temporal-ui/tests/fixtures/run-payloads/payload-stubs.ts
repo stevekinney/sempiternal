@@ -166,9 +166,14 @@ export type DecodeOutcome =
 export type PayloadStubOptions = PayloadRunOptions & {
   /** What `payload.decode` answers. */
   decode?: DecodeOutcome;
-  /** The host installs no payload operations: `connection.capabilities` says so. */
-  notInstalled?: boolean;
-  /** A page of History that is empty after this many entries, which the run's description still counts. */
+  /**
+   * What `connection.capabilities` says about `payload.decode`. A host that has the call but was
+   * not given a codec says `host-configuration-required` (what the toolkit's host answers without
+   * its `payloads` option); a host that has never heard of the call says `unknown-operation`.
+   */
+  decodeInstallation?: 'unknown-operation' | 'host-configuration-required';
+  /** The History's first page holds this many events, and the page after it fails. */
+  historyFailsAfter?: number;
   handlers?: StubHandlers;
 };
 
@@ -205,17 +210,21 @@ export function payloadRun(options: PayloadStubOptions = {}): RunStub {
     },
     'history.page': (input) => {
       record('history.page', input);
+      const limit = options.historyFailsAfter;
+      if (
+        limit !== undefined &&
+        (input as { cursor?: string }).cursor !== undefined
+      )
+        return refuse('UNAVAILABLE', 'The server did not answer.');
       return {
         data: {
-          execution: {
-            kind: 'workflow-execution' as const,
-            connectionId,
-            namespace,
-            workflowId,
-            runId,
-          },
+          // The run that was asked about, so a spec can move to another run.
+          execution: (input as { execution: unknown }).execution,
           source: 'history' as const,
-          entries: events,
+          entries: limit === undefined ? events : events.slice(0, limit),
+          ...(limit === undefined || limit >= events.length
+            ? {}
+            : { cursor: Buffer.from(String(limit)).toString('base64') }),
         },
       };
     },
@@ -223,26 +232,23 @@ export function payloadRun(options: PayloadStubOptions = {}): RunStub {
       data: {
         observedAt: Date.now(),
         checks: (input as { checks: { operation: string }[] }).checks.map(
-          ({ operation }) => ({
-            operation,
-            installation:
-              options.notInstalled === true
-                ? ('unknown-operation' as const)
-                : ('installed' as const),
-            authorization:
-              options.notInstalled === true
-                ? ('not-applicable' as const)
-                : ('allowed' as const),
-            ...(options.notInstalled === true
-              ? {}
-              : {
+          ({ operation }) =>
+            options.decodeInstallation === undefined
+              ? {
+                  operation,
+                  installation: 'installed' as const,
+                  authorization: 'allowed' as const,
                   capability: {
                     state: 'supported' as const,
                     maturity: 'stable' as const,
                   },
-                }),
-            dispatch: 'direct' as const,
-          }),
+                  dispatch: 'direct' as const,
+                }
+              : {
+                  operation,
+                  installation: options.decodeInstallation,
+                  authorization: 'not-applicable' as const,
+                },
         ),
       },
     }),

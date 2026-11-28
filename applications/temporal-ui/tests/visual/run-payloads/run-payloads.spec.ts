@@ -90,10 +90,14 @@ defineRunCaptures({
 defineRunCaptures({
   id: 'run-payloads-not-installed',
   path: payloadsPath('?payload=1-0'),
-  fixture: answered({ ...encrypted, activities: 3, notInstalled: true }),
+  fixture: answered({
+    ...encrypted,
+    activities: 3,
+    decodeInstallation: 'host-configuration-required',
+  }),
   ready: async (page) => {
     await expect(
-      page.getByText('This host does not install this operation'),
+      page.getByText('This host has not been set up for this'),
     ).toBeVisible();
   },
 });
