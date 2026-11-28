@@ -425,8 +425,8 @@ test('[workflow-chain] each edge links to the run and Event that established it,
     table.getByRole('link', { name: `Event 11 in run ${inlineShortOf(2)}` }),
   ).toHaveAttribute('href', `${chainPath}/runs/${runIdOf(2)}/history?event=11`);
   await visit(page, `${base}?event=11`);
-  await expect(page.locator('[data-route-id="run-history"]')).toBeVisible();
-  await expect(page.locator('[data-route-status="unbuilt"]')).toBeVisible();
+  await expect(page.locator('[data-run-history]')).toBeVisible();
+  await expect(page.locator('[data-route-status="unbuilt"]')).toHaveCount(0);
 });
 
 test('[workflow-chain] the runs in the relations table link to their run page, which is the run frame with its Now page', async ({

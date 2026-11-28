@@ -83,7 +83,7 @@ const registeredAs: Record<string, string> = {
   executions: 'executions',
   'workflow-chain': 'workflow-chain',
   'run-now': 'run-now-open',
-  'run-history': 'run-frame-history',
+  'run-history': 'run-history',
   'run-failure': 'run-frame-failure',
   'run-messages': 'run-frame-messages',
   'run-payloads': 'run-frame-payloads',

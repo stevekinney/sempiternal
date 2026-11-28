@@ -100,6 +100,13 @@ export type RunScenario = {
   workflowType?: string;
   /** A run that has started no activity, timer or child workflow: its chart has nothing to draw. */
   bare?: boolean;
+  /** Events the History holds besides the run's own work: a signal, a child, a marker. They sit between the first activities and the close. */
+  extraEvents?: {
+    type: string;
+    attributes?: Record<string, unknown>;
+    /** Attributes that name an earlier extra event, by its position in this list, as its event id. */
+    links?: Record<string, number>;
+  }[];
 };
 
 const time = (seconds: number) => {
@@ -136,7 +143,12 @@ const codes: Record<string, number> = {
   'activity-task-failed': 13,
   'timer-started': 17,
   'timer-fired': 18,
+  'marker-recorded': 25,
   'workflow-execution-signaled': 26,
+  'start-child-workflow-execution-initiated': 29,
+  'child-workflow-execution-started': 31,
+  'child-workflow-execution-completed': 32,
+  'workflow-execution-update-accepted': 41,
   'workflow-execution-terminated': 27,
   'workflow-execution-continued-as-new': 28,
 };
@@ -239,6 +251,21 @@ export function timelineOf(scenario: RunScenario) {
       startedEventId: extraStarted,
     });
   }
+  const extraIds: string[] = [];
+  (scenario.extraEvents ?? []).forEach((extra, index) => {
+    const linked = Object.fromEntries(
+      Object.entries(extra.links ?? {}).map(([key, position]) => [
+        key,
+        extraIds[position],
+      ]),
+    );
+    extraIds.push(
+      add(extra.type, 1.45 + index * 0.001, {
+        ...(extra.attributes ?? {}),
+        ...linked,
+      }),
+    );
+  });
   let observed = 2.3 + (scenario.extraActivities ?? 0) * 0.1;
   let closeEventId: string | undefined;
   if (!open) {

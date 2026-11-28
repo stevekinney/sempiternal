@@ -35,6 +35,16 @@ Decisions the owner made himself are not listed here. They are recorded in `plan
 - **A chain of one run shows no "Runs" or "Current run" rows.** Each run line carries an "Open run" button instead. Alternative: keep the rail rows.
 - **The pending row drops its event number.** "Event #2" appears once, in the list of cited events. Alternative: show it in both places.
 
+## Run history
+
+- **The log shows every event by default, workflow tasks included.** They are drawn quiet and a `Workflow tasks` switch folds them away; the prototype folds them. The placeholder draws one row for each event the description's history length gives (up to the first page of 500), which the loaded log then has exactly, so the placeholder holds the loaded height within 3%. Alternative: fold tasks by default and draw the placeholder from an estimate of how many events are not tasks, which cannot hold the 3% rule for runs with a different mix.
+- **The first page is 500 events; a closed run reads on through a footer.** The footer (`LoadMore`) says how many have been read of how many, and a link to an event on a later page reads on until it finds it (up to 20 pages). An open run is followed, which brings the rest. Alternative: read every page of a closed run on arrival, which makes the first paint wait for up to 20 requests.
+- **The event panel's title leaves out the number beside the log.** The row that opened it is marked and says the number (the rhythm guard's R8 holds an Event number to one place in the view); the timeline's title says it. Alternative: say it in both and exempt the panel from R8.
+- **The panel keeps Cinder's surface.** A side `Drawer` paints the inset surface where the master-and-detail rule wants the normal one, and fixing it takes a `:global` rule the override ceiling does not allow. Alternative: the prototype's override, with the ceiling raised (a ratchet that is never raised).
+- **Every `SegmentedControl` is 44px tall under a touch.** The History lens needed it, and one declaration (`min-block-size`) in the shell's existing coarse-pointer rule gives it to every page at once, where the Executions page had its own bridge for the same thing. Alternative: a per-page reach-in on each page that draws segments.
+- **The timeline lens's placeholder is a generic chart-sized block.** The chart's height depends on how many items overlap and on the pointer (24 or 44px lanes), which is not known before the events are read, so only the log lens is measured against the 3% rule. Alternative: draw the placeholder from the run's activity count.
+- **A closed run's connection reads `Closed after <duration>`.** An open run whose follow ended because the run closed reads `The run has closed` until the run is read again. Alternative: say `Closed` for both.
+
 ## Connections and the Command journal
 
 - **The Doctor note about defaults sits in the lead-in.** It shows only when no profiles file is in use. Alternative: a note 8px under the profiles file path.

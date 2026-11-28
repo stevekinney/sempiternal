@@ -124,11 +124,11 @@ test('[run-now] the tabs of a seeded run are real links and moving among them ke
     });
     await page
       .getByRole('navigation', { name: 'Run sections' })
-      .getByRole('link', { name: 'History' })
+      .getByRole('link', { name: 'Messages' })
       .click();
     await expect(page.locator('[data-route-status="unbuilt"]')).toHaveAttribute(
       'data-route-id',
-      'run-history',
+      'run-messages',
     );
     await expect(
       page.locator('[data-run-frame][data-test-tag="mounted"]'),

@@ -40,7 +40,7 @@ test('[run-frame] the header says one status for the run, and every tab says the
     await openRun(page, scenario);
     await expect(header(page)).toContainText(word);
     // A tab that has no page of its own yet is inside the same frame, with the same word.
-    await visit(page, `${runPath()}/history`);
+    await visit(page, `${runPath()}/messages`);
     await expect(page.locator('[data-route-status="unbuilt"]')).toBeVisible();
     await expect(header(page)).toContainText(word);
     await expect(header(page).locator('.cinder-badge')).toHaveCount(1);
@@ -480,10 +480,10 @@ test('[run-frame] a tab whose page is not built names the page in a sentence, wi
   page,
 }) => {
   await openRun(page, scenarios.open);
-  await visit(page, `${runPath()}/history`);
+  await visit(page, `${runPath()}/messages`);
   const placeholder = page.locator('[data-route-status="unbuilt"]');
   await expect(placeholder).toContainText(
-    'History is part of the design and has a place in the navigation, but its page has not been built.',
+    'Messages is part of the design and has a place in the navigation, but its page has not been built.',
   );
   await expect(placeholder).not.toContainText('Run:');
   await expect(placeholder.locator('code')).toHaveCount(0);

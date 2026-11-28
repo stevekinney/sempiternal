@@ -20,6 +20,23 @@ run-now#headline-caveat | match
 run-now#no-worker-polls | match
 ```
 
+## History
+
+Prototype version 29.3 is the approved design for History as well. The History tab (`packages/components/src/pages/run-history`) was captured from the stubbed app by the visual project (`applications/temporal-ui/tests/visual/run-history`) at 390 touch, 768 touch and 1280, in light and dark, in eight states: a closed run's log, an open run that is followed, the timeline lens, an event opened beside the log, a log of 200 events with a link to event 150, a log with a gap, the placeholder while the events are read, and a read that was refused. The verdicts compare those captures with the prototype's `pages/run-history.svelte` and `history-columns.ts` as source, and with the rules in `documentation/temporal-ui/design-rules.md`; the prototype was not rendered beside them for this tab. Captures read as images (each judged cold first): the closed log at 390 light, the event panel at 1280 dark and at 390 light, the timeline at 1280 light, the gap at 1280 light, the placeholder at 390 dark, the open run at 768 dark and the refusal at 390 light. The rest of the 72 captures were measured (no overlap, every control 44px at 390 and 768 touch, the rhythm rules R1 to R9) and not opened one by one.
+
+```text
+run-history#layout | departure | run-history-kind-badges-are-neutral, run-history-shows-every-event-by-default, run-history-event-title-leaves-out-its-number-in-the-log, run-history-reads-the-events-it-is-given
+run-history#the-run-is-still-open-so-history-is | match
+run-history#history-has-a-gap-because-a-page-failed | departure | run-history-gap-and-follow-failure-are-said
+run-history#the-run-was-reset-so-the-page-names | departure | run-history-reset-is-named-by-the-continuing-event
+run-history#you-cannot-read-payloads-or-send-commands-so | departure | run-history-unreadable-events-say-why
+run-history#there-is-no-empty-state-history-always-holds | match
+```
+
+- The log's gap is a callout above the table that names the missing event numbers; the table itself draws no marker where the events are missing, so the rows either side of a gap sit together. The callout and the connection line say it, once each.
+- The event panel keeps Cinder's own surface and, as a sheet under 900px, Cinder's focus outline on the panel body when it opens (COR-2791); neither is overridden, because the override ceiling is a ratchet.
+- The timeline's placeholder is a generic chart-sized block, not measured against the loaded chart (see `deferred-decisions.md`).
+
 ## Notes
 
 - The placeholder holds the loaded page's shape at all three widths, spec-measured; reading it showed no clipped block after the blocks were trimmed to fit.
