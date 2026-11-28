@@ -449,6 +449,7 @@
     <div class="page">
       <div class="bar" data-shape-block="bar">
         <SegmentedControl
+          class="finger-segments"
           id="history-lens"
           label="Show history as"
           labelVisible={false}
