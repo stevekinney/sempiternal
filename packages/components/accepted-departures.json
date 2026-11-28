@@ -436,7 +436,7 @@
     },
     {
       "id": "project-status-doctor-verdict-in-description",
-      "summary": "The Connection section has no Healthy or Failed badge line above its table. Its description carries the verdict in a sentence said from what the checks actually reported (failed checks named first, then how many passed and how many were skipped and so did not fail), so the section's first line shares the heading's edge and gap like every other section. Before the checks have answered it says what Doctor will check. The prototype writes 'Healthy. Observed …, every check that ran passed' under a badge; this line carries no observed time, which the prototype's line does."
+      "summary": "The Connection section has no Healthy or Failed badge line above its table. Its description carries the verdict in a sentence said from what the checks actually reported (failed checks named first, then how many passed and how many were skipped and so did not fail), so the section's first line shares the heading's edge and gap like every other section. Before the checks have answered it says what Doctor will check. The prototype writes 'Healthy. Observed \u2026, every check that ran passed' under a badge; this line carries no observed time, which the prototype's line does."
     },
     {
       "id": "project-status-snapshot-tone-has-three-readings",
@@ -677,6 +677,26 @@
     {
       "id": "run-payloads-reads-the-history",
       "summary": "The payloads are found in the run's own History (the workflow's input and result, each activity's input and result, each signal's input), read to its end; the prototype lists them from the sample run. A host without payload operations shows decoding's reason (`not-installed`) in place of the button."
+    },
+    {
+      "id": "run-messages-registered-contract-is-the-manifest",
+      "summary": "The prototype draws `a registered contract` as a fifth source of forms beside the project manifest. The gateway declares handlers through one source, `application.describe`, with one provenance (`project-declared`), so the page cannot tell a registered contract from the manifest and draws one typed source, `Project manifest`, with the file and revision the host reports."
+    },
+    {
+      "id": "run-messages-source-follows-the-reads",
+      "summary": "The prototype's `Where the forms come from` Select is replaced by the reads: the manifest when it declares the workflow type, then the metadata a polling worker reports, then a typed name. The prototype's `updateid`, `repeat` and `source` parameters are not kept."
+    },
+    {
+      "id": "run-messages-seen-in-history-is-observed",
+      "summary": "The prototype advances its pipeline on timers. The page marks `Seen in history` only when the run's newest events (`history.reverse-page`) hold an event newer than the first read that names the signal or carries the Update's ID, and if none shows within eight seconds it drops the step and says it stopped looking."
+    },
+    {
+      "id": "run-messages-receipt-store-is-read",
+      "summary": "The prototype's example Select for what the receipt store holds is replaced by `receipt.inspect-write`, read before an Update is sent and again after it. A prepared or accepted receipt refuses the Update before anything is sent; a host that keeps none says so once."
+    },
+    {
+      "id": "run-messages-query-answer-names-no-worker",
+      "summary": "The prototype says which worker and build answered a Query. The gateway's answer carries the payloads and the server's response and does not name the poller, so the page says when it answered and that Queries leave no event."
     }
   ]
 }

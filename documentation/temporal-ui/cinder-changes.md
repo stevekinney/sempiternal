@@ -63,6 +63,14 @@ The Failure page (`packages/components/src/pages/run-failure/`) is built from Ci
 - `Drawer` takes its `title` as a string only (`drawer.types.ts`, line 47, recorded under the History page), so the payload sheet passes its own `header` snippet with a heading whose identifier (the activity or signal name) is a `code` element, and `ariaLabelledby` points at it.
 - `Callout` takes its title as a string only, so a title never holds an identifier; the unreadable child's History names the workflow in the body, in a `code` element, and its code is a suffix after the sentence.
 
+### The Messages page (M3-D)
+
+The Messages page (`packages/components/src/pages/run-messages/`) is built from Cinder's `SegmentedControl`, `SelectableRow`, `FormField`, `Input`, `Textarea`, `Select`, `Steps`, `PayloadInspector`, `DescriptionList`, `Callout`, `Badge`, `Link`, `Section` and `Skeleton`. It adds no `:global` rule and no line to the override ceiling. Three gaps came up:
+
+- `Steps` in its `status` variant has no mark for a step that will not finish (`src/components/steps/steps.svelte`, lines 108 to 124): the first step that is not done always draws `cinder-steps__spinner`, and `skipped` exists only in the stepper variant (lines 66 to 69 of the same file). A signal the History never shows, and an Update whose outcome is unknown, cannot end on a neutral mark with no spinner, so the page drops the step and says so in a caption. The Actions tab's unknown-outcome criterion needs the same mark.
+- `Steps` takes a step's `label` and `description` as a string or a `Snippet`, and a snippet held in a value is typed against Cinder's own copy of Svelte's types, which the kit's copy is not assignable to (`src/components/steps/steps.types.ts`, lines 18 to 32). The page passes each description through one cast. The two copies are the version skew recorded under Cinder gaps in the plan.
+- `Callout` takes its title as a string only (`src/components/callout/callout.types.ts`, line 67), so a refusal's title cannot hold the Update ID in monospace; the ID is in the line under it, in a `code` element, as on the Failure page.
+
 ## Application overrides
 
 Every rule in `applications/temporal-ui/src/lib/shell/cinder-overrides.css` (inside `@layer app.overrides`, budget 6 in `cinder-overrides.budget.json`) has an entry here. The first four are the prototype's own global overrides (plan.md lists them); the stacked-row rule is retired (COR-2760); the payload summary rule is from M2-D, and the coarse-pointer rule is from the shared run-page rules (budget raised from 6 to 7, then lowered to 6 when the stacked-row rule went).
