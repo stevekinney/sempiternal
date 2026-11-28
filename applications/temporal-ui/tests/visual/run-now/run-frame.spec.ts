@@ -15,7 +15,7 @@ const answered = (scenario: RunScenario) => async (page: Page) => {
   await installGatewayStub(page, runHandlers(scenario).handlers);
 };
 
-for (const tab of ['messages', 'actions'] as const) {
+for (const tab of ['actions'] as const) {
   defineRunCaptures({
     id: `run-frame-${tab}`,
     path: `${runPath()}/${tab}`,

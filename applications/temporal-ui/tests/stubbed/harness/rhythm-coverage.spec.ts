@@ -85,7 +85,7 @@ const registeredAs: Record<string, string> = {
   'run-now': 'run-now-open',
   'run-history': 'run-history',
   'run-failure': 'run-failure',
-  'run-messages': 'run-frame-messages',
+  'run-messages': 'run-messages',
   'run-payloads': 'run-payloads',
   'run-actions': 'run-frame-actions',
   'standalone-activity': 'standalone-activity',

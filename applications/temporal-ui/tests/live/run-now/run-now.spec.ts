@@ -10,7 +10,7 @@ import { visit } from '../../support/navigation.ts';
 
 // The run frame and the Now page against the real, seeded Temporal server. The scratch run is
 // started with no worker, so it stays open with a workflow task waiting, and a Signal is sent to it
-// through the gateway itself, the way the Messages tab will.
+// through the gateway itself, the way the Messages tab does.
 
 async function gateway(
   page: Page,
@@ -124,11 +124,11 @@ test('[run-now] the tabs of a seeded run are real links and moving among them ke
     });
     await page
       .getByRole('navigation', { name: 'Run sections' })
-      .getByRole('link', { name: 'Messages' })
+      .getByRole('link', { name: 'Actions' })
       .click();
     await expect(page.locator('[data-route-status="unbuilt"]')).toHaveAttribute(
       'data-route-id',
-      'run-messages',
+      'run-actions',
     );
     await expect(
       page.locator('[data-run-frame][data-test-tag="mounted"]'),
