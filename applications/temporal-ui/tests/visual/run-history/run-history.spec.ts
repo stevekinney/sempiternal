@@ -31,7 +31,7 @@ defineRunCaptures({
   ready: async (page) => {
     await expect(page.getByText(/^Closed after/)).toBeVisible();
     await expect(
-      page.getByText('Workflow execution completed').first(),
+      page.getByText(/^Workflow (execution )?completed$/).first(),
     ).toBeVisible();
   },
 });
@@ -43,7 +43,7 @@ defineRunCaptures({
   ready: async (page) => {
     await expect(page.getByText('Following new events')).toBeVisible();
     await expect(
-      page.getByText('Workflow execution signaled').first(),
+      page.getByText(/^Workflow (execution )?signaled$/).first(),
     ).toBeVisible();
   },
 });

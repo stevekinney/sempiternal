@@ -16,6 +16,7 @@
     eventHref,
     marks = [],
     onOpenEvent,
+    region,
   }: {
     items: readonly RunItem[];
     /** Milliseconds from the start of the run to now, for an open run. A closed run passes none. */
@@ -27,6 +28,13 @@
     marks?: readonly { eventId: string; label: string; at: number }[];
     /** Opens an event in the page that draws the chart, in place of the link `eventHref` gives. */
     onOpenEvent?: (eventId: string) => void;
+    /**
+     * A block size the chart, its legend and its hint share, owned by the page that draws the chart.
+     * How many lanes a run needs is only known once its events are read, so a page that draws a
+     * placeholder first gives the region the same size in both and the chart scrolls inside it when
+     * it needs more lanes, instead of moving what is under it when the events arrive.
+     */
+    region?: string;
   } = $props();
 
   let width = $state(640);
@@ -254,173 +262,179 @@
   );
 </script>
 
-<div class="frontier" data-frontier>
-  <div class="chart" bind:clientWidth={width}>
-    <svg
-      {width}
-      {height}
-      viewBox={`0 0 ${width} ${height}`}
-      role="group"
-      aria-label={summary}
-    >
-      <title>{summary}</title>
-      {#each ticks as t (t)}
-        <path d={verticalPath(x(t), top - 4, height - 20)} class="grid" />
-        <text
-          x={Math.min(Math.max(x(t), 28), width - 28)}
-          y={height - 6}
-          class="tick"
-          text-anchor="middle"
-        >
-          {tick(t)}
-        </text>
-      {/each}
-      {#each lanes as item (item.key)}
-        {@const y = top + item.lane * (laneHeight + 6)}
-        {@const x1 = x(item.from)}
-        {@const x2 = Math.max(x(item.to), x1 + 2)}
-        {@const hit = reach(item)}
-        <g
-          class={`bar ${item.tone} ${item.kind}`}
-          class:open={item.outcome === 'open'}
-          class:chosen={chosenKey === item.key}
-          role="button"
-          tabindex="0"
-          aria-pressed={chosenKey === item.key}
-          aria-label={`${item.kind} ${item.name}, ${tick(item.from)} to ${item.outcome === 'open' ? 'now' : tick(item.to)}`}
-          onclick={() => choose(item.key)}
-          onkeydown={(event) =>
-            (event.key === 'Enter' || event.key === ' ') &&
-            (event.preventDefault(), choose(item.key))}
-        >
-          {#if coarse}
-            <rect
-              x={hit.left}
-              {y}
-              width={hit.right - hit.left}
-              height={laneHeight}
-              fill="transparent"
-            />
-          {/if}
-          {#if item.startedAt !== undefined && item.startedAt > item.from}
-            <rect
-              x={x1}
-              {y}
-              width={Math.max(1, x(item.startedAt) - x1)}
-              height={laneHeight}
-              class="waiting"
-            />
-            <rect
-              x={x(item.startedAt)}
-              {y}
-              width={Math.max(1, x2 - x(item.startedAt))}
-              height={laneHeight}
-              class="running"
-            />
-          {:else}
+<div class="frontier" class:fixed={region !== undefined} data-frontier>
+  <div
+    class="region"
+    class:fixed={region !== undefined}
+    style:--frontier-region={region}
+  >
+    <div class="chart" bind:clientWidth={width}>
+      <svg
+        {width}
+        {height}
+        viewBox={`0 0 ${width} ${height}`}
+        role="group"
+        aria-label={summary}
+      >
+        <title>{summary}</title>
+        {#each ticks as t (t)}
+          <path d={verticalPath(x(t), top - 4, height - 20)} class="grid" />
+          <text
+            x={Math.min(Math.max(x(t), 28), width - 28)}
+            y={height - 6}
+            class="tick"
+            text-anchor="middle"
+          >
+            {tick(t)}
+          </text>
+        {/each}
+        {#each lanes as item (item.key)}
+          {@const y = top + item.lane * (laneHeight + 6)}
+          {@const x1 = x(item.from)}
+          {@const x2 = Math.max(x(item.to), x1 + 2)}
+          {@const hit = reach(item)}
+          <g
+            class={`bar ${item.tone} ${item.kind}`}
+            class:open={item.outcome === 'open'}
+            class:chosen={chosenKey === item.key}
+            role="button"
+            tabindex="0"
+            aria-pressed={chosenKey === item.key}
+            aria-label={`${item.kind} ${item.name}, ${tick(item.from)} to ${item.outcome === 'open' ? 'now' : tick(item.to)}`}
+            onclick={() => choose(item.key)}
+            onkeydown={(event) =>
+              (event.key === 'Enter' || event.key === ' ') &&
+              (event.preventDefault(), choose(item.key))}
+          >
+            {#if coarse}
+              <rect
+                x={hit.left}
+                {y}
+                width={hit.right - hit.left}
+                height={laneHeight}
+                fill="transparent"
+              />
+            {/if}
+            {#if item.startedAt !== undefined && item.startedAt > item.from}
+              <rect
+                x={x1}
+                {y}
+                width={Math.max(1, x(item.startedAt) - x1)}
+                height={laneHeight}
+                class="waiting"
+              />
+              <rect
+                x={x(item.startedAt)}
+                {y}
+                width={Math.max(1, x2 - x(item.startedAt))}
+                height={laneHeight}
+                class="running"
+              />
+            {:else}
+              <rect
+                x={x1}
+                {y}
+                width={x2 - x1}
+                height={laneHeight}
+                class="running"
+              />
+            {/if}
             <rect
               x={x1}
               {y}
               width={x2 - x1}
               height={laneHeight}
-              class="running"
+              rx="3"
+              class="outline"
             />
-          {/if}
-          <rect
-            x={x1}
-            {y}
-            width={x2 - x1}
-            height={laneHeight}
-            rx="3"
-            class="outline"
-          />
-          {#if place(item).text}
-            <text
-              x={place(item).center}
-              y={y + laneHeight / 2 + 4}
-              text-anchor="middle"
-              class="label"
-            >
-              {place(item).text}
-            </text>
-          {/if}
-        </g>
-      {/each}
-      {#each markLanes as { mark, lane } (mark.eventId)}
-        {@const markTop =
-          top + laneCount * (laneHeight + 6) + 4 + lane * markSize}
-        {@const key = `mark:${mark.eventId}`}
-        <g
-          class="mark"
-          class:chosen={chosenKey === key}
-          role="button"
-          tabindex="0"
-          aria-pressed={chosenKey === key}
-          aria-label={`${mark.label}, event ${mark.eventId}`}
-          onclick={() => choose(key)}
-          onkeydown={(event) =>
-            (event.key === 'Enter' || event.key === ' ') &&
-            (event.preventDefault(), choose(key))}
-        >
-          <rect
-            x={x(mark.at) - 22}
-            y={markTop - 4}
-            width="44"
-            height={markSize}
-            fill="transparent"
-          />
-          <path d={`M ${x(mark.at)} ${markTop} l 7 7 l -7 7 l -7 -7 z`} />
-        </g>
-      {/each}
-      {#if asOfMs !== null}
-        <path d={verticalPath(x(asOfMs), top - 6, height - 20)} class="now" />
-        <text
-          x={Math.min(x(asOfMs), width - 18)}
-          y="12"
-          text-anchor="end"
-          class="nowlabel"
-        >
-          Now
-        </text>
+            {#if place(item).text}
+              <text
+                x={place(item).center}
+                y={y + laneHeight / 2 + 4}
+                text-anchor="middle"
+                class="label"
+              >
+                {place(item).text}
+              </text>
+            {/if}
+          </g>
+        {/each}
+        {#each markLanes as { mark, lane } (mark.eventId)}
+          {@const markTop =
+            top + laneCount * (laneHeight + 6) + 4 + lane * markSize}
+          {@const key = `mark:${mark.eventId}`}
+          <g
+            class="mark"
+            class:chosen={chosenKey === key}
+            role="button"
+            tabindex="0"
+            aria-pressed={chosenKey === key}
+            aria-label={`${mark.label}, event ${mark.eventId}`}
+            onclick={() => choose(key)}
+            onkeydown={(event) =>
+              (event.key === 'Enter' || event.key === ' ') &&
+              (event.preventDefault(), choose(key))}
+          >
+            <rect
+              x={x(mark.at) - 22}
+              y={markTop - 4}
+              width="44"
+              height={markSize}
+              fill="transparent"
+            />
+            <path d={`M ${x(mark.at)} ${markTop} l 7 7 l -7 7 l -7 -7 z`} />
+          </g>
+        {/each}
+        {#if asOfMs !== null}
+          <path d={verticalPath(x(asOfMs), top - 6, height - 20)} class="now" />
+          <text
+            x={Math.min(x(asOfMs), width - 18)}
+            y="12"
+            text-anchor="end"
+            class="nowlabel"
+          >
+            Now
+          </text>
+        {/if}
+      </svg>
+    </div>
+    <ul class="legend" aria-label="Legend">
+      {#if marks.length}
+        <li>
+          <svg
+            class="diamond"
+            viewBox="0 0 14 14"
+            width="12"
+            height="12"
+            aria-hidden="true"
+          >
+            <path d="M 7 0 l 7 7 l -7 7 l -7 -7 z" />
+          </svg>Signals and markers
+        </li>
       {/if}
-    </svg>
+      {#each legend as entry (entry.text)}
+        <li>
+          <span class={`swatch ${entry.tone}`} aria-hidden="true"
+          ></span>{entry.text}
+        </li>
+      {/each}
+      {#if colorBy === 'outcome' && lanes.some((item) => item.kind === 'timer')}
+        <li>
+          <span class="swatch dashed" aria-hidden="true"></span>Timer (dashed
+          edge)
+        </li>
+      {/if}
+      {#if lanes.some((item) => item.startedAt !== undefined && x(item.startedAt) - x(item.from) >= 3)}
+        <li>
+          <span class="swatch faint" aria-hidden="true"></span>Waiting for a
+          worker
+        </li>
+      {/if}
+    </ul>
+    {#if coarse && !chosen && lanes.some((item) => !label(item) || label(item).endsWith('…'))}
+      <p class="hint">Tap a bar for its name and event.</p>
+    {/if}
   </div>
-  <ul class="legend" aria-label="Legend">
-    {#if marks.length}
-      <li>
-        <svg
-          class="diamond"
-          viewBox="0 0 14 14"
-          width="12"
-          height="12"
-          aria-hidden="true"
-        >
-          <path d="M 7 0 l 7 7 l -7 7 l -7 -7 z" />
-        </svg>Signals and markers
-      </li>
-    {/if}
-    {#each legend as entry (entry.text)}
-      <li>
-        <span class={`swatch ${entry.tone}`} aria-hidden="true"
-        ></span>{entry.text}
-      </li>
-    {/each}
-    {#if colorBy === 'outcome' && lanes.some((item) => item.kind === 'timer')}
-      <li>
-        <span class="swatch dashed" aria-hidden="true"></span>Timer (dashed
-        edge)
-      </li>
-    {/if}
-    {#if lanes.some((item) => item.startedAt !== undefined && x(item.startedAt) - x(item.from) >= 3)}
-      <li>
-        <span class="swatch faint" aria-hidden="true"></span>Waiting for a
-        worker
-      </li>
-    {/if}
-  </ul>
-  {#if coarse && !chosen && lanes.some((item) => !label(item) || label(item).endsWith('…'))}
-    <p class="hint">Tap a bar for its name and event.</p>
-  {/if}
   <div class="detail" aria-live="polite">
     {#if chosen}
       {@const href = eventHref?.(chosen.openingEventId)}
@@ -473,6 +487,25 @@
     min-inline-size: 0;
     display: grid;
     gap: var(--cinder-space-3);
+  }
+  .region {
+    min-inline-size: 0;
+    display: grid;
+    gap: var(--cinder-space-3);
+  }
+  /* A region of a size the page chose: the chart takes what the legend leaves and scrolls inside it. */
+  .region.fixed {
+    block-size: var(--frontier-region);
+    display: flex;
+    flex-direction: column;
+  }
+  .region.fixed .chart {
+    flex: 0 1 auto;
+    min-block-size: 0;
+    overflow-y: auto;
+  }
+  .region.fixed > :not(.chart) {
+    flex: none;
   }
   .chart {
     min-inline-size: 0;
@@ -645,6 +678,15 @@
   /* Until a bar is chosen the live region holds nothing and takes no room, gap included. */
   .detail:not(:has(.line)) {
     margin-block-start: calc(-1 * var(--cinder-space-3));
+  }
+  /* The negative margin leaves the empty region's row the gap tall (what Now's placeholder was
+     measured against). A chart in a region its page sized has to be exactly that size, so it takes
+     the gap away instead. */
+  .frontier.fixed:not(:has(.line)) {
+    row-gap: 0;
+  }
+  .frontier.fixed:not(:has(.line)) .detail {
+    margin-block-start: 0;
   }
   .hint {
     margin: 0;

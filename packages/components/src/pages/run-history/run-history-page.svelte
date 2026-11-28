@@ -29,7 +29,11 @@
     DataTableRow,
   } from '@lostgradient/cinder';
   import { createHistoryResource, getTemporalTransport } from 'temporal-svelte';
-  import type { HistoryEvent, WorkflowExecution } from 'temporal-web';
+  import type {
+    HistoryEvent,
+    HistoryGap,
+    WorkflowExecution,
+  } from 'temporal-web';
   import Frontier from '../../components/run/frontier.svelte';
   import { getRunContext } from '../../components/run/run-reading.svelte.js';
   import ErrorMessage from '../../components/error-message.svelte';
@@ -206,11 +210,10 @@
       status: 'live' | 'closed' | 'stale' | 'out-of-date';
       label: string;
     } => {
-      if (gap)
-        return {
-          status: 'stale',
-          label: 'Stopped following at a gap in History',
-        };
+      // The connection line says only whether new events arrive. What is missing, and where, is
+      // said once, by the callout and by the break in the log.
+      if (gap && !closed)
+        return { status: 'stale', label: 'Not following new events' };
       if (history.connectionError !== undefined)
         return {
           status: 'out-of-date',
@@ -301,16 +304,51 @@
         : {}),
     })),
   );
+  // A page of History that could not be read leaves a break in the log, where the events are, and
+  // the break says which are missing; the rows either side of it are not drawn as if they touched.
+  type Entry =
+    { kind: 'event'; row: HistoryRow } | { kind: 'break'; gap: HistoryGap };
+  const entries = $derived.by((): Entry[] => {
+    const list: Entry[] = [];
+    const pending = [...gaps].sort((a, b) => Number(a.from) - Number(b.from));
+    for (const row of visible) {
+      while (
+        pending[0] !== undefined &&
+        Number(pending[0].from) < Number(row.id)
+      )
+        list.push({ kind: 'break', gap: pending.shift() as HistoryGap });
+      list.push({ kind: 'event', row });
+    }
+    for (const gap of pending) list.push({ kind: 'break', gap });
+    return list;
+  });
   const tableRows = $derived(
-    visible.map((row) => ({
-      id: row.id,
-      event: `#${row.id}`,
-      family: row.family,
-      type: row.typeLabel,
-      time: (row.at / 1000).toFixed(3),
-      summary: summaryText(row.summary),
-    })),
+    entries.map((entry) =>
+      entry.kind === 'break'
+        ? {
+            id: `gap-${entry.gap.from}`,
+            event: '',
+            family: 'gap',
+            type: '',
+            time: '',
+            summary: '',
+          }
+        : {
+            id: entry.row.id,
+            event: `#${entry.row.id}`,
+            family: entry.row.family,
+            type: entry.row.typeLabel,
+            time: (entry.row.at / 1000).toFixed(3),
+            summary: summaryText(entry.row.summary),
+          },
+    ),
   );
+  const gapById = $derived(
+    new Map(gaps.map((part) => [`gap-${part.from}`, part])),
+  );
+  // A phone's title column is narrow and a clipped type reads as another type, so the word every
+  // event of a workflow shares, "execution", is left out of the phone's list.
+  const phoneLabel = (label: string) => label.replace(' execution', '');
   const rowById = $derived(new Map(rows.map((row) => [row.id, row])));
 
   // A link to one event scrolls the log to its row and the event to the reader. The row is drawn a
@@ -340,6 +378,13 @@
   });
 </script>
 
+{#snippet missing(part: HistoryGap)}
+  Missing: event <code>
+    #{part.from}
+  </code>{#if part.through !== part.from}{' '}through event
+    <code>#{part.through}</code>{/if}
+{/snippet}
+
 {#snippet summaryParts(parts: readonly SummaryPart[])}
   {#each parts as part, index (index)}{#if part.code}<code>
         {part.text}
@@ -349,34 +394,47 @@
 {#snippet log()}
   {#if phone.current}
     <GroupedList aria-label={`${visible.length} events`}>
-      {#each visible as row (row.id)}
-        <GroupedListItem
-          selected={row.id === selectedId}
-          chevron
-          titleLines={1}
-          subtitleLines={1}
-          onclick={() =>
-            selectEvent(row.id === selectedId ? undefined : row.id)}
-        >
-          {#snippet lead()}
-            <span class="event-number">
-              <span class="kind">Event</span><code>#{row.id}</code>
-            </span>
-          {/snippet}
-          {#snippet title()}
-            {#if row.outcome !== undefined}
-              <Badge size="sm" variant={row.outcome}>{row.typeLabel}</Badge>
-            {:else}
-              <span class:quiet={row.family === 'task'}>{row.typeLabel}</span>
-            {/if}
-          {/snippet}
-          {#snippet subtitle()}
-            <code>
-              {(row.at / 1000).toFixed(3)} s
-            </code>{#if row.summary.length > 0},
-              {@render summaryParts(row.summary)}{/if}
-          {/snippet}
-        </GroupedListItem>
+      {#each entries as entry (entry.kind === 'break' ? `gap-${entry.gap.from}` : entry.row.id)}
+        {#if entry.kind === 'break'}
+          <GroupedListItem data-history-break>
+            {#snippet title()}
+              <span class="quiet">{@render missing(entry.gap)}</span>
+            {/snippet}
+          </GroupedListItem>
+        {:else}
+          {@const row = entry.row}
+          <GroupedListItem
+            selected={row.id === selectedId}
+            chevron
+            titleLines={1}
+            subtitleLines={1}
+            onclick={() =>
+              selectEvent(row.id === selectedId ? undefined : row.id)}
+          >
+            {#snippet lead()}
+              <span class="event-number">
+                <span class="kind">Event</span><code>#{row.id}</code>
+              </span>
+            {/snippet}
+            {#snippet title()}
+              {#if row.outcome !== undefined}
+                <Badge size="sm" variant={row.outcome}>
+                  {phoneLabel(row.typeLabel)}
+                </Badge>
+              {:else}
+                <span class:quiet={row.family === 'task'}>
+                  {phoneLabel(row.typeLabel)}
+                </span>
+              {/if}
+            {/snippet}
+            {#snippet subtitle()}
+              <code>
+                {(row.at / 1000).toFixed(3)} s
+              </code>{#if row.summary.length > 0},
+                {@render summaryParts(row.summary)}{/if}
+            {/snippet}
+          </GroupedListItem>
+        {/if}
       {/each}
     </GroupedList>
   {:else}
@@ -387,12 +445,29 @@
       density="condensed"
       fit
       openRowId={selectedId ?? null}
-      onRowOpen={(row: DataTableRow) =>
-        selectEvent(String(row.id) === selectedId ? undefined : String(row.id))}
+      onRowOpen={(row: DataTableRow) => {
+        if (gapById.has(String(row.id))) return;
+        selectEvent(String(row.id) === selectedId ? undefined : String(row.id));
+      }}
     >
       {#snippet cell(context: DataTableCellContext)}
-        {@const row = rowById.get(String((context.row as { id: string }).id))}
-        {#if context.column.key === 'event'}
+        {@const id = String((context.row as { id: string }).id)}
+        {@const row = rowById.get(id)}
+        {@const part = gapById.get(id)}
+        {#if part !== undefined}
+          <!-- A break in the log: the missing events are named in the Type column, where a row's own type is. -->
+          {#if context.column.key === 'event'}
+            <VisuallyHidden>Missing events</VisuallyHidden><span
+              aria-hidden="true"
+            >
+              …
+            </span>
+          {:else if context.column.key === 'type'}
+            <span class="quiet" data-history-break>
+              {@render missing(part)}
+            </span>
+          {/if}
+        {:else if context.column.key === 'event'}
           <!-- The column's heading says the kind to the eye; the row says it to a screen reader. -->
           <VisuallyHidden>Event</VisuallyHidden><span>
             {String(context.value)}
@@ -477,17 +552,10 @@
 
       {#if gap}
         <Callout variant="warning" title="History has a gap">
-          A page of History could not be read, so
-          {#each gaps as part, index (part.from)}{#if index > 0},
-            {/if}{#if part.through === part.from}event
-              <code>#{part.from}</code>{:else}the events from event
-              <code>#{part.from}</code> through event
-              <code>#{part.through}</code>{/if}{/each}{gaps.length === 0
-            ? 'some events'
-            : ''}
-          {gaps.length === 1 && gaps[0]?.through === gaps[0]?.from
-            ? 'is'
-            : 'are'} missing, and new events are not followed.
+          A page of History could not be read.{#if lens === 'timeline'}
+            {#each gaps as part, index (part.from)}{#if index > 0}
+
+              {/if}{@render missing(part)}.{/each}{/if}
         </Callout>
       {:else if history.connectionError !== undefined}
         <Callout variant="warning" title="New events are no longer followed">
@@ -523,6 +591,7 @@
               ? null
               : nowMilliseconds - zero}
             colorBy="outcome"
+            region="var(--history-chart-region)"
             {marks}
             onOpenEvent={(id: string) => selectEvent(id)}
           />
@@ -563,6 +632,15 @@
     display: grid;
     gap: var(--cinder-space-6);
     min-inline-size: 0;
+    /* The timeline's room is the page's, not the chart's, so the placeholder and the loaded chart
+       hold the same height (the placeholder sets the same two sizes). A run that needs more lanes
+       scrolls inside it. A touch gets lanes a finger tall, so it gets more room. */
+    --history-chart-region: 16rem;
+  }
+  @media (pointer: coarse) {
+    .page {
+      --history-chart-region: 24rem;
+    }
   }
   .bar {
     display: flex;

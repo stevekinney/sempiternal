@@ -632,7 +632,7 @@
     },
     {
       "id": "run-history-gap-and-follow-failure-are-said",
-      "summary": "A gap in the History is a warning that names the missing event numbers and says the page stopped following, and a follow that fails says so with its code after it. The connection indicator says `Stopped following at a gap in History`, `New events are no longer followed`, `The run has closed` or `Closed after <duration>`. Prototype v29.3's History draws only live or closed, because it has no gap and no failing connection to draw."
+      "summary": "A gap in the History is said once for each fact: a warning says a page of History could not be read, a break row in the log (or, in the timeline lens, the warning) names the missing event numbers, and the connection line says only whether new events are followed. A follow that fails says so with its code after it. The connection indicator says `Not following new events` (an open run with a gap), `New events are no longer followed`, `The run has closed` or `Closed after <duration>` (a closed run keeps saying it closed, gap or not). Prototype v29.3's History draws only live or closed, because it has no gap and no failing connection to draw."
     },
     {
       "id": "run-history-reset-is-named-by-the-continuing-event",

@@ -5,7 +5,6 @@ import { installGatewayStub } from '../../support/gateway-stub.ts';
 import { visit } from '../../support/navigation.ts';
 import {
   runHandlers,
-  scenarios,
   type RunScenario,
 } from '../../fixtures/run-now/run-stubs.ts';
 import {
@@ -151,23 +150,103 @@ for (const { name, scenario } of shapes) {
   });
 }
 
-test('[run-history] the placeholder of the timeline lens holds its shape too', async ({
+const timelines: { name: string; scenario: RunScenario }[] = [
+  { name: 'a closed run', scenario: rich },
+  { name: 'an open run', scenario: { ...rich, status: 'running' } },
+  {
+    name: 'a closed run of 200 events, whose chart needs more lanes',
+    scenario: long,
+  },
+];
+
+for (const { name, scenario } of timelines) {
+  test(`[run-history] the placeholder of the timeline lens of ${name} holds the shape of the loaded chart: the bar within 2px and the chart within 3% at 390, 768 and 1280`, async ({
+    page,
+  }) => {
+    const release = hold();
+    const stub = runHandlers(scenario);
+    const answer = stub.handlers['history.page'];
+    if (answer === undefined) throw new Error('no history.page handler');
+    await installGatewayStub(page, {
+      ...stub.handlers,
+      'history.page': async (input) => {
+        await release.released;
+        return answer(input);
+      },
+    });
+    const problems: string[] = [];
+    for (const width of [390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await visit(page, `${historyPath()}?lens=timeline`);
+      await expect(
+        page.locator('[data-history-loading="timeline"]'),
+      ).toBeVisible();
+      await expect(page.locator('[data-history-loading] .row')).toHaveCount(0);
+      await animationsFinished(page.locator('body'));
+      const loading = await blocks(page);
+      release.release();
+      await expect(page.locator('[data-history-loading]')).toHaveCount(0);
+      await expect(page.locator('[data-frontier]')).toBeVisible();
+      await settled(page);
+      await animationsFinished(page.locator('body'));
+      const loaded = await blocks(page);
+      const barTop = Math.abs((loading.bar?.top ?? 0) - (loaded.bar?.top ?? 0));
+      if (barTop > 2)
+        problems.push(`${width}px bar: top is ${barTop.toFixed(1)}px off`);
+      for (const key of ['bar', 'log']) {
+        const was = loading[key]?.height ?? 0;
+        const now = loaded[key]?.height ?? 0;
+        if (now === 0 || Math.abs(was - now) / now > 0.03)
+          problems.push(
+            `${width}px ${key}: loading ${was.toFixed(1)}px, loaded ${now.toFixed(1)}px`,
+          );
+      }
+      const logTop = Math.abs((loading.log?.top ?? 0) - (loaded.log?.top ?? 0));
+      if (logTop > 2)
+        problems.push(`${width}px log: top is ${logTop.toFixed(1)}px off`);
+      // The page does not grow when the chart arrives.
+      for (const key of Object.keys(loaded))
+        if (!(key in loading))
+          problems.push(`${width}px ${key}: the placeholder does not draw it`);
+      Object.assign(release, hold());
+    }
+    expect(problems, problems.join('\n')).toEqual([]);
+  });
+}
+
+test('[run-history] a run of a few items fits its timeline region without scrolling inside it, and a run that needs more lanes scrolls the chart and not the page', async ({
   page,
 }) => {
-  const release = hold();
-  const stub = runHandlers(scenarios.completed);
-  const answer = stub.handlers['history.page'];
-  if (answer === undefined) throw new Error('no history.page handler');
-  await installGatewayStub(page, {
-    ...stub.handlers,
-    'history.page': async (input) => {
-      await release.released;
-      return answer(input);
-    },
-  });
-  await visit(page, `${historyPath()}?lens=timeline`);
-  await expect(page.locator('[data-history-loading="timeline"]')).toBeVisible();
-  await expect(page.locator('[data-history-loading] .row')).toHaveCount(0);
-  release.release();
-  await expect(page.locator('[data-frontier]')).toBeVisible();
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [scenario, longRun] of [
+      [rich, false],
+      [long, true],
+    ] as const) {
+      const stub = runHandlers(scenario);
+      await installGatewayStub(page, stub.handlers);
+      await visit(page, `${historyPath()}?lens=timeline`);
+      await expect(page.locator('[data-frontier]')).toBeVisible();
+      await settled(page);
+      const chart = await page.evaluate(() => {
+        const element = document.querySelector('[data-frontier] .chart');
+        return element === null
+          ? null
+          : { client: element.clientHeight, scroll: element.scrollHeight };
+      });
+      expect(chart, `${width}px chart`).not.toBeNull();
+      const coarse = await page.evaluate(
+        () => matchMedia('(pointer: coarse)').matches,
+      );
+      // A touch draws lanes a finger tall, so its 200-event run needs more room than the region has.
+      if (longRun && coarse)
+        expect(chart?.scroll, `${width}px long run`).toBeGreaterThan(
+          chart?.client ?? 0,
+        );
+      if (!longRun)
+        expect(chart?.scroll, `${width}px short run`).toBeLessThanOrEqual(
+          chart?.client ?? 0,
+        );
+    }
+  }
 });

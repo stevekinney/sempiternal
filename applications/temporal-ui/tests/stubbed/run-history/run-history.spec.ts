@@ -56,19 +56,39 @@ test('[run-history] an open run follows new events: a Signal recorded after the 
   await expect(history(page)).toContainText(`${before + 1} events`);
 });
 
-test('[run-history] a History gap is shown, not hidden: the page names the events that are missing, says it stopped following, and asks for no more events', async ({
+test('[run-history] a History gap is shown, not hidden, and each fact of it is said once: the callout says a page could not be read, a break in the log names the missing events, and the connection line says only that nothing new is followed', async ({
   page,
 }) => {
   await wide(page);
   const { stub } = await openHistory(page, { status: 'running', omit: [6, 7] });
   const gap = page.locator('.cinder-callout', { hasText: 'History has a gap' });
   await expect(gap).toBeVisible();
-  await expect(gap).toContainText('#6');
-  await expect(gap).toContainText('#7');
+  await expect(gap).toContainText('A page of History could not be read.');
+  // The break sits in the log between the events either side of it, and names what is missing.
+  const rows = history(page).getByRole('row');
+  const missing = history(page).locator('[data-history-break]');
+  await expect(missing).toHaveCount(1);
+  await expect(missing).toHaveText('Missing: event #6 through event #7');
   await expect(
-    page.getByText('Stopped following at a gap in History'),
-  ).toBeVisible();
-  await expect(page.getByText('Following new events')).toHaveCount(0);
+    history(page).getByRole('row', { name: /^Missing events/ }),
+  ).toHaveCount(1);
+  const order = await rows.evaluateAll((all) =>
+    all.map((row) => row.textContent ?? ''),
+  );
+  const at = order.findIndex((text) => text.includes('Missing: event'));
+  expect(order[at - 1]).toContain('#5');
+  expect(order[at + 1]).toContain('#8');
+  // Each fact once: the numbers are said by the break alone, "following" by the connection line
+  // alone, and "gap" by the callout's title alone.
+  const text = (await history(page).innerText()).replace(/\s+/g, ' ');
+  expect(text.match(/#6/g)).toHaveLength(1);
+  expect(text.match(/#7/g)).toHaveLength(1);
+  expect(text.match(/following/gi)).toHaveLength(1);
+  expect(text.match(/\bgap\b/gi)).toHaveLength(1);
+  await expect(page.getByText('Not following new events')).toBeVisible();
+  await expect(
+    page.getByText('Following new events', { exact: true }),
+  ).toHaveCount(0);
   // Following stops at a gap: the stub is never asked to follow, so nothing reads on over it.
   await page.waitForTimeout(500);
   expect(
@@ -77,6 +97,53 @@ test('[run-history] a History gap is shown, not hidden: the page names the event
   // What was read is still there, with the gap left as a gap.
   await expect(eventRow(page, '5')).toBeVisible();
   await expect(eventRow(page, '6')).toHaveCount(0);
+});
+
+test('[run-history] no type is clipped in the phone list, so two types cannot read the same', async ({
+  page,
+}) => {
+  await phone(page);
+  for (const scenario of [rich, scenarios.failed, long]) {
+    await openHistory(page, scenario);
+    await expect(eventRow(page, '1')).toBeVisible();
+    const clipped = await page
+      .locator('.cinder-grouped-list-item__title')
+      .evaluateAll((titles) =>
+        titles
+          .filter(
+            (title) =>
+              title.scrollWidth > title.clientWidth + 0.5 ||
+              title.scrollHeight > title.clientHeight + 0.5,
+          )
+          .map((title) => title.textContent?.trim()),
+      );
+    expect(clipped).toEqual([]);
+  }
+  // The word every workflow event shares is left out, so the long types still end in what differs.
+  await openHistory(page, rich);
+  await expect(eventRow(page, '18')).toContainText('Child workflow completed');
+});
+
+test('[run-history] the timeline legend names only what the chart draws: waiting for a worker shows when a bar waited and is left out when none did', async ({
+  page,
+}) => {
+  await wide(page);
+  await openHistory(page, rich, { query: '?lens=timeline' });
+  const legend = page.getByRole('list', { name: 'Legend' });
+  await expect(legend).toContainText('Waiting for a worker');
+  expect(
+    await page.locator('[data-frontier] .waiting').count(),
+  ).toBeGreaterThan(0);
+  await openHistory(
+    page,
+    { status: 'completed', bare: true },
+    {
+      query: '?lens=timeline',
+    },
+  );
+  await expect(page.locator('[data-frontier]')).toBeVisible();
+  await expect(page.locator('[data-frontier] .waiting')).toHaveCount(0);
+  await expect(legend).not.toContainText('Waiting for a worker');
 });
 
 test('[run-history] a run that continued as new names the run that carries on from it and links to it', async ({
@@ -381,7 +448,7 @@ test('[run-history] a link to a workflow task shows it even when tasks are folde
   await expect(history(page)).toContainText(`${total} events`);
 });
 
-test('[run-history] the connection says closed for a closed run and gap for a missing page, in different words, and an open run that is followed says it is following', async ({
+test('[run-history] the connection says closed for a closed run and that it is not following for an open run with a missing page, in different words, and an open run that is followed says it is following', async ({
   page,
 }) => {
   await wide(page);
@@ -391,10 +458,13 @@ test('[run-history] the connection says closed for a closed run and gap for a mi
   await openHistory(page, scenarios.open);
   await expect(page.getByText('Following new events')).toBeVisible();
   await expect(page.getByText(/^Closed after /)).toHaveCount(0);
+  // A gap in a closed run is the callout's and the log's to say; the connection line says the run
+  // closed, which stays true, and not that anything stopped following.
   await openHistory(page, { status: 'completed', omit: [4] });
-  await expect(
-    page.getByText('Stopped following at a gap in History'),
-  ).toBeVisible();
+  await expect(page.getByText(/^Closed after /)).toBeVisible();
+  await expect(page.getByText('Not following new events')).toHaveCount(0);
+  await openHistory(page, { status: 'running', omit: [4] });
+  await expect(page.getByText('Not following new events')).toBeVisible();
   await expect(page.getByText(/^Closed after /)).toHaveCount(0);
 });
 
@@ -443,7 +513,7 @@ test('[run-history] a phone reads the log as a list: one line for the event and 
   await expect(page.getByRole('table')).toHaveCount(0);
   const signal = eventIdOf(rich, 'workflow-execution-signaled');
   const row = eventRow(page, signal);
-  await expect(row).toContainText('Workflow execution signaled');
+  await expect(row).toContainText('Workflow signaled');
   await expect(row).toContainText('approve');
   await row.click();
   await expect(detail(page)).toBeVisible();

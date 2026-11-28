@@ -69,6 +69,7 @@
     display: grid;
     gap: var(--cinder-space-6);
     min-inline-size: 0;
+    --history-chart-region: 16rem;
   }
   .bar {
     display: flex;
@@ -125,8 +126,10 @@
     display: flex;
     align-items: center;
   }
+  /* The loaded timeline's chart and legend share a region of this size (the page sets the same two
+     sizes), so the chart that arrives fits where the placeholder was. */
   .chart {
-    block-size: 240px;
+    block-size: var(--history-chart-region);
   }
   .foot {
     block-size: 65px;
@@ -137,6 +140,9 @@
     display: none;
   }
   @media (pointer: coarse) {
+    .page {
+      --history-chart-region: 24rem;
+    }
     .lens {
       block-size: 46px;
     }
