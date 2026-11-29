@@ -97,6 +97,14 @@ The Schedules page (`packages/components/src/pages/schedules/`) is built from Ci
 - `gap-input-required-text` (COR to file): `Input`'s `required` draws a red dot beside the label (`form-field.a11y.md`, line 11) and no word, so the batch Reason carries "Required." in its description and sets `aria-required`.
 - COR-2759 (`empty-state-alignment`): the empty Schedules and Batches lists are centred, as every empty state in the application is.
 
+### Task queues and workers (M4-B)
+
+The task queue page (`packages/components/src/pages/task-queue/`) is built from Cinder's `PageHeader`, `Spotlight`, `Section`, `Collapsible`, `DescriptionList`, `SegmentedControl`, `NumberInput`, `Select`, `Drawer`, `InlineLoading`, `Callout`, `Badge`, `CopyButton` and `Skeleton`, and the workers pages (`packages/components/src/pages/workers/`) from `PageHeader`, `Breadcrumbs`, `DescriptionList`, `Meter`, `Badge` and `Link`. Neither adds a `:global` rule or a bridge.
+
+- `gap-number-input-snaps-typed-value` (COR to file): `NumberInput` clamps a committed value to `min` and `max` and snaps a typed one to `step` (`number-input.svelte`, lines 93 and 94 for the bounds and lines 138 to 160 for the commit), so the interval field (100 to 10,000 ms) and the replicas field (0 to 10,000) cannot keep an out-of-range value to refuse it: 50 becomes 100 before the page sees it. Cinder has no option to keep what was typed and flag it. Stand-in: neither field sets `min`, `max` or `step`, and the page refuses an out-of-range value itself.
+- `gap-field-addons-touch` (listed under M4-A): the interval and replicas fields' steppers are 36px wide under a touch, held to 44px by the shell's one coarse-pointer rule, measured at 390 and 768 by `tests/support/touch-targets.ts` on every task queue state that draws a field.
+- `gap-meter-label` (listed under M4-A): `Meter` draws its verdict label above the bar, so a worker's slots say `Full` and its capacity meters say `Every slot is in use` or `Near the limit` only at the limit, and have no label otherwise.
+
 ## Application overrides
 
 Every rule in `applications/temporal-ui/src/lib/shell/cinder-overrides.css` (inside `@layer app.overrides`, budget 6 in `cinder-overrides.budget.json`) has an entry here. The first four are the prototype's own global overrides (plan.md lists them); the stacked-row rule is retired (COR-2760); the payload summary rule is from M2-D, and the coarse-pointer rule is from the shared run-page rules (budget raised from 6 to 7, then lowered to 6 when the stacked-row rule went).
