@@ -197,11 +197,21 @@ export function createActionsModel(options: {
   const point = $derived(
     points.points.find((item) => item.boundary.eventId === eventId),
   );
+  // The reset point the address names (`?event=`) is kept until the points are read, reached when it
+  // is on a later page, and replaced by the first point when the host lists no such point.
   $effect(() => {
     const ready = points.points;
+    const settled = points.settled;
     untrack(() => {
-      if (!ready.some((item) => item.boundary.eventId === eventId))
-        eventId = ready[0]?.boundary.eventId ?? '';
+      if (!settled || ready.some((item) => item.boundary.eventId === eventId))
+        return;
+      const wanted = eventId;
+      const first = () => {
+        if (!points.points.some((item) => item.boundary.eventId === eventId))
+          eventId = points.points[0]?.boundary.eventId ?? '';
+      };
+      if (wanted === '' || !points.hasMore) first();
+      else void points.reach(wanted).then(first);
     });
   });
   const effects = $derived(
@@ -305,16 +315,27 @@ export function createActionsModel(options: {
     const routing = deployment.result?.data.routing.current;
     return routing?.type === 'version' ? routing.buildId : undefined;
   });
-  const polledBuilds = $derived.by<string[]>(() => {
+  // Who polls which build is known only when the queue's pollers were read and say which build each
+  // is on. A read that failed, or pollers whose records name no build, say nothing about a build,
+  // and the page says so and does not call a build unpolled.
+  const pollerBuilds = $derived.by<
+    { known: false } | { known: true; builds: string[] }
+  >(() => {
     const section = pollers.result?.data;
-    if (section === undefined || section.section !== 'pollers') return [];
-    return section.pollers.flatMap((poller) => {
+    if (section === undefined || section.section !== 'pollers')
+      return { known: false };
+    const named = section.pollers.flatMap((poller) => {
       const build = pollerBuild(poller.observation);
       return build === undefined ? [] : [build];
     });
+    return section.pollers.length > 0 && named.length === 0
+      ? { known: false }
+      : { known: true, builds: named };
   });
-  const workersOn = (build: string) =>
-    polledBuilds.filter((item) => item === build).length;
+  const workersOn = (build: string): number | undefined =>
+    pollerBuilds.known
+      ? pollerBuilds.builds.filter((item) => item === build).length
+      : undefined;
 
   let overrideType = $state<OverrideType>('one-time');
   let chosenBuild = $state('');
@@ -339,8 +360,13 @@ export function createActionsModel(options: {
   const changesBuild = $derived(
     preview?.next !== undefined && preview.next !== versioning?.buildId,
   );
-  const targetPolled = $derived(
-    preview?.next !== undefined && polledBuilds.includes(preview.next),
+  /** Whether a worker polls the build the change moves to: said only when the pollers say which build each is on. */
+  const targetPoll = $derived<'polled' | 'unpolled' | 'unknown'>(
+    preview?.next === undefined || !pollerBuilds.known
+      ? 'unknown'
+      : pollerBuilds.builds.includes(preview.next)
+        ? 'polled'
+        : 'unpolled',
   );
 
   // A read that is held back is not started by being enabled later, so the page starts it.
@@ -389,7 +415,7 @@ export function createActionsModel(options: {
         showsOverride(overrideType, buildChosen, versioningOf(now))
       );
     },
-    canSee: () => overrideType !== 'one-time' || targetPolled,
+    canSee: () => overrideType !== 'one-time' || targetPoll !== 'unpolled',
   });
   const lifecycle = (verb: 'pause' | 'resume') => {
     const operation = verb === 'pause' ? pauseWorkflow : resumeWorkflow;
@@ -518,7 +544,8 @@ export function createActionsModel(options: {
     get runGone() {
       return reading.refreshError?.code === 'NOT_FOUND';
     },
-    get resetRunId() {
+    /** The run a reset started, once Describe names it. */
+    get newRunId() {
       return description === undefined ? undefined : resetRunIdOf(description);
     },
     get transport() {
@@ -592,9 +619,6 @@ export function createActionsModel(options: {
     get buildsFailure() {
       return deployment.initialError;
     },
-    get pollersFailure() {
-      return pollers.initialError;
-    },
     get currentBuild() {
       return currentBuild;
     },
@@ -617,8 +641,8 @@ export function createActionsModel(options: {
     get changesBuild() {
       return changesBuild;
     },
-    get targetPolled() {
-      return targetPolled;
+    get targetPoll() {
+      return targetPoll;
     },
     versionPipeline,
     // Pause and Resume

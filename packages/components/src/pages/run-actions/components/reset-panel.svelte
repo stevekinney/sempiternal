@@ -18,8 +18,49 @@
   import { getActionsModel } from '../model.svelte.js';
 
   const model = getActionsModel();
-  const points = $derived(model.points.points);
-  const effects = $derived(model.effects);
+  // Until the first reset points have answered, the panel holds the shape a run commonly has (two
+  // workflow tasks, each a point, and the work after them), hidden under the placeholder's
+  // skeleton, so the panel is as tall when the points arrive as it was while they were read. The
+  // words are never visible, and nothing here can be pressed.
+  const settled = $derived(model.points.settled);
+  const header = (eventId: string, type: string) => ({
+    eventId,
+    type,
+    eventType: 6,
+  });
+  const placeholderPoints = [
+    {
+      boundary: header('3', 'workflow-task-started'),
+      previous: header('2', 'workflow-task-scheduled'),
+      next: header('4', 'workflow-task-completed'),
+    },
+    {
+      boundary: header('4', 'workflow-task-completed'),
+      previous: header('3', 'workflow-task-started'),
+      next: header('5', 'activity-task-scheduled'),
+    },
+    {
+      boundary: header('9', 'workflow-task-started'),
+      previous: header('8', 'workflow-task-scheduled'),
+      next: header('10', 'workflow-task-completed'),
+    },
+    {
+      boundary: header('10', 'workflow-task-completed'),
+      previous: header('9', 'workflow-task-started'),
+    },
+  ];
+  const placeholderEffects = {
+    kept: 2,
+    rerun: [
+      { kind: 'activity' as const, name: 'reserveStock' },
+      { kind: 'activity' as const, name: 'chargeCard' },
+      { kind: 'timer' as const, name: 'cooldown' },
+    ],
+  };
+  let placeholderChoice = $state('3');
+  const points = $derived(settled ? model.points.points : placeholderPoints);
+  const effects = $derived(settled ? model.effects : placeholderEffects);
+  const shown = $derived(settled ? model.point !== undefined : true);
   const sentence = (type: string) => {
     const words = type.replace(/-/g, ' ');
     return words.charAt(0).toUpperCase() + words.slice(1);
@@ -35,7 +76,13 @@
       columns="responsive"
       minColumnWidth="13rem"
       ariaLabel="Reset point"
-      bind:value={model.eventId}
+      bind:value={
+        () => (settled ? model.eventId : placeholderChoice),
+        (next) => {
+          if (settled) model.eventId = next;
+          else placeholderChoice = next;
+        }
+      }
     >
       {#each points as item (item.boundary.eventId)}
         <ChoiceGrid.Item
@@ -62,7 +109,7 @@
       </Callout>
     </div>
   {/if}
-  {#if model.points.hasMore}
+  {#if settled ? model.points.hasMore : true}
     <div>
       <Button
         variant="ghost-accent"
@@ -97,7 +144,7 @@
   {/if}
 </div>
 
-{#if model.point !== undefined && effects !== undefined}
+{#if shown && effects !== undefined}
   <div class="step" data-reset-effects>
     <Text variant="h4" as="h3">What the reset does</Text>
     <dl class="effects">
@@ -105,7 +152,9 @@
         <dt>Keeps</dt>
         <dd>
           <strong>{effects.kept}</strong>
-          {#if model.historyComplete}of {model.historyLength} events{:else}events{/if}
+          {#if settled ? model.historyComplete : true}of {settled
+              ? model.historyLength
+              : 16} events{:else}events{/if}
         </dd>
       </div>
       <div data-effect="rerun">
@@ -117,9 +166,11 @@
             </Badge>
           {:else}
             <span class="muted">
-              {model.historyFailure === undefined
-                ? 'Nothing'
-                : 'Not known: the History could not be read'}
+              {model.historyFailure !== undefined
+                ? 'Not known: the History could not be read'
+                : model.historyComplete
+                  ? 'Nothing'
+                  : 'Nothing in the part of the History that was read'}
             </span>
           {/each}
         </dd>
@@ -141,7 +192,7 @@
       variant="primary"
       size="md"
       label="Prepare a reset plan"
-      active={model.review?.action === 'reset'}
+      active={settled && model.review?.action === 'reset'}
       activeLabel="Reset plan under review"
       onclick={() => model.openReview('reset')}
     />

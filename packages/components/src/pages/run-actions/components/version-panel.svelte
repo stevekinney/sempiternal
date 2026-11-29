@@ -45,6 +45,13 @@
       },
     }),
   );
+  /** Who polls a build, as the pollers say it: a count, none, or that the pollers do not say. */
+  const workersWords = (count: number | undefined) =>
+    count === undefined
+      ? 'workers not known'
+      : count === 0
+        ? 'no workers polling'
+        : `${count} worker${count === 1 ? '' : 's'} polling`;
   const applyLabel = $derived(
     type === 'clear' ? 'Clear override' : 'Apply override',
   );
@@ -153,7 +160,7 @@
           {#each builds as item (item.build)}
             <ChoiceGrid.Item
               value={item.build}
-              description={`${item.status.charAt(0).toUpperCase()}${item.status.slice(1)}, ${model.workersOn(item.build) > 0 ? `${model.workersOn(item.build)} worker polling` : 'no workers polling'}`}
+              description={`${item.status.charAt(0).toUpperCase()}${item.status.slice(1)}, ${workersWords(model.workersOn(item.build))}`}
             >
               <code>{item.build}</code>
             </ChoiceGrid.Item>
@@ -209,7 +216,7 @@
       </div>
       <Text>{preview.after}</Text>
     </div>
-    {#if model.changesBuild && !model.targetPolled}
+    {#if model.changesBuild && model.targetPoll === 'unpolled'}
       <Callout variant="warning" title="No worker on that build is polling">
         The run's next workflow task waits in the queue until a worker on <code>
           {preview.next}

@@ -19,7 +19,7 @@
 
   const wording = (description: Parameters<typeof deriveRunState>[0]) =>
     statusWordOf(deriveRunState(description, undefined));
-  const newRun = $derived(model.resetRunId);
+  const newRun = $derived(model.newRunId);
   const newRunHref = $derived(
     newRun === undefined ? undefined : model.runHref(newRun),
   );

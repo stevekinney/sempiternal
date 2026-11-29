@@ -71,7 +71,7 @@ The Messages page (`packages/components/src/pages/run-messages/`) is built from 
 - `Steps` takes a step's `label` and `description` as a string or a `Snippet`, and a snippet held in a value is typed against Cinder's own copy of Svelte's types, which the kit's copy is not assignable to (`src/components/steps/steps.types.ts`, lines 18 to 32). The page passes each description through one cast. The two copies are the version skew recorded under Cinder gaps in the plan.
 - An `Input` with an interactive trailing control (`trailingInteractive`) is 42px tall under a touch inside a 44px group (`src/components/input/input.css`, the group at lines 400 to 411 draws the border and the input inside it is the element a touch measures), so the field reaches 42px where a plain `Input` reaches 44. The page puts `Generate an ID` beside the send button instead.
 - A condensed `SelectableRow` with no description is 38px tall under a touch (`src/components/selectable-row/selectable-row.css`, lines 20 to 23, which set the padding to `--cinder-space-2` and have no coarse-pointer rule). The page uses the default density for every handler row, because choosing the density from a media query in script is not allowed.
-- `Callout` takes its title as a string only (`src/components/callout/callout.types.ts`, line 67), so a refusal's title cannot hold the Update ID in monospace; the ID is in the line under it, in a `code` element, as on the Failure page.
+- `Callout` takes its title as a string only (`src/components/callout/callout.types.ts`, line 79), so a refusal's title cannot hold the Update ID in monospace; the ID is in the line under it, in a `code` element, as on the Failure page.
 
 ### The Actions page (M3-E)
 
@@ -81,7 +81,7 @@ The Actions page (`packages/components/src/pages/run-actions/`) is built from Ci
 - `Link` has its 44px touch area only in the `more` form (`src/components/link/link.css`, lines 41 to 77), so every stand-alone link on the page (the command journal, the new run) is a `more` link, and the deployment on the Now line is not a link at all: a `more` link does not belong in a row of badges, and an inline link there reaches under 44px.
 - An `Input` with an interactive trailing control is 42px tall under a touch (`src/components/input/input.css`, lines 400 to 411), so `Check event` is a button under the Event ID field and not inside it. The same gap as `Generate an ID` on Messages.
 - A condensed `SelectableRow` with no description is 38px tall under a touch (`src/components/selectable-row/selectable-row.css`, lines 20 to 23), and the density cannot be chosen by a media query in script, so the list of actions uses the default density.
-- `Callout` takes its title as a string only (`src/components/callout/callout.types.ts`, line 67), so `No worker on that build is polling` leaves the build out of the title and names it in the body, in a `code` element.
+- `Callout` takes its title as a string only (`src/components/callout/callout.types.ts`, line 79), so `No worker on that build is polling` leaves the build out of the title and names it in the body, in a `code` element.
 
 ## Application overrides
 

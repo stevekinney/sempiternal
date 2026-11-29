@@ -167,6 +167,22 @@
       ? undefined
       : effectsOf(review.boundaryEventId, model.events),
   );
+  // What the History was read to say: a count of all the events only once it was read to its end,
+  // and what runs again only from events that were read.
+  const keptWords = $derived(
+    model.historyComplete
+      ? `${effects?.kept ?? 0} of ${model.historyLength} events`
+      : `${effects?.kept ?? 0} events`,
+  );
+  const rerunWords = $derived(
+    model.historyFailure !== undefined
+      ? 'What runs again is not known: the History could not be read.'
+      : effects !== undefined && effects.rerun.length > 0
+        ? `Runs again: ${effects.rerun.map((work) => `${rerunWord(work.kind).toLowerCase()} ${work.name}`).join(', ')}.`
+        : model.historyComplete
+          ? 'Nothing is run again.'
+          : 'Nothing is run again in the part of the History that was read.',
+  );
   const tail = $derived(`…${execution.runId.slice(-6)}`);
   const copy = $derived.by(() => {
     switch (review.action) {
@@ -222,10 +238,8 @@
           operation: resetWorkflow.descriptor.id,
           reset: true,
           effects: [
-            `Starts a new run whose history is kept up to the event before #${review.boundaryEventId ?? ''} (${effects?.kept ?? 0} of ${model.historyLength} events).`,
-            effects !== undefined && effects.rerun.length > 0
-              ? `Runs again: ${effects.rerun.map((work) => `${rerunWord(work.kind).toLowerCase()} ${work.name}`).join(', ')}.`
-              : 'Nothing is run again.',
+            `Starts a new run whose history is kept up to the event before #${review.boundaryEventId ?? ''} (${keptWords}).`,
+            rerunWords,
             review.reviewed.closed
               ? `The closed run ${tail} is left as it is.`
               : `The current run ${tail} is terminated by the reset.`,
