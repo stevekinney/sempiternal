@@ -765,6 +765,70 @@
     {
       "id": "run-actions-placeholder-is-one-block-per-section",
       "summary": "The placeholder is the loaded page's own markup held inert, with one skeleton over the list of actions and one over the panel, where the prototype draws shaped bars. It holds the loaded height at every width; the page is drawn only once the reads that decide its shape have answered."
+    },
+    {
+      "id": "schedules-next-run-is-said-once-in-one-sentence",
+      "summary": "Schedule detail says the next run once, as one sentence in the state area (`Next run Nov 21, 02:00 UTC, then Nov 22, 02:00 UTC and Nov 23, 02:00 UTC`) from `schedule.matching-times`, where the prototype says it in the state line and again, in a shorter form, in the rail's Next three. A paused schedule says nothing in the state line and keeps `Would run if resumed` in the rail, and a failing schedule says that it is failing and then its next run, where the prototype's failing line replaces the next run."
+    },
+    {
+      "id": "schedules-recent-runs-are-a-list-on-the-heading-edge",
+      "summary": "Recent runs are a list of whole-row links the kit draws, a finger tall, with the run's text on the heading's edge. The prototype uses Cinder's StackedListItem, which insets its text 16px from the heading (310 against 294 in the design review), which the stacked-row edge guard fails."
+    },
+    {
+      "id": "schedules-when-reads-the-spec-temporal-returns",
+      "summary": "The When column and the page description are read from the spec Temporal returns: an interval (`Every hour`), a cron string, a daily, hourly, monthly or quarterly calendar at its time, and `On a calendar` for any other calendar, where the prototype's short forms (`Hourly at :15`) are sample text. Last result and Next come from the listing's own recent and future actions."
+    },
+    {
+      "id": "schedules-backfill-takes-three-days-at-most",
+      "summary": "The backfill form starts on the last 24 hours and refuses a window of more than three days, because the gateway takes one to three windows of at most 24 hours; the prototype's sample window is six days. A longer window is refused in the form with its reason and nothing is prepared."
+    },
+    {
+      "id": "schedules-backfill-progress-counts-listed-runs",
+      "summary": "After a backfill applies, `Backfill running` counts the runs Temporal lists whose due time is inside the window, against the plan's estimate, and the page reads the schedule again every five seconds for ten minutes. Temporal lists only its last ten actions, so a larger backfill shows at most ten started; the prototype's count is sample state."
+    },
+    {
+      "id": "schedules-direct-commands-say-what-they-did",
+      "summary": "On a host that allows direct commands, Trigger now, Pause and Resume send `schedule.patch` at once and a line under the header says what was sent, or why it was not applied, where the prototype's buttons do nothing and say nothing. A host that requires a plan opens a review for each, with no direct path."
+    },
+    {
+      "id": "pause-resume-and-stop-carry-a-fixed-note",
+      "summary": "`schedule.patch` pause and resume need a note and `batch.stop` needs a reason, and the design draws no field for either, so each sends the words `Paused from the Temporal UI`, `Resumed from the Temporal UI` or `Stopped from the Temporal UI`, as the standalone activity's cancel and terminate do."
+    },
+    {
+      "id": "schedule-and-batch-titles-name-their-kind",
+      "summary": "The schedule's and the batch's page titles carry the word Schedule or Batch above the monospace identifier, as the run, activity and Nexus pages do (rule R7), where the prototype's title is the bare identifier."
+    },
+    {
+      "id": "batches-signal-is-not-offered",
+      "summary": "Start a batch offers Terminate and Cancel and no Signal. The gateway's `batch.start` takes `action: cancel | terminate | delete` and no signal name or input, and an option that cannot be sent would be a control that lies. Signal waits for the contract."
+    },
+    {
+      "id": "batches-selection-from-executions-is-a-query",
+      "summary": "Runs selected in Executions arrive as workflow ids, and an exact `batch.start` target needs run ids too, so the form asks the host to freeze `WorkflowId IN (...) AND ExecutionStatus = 'Running'`. A selected run that has closed is left out, because Terminate and Cancel act on open runs. The count and the `Change the selection` link are the prototype's."
+    },
+    {
+      "id": "batches-list-describes-each-job",
+      "summary": "The batch list reads `batch.describe` for each of its first 25 jobs, four at a time, for the operation and the progress the listing does not carry, and a row holds the shape of its progress while that read is out. The prototype's list is sample rows."
+    },
+    {
+      "id": "batches-rate-is-fixed",
+      "summary": "Every `batch.start` asks for 10 operations a second, because the contract requires a rate and the design draws no field for one."
+    },
+    {
+      "id": "batches-write-receipt-sits-under-the-facts",
+      "summary": "The write receipt is a collapsible under the batch's facts in one column, where the prototype's rail beside them held it, so it sits under the facts and the page has no rail. Its content is what the host's receipt store holds, from `receipt.inspect-write`, and the prototype's example control is not shipped."
+    },
+    {
+      "id": "batches-stopping-is-this-tabs-memory",
+      "summary": "A job this tab asked to stop reads Stopping, on the page and in the list, until Temporal reports it finished; a reload forgets it and the job reads as Temporal reports it. The prototype keeps the state in its sample."
+    },
+    {
+      "id": "batches-start-opener-is-left-out-of-an-empty-list",
+      "summary": "An empty batch list shows its empty state and that state's Start a batch action, and the header does not draw the same opener beside it, where the prototype hides the header's opener only in its empty example."
+    },
+    {
+      "id": "batches-form-descriptions-sit-under-their-labels",
+      "summary": "The descriptions of the batch form's Runs matching, Reason and Job id fields sit between each label and its field, as every other form of the application sets them, so the page rhythm guard reads each one as the field's own."
     }
   ]
 }
