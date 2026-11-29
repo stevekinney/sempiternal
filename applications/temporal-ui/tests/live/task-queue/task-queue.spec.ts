@@ -1,0 +1,76 @@
+import { expect, test } from '@playwright/test';
+import { openScratch } from '../../../../../fixtures/temporal/ui-scratch.ts';
+import {
+  readLiveState,
+  scratchBundlePath,
+} from '../../../../../tooling/temporal-ui-live-state.ts';
+import { gatewayFor } from '../../fixtures/schedules/gateway.ts';
+import { visit } from '../../support/navigation.ts';
+
+const base = '/connections/live/namespaces/default';
+
+test('[task-queue] a live queue shows the pollers of the worker that polls it, and its diagnosis reads no pollers once the worker has stopped', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const state = readLiveState();
+  const scratch = await openScratch(state.address, 'default');
+  try {
+    await visit(page, '/connections');
+    const call = await gatewayFor(page, request, baseURL ?? '', 'live');
+    const queue = {
+      kind: 'task-queue',
+      connectionId: 'live',
+      namespace: 'default',
+      taskQueue: scratch.taskQueue,
+      taskType: 'workflow',
+    };
+    const pollers = async () => {
+      const read = await call('task-queue.section', {
+        queue,
+        section: 'pollers',
+      });
+      return (
+        (read.data as { pollers?: unknown[] } | undefined)?.pollers?.length ??
+        -1
+      );
+    };
+    // A worker of the fixture package polls the scratch queue, which no other spec uses.
+    const worker = await scratch.worker(scratchBundlePath);
+    await expect
+      .poll(pollers, { timeout: 15_000, intervals: [500] })
+      .toBeGreaterThan(0);
+
+    // The page names the poller: the table, and a headline that says who polls.
+    await visit(page, `${base}/task-queues/${scratch.taskQueue}/workflow`);
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: new RegExp(scratch.taskQueue),
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('table', {
+        name: `Pollers on ${scratch.taskQueue}, workflow`,
+      }),
+    ).toBeVisible();
+    await expect(page.locator('[data-queue-statistics]')).toContainText(
+      /poller/,
+    );
+
+    // Once the worker is stopped, Temporal reports no recent pollers and the diagnosis says so.
+    await worker.stop();
+    await expect.poll(pollers, { timeout: 15_000, intervals: [500] }).toBe(0);
+    await page.reload();
+    await page.getByRole('button', { name: 'Diagnose this queue' }).click();
+    await expect(
+      page.locator('[data-finding="no-recent-pollers"]'),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-no-pollers]')).toContainText(
+      'No pollers in the last 5 minutes.',
+    );
+  } finally {
+    await scratch.close();
+  }
+});

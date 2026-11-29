@@ -222,3 +222,149 @@ test('[workers] has no layout problems on the list and on the worker route', asy
   await assertNoOverlap(page);
   expect(registry.length).toBeGreaterThan(0);
 });
+
+// ---------------------------------------------------------------------------------------------
+// Edges and placeholders
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  test(`[workers] the stacked worker rows and a worker's detail rows start on the heading's edge at ${viewport.width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await open(page, workerHandlers());
+    await expect(table(page)).toBeVisible();
+    const edgesOf = () =>
+      page.evaluate(() => {
+        const textEdge = (element: Element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return range.getBoundingClientRect().left;
+        };
+        return {
+          column:
+            document.querySelector('h1')?.getBoundingClientRect().left ?? NaN,
+          rows: [
+            ...document.querySelectorAll(
+              '.cinder-table[data-cinder-stack-card] .cinder-table__body .cinder-table__row',
+            ),
+          ]
+            .map((row) => row.querySelector('th, td'))
+            .filter((cell): cell is Element => cell !== null)
+            .map(textEdge),
+          terms: [
+            ...document.querySelectorAll(
+              '.cinder-description-list[data-cinder-stacked] .cinder-description-list__row dt',
+            ),
+          ].map(textEdge),
+        };
+      });
+    const list = await edgesOf();
+    if (viewport.width < 700) {
+      expect(list.rows.length).toBe(3);
+      for (const left of list.rows)
+        expect(Math.abs(left - list.column)).toBeLessThanOrEqual(1);
+    }
+    await visit(page, `${base}/worker%40lab-1`);
+    await expect(page.locator('[data-worker]')).toBeVisible();
+    const detail = await edgesOf();
+    expect(detail.terms.length).toBeGreaterThan(1);
+    if (viewport.width < 700)
+      for (const left of detail.terms)
+        expect(Math.abs(left - detail.column)).toBeLessThanOrEqual(1);
+  });
+}
+
+async function gateBlocks(
+  page: Page,
+  path: string,
+  held: 'worker.list' | 'worker.describe',
+  viewport: { width: number; height: number },
+  loadedMarker: string,
+) {
+  await page.setViewportSize(viewport);
+  let release: () => void = () => undefined;
+  const wait = new Promise<void>((resolve) => (release = resolve));
+  const handlers = workerHandlers();
+  await open(
+    page,
+    {
+      ...handlers,
+      [held]: async (input) => {
+        await wait;
+        return handlers[held]!(input);
+      },
+    },
+    path,
+  );
+  await expect(page.locator('[data-state-gate="loading"]')).toBeVisible();
+  const measure = () =>
+    page.evaluate(() => {
+      const box = (element: Element | null | undefined) => {
+        const rect = element?.getBoundingClientRect();
+        return rect === undefined
+          ? { top: NaN, height: NaN }
+          : { top: rect.top + scrollY, height: rect.height };
+      };
+      return {
+        title: box(document.querySelector('.cinder-page-header')),
+        gate: box(document.querySelector('[data-state-gate]')),
+      };
+    });
+  const loading = await measure();
+  release();
+  await expect(page.locator(loadedMarker)).toBeVisible();
+  return { loading, loaded: await measure() };
+}
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+  { width: 1280, height: 800 },
+]) {
+  test(`[workers] the loading placeholders hold the header and the list or the worker where the loaded page puts them at ${viewport.width}`, async ({
+    page,
+  }) => {
+    // The list placeholder holds three workers; a registry of another size is the named exception.
+    const list = await gateBlocks(page, base, 'worker.list', viewport, 'table');
+    expect(
+      Math.abs(list.loading.title.height - list.loaded.title.height),
+    ).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(1 - list.loading.gate.height / list.loaded.gate.height),
+      `the list is ${list.loading.gate.height}px loading and ${list.loaded.gate.height}px loaded`,
+    ).toBeLessThanOrEqual(0.03);
+    // A worker that heartbeats holds the capacity block; one that stopped is the named exception.
+    const worker = await gateBlocks(
+      page,
+      `${base}/worker%40lab-1`,
+      'worker.describe',
+      viewport,
+      '[data-worker]',
+    );
+    expect(
+      Math.abs(worker.loading.title.height - worker.loaded.title.height),
+    ).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(1 - worker.loading.gate.height / worker.loaded.gate.height),
+      `the worker is ${worker.loading.gate.height}px loading and ${worker.loaded.gate.height}px loaded`,
+    ).toBeLessThanOrEqual(0.03);
+  });
+}
+
+test('[workers] a registry of another size and a worker that stopped heartbeating are the named exceptions for the content height and hold the header', async ({
+  page,
+}) => {
+  const stopped = await gateBlocks(
+    page,
+    `${base}/billing-7`,
+    'worker.describe',
+    { width: 1280, height: 800 },
+    '[data-worker]',
+  );
+  expect(
+    Math.abs(stopped.loading.title.height - stopped.loaded.title.height),
+  ).toBeLessThanOrEqual(2);
+});

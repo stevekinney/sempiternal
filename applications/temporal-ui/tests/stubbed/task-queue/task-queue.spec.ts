@@ -660,3 +660,181 @@ test('[task-queue] the queue configuration command is not built: no control for 
     0,
   );
 });
+
+// ---------------------------------------------------------------------------------------------
+// Edges and placeholders
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  test(`[task-queue] the figures, the pollers and the configuration rows start on the heading's edge at ${viewport.width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await open(page, 'orders/workflow');
+    await expect(
+      page.getByRole('table', { name: /Pollers on orders/ }),
+    ).toBeVisible();
+    const edges = await page.evaluate(() => {
+      const textEdge = (element: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect().left;
+      };
+      const visible = (element: Element) => element.getClientRects().length > 0;
+      return {
+        column:
+          document.querySelector('h1')?.getBoundingClientRect().left ?? NaN,
+        figures: [
+          ...document.querySelectorAll(
+            '[data-queue-statistics] dl > div:first-child dt',
+          ),
+        ].map(textEdge),
+        rows: [
+          ...document.querySelectorAll(
+            '.cinder-table[data-cinder-stack-card] .cinder-table__body .cinder-table__row',
+          ),
+        ]
+          .map((row) => row.querySelector('th, td'))
+          .filter((cell): cell is Element => cell !== null)
+          .map(textEdge),
+        // The rail's rows share the edge once the rail stacks into the content, as the phone draws it.
+        terms: [
+          ...document.querySelectorAll(
+            '.cinder-description-list[data-cinder-stacked] .cinder-description-list__row dt',
+          ),
+        ]
+          .filter(visible)
+          .map(textEdge),
+      };
+    });
+    expect(edges.figures.length).toBeGreaterThan(0);
+    for (const left of edges.figures)
+      expect(Math.abs(left - edges.column)).toBeLessThanOrEqual(1);
+    if (viewport.width < 700) {
+      expect(edges.rows.length).toBe(2);
+      for (const left of edges.rows)
+        expect(Math.abs(left - edges.column)).toBeLessThanOrEqual(1);
+    }
+    // The configuration sits in the rail beside the content at 1280, and under a disclosure on a phone.
+    if (viewport.width >= 1100) expect(edges.terms.length).toBeGreaterThan(3);
+  });
+}
+
+type Blocks = {
+  title: { top: number; height: number };
+  content: { top: number; height: number }[];
+};
+async function placeholderBlocks(
+  page: Page,
+  options: PageOptions,
+  path: string,
+  viewport: { width: number; height: number },
+): Promise<{ loading: Blocks; loaded: Blocks }> {
+  await page.setViewportSize(viewport);
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const handlers = queueHandlers(options);
+  await open(page, path, options, {
+    'task-queue.section': async (input) => {
+      await held;
+      return handlers['task-queue.section']!(input);
+    },
+  });
+  await expect(page.locator('[data-state-gate="loading"]')).toBeVisible();
+  const measure = () =>
+    page.evaluate(() => {
+      const box = (element: Element) => {
+        const rect = element.getBoundingClientRect();
+        return { top: rect.top + scrollY, height: rect.height };
+      };
+      const content = document.querySelector(
+        '[data-state-gate] .detail > .content',
+      );
+      return {
+        title: box(document.querySelector('.cinder-page-header')!),
+        content: [...(content?.children ?? [])]
+          .filter(
+            (child) =>
+              child.getClientRects().length > 0 &&
+              child.getBoundingClientRect().height > 0,
+          )
+          .map(box),
+      };
+    });
+  const loading = await measure();
+  release();
+  await expect(page.locator('[data-queue-statistics]')).toBeVisible();
+  return { loading, loaded: await measure() };
+}
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+  { width: 1280, height: 800 },
+]) {
+  test(`[task-queue] the loading placeholder holds the header, the statistics and each section where the loaded page puts them at ${viewport.width}`, async ({
+    page,
+  }) => {
+    // The placeholder holds a queue with pollers and a host that installs telemetry and a fleet. A
+    // queue with no pollers is the named exception for its content height, and a host that installs
+    // neither is the exception for the telemetry and fleet sections; both are held below.
+    const { loading, loaded } = await placeholderBlocks(
+      page,
+      { queues: [ordersWorkflow] },
+      'orders/workflow',
+      viewport,
+    );
+    expect(
+      Math.abs(loading.title.height - loaded.title.height),
+    ).toBeLessThanOrEqual(2);
+    expect(loading.content.length).toBe(loaded.content.length);
+    expect(
+      Math.abs(loading.content[0]!.top - loaded.content[0]!.top),
+    ).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(loading.content[0]!.height - loaded.content[0]!.height),
+    ).toBeLessThanOrEqual(2 + loaded.content[0]!.height * 0.03);
+    loaded.content.forEach((block, index) => {
+      const held = loading.content[index]!;
+      expect(
+        Math.abs(1 - held.height / block.height),
+        `block ${index} is ${held.height}px loading and ${block.height}px loaded`,
+      ).toBeLessThanOrEqual(0.03);
+      expect(
+        Math.abs(held.top - block.top),
+        `block ${index} starts ${held.top} loading and ${block.top} loaded`,
+      ).toBeLessThanOrEqual(Math.max(3, block.top * 0.03));
+    });
+  });
+}
+
+test('[task-queue] a queue with no pollers, and a host that installs no telemetry or fleet, are the named exceptions for the content height and hold the header and the statistics block', async ({
+  page,
+}) => {
+  for (const [options, path] of [
+    [{ queues: [billingWorkflow] }, 'billing/workflow'],
+    [
+      {
+        queues: [ordersWorkflow],
+        telemetry: 'not-installed',
+        fleet: 'not-installed',
+      },
+      'orders/workflow',
+    ],
+  ] as const) {
+    const { loading, loaded } = await placeholderBlocks(
+      page,
+      options as PageOptions,
+      path,
+      { width: 1280, height: 800 },
+    );
+    expect(
+      Math.abs(loading.title.height - loaded.title.height),
+    ).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(loading.content[0]!.top - loaded.content[0]!.top),
+    ).toBeLessThanOrEqual(2);
+  }
+});

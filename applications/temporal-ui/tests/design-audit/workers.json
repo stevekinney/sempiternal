@@ -1,0 +1,13 @@
+{
+  "rows": {
+    "workers#layout": {
+      "test": "[workers] has no layout problems on the list and on the worker route"
+    },
+    "workers#a-worker-whose-heartbeat-stopped": {
+      "test": "[workers] lists the registry with the workers whose heartbeat stopped first, and they say Not reported"
+    },
+    "workers#a-server-without-the-worker-registry": {
+      "test": "[workers] a server without the worker registry says so and offers its code, and names the next step"
+    }
+  }
+}

@@ -97,7 +97,13 @@ test('starts and seeds the live Temporal server', async () => {
     [
       join(root, 'tooling/temporal-ui-live-server.ts'),
       join(dirname(manifest), 'temporal.sqlite'),
-      JSON.stringify(toolchain.featureFlags.standard),
+      // Matching keeps a queue's pollers for five minutes after they stop. The live specs of the task
+      // queue page read a stopped worker's queue within seconds, so this server forgets a poller after
+      // a few. It is this server only: the fixture package's own profile keeps the default.
+      JSON.stringify([
+        ...toolchain.featureFlags.standard,
+        'matching.PollerHistoryTTL="4s"',
+      ]),
       ...namespaces,
     ],
     { cwd: root, detached: true, stdio: ['ignore', log, log] },
