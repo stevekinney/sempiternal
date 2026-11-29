@@ -701,6 +701,18 @@ Routes: `schedules` (list and detail), `task-queue`, `workers` (list and detail)
 
 Dependencies: all four workstreams parallel.
 
+### Shared M4 criteria
+
+Agentic Engineering's cold review of v30.1 (2026-11-26) approved M4 to build on these binary criteria. Each has a stubbed spec in `temporal-ui-stubbed` (desktop) and `temporal-ui-stubbed-phone`, unless it says it is measured another way. Criteria that name one page are repeated in that page's workstream below; the ones here span pages and bind every M4 workstream.
+
+- Stacked-row edge guard: the stacked-row edge guard (the check that a stacked row's text and its heading sit on the same edge, at the same inset) runs on every M4 page that has a list or a fact stack, at 390 and at 1280. It covers schedule detail's Recent runs (measured in the review at 310 against a heading at 294, and 32 against 16) and the batch page's fact rows (measured at 306), and a page whose rows sit off the heading's edge fails the guard.
+- Identifier page titles: a page whose title is an identifier sets the title in monospace: the task queue name, the deployment name, and schedule and batch ids. The row-header guard (`tooling/check-ui-row-headers.ts` and its spec) is extended from table row headers to page titles, and fails on a title that is an identifier and is not monospace.
+- Frame-exact placeholders: on every M4 page the loading placeholder's header, status line and rail match their loaded positions exactly. Where a content height depends on the read (a task queue with or without pollers, a never-run schedule), the height may differ and the spec names that case. Everything else holds to the first block within 2px and each section within 3%, measured at 390, 768 and 1280, and the spec asserts those tolerances and names each exception.
+- Touch hit area for the NumberInput stepper and the calendar button: under a coarse pointer each has a 44px hit area through the shared touch rule (`@media (pointer: coarse)` in the shell's set), measured where a touch lands by `applications/temporal-ui/tests/support/touch-targets.ts` at 390 and 768. The gap is recorded in `documentation/temporal-ui/cinder-changes.md` under "Gaps found" with the Cinder file and line, for the coordinator to file in COR.
+- Dark and 768 captures: before the M4 design review is written, the dark and the 768 captures of schedule detail, the batch page, the task queue and the deployment page are each read as images, and `evidence/m4/design-review.md` states that they were.
+- No direct path on a plan-required host: on a host that requires a plan, no review on any M4 page offers a direct path ("Run it directly"). The plan-review departure `plan-review-no-direct-try-on-plan-only-host` is the design row, and a stubbed spec on a plan-required host asserts it for Trigger, Pause and Resume (see M4-A).
+- Scope accepted on 2026-11-26: `schedule.patch` for Trigger, Pause and Resume on plan-required hosts; the backfill inputs (window and overlap policy) with `schedule.matching-times` for the estimate; `batch.start` with Cancel and Signal and a required reason; and `batch.describe`, `worker.describe` and `workflow.search` for closed orders. Each is an acceptance criterion of the workstream that builds it, below, with a request-body assertion; `tooling/check-ui-scope.ts` and `check-ui-operation-ids.ts` stay green with these in the drawn commands.
+
 ### M4-A: Schedules and batches
 
 Files: `packages/components/src/pages/{schedules,batches}/**`, tests, `applications/temporal-ui/src/routes/connections/[connectionId]/namespaces/[namespace]/schedules/+page.svelte` and `schedules/[scheduleId]/+page.svelte`, `.../batches/+page.svelte` and `batches/[jobId]/+page.svelte`, `applications/temporal-ui/tests/{stubbed,live,visual,design-audit,fixtures}/{schedules,batches}/**`.
@@ -712,6 +724,19 @@ Acceptance:
 - Batches: the start form is inline with the query-too-large state (`Review it live instead`), the frozen-query-selecting-none state and the live-query warning; stop acknowledged but not effective; repeated write refused until reconciled with working inspect and reconcile buttons; progress Meter; failed count badge; selection arriving from Executions via the URL carries into the form and the `batch.start` plan request (stubbed).
 - `/batches/[jobId]` reads `batch.describe` for that id; the list route renders the list.
 - Batches' Add filter reuses `packages/components/src/pages/executions/components/add-filter.svelte` with the same markup and behaviour (design row R21 of the Executions control area; owner decision of 2026-11-27 deferring it here). A test on the Batches page asserts that the Add filter panel is that component's, and its behaviour specs match the Executions ones.
+- On a plan-required host, no review offers a direct path ("Run it directly"). A stubbed spec on a plan-required host covers Trigger, Pause and Resume, each sending `schedule.patch` only through a plan review, with no direct-try control in the review (design departure `plan-review-no-direct-try-on-plan-only-host`).
+- Backfill takes its inputs, the window and the overlap policy, and the estimate of the times it will start comes from `schedule.matching-times` for that window (request bodies asserted).
+- Batches: `batch.start` offers Cancel and Signal, and a reason is required: the Reason field shows the text "Required" and sets `aria-required`, and the start sends nothing until a reason is entered (stubbed). `batch.describe` serves the detail route.
+- The schedule header's delete control reads "Review deletion", the run pages' convention.
+- Schedule detail says the next run once, in one date format (a spec counts the occurrences of the next run's text and asserts one format).
+- Recent run ids on schedule detail are links to the run (each `href` is the run's route).
+- The batch page's query breaks only at spaces, never mid-token (a spec measures the wrapped lines of a long query at 390), and the batch form's "Runs matching" query is set in monospace.
+- The batch page's "Write receipt" sits under the facts, or the rail has a heading that says what it holds (a spec asserts one of the two).
+- Page titles: the schedule id and the batch id titles are monospace (the shared identifier-title guard).
+- The stacked-row edge guard covers schedule detail's Recent runs and the batch page's fact rows at 390 and 1280 (shared M4 criteria).
+- Placeholders are frame-exact (shared M4 criteria), and a never-run schedule is the named exception for its content height.
+- The schedule NumberInput stepper and the calendar button have a 44px coarse-pointer hit area (shared M4 criteria).
+- Before the design review is written, the dark and 768 captures of schedule detail and the batch page are read.
 - Design audit and visual checks pass for both ids.
 
 ### M4-B: Task queues and workers
@@ -727,6 +752,10 @@ Acceptance:
 - Fleet scaling: not installed, forbidden, host unavailable, invalid, expired or changed plan, `UNKNOWN_OUTCOME` after dispatch, replica bound 0 to 10,000, five-minute plan lifetime and the `changes infrastructure outside Temporal` warning (stubbed). `task-queue.change-configuration` is not built (not drawn).
 - Workers: heartbeat-stopped rows sort first and show `Not reported`; the detail route reads `worker.describe` for `workerInstanceKey`; a server without the worker registry shows its state. `worker.update-configuration` is not built (not drawn).
 - Live spec: the seeded queue shows pollers from the seeded worker, and after the worker is stopped the diagnosis shows zero pollers.
+- Page titles: the task queue name title is monospace (the shared identifier-title guard), and the stacked-row edge guard covers the page's list and fact stacks at 390 and 1280.
+- Placeholders are frame-exact (shared M4 criteria); a task queue with pollers and one without are the named exceptions for the content height.
+- `worker.describe` serves the worker detail route for `workerInstanceKey`, as above.
+- Before the design review is written, the dark and 768 captures of the task queue are read.
 - Design audit and visual checks pass for both ids.
 
 ### M4-C: Deployments
@@ -740,6 +769,11 @@ Acceptance:
 - Draining versions are not deletable and show the pinned-run count with a link to Executions filtered by `TemporalWorkerDeploymentVersion = '<name>:<build>' AND ExecutionStatus = 'Running'` (the executions route exists after M2, so the link resolves with HTTP 200 and the filter in its query).
 - Stale conflict token note, another-identity-managing note, the Visibility-lagging pinned count note and capability held-back states (stubbed).
 - Router tests: `/deployments/versions` returns 404, `/deployments/versions/versions/b1` renders the detail for a deployment named `versions`.
+- No selection tint at rest: the deployment page's version rows carry no selection tint until someone chooses a row, and the tint appears only on a row that was chosen; the Current version is told apart by its badge alone (a spec reads the rows' computed background at rest and after a choice).
+- Page titles: the deployment name title is monospace (the shared identifier-title guard), and the stacked-row edge guard covers the page's list and fact stacks at 390 and 1280.
+- Placeholders are frame-exact (shared M4 criteria).
+- A version that cannot be deleted yet says why in a callout (row `version-cannot-be-deleted-yet`).
+- Before the design review is written, the dark and 768 captures of the deployment page are read.
 - Design audit and visual checks pass.
 
 ### M4-D: Namespace settings and domain view
@@ -751,6 +785,8 @@ Acceptance:
 - The retention Select and archival Toggle send `namespace.update` through the capability gate; removing a search attribute goes through `PlanReview`; system attributes show `Built in` with no remove; an unknown type shows the warning badge; a change that needs an operator grant renders that state. `namespace.add-search-attributes` is not built (no drawn control); zero requests.
 - Workflow rules: list and describe render; delete via plan (`workflow-rule.delete`); the manual-trigger rejection copy appears only as the state the prototype draws and `workflow-rule.trigger` is never sent (no drawn control); the `When` cell is rendered from `workflow-rule.describe`, not literal text. `workflow-rule.create` is not built (not drawn).
 - Domain view reads `workflowType` from its prop (a test renders two types), lists waiting and decided items from `workflow.search` plus `workflow.query`, and Approve and Reject send the signal or update the registered contract names (request bodies asserted); `a decision another person made first` and `no registered contract` states render; the approval list updates from `workflow-stream.poll` without reload (stubbed stream).
+- `workflow.search` serves the closed orders of the domain view's decided list as well as the waiting list (request bodies asserted for both queries).
+- The stacked-row edge guard covers the page's list and fact stacks at 390 and 1280, and placeholders are frame-exact (shared M4 criteria).
 - Design audit and visual checks pass.
 
 Verification for M4:
