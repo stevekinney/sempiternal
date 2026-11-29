@@ -794,6 +794,8 @@ type Blocks = {
   title: { top: number; height: number };
   content: { top: number; height: number }[];
   figures: number;
+  /** The tops of the rail's rows, empty where the rail is not beside the content. */
+  rail: number[];
 };
 async function placeholderBlocks(
   page: Page,
@@ -822,6 +824,13 @@ async function placeholderBlocks(
         '[data-state-gate] .detail > .content',
       );
       return {
+        rail: [
+          ...document.querySelectorAll(
+            '[data-state-gate] .hold-rail .hold-term, [data-queue-configuration="rail"] .cinder-description-list__row',
+          ),
+        ]
+          .filter((row) => row.getClientRects().length > 0)
+          .map((row) => Math.round(row.getBoundingClientRect().top + scrollY)),
         figures: document.querySelectorAll(
           '[data-state-gate] .hold-figures .hold-term, [data-queue-statistics] .figures > *',
         ).length,
@@ -871,6 +880,15 @@ for (const viewport of [
     // The placeholder draws the figures the loaded statistics block draws, so none wraps into a row
     // the loaded block does not have.
     expect(loading.figures).toBe(loaded.figures);
+    // Beside the content, the rail's configuration holds each row where the loaded rail puts it.
+    expect(loaded.rail.length).toBe(viewport.width >= 1100 ? 6 : 0);
+    expect(loading.rail.length).toBe(loaded.rail.length);
+    loaded.rail.forEach((top, index) =>
+      expect(
+        Math.abs(top - loading.rail[index]!),
+        `rail row ${index} starts ${loading.rail[index]} loading and ${top} loaded`,
+      ).toBeLessThanOrEqual(2),
+    );
     loaded.content.forEach((block, index) => {
       const held = loading.content[index]!;
       expect(

@@ -50,6 +50,23 @@
         widths?: string[];
         /** The loaded table has a pager line under it, which the placeholder keeps the room for. */
         footer?: boolean;
+        /**
+         * Labels of the columns the loaded table drops from 700px to 899px, where it is still a table (`tablet` in `FitTable`).
+         * The placeholder draws every label, as the loaded table does at other widths, and drops
+         * these in the same range, so no header label moves when the rows arrive.
+         */
+        tabletLabels?: string[];
+        /** The share of the width each remaining column takes while those are dropped, in the order of `labels` without them. */
+        tabletWidths?: string[];
+        /**
+         * The loaded table has a note under it, a section step below (a caption), which the
+         * placeholder keeps the room for: the note's height wide and stacked, in pixels.
+         */
+        note?: Pair;
+        /** How tall each column's loaded cell is in a stacked row, in pixels, where a cell is more than one line. */
+        cellHeights?: (number | undefined)[];
+        /** The same under a touch, where a link in a cell is a finger tall. A column left out keeps its `cellHeights`. */
+        touchCellHeights?: (number | undefined)[];
       }
     | { kind: 'grouped'; rows: number; leading?: boolean; trailing?: boolean }
     | {
@@ -75,6 +92,7 @@
           cards?: 1 | 2;
         }[];
       };
+  type TableShape = Extract<Shape, { kind: 'table' }>;
   type Empty = {
     title: string;
     description: string;
@@ -116,6 +134,93 @@
   const widths = ['70%', '45%', '55%', '35%', '60%', '40%'];
 </script>
 
+{#snippet placeholderTable(
+  table: TableShape,
+  shown: string[],
+  columnWidths: string[] | undefined,
+)}
+  <Table caption={`Loading ${noun}`} fit stackBelow="640px">
+    {#if columnWidths}
+      <colgroup>
+        {#if table.selectable}<col class="selection-column" />{/if}
+        {#each columnWidths as width, column (column)}
+          <col style={`width: ${width}`} />
+        {/each}
+      </colgroup>
+    {/if}
+    <Table.Header>
+      <Table.Row>
+        {#if table.selectable}
+          <th
+            scope="col"
+            class="cinder-table__header-cell cinder-table__header-cell--selection"
+          >
+            <span class="mark">
+              <Skeleton height="1rem" width="1rem" />
+            </span>
+          </th>
+        {/if}
+        {#each table.labels as label, column (label)}
+          {#if shown.includes(label)}
+            <Table.HeaderCell
+              {label}
+              align={table.align?.[column] === 'end' ? 'right' : 'left'}
+            >
+              {label}
+            </Table.HeaderCell>
+          {/if}
+        {/each}
+      </Table.Row>
+    </Table.Header>
+    <Table.Body>
+      {#each { length: table.rows } as _, row (row)}
+        <!-- The loaded last row has no hairline under it, which is the 1px its measured height holds. -->
+        <Table.Row
+          style={table.lastRowHasNoRule && row === table.rows - 1
+            ? '--rule: 1px'
+            : undefined}
+        >
+          {#if table.selectable}
+            <td class="cinder-table__cell cinder-table__cell--selection">
+              <span class="mark">
+                <Skeleton height="1rem" width="1rem" />
+              </span>
+            </td>
+          {/if}
+          {#each table.labels as label, column (label)}
+            {#if shown.includes(label)}
+              <Table.Cell
+                as={column === 0 ? 'th' : 'td'}
+                align={table.align?.[column] === 'end' ? 'right' : 'left'}
+              >
+                <span
+                  class="cell"
+                  class:end={table.align?.[column] === 'end'}
+                  style={[
+                    table.cellHeights?.[column] === undefined
+                      ? undefined
+                      : `--cell: ${table.cellHeights[column]}px`,
+                    table.touchCellHeights?.[column] === undefined
+                      ? undefined
+                      : `--cell-touch: ${table.touchCellHeights[column]}px`,
+                  ]
+                    .filter(Boolean)
+                    .join(';') || undefined}
+                >
+                  <Skeleton
+                    height="1rem"
+                    width={widths[(row + column) % widths.length]}
+                  />
+                </span>
+              </Table.Cell>
+            {/if}
+          {/each}
+        </Table.Row>
+      {/each}
+    </Table.Body>
+  </Table>
+{/snippet}
+
 <div class="gate page-layout" data-state-gate={state}>
   {#if state === 'loading'}
     {#if placeholder}
@@ -138,72 +243,30 @@
             <Skeleton height="1rem" width="12rem" />
           </div>
         {/if}
-        <Table caption={`Loading ${noun}`} fit stackBelow="640px">
-          {#if shape.widths}
-            <colgroup>
-              {#if shape.selectable}<col class="selection-column" />{/if}
-              {#each shape.widths as width, column (column)}
-                <col style={`width: ${width}`} />
-              {/each}
-            </colgroup>
-          {/if}
-          <Table.Header>
-            <Table.Row>
-              {#if shape.selectable}
-                <th
-                  scope="col"
-                  class="cinder-table__header-cell cinder-table__header-cell--selection"
-                >
-                  <span class="mark">
-                    <Skeleton height="1rem" width="1rem" />
-                  </span>
-                </th>
-              {/if}
-              {#each shape.labels as label, column (label)}
-                <Table.HeaderCell
-                  {label}
-                  align={shape.align?.[column] === 'end' ? 'right' : 'left'}
-                >
-                  {label}
-                </Table.HeaderCell>
-              {/each}
-            </Table.Row>
-          </Table.Header>
-          <Table.Body>
-            {#each { length: shape.rows } as _, row (row)}
-              <!-- The loaded last row has no hairline under it, which is the 1px its measured height holds. -->
-              <Table.Row
-                style={shape.lastRowHasNoRule && row === shape.rows - 1
-                  ? '--rule: 1px'
-                  : undefined}
-              >
-                {#if shape.selectable}
-                  <td class="cinder-table__cell cinder-table__cell--selection">
-                    <span class="mark">
-                      <Skeleton height="1rem" width="1rem" />
-                    </span>
-                  </td>
-                {/if}
-                {#each shape.labels as label, column (label)}
-                  <Table.Cell
-                    as={column === 0 ? 'th' : 'td'}
-                    align={shape.align?.[column] === 'end' ? 'right' : 'left'}
-                  >
-                    <span
-                      class="cell"
-                      class:end={shape.align?.[column] === 'end'}
-                    >
-                      <Skeleton
-                        height="1rem"
-                        width={widths[(row + column) % widths.length]}
-                      />
-                    </span>
-                  </Table.Cell>
-                {/each}
-              </Table.Row>
-            {/each}
-          </Table.Body>
-        </Table>
+        {#if shape.tabletLabels}
+          {@const tabletLabels = shape.tabletLabels}
+          <div class="at-tablet">
+            {@render placeholderTable(
+              shape,
+              shape.labels.filter((label) => !tabletLabels.includes(label)),
+              shape.tabletWidths,
+            )}
+          </div>
+          <div class="not-tablet">
+            {@render placeholderTable(shape, shape.labels, shape.widths)}
+          </div>
+        {:else}
+          {@render placeholderTable(shape, shape.labels, shape.widths)}
+        {/if}
+        {#if shape.note}
+          <div
+            class="note"
+            aria-hidden="true"
+            style={`--note: ${shape.note[0]}px; --note-phone: ${shape.note[1]}px`}
+          >
+            <Skeleton height="0.9rem" width="60%" />
+          </div>
+        {/if}
         {#if shape.footer}
           <div class="footer" aria-hidden="true">
             <Skeleton height="1rem" width="10rem" />
@@ -383,6 +446,11 @@
   /* The loaded pager (Cinder's LoadMore) is the next block of the column, a block step under the
      table, and 65px tall with its summary and button on a line 25px from its top. The placeholder
      is the same box at the same place, so the pager does not move when the rows arrive. */
+  .note {
+    margin-block-start: var(--cinder-space-6);
+    block-size: var(--note);
+    overflow: hidden;
+  }
   .footer {
     display: flex;
     justify-content: center;
@@ -471,16 +539,39 @@
       margin-block-start: calc(-1 * var(--cinder-space-3));
     }
   }
+  /* A table that drops its `tablet` columns from 700px to 899px (`fit-table.svelte`; below 700px
+     the table is stacked and keeps every column) draws its placeholder twice, with and without
+     them, and shows the one the width calls for, so no label moves when the rows arrive. */
+  .at-tablet {
+    display: none;
+  }
+  @media (min-width: 700px) and (max-width: 899px) {
+    .at-tablet {
+      display: block;
+    }
+    .not-tablet {
+      display: none;
+    }
+  }
   @media (max-width: 699px) {
     .select-all-room {
       display: block;
     }
     .cell {
-      min-block-size: 0;
+      min-block-size: var(--cell, 0);
+    }
+    .note {
+      block-size: var(--note-phone);
+    }
+    @media (pointer: coarse) {
+      .cell {
+        min-block-size: var(--cell-touch, var(--cell, 0));
+      }
     }
     /* A stacked row is one block; its height is the loaded row's. */
     .loading :global(.cinder-table__body .cinder-table__row) {
       min-block-size: calc(var(--row-phone) - var(--rule, 0px));
+      align-content: start;
     }
     @media (pointer: coarse) {
       .loading :global(.cinder-table__body .cinder-table__row) {

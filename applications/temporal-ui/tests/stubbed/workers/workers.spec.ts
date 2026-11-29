@@ -312,9 +312,42 @@ async function gateBlocks(
           ? { top: NaN, height: NaN }
           : { top: rect.top + scrollY, height: rect.height };
       };
+      const visible = (element: Element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.width > 1 && rect.height > 1;
+      };
+      // The placeholder may draw a table twice, one of them hidden for the width.
+      const table =
+        [...document.querySelectorAll('[data-state-gate] .cinder-table')].find(
+          (candidate) => candidate.getClientRects().length > 0,
+        ) ?? null;
+      const firstRow = table?.querySelector(
+        '.cinder-table__body .cinder-table__row',
+      );
+      const rowTop = firstRow?.getBoundingClientRect().top ?? NaN;
       return {
         title: box(document.querySelector('.cinder-page-header')),
         gate: box(document.querySelector('[data-state-gate]')),
+        // The header labels a wide table draws, left to right with where each sits.
+        headers: [
+          ...(table?.querySelectorAll(
+            '.cinder-table__header .cinder-table__header-cell',
+          ) ?? []),
+        ]
+          .filter(visible)
+          .map((cell) => ({
+            label: (cell.textContent ?? '').trim(),
+            left: Math.round(cell.getBoundingClientRect().left),
+          })),
+        // The labels a stacked row draws, top to bottom with how far under the row's top each sits.
+        stacked: [
+          ...(firstRow?.querySelectorAll('[data-cinder-stack-label]') ?? []),
+        ]
+          .filter(visible)
+          .map((cell) => ({
+            label: cell.getAttribute('data-cinder-stack-label') ?? '',
+            top: Math.round(cell.getBoundingClientRect().top - rowTop),
+          })),
       };
     });
   const loading = await measure();
@@ -332,7 +365,41 @@ for (const viewport of [
     page,
   }) => {
     // The list placeholder holds three workers; a registry of another size is the named exception.
-    const list = await gateBlocks(page, base, 'worker.list', viewport, 'table');
+    const list = await gateBlocks(
+      page,
+      base,
+      'worker.list',
+      viewport,
+      '[data-state-gate="loaded"] table',
+    );
+    // No header label, and no label of a stacked row, changes or moves when the workers arrive. The
+    // table is a table at 640px and wider and stacked below, with the build and the resources
+    // dropped from 640px to 899px.
+    if (viewport.width < 640) {
+      expect(list.loaded.stacked).toHaveLength(7);
+    } else {
+      expect(list.loaded.headers).toHaveLength(viewport.width < 900 ? 5 : 7);
+    }
+    // (Below 640px the header is clipped away and the stacked labels carry the columns.)
+    expect(list.loading.headers.map((header) => header.label)).toEqual(
+      list.loaded.headers.map((header) => header.label),
+    );
+    if (viewport.width >= 640)
+      list.loaded.headers.forEach((header, index) =>
+        expect(
+          Math.abs(header.left - list.loading.headers[index]!.left),
+          `${header.label} sits at x=${list.loading.headers[index]!.left} loading and ${header.left} loaded`,
+        ).toBeLessThanOrEqual(2),
+      );
+    expect(list.loading.stacked.map((cell) => cell.label)).toEqual(
+      list.loaded.stacked.map((cell) => cell.label),
+    );
+    list.loaded.stacked.forEach((cell, index) =>
+      expect(
+        Math.abs(cell.top - list.loading.stacked[index]!.top),
+        `${cell.label} sits ${list.loading.stacked[index]!.top}px into its row loading and ${cell.top}px loaded`,
+      ).toBeLessThanOrEqual(2),
+    );
     expect(
       Math.abs(list.loading.title.height - list.loaded.title.height),
     ).toBeLessThanOrEqual(2);

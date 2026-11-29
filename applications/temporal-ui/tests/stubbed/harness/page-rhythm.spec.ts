@@ -59,6 +59,21 @@ test('[harness] R3 fails on a description 12px under its control', async ({
   await expect(assertPageRhythm(browser, ['R3'])).rejects.toThrow(/not 0-8px/);
 });
 
+test('[harness] R3 measures a field description from its control, past a 1px empty live region', async ({
+  page: browser,
+}) => {
+  // A number field draws an empty error as a clipped 1px box between its control and its
+  // description. The box is not what the description sits under: the gap is read from the control.
+  const field = (margin: number) =>
+    page(
+      `<div class="cinder-form-field" style="position:relative"><label class="cinder-form-field__label" style="display:block;height:20px">Name</label><div style="height:30px">Box</div><div role="alert" style="position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip:rect(0px, 0px, 0px, 0px)"></div><div class="cinder-form-field__description" style="margin-top:${margin}px">About it</div></div><p style="margin-top:40px">Next</p>`,
+    );
+  await browser.setContent(field(6));
+  await assertPageRhythm(browser, ['R3']);
+  await browser.setContent(field(12));
+  await expect(assertPageRhythm(browser, ['R3'])).rejects.toThrow(/not 0-8px/);
+});
+
 const stack = (body: string) =>
   `<!doctype html><style>:root{--cinder-space-6:24px;--cinder-space-8:32px}body{margin:0 16px}h1,p,section,div{margin:0}.page-layout{display:grid}</style><main class="page-layout"><div class="cinder-page-header"><h1>Title</h1><p>Subtitle</p></div>${body}</main>`;
 

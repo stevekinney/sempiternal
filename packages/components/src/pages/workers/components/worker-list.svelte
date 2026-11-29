@@ -137,9 +137,24 @@
     noun="workers"
     shape={{
       kind: 'table',
-      labels: ['Worker', 'Status', 'Polls', 'Workflow slots', 'Activity slots'],
+      labels: [
+        'Worker',
+        'Status',
+        'Build',
+        'Polls',
+        'Workflow slots',
+        'Activity slots',
+        'CPU and memory',
+      ],
+      tabletLabels: ['Build', 'CPU and memory'],
+      // The shares the loaded columns settle at, at 1280 (seven) and at 768 (five).
+      widths: ['16.3%', '20.4%', '12.7%', '7.5%', '13.7%', '13.2%', '16.2%'],
+      tabletWidths: ['23%', '28.9%', '10.1%', '19.4%', '18.6%'],
       rows: 3,
-      row: [90, 376],
+      row: [64, 297, 346],
+      note: [18, 36],
+      cellHeights: [64, 41, undefined, undefined, undefined, undefined, 41],
+      touchCellHeights: [64, 41, 45, 44, undefined, undefined, 41],
     }}
     empty={{
       title: 'No workers registered',

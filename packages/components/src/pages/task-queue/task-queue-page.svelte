@@ -500,6 +500,15 @@
     display: grid;
     gap: var(--cinder-space-1);
   }
+  /* Each rail row holds the 58.5px pitch the loaded rail's rows measure (a term over its value and the
+     rule between rows), so no fact moves when the configuration arrives. */
+  .hold-rail {
+    gap: 0;
+  }
+  .hold-rail .hold-term {
+    block-size: 58.5px;
+    align-content: start;
+  }
   .hold-poller {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
