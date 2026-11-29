@@ -262,11 +262,8 @@
      inset (see `fit-table.svelte`): pulling it up would put it over the trigger's touch area. */
   .report
     :global(
-      .fit .cinder-table-scroll:has(> .cinder-table[data-cinder-stacked])
-    ),
-  :global(html:not([data-temporal-ui-hydrated]))
-    .report
-    :global(.fit .cinder-table-scroll) {
+      .fit .cinder-table-scroll:has(> .cinder-table:not([data-reviewing-table]))
+    ) {
     margin-block-start: 0;
   }
   /* The profiles file and the line about project status are one lead-in, a small step apart, and

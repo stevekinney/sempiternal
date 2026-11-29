@@ -94,6 +94,7 @@
       <Table.Row>
         {#each columns as column (column.key)}<Table.HeaderCell
             data-optional={optionalOf(column)}
+            label={column.label}
             sizing={column.sizing}
             data-tablet={column.tablet === 'wide'
               ? 'wide'
@@ -117,9 +118,6 @@
               (column.monospace || column.identifier)
                 ? ''
                 : undefined}
-              data-first-paint-label={column.rowHeader
-                ? undefined
-                : column.label}
               data-tablet={column.tablet === 'wide'
                 ? 'wide'
                 : column.tablet
@@ -161,19 +159,39 @@
   /* A stacked card's title is its row header, and Cinder draws it with no label. When the title is
      an identifier (a monospace row header) it says what kind it is, in the column's own header
      text above it. Generated content, so it sits outside the title's two-line clamp and out of the
-     text the tooltip carries. */
-  .fit
-    :global(
-      .cinder-table[data-cinder-stack-card]
-        .cinder-table__body
-        .cinder-table__cell[data-cinder-stack-title][data-identifier]::before
-    ) {
-    content: attr(data-cinder-stack-label);
-    display: block;
-    color: var(--cinder-text-muted);
-    font-family: var(--cinder-font-sans);
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-normal);
+     text the tooltip carries. The card form is chosen by the table's own container (640px, and
+     400px beside an open review), the same query Cinder stacks by, so the label is in the first
+     paint and the card does not grow when the app runs; the `data-cinder-stack-card` hook is only
+     set once the app has. */
+  @container cinder-table not (min-width: 640px) {
+    .fit
+      :global(
+        .cinder-table:not([data-reviewing-table])
+          .cinder-table__body
+          .cinder-table__cell[data-cinder-stack-title][data-identifier]::before
+      ) {
+      content: attr(data-cinder-stack-label);
+      display: block;
+      color: var(--cinder-text-muted);
+      font-family: var(--cinder-font-sans);
+      font-size: var(--cinder-text-sm);
+      font-weight: var(--cinder-font-normal);
+    }
+  }
+  @container cinder-table not (min-width: 400px) {
+    .fit
+      :global(
+        .cinder-table[data-reviewing-table]
+          .cinder-table__body
+          .cinder-table__cell[data-cinder-stack-title][data-identifier]::before
+      ) {
+      content: attr(data-cinder-stack-label);
+      display: block;
+      color: var(--cinder-text-muted);
+      font-family: var(--cinder-font-sans);
+      font-size: var(--cinder-text-sm);
+      font-weight: var(--cinder-font-normal);
+    }
   }
 
   /* The row under review is Table's current row, with a stronger tint than Cinder's 8%, which is
@@ -243,72 +261,26 @@
   .fit :global(.cinder-table th[scope='row'] a) {
     font-weight: 400;
   }
-  /* Cinder stacks a table into rows in script, so the server's HTML of a table whose rows the
-     server renders is the wide table, clipped by its card on a phone until the app runs. Until
-     then, below the stacking width, the rows are laid out the way Cinder's stacked rows are: the
-     server first on a line, then each field with its column's label (copied here as
-     `data-first-paint-label`, since Cinder copies it in script) beside the value. See
-     documentation/temporal-ui/cinder-changes.md. */
-  @media (max-width: 639px) {
-    :global(html:not([data-temporal-ui-hydrated]))
-      .fit
-      :global(.cinder-table-scroll) {
-      border: 0;
-      border-radius: 0;
-      background: transparent;
-      overflow: visible;
-    }
-    :global(html:not([data-temporal-ui-hydrated])) .fit :global(.cinder-table),
-    :global(html:not([data-temporal-ui-hydrated]))
-      .fit
-      :global(.cinder-table__body) {
-      display: block;
-      background: transparent;
-    }
-    :global(html:not([data-temporal-ui-hydrated])) .fit :global(thead) {
-      display: none;
-    }
-    :global(html:not([data-temporal-ui-hydrated]))
-      .fit
-      :global(.cinder-table__body .cinder-table__row) {
-      display: grid;
-      row-gap: var(--cinder-space-1);
-      padding-block: var(--cinder-space-3);
-      padding-inline: 0 var(--cinder-space-2);
-    }
-    :global(html:not([data-temporal-ui-hydrated]))
-      .fit
-      :global(.cinder-table__body .cinder-table__cell) {
-      display: flex;
-      column-gap: var(--cinder-space-3);
-      padding: 0;
-      border: 0;
-      font-size: var(--cinder-text-sm);
-      text-align: start;
-    }
-    :global(html:not([data-temporal-ui-hydrated]))
-      .fit
-      :global(
-        .cinder-table__body .cinder-table__cell[data-first-paint-label]::before
-      ) {
-      content: attr(data-first-paint-label);
-      flex: 0 0 6.5rem;
-      color: var(--cinder-text-muted);
-    }
-  }
   /* A stacked list has no surface, so its first row's own top padding (12px) is only a gap: it put
      the first row 12px further under the heading or callout above it than a wide table's first line
      sits (about 40px against 24px at 390). The table's wrapper is pulled up by that padding, so the
      row keeps the padding (and the reach of its touch target) and its text lands on the same step.
-     The wrapper's box, and the step the page lays out around it, are unchanged. Cinder's stacked
-     mode owns the inset; see documentation/temporal-ui/cinder-changes.md. */
-  .fit :global(.cinder-table-scroll:has(> .cinder-table[data-cinder-stacked])) {
-    margin-block-start: calc(-1 * var(--cinder-space-3));
+     The wrapper's box, and the step the page lays out around it, are unchanged. The table is
+     stacked where its own container is narrower than its stacking width (Cinder chooses the form by
+     the same container query, so the server's HTML is already stacked on a phone and nothing moves
+     when the app runs): 640px, and 400px beside an open review. Cinder's stacked mode owns the
+     inset; see documentation/temporal-ui/cinder-changes.md. */
+  @container cinder-table not (min-width: 640px) {
+    .fit
+      :global(
+        .cinder-table-scroll:has(> .cinder-table:not([data-reviewing-table]))
+      ) {
+      margin-block-start: calc(-1 * var(--cinder-space-3));
+    }
   }
-  @media (max-width: 639px) {
-    :global(html:not([data-temporal-ui-hydrated]))
-      .fit
-      :global(.cinder-table-scroll) {
+  @container cinder-table not (min-width: 400px) {
+    .fit
+      :global(.cinder-table-scroll:has(> .cinder-table[data-reviewing-table])) {
       margin-block-start: calc(-1 * var(--cinder-space-3));
     }
   }

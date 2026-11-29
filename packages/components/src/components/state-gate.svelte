@@ -161,6 +161,7 @@
               {/if}
               {#each shape.labels as label, column (label)}
                 <Table.HeaderCell
+                  {label}
                   align={shape.align?.[column] === 'end' ? 'right' : 'left'}
                 >
                   {label}
@@ -460,77 +461,14 @@
     block-size: var(--block);
     overflow: hidden;
   }
-  /* Cinder stacks a table into cards in script, so the server's loading table is the wide one and
-     on a phone its column labels print over each other until the app runs. Until then, below the
-     stacking width, the placeholder is one bar per row at the stacked row's height: no header, no
-     columns. Once the app runs Cinder's stacked placeholder takes over at the same height. See
-     documentation/temporal-ui/cinder-changes.md. */
-  @media (max-width: 639px) {
-    :global(html:not([data-temporal-ui-hydrated])) .loading :global(thead) {
-      display: none;
-    }
-    /* The table and its body are blocks too: a block row inside a table-row-group sits in an
-       anonymous cell that shrinks to its content, which left each bar a few pixels wide. */
-    :global(html:not([data-temporal-ui-hydrated]))
-      .loading
-      :global(.cinder-table),
-    :global(html:not([data-temporal-ui-hydrated]))
-      .loading
-      :global(.cinder-table__body) {
-      display: block;
-    }
-    /* A row is a card's worth of bars, one per cell, from the top of the row's measured height. */
-    :global(html:not([data-temporal-ui-hydrated]))
-      .loading
-      :global(.cinder-table__body .cinder-table__row) {
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-start;
-      gap: var(--cinder-space-3);
-      box-sizing: border-box;
-    }
-    :global(html:not([data-temporal-ui-hydrated]))
-      .loading
-      :global(.cinder-table__body .cinder-table__row > :is(td, th)) {
-      display: block;
-      inline-size: 100%;
-      box-sizing: border-box;
-      padding-block: 0;
-      border: 0;
-    }
-    :global(html:not([data-temporal-ui-hydrated]))
-      .loading
-      :global(
-        .cinder-table__body .cinder-table__row > .cinder-table__cell--selection
-      ) {
-      display: none;
-    }
-    :global(html:not([data-temporal-ui-hydrated])) .loading .cell.end {
-      justify-content: flex-start;
-    }
-  }
   /* The loaded stacked list starts 12px higher than Cinder's own row padding would put it (see
-     `fit-table.svelte`), so its placeholder starts there too and nothing moves when the rows arrive. A table with a
-     selection row above its cards (Executions) keeps Cinder's inset. */
-  .flush
-    :global(.cinder-table-scroll:has(> .cinder-table[data-cinder-stacked])) {
-    margin-block-start: calc(-1 * var(--cinder-space-3));
-  }
-  .flush {
-    --first-paint-pull: calc(-1 * var(--cinder-space-3));
-  }
-  /* Cinder's stacked table has no surface, so the server's placeholder, which is the wide table,
-     gives up its border and its background too: the border is 1px at the top and again at the
-     bottom, and it put the first row 1px lower than the hydrated placeholder holds it. */
-  @media (max-width: 639px) {
-    :global(html:not([data-temporal-ui-hydrated]))
-      .loading
-      :global(.cinder-table-scroll) {
-      margin-block-start: var(--first-paint-pull, 0px);
-      border: 0;
-      border-radius: 0;
-      background: transparent;
-      overflow: visible;
+     `fit-table.svelte`), so its placeholder starts there too and nothing moves when the rows arrive.
+     The placeholder's table stacks below 640px of its own container, which Cinder's CSS decides in
+     the server's HTML too. A table with a selection row above its cards (Executions) keeps
+     Cinder's inset. */
+  @container cinder-table not (min-width: 640px) {
+    .flush :global(.cinder-table-scroll) {
+      margin-block-start: calc(-1 * var(--cinder-space-3));
     }
   }
   @media (max-width: 699px) {

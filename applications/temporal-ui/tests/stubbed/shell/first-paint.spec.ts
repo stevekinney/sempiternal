@@ -68,6 +68,17 @@ type Layout = {
   brokenWords: string[];
   /** Column labels of a loading placeholder that are wider than their column, so print over the next. */
   spilledLabels: string[];
+  /**
+   * Every table on the page: whether its header is out of the layout (the stacked form), the label
+   * its body cells print, and the box of its wrapper and each of its rows. Cinder chooses a table's
+   * form with a container query, so the server's HTML is already the form the width calls for.
+   */
+  tables: {
+    stacked: boolean;
+    unlabelled: number;
+    scroll: { top: number; height: number };
+    rows: { top: number; height: number }[];
+  }[];
 };
 
 /** Measures the shell and the page heading, in the page. */
@@ -120,6 +131,32 @@ async function layoutOf(page: Page): Promise<Layout> {
       )
       .map((label) => (label.textContent ?? '').trim());
     const headingBox = heading === null ? null : box(heading);
+    const rounded = (element: Element) => ({
+      top: Math.round(box(element).top + scrollY),
+      height: Math.round(box(element).height),
+    });
+    const tables = [...document.querySelectorAll('#main .cinder-table')]
+      .filter((table) => table.getClientRects().length > 0)
+      .map((table) => {
+        const header = table.querySelector(':scope > thead');
+        const scroll = table.closest('.cinder-table-scroll') ?? table;
+        return {
+          // A stacked table's header is clipped to 1px, whatever the width.
+          stacked: header !== null && box(header).width <= 1,
+          // A body cell in a stacked table prints its column's label, which is in the server's HTML.
+          unlabelled: [
+            ...table.querySelectorAll(
+              ':scope > tbody > tr > td:not(.cinder-table__cell--selection)',
+            ),
+          ].filter(
+            (cell) =>
+              !cell.hasAttribute('data-cinder-stack-label') &&
+              (cell.textContent ?? '').trim() !== '',
+          ).length,
+          scroll: rounded(scroll),
+          rows: [...table.querySelectorAll(':scope > tbody > tr')].map(rounded),
+        };
+      });
     return {
       rail: shown(rail),
       menu: shown(menu ?? null),
@@ -144,6 +181,7 @@ async function layoutOf(page: Page): Promise<Layout> {
         document.documentElement.clientWidth,
       brokenWords,
       spilledLabels,
+      tables,
     };
   });
 }
@@ -257,6 +295,19 @@ for (const [name, phone] of [
             await overlappingControls(first),
             'overlapping controls',
           ).toEqual([]);
+
+          // A table is stacked on a phone in the server's HTML: the header is out of the layout and
+          // every body cell holds its column's label, and the table's rows sit where hydration
+          // leaves them (Cinder chooses the form in CSS, so nothing moves when the app runs).
+          if (phone)
+            for (const table of painted.tables) {
+              expect(table.stacked, 'a table is stacked at 390 px').toBe(true);
+              expect(
+                table.unlabelled,
+                'body cells without their column label',
+              ).toBe(0);
+            }
+          expect(painted.tables, 'table and row boxes').toEqual(settled.tables);
 
           // And it is the layout the hydrated page draws.
           expect(painted.rail).toBe(settled.rail);
