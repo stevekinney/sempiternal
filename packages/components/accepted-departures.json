@@ -779,6 +779,18 @@
       "summary": "The Schedules list's State column says Failing for an active schedule whose newest run ended badly, the word the schedule's own header badge says, where the prototype's list says Active beside a Failed last result. A paused schedule says Paused whatever its last run did."
     },
     {
+      "id": "schedules-detail-badge-says-failing",
+      "summary": "A failing schedule's badge beside its title says Failing in place of Active (a failing schedule is still active, and the state line keeps the sentence that says why), where the prototype draws Active and says the failure only in the line under the title, so the one fact is not said in two places with two words."
+    },
+    {
+      "id": "schedules-paused-change-time-is-said-once",
+      "summary": "A paused schedule says when it last changed in its state line and not again in the rail, where the prototype's rail repeats the time."
+    },
+    {
+      "id": "batches-finished-meter-label-carries-the-failed-count",
+      "summary": "A finished batch's meter says how it went in its own label (No failures, or the failed count) and draws no failed-count badge beside it, where the plan says failed count badge; a running job still draws the badge, because Cinder's Meter draws a label only for a verdict (gap-meter-label)."
+    },
+    {
       "id": "batches-stacked-progress-tracks-are-one-length",
       "summary": "While the batch list is stacked, every row's progress meter has the same track length (14rem, never more than the row), where the prototype sizes the track by its content (a minimum of 8rem), so one row's bar was longer than the next and the bar's length could not be compared."
     },
@@ -837,10 +849,6 @@
     {
       "id": "batches-start-opener-is-left-out-of-an-empty-list",
       "summary": "An empty batch list shows its empty state and that state's Start a batch action, and the header does not draw the same opener beside it, where the prototype hides the header's opener only in its empty example."
-    },
-    {
-      "id": "batches-form-descriptions-sit-under-their-labels",
-      "summary": "The descriptions of the batch form's Runs matching, Reason and Job id fields sit between each label and its field, as every other form of the application sets them, so the page rhythm guard reads each one as the field's own."
     },
     {
       "id": "task-queue-and-worker-titles-name-their-kind",
