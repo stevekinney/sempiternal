@@ -620,6 +620,7 @@
     <div class="kinds">
       <SegmentedControl
         id="execution-kinds"
+        class="finger-segments"
         label="Show"
         labelVisible={false}
         value={segmentValue}
@@ -920,14 +921,6 @@
 </Popover>
 
 <style>
-  /* Under a touch each kind is a finger tall. Cinder draws a 44px hit area around an option, but the
-     control scrolls sideways, which clips that area to the painted box, so the option is as tall as
-     the area itself (gap:segmented-control-touch-clip). */
-  @media (pointer: coarse) {
-    .kinds :global(.cinder-segmented-control-option) {
-      min-block-size: var(--cinder-touch-target-min, 2.75rem);
-    }
-  }
   .area {
     display: grid;
     gap: var(--cinder-space-2);
