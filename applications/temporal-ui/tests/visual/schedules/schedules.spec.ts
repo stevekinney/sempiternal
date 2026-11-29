@@ -33,7 +33,7 @@ const withHandlers =
   };
 const plain = withHandlers({
   ...scheduleHandlers([nightly, hourly, quarterly, neverRun]),
-  ...planHandlers(() => accepted(), 3),
+  ...planHandlers(() => accepted()),
 });
 const body = (page: Page) => page.locator('[data-schedule-state]');
 

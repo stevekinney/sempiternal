@@ -193,8 +193,12 @@ test('[schedules] a failing schedule says its last runs failed', async ({
 }) => {
   await open(page, scheduleHandlers(), detail('nightly-reconcile'));
   const state = page.locator('[data-schedule-state]');
-  await expect(state).toContainText('Failing');
   await expect(state).toContainText('Its last 2 runs failed');
+  // The state is said once: the badge beside the title says Failing, and the line says why.
+  await expect(
+    page.locator('.cinder-page-header [data-status-badge]'),
+  ).toHaveText(['Failing']);
+  await expect(page.getByText('Active', { exact: true })).toHaveCount(0);
   // The next run is still said, once.
   await expect(state.locator('[data-next-run]')).toContainText('Next run');
 });
@@ -207,6 +211,8 @@ test('[schedules] a paused schedule starts nothing and says what it would run if
     'Starts nothing until it is resumed. Last changed Nov 12, 09:14 UTC.',
   );
   await expect(page.locator('[data-next-run]')).toHaveCount(0);
+  // When it last changed is said once, in the state line, and not again in the rail.
+  await expect(page.getByText('Last changed')).toHaveCount(1);
   await expect(page.getByText('Would run if resumed')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0);
@@ -496,7 +502,7 @@ test('[schedules] a backfill takes a window and an overlap policy, and the estim
     page,
     {
       ...scheduleHandlers(),
-      ...planHandlers(() => accepted(), 3),
+      ...planHandlers(() => accepted()),
     },
     detail('nightly-reconcile'),
   );
@@ -557,7 +563,7 @@ test('[schedules] a backfill plan names its window, overlap policy, estimated ac
 }) => {
   await open(
     page,
-    { ...scheduleHandlers(), ...planHandlers(() => accepted(), 3) },
+    { ...scheduleHandlers(), ...planHandlers(() => accepted()) },
     detail('nightly-reconcile'),
   );
   await press(page, 'Backfill');
@@ -614,7 +620,7 @@ test('[schedules] after a backfill applies the schedule says the backfill is run
 }) => {
   await open(
     page,
-    { ...scheduleHandlers(), ...planHandlers(() => accepted(), 3) },
+    { ...scheduleHandlers(), ...planHandlers(() => accepted()) },
     detail('nightly-reconcile'),
     { fixedTime: false },
   );

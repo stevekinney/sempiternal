@@ -335,35 +335,82 @@ export function capabilities(
 export const digest =
   '9f3ac1d27b6e4508a1f0c3de82b794a65d0e1f7c3b8a2946e5d1c07fa3b86d24';
 
+/**
+ * How many times a backfill request would start, counted from the same `matchingTimes` fixture that
+ * answers `schedule.matching-times`, so the form's estimate and the plan's cannot disagree. A
+ * request that is not a backfill has no estimate.
+ */
+function estimatedActionsOf(
+  request: unknown,
+  schedules: StubSchedule[],
+): { scheduleId: string; estimatedActions: number } | undefined {
+  const { operation, input } = request as {
+    operation?: string;
+    input?: {
+      scheduleId?: string;
+      change?: {
+        type?: string;
+        windows?: {
+          start: { seconds: string };
+          end: { seconds: string };
+        }[];
+      };
+    };
+  };
+  if (
+    operation !== 'schedule.patch' ||
+    input?.change?.type !== 'backfill' ||
+    input.scheduleId === undefined
+  )
+    return undefined;
+  const calendar =
+    schedules.find((entry) => entry.id === input.scheduleId)?.calendar ??
+    'daily-02';
+  const estimatedActions = (input.change.windows ?? []).reduce(
+    (total, { start, end }) =>
+      total +
+      matchingTimes(
+        calendar,
+        Number(start.seconds) * 1000,
+        Number(end.seconds) * 1000,
+      ).length,
+    0,
+  );
+  return { scheduleId: input.scheduleId, estimatedActions };
+}
+
 /** The sealed plan `plan.prepare` and `plan.show` return for whichever request they were given. */
 export function planHandlers(
   apply: StubHandlers[string],
-  estimatedActions?: number,
+  schedules: StubSchedule[] = all,
 ): StubHandlers {
-  const plan = (request: unknown) => ({
-    version: 1,
-    connectionId: 'local',
-    request,
-    selection: { type: 'exact', count: 1 },
-    preconditions:
-      estimatedActions === undefined
-        ? []
-        : [
-            {
-              resource: {
-                kind: 'schedule',
-                connectionId: 'local',
-                namespace: 'default',
-                scheduleId: 'nightly-reconcile',
+  const plan = (request: unknown) => {
+    const estimate = estimatedActionsOf(request, schedules);
+    return {
+      version: 1,
+      connectionId: 'local',
+      request,
+      selection: { type: 'exact', count: 1 },
+      preconditions:
+        estimate === undefined
+          ? []
+          : [
+              {
+                resource: {
+                  kind: 'schedule',
+                  connectionId: 'local',
+                  namespace: 'default',
+                  scheduleId: estimate.scheduleId,
+                },
+                estimatedActions: estimate.estimatedActions,
               },
-              estimatedActions,
-            },
-          ],
-    preparedAt: Date.now(),
-    expiresAt: Date.now() + 5 * 60_000,
-    limitations: [],
-    digest,
-  });
+            ],
+      preparedAt: Date.now(),
+      expiresAt: Date.now() + 5 * 60_000,
+      limitations: [],
+      digest,
+    };
+  };
   return {
     'plan.prepare': (input) => ({
       data: plan((input as { request: unknown }).request),

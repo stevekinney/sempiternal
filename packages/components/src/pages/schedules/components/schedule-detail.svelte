@@ -408,7 +408,8 @@
     list.push({ term: 'Overlap policy', definition: facts.overlap });
     if (facts.paused && nextSentence !== undefined)
       list.push({ term: 'Would run if resumed', definition: nextSentence });
-    if (facts.changedAt !== undefined)
+    // A paused schedule's state line already says when it last changed.
+    if (facts.changedAt !== undefined && !facts.paused)
       list.push({
         term: 'Last changed',
         definition: utcStamp(facts.changedAt),
@@ -458,7 +459,10 @@
     />
   {/snippet}
   {#snippet status()}
-    {#if facts !== undefined && !gone}<StatusBadge word={facts.state} />
+    {#if facts !== undefined && !gone}{#if !facts.paused && facts.failedStreak > 0}<StatusBadge
+          word="Failing"
+          tone="danger"
+        />{:else}<StatusBadge word={facts.state} />{/if}
     {:else if loading}
       <!-- The badge is held in its own metrics, invisible, with a bar over it, so the title block
            is as tall while the read is out as it is once it answers. -->
@@ -735,7 +739,6 @@
           {:else}
             {#if facts.failedStreak > 0}
               <p class="line">
-                <StatusBadge word="Failing" tone="danger" />
                 <span>
                   Its last {facts.failedStreak}
                   {facts.failedStreak === 1 ? 'run' : 'runs'} failed. It keeps starting
