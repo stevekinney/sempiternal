@@ -21,6 +21,7 @@ import {
   type Envelope,
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
+import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
 import { freezeTimers, thawTimers } from '../../support/two-press.ts';
 
@@ -47,8 +48,6 @@ async function open(
 const operations = (requests: Envelope[], id: string) =>
   requests.filter((request) => request.operation === id);
 const detail = (id: string) => `${list}/${id}`;
-
-const stampPattern = /[A-Z][a-z]{2} \d{1,2}, \d{2}:\d{2} UTC/;
 
 async function press(page: Page, name: string | RegExp) {
   await page.getByRole('button', { name }).click();
@@ -955,4 +954,15 @@ test('[schedules] a failing, a paused and a never-run schedule are the named exc
       2,
     );
   }
+});
+
+test('[schedules] has no layout problems on the list and on the schedule route', async ({
+  page,
+}) => {
+  await open(page, scheduleHandlers());
+  await expect(page.getByRole('table', { name: 'Schedules' })).toBeVisible();
+  await assertNoOverlap(page);
+  await visit(page, detail('nightly-reconcile'));
+  await expect(page.locator('[data-recent-runs] a').first()).toBeVisible();
+  await assertNoOverlap(page);
 });

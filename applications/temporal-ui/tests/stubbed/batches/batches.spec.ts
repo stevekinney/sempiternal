@@ -8,7 +8,6 @@ import {
   finished,
   listEntry,
   listing,
-  notFound,
   planHandlers,
   receiptHandlers,
   running,
@@ -30,6 +29,7 @@ import {
   type Envelope,
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
+import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
 import { freezeTimers, thawTimers } from '../../support/two-press.ts';
 
@@ -401,10 +401,9 @@ test('[batches] a live query warns that it is not a list of runs and carries the
   await expect(page.locator('[data-plan-review]')).toContainText(
     'A live query is not a list of runs',
   );
-  expect(
-    (operations(requests, 'plan.prepare')[0]?.input as { queryMode: string })
-      .queryMode,
-  ).toBe('live');
+  const prepared = operations(requests, 'plan.prepare')[0]?.input as
+    { queryMode: string } | undefined;
+  expect(prepared?.queryMode).toBe('live');
 });
 
 test('[batches] runs selected in Executions arrive through the URL, carry into the form and the batch.start plan request', async ({
@@ -983,4 +982,15 @@ test('[batches] the loading placeholder holds the header and each section where 
         `${viewport.width}: the ${key} is ${loading[key].height}px loading and ${loaded[key].height}px loaded`,
       ).toBeLessThanOrEqual(0.03);
   }
+});
+
+test('[batches] has no layout problems on the list and on the batch route', async ({
+  page,
+}) => {
+  await open(page, batchHandlers());
+  await expect(page.getByText('40 of 60 handled')).toBeVisible();
+  await assertNoOverlap(page);
+  await visit(page, detail('terminate-stuck-approvals'));
+  await expect(page.locator('[data-batch-progress]')).toBeVisible();
+  await assertNoOverlap(page);
 });

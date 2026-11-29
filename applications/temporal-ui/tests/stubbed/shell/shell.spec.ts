@@ -49,6 +49,15 @@ test.beforeEach(async ({ page }) => {
     ...attentionStub(calmState()),
     ...namespaceListHandler(['default', 'orders']),
     'connection.capabilities': capabilityHandler('review-plan-required'),
+    // Schedules is built, so a schedule that is visited is read, and this stub has none.
+    'schedule.describe': () => ({
+      error: {
+        code: 'NOT_FOUND',
+        message: 'No such schedule.',
+        retry: 'do-not-retry',
+        outcome: 'not-dispatched',
+      },
+    }),
   });
 });
 
@@ -259,11 +268,27 @@ test('[shell] an identifier with a slash, a percent sign, a space and non-ASCII 
   page,
 }) => {
   const identifier = 'order/42 100%é中';
+  const asked: string[] = [];
+  await installGatewayStub(page, {
+    ...namespaceListHandler(['default']),
+    ...capabilityHandler('direct'),
+    'schedule.describe': (input) => {
+      asked.push((input as { scheduleId: string }).scheduleId);
+      return {
+        error: {
+          code: 'NOT_FOUND',
+          message: 'No such schedule.',
+          retry: 'do-not-retry',
+          outcome: 'not-dispatched',
+        },
+      };
+    },
+  });
   await visit(page, `${base}/schedules/${encodeURIComponent(identifier)}`);
-  const marker = page.locator('[data-route-status="unbuilt"]');
-  await expect(marker).toHaveAttribute('data-route-id', 'schedules');
-  const parameters = JSON.parse(
-    (await marker.getAttribute('data-route-parameters')) ?? '{}',
-  ) as { scheduleId: string };
-  expect(parameters.scheduleId).toBe(identifier);
+  // The built Schedules page reads the schedule by the exact identifier the router decoded.
+  await expect(page.getByText('No schedule by this name')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /order\/42 100%é中/ }),
+  ).toBeVisible();
+  expect(asked).toEqual([identifier]);
 });

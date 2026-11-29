@@ -309,6 +309,9 @@ test('[executions] selected rows dock a Start a batch link whose address carries
     '100% sure',
     'bestellung-ünï',
   ]);
+  // The batch form arrives knowing where it came from and how many runs were selected.
+  expect(url.searchParams.get('from')).toBe('executions');
+  expect(url.searchParams.get('count')).toBe('3');
   await bar.getByRole('button', { name: 'Clear selection' }).click();
   await expect(page.getByRole('group', { name: 'Selected runs' })).toHaveCount(
     0,

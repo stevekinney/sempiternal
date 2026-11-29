@@ -33,6 +33,8 @@ const values: Record<string, string> = {
   runId: '01a21820-9e7b-7877-b87b-c12757df64e9',
   activityId: 'order-activity',
   operationId: 'order-operation',
+  scheduleId: 'nightly-reconcile',
+  jobId: 'terminate-stuck-approvals',
 };
 const resolve = (pattern: string) =>
   pattern.replace(/:([A-Za-z]+)/g, (_, name: string) => {
