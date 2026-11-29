@@ -205,6 +205,28 @@ capture({
 });
 
 capture({
+  id: 'run-actions-version-pollers-unknown',
+  path: actionsPath('?action=version'),
+  fixture: answered({ pollers: 'fails' }),
+  ready: async (page) => {
+    await expect(page.getByText('workers not known').first()).toBeVisible();
+  },
+});
+
+capture({
+  id: 'run-actions-resume-unknown',
+  path: actionsPath('?action=pause'),
+  fixture: answered({
+    run: paused,
+    commands: { 'workflow.resume': 'unknown' },
+  }),
+  ready: async (page) => {
+    await press(page, 'Resume this run').click();
+    await expect(page.locator('[data-unknown-outcome]')).toBeVisible();
+  },
+});
+
+capture({
   id: 'run-actions-cancel',
   path: actionsPath('?action=cancel'),
   fixture: answered({

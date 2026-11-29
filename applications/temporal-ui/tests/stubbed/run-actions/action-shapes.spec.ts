@@ -209,3 +209,53 @@ test('[run-actions] the placeholder is the loaded markup held inert and hidden, 
   release.release();
   await expect(page.locator('[data-actions-loading]')).toHaveCount(0);
 });
+
+test('[run-actions] before the first reset points have answered the placeholder holds the shape a run commonly has, which a run with four reset points fills exactly', async ({
+  page,
+}) => {
+  const release = hold();
+  const stub = actionRun({
+    run: { status: 'running', versioning: versioned },
+  });
+  const points = stub.handlers['workflow.reset-points'];
+  if (points === undefined) throw new Error('no reset points handler');
+  const { requests } = await installGatewayStub(page, {
+    ...stub.handlers,
+    'workflow.reset-points': async (input) => {
+      await release.released;
+      return points(input);
+    },
+  });
+  const problems: string[] = [];
+  for (const width of [390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await visit(page, actionsPath());
+    await expect(page.locator('[data-actions-loading]')).toBeVisible();
+    await expect
+      .poll(
+        () =>
+          requests.filter(
+            (request) => request.operation === 'workflow.reset-points',
+          ).length,
+      )
+      .toBeGreaterThan(0);
+    await settled(page);
+    await animationsFinished(page.locator('body'));
+    const loading = await blocks(page);
+    release.release();
+    await expect(page.locator('[data-actions-loading]')).toHaveCount(0);
+    await settled(page);
+    await animationsFinished(page.locator('body'));
+    const loaded = await blocks(page);
+    for (const key of ['list', 'panel']) {
+      const was = loading[key]?.height ?? 0;
+      const now = loaded[key]?.height ?? 0;
+      if (Math.abs(was - now) / now > 0.03)
+        problems.push(
+          `${width}px ${key}: loading ${was.toFixed(1)}px, loaded ${now.toFixed(1)}px`,
+        );
+    }
+    Object.assign(release, hold());
+  }
+  expect(problems, problems.join('\n')).toEqual([]);
+});

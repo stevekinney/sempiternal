@@ -293,24 +293,51 @@ test('[run-actions] a plan that expired before it was applied says so, offers a 
 test('[run-actions] a plan the host rejects because the run changed after review says so and offers a new plan', async ({
   page,
 }) => {
-  const { requests } = await opened(page, { plan: 'changed' });
+  // A reset is refused in the reset gateway's own words, and a reviewed command in the plan's.
+  const reset = await opened(page, { plan: 'changed' });
   await button(page, 'Prepare a reset plan').click();
   await apply(page, 'Apply plan: Reset');
   await expect(
-    review(page).getByText('The reviewed state changed before apply.').first(),
+    review(page)
+      .getByText('The Workflow state changed after the plan was prepared.')
+      .first(),
   ).toBeVisible();
   await expect(review(page)).toContainText('outcome: not-dispatched');
   await expect(
     review(page).getByRole('button', { name: 'Prepare a new plan' }),
   ).toBeVisible();
-  expect(requestsOf(requests, 'workflow.apply-reset-plan')).toHaveLength(1);
+  expect(requestsOf(reset.requests, 'workflow.apply-reset-plan')).toHaveLength(
+    1,
+  );
   // A new plan is a new read, and does not send the reset.
   await review(page)
     .getByRole('button', { name: 'Prepare a new plan' })
     .click();
   await expect
-    .poll(() => requestsOf(requests, 'workflow.reset-plan').length)
+    .poll(() => requestsOf(reset.requests, 'workflow.reset-plan').length)
     .toBe(2);
+  expect(requestsOf(reset.requests, 'workflow.apply-reset-plan')).toHaveLength(
+    1,
+  );
+  const terminate = await opened(page, {
+    plan: 'changed',
+    search: '?action=terminate',
+  });
+  await button(page, 'Review termination').click();
+  await apply(page, 'Apply plan: Terminate');
+  await expect(
+    review(page).getByText('The reviewed state changed before apply.').first(),
+  ).toBeVisible();
+  // The plan's own wording is the one that says how far the apply got: the digest and the
+  // authorization held, and the comparison with the state refused it.
+  await expect(review(page)).toContainText('Digest matches the reviewed plan');
+  await expect(review(page)).toContainText('Authorization checked again');
+  await expect(review(page)).not.toContainText('Sent to Temporal');
+  await expect(
+    review(page).getByRole('button', { name: 'Prepare a new plan' }),
+  ).toBeVisible();
+  expect(requestsOf(terminate.requests, 'plan.apply')).toHaveLength(1);
+  expect(requestsOf(terminate.requests, 'workflow.terminate')).toHaveLength(0);
 });
 
 test('[run-actions] a host that requires review removes the direct command and says the plan is the only way', async ({
@@ -442,7 +469,9 @@ test('[run-actions] a deletion goes through a reviewed plan and the page says th
   await expect(review(page)).toContainText('This cannot be undone.');
   await apply(page, 'Apply plan: Delete');
   await expect(
-    review(page).getByText('Temporal no longer finds this run'),
+    review(page).locator('.cinder-callout__title', {
+      hasText: 'Temporal no longer finds this run',
+    }),
   ).toBeVisible();
   const prepared = inputOf<{
     request: { operation: string; input: unknown };
@@ -699,9 +728,17 @@ test('[run-actions] on a closed run Pause sits under the line that says open run
 test('[run-actions] an unknown outcome blocks a retry, ends the steps on a neutral unknown mark with no busy indicator, and links the command journal', async ({
   page,
 }) => {
-  for (const [search, label, what, call] of [
-    ['?action=pause', 'Pause this run', 'The pause', 'workflow.pause'],
+  for (const [run, search, label, what, call] of [
+    [open, '?action=pause', 'Pause this run', 'The pause', 'workflow.pause'],
     [
+      paused,
+      '?action=pause',
+      'Resume this run',
+      'The resume',
+      'workflow.resume',
+    ],
+    [
+      open,
       '?action=version',
       'Apply override',
       'The version change',
@@ -709,7 +746,7 @@ test('[run-actions] an unknown outcome blocks a retry, ends the steps on a neutr
     ],
   ] as const) {
     const { requests } = await opened(page, {
-      run: open,
+      run,
       search,
       commands: { [call]: 'unknown' },
     });
@@ -905,7 +942,7 @@ test('[run-actions] the builds a version change can name are the deployment’s 
   });
   const builds = page.locator('[data-version-builds]');
   await expect(builds.getByRole('radio')).toHaveCount(2);
-  await expect(builds).toContainText('Current, 2 worker polling');
+  await expect(builds).toContainText('Current, 2 workers polling');
   await expect(builds).toContainText('Draining, no workers polling');
   await expect(builds).not.toContainText('2026.10.9');
 });
@@ -976,7 +1013,16 @@ test('[run-actions] a History read that fails says what runs again is not known,
   await expect(page.locator('[data-effect="rerun"]')).toContainText(
     'Not known: the History could not be read',
   );
-  await expect(button(page, 'Prepare a reset plan')).toBeVisible();
+  await expect(page.locator('[data-effect="kept"]')).not.toContainText(' of ');
+  await button(page, 'Prepare a reset plan').click();
+  // The review says only what was read: no count of events it never saw, and no claim that nothing
+  // runs again.
+  await expect(review(page)).toContainText(
+    'What runs again is not known: the History could not be read.',
+  );
+  await expect(review(page)).toContainText('(2 events)');
+  await expect(review(page)).not.toContainText('of 0 events');
+  await expect(review(page)).not.toContainText('Nothing is run again');
 });
 
 test('[run-actions] on a phone the actions are a Select, and choosing one opens its panel', async ({
@@ -997,4 +1043,45 @@ test('[run-actions] on a phone the actions are a Select, and choosing one opens 
   await expect(
     page.getByRole('button', { name: 'Review deletion' }),
   ).toBeVisible();
+});
+
+test('[run-actions] pollers that cannot be read, or that name no build, say workers not known and do not call the target build unpolled', async ({
+  page,
+}) => {
+  for (const pollers of ['fails', 'unnamed'] as const) {
+    const { requests } = await opened(page, {
+      run: open,
+      search: '?action=version',
+      pollers,
+    });
+    const builds = page.locator('[data-version-builds]');
+    await expect(builds).toContainText('workers not known');
+    await expect(builds).not.toContainText('no workers polling');
+    await expect(
+      page.getByText('No worker on that build is polling'),
+    ).toHaveCount(0);
+    // The caution about replaying the history stands, and the change is sent and looked for.
+    await expect(page.locator('[data-version-caution]')).toBeVisible();
+    await button(page, 'Apply override').click();
+    await expect(page.locator('[data-pipeline-phase="waiting"]')).toHaveCount(
+      0,
+    );
+    await expect(
+      page.locator('[data-version-progress] [data-pipeline-phase]'),
+    ).toBeVisible();
+    expect(requestsOf(requests, 'workflow.change-version')).toHaveLength(1);
+  }
+});
+
+test('[run-actions] the reset point an address names is selected, reached on a later page, and replaced by the first point when the host lists no such point', async ({
+  page,
+}) => {
+  await opened(page, { search: '?event=9' });
+  await expect(page.getByRole('radio', { name: /^Event #9 / })).toBeChecked();
+  // On a page the list has not loaded yet.
+  await opened(page, { search: '?event=15' });
+  await expect(page.getByRole('radio', { name: /^Event #15 / })).toBeChecked();
+  // Not a reset point at all.
+  await opened(page, { search: '?event=5' });
+  await expect(page.getByRole('radio', { name: /^Event #3 / })).toBeChecked();
 });

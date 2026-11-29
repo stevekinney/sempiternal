@@ -62,6 +62,8 @@ export type ActionStubOptions = {
   commands?: Record<string, CommandOutcome>;
   /** The builds of the run's deployment the polling workers are on. */
   pollerBuilds?: string[];
+  /** The task queue's pollers cannot be read (`fails`), or are read and name no build (`unnamed`). */
+  pollers?: 'fails' | 'unnamed';
   /** The builds the deployment lists, as `[build, status]`. */
   builds?: [string, string][];
   /** The reset points call fails with this code. */
@@ -421,10 +423,11 @@ export function actionRun(options: ActionStubOptions = {}): ActionStub {
     },
     'workflow.apply-reset-plan': (input) => {
       record('workflow.apply-reset-plan', input);
+      // The reset gateway's own sentence, which is not the one `plan.apply` sends.
       if (options.plan === 'changed')
         return refuse(
           'CONFLICT',
-          'The reviewed state changed before apply.',
+          'The Workflow state changed after the plan was prepared.',
           'not-dispatched',
         );
       state.resetRunId = resetRunId;
@@ -566,6 +569,17 @@ export function actionRun(options: ActionStubOptions = {}): ActionStub {
     },
     'task-queue.section': (input) => {
       record('task-queue.section', input);
+      if (options.pollers === 'fails')
+        return refuse('UNAVAILABLE', 'The server did not answer.');
+      if (options.pollers === 'unnamed')
+        return {
+          data: {
+            section: 'pollers' as const,
+            pollers: [
+              { identity: 'worker@lab-1', ratePerSecond: 0, observation: {} },
+            ],
+          },
+        };
       return {
         data: {
           section: 'pollers' as const,
