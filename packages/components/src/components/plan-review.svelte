@@ -65,7 +65,10 @@
     direct,
     onclose,
     afterApply,
+    extra,
     autoPrepare = true,
+    destructive = true,
+    besideFrom = 900,
   }: {
     /** `plan.prepare`, `plan.show` and `plan.apply` for the action under review. */
     driver: PlanDriver<Plan>;
@@ -78,11 +81,20 @@
       dispatch: 'direct' | 'review-plan-required';
       run: () => Promise<unknown>;
     };
-    /** Called when the review closes, by its X, its Close button or Escape. The page clears what it was reviewing. */
-    onclose?: () => void;
+    /**
+     * Called when the review closes, by its X, its Close button or Escape. The page clears what it
+     * was reviewing. The argument is true when the plan had been applied by then.
+     */
+    onclose?: (applied: boolean) => void;
     /** Extra content once Temporal shows the effect, such as a link to the new run. */
     afterApply?: Snippet;
+    /** Content under the review's lists whatever its stage, such as the write receipt of a batch. It receives the prepared plan, once there is one. */
+    extra?: Snippet<[Plan | undefined]>;
     autoPrepare?: boolean;
+    /** False for a plan that makes or starts something: Apply then takes the primary face, not the danger one. Red stays on deletes and removals. */
+    destructive?: boolean;
+    /** The width from which the review sits beside the page; below it the review is a sheet. */
+    besideFrom?: number;
   } = $props();
 
   const transport = getTemporalTransport();
@@ -97,7 +109,9 @@
 
   // A panel beside the list at 900px and wider, a sheet from the bottom below that. The panel is a
   // little narrower below 1280px so the list keeps its room.
-  const sheet = new MediaQuery('max-width: 899px', false);
+  // The width a review sits beside the page from is fixed for the life of the review.
+  // svelte-ignore state_referenced_locally
+  const sheet = new MediaQuery(`max-width: ${besideFrom - 1}px`, false);
   const medium = new MediaQuery('max-width: 1279px', false);
 
   $effect(() => {
@@ -105,7 +119,7 @@
     return () => planning.dispose();
   });
   $effect(() => {
-    if (!open) onclose?.();
+    if (!open) onclose?.(planning.stage === 'applied');
   });
   // A sheet covers the page and leaves no room to keep; a panel beside the list does.
   $effect(() => (sheet.current ? undefined : holdReviewPanel()));
@@ -215,7 +229,7 @@
 
 <Drawer
   bind:open
-  title={`${copy.title} ${copy.resource}`}
+  title={`${copy.title} ${copy.resource}`.trim()}
   ariaLabelledby="review-title"
   placement={sheet.current ? 'bottom' : 'right'}
   modal={sheet.current}
@@ -225,7 +239,9 @@
 >
   {#snippet header()}
     <div class="head">
-      <h2 id="review-title">{copy.title} <code>{copy.resource}</code></h2>
+      <h2 id="review-title">
+        {copy.title}{#if copy.resource !== ''}{' '}<code>{copy.resource}</code>{/if}
+      </h2>
       <span class="close">
         <Button
           iconOnly
@@ -421,6 +437,7 @@
         </Text>
         {#if afterApply}<div class="follow">{@render afterApply()}</div>{/if}
       {/if}
+      {#if extra}{@render extra(planning.plan)}{/if}
     {:else if error}
       <Callout variant="warning" title={error.message}>
         The plan could not be prepared, so nothing was changed.
@@ -451,7 +468,7 @@
             armedLabel="Press again to apply"
             armedHint="Sends the reviewed digest as the confirmation"
             requestKey={`apply-${copy.operation}`}
-            destructive
+            {destructive}
             onConfirm={() => void planning.apply()}
           />
         </div>

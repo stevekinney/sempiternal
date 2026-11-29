@@ -870,7 +870,7 @@
           variant="primary"
           size="sm"
           label={`Start a batch on ${selectedIds.length}`}
-          href={batchSelectionHref(batchesHref, selectedIds)}
+          href={`${batchSelectionHref(batchesHref, selectedIds)}&from=executions&count=${selectedIds.length}`}
         />
       {:else}
         <Button
