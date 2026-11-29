@@ -249,7 +249,7 @@ export function observationRows(row: DiagnosisRow) {
   }));
 }
 
-export const sampleColumns = (row: DiagnosisRow) =>
+export const observationColumns = (row: DiagnosisRow) =>
   row.samples.map((sample, position) => ({
     key: `s${position}`,
     label: `Sample ${position}, ${clock(sample.observedAt)}`,

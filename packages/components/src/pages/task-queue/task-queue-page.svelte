@@ -328,7 +328,7 @@
       <div class="hold hold-configuration">
         <Skeleton height="1.25rem" width="9rem" />
       </div>
-      <div class="hold hold-pollers">
+      <div class="hold hold-pollers page-layout-sections">
         <Skeleton height="1.5rem" width="9rem" />
         {#each [0, 1] as row (row)}
           <div class="hold-poller">
@@ -342,7 +342,9 @@
         {/each}
       </div>
       {#each [0, 1, 2] as block (block)}
-        <div class="hold hold-section hold-section-{block}">
+        <div
+          class="hold hold-section hold-section-{block} page-layout-sections"
+        >
           <Skeleton height="1.5rem" width="11rem" />
           <Skeleton height="0.8rem" width="70%" />
           <Skeleton height="2.5rem" width="min(11rem, 100%)" />
@@ -503,8 +505,26 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--cinder-space-4);
   }
+  /* Each block holds the height the loaded block measures for a queue with two pollers, at 1280 and
+     768, and on a phone (where the pollers stack as cards). */
+  .hold-stats {
+    block-size: 146px;
+  }
   .hold-configuration {
     display: none;
+    block-size: 36px;
+  }
+  .hold-pollers {
+    block-size: 181px;
+  }
+  .hold-section-0 {
+    block-size: 142px;
+  }
+  .hold-section-1 {
+    block-size: 251px;
+  }
+  .hold-section-2 {
+    block-size: 171px;
   }
   @media (max-width: 1100px) {
     .hold-configuration {
@@ -512,9 +532,47 @@
     }
   }
   @media (max-width: 699px) {
+    .hold-stats {
+      block-size: 237px;
+    }
+    .hold-pollers {
+      block-size: 377px;
+    }
+    .hold-section-0 {
+      block-size: 215px;
+    }
+    .hold-section-1 {
+      block-size: 271px;
+    }
+    .hold-section-2 {
+      block-size: 191px;
+    }
     .hold-poller {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--cinder-space-2);
+    }
+  }
+  /* Under a touch the controls of each section are a finger tall, and a stacked poller's links with them. */
+  @media (pointer: coarse) {
+    .hold-section-1 {
+      block-size: 283px;
+    }
+    .hold-section-2 {
+      block-size: 185px;
+    }
+  }
+  @media (pointer: coarse) and (max-width: 699px) {
+    .hold-pollers {
+      block-size: 426px;
+    }
+    .hold-section-0 {
+      block-size: 227px;
+    }
+    .hold-section-1 {
+      block-size: 303px;
+    }
+    .hold-section-2 {
+      block-size: 205px;
     }
   }
 </style>

@@ -43,7 +43,7 @@
     reasonText,
     rowDescription,
     sameStatistics,
-    sampleColumns,
+    observationColumns,
     versionRows,
     type Sampling,
     type Selection,
@@ -296,7 +296,7 @@
                         rowHeader: true,
                         custom: true,
                       },
-                      ...sampleColumns(row).map((column) => ({
+                      ...observationColumns(row).map((column) => ({
                         ...column,
                         custom: true,
                       })),
@@ -584,7 +584,8 @@
     max-inline-size: 100%;
   }
   .interval {
-    inline-size: min(20rem, 100%);
+    inline-size: 20rem;
+    max-inline-size: 100%;
   }
   .block,
   .follow,

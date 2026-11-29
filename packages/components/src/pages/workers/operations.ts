@@ -1,5 +1,5 @@
-// The gateway operations the workers pages use, and nothing else. `worker.update-configuration` is
-// not here, because the design draws no control for it.
+// The gateway operations the workers pages use, and nothing else. Changing a worker's configuration
+// is not here, because the design draws no control for it.
 import {
   workerOperations,
   type OperationInput,

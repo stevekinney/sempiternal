@@ -1,5 +1,5 @@
-// The gateway operations this page uses, and nothing else. `task-queue.change-configuration` is
-// not here, because the design draws no control for it.
+// The gateway operations this page uses, and nothing else. Changing a queue's configuration is not
+// here, because the design draws no control for it.
 import {
   taskQueueDiagnosisOperation,
   taskQueueTelemetryOperation,

@@ -137,15 +137,7 @@
     noun="workers"
     shape={{
       kind: 'table',
-      labels: [
-        'Worker',
-        'Status',
-        'Build',
-        'Polls',
-        'Workflow slots',
-        'Activity slots',
-        'CPU and memory',
-      ],
+      labels: ['Worker', 'Status', 'Polls', 'Workflow slots', 'Activity slots'],
       rows: 3,
       row: [90, 376],
     }}
@@ -168,11 +160,16 @@
           sizing: 'fill',
         },
         { key: 'state', label: 'Status', custom: true, sizing: 'fill' },
-        { key: 'build', label: 'Build', custom: true },
-        { key: 'queue', label: 'Polls', custom: true },
+        { key: 'build', label: 'Build', custom: true, tablet: true },
+        { key: 'queue', label: 'Polls', custom: true, sizing: 'content' },
         { key: 'workflow', label: 'Workflow slots', custom: true },
         { key: 'activity', label: 'Activity slots', custom: true },
-        { key: 'resources', label: 'CPU and memory', custom: true },
+        {
+          key: 'resources',
+          label: 'CPU and memory',
+          custom: true,
+          tablet: true,
+        },
       ]}
       {rows}
     >

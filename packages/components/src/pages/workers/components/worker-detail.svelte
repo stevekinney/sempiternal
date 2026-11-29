@@ -137,7 +137,11 @@
   headingLevel={1}
   title={identifier as Snippet}
   titleText={workerInstanceKey}
-  description={row === undefined ? undefined : (describedIdentity as Snippet)}
+  description={row === undefined
+    ? loading
+      ? (descriptionHold as Snippet)
+      : undefined
+    : (describedIdentity as Snippet)}
 >
   {#snippet breadcrumbs()}
     <Breadcrumbs
@@ -156,16 +160,30 @@
         word={row.state}
         tone={row.state === 'Running' ? 'success' : undefined}
       />
+    {:else if loading}
+      <!-- The badge is held in its own metrics, invisible, with a bar over it, so the title block is
+           as tall while the read is out as it is once it answers. -->
+      <span class="hold-text" aria-hidden="true">
+        <span class="ghost"><StatusBadge word="Running" /></span>
+        <span class="bar"><Skeleton width="3rem" height="0.75rem" /></span>
+      </span>
     {/if}
   {/snippet}
 </PageHeader>
+
+{#snippet descriptionHold()}
+  <span class="hold-text" aria-hidden="true">
+    <span class="ghost">Identity worker@lab</span>
+    <span class="bar"><Skeleton width="10rem" height="0.75rem" /></span>
+  </span>
+{/snippet}
 
 {#snippet describedIdentity()}Identity <code>{row?.identity}</code>{/snippet}
 
 {#snippet placeholder()}
   <div class="detail">
     <div class="content">
-      <div class="hold">
+      <div class="hold hold-capacity">
         <Skeleton height="1.5rem" width="14rem" />
         <div class="hold-meters">
           {#each [0, 1, 2, 3] as item (item)}
@@ -179,7 +197,7 @@
       </div>
     </div>
     <aside class="rail">
-      <div class="hold">
+      <div class="hold hold-rail">
         {#each [0, 1, 2] as item (item)}
           <div class="hold-term">
             <Skeleton height="0.8rem" width="40%" />
@@ -224,7 +242,7 @@
               <div class="meters">
                 {#each meters as item (item.name)}
                   <div class="meter">
-                    <span class="name">{item.name}</span>
+                    <span class="label">{item.name}</span>
                     <Meter
                       value={item.slots.used}
                       max={Math.max(1, item.slots.used + item.slots.available)}
@@ -241,7 +259,7 @@
                 {#each [{ name: 'CPU', value: row.cpu }, { name: 'Memory', value: row.memory }] as item (item.name)}
                   {#if item.value !== undefined}
                     <div class="meter">
-                      <span class="name">{item.name}</span>
+                      <span class="label">{item.name}</span>
                       <Meter
                         value={item.value * 100}
                         verdict={item.value >= 0.9
@@ -325,8 +343,36 @@
     display: grid;
     gap: var(--cinder-space-1);
   }
-  .name {
+  .label {
     font-weight: 600;
+  }
+  /* Each block holds the height the loaded block measures for a worker that heartbeats: the
+     capacity as a block of meters in rows (or one column on a phone), and the rail's three rows. */
+  .hold-capacity {
+    block-size: 251px;
+    overflow: hidden;
+  }
+  .hold-rail {
+    block-size: 175px;
+    overflow: hidden;
+  }
+  @media (max-width: 699px) {
+    .hold-capacity {
+      block-size: 419px;
+    }
+  }
+  .hold-text {
+    position: relative;
+    display: inline-flex;
+  }
+  .ghost {
+    visibility: hidden;
+  }
+  .bar {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 0;
+    transform: translateY(-50%);
   }
   .hold {
     display: grid;

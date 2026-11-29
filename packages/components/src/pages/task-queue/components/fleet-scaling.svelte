@@ -250,7 +250,7 @@
           Reading the fleet. Nothing changes yet.
         </Text>
       {:else if stage === 'refused' && refusal !== undefined}
-        <div data-fleet-refusal={refusal.kind}>
+        <div class="notice" data-fleet-refusal={refusal.kind}>
           {#if refusal.kind === 'forbidden'}
             <Callout
               variant="warning"
@@ -445,8 +445,14 @@
     gap: var(--cinder-space-4);
     justify-items: start;
   }
+  /* A notice takes the column's width: a grid item that sizes to its content would wrap it to a column of letters. */
+  .notice {
+    justify-self: stretch;
+    min-inline-size: 0;
+  }
   .field {
-    inline-size: min(20rem, 100%);
+    inline-size: 20rem;
+    max-inline-size: 100%;
   }
   .prepare {
     display: flex;
