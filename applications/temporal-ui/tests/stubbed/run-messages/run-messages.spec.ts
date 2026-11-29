@@ -30,6 +30,12 @@ const result = (page: Page) => page.locator('[data-message-result]');
 const closed = { status: 'completed' } as const;
 const noWorker = { status: 'running', workers: 'none' } as const;
 
+// Update-with-start is not built: no control offers it, and no send test sees the page ask for it.
+const expectNoWithStart = (requests: { operation: string }[]) =>
+  expect(
+    requests.some((request) => request.operation.includes('with-start')),
+  ).toBe(false);
+
 async function opened(page: Page, options: MessageStubOptions = {}) {
   await wide(page);
   const opened = await openMessages(page, options);
@@ -135,9 +141,6 @@ test('[run-messages] a host that declares nothing and cannot ask the worker says
     'Not checked: no manifest or metadata names this handler',
   );
   // The arguments went as the JSON array was written, as wire payloads.
-  await expect
-    .poll(() => stub.sent('workflow.signal').length)
-    .toBeGreaterThan(0);
   expect(stub.sent('workflow.signal')[0]).toMatchObject({
     name: 'nudge',
     arguments: { encoding: 'wire' },
@@ -258,6 +261,7 @@ test('[run-messages] a query sends workflow.query for the handler it names, show
   expect(sent(requests, 'workflow.signal')).toBe(0);
   expect(sent(requests, 'workflow.update')).toBe(0);
   expect(sent(requests, 'history.reverse-page')).toBe(0);
+  expectNoWithStart(requests);
 });
 
 test('[run-messages] a query that fails says so with its code after the sentence', async ({
@@ -283,9 +287,6 @@ test('[run-messages] a signal sends workflow.signal with its handler and typed a
   await send(page, 'Send signal').click();
   await expect(result(page).locator('.cinder-steps')).toBeVisible();
   await expect.poll(() => stub.sent('workflow.signal').length).toBe(1);
-  await expect
-    .poll(() => stub.sent('workflow.signal').length)
-    .toBeGreaterThan(0);
   const [asked] = stub.sent('workflow.signal');
   expect(asked).toMatchObject({
     name: 'approve',
@@ -295,10 +296,7 @@ test('[run-messages] a signal sends workflow.signal with its handler and typed a
   });
   await expect.poll(() => sent(requests, 'workflow.signal')).toBe(1);
   expect(sent(requests, 'workflow.update')).toBe(0);
-  // Update-with-start is not built: no control offers it, and the page never asks for it.
-  expect(
-    requests.some((request) => request.operation.includes('with-start')),
-  ).toBe(false);
+  expectNoWithStart(requests);
 });
 
 test('[run-messages] an update needs an Update ID, offers one to generate, and sends workflow.update with it', async ({
@@ -316,9 +314,6 @@ test('[run-messages] an update needs an Update ID, offers one to generate, and s
   await send(page, 'Send update').click();
   await expect(result(page).locator('.cinder-steps')).toBeVisible();
   await expect.poll(() => stub.sent('workflow.update').length).toBe(1);
-  await expect
-    .poll(() => stub.sent('workflow.update').length)
-    .toBeGreaterThan(0);
   const [asked] = stub.sent('workflow.update');
   expect(asked).toMatchObject({
     updateId: id,
@@ -326,6 +321,7 @@ test('[run-messages] an update needs an Update ID, offers one to generate, and s
     arguments: { encoding: 'application', values: ['gift wrap'] },
     waitFor: 'accepted',
   });
+  expectNoWithStart(requests);
 });
 
 test('[run-messages] raw JSON on a typed handler is sent as written with encoding wire, and the pipeline says validation was skipped', async ({
@@ -345,9 +341,6 @@ test('[run-messages] raw JSON on a typed handler is sent as written with encodin
   await expect(result(page)).toContainText(
     'Validation skipped: sent as raw JSON with encoding wire',
   );
-  await expect
-    .poll(() => stub.sent('workflow.signal').length)
-    .toBeGreaterThan(0);
   const [asked] = stub.sent('workflow.signal');
   expect(asked).toMatchObject({
     arguments: {
@@ -449,9 +442,6 @@ test('[run-messages] a signal is shown as four observed steps, and the last is t
   await expect(steps.first()).toContainText(
     'Signal allowed, arguments matched the project manifest',
   );
-  await expect
-    .poll(() => stub.sent('workflow.signal').length)
-    .toBeGreaterThan(0);
   const [asked] = stub.sent('workflow.signal') as { requestId: string }[];
   await expect(steps.nth(1)).toContainText(asked?.requestId ?? 'no request');
   await expect(steps.nth(3)).toContainText('records it');
