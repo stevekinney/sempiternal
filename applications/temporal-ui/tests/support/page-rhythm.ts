@@ -58,9 +58,8 @@
 //                  with its own padding (Cinder's `flush` option removes it) fails. Measured at 390
 //                  and 1280, in the rail and the Timeline as in the column.
 //
-// An exemption is named and dated in `exemptions` below, and carries its reason; one is recorded now (the row of
-// Cinder's DateRangeField in the schedule backfill form, for R4), so every other rule measures every
-// part of every route. R8 also reads
+// An exemption is named and dated in `exemptions` below, and carries its reason; none is recorded now,
+// so every rule measures every part of every route. R8 also reads
 // as one fact a list's one item (the item of a list of one is the rail's value said twice, one of
 // several is a pointer), leaves out a review drawer, and leaves out the server's own words (quoted
 // or after an "error:" or "failed:" label). Those are its only exemptions, and the rail-pointer one
@@ -89,29 +88,8 @@ export type RhythmExemption = {
   recorded: string;
   reason: string;
 };
-const dateRangeRowReason =
-  "Cinder's DateRangeField lays its start field, its separator, its end field and its calendar button in one row it aligns on the bottom edge (`date-range-field.css`, `.cinder-date-range-field__inputs`), which keeps the inputs level when one carries an error line. The row is Cinder's own markup, the page cannot give it another alignment without a restyle that the override ceiling does not allow, and nothing else in the backfill form is exempt. Cinder gap: gap-date-range-row-alignment.";
-
-/**
- * One is recorded: the row of Cinder's own DateRangeField in the schedule backfill form, for the one
- * rule (R4) its alignment breaks. Every other part of every route is measured by every rule.
- */
-export const exemptions: readonly RhythmExemption[] = [
-  {
-    routeId: 'schedules backfill form',
-    rules: ['R4'],
-    selector: '.cinder-date-range-field__inputs',
-    recorded: '2026-11-29',
-    reason: dateRangeRowReason,
-  },
-  {
-    routeId: 'schedules backfill review',
-    rules: ['R4'],
-    selector: '.cinder-date-range-field__inputs',
-    recorded: '2026-11-29',
-    reason: dateRangeRowReason,
-  },
-];
+/** None is recorded: the Executions control area, the last part of any route, is measured by every rule. */
+export const exemptions: readonly RhythmExemption[] = [];
 
 /**
  * What each status word of the status model (`statusTones`, the one map of every word a badge

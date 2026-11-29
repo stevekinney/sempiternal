@@ -96,8 +96,11 @@
 
     /* The input of a number field is 42px tall under a touch (the group's two 1px borders are
        inside a 44px frame), so a touch on it lands on 42px. A minimum height makes the input itself
-       a finger tall, and the steppers, which stretch with the group, grow with it. */
-    .cinder-number-input__input {
+       a finger tall, and the steppers, which stretch with the group, grow with it. The input of a
+       DatePicker is 32px tall at every pointer and draws no hit area of its own (only its calendar
+       button does), so it takes the same minimum. Cinder gap: gap-field-addons-touch. */
+    .cinder-number-input__input,
+    .cinder-date-picker__input {
       min-block-size: 44px;
     }
 
