@@ -1,0 +1,67 @@
+{
+  "rows": {
+    "run-actions#layout": {
+      "test": "[run-actions] has no layout problems on the run route"
+    },
+    "run-actions#a-plan-that-expired-before-you-applied-it": {
+      "test": "[run-actions] a plan that expired before it was applied says so, offers a new plan, and sends no apply"
+    },
+    "run-actions#a-plan-rejected-because-the-run-changed-after": {
+      "test": "[run-actions] a plan the host rejects because the run changed after review says so and offers a new plan"
+    },
+    "run-actions#a-host-that-requires-review-so-the-direct": {
+      "test": "[run-actions] a host that requires review removes the direct command and says the plan is the only way"
+    },
+    "run-actions#an-action-your-server-does-not-support-shown": {
+      "test": "[run-actions] an action the server does not support is shown disabled with its reason and sends nothing"
+    },
+    "run-actions#an-action-you-are-not-allowed-shown-disabled": {
+      "test": "[run-actions] an action the caller is not allowed is shown disabled with its reason and sends nothing"
+    },
+    "run-actions#an-unknown-outcome-which-blocks-a-retry-until": {
+      "test": "[run-actions] an unknown outcome blocks a retry, ends the steps on a neutral unknown mark with no busy indicator, and links the command journal"
+    },
+    "run-actions#a-version-move-to-a-build-whose-code": {
+      "test": "[run-actions] a move between builds warns that changed workflow code without a patch fails the next workflow task as nondeterministic"
+    },
+    "run-actions#a-one-time-override-that-has-already-cleared": {
+      "test": "[run-actions] a one-time move that has cleared itself by the time Describe is read is seen as done, with no override left"
+    },
+    "run-actions#no-worker-on-the-target-build-so-a": {
+      "test": "[run-actions] a one-time move to a build no worker polls says Waiting to observe and stops looking, with no spinner"
+    },
+    "run-actions#no-worker-polling-at-all-cancellation-recorded-but": {
+      "test": "[run-actions] with no worker polling, the cancellation review says it is recorded now and acted on once a worker picks up the task"
+    },
+    "run-actions#an-action-held-back-by-a-capability-result": {
+      "test": "[run-actions] an action the host holds back shows the shared turned-off sentence with its consequence and sends nothing"
+    },
+    "run-actions#there-is-no-empty-state-reset-and-export": {
+      "test": "[run-actions] Reset and Export are offered to every run, so the list is never empty"
+    },
+    "run-actions#version-move-may-not-replay": {
+      "test": "[run-actions] a move between builds warns that changed workflow code without a patch fails the next workflow task as nondeterministic"
+    },
+    "run-actions#reset-consequences": {
+      "test": "[run-actions] reset consequences list the events kept, the work that runs again and whether the current run is terminated or left alone"
+    },
+    "run-actions#closed-run-version": {
+      "test": "[run-actions] a closed run disables the version change, cancellation and termination and says why, under one line that names the reason"
+    },
+    "run-actions#closed-run-cancel": {
+      "test": "[run-actions] a closed run disables the version change, cancellation and termination and says why, under one line that names the reason"
+    },
+    "run-actions#closed-run-terminate": {
+      "test": "[run-actions] a closed run disables the version change, cancellation and termination and says why, under one line that names the reason"
+    },
+    "run-actions#open-run-delete": {
+      "test": "[run-actions] an open run disables delete and says why"
+    },
+    "run-actions#version-no-worker": {
+      "test": "[run-actions] a one-time move to a build no worker polls says Waiting to observe and stops looking, with no spinner"
+    },
+    "run-actions#unknown-outcome": {
+      "test": "[run-actions] an unknown outcome blocks a retry, ends the steps on a neutral unknown mark with no busy indicator, and links the command journal"
+    }
+  }
+}

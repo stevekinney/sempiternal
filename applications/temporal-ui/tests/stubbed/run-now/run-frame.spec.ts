@@ -11,6 +11,10 @@ import {
 } from '../../fixtures/run-now/open-run.ts';
 import { messageRun } from '../../fixtures/run-messages/message-stubs.ts';
 import {
+  actionRun,
+  openActions,
+} from '../../fixtures/run-actions/action-stubs.ts';
+import {
   runHandlers,
   runPath,
   scenarios,
@@ -40,9 +44,9 @@ test('[run-frame] the header says one status for the run, and every tab says the
   for (const [scenario, word] of words) {
     await openRun(page, scenario);
     await expect(header(page)).toContainText(word);
-    // A tab that has no page of its own yet is inside the same frame, with the same word.
-    await visit(page, `${runPath()}/actions`);
-    await expect(page.locator('[data-route-status="unbuilt"]')).toBeVisible();
+    // Another tab is inside the same frame, with the same word.
+    await openActions(page, { run: scenario });
+    await expect(page.locator('[data-run-actions]')).toBeVisible();
     await expect(header(page)).toContainText(word);
     await expect(header(page).locator('.cinder-badge')).toHaveCount(1);
   }
@@ -173,8 +177,10 @@ test('[run-frame] the tabs are real links to the same run on another tab, and th
 test('[run-frame] navigating among the tabs keeps the frame mounted and reads the run once', async ({
   page,
 }) => {
-  // Messages reads the manifest, the queue, the worker's metadata and the host's word on a call.
+  // Messages reads the manifest, the queue, the worker's metadata and the host's word on a call, and
+  // Actions reads the reset points.
   const { handlers: messageHandlers } = messageRun({ metadata: 'observed' });
+  const { handlers: actionHandlers } = actionRun({ run: scenarios.open });
   const { stub } = await openRun(page, scenarios.open, {
     handlers: Object.fromEntries(
       [
@@ -182,8 +188,9 @@ test('[run-frame] navigating among the tabs keeps the frame mounted and reads th
         'workflow.metadata',
         'task-queue.section',
         'connection.capabilities',
+        'workflow.reset-points',
       ].flatMap((operation) => {
-        const handler = messageHandlers[operation];
+        const handler = messageHandlers[operation] ?? actionHandlers[operation];
         return handler === undefined ? [] : [[operation, handler]];
       }),
     ),
@@ -489,14 +496,16 @@ test('[run-frame] while the run is being read the frame is already there: its fi
   }
 });
 
-test('[run-frame] a tab whose page is not built names the page in a sentence, with no group prefix and no raw route template', async ({
+test('[run-frame] no run tab is drawn by the placeholder any more, and a page that is not built names itself in a sentence, with no group prefix and no raw route template', async ({
   page,
 }) => {
-  await openRun(page, scenarios.open);
-  await visit(page, `${runPath()}/actions`);
+  await openActions(page, { run: scenarios.open });
+  await expect(page.locator('[data-run-actions]')).toBeVisible();
+  await expect(page.locator('[data-route-status="unbuilt"]')).toHaveCount(0);
+  await visit(page, '/connections/local/namespaces/default/task-queues');
   const placeholder = page.locator('[data-route-status="unbuilt"]');
   await expect(placeholder).toContainText(
-    'Actions is part of the design and has a place in the navigation, but its page has not been built.',
+    'Task queues is part of the design and has a place in the navigation, but its page has not been built.',
   );
   await expect(placeholder).not.toContainText('Run:');
   await expect(placeholder.locator('code')).toHaveCount(0);

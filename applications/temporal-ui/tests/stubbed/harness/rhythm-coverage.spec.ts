@@ -87,7 +87,7 @@ const registeredAs: Record<string, string> = {
   'run-failure': 'run-failure',
   'run-messages': 'run-messages',
   'run-payloads': 'run-payloads',
-  'run-actions': 'run-frame-actions',
+  'run-actions': 'run-actions',
   'standalone-activity': 'standalone-activity',
   'standalone-nexus': 'standalone-nexus',
 };
@@ -147,15 +147,7 @@ test('[harness] every route in the manifest is registered under an id a visual s
         unregistered.push(`${route.id}: built, but not named in registeredAs`);
       continue;
     }
-    // The run tabs register in a loop over their names, under one template id.
-    const tab = id.startsWith('run-frame-')
-      ? id.slice('run-frame-'.length)
-      : undefined;
-    const found =
-      tab === undefined
-        ? new RegExp(`(routeId|id): '${id}'`).test(registered)
-        : registered.includes('id: `run-frame-${tab}`') &&
-          registered.includes(`'${tab}'`);
+    const found = new RegExp(`(routeId|id): '${id}'`).test(registered);
     if (!found)
       unregistered.push(`${route.id}: no visual spec registers '${id}'`);
   }
