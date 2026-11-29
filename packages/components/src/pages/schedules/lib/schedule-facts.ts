@@ -270,9 +270,10 @@ export function whenText(spec: unknown, timezone?: string): string {
 
 export type ScheduleState = 'Active' | 'Paused';
 
+/** The list's State column says Failing for an active schedule whose newest run ended badly, the word its own page's badge says. */
 export type ListedSchedule = {
   scheduleId: string;
-  state: ScheduleState;
+  state: ScheduleState | 'Failing';
   when: string;
   lastResult: string | undefined;
   nextAt: number | undefined;
@@ -289,7 +290,11 @@ export function listedFacts(entry: ScheduleSummary): ListedSchedule {
       : undefined;
   return {
     scheduleId: entry.scheduleId,
-    state: entry.paused ? 'Paused' : 'Active',
+    state: entry.paused
+      ? 'Paused'
+      : runs[0]?.failed === true
+        ? 'Failing'
+        : 'Active',
     when: whenText(
       spec,
       isRecord(spec) && typeof spec.timezoneName === 'string'

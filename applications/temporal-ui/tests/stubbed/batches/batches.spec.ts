@@ -118,6 +118,26 @@ test('[batches] a running job has a progress meter and a failed count, and a fin
   ).toBe(1);
 });
 
+test('[batches] every progress track in the stacked list is the same length, at 390 and at 1280', async ({
+  page,
+}) => {
+  await open(page, batchHandlers([running, finished, withFailures]));
+  const table = page.getByRole('table', { name: 'Batches' });
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const tracks = table.locator('.cinder-meter__track');
+    await expect(tracks).toHaveCount(3);
+    const widths = await tracks.evaluateAll((nodes) =>
+      nodes.map((node) => Math.round(node.getBoundingClientRect().width)),
+    );
+    // A bar's length is what is compared, so no row's track may differ from the next.
+    expect(
+      new Set(widths).size,
+      `tracks at ${width}: ${widths.join(', ')}`,
+    ).toBe(1);
+  }
+});
+
 test('[batches] the list route and the detail route both resolve, and an empty parameter is the list', async ({
   page,
 }) => {
@@ -209,6 +229,12 @@ test('[batches] the batch page reads batch.describe and shows its progress, fail
     'Approvals stuck behind the card-processor outage',
   );
   await expect(page.getByText('Started Nov 20, 21:36 UTC.')).toBeVisible();
+  // The operation is said once: the Operation fact says it, and the header's line does not open with it.
+  await expect(page.getByText('Terminate', { exact: true })).toHaveCount(1);
+  await expect(facts.getByText('Terminate', { exact: true })).toHaveCount(1);
+  await expect(page.locator('.cinder-page-header')).not.toContainText(
+    'Terminate',
+  );
   expect(operations(requests, 'batch.describe')[0]?.input).toEqual({
     namespace: 'default',
     jobId: 'terminate-stuck-approvals',
@@ -314,7 +340,17 @@ test('[batches] the form offers Terminate, Cancel and Signal, and a batch.start 
   ]);
   const reason = form.locator('#batch-reason');
   await expect(reason).toHaveAttribute('aria-required', 'true');
-  await expect(form.getByText('Required.', { exact: false })).toBeVisible();
+  // The text belongs to the Reason field itself: its own description, which the input points at.
+  const describedBy = await reason.getAttribute('aria-describedby');
+  expect(describedBy).toBeTruthy();
+  await expect(
+    page.locator(
+      (describedBy ?? '')
+        .split(' ')
+        .map((id) => `[id="${id}"]`)
+        .join(', '),
+    ),
+  ).toContainText('Required. Recorded with the batch in Temporal.');
   await form.locator('#batch-query').fill("ExecutionStatus = 'Running'");
   const prepare = form.getByRole('button', { name: 'Prepare plan' });
   // Nothing is sent until a reason is entered.

@@ -75,6 +75,13 @@ test('[schedules] lists the schedules that schedule.list returns, each linking t
   await expect(table.getByText('Every hour')).toBeVisible();
   await expect(table.getByText('Not while paused')).toBeVisible();
   await expect(table.getByText('Failed', { exact: true })).toBeVisible();
+  // A failing schedule says Failing in the State column, the word its own page's badge says.
+  await expect(
+    table.getByRole('row', { name: /nightly-reconcile/ }).getByText('Failing', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(table.getByText('Active', { exact: true })).toHaveCount(1);
   expect(operations(requests, 'schedule.list')).toHaveLength(1);
   // The list reads every column from the listing: no read per schedule.
   expect(operations(requests, 'schedule.describe')).toHaveLength(0);
@@ -175,7 +182,16 @@ test('[schedules] a healthy schedule says its next run once, in one format', asy
   expect(Number(body.end.seconds)).toBeGreaterThan(Number(body.start.seconds));
   // 22:15, 23:15 and 00:15 after the fixed time of 21:45.
   const text = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
-  expect(text.match(/Nov 20, 22:15 UTC/g)).toHaveLength(1);
+  // The whole sentence names all three times, and each is said once on the page.
+  await expect(page.locator('[data-next-run]')).toHaveText(
+    'Next run Nov 20, 22:15 UTC, then Nov 20, 23:15 UTC and Nov 21, 00:15 UTC.',
+  );
+  for (const time of [
+    'Nov 20, 22:15 UTC',
+    'Nov 20, 23:15 UTC',
+    'Nov 21, 00:15 UTC',
+  ])
+    expect(text.split(time)).toHaveLength(2);
   const found = text.match(
     /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}(?:, \d{2}:\d{2}| at)/g,
   );

@@ -154,7 +154,10 @@
     >
       {#snippet cell({ row, key })}
         {#if key === 'when'}{String(row.when)}
-        {:else if key === 'state'}<StatusBadge word={String(row.state)} />
+        {:else if key === 'state'}<StatusBadge
+            word={String(row.state)}
+            tone={row.state === 'Failing' ? 'danger' : undefined}
+          />
         {:else if key === 'lastResult'}
           {#if row.lastResult}<StatusBadge
               word={String(row.lastResult)}

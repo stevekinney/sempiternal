@@ -771,6 +771,22 @@
       "summary": "Schedule detail says the next run once, as one sentence in the state area (`Next run Nov 21, 02:00 UTC, then Nov 22, 02:00 UTC and Nov 23, 02:00 UTC`) from `schedule.matching-times`, where the prototype says it in the state line and again, in a shorter form, in the rail's Next three. A paused schedule says nothing in the state line and keeps `Would run if resumed` in the rail, and a failing schedule says that it is failing and then its next run, where the prototype's failing line replaces the next run."
     },
     {
+      "id": "batches-operation-is-said-once",
+      "summary": "The batch page says its operation once, in the Operation fact, and the header's line opens with when the job started (`Started Nov 20, 21:36 UTC.`), where the prototype's line opens with the operation too (`Terminate. Started Nov 20, 21:36 UTC.`) above a fact row that says it again."
+    },
+    {
+      "id": "schedules-list-says-failing-as-its-page-does",
+      "summary": "The Schedules list's State column says Failing for an active schedule whose newest run ended badly, the word the schedule's own header badge says, where the prototype's list says Active beside a Failed last result. A paused schedule says Paused whatever its last run did."
+    },
+    {
+      "id": "batches-stacked-progress-tracks-are-one-length",
+      "summary": "While the batch list is stacked, every row's progress meter has the same track length (14rem, never more than the row), where the prototype sizes the track by its content (a minimum of 8rem), so one row's bar was longer than the next and the bar's length could not be compared."
+    },
+    {
+      "id": "schedules-update-conflict-is-the-stale-plan-conflict",
+      "summary": "The design row for an update rejected because the conflict token is stale has no control here, because `schedule.update` and its form are not built (no designed form). The nearest built path is a plan whose reviewed schedule changed before apply: the apply is refused with CONFLICT, the page says so, sends nothing more and offers Prepare a new plan, held by the spec `a plan whose reviewed schedule changed before apply says so and sends nothing more`."
+    },
+    {
       "id": "schedules-recent-runs-are-a-list-on-the-heading-edge",
       "summary": "Recent runs are a list of whole-row links the kit draws, a finger tall, with the run's text on the heading's edge. The prototype uses Cinder's StackedListItem, which insets its text 16px from the heading (310 against 294 in the design review), which the stacked-row edge guard fails."
     },

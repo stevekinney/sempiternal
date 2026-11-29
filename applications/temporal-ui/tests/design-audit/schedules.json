@@ -4,7 +4,7 @@
       "test": "[schedules] has no layout problems on the list and on the schedule route"
     },
     "schedules#an-update-rejected-because-the-conflict-token-is": {
-      "departure": "excluded-command:schedule.update"
+      "departure": "schedules-update-conflict-is-the-stale-plan-conflict"
     },
     "schedules#a-backfill-plan-whose-action-times-are-an": {
       "test": "[schedules] a backfill plan names its window, overlap policy, estimated actions and first and last time"

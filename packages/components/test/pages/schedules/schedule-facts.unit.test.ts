@@ -135,8 +135,13 @@ describe('a listed schedule', () => {
     const facts = listedFacts(entry(false, [2, 3], '2026-11-21T02:00:00Z'));
     expect(facts.lastResult).toBe('Failed');
     expect(facts.nextAt).toBe(Date.parse('2026-11-21T02:00:00Z'));
-    expect(facts.state).toBe('Active');
+    expect(facts.state).toBe('Failing');
     expect(facts.when).toBe('Every hour');
+  });
+
+  test('an active schedule whose newest run completed stays Active, and a paused one stays Paused however its last run ended', () => {
+    expect(listedFacts(entry(false, [3, 2])).state).toBe('Active');
+    expect(listedFacts(entry(true, [2, 3])).state).toBe('Paused');
   });
 
   test('a paused schedule has no next run, whatever it lists', () => {
