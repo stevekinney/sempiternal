@@ -132,6 +132,7 @@ Decisions the owner made himself are not listed here. They are recorded in `plan
 ## Test runs
 
 - **`test:browser` is red on a host under heavy load, and green when quiet.** At load average 300 the full run failed 46 tests on `data-temporal-ui-hydrated` timeouts (5 s) and on the 240 s live-server start, across pages M3 did not touch (Executions, Connections, Project status). The 44 stubbed and visual failures passed together at 2 workers, and the live project passed alone (37 of 37). Earlier reviewers reproduced the same shape on a control build of the base. No timeout was raised. Alternative: split the long navigation-loop tests into one test per scenario, or run `test:browser` with fewer workers.
+- **Hydration timeouts under load are recorded, not raised.** In the second pass's full stubbed run at a load average near 280, two tests failed on the five-second `data-temporal-ui-hydrated` wait (the Executions phone switcher spec and the first-paint spec for Workers in dark), and in the first pass a stubbed phone spec timed out once and could not be reproduced. Each passed alone on head when run again (7 of 7 for the three specs involved, and the phone project's 3 of 3). No timeout was raised. Alternative: fewer workers for the full run, as the entry above says.
 
 ## Schedules and batches
 
