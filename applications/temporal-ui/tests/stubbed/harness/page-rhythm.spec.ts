@@ -204,6 +204,45 @@ test('[harness] R7 fails on a monospace title with no kind beside it and passes 
   await assertPageRhythm(browser, ['R7']);
 });
 
+test('[harness] R7 reads a table cell as a title only where its table is stacked: a bare identifier fails at 390 and a wide table named by its column header passes at 1280', async ({
+  page: browser,
+}) => {
+  // Cinder writes the title mark into every fit table, wide or not. In the stacked form the header
+  // is out of the layout (clipped to 1px) and the cell is the row's title; wide, the column header
+  // names the kind of the row header.
+  const hidden =
+    'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)';
+  const wide =
+    '<!doctype html><main><h1>Workflows</h1><table><thead><tr><th>Workflow</th></tr></thead><tbody><tr><th scope="row" data-cinder-stack-title><code style="font-family:monospace">m3-slice-demo</code></th></tr></tbody></table></main>';
+  const stacked = (cell: string) =>
+    `<!doctype html><main><h1>Workflows</h1><table><thead style="${hidden}"><tr><th>Workflow</th></tr></thead><tbody><tr><th scope="row" data-cinder-stack-title>${cell}</th></tr></tbody></table></main>`;
+  await browser.setViewportSize({ width: 390, height: 844 });
+  await browser.setContent(
+    stacked('<code style="font-family:monospace">m3-slice-demo</code>'),
+  );
+  await expect(assertPageRhythm(browser, ['R7'])).rejects.toThrow(
+    /identifier with no kind/,
+  );
+  // The same stacked cell passes once the kind is in words beside the identifier.
+  await browser.setContent(
+    stacked(
+      '<span style="display:block">Workflow</span><code style="font-family:monospace">m3-slice-demo</code>',
+    ),
+  );
+  await assertPageRhythm(browser, ['R7']);
+  await browser.setViewportSize({ width: 1280, height: 800 });
+  await browser.setContent(wide);
+  await assertPageRhythm(browser, ['R7']);
+  // Negative control: the filter is what lets the wide table pass. A wide table whose header is
+  // clipped (stacked) with the same cell fails, so the narrowing cannot hide a stacked bare id.
+  await browser.setContent(
+    stacked('<code style="font-family:monospace">m3-slice-demo</code>'),
+  );
+  await expect(assertPageRhythm(browser, ['R7'])).rejects.toThrow(
+    /identifier with no kind/,
+  );
+});
+
 test('[harness] R7 fails on a status badge level with the kind line and passes once it is level with the identifier', async ({
   page: browser,
 }) => {

@@ -6,6 +6,7 @@ import {
   assertNoOverlapWhereItIsRead,
 } from '../../support/layout-assertions.ts';
 import { scrollPage } from '../../support/scroll.ts';
+import { touchViewports } from '../../support/touch-targets.ts';
 
 // Negative controls: each check must fail on a page built to break it, and pass on a sound page.
 test('assertNoOverlap passes on a sound page', async ({ page }) => {
@@ -206,4 +207,13 @@ test('the chart check fails for a chart with no text alternative', async ({
   await expect(assertChartsAreDrawn(page)).rejects.toThrow(
     /without a text alternative/,
   );
+});
+
+// The 768 captures are read in both colour schemes before a design review is written, so every route
+// that is measured for touch produces the tablet in light and in dark, as it does the phone.
+test('the touch checks capture the 768 tablet in light and in dark, as they do the phone', () => {
+  const schemes = (name: string) =>
+    touchViewports.find((viewport) => viewport.name === name)?.schemes;
+  expect(schemes('phone')).toEqual(['light', 'dark']);
+  expect(schemes('tablet')).toEqual(['light', 'dark']);
 });

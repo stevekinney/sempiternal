@@ -15,10 +15,10 @@ import { visit } from './navigation.ts';
 import { definePageRhythmChecks } from './page-rhythm.ts';
 import { scrollPage } from './scroll.ts';
 
-/** The phone is measured and captured in both colour schemes, the tablet in light. */
+/** The phone and the tablet are measured and captured in both colour schemes. */
 export const touchViewports = [
   { name: 'phone', width: 390, height: 844, schemes: ['light', 'dark'] },
-  { name: 'tablet', width: 768, height: 1024, schemes: ['light'] },
+  { name: 'tablet', width: 768, height: 1024, schemes: ['light', 'dark'] },
 ] as const;
 
 /** Half a pixel is the resolution of the measure, so a 44 px region reads as 43.5 to 44. */
@@ -140,8 +140,8 @@ export type TouchTargetOptions = {
 };
 
 /**
- * The checks for a route on a touch screen: a 390x844 phone in light and dark and a 768x1024
- * tablet in light. Each measures every control's reach, and also runs the layout assertions,
+ * The checks for a route on a touch screen: a 390x844 phone and a 768x1024 tablet, each in light and
+ * dark. Each measures every control's reach, and also runs the layout assertions,
  * because the coarse-pointer rules change the layout the other visual checks (no touch) never see.
  */
 export function defineTouchTargetChecks({
