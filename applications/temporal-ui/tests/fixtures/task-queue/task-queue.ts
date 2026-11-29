@@ -966,12 +966,6 @@ export function diagnosisAnswer(
     const samples = samplesFor(taskType, queue, scenario, interval);
     const denied = scenario === 'denied' && taskType === 'activity';
     const to = samples[samples.length - 1]!.observedAt;
-    const busy =
-      taskType === 'activity' &&
-      scenario !== 'stuck' &&
-      queue !== 'billing' &&
-      scenario !== 'thin' &&
-      scenario !== 'routed';
     const observation =
       denied || telemetry === 'none' || telemetry === 'refused'
         ? undefined

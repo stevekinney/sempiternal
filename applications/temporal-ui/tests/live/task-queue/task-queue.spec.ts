@@ -5,7 +5,7 @@ import {
   scratchBundlePath,
 } from '../../../../../tooling/temporal-ui-live-state.ts';
 import { gatewayFor } from '../../fixtures/schedules/gateway.ts';
-import { visit } from '../../support/navigation.ts';
+import { reload, visit } from '../../support/navigation.ts';
 
 const base = '/connections/live/namespaces/default';
 
@@ -62,7 +62,7 @@ test('[task-queue] a live queue shows the pollers of the worker that polls it, a
     // Once the worker is stopped, Temporal reports no recent pollers and the diagnosis says so.
     await worker.stop();
     await expect.poll(pollers, { timeout: 15_000, intervals: [500] }).toBe(0);
-    await page.reload();
+    await reload(page);
     await page.getByRole('button', { name: 'Diagnose this queue' }).click();
     await expect(
       page.locator('[data-finding="no-recent-pollers"]'),

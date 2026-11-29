@@ -245,7 +245,7 @@ test('[task-queue] a diagnosis is one snapshot, or two samples with an interval 
   await expect(page.locator('[data-diagnosis-row="workflow"]')).toBeVisible();
   expect(
     (
-      operations(requests, 'task-queue.diagnose')[0]?.input as {
+      operations(requests, 'task-queue.diagnose')[0]!.input as {
         sampleIntervalMs: number;
       }
     ).sampleIntervalMs,
@@ -276,7 +276,7 @@ test('[task-queue] a diagnosis is one snapshot, or two samples with an interval 
       .toBe(before + 1);
     expect(
       (
-        operations(requests, 'task-queue.diagnose').at(-1)?.input as {
+        operations(requests, 'task-queue.diagnose').at(-1)!.input as {
           sampleIntervalMs: number;
         }
       ).sampleIntervalMs,
@@ -813,7 +813,7 @@ for (const viewport of [
 test('[task-queue] a queue with no pollers, and a host that installs no telemetry or fleet, are the named exceptions for the content height and hold the header and the statistics block', async ({
   page,
 }) => {
-  for (const [options, path] of [
+  const cases: [PageOptions, string][] = [
     [{ queues: [billingWorkflow] }, 'billing/workflow'],
     [
       {
@@ -823,13 +823,12 @@ test('[task-queue] a queue with no pollers, and a host that installs no telemetr
       },
       'orders/workflow',
     ],
-  ] as const) {
-    const { loading, loaded } = await placeholderBlocks(
-      page,
-      options as PageOptions,
-      path,
-      { width: 1280, height: 800 },
-    );
+  ];
+  for (const [options, path] of cases) {
+    const { loading, loaded } = await placeholderBlocks(page, options, path, {
+      width: 1280,
+      height: 800,
+    });
     expect(
       Math.abs(loading.title.height - loaded.title.height),
     ).toBeLessThanOrEqual(2);

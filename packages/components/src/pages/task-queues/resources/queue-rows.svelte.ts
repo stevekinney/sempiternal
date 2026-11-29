@@ -79,9 +79,10 @@ export function createQueueRows(options: {
         .flatMap((taskQueue) =>
           types.map((taskType) => ({ taskQueue, taskType })),
         );
-      const found: (QueueRow | undefined)[] = new Array<QueueRow | undefined>(
-        jobs.length,
-      ).fill(undefined);
+      const found: (QueueRow | undefined)[] = Array.from(
+        { length: jobs.length },
+        () => undefined,
+      );
       let next = 0;
       const lane = async () => {
         for (;;) {

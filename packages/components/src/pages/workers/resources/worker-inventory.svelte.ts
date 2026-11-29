@@ -78,9 +78,9 @@ export function createWorkerInventory(options: {
         }
         cursor = page.cursor;
       }
-      const details: Detail[] = new Array<Detail>(listed.length).fill({
-        kind: 'none',
-      });
+      const details: Detail[] = Array.from({ length: listed.length }, () => ({
+        kind: 'none' as const,
+      }));
       let next = 0;
       const lane = async () => {
         for (;;) {
