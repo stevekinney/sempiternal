@@ -436,7 +436,7 @@
     },
     {
       "id": "project-status-doctor-verdict-in-description",
-      "summary": "The Connection section has no Healthy or Failed badge line above its table. Its description carries the verdict in a sentence said from what the checks actually reported (failed checks named first, then how many passed and how many were skipped and so did not fail), so the section's first line shares the heading's edge and gap like every other section. Before the checks have answered it says what Doctor will check. The prototype writes 'Healthy. Observed \u2026, every check that ran passed' under a badge; this line carries no observed time, which the prototype's line does."
+      "summary": "The Connection section has no Healthy or Failed badge line above its table. Its description carries the verdict in a sentence said from what the checks actually reported (failed checks named first, then how many passed and how many were skipped and so did not fail), so the section's first line shares the heading's edge and gap like every other section. Before the checks have answered it says what Doctor will check. The prototype writes 'Healthy. Observed …, every check that ran passed' under a badge; this line carries no observed time, which the prototype's line does."
     },
     {
       "id": "project-status-snapshot-tone-has-three-readings",
@@ -709,6 +709,58 @@
     {
       "id": "run-messages-placeholder-is-one-block-per-section",
       "summary": "The placeholder is the loaded page's own markup held inert, with one skeleton over the lines above the composer and one over the composer, where the prototype draws shaped bars. It holds the loaded height; the shape follows the reads as they answer."
+    },
+    {
+      "id": "run-actions-action-rows-comfortable",
+      "summary": "The rows of the list of actions are Cinder's default density, not the prototype's condensed one, because a condensed row reaches under 44px on a touch screen and the density cannot be chosen by a media query in script. The Select the prototype draws on a phone is drawn and shown by the stylesheet, so the first paint is right."
+    },
+    {
+      "id": "run-actions-check-event-beside-field",
+      "summary": "`Check event` is a secondary button under the Event ID field, not a button inside it as the prototype draws it, because an input with an interactive trailing control reaches 42px under a touch."
+    },
+    {
+      "id": "run-actions-reset-points-say-event",
+      "summary": "A reset point reads `Event #3 Workflow task started` where the prototype reads `#3 WorkflowTaskStarted`, and the events around it read `After event #2 workflow task scheduled`, because an Event number always carries the word Event (rule R7) and the gateway names events in words."
+    },
+    {
+      "id": "run-actions-reset-consequences-follow-the-history",
+      "summary": "What the reset keeps and runs again is worked out from the History the page reads (`history.page`), where the prototype reads sample items, and `of N events` is said only once the History was read to its end. A History that fails says what runs again is not known."
+    },
+    {
+      "id": "run-actions-event-lookup-checks-the-history",
+      "summary": "The Event ID check reads the History for a missing event (and says where it ends) and for an event that is not a Workflow Task boundary, then reaches the point through the reset points the host lists, so the choice is always one the host offered."
+    },
+    {
+      "id": "run-actions-builds-come-from-the-deployment",
+      "summary": "The builds of a version change are the run's deployment's own (`deployment.describe`, drained builds left out) and the workers on each build are counted from the task queue's pollers, where the prototype lists sample builds. A run that reports no deployment can only upgrade automatically or clear its override."
+    },
+    {
+      "id": "run-actions-deployment-is-not-a-link",
+      "summary": "The deployment on the Now line is a badge, not the link to Deployments the prototype draws, because a link that stands alone in a row of badges is under 44px on a touch screen and its `more` form does not belong in a row of badges."
+    },
+    {
+      "id": "run-actions-pipeline-draws-its-own-marks",
+      "summary": "The steps of Pause, Resume and the version change are a list drawn by the page in the `Steps` status variant's size, colours and spacing, with a neutral dashed ring that does not turn for a step that will not finish, because Cinder's `Steps` draws a spinner on the first step that is not done and has no such mark. Recorded as a Cinder gap."
+    },
+    {
+      "id": "run-actions-unknown-outcome-stops-two-steps",
+      "summary": "An unknown outcome marks Accepted and the last step with the neutral unknown mark, where the prototype ends on Accepted done and a spinning last step: the answer was lost, so nothing after Dispatched is known. The callout carries the meaning and links the command journal."
+    },
+    {
+      "id": "run-actions-not-seen-yet-is-said",
+      "summary": "A command whose effect Describe did not show while the page looked (six reads in about eight seconds) ends on a neutral `Not seen yet` step, which the prototype, with its timers, never draws."
+    },
+    {
+      "id": "run-actions-action-stays-when-the-run-changes",
+      "summary": "The chosen action stays when the run changes under it, and an open review stays open, where the prototype moves to Reset and closes the review: a termination closes the run it is reviewing, and the review is what reports what the apply did."
+    },
+    {
+      "id": "run-actions-export-names-the-run",
+      "summary": "An export file is named `<workflow id>-<first eight characters of the run id>-history.json` (or `-timeline.json`) and is built from what the gateway answered, where the prototype names `<workflow id>-history.json` from sample data, so two runs of one workflow never share a file name."
+    },
+    {
+      "id": "run-actions-placeholder-is-one-block-per-section",
+      "summary": "The placeholder is the loaded page's own markup held inert, with one skeleton over the list of actions and one over the panel, where the prototype draws shaped bars. It holds the loaded height at every width; the page is drawn only once the reads that decide its shape have answered."
     }
   ]
 }
