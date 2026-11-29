@@ -438,12 +438,16 @@
       {/each}
     </GroupedList>
   {:else}
+    <!-- The log never stacks: a phone reads the list above. `stackBelow={false}` also keeps Cinder's
+         stack rules (hundreds of `:has()` selectors) off this table, where any node added to a
+         150-row log, a tooltip or the opened event, costs a second of style recalculation. -->
     <DataTable
       caption={`${visible.length} events`}
       {columns}
       rows={tableRows as unknown as DataTableRow[]}
       density="condensed"
       fit
+      stackBelow={false}
       openRowId={selectedId ?? null}
       onRowOpen={(row: DataTableRow) => {
         if (gapById.has(String(row.id))) return;
@@ -553,7 +557,9 @@
       {#if gap}
         <Callout variant="warning" title="History has a gap">
           A page of History could not be read.{#if lens === 'timeline'}
-            {#each gaps as part (part.from)}{@render missing(part)}.{/each}{/if}
+            {#each gaps as part (part.from)}{' '}{@render missing(
+                part,
+              )}.{/each}{/if}
         </Callout>
       {:else if history.connectionError !== undefined}
         <Callout variant="warning" title="New events are no longer followed">

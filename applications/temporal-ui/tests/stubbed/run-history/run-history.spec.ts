@@ -99,6 +99,21 @@ test('[run-history] a History gap is shown, not hidden, and each fact of it is s
   await expect(eventRow(page, '6')).toHaveCount(0);
 });
 
+test('[run-history] in the timeline lens the gap callout reads as sentences, a space after each', async ({
+  page,
+}) => {
+  await wide(page);
+  await openHistory(
+    page,
+    { status: 'running', omit: [6, 7] },
+    { query: '?lens=timeline' },
+  );
+  const gap = page.locator('.cinder-callout', { hasText: 'History has a gap' });
+  await expect(gap).toContainText(
+    'A page of History could not be read. Missing: event #6 through event #7.',
+  );
+});
+
 test('[run-history] no type is clipped in the phone list, so two types cannot read the same', async ({
   page,
 }) => {
