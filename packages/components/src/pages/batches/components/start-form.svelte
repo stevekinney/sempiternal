@@ -10,6 +10,7 @@
     Callout,
     ChoiceGrid,
     Collapsible,
+    FormField,
     Input,
     Link,
     Select,
@@ -262,14 +263,18 @@
     </Text>
   {:else}
     <div class="query">
-      <Input
+      <FormField
         id="batch-query"
         label="Runs matching"
         description="A Visibility query. Add a filter below, or edit the text."
-        variant="code"
-        spellcheck={false}
-        bind:value={query}
-      />
+      >
+        <Input
+          id="batch-query"
+          variant="code"
+          spellcheck={false}
+          bind:value={query}
+        />
+      </FormField>
       <QueryFilter
         {catalog}
         attributes={attributeState}
@@ -280,34 +285,36 @@
             : predicate)}
       />
       {#if executionsHref(query) !== undefined && query.trim() !== ''}
-        <Text variant="caption" as="p">
-          <Link href={executionsHref(query) ?? ''}>
-            Open the matches in Executions
-          </Link>
-        </Text>
+        <Link variant="more" href={executionsHref(query) ?? ''}>
+          Open the matches in Executions
+        </Link>
       {/if}
     </div>
   {/if}
   <div class="field">
-    <Input
+    <FormField
       id="batch-reason"
       label="Reason"
-      description="Required. Recorded with the batch in Temporal."
       required
-      aria-required="true"
-      bind:value={reason}
-    />
+      description="Required. Recorded with the batch in Temporal."
+    >
+      <Input id="batch-reason" aria-required="true" bind:value={reason} />
+    </FormField>
   </div>
   <div class="field">
-    <Input
+    <FormField
       id="batch-job"
       label="Job id"
       description="Names the batch in Temporal. Suggested from the operation and the reason."
-      variant="code"
-      spellcheck={false}
-      value={jobId}
-      onValueChange={(next: string) => (jobOverride = next)}
-    />
+    >
+      <Input
+        id="batch-job"
+        variant="code"
+        spellcheck={false}
+        value={jobId}
+        onValueChange={(next: string) => (jobOverride = next)}
+      />
+    </FormField>
   </div>
   {#if !fromExecutions}
     <div class="mode">

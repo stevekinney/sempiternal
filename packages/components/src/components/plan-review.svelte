@@ -240,7 +240,9 @@
   {#snippet header()}
     <div class="head">
       <h2 id="review-title">
-        {copy.title}{#if copy.resource !== ''}{' '}<code>{copy.resource}</code>{/if}
+        {copy.title}{#if copy.resource !== ''}{' '}<code>
+            {copy.resource}
+          </code>{/if}
       </h2>
       <span class="close">
         <Button
