@@ -23,7 +23,8 @@
     /** What the opener says while its review is open, such as `Cancel under review`. */
     activeLabel?: string;
     disabled?: boolean;
-    variant?: 'primary' | 'secondary';
+    /** A destructive review opens with a solid danger face. */
+    variant?: 'primary' | 'secondary' | 'danger';
     size?: 'sm' | 'md';
     onclick: () => void;
   } = $props();
