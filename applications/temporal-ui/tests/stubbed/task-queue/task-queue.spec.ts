@@ -232,7 +232,7 @@ const twoSamples = async (page: Page, interval?: string) => {
   await page.getByText('Two samples', { exact: true }).first().click();
   if (interval !== undefined)
     await page
-      .getByRole('spinbutton', { name: 'Time between samples, milliseconds' })
+      .getByRole('spinbutton', { name: 'Time between samples' })
       .fill(interval);
   await page.keyboard.press('Tab');
 };
@@ -253,7 +253,7 @@ test('[task-queue] a diagnosis is one snapshot, or two samples with an interval 
   await twoSamples(page);
   for (const bad of ['50', '99', '10001', '2500.5']) {
     await page
-      .getByRole('spinbutton', { name: 'Time between samples, milliseconds' })
+      .getByRole('spinbutton', { name: 'Time between samples' })
       .fill(bad);
     await page.keyboard.press('Tab');
     await expect(
@@ -266,7 +266,7 @@ test('[task-queue] a diagnosis is one snapshot, or two samples with an interval 
   }
   for (const good of ['100', '10000']) {
     await page
-      .getByRole('spinbutton', { name: 'Time between samples, milliseconds' })
+      .getByRole('spinbutton', { name: 'Time between samples' })
       .fill(good);
     await page.keyboard.press('Tab');
     const before = operations(requests, 'task-queue.diagnose').length;
@@ -515,6 +515,74 @@ test('[task-queue] a replica count is a whole number from 0 to 10,000, and a cou
   await expect(prepare(page)).toBeEnabled();
 });
 
+for (const width of [768, 1280])
+  test(`[task-queue] the telemetry task type and window share a row at ${width}, with the button on its own row under them`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, 'orders/workflow');
+    const box = async (selector: string) =>
+      (await page.locator(selector).boundingBox())!;
+    const type = await box('#telemetry-task-type');
+    const window = await box('#telemetry-window');
+    const button = (await page
+      .getByRole('button', { name: 'Read telemetry' })
+      .boundingBox())!;
+    expect(window.y).toBe(type.y);
+    expect(window.x).toBeGreaterThan(type.x + type.width);
+    expect(button.y).toBeGreaterThan(type.y + type.height);
+    expect(button.x).toBe(type.x);
+  });
+
+for (const width of [390, 768, 1280])
+  test(`[task-queue] the interval and replica fields have a one-line label and their range as a description under the field at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, 'orders/workflow');
+    await page.getByText('Two samples', { exact: true }).first().click();
+    const measure = (id: string) =>
+      page.locator(`#${id}`).evaluate((input, id) => {
+        const label = document.querySelector<HTMLElement>(`label[for="${id}"]`);
+        const describedBy = input.getAttribute('aria-describedby') ?? '';
+        const description = describedBy
+          .split(' ')
+          .map((part) => document.getElementById(part))
+          .find((node) => node !== null && node.textContent?.includes(' to '));
+        const group = input.closest('.cinder-input-group') ?? input;
+        return {
+          label: label?.textContent?.trim(),
+          lines: label
+            ? Math.round(
+                label.getBoundingClientRect().height /
+                  parseFloat(getComputedStyle(label).lineHeight),
+              )
+            : 0,
+          description: description?.textContent?.trim(),
+          gap: description
+            ? description.getBoundingClientRect().top -
+              group.getBoundingClientRect().bottom
+            : Number.NaN,
+        };
+      }, id);
+    const interval = await measure('diagnose-interval');
+    expect(interval).toMatchObject({
+      label: 'Time between samples',
+      lines: 1,
+      description: 'From 100 to 10,000.',
+    });
+    const replicasField = await measure('fleet-replicas');
+    expect(replicasField).toMatchObject({
+      label: 'Desired replicas',
+      lines: 1,
+      description: 'A whole number from 0 to 10,000.',
+    });
+    for (const field of [interval, replicasField]) {
+      expect(field.gap).toBeGreaterThanOrEqual(4);
+      expect(field.gap).toBeLessThanOrEqual(8);
+    }
+  });
+
 test('[task-queue] a fleet plan is reviewed beside the page, lives five minutes, says it changes the fleet outside Temporal, and applies with its digest', async ({
   page,
 }) => {
@@ -725,6 +793,7 @@ for (const viewport of [
 type Blocks = {
   title: { top: number; height: number };
   content: { top: number; height: number }[];
+  figures: number;
 };
 async function placeholderBlocks(
   page: Page,
@@ -753,6 +822,9 @@ async function placeholderBlocks(
         '[data-state-gate] .detail > .content',
       );
       return {
+        figures: document.querySelectorAll(
+          '[data-state-gate] .hold-figures .hold-term, [data-queue-statistics] .figures > *',
+        ).length,
         title: box(document.querySelector('.cinder-page-header')!),
         content: [...(content?.children ?? [])]
           .filter(
@@ -795,7 +867,10 @@ for (const viewport of [
     ).toBeLessThanOrEqual(2);
     expect(
       Math.abs(loading.content[0]!.height - loaded.content[0]!.height),
-    ).toBeLessThanOrEqual(2 + loaded.content[0]!.height * 0.03);
+    ).toBeLessThanOrEqual(2);
+    // The placeholder draws the figures the loaded statistics block draws, so none wraps into a row
+    // the loaded block does not have.
+    expect(loading.figures).toBe(loaded.figures);
     loaded.content.forEach((block, index) => {
       const held = loading.content[index]!;
       expect(
@@ -805,7 +880,11 @@ for (const viewport of [
       expect(
         Math.abs(held.top - block.top),
         `block ${index} starts ${held.top} loading and ${block.top} loaded`,
-      ).toBeLessThanOrEqual(Math.max(3, block.top * 0.03));
+      ).toBeLessThanOrEqual(
+        // The first block's 2px, and 3% of each block above this one: the most the heights above
+        // may drift between them.
+        2 + (block.top - loaded.content[0]!.top) * 0.03,
+      );
     });
   });
 }

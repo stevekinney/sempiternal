@@ -56,7 +56,7 @@ const diagnose = async (page: Page, two = false) => {
   if (two) {
     await page.getByText('Two samples', { exact: true }).first().click();
     await page
-      .getByRole('spinbutton', { name: 'Time between samples, milliseconds' })
+      .getByRole('spinbutton', { name: 'Time between samples' })
       .fill('1000');
     await page.keyboard.press('Tab');
   }

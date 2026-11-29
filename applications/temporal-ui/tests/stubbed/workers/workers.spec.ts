@@ -178,12 +178,16 @@ test('[workers] a worker whose heartbeat stopped reports no capacity, and says t
   page,
 }) => {
   await open(page, workerHandlers(), `${base}/billing-7`);
-  await expect(page.locator('[data-worker-no-capacity]')).toContainText(
-    'Its heartbeat stopped 3 min ago, so it reports no slots, CPU or memory. That is not the same as none free.',
+  await expect(page.locator('[data-worker-no-capacity]')).toHaveText(
+    'It reports no slots, CPU or memory in its heartbeat. That is not the same as none free.',
   );
   await expect(
     page.getByText('Heartbeat stopped', { exact: true }),
   ).toBeVisible();
+  // Each fact is said once per view: the badge says the heartbeat stopped, the last heartbeat is
+  // listed once with its age, and the sentence adds neither.
+  await expect(page.getByText('3 min ago')).toHaveCount(1);
+  await expect(page.getByText(/heartbeat stopped/i)).toHaveCount(1);
 });
 
 test('[workers] a worker the registry does not list is not found', async ({
@@ -333,9 +337,13 @@ for (const viewport of [
       Math.abs(list.loading.title.height - list.loaded.title.height),
     ).toBeLessThanOrEqual(2);
     expect(
-      Math.abs(1 - list.loading.gate.height / list.loaded.gate.height),
+      Math.abs(list.loading.gate.top - list.loaded.gate.top),
+      `the list starts ${list.loading.gate.top} loading and ${list.loaded.gate.top} loaded`,
+    ).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(list.loading.gate.height - list.loaded.gate.height),
       `the list is ${list.loading.gate.height}px loading and ${list.loaded.gate.height}px loaded`,
-    ).toBeLessThanOrEqual(0.03);
+    ).toBeLessThanOrEqual(2);
     // A worker that heartbeats holds the capacity block; one that stopped is the named exception.
     const worker = await gateBlocks(
       page,
@@ -348,9 +356,13 @@ for (const viewport of [
       Math.abs(worker.loading.title.height - worker.loaded.title.height),
     ).toBeLessThanOrEqual(2);
     expect(
-      Math.abs(1 - worker.loading.gate.height / worker.loaded.gate.height),
+      Math.abs(worker.loading.gate.top - worker.loaded.gate.top),
+      `the worker starts ${worker.loading.gate.top} loading and ${worker.loaded.gate.top} loaded`,
+    ).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(worker.loading.gate.height - worker.loaded.gate.height),
       `the worker is ${worker.loading.gate.height}px loading and ${worker.loaded.gate.height}px loaded`,
-    ).toBeLessThanOrEqual(0.03);
+    ).toBeLessThanOrEqual(2);
   });
 }
 

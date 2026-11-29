@@ -186,7 +186,9 @@
         <div class="interval">
           <NumberInput
             id="diagnose-interval"
-            label="Time between samples, milliseconds, 100 to 10,000"
+            label="Time between samples"
+            adornment="ms"
+            description="From 100 to 10,000."
             value={interval}
             onValueChange={(next) => (interval = next)}
             error={problem}

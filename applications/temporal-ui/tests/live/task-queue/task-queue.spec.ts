@@ -26,16 +26,17 @@ test('[task-queue] a live queue shows the pollers of the worker that polls it, a
       taskQueue: scratch.taskQueue,
       taskType: 'workflow',
     };
-    const pollers = async () => {
+    const pollerList = async () => {
       const read = await call('task-queue.section', {
         queue,
         section: 'pollers',
       });
       return (
-        (read.data as { pollers?: unknown[] } | undefined)?.pollers?.length ??
-        -1
+        (read.data as { pollers?: { identity?: string }[] } | undefined)
+          ?.pollers ?? []
       );
     };
+    const pollers = async () => (await pollerList()).length;
     // A worker of the fixture package polls the scratch queue, which no other spec uses.
     const worker = await scratch.worker(scratchBundlePath);
     await expect
@@ -58,6 +59,22 @@ test('[task-queue] a live queue shows the pollers of the worker that polls it, a
     await expect(page.locator('[data-queue-statistics]')).toContainText(
       /poller/,
     );
+    // The row is the scratch worker's own: the identity the server reports for its poller.
+    const identity = (await pollerList()).find(
+      (poller) => poller.identity !== undefined && poller.identity !== '',
+    )?.identity;
+    expect(
+      identity,
+      'the server reports an identity for the poller',
+    ).toBeTruthy();
+    await expect(
+      page
+        .getByRole('table', {
+          name: `Pollers on ${scratch.taskQueue}, workflow`,
+        })
+        .getByRole('row')
+        .filter({ hasText: identity! }),
+    ).not.toHaveCount(0);
 
     // Once the worker is stopped, Temporal reports no recent pollers and the diagnosis says so.
     await worker.stop();

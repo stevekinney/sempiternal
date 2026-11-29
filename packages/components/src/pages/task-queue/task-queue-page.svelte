@@ -316,7 +316,7 @@
       <div class="hold hold-stats">
         <Skeleton height="2.25rem" width="55%" />
         <div class="hold-figures">
-          {#each [0, 1, 2, 3, 4] as item (item)}
+          {#each [0, 1, 2, 3] as item (item)}
             <div class="hold-term">
               <Skeleton height="0.8rem" width="55%" />
               <Skeleton height="1.1rem" width="40%" />
@@ -521,16 +521,17 @@
     block-size: 142px;
   }
   .hold-section-1 {
-    block-size: 251px;
+    block-size: 186px;
   }
   .hold-section-2 {
-    block-size: 171px;
+    block-size: 197px;
   }
   @media (max-width: 1100px) {
     .hold-configuration {
       display: grid;
     }
   }
+  /* The telemetry's two selects stack under 528px of column, which is a phone. */
   @media (max-width: 699px) {
     .hold-stats {
       block-size: 237px;
@@ -545,7 +546,7 @@
       block-size: 271px;
     }
     .hold-section-2 {
-      block-size: 191px;
+      block-size: 217px;
     }
     .hold-poller {
       grid-template-columns: minmax(0, 1fr);
@@ -555,10 +556,10 @@
   /* Under a touch the controls of each section are a finger tall, and a stacked poller's links with them. */
   @media (pointer: coarse) {
     .hold-section-1 {
-      block-size: 283px;
+      block-size: 202px;
     }
     .hold-section-2 {
-      block-size: 185px;
+      block-size: 211px;
     }
   }
   @media (pointer: coarse) and (max-width: 699px) {
@@ -572,7 +573,7 @@
       block-size: 303px;
     }
     .hold-section-2 {
-      block-size: 205px;
+      block-size: 231px;
     }
   }
 </style>

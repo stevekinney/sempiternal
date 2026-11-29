@@ -1013,7 +1013,16 @@ function findViolations(input: {
         if (label === null || !visible(label)) continue;
         // The description sits under what is right above it in its field: the label for a switch,
         // and the control (a select's box) for a field that draws its control before its helper.
-        const above = description.previousElementSibling;
+        let above = description.previousElementSibling;
+        // A live region drawn as a 1px box for assistive technology (a field's empty error, which a
+        // number field draws between its control and its description) is not what is above it.
+        while (
+          above !== null &&
+          above !== label &&
+          (getComputedStyle(above).clip === 'rect(0px, 0px, 0px, 0px)' ||
+            above.getBoundingClientRect().height <= 1)
+        )
+          above = above.previousElementSibling;
         const under =
           above !== null && above !== label && visible(above) ? above : label;
         control = own;

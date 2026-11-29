@@ -125,7 +125,7 @@
           />
         </div>
       </div>
-      <div>
+      <div class="action">
         <Button
           variant="secondary"
           size="md"
@@ -159,7 +159,9 @@
   .ask {
     display: grid;
     gap: var(--cinder-space-4);
-    justify-items: start;
+  }
+  .action {
+    justify-self: start;
   }
   .fields {
     display: flex;

@@ -279,11 +279,6 @@
                   the whole fleet.
                 </Text>{/if}
             </section>
-          {:else if row.state === 'Heartbeat stopped'}
-            <Text as="p" data-worker-no-capacity>
-              Its heartbeat stopped {row.heartbeatAgo}, so it reports no slots,
-              CPU or memory. That is not the same as none free.
-            </Text>
           {:else}
             <Text as="p" data-worker-no-capacity>
               It reports no slots, CPU or memory in its heartbeat. That is not

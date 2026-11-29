@@ -220,7 +220,8 @@
       <div class="field">
         <NumberInput
           id="fleet-replicas"
-          label="Desired replicas, 0 to 10,000"
+          label="Desired replicas"
+          description="A whole number from 0 to 10,000."
           value={desired}
           onValueChange={(next) => (desired = next)}
           {error}
