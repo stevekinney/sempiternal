@@ -47,6 +47,8 @@ Decisions the owner made himself are not listed here. They are recorded in `plan
 - **On a phone the log's type drops the word `execution`.** The title column is narrow, and a clipped type (`Child workflow execution…`) cannot be told from its neighbour; a title that wraps would give rows a height the placeholder cannot know. Alternative: wrap the title to two lines and reserve two lines in every placeholder row.
 - **A closed run's connection reads `Closed after <duration>`.** An open run whose follow ended because the run closed reads `The run has closed` until the run is read again. Alternative: say `Closed` for both.
 
+- **History's gap callout keeps its text exactly, which has no space after a sentence.** In the timeline lens the callout reads `A page of History could not be read.Missing: event #3.Missing: event #9.`: the `{#if index > 0}` block that looked like a separator held only whitespace, which Svelte drops, so it rendered nothing and the compiler warned `Empty block`. The block is removed and the text is unchanged, as the task asked. Alternative: draw the separator the block was meant to be (a space between parts and one before the first `Missing:`), which adds a space the page has never shown.
+
 ## Run failure and payloads
 
 - **A payload is addressed by its event and its place in the event.** `payload.decode` takes a resource and a field path, and the only example in the codebase addresses the workflow start event's input through the execution itself. The page sends the `history-event` resource of the event that holds the payload (the execution and the event id) and the field path the wire names it by: the event's attribute slot (`workflowExecutionStartedEventAttributes`, from the event type), then `input` or `result`, then `payloads` and its index. A host's `resolve` reads that. Alternative: address every payload through the execution, which cannot name an activity's or a signal's payload.
@@ -118,6 +120,10 @@ Decisions the owner made himself are not listed here. They are recorded in `plan
 - **A signal's row says its kind once.** The row's title reads `Signal approve` and the neutral `Signal` badge is gone, because each fact is said once per view and the owner's rule outranks the prototype, which draws both. Departure: `run-payloads-signal-says-its-kind-once`. Alternative: keep the badge and drop the title's prefix.
 - **An encoded payload's stored bytes carry a label.** `Stored bytes, first and last` sits 4px above the excerpt, so the identifier says its kind. Alternative: a labelled row beside the encoding and the size.
 - **Placeholder markup uses neutral words.** The hidden Failure, Payloads and Reset placeholders draw `Message`, `Subject`, `Activity one` and the like in place of the earlier realistic sample words, and `tooling/check-ui-residue.ts` now rejects `chargeCard`, `reserveStock` and `Card declined` in shipped code. Alternative: a fixed-width run of characters.
+
+## Design reference
+
+- **One pin names the approved design, and it moved from 29.3 to 30.1.** `tooling/prototype-reference.json` pins a single prototype for every page. v30.1 carries the run pages of v29.3 and adds the M4 pages, so the pin moved to it, `earlierVersions` lists 29.3, and `tooling/check-design-review.ts` lets the reviews of milestones 1 to 3 keep stating "prototype version 29.3" while milestone 4 and later must state 30.1. The M4 routes gained design rows the v30.1 pages draw that v29.3 did not (a deleted schedule, a version that cannot be deleted yet) and the cited evidence of the changed rows moved to v30.1's files. Alternative: pin a version per route, which keeps each review against the exact prototype it was made from but makes the pin, the manifest and the checker carry a map instead of one version.
 
 ## Menus
 

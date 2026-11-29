@@ -553,9 +553,7 @@
       {#if gap}
         <Callout variant="warning" title="History has a gap">
           A page of History could not be read.{#if lens === 'timeline'}
-            {#each gaps as part, index (part.from)}{#if index > 0}{' '}{/if}{@render missing(
-                part,
-              )}.{/each}{/if}
+            {#each gaps as part (part.from)}{@render missing(part)}.{/each}{/if}
         </Callout>
       {:else if history.connectionError !== undefined}
         <Callout variant="warning" title="New events are no longer followed">
