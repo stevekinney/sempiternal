@@ -474,6 +474,13 @@
     inline-size: min(44rem, 100%);
     min-inline-size: 0;
   }
+  /* The query's Add filter button and the link under it each reach 44px with a touch region that
+     takes no room, so stacked closer than a finger's step the two regions overlap. */
+  @media (pointer: coarse) {
+    .query {
+      row-gap: var(--cinder-space-7);
+    }
+  }
   .buttons {
     display: flex;
     flex-wrap: wrap;

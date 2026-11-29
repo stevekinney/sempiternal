@@ -32,7 +32,7 @@ test('[schedules] a live scratch schedule is listed, triggered, deleted through 
       .getByRole('row')
       .filter({ hasText: scheduleId });
     await expect(row).toBeVisible();
-    await expect(row.getByText('Paused')).toBeVisible();
+    await expect(row.getByText('Paused', { exact: true })).toBeVisible();
     await row.getByRole('link', { name: scheduleId }).click();
     await expect(
       page.getByRole('heading', { level: 1, name: new RegExp(scheduleId) }),
