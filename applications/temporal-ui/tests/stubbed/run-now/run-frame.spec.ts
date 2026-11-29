@@ -42,10 +42,21 @@ test('[run-frame] the header says one status for the run, and every tab says the
     [scenarios.terminated, 'Terminated'],
   ];
   for (const [scenario, word] of words) {
-    await openRun(page, scenario);
+    // Actions reads the reset points, the host's word on each call and the queue's pollers, beside the run.
+    const { handlers: actionHandlers } = actionRun({ run: scenario });
+    await openRun(page, scenario, {
+      handlers: Object.fromEntries(
+        [
+          'workflow.reset-points',
+          'connection.capabilities',
+          'task-queue.section',
+        ].map((operation) => [operation, actionHandlers[operation]!]),
+      ),
+    });
     await expect(header(page)).toContainText(word);
-    // Another tab is inside the same frame, with the same word.
-    await openActions(page, { run: scenario });
+    // Another tab is inside the same frame, with the same word: moved to by its link, so the frame is
+    // the one that was read.
+    await tabs(page).getByRole('link', { name: 'Actions' }).click();
     await expect(page.locator('[data-run-actions]')).toBeVisible();
     await expect(header(page)).toContainText(word);
     await expect(header(page).locator('.cinder-badge')).toHaveCount(1);
