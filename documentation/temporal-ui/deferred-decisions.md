@@ -119,6 +119,10 @@ Decisions the owner made himself are not listed here. They are recorded in `plan
 - **An encoded payload's stored bytes carry a label.** `Stored bytes, first and last` sits 4px above the excerpt, so the identifier says its kind. Alternative: a labelled row beside the encoding and the size.
 - **Placeholder markup uses neutral words.** The hidden Failure, Payloads and Reset placeholders draw `Message`, `Subject`, `Activity one` and the like in place of the earlier realistic sample words, and `tooling/check-ui-residue.ts` now rejects `chargeCard`, `reserveStock` and `Card declined` in shipped code. Alternative: a fixed-width run of characters.
 
+## Menus
+
+- **A menu's item text sits 4px left of its trigger's label.** With Cinder's modern `Dropdown` (COR-2681) the panel's edge lines up with the trigger's edge, which is the owner's choice, and the items inset their text by the panel's own padding, so the text of an item starts 4px to the left of the label on the trigger. It affects the scope switcher's Connection and Namespace menus and the Executions Views and More menus; none of them restyles a `Dropdown` item (the scope switcher's one rule is about the trigger's width). The final review should not flag it. Alternative: move the panel 4px so the item text lines up with the trigger's label, which puts the panel's edge 4px outside the trigger's.
+
 ## Test runs
 
 - **`test:browser` is red on a host under heavy load, and green when quiet.** At load average 300 the full run failed 46 tests on `data-temporal-ui-hydrated` timeouts (5 s) and on the 240 s live-server start, across pages M3 did not touch (Executions, Connections, Project status). The 44 stubbed and visual failures passed together at 2 workers, and the live project passed alone (37 of 37). Earlier reviewers reproduced the same shape on a control build of the base. No timeout was raised. Alternative: split the long navigation-loop tests into one test per scenario, or run `test:browser` with fewer workers.
