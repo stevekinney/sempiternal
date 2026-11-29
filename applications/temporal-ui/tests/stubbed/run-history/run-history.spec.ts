@@ -86,6 +86,13 @@ test('[run-history] a History gap is shown, not hidden, and each fact of it is s
   expect(text.match(/following/gi)).toHaveLength(1);
   expect(text.match(/\bgap\b/gi)).toHaveLength(1);
   await expect(page.getByText('Not following new events')).toBeVisible();
+  // The gap is an out-of-date connection with its own label, never a stale one.
+  await expect(
+    page.locator('[data-cinder-status="out-of-date"]', {
+      hasText: 'Not following new events',
+    }),
+  ).toBeVisible();
+  await expect(page.locator('[data-cinder-status="stale"]')).toHaveCount(0);
   await expect(
     page.getByText('Following new events', { exact: true }),
   ).toHaveCount(0);
@@ -480,6 +487,11 @@ test('[run-history] the connection says closed for a closed run and that it is n
   await expect(page.getByText('Not following new events')).toHaveCount(0);
   await openHistory(page, { status: 'running', omit: [4] });
   await expect(page.getByText('Not following new events')).toBeVisible();
+  await expect(
+    page.locator('[data-cinder-status="out-of-date"]', {
+      hasText: 'Not following new events',
+    }),
+  ).toBeVisible();
   await expect(page.getByText(/^Closed after /)).toHaveCount(0);
 });
 

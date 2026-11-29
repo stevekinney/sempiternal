@@ -207,13 +207,16 @@
   });
   const indicator = $derived.by(
     (): {
-      status: 'live' | 'closed' | 'stale' | 'out-of-date';
+      status: 'live' | 'closed' | 'out-of-date';
       label: string;
     } => {
       // The connection line says only whether new events arrive. What is missing, and where, is
       // said once, by the callout and by the break in the log.
+      // `out-of-date` is Cinder's word for a connection whose retries have stopped with the last data
+      // still shown (`connection-indicator.types.ts`), which is what a gap is: the page stopped
+      // following and says what it has.
       if (gap && !closed)
-        return { status: 'stale', label: 'Not following new events' };
+        return { status: 'out-of-date', label: 'Not following new events' };
       if (history.connectionError !== undefined)
         return {
           status: 'out-of-date',
