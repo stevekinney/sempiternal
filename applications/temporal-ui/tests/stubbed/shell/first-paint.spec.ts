@@ -231,9 +231,11 @@ async function open(
   baseURL: string,
   phone: boolean,
   script: boolean,
+  colorScheme: 'light' | 'dark' = 'light',
 ): Promise<BrowserContext> {
   const context = await browser.newContext({
     baseURL,
+    colorScheme,
     viewport: phone
       ? { width: 390, height: 844 }
       : { width: 1280, height: 800 },
@@ -249,18 +251,20 @@ async function open(
   return context;
 }
 
-for (const [name, phone] of [
-  ['390 px touch', true],
-  ['1280 px', false],
+// Dark is read at 390 as well, where every table is stacked from the first paint.
+for (const [name, phone, scheme] of [
+  ['390 px touch', true, 'light'],
+  ['390 px touch in dark', true, 'dark'],
+  ['1280 px', false, 'light'],
 ] as const) {
   test.describe(`first paint with JavaScript off at ${name}`, () => {
     for (const path of paths) {
-      test(`[shell] ${path} first paints the layout it hydrates to`, async ({
+      test(`[shell] ${path} first paints the layout it hydrates to${scheme === 'dark' ? ' in dark' : ''}`, async ({
         browser,
       }, info) => {
         const baseURL = String(info.project.use.baseURL);
-        const server = await open(browser, baseURL, phone, false);
-        const hydrated = await open(browser, baseURL, phone, true);
+        const server = await open(browser, baseURL, phone, false, scheme);
+        const hydrated = await open(browser, baseURL, phone, true, scheme);
         try {
           const first = await server.newPage();
           await visitServerRendered(first, path);

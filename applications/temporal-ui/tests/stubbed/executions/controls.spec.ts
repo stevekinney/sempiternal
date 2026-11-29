@@ -888,6 +888,67 @@ test.describe('hydration does not move the page', () => {
   });
 });
 
+test.describe('the placeholder holds the loaded rows at every width, with and without a touch screen', () => {
+  for (const touch of [false, true]) {
+    for (const width of [390, 768, 1280]) {
+      test.describe(`${width}px, ${touch ? 'touch' : 'pointer'}`, () => {
+        test.use({
+          viewport: { width, height: 900 },
+          hasTouch: touch,
+          isMobile: touch && width < 768,
+        });
+        test(`[executions] the placeholder's first row and the loaded first row start at the same place and are as tall, and so are the second rows, at ${width}px with ${touch ? 'a touch screen' : 'a pointer'}`, async ({
+          page,
+        }) => {
+          const release = hold();
+          const answer = searchPages([orders(25)])['workflow.search'];
+          if (answer === undefined)
+            throw new Error('No workflow.search handler');
+          await installGatewayStub(
+            page,
+            baseHandlers({
+              'workflow.search': async (input) => {
+                await release.released;
+                return answer(input);
+              },
+            }),
+          );
+          await visit(page, path);
+          await expect(
+            page.getByRole('table', { name: 'Loading workflow runs' }),
+          ).toBeVisible();
+          const rows = (selector: string) =>
+            page.evaluate((value) => {
+              const found = [...document.querySelectorAll(value)].slice(0, 2);
+              return found.map((row) => {
+                const box = row.getBoundingClientRect();
+                return { top: box.top, height: box.height };
+              });
+            }, selector);
+          const placeholder = await rows(
+            '[data-state-gate="loading"] tbody tr',
+          );
+          release.release();
+          await expect(rowCount(page)).toHaveCount(25);
+          const loaded = await rows('.cinder-table__body .cinder-table__row');
+          expect(placeholder).toHaveLength(2);
+          expect(loaded).toHaveLength(2);
+          for (const index of [0, 1]) {
+            expect(
+              Math.abs(placeholder[index]!.height - loaded[index]!.height),
+              `row ${index + 1}: placeholder ${placeholder[index]!.height}px, loaded ${loaded[index]!.height}px`,
+            ).toBeLessThanOrEqual(0.5);
+            expect(
+              Math.abs(placeholder[index]!.top - loaded[index]!.top),
+              `row ${index + 1}: at ${placeholder[index]!.top}px loading, ${loaded[index]!.top}px loaded`,
+            ).toBeLessThanOrEqual(0.5);
+          }
+        });
+      });
+    }
+  }
+});
+
 test.describe('at every width', () => {
   for (const width of [320, 390, 768, 1280, 1920]) {
     for (const colorScheme of ['light', 'dark'] as const) {

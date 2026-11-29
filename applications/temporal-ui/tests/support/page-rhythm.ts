@@ -38,7 +38,11 @@
 //                  the same heading or cell (Workflow, Namespace, Workflow ID), so a bare monospace
 //                  title fails. A status badge drawn beside a title sits level with the identifier,
 //                  never with the kind line above it, and an Event number (#2) has the word Event
-//                  beside it. Measured at 390 and 1280.
+//                  beside it. A table cell counts as a title only where its table is stacked (its
+//                  header clipped to 1px), because Cinder writes the title mark into every `fit`
+//                  table and a wide table's header already names the kind; that a table that must
+//                  stack does stack at 390 is held by `first-paint.spec.ts` (`table.stacked`).
+//                  Measured at 390 and 1280.
 //
 //   R8 once:       a count or an identifier shown in the rail is not shown again in the trail above
 //                  the page or in its prose, and a bare count in the rail is not the number of
@@ -697,7 +701,8 @@ function findViolations(input: {
   if (rules.includes('R7')) {
     // A table cell is a title only where its table is stacked (its header is out of the layout,
     // clipped to 1px). Cinder writes `data-cinder-stack-title` into the server's HTML of every
-    // `fit` table, wide or not, and a wide table's header names the kind of its row headers.
+    // `fit` table, wide or not, and a wide table's header names the kind of its row headers. A table
+    // that wrongly fails to stack at 390 is caught by `table.stacked` in `first-paint.spec.ts`.
     const stackedTitle = (element: Element) => {
       const header = element.closest('table')?.querySelector(':scope > thead');
       return header !== null && header !== undefined
