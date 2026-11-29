@@ -695,9 +695,23 @@ function findViolations(input: {
 
   // R7: a title that is an identifier says what kind of thing it names.
   if (rules.includes('R7')) {
+    // A table cell is a title only where its table is stacked (its header is out of the layout,
+    // clipped to 1px). Cinder writes `data-cinder-stack-title` into the server's HTML of every
+    // `fit` table, wide or not, and a wide table's header names the kind of its row headers.
+    const stackedTitle = (element: Element) => {
+      const header = element.closest('table')?.querySelector(':scope > thead');
+      return header !== null && header !== undefined
+        ? header.getBoundingClientRect().width <= 1
+        : false;
+    };
     const titles = [
       ...main.querySelectorAll('h1, [data-cinder-stack-title]'),
-    ].filter((element) => visible(element) && inColumn(element, 'R7'));
+    ].filter(
+      (element) =>
+        visible(element) &&
+        inColumn(element, 'R7') &&
+        (element.tagName === 'H1' || stackedTitle(element)),
+    );
     for (const title of titles) {
       const words: { text: string; mono: boolean }[] = [];
       const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
