@@ -487,6 +487,10 @@ export function createAdministrationOperations(
         input.requestId,
       );
     }),
-    ...createBatchOperations({ connection, workflowService: rpc }, identity),
+    ...createBatchOperations(
+      { connection, workflowService: rpc },
+      identity,
+      encode,
+    ),
   ];
 }
