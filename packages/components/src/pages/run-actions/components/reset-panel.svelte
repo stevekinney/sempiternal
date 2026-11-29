@@ -52,9 +52,9 @@
   const placeholderEffects = {
     kept: 2,
     rerun: [
-      { kind: 'activity' as const, name: 'reserveStock' },
-      { kind: 'activity' as const, name: 'chargeCard' },
-      { kind: 'timer' as const, name: 'cooldown' },
+      { kind: 'activity' as const, name: 'Activity one' },
+      { kind: 'activity' as const, name: 'Activity two' },
+      { kind: 'timer' as const, name: 'Timer' },
     ],
   };
   let placeholderChoice = $state('3');

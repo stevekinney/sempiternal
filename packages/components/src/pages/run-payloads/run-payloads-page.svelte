@@ -224,16 +224,15 @@
     setAttempt(payload.id, undefined);
   };
 
-  // What a row says about its payload besides its name: a payload still encoded, or a signal. A row
+  // What a row says about its payload besides its name: a payload still encoded. A signal says its
+  // kind once, in its title (`Signal approve`), and draws no badge for it. A row
   // with nothing to say passes no badge slot at all, because Cinder draws an empty one a line tall.
   const badgeOf = (item: RecordedPayload) =>
     item.reading.state === 'encoded'
       ? item.reading.encrypted
         ? 'Encrypted'
         : 'Encoded'
-      : item.signal
-        ? 'Signal'
-        : undefined;
+      : undefined;
   const count = $derived(
     `${payloads.length} ${payloads.length === 1 ? 'payload' : 'payloads'} in this run`,
   );
@@ -273,11 +272,7 @@
 {/snippet}
 
 {#snippet badge(item: RecordedPayload)}
-  {#if badgeOf(item) === 'Signal'}
-    <Badge size="sm" variant="neutral">Signal</Badge>
-  {:else}
-    <Badge size="sm" variant="warning">{badgeOf(item)}</Badge>
-  {/if}
+  <Badge size="sm" variant="warning">{badgeOf(item)}</Badge>
 {/snippet}
 
 {#snippet title(item: RecordedPayload)}

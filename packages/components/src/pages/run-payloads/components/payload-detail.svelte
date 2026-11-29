@@ -125,12 +125,10 @@
           />
         </div>
       {:else}
-        <code
-          class="ciphertext"
-          title="The first and last bytes the server stores"
-        >
-          {excerpt}
-        </code>
+        <div class="stored">
+          <span class="stored-label">Stored bytes, first and last</span>
+          <code class="ciphertext">{excerpt}</code>
+        </div>
         {#if attempt?.state === 'decoding'}
           <InlineLoading
             status="active"
@@ -222,6 +220,15 @@
     display: grid;
     gap: var(--cinder-space-3);
     justify-items: stretch;
+  }
+  .stored {
+    display: grid;
+    gap: var(--cinder-space-1);
+    min-inline-size: 0;
+  }
+  .stored-label {
+    font-size: var(--cinder-text-xs);
+    color: var(--cinder-text-muted);
   }
   .ciphertext {
     font-size: 0.9em;

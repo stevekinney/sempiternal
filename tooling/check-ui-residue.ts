@@ -16,6 +16,11 @@ export const residuePatterns: { name: string; pattern: RegExp }[] = [
   { name: 'sample identifier', pattern: /\bsample[A-Z]\w*/ },
   { name: 'prototype data file', pattern: /data\.json/ },
   { name: 'route notes', pattern: /route-notes/ },
+  // Placeholder markup is drawn hidden and measures the loaded page; its words carry no domain meaning.
+  {
+    name: 'domain sample word',
+    pattern: /\b(?:chargeCard|reserveStock|Card declined)\b/,
+  },
   { name: 'hash deep link builder', pattern: /\bdeepLink\(/ },
   { name: 'uncaptured run', pattern: /\bUncapturedRun\b/ },
   { name: 'chain workflow id', pattern: /\bchainWorkflowId\b/ },

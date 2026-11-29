@@ -667,6 +667,10 @@
       "summary": "The open payload's link to its event reads `See it in the History`, and the list row says the event's number, because the rhythm guard (R8) holds an Event number to one place in the view. The prototype prints `Event #N` in the row and again in the detail."
     },
     {
+      "id": "run-payloads-signal-says-its-kind-once",
+      "summary": "A signal's row says its kind once, in its title (`Signal approve`), and draws no `Signal` badge beside it, because the owner's rule is that each fact is said once per view. The prototype draws both."
+    },
+    {
       "id": "run-payloads-too-large-follows-a-size-limit",
       "summary": "A payload over 64 KiB is never drawn inline, whether it was recorded that way or the codec returned it: the callout names its size and links to the event that holds it. The prototype shows that state as one of the example outcomes of decoding."
     },

@@ -20,6 +20,10 @@ const cases: Record<string, { positive: string; negative: string }> = {
     positive: "import n from './route-notes.svelte'",
     negative: 'const notes = routeNotes;',
   },
+  'domain sample word': {
+    positive: "message: 'Card declined',",
+    negative: "message: 'Message',",
+  },
   'hash deep link builder': {
     positive: 'const href = deepLink(id);',
     negative: 'const href = buildLink(id);',

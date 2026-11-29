@@ -27,7 +27,7 @@
     field: 'input',
     index: 0,
     prefix: 'Input to',
-    subject: 'reserveStock',
+    subject: 'Subject',
     kind: 'Input',
     signal: false,
     payload: {},
@@ -35,7 +35,7 @@
     reading: {
       state: 'plain',
       encoding: 'json/plain',
-      value: { step: 1 },
+      value: { value: 1 },
     },
   };
   const noop = () => undefined;
@@ -58,7 +58,7 @@
           <div class="hold">
             <div class="held">
               <SelectableRow density="condensed">
-                {#snippet title()}Input to <code>reserveStock</code>{/snippet}
+                {#snippet title()}Input to <code>Subject</code>{/snippet}
                 {#snippet description()}Event <code>#{row + 1}</code>{/snippet}
               </SelectableRow>
             </div>
@@ -72,7 +72,7 @@
         <GroupedList aria-label="Loading payloads">
           {#each { length: rows } as _, row (row)}
             <GroupedListItem chevron>
-              {#snippet title()}Input to <code>reserveStock</code>{/snippet}
+              {#snippet title()}Input to <code>Subject</code>{/snippet}
               {#snippet subtitle()}Event <code>#{row + 1}</code>{/snippet}
             </GroupedListItem>
           {/each}
@@ -90,7 +90,7 @@
           ondecode={noop}
           onhide={noop}
         >
-          {#snippet heading()}Input to <code>reserveStock</code>{/snippet}
+          {#snippet heading()}Input to <code>Subject</code>{/snippet}
         </PayloadDetail>
       </div>
       <div class="cover"><Skeleton height="100%" width="100%" /></div>

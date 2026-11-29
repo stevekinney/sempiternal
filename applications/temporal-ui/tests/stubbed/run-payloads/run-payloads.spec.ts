@@ -133,6 +133,10 @@ test('[run-payloads] an encrypted payload stays encoded until Decode with codec 
   await expect(detail(page).locator('.ciphertext')).toHaveText(
     '8f3a9c01d4e7b2a9…7c41e9',
   );
+  // The bytes carry their kind: a label says they are what the server stores.
+  await expect(detail(page).locator('.stored-label')).toHaveText(
+    'Stored bytes, first and last',
+  );
   await expect(page.locator('.cinder-payload-inspector')).toHaveCount(0);
   await expect(decodeButton(page)).toBeEnabled();
   // Seeing it, switching away and back, and reading the page sent nothing.
