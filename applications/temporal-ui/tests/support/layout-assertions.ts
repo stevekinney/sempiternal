@@ -14,6 +14,13 @@ export type OverlapOptions = {
    * check at the top of the page asks is excused, and the full check is always made there.
    */
   dockedBarOnly?: boolean;
+  /**
+   * A selector for an open panel that floats over the page by design (a non-modal popover). Only
+   * the controls the panel holds are asked about overlap: what sits under the panel is covered on
+   * purpose, and the panel's own contents are still measured. The other checks (sideways scroll,
+   * clipped text, charts) keep covering the whole page.
+   */
+  within?: string;
 };
 
 /** Runs in the page: returns a description of every layout problem it finds. */
@@ -34,12 +41,17 @@ function findProblems(options: OverlapOptions = {}): Finding[] {
   const modal = document.querySelector(
     'dialog[open][data-cinder-modal="true"]',
   );
+  const scope =
+    options.within === undefined
+      ? null
+      : document.querySelector(options.within);
   const interactive = [
     ...document.querySelectorAll(
       'a[href], button, input, select, textarea, [role="button"], [role="link"], [tabindex]:not([tabindex="-1"])',
     ),
   ].filter((element) => {
     if (modal !== null && !modal.contains(element)) return false;
+    if (scope !== null && !scope.contains(element)) return false;
     const rectangle = element.getBoundingClientRect();
     const style = getComputedStyle(element);
     return (

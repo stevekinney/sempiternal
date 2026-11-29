@@ -131,6 +131,12 @@ export type TouchTargetOptions = {
   fixture?: (page: Page) => Promise<void>;
   /** A locator the page must show before it is measured. */
   ready?: (page: Page) => Promise<void>;
+  /**
+   * For a state with an open panel that floats over the page by design: a selector for the panel.
+   * The overlap check then asks about the controls the panel holds, and not about the page under
+   * it. Without it the overlap check covers the whole page.
+   */
+  overlapWithin?: string;
 };
 
 /**
@@ -143,6 +149,7 @@ export function defineTouchTargetChecks({
   path,
   fixture,
   ready,
+  overlapWithin,
 }: TouchTargetOptions): void {
   // Every route that is measured for touch is measured for its rhythm, so a route cannot get one
   // check without the other.
@@ -167,7 +174,10 @@ export function defineTouchTargetChecks({
           await expect(page.locator('main')).toBeVisible();
           // The layout is measured before the touch walk, which scrolls each control into view and
           // leaves the sticky header over whatever is under it.
-          await assertNoOverlap(page);
+          await assertNoOverlap(
+            page,
+            overlapWithin === undefined ? undefined : { within: overlapWithin },
+          );
           await assertTouchTargets(page);
           // Kept under test-results/ so the touch layout is read, not only measured.
           await scrollPage(page, 'top');

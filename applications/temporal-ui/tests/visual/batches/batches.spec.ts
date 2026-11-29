@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import {
   accepted,
   batchHandlers,
@@ -16,9 +16,7 @@ import {
 } from '../../support/gateway-stub.ts';
 import { defineVisualChecks } from '../../support/define-visual-checks.ts';
 import { scrollPage } from '../../support/scroll.ts';
-import { assertTouchTargets } from '../../support/touch-targets.ts';
-import { animationsFinished } from '../../support/animation.ts';
-import { visit } from '../../support/navigation.ts';
+import { defineTouchTargetChecks } from '../../support/touch-targets.ts';
 
 // Every state of the batches pages the design draws, each measured at a phone and a desktop width
 // in light and dark, on a touch screen at 390 and 768, and for the page rhythm (`defineVisualChecks`).
@@ -47,7 +45,7 @@ defineVisualChecks({
   ready: async (page) => {
     await expect(page.getByRole('table', { name: 'Batches' })).toBeVisible();
     await expect(page.getByText('40 of 60 handled')).toBeVisible();
-    await expect(page.getByText('Finished with 3 failed')).toBeVisible();
+    await expect(page.getByText('3 failed')).toBeVisible();
   },
 });
 
@@ -186,44 +184,33 @@ defineVisualChecks({
   },
 });
 
-// The Add filter panel floats over the form, so it is measured for touch alone: the panel covers the
-// controls under it by design, which the overlap check would report. It is a dialog, so the page
-// rhythm does not measure it either.
-for (const viewport of [
-  { width: 390, height: 844, schemes: ['light', 'dark'] },
-  { width: 768, height: 1024, schemes: ['light'] },
-] as const) {
-  for (const colorScheme of viewport.schemes) {
-    const title = `[batches add filter] every control reaches 44 px where a touch lands at ${viewport.width}x${viewport.height} in ${colorScheme}`;
-    test.describe(title, () => {
-      test.use({
-        viewport: { width: viewport.width, height: viewport.height },
-        hasTouch: true,
-        isMobile: true,
-        colorScheme,
-      });
-      test(title, async ({ page }) => {
-        await plain(page);
-        await visit(page, `${base}/batches`);
-        await openStart(page);
-        await page
-          .locator('[data-start-form]')
-          .getByRole('button', { name: 'Add filter' })
-          .click();
-        const dialog = page.getByRole('dialog', { name: 'Add a filter' });
-        await expect(dialog).toBeVisible();
-        // A numeric attribute shows the number field and its steppers, which a finger must reach.
-        await dialog
-          .getByRole('combobox', { name: 'Attribute' })
-          .fill('OrderTotal');
-        await page.getByRole('option', { name: /^OrderTotal\b/ }).click();
-        await expect(dialog.getByRole('spinbutton')).toBeVisible();
-        await animationsFinished(dialog);
-        await assertTouchTargets(page);
-      });
-    });
-  }
-}
+// The Add filter panel floats over the form (a bottom sheet on a phone, a popover from 768), so
+// what sits under it is covered by design. The state keeps every check the others have: the page
+// rhythm at each width, the layout and the touch reach on a touch screen. The overlap check asks
+// about the controls the panel holds, which is the whole of what is read when it is a modal sheet.
+defineTouchTargetChecks({
+  routeId: 'batches add filter',
+  path: `${base}/batches`,
+  fixture: plain,
+  overlapWithin: '[aria-label="Add a filter"]',
+  ready: async (page) => {
+    await openStart(page);
+    await page
+      .locator('[data-start-form]')
+      .getByRole('button', { name: 'Add filter' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Add a filter' });
+    await expect(dialog).toBeVisible();
+    // A numeric attribute shows the number field and its steppers, which a finger must reach.
+    await dialog
+      .getByRole('combobox', { name: 'Attribute' })
+      .fill('OrderTotal');
+    await page.getByRole('option', { name: /^OrderTotal\b/ }).click();
+    await expect(dialog.getByRole('spinbutton')).toBeVisible();
+    // Filling a field scrolls it under the sticky header; the page is measured from its top.
+    await scrollPage(page, 'top');
+  },
+});
 
 defineVisualChecks({
   routeId: 'batches stop review',

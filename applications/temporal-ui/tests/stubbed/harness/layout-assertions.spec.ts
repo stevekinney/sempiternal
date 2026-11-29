@@ -22,6 +22,30 @@ test('assertNoOverlap fails for two overlapping buttons', async ({ page }) => {
   await expect(assertNoOverlap(page)).rejects.toThrow(/overlapping controls/);
 });
 
+test('assertNoOverlap with a panel scope ignores what sits under the panel and still measures the panel', async ({
+  page,
+}) => {
+  const under =
+    '<button style="position:absolute;left:10px;top:10px;width:120px;height:40px">Under</button>';
+  const panel = (inner: string) =>
+    `<div id="panel" style="position:absolute;left:0;top:0;width:300px;height:200px">${inner}</div>`;
+  // A button under the panel is covered by design: the panel's own contents do not touch it.
+  await page.setContent(
+    `<main>${under}${panel('<button style="position:absolute;left:60px;top:20px;width:100px;height:40px">Add</button>')}</main>`,
+  );
+  await expect(assertNoOverlap(page)).rejects.toThrow(/overlapping controls/);
+  await assertNoOverlap(page, { within: '#panel' });
+  // Two controls inside the panel that overlap each other still fail.
+  await page.setContent(
+    `<main>${under}${panel(
+      '<button style="position:absolute;left:160px;top:100px;width:100px;height:40px">One</button><button style="position:absolute;left:200px;top:110px;width:100px;height:40px">Two</button>',
+    )}</main>`,
+  );
+  await expect(assertNoOverlap(page, { within: '#panel' })).rejects.toThrow(
+    /overlapping controls/,
+  );
+});
+
 // A phone viewport is laid out at 980px without a viewport tag, which makes a short page fit; the
 // pages below carry the tag and are taller than any screen, so they scroll.
 const sticky =
