@@ -1,8 +1,9 @@
-// The one place that names the approved design. Prototype version 29.3 is the single design for
-// every page; the snapshot tool, the design-review checker and anything else that reads the
+// The one place that names the approved design. Prototype version 30.1 is the single design for
+// every page (it carries the run pages of version 29.3 unchanged apart from the shared rules in its
+// change notes, and adds the milestone 4 pages; the frozen `src/` of 29.3 stays committed as history); the snapshot tool, the design-review checker and anything else that reads the
 // prototype take its location and its version from `tooling/prototype-reference.json` through this
 // module, so there is nothing to keep in step. The frozen `src/` is committed under
-// `documentation/temporal-ui/prototype-v29.3`, so the pin does not depend on a temporary directory
+// `documentation/temporal-ui/prototype-v30.1`, so the pin does not depend on a temporary directory
 // that a reboot or a cleanup can remove. `TEMPORAL_UI_PROTOTYPE_DIRECTORY` replaces the
 // location for one run (a checkout somewhere else); it never replaces the version, and the digest
 // below still has to match, so a different prototype cannot be read by accident.
@@ -12,8 +13,10 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 
 export type PrototypeReference = {
-  /** The approved design version, such as `29.3`. */
+  /** The approved design version, such as `30.1`. */
   version: string;
+  /** Earlier approved versions that the reviews of milestones 1 to 3 were made against and still state. */
+  earlierVersions?: string[];
   /** Where the frozen prototype's `src/` lives: a path from the repository root, or an absolute path. */
   directory: string;
   /** A digest of every file under `src/`, so an edited or replaced prototype is noticed. */
@@ -43,6 +46,7 @@ export function loadReference(path = referencePath): PrototypeReference {
 
 const reference = loadReference();
 export const prototypeVersion = reference.version;
+export const earlierPrototypeVersions = reference.earlierVersions ?? [];
 export const prototypeDirectory = reference.directory;
 export const prototypeSourceDigest = reference.sourceDigest;
 

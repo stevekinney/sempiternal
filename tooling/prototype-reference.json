@@ -1,5 +1,6 @@
 {
-  "version": "29.3",
-  "directory": "documentation/temporal-ui/prototype-v29.3",
-  "sourceDigest": "74f873aa87662c267be6aa9ce3b43b37da39d4e813b73bbce3776ed41ba54520"
+  "version": "30.1",
+  "directory": "documentation/temporal-ui/prototype-v30.1",
+  "sourceDigest": "f39157aed27c8fa55255339300da33892e12036ce1ac37a14beb99795d5714b5",
+  "earlierVersions": ["29.3"]
 }

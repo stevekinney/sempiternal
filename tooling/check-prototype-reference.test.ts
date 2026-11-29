@@ -17,9 +17,10 @@ function prototype(routes: string): string {
   return directory;
 }
 
-test('the pinned reference names version 29.3, a location and a digest', () => {
+test('the pinned reference names version 30.1, a location and a digest', () => {
   const reference = loadReference();
-  assert.equal(reference.version, '29.3');
+  assert.equal(reference.version, '30.1');
+  assert.deepEqual(reference.earlierVersions, ['29.3']);
   assert.notEqual(reference.directory, '');
   assert.match(reference.sourceDigest, /^[0-9a-f]{64}$/);
 });

@@ -8,16 +8,19 @@
 // this proves it was completed and recorded: no row is missing a verdict, no row id is unknown, and
 // no departure is outside `packages/components/accepted-departures.json`.
 //
-// Every review file also states the design it was checked against, as "prototype version 29.3", and
+// Every review file also states the design it was checked against, as "prototype version 30.1", and
 // that version is the one `tooling/prototype-reference.json` pins. A file that states no version,
 // or any other one ("prototype version 28", "design version 28"), fails. A review made against an
 // earlier version says so another way ("checked against v28") and still states the approved one.
+// The reviews of milestones 1 to 3 were recorded while version 29.3 was approved, and the pin lists
+// it under `earlierVersions`, so they keep stating it; the review of milestone 4 and every later
+// one states the pinned version.
 //
 // Usage: node tooling/check-design-review.ts --routes <ids|none> [--root <repository root>]
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { prototypeVersion } from './prototype-reference.ts';
+import { earlierPrototypeVersions, prototypeVersion } from './prototype-reference.ts';
 import {
   loadDepartureIds,
   loadManifest,
@@ -54,9 +57,16 @@ export function statedVersions(text: string): string[] {
   ].map((match) => match[1] ?? '');
 }
 
+/** Milestones 1 to 3 were reviewed before the pin moved to version 30.1. */
+function reviewedBeforeThePinMoved(name: string): boolean {
+  const number = /^m(\d+)$/.exec(name)?.[1];
+  return number !== undefined && Number(number) <= 3;
+}
+
 export function checkReviewVersions(
   repositoryRoot: string,
   expected: string,
+  earlier: string[] = earlierPrototypeVersions,
 ): string[] {
   const evidence = join(repositoryRoot, 'documentation/temporal-ui/evidence');
   if (!existsSync(evidence)) return [];
@@ -66,10 +76,13 @@ export function checkReviewVersions(
     if (!entry.isDirectory() || !existsSync(path)) continue;
     const label = `${entry.name}/design-review.md`;
     const stated = statedVersions(readFileSync(path, 'utf8'));
-    if (!stated.includes(expected))
+    const allowed = reviewedBeforeThePinMoved(entry.name)
+      ? [expected, ...earlier]
+      : [expected];
+    if (!stated.some((version) => allowed.includes(version)))
       problems.push(`${label} does not state "prototype version ${expected}"`);
     for (const version of new Set(stated))
-      if (version !== expected)
+      if (!allowed.includes(version))
         problems.push(
           `${label} states version ${version}, and the approved design is prototype version ${expected}`,
         );

@@ -341,7 +341,7 @@
           "text": "Tasks are waiting and nothing is polling",
           "evidence": {
             "file": "pages/task-queue.svelte",
-            "needle": "statusLabel=\"Stuck\""
+            "needle": "Open runs on this queue make no progress until a worker polls it"
           }
         },
         {
@@ -349,7 +349,7 @@
           "text": "Pollers keep up with the queue",
           "evidence": {
             "file": "pages/task-queue.svelte",
-            "needle": "statusLabel=\"Healthy\""
+            "needle": "'pollers'}, last poll"
           }
         }
       ],
@@ -362,7 +362,7 @@
           "text": "The order at the head of the queue and its decision",
           "evidence": {
             "file": "pages/domain-view.svelte",
-            "needle": "waiting ${head.waiting}"
+            "needle": "statusLabel={`Waiting ${head.waiting}`}"
           }
         }
       ],
@@ -420,7 +420,7 @@
           "text": "A schedule whose recent runs failed",
           "evidence": {
             "file": "pages/schedules.svelte",
-            "needle": "runs failed`}"
+            "needle": "'runs'} failed."
           }
         },
         {
@@ -428,7 +428,15 @@
           "text": "A healthy or paused schedule shows its next run",
           "evidence": {
             "file": "pages/schedules.svelte",
-            "needle": "statusLabel={selected.state}"
+            "needle": "Next run <strong>{selected.next} UTC</strong>"
+          }
+        },
+        {
+          "id": "deleted-schedule",
+          "text": "A deleted schedule says Temporal no longer lists it",
+          "evidence": {
+            "file": "pages/schedules.svelte",
+            "needle": "was deleted`}"
           }
         }
       ],
@@ -453,16 +461,16 @@
           "id": "receipts-not-configured",
           "text": "The host has no receipt store for batches",
           "evidence": {
-            "file": "pages/batches.svelte",
-            "needle": "Batch receipts are not configured here"
+            "file": "components/batch-receipt.svelte",
+            "needle": "This host keeps no write receipts"
           }
         },
         {
           "id": "repeated-request-refused",
           "text": "A repeated start or stop request is refused by the receipt store",
           "evidence": {
-            "file": "pages/batches.svelte",
-            "needle": "in namespace <code>default</code>"
+            "file": "sample-operator.ts",
+            "needle": "The host refuses to send it again until you reconcile"
           }
         },
         {
@@ -526,6 +534,19 @@
           "evidence": {
             "file": "pages/run-payloads.svelte",
             "needle": "This payload is too large to show here"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    "deployments": {
+      "codedStates": [
+        {
+          "id": "version-cannot-be-deleted-yet",
+          "text": "A version that still takes runs or has pinned runs cannot be deleted yet",
+          "evidence": {
+            "file": "pages/deployments.svelte",
+            "needle": "cannot be deleted yet`}"
           }
         }
       ],

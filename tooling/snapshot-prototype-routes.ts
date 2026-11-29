@@ -1,6 +1,6 @@
 // Writes `packages/components/route-manifest.json` from the read-only prototype, or with
 // `--check` re-reads the prototype and compares it with the committed manifest. The prototype
-// is the one pinned in `tooling/prototype-reference.json` (prototype version 29.3, with a digest of
+// is the one pinned in `tooling/prototype-reference.json` (prototype version 30.1, with a digest of
 // its source, so a different prototype is refused); `TEMPORAL_UI_PROTOTYPE_DIRECTORY` moves the
 // location for one run. It is read, never written, and the manifest records the version it came
 // from.
