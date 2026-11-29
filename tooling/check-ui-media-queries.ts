@@ -31,6 +31,11 @@ export const allowedUses: Record<string, AllowedUse> = {
     reason:
       'closes the navigation drawer when the window grows past the width where the pages stand in the menu; the sidebar, menu button and review room are CSS',
   },
+  'packages/components/src/pages/task-queue/components/fleet-scaling.svelte': {
+    kind: 'after-hydration',
+    reason:
+      'the fleet review is opened by a person, so it never renders on the server; its drawer is a bottom sheet or a side panel by the width at that moment',
+  },
   'packages/components/src/components/plan-review.svelte': {
     kind: 'after-hydration',
     reason:

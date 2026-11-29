@@ -23,6 +23,8 @@ export const statusTones: Readonly<Record<string, Tone>> = {
   'Not yet observed': 'info',
   'This cluster': 'accent',
   Deleting: 'warning',
+  'Shutting down': 'warning',
+  'Shut down': 'neutral',
   Paused: 'warning',
   Draining: 'warning',
   Unknown: 'warning',
