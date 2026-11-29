@@ -187,10 +187,9 @@ async function layoutOf(page: Page): Promise<Layout> {
 }
 
 /**
- * Pairs of controls whose boxes intersect. A Cinder table's phone form is chosen in script, so
- * its server HTML is the wide table and may clip its own cells until hydration
- * (documentation/temporal-ui/cinder-changes.md); controls painting over each other is the fault
- * the first paint must never have.
+ * Pairs of controls whose boxes intersect. A Cinder table chooses its phone form in CSS, so its
+ * server HTML is already stacked; controls painting over each other (a wide table clipped by its
+ * card, say) is the fault the first paint must never have.
  */
 async function overlappingControls(page: Page): Promise<string[]> {
   return page.evaluate(() => {

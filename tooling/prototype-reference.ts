@@ -1,6 +1,8 @@
 // The one place that names the approved design. Prototype version 30.1 is the single design for
-// every page (it carries the run pages of version 29.3 unchanged apart from the shared rules in its
-// change notes, and adds the milestone 4 pages; the frozen `src/` of 29.3 stays committed as history); the snapshot tool, the design-review checker and anything else that reads the
+// every page. It carries the run pages of version 29.3 with no change to their source, adds the
+// milestone 4 pages, and makes a few shared changes that its change notes list (most are opt-in; the
+// plan review's failure line, the capacity clock's zone and Executions' batch link are not). The
+// frozen `src/` of 29.3 stays committed as history; the snapshot tool, the design-review checker and anything else that reads the
 // prototype take its location and its version from `tooling/prototype-reference.json` through this
 // module, so there is nothing to keep in step. The frozen `src/` is committed under
 // `documentation/temporal-ui/prototype-v30.1`, so the pin does not depend on a temporary directory
