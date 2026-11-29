@@ -5,6 +5,7 @@ import {
   installGatewayStub,
   namespaceListHandler,
 } from '../../support/gateway-stub.ts';
+import { queueHandlers } from '../../fixtures/task-queue/task-queue.ts';
 import { visit } from '../../support/navigation.ts';
 
 // The navigation shows only the level the person is on, and every row it shows can be opened: it
@@ -103,6 +104,11 @@ test('[shell] before a connection is chosen the menu lists the first profile pag
 test('[shell] a page reached from a list keeps that list marked in the menu, and is not a row itself', async ({
   page,
 }) => {
+  // The task queue page reads its queue, so the stub answers those reads.
+  await installGatewayStub(page, {
+    ...namespaceListHandler(['default']),
+    ...queueHandlers(),
+  });
   await visit(
     page,
     '/connections/local/namespaces/default/task-queues/orders/workflow',

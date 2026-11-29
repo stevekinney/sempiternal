@@ -35,6 +35,9 @@ const values: Record<string, string> = {
   operationId: 'order-operation',
   scheduleId: 'nightly-reconcile',
   jobId: 'terminate-stuck-approvals',
+  taskQueue: 'orders',
+  taskType: 'workflow',
+  workerInstanceKey: 'worker-1',
 };
 const resolve = (pattern: string) =>
   pattern.replace(/:([A-Za-z]+)/g, (_, name: string) => {

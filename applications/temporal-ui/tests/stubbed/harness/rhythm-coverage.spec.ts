@@ -92,6 +92,8 @@ const registeredAs: Record<string, string> = {
   'standalone-nexus': 'standalone-nexus',
   schedules: 'schedules',
   batches: 'batches',
+  'task-queue': 'task-queue',
+  workers: 'workers',
 };
 
 /** Visual specs that register nothing of their own, each with the reason it is not a route spec. */
