@@ -845,6 +845,50 @@
     {
       "id": "task-queue-and-worker-titles-name-their-kind",
       "summary": "The task queue's and the worker's page titles carry the word Task queue or Worker above the monospace identifier, as the schedule, batch, run, activity and Nexus pages do (rule R7), where the prototype's title is the bare identifier."
+    },
+    {
+      "id": "task-queue-diagnosis-is-one-wait",
+      "summary": "The diagnosis is one request that takes both samples, so the page says one wait (`Reading the queue`, or `Reading two samples N ms apart`) where the prototype shows `Reading sample 0` and then a wait; the gateway reports no phase between the samples."
+    },
+    {
+      "id": "task-queue-fleet-has-no-current-count",
+      "summary": "The gateway reads the fleet only inside `worker-fleet.prepare`, so the page cannot say `Fleet orders-workers has 6 replicas` or `Now 6` before a plan; the count field starts empty and the review's Change line carries the observed count."
+    },
+    {
+      "id": "task-queue-fleet-apply-says-what-it-returned",
+      "summary": "The fleet apply is one request, so the review shows the host's acknowledgement or the refusal with its code, and not the prototype's list of six steps, which no part of the response reports. A refusal after dispatch reads `Unknown, check the fleet` and offers no new plan."
+    },
+    {
+      "id": "task-queue-controls-sit-under-their-fields",
+      "summary": "Diagnose this queue and Read telemetry sit on a row of their own under their labelled fields, because a button level with the bottom of labelled controls is an action row of mixed heights (rule R4); the prototype's row ends at the bottom edge."
+    },
+    {
+      "id": "task-queue-number-fields-keep-what-is-typed",
+      "summary": "The diagnosis interval and the replica count set no `min`, `max` or `step` and say their range in the label, because Cinder's number field clamps and snaps a typed value before the page can refuse it (gap `gap-number-input-snaps-typed-value`) and its description sits far from its label for the rhythm guard; an out-of-range value sends nothing."
+    },
+    {
+      "id": "task-queue-inputs-are-not-in-links",
+      "summary": "The host's task queue link carries the queue and the task type only, so the diagnosis's `taskType`, `interval`, `from=explain` and `section` link parameters, and the notes strip's example controls, are not built; the diagnosis starts on the page's own task type."
+    },
+    {
+      "id": "task-queue-fleet-review-uses-cinders-drawer",
+      "summary": "The fleet review is Cinder's Drawer with its default title row and close X, where the prototype restyles the panel and header with Cinder overrides the ratchet allows no more of; it sits beside the page from 1100px as every review does."
+    },
+    {
+      "id": "workers-heartbeat-stopped-is-derived",
+      "summary": "The registry has no heartbeat-stopped status, so a running worker whose last heartbeat is older than 150 seconds reads Heartbeat stopped and sorts first, where the prototype's sample has the status."
+    },
+    {
+      "id": "workers-list-describes-each-worker",
+      "summary": "`worker.list` carries no heartbeat, slots, CPU or memory, so the list reads `worker.describe` for each listed worker (two pages of 50 at most) and draws once every description has answered; a worker whose description is refused is listed with Not reported."
+    },
+    {
+      "id": "workers-table-drops-columns-at-tablet",
+      "summary": "From 640px to 899px the workers table drops Build and CPU and memory, which a worker's own page shows, because seven columns do not fit without clipping."
+    },
+    {
+      "id": "task-queues-list-is-built-from-the-registry",
+      "summary": "The Task queues list is built from the worker registry and `task-queue.section`, twelve queues at most, because a server cannot list its queues; the plan names no workstream for it."
     }
   ]
 }
