@@ -202,9 +202,6 @@
   {#if row.facts !== undefined}
     {@const verdict = verdictOf(row.state, row.facts.progress.failed)}
     <span class="progress">
-      {#if verdict === undefined}<span class="verdict">
-          {row.state === 'Stopping' ? 'Stopping' : 'Running'}
-        </span>{/if}
       <Meter
         value={row.facts.progress.total === 0
           ? 0
@@ -216,7 +213,7 @@
         <Text variant="caption" as="span">
           {handledText(row.facts.progress)} handled
         </Text>
-        {#if row.facts.progress.failed > 0}
+        {#if row.facts.progress.failed > 0 && verdict === undefined}
           <Badge size="sm" variant="danger">
             {row.facts.progress.failed} failed
           </Badge>
@@ -227,7 +224,6 @@
     <span class="muted">Progress not read</span>
   {:else}
     <span class="progress" aria-hidden="true">
-      <Skeleton height="1rem" width="4rem" />
       <Skeleton height="0.5rem" width="100%" />
       <Skeleton height="1rem" width="8rem" />
     </span>

@@ -799,10 +799,6 @@
       "summary": "The schedule's and the batch's page titles carry the word Schedule or Batch above the monospace identifier, as the run, activity and Nexus pages do (rule R7), where the prototype's title is the bare identifier."
     },
     {
-      "id": "batches-signal-is-not-offered",
-      "summary": "Start a batch offers Terminate and Cancel and no Signal. The gateway's `batch.start` takes `action: cancel | terminate | delete` and no signal name or input, and an option that cannot be sent would be a control that lies. Signal waits for the contract."
-    },
-    {
       "id": "batches-selection-from-executions-is-a-query",
       "summary": "Runs selected in Executions arrive as workflow ids, and an exact `batch.start` target needs run ids too, so the form asks the host to freeze `WorkflowId IN (...) AND ExecutionStatus = 'Running'`. A selected run that has closed is left out, because Terminate and Cancel act on open runs. The count and the `Change the selection` link are the prototype's."
     },

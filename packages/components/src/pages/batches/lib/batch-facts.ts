@@ -139,10 +139,13 @@ export function describedBatch(
 export const handledText = (progress: Progress) =>
   `${progress.completed.toLocaleString('en-US')} of ${progress.total.toLocaleString('en-US')}`;
 
-/** The meter's verdict for a finished job: red when it finished with failures, green when clean. */
+/**
+ * The meter's verdict for a finished job: red when it finished with failures, green when clean. Its
+ * words say how it went and never that it finished, which the state badge already says.
+ */
 export function verdictOf(state: string, failed: number) {
   if (state !== 'Completed' && state !== 'Failed') return undefined;
   return failed > 0
-    ? { level: 'high' as const, label: `Finished with ${failed} failed` }
-    : { level: 'optimum' as const, label: 'Finished' };
+    ? { level: 'high' as const, label: `${failed} failed` }
+    : { level: 'optimum' as const, label: 'No failures' };
 }

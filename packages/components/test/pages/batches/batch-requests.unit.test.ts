@@ -38,6 +38,22 @@ describe('the requests', () => {
     });
   });
 
+  test('a signal start carries the trimmed signal name, and no other operation carries one', () => {
+    const base = {
+      namespace: 'default',
+      jobId: 'signal-reprice',
+      reason: 'Reprice',
+      query: "ExecutionStatus = 'Running'",
+    };
+    expect(
+      startRequest({ ...base, action: 'signal', signalName: ' reprice ' })
+        .input,
+    ).toMatchObject({ action: 'signal', signal: { name: 'reprice' } });
+    expect(
+      startRequest({ ...base, action: 'cancel', signalName: 'reprice' }).input,
+    ).not.toHaveProperty('signal');
+  });
+
   test('a stop names the job and says where it came from', () => {
     const request = stopRequest({ namespace: 'default', jobId: 'job' });
     expect(request.operation).toBe('batch.stop');
@@ -97,11 +113,11 @@ describe('what a batch says about itself', () => {
   test('a finished job has a verdict, red when anything failed and green when nothing did, and a running one has none', () => {
     expect(verdictOf('Completed', 0)).toEqual({
       level: 'optimum',
-      label: 'Finished',
+      label: 'No failures',
     });
     expect(verdictOf('Completed', 3)).toEqual({
       level: 'high',
-      label: 'Finished with 3 failed',
+      label: '3 failed',
     });
     expect(verdictOf('Running', 1)).toBeUndefined();
     expect(verdictOf('Stopping', 1)).toBeUndefined();

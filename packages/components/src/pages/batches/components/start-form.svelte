@@ -89,6 +89,7 @@
   let operation = $state<Operation>('terminate');
   // svelte-ignore state_referenced_locally
   let query = $state(fromExecutions ? selectionQuery(selection) : '');
+  let signalName = $state('');
   let reason = $state('');
   let mode = $state<'freeze' | 'live'>('freeze');
   let jobOverride = $state<string | null>(null);
@@ -101,9 +102,19 @@
   );
   const effectiveMode = $derived(fromExecutions ? 'freeze' : mode);
   const formKey = $derived(
-    JSON.stringify([operation, effectiveQuery, effectiveMode, reason, jobId]),
+    JSON.stringify([
+      operation,
+      effectiveQuery,
+      effectiveMode,
+      reason,
+      signalName,
+      jobId,
+    ]),
   );
   const reasonMissing = $derived(reason.trim() === '');
+  const signalMissing = $derived(
+    operation === 'signal' && signalName.trim() === '',
+  );
   const queryMissing = $derived(effectiveQuery.trim() === '');
 
   // The plan, once the host has made one from exactly what the form says. Any change to the form
@@ -130,8 +141,15 @@
   });
 
   async function prepare(as: 'freeze' | 'live') {
-    if (reasonMissing || queryMissing || preparing) return;
-    const key = JSON.stringify([operation, effectiveQuery, as, reason, jobId]);
+    if (reasonMissing || signalMissing || queryMissing || preparing) return;
+    const key = JSON.stringify([
+      operation,
+      effectiveQuery,
+      as,
+      reason,
+      signalName,
+      jobId,
+    ]);
     preparing = true;
     failure = undefined;
     prepared = undefined;
@@ -143,6 +161,7 @@
           reason,
           query: effectiveQuery,
           action: operation,
+          signalName,
         }),
         queryMode: as,
       });
@@ -209,6 +228,14 @@
     const lead: FactItem[] = [
       { term: 'Resource', definition: { type: 'code', value: jobId } },
       { term: 'Reason', definition: reason.trim() },
+      ...(operation === 'signal'
+        ? [
+            {
+              term: 'Signal',
+              definition: { type: 'code' as const, value: signalName.trim() },
+            },
+          ]
+        : []),
     ];
     const clock = (value: number) =>
       new Date(value).toISOString().slice(11, 16);
@@ -250,6 +277,24 @@
       }))}
     />
   </div>
+  {#if operation === 'signal'}
+    <div class="field">
+      <FormField
+        id="batch-signal"
+        label="Signal name"
+        required
+        description="Required. The name the workflows listen for."
+      >
+        <Input
+          id="batch-signal"
+          variant="code"
+          spellcheck={false}
+          aria-required="true"
+          bind:value={signalName}
+        />
+      </FormField>
+    </div>
+  {/if}
   {#if fromExecutions}
     <Text as="p" data-selected-count>
       <strong>
@@ -275,20 +320,22 @@
           bind:value={query}
         />
       </FormField>
-      <QueryFilter
-        {catalog}
-        attributes={attributeState}
-        onretry={() => void attributes.refresh().catch(() => undefined)}
-        onadd={(predicate) =>
-          (query = query.trim()
-            ? `${query.trim()} AND ${predicate}`
-            : predicate)}
-      />
-      {#if executionsHref(query) !== undefined && query.trim() !== ''}
-        <Link variant="more" href={executionsHref(query) ?? ''}>
-          Open the matches in Executions
-        </Link>
-      {/if}
+      <div class="query-actions">
+        <QueryFilter
+          {catalog}
+          attributes={attributeState}
+          onretry={() => void attributes.refresh().catch(() => undefined)}
+          onadd={(predicate) =>
+            (query = query.trim()
+              ? `${query.trim()} AND ${predicate}`
+              : predicate)}
+        />
+        {#if executionsHref(query) !== undefined && query.trim() !== ''}
+          <Link variant="more" href={executionsHref(query) ?? ''}>
+            Open the matches in Executions
+          </Link>
+        {/if}
+      </div>
     </div>
   {/if}
   <div class="field">
@@ -346,7 +393,7 @@
       <Button
         variant="primary"
         label="Prepare plan"
-        disabled={reasonMissing || queryMissing || preparing}
+        disabled={reasonMissing || signalMissing || queryMissing || preparing}
         onclick={() => void prepare(effectiveMode)}
       />
       <Button variant="secondary" label="Cancel" onclick={oncancel} />
@@ -355,6 +402,8 @@
       <Text variant="caption" as="p">
         Temporal needs a reason to start a batch.
       </Text>
+    {:else if signalMissing}
+      <Text variant="caption" as="p">Name the signal the batch sends.</Text>
     {:else if queryMissing}
       <Text variant="caption" as="p">Choose the runs the batch acts on.</Text>
     {:else if preparing}
@@ -474,10 +523,18 @@
     inline-size: min(44rem, 100%);
     min-inline-size: 0;
   }
-  /* The query's Add filter button and the link under it each reach 44px with a touch region that
-     takes no room, so stacked closer than a finger's step the two regions overlap. */
+  /* The query's Add filter button and the link beside it each reach 44px with a touch region that
+     takes no room. They share a row, so the form's spacing is the usual one; only when the link
+     wraps under the button does the row ask a finger's step between them. */
+  .query-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--cinder-space-4);
+    row-gap: var(--cinder-space-3);
+  }
   @media (pointer: coarse) {
-    .query {
+    .query-actions {
       row-gap: var(--cinder-space-7);
     }
   }

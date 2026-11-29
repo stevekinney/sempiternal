@@ -376,7 +376,7 @@
       <div class="state" data-batch-progress>
         <div class="line">
           <span class="figure">{handledText(facts.progress)} handled</span>
-          {#if facts.progress.failed > 0}
+          {#if facts.progress.failed > 0 && verdict === undefined}
             <Badge size="sm" variant="danger">
               {facts.progress.failed} failed
             </Badge>

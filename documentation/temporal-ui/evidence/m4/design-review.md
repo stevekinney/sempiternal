@@ -27,6 +27,6 @@ batches#repeated-request-refused | match
 batches#query-too-large-to-freeze | match
 ```
 
-- The batch form arriving from Executions carries its selection as a query (`batches-selection-from-executions-is-a-query`), and Signal is not offered because the gateway's `batch.start` cannot send it (`batches-signal-is-not-offered`); neither is a design row of its own, and both are in the deferred decisions.
+- The batch form arriving from Executions carries its selection as a query (`batches-selection-from-executions-is-a-query`), and Signal is offered with its name field, sent through the gateway's `batch.start` (`action: signal`); neither is a design row of its own, and both are in the deferred decisions.
 - Loading placeholders hold the title block, the state line and each section within the milestone's tolerances for a schedule that is healthy and has run, and for a running batch with a query; a failing, a paused and a never-run schedule, and a batch with no query, are the named exceptions for their content height, held by the stubbed specs.
 - Dark and 768: no text is clipped, no control overlaps, and the status tones read in both schemes. The kind word above each identifier title sits close under the breadcrumb trail, as it does on the standalone pages.

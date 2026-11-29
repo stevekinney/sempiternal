@@ -88,7 +88,7 @@ test('[batches] lists the batches that batch.list returns, each linking to its o
   );
 });
 
-test('[batches] a running job has a progress meter and a failed count, and a finished one reads Finished', async ({
+test('[batches] a running job has a progress meter and a failed count, and a finished one says how it went and never its state again', async ({
   page,
 }) => {
   await open(page, batchHandlers([running, finished, withFailures]));
@@ -98,13 +98,24 @@ test('[batches] a running job has a progress meter and a failed count, and a fin
     row('terminate-stuck-approvals').getByRole('meter'),
   ).toBeVisible();
   await expect(row('terminate-stuck-approvals')).toContainText('1 failed');
-  await expect(row('terminate-stuck-approvals')).toContainText('Running');
-  await expect(row('cancel-stale-subscriptions')).toContainText('Finished');
-  await expect(row('cancel-stale-subscriptions')).not.toContainText('failed');
-  await expect(row('terminate-orphans')).toContainText(
-    'Finished with 3 failed',
-  );
-  await expect(row('terminate-orphans')).toContainText('3 failed');
+  // The state is said once, by its badge: the progress carries no second word for it.
+  for (const [id, state] of [
+    ['terminate-stuck-approvals', 'Running'],
+    ['cancel-stale-subscriptions', 'Completed'],
+    ['terminate-orphans', 'Completed'],
+  ] as const)
+    expect(
+      await row(id).getByText(state, { exact: true }).count(),
+      `${id} says ${state} once`,
+    ).toBe(1);
+  await expect(row('cancel-stale-subscriptions')).toContainText('No failures');
+  await expect(row('cancel-stale-subscriptions')).not.toContainText('Finished');
+  await expect(row('terminate-orphans')).not.toContainText('Finished');
+  // A finished job's failed count is the meter's own words, and not a badge beside them too.
+  expect(
+    await row('terminate-orphans').getByText('3 failed').count(),
+    'a finished job says its failures once',
+  ).toBe(1);
 });
 
 test('[batches] the list route and the detail route both resolve, and an empty parameter is the list', async ({
@@ -288,7 +299,7 @@ test('[batches] the form takes an operation, the runs, a reason and a job id, an
   await expect(review).toContainText(' UTC');
 });
 
-test('[batches] a terminate batch offers Cancel and Terminate, and a batch.start reason is required with the text Required and aria-required', async ({
+test('[batches] the form offers Terminate, Cancel and Signal, and a batch.start reason is required with the text Required and aria-required', async ({
   page,
 }) => {
   const { requests } = await open(page, {
@@ -299,6 +310,7 @@ test('[batches] a terminate batch offers Cancel and Terminate, and a batch.start
   await expect(form.getByLabel('Operation').locator('option')).toHaveText([
     'Terminate',
     'Cancel',
+    'Signal',
   ]);
   const reason = form.locator('#batch-reason');
   await expect(reason).toHaveAttribute('aria-required', 'true');
@@ -313,6 +325,52 @@ test('[batches] a terminate batch offers Cancel and Terminate, and a batch.start
   await expect(prepare).toBeDisabled();
   await reason.fill('Cleaning up');
   await expect(prepare).toBeEnabled();
+});
+
+test('[batches] a Signal batch asks for the signal name, and the batch.start plan body carries it', async ({
+  page,
+}) => {
+  const { requests } = await open(page, {
+    ...batchHandlers(),
+    ...planHandlers({ apply: accepted }),
+  });
+  const form = await startForm(page);
+  await expect(form.locator('#batch-signal')).toHaveCount(0);
+  await form.getByLabel('Operation').selectOption('signal');
+  const name = form.locator('#batch-signal');
+  await expect(name).toHaveAttribute('aria-required', 'true');
+  await form.locator('#batch-query').fill("ExecutionStatus = 'Running'");
+  await form.locator('#batch-reason').fill('Reprice the open orders');
+  const prepare = form.getByRole('button', { name: 'Prepare plan' });
+  // Nothing is sent until the signal has a name.
+  await expect(prepare).toBeDisabled();
+  await expect(form).toContainText('Name the signal the batch sends.');
+  expect(operations(requests, 'plan.prepare')).toHaveLength(0);
+  await name.fill('   ');
+  await expect(prepare).toBeDisabled();
+  await name.fill('reprice');
+  await expect(prepare).toBeEnabled();
+  await prepare.click();
+  await expect.poll(() => operations(requests, 'plan.prepare')).toHaveLength(1);
+  expect(operations(requests, 'plan.prepare')[0]?.input).toEqual({
+    request: {
+      operation: 'batch.start',
+      input: {
+        namespace: 'default',
+        jobId: 'signal-reprice-the-open-orders',
+        reason: 'Reprice the open orders',
+        target: { type: 'query', query: "ExecutionStatus = 'Running'" },
+        action: 'signal',
+        signal: { name: 'reprice' },
+        maxOperationsPerSecond: 10,
+      },
+    },
+    queryMode: 'freeze',
+  });
+  const review = page.locator('[data-plan-review]');
+  await expect(review).toContainText('Signal');
+  await expect(review).toContainText('reprice');
+  await expect(review).toContainText('Sends the signal to each selected run.');
 });
 
 test('[batches] a batch that terminates takes the danger face, and one that cancels the primary face', async ({
@@ -923,9 +981,16 @@ test('[batches] the batch page breaks a long query only at its spaces, never ins
   expect(rows).toBeGreaterThan(1);
 });
 
-test('[batches] the loading placeholder holds the header and each section where the loaded page puts them', async ({
-  page,
-}) => {
+/**
+ * The placeholder holds the title block and the first block exactly, and the state block within 3%.
+ * The gate (the whole body) holds to 3% too, unless `gateDiffers` names why its height depends on
+ * the read.
+ */
+async function holdsThePlaceholder(
+  page: Page,
+  batch: StubBatch,
+  gateDiffers: boolean,
+) {
   for (const viewport of [
     { width: 390, height: 844 },
     { width: 768, height: 1024 },
@@ -939,10 +1004,10 @@ test('[batches] the loading placeholder holds the header and each section where 
       ...batchHandlers(),
       'batch.describe': async () => {
         await held;
-        return { data: describeData(running) };
+        return { data: describeData(batch) };
       },
     });
-    await visit(page, detail('terminate-stuck-approvals'));
+    await visit(page, detail(batch.id));
     await expect(page.locator('[data-state-gate="loading"]')).toBeVisible();
     const measure = () =>
       page.evaluate(() => {
@@ -976,12 +1041,33 @@ test('[batches] the loading placeholder holds the header and each section where 
       Math.abs(loading.state.top - loaded.state.top),
       `${viewport.width}: the first block`,
     ).toBeLessThanOrEqual(2);
-    for (const key of ['state', 'gate'] as const)
+    for (const key of gateDiffers
+      ? (['state'] as const)
+      : (['state', 'gate'] as const))
       expect(
         Math.abs(1 - loading[key].height / loaded[key].height),
         `${viewport.width}: the ${key} is ${loading[key].height}px loading and ${loaded[key].height}px loaded`,
       ).toBeLessThanOrEqual(0.03);
   }
+}
+
+test('[batches] the loading placeholder holds the header and each section where the loaded page puts them', async ({
+  page,
+}) => {
+  await holdsThePlaceholder(page, running, false);
+});
+
+// The named exception: a batch whose target Temporal does not report has no Query row, so the
+// loaded content is shorter than the placeholder, which draws the commonest page (a batch with a
+// query). The title block, the first block and the state block still hold.
+test('[batches] a batch with no query holds the title block and the state block, and its content height is the named exception', async ({
+  page,
+}) => {
+  await holdsThePlaceholder(
+    page,
+    { ...running, id: 'no-query', target: { type: 'unreported' } },
+    true,
+  );
 });
 
 test('[batches] has no layout problems on the list and on the batch route', async ({

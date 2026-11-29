@@ -8,7 +8,7 @@ import type { OperationPlan } from 'temporal-web';
 export const operationsPerSecond = 10;
 export const stopReason = 'Stopped from the Temporal UI';
 
-export type Operation = 'terminate' | 'cancel';
+export type Operation = 'terminate' | 'cancel' | 'signal';
 export const operations: {
   value: Operation;
   label: string;
@@ -28,6 +28,12 @@ export const operations: {
     effect:
       'Requests cancellation of each selected run. Each workflow decides what to do with it.',
   },
+  {
+    value: 'signal',
+    label: 'Signal',
+    verb: 'Signal',
+    effect: 'Sends the signal to each selected run.',
+  },
 ];
 
 type Request = OperationPlan['request'];
@@ -40,6 +46,8 @@ export const startRequest = (input: {
   reason: string;
   query: string;
   action: Operation;
+  /** The signal's name, which a signal batch needs and no other operation carries. */
+  signalName?: string;
 }): StartRequest => ({
   operation: 'batch.start',
   input: {
@@ -48,6 +56,9 @@ export const startRequest = (input: {
     reason: input.reason.trim(),
     target: { type: 'query', query: input.query.trim() },
     action: input.action,
+    ...(input.action === 'signal'
+      ? { signal: { name: (input.signalName ?? '').trim() } }
+      : {}),
     maxOperationsPerSecond: operationsPerSecond,
   },
 });
