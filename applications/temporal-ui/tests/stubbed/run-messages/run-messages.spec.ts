@@ -140,6 +140,9 @@ test('[run-messages] a host that declares nothing and cannot ask the worker says
   await expect(result(page)).toContainText(
     'Not checked: no manifest or metadata names this handler',
   );
+  // The page draws this line while the request is still being sent, so the request is awaited
+  // before it is read.
+  await expect.poll(() => stub.sent('workflow.signal').length).toBe(1);
   // The arguments went as the JSON array was written, as wire payloads.
   expect(stub.sent('workflow.signal')[0]).toMatchObject({
     name: 'nudge',
@@ -341,6 +344,7 @@ test('[run-messages] raw JSON on a typed handler is sent as written with encodin
   await expect(result(page)).toContainText(
     'Validation skipped: sent as raw JSON with encoding wire',
   );
+  await expect.poll(() => stub.sent('workflow.signal').length).toBe(1);
   const [asked] = stub.sent('workflow.signal');
   expect(asked).toMatchObject({
     arguments: {
@@ -442,6 +446,7 @@ test('[run-messages] a signal is shown as four observed steps, and the last is t
   await expect(steps.first()).toContainText(
     'Signal allowed, arguments matched the project manifest',
   );
+  await expect.poll(() => stub.sent('workflow.signal').length).toBe(1);
   const [asked] = stub.sent('workflow.signal') as { requestId: string }[];
   await expect(steps.nth(1)).toContainText(asked?.requestId ?? 'no request');
   await expect(steps.nth(3)).toContainText('records it');
