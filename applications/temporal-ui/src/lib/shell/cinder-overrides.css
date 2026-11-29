@@ -85,6 +85,22 @@
       min-block-size: 44px;
     }
 
+    /* The calendar button of a date field and the steppers of a number field are 36px wide under a
+       touch with the field around them 44px high, and the hit area Cinder draws around them (a
+       pseudo-element) is clipped by the field's own frame, so a touch lands on a 36px target. A
+       minimum width makes the control itself a finger wide. Cinder gap: gap-field-addons-touch. */
+    .cinder-date-picker__trigger,
+    .cinder-number-input__stepper {
+      min-inline-size: 44px;
+    }
+
+    /* The input of a number field is 42px tall under a touch (the group's two 1px borders are
+       inside a 44px frame), so a touch on it lands on 42px. A minimum height makes the input itself
+       a finger tall, and the steppers, which stretch with the group, grow with it. */
+    .cinder-number-input__input {
+      min-block-size: 44px;
+    }
+
     /* An icon-only copy control keeps its small face and is reached through a 44px hit area drawn
        around it, so a line of text does not grow. Cinder draws the sideways reach (a pseudo-element
        16px past each side); this adds the height, which a line of text above or below would

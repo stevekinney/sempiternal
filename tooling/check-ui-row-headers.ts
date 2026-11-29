@@ -5,8 +5,10 @@
 // - a `rowHeader: true` column in a page source neither says `monospace: true` nor is a `custom`
 //   column whose file renders the identifier in a `<code>` element, unless the column is a plain
 //   label listed in `labelRowHeaders` below;
-// - `FitTable` stops setting a row header at regular weight; or
-// - a page style gives an identifier class (`.name`, `.profile`) a heavier weight than that.
+// - `FitTable` stops setting a row header at regular weight;
+// - a page style gives an identifier class (`.name`, `.profile`) a heavier weight than that; or
+// - a page's title is a snippet (the page title is an identifier: a task queue, a deployment, a
+//   schedule or a batch id) that does not set the identifier in a `<code>` element.
 //
 // Usage: node tooling/check-ui-row-headers.ts [pages-directory] [fit-table-file]
 //        (defaults to packages/components/src/pages and .../components/fit-table.svelte)
@@ -76,6 +78,53 @@ export function findRowHeaderProblems(source: string): Problem[] {
   return problems;
 }
 
+/**
+ * The page titles in one page source that are an identifier and are not set in monospace. A title
+ * that is a plain string is words and is left alone. A title drawn by a snippet (the
+ * `{#snippet title()}` of a `PageHeader`, or a snippet named in its `title={...}`) holds an
+ * identifier, and the identifier is set in a `<code>` element, which the stylesheet draws in the
+ * monospace face.
+ */
+export function findTitleProblems(source: string): Problem[] {
+  const problems: Problem[] = [];
+  const lineAt = (position: number) =>
+    source.slice(0, position).split('\n').length;
+  const check = (name: string, text: string, at: number) => {
+    if (!/<code\b/.test(text))
+      problems.push({
+        line: lineAt(at),
+        message: `the page title snippet "${name}" is an identifier and is not monospace (set it in <code>)`,
+      });
+  };
+  const snippetIn = (scope: string, offset: number, name: string) => {
+    const start = new RegExp(
+      `\\{#snippet\\s+${name}\\s*\\(\\s*\\)\\s*\\}`,
+    ).exec(scope);
+    if (start === null) return;
+    const from = start.index + start[0].length;
+    const end = scope.indexOf('{/snippet}', from);
+    check(
+      name,
+      scope.slice(from, end < 0 ? scope.length : end),
+      offset + start.index,
+    );
+  };
+  for (const header of source.matchAll(
+    /<PageHeader\b[\s\S]*?(?:<\/PageHeader>|\/>)/g,
+  )) {
+    const text = header[0];
+    const offset = header.index ?? 0;
+    // A snippet named `title` inside the header is the title.
+    snippetIn(text, offset, 'title');
+    // A title that names a snippet declared elsewhere in the file.
+    const named = /\btitle=\{\s*([A-Za-z_]\w*)(?:\s+as\s+Snippet)?\s*\}/.exec(
+      text,
+    );
+    if (named?.[1] !== undefined) snippetIn(source, 0, named[1]);
+  }
+  return problems;
+}
+
 /** Style rules in one page source that give an identifier class a weight above regular. */
 export function findWeightProblems(source: string): Problem[] {
   const problems: Problem[] = [];
@@ -128,6 +177,7 @@ export function checkRowHeaders(
     for (const problem of [
       ...findRowHeaderProblems(source),
       ...findWeightProblems(source),
+      ...findTitleProblems(source),
     ])
       problems.push(
         `${relative(root, file)}:${problem.line}: ${problem.message}`,
@@ -145,6 +195,8 @@ if (import.meta.main) {
   );
   for (const problem of problems) console.error(problem);
   if (problems.length === 0)
-    console.log('Every identifier row header is monospace at regular weight.');
+    console.log(
+      'Every identifier row header and page title is monospace at regular weight.',
+    );
   process.exit(problems.length === 0 ? 0 : 1);
 }

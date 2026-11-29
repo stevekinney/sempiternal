@@ -7,6 +7,7 @@ import test from 'node:test';
 import {
   checkRowHeaders,
   findRowHeaderProblems,
+  findTitleProblems,
   findWeightProblems,
   fitTableSetsRegularWeight,
 } from './check-ui-row-headers.ts';
@@ -137,4 +138,37 @@ test('the command line exits 1 on a drifted table and 0 on a clean one', () => {
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('a page title snippet that sets the identifier in code passes', () => {
+  assert.deepEqual(
+    findTitleProblems(
+      `{#snippet identifier()}<span class="kind">Schedule</span><code>{scheduleId}</code>{/snippet}\n<PageHeader headingLevel={1} title={identifier as Snippet} />`,
+    ),
+    [],
+  );
+});
+
+test('a snippet named title that holds no code element fails', () => {
+  const problems = findTitleProblems(
+    `<PageHeader headingLevel={1}>\n  {#snippet title()}{scheduleId}{/snippet}\n</PageHeader>`,
+  );
+  assert.equal(problems.length, 1);
+  assert.equal(problems[0]?.line, 2);
+  assert.match(problems[0]?.message ?? '', /title/);
+});
+
+test('negative control: a named title snippet that is a bare identifier fails', () => {
+  const problems = findTitleProblems(
+    `{#snippet identifier()}<span>{jobId}</span>{/snippet}\n<PageHeader title={identifier as Snippet} />`,
+  );
+  assert.equal(problems.length, 1);
+  assert.match(problems[0]?.message ?? '', /identifier/);
+});
+
+test('a plain string title is words, not an identifier, and passes', () => {
+  assert.deepEqual(
+    findTitleProblems(`<PageHeader headingLevel={1} title="Schedules" />`),
+    [],
+  );
 });
