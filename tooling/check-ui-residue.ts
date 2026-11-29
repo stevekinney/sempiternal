@@ -13,7 +13,9 @@ const root = join(import.meta.dirname, '..');
 const parameterNames = 'scenario|outcome|policy|source|receipts|bundle|pollers';
 
 export const residuePatterns: { name: string; pattern: RegExp }[] = [
-  { name: 'sample identifier', pattern: /\bsample[A-Z]\w*/ },
+  // The prototype's example data is `sampleRuns` and the like. The task queue diagnosis contract names
+  // its own field `sampleIntervalMs`, which is a key the gateway defines and not example data.
+  { name: 'sample identifier', pattern: /\bsample(?!IntervalMs\b)[A-Z]\w*/ },
   { name: 'prototype data file', pattern: /data\.json/ },
   { name: 'route notes', pattern: /route-notes/ },
   // Placeholder markup is drawn hidden and measures the loaded page; its words carry no domain meaning.

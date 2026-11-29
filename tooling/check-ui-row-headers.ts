@@ -22,7 +22,7 @@ const root = join(import.meta.dirname, '..');
  * Row headers that hold plain words, not an identifier, so they keep the table's own face: the
  * name of an action or of a check. Keyed by the column's label.
  */
-const labelRowHeaders = new Set(['Action', 'Check']);
+const labelRowHeaders = new Set(['Action', 'Check', 'Measure']);
 
 type Problem = { line: number; message: string };
 

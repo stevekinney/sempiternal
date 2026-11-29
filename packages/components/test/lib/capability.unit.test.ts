@@ -160,7 +160,7 @@ describe('status tone', () => {
     ]);
     for (const word of Object.keys(statusTones))
       expect(tones.has(toneOf(word))).toBe(true);
-    expect(Object.keys(statusTones)).toHaveLength(34);
+    expect(Object.keys(statusTones)).toHaveLength(36);
     expect(toneOf('Healthy')).toBe('success');
     expect(toneOf('Failed')).toBe('danger');
     expect(toneOf('constructor')).toBe('neutral');

@@ -10,7 +10,8 @@ import { findResidue, residuePatterns } from './check-ui-residue.ts';
 const cases: Record<string, { positive: string; negative: string }> = {
   'sample identifier': {
     positive: 'const rows = sampleRuns;',
-    negative: 'const sampler = 1; // a sample of rows',
+    negative:
+      'const sampler = 1; // a sample of rows; the contract field is { sampleIntervalMs: 0 }',
   },
   'prototype data file': {
     positive: "import x from './data.json'",
