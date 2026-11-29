@@ -1,0 +1,16 @@
+{
+  "rows": {
+    "task-queues#layout": {
+      "test": "[task-queues] has no layout problems on the list"
+    },
+    "task-queues#the-server-cannot-list-queues-so-the-list": {
+      "test": "[task-queues] lists the queues the worker registry names, one row for each queue and task type, stuck first"
+    },
+    "task-queues#a-queue-with-tasks-and-no-pollers": {
+      "test": "[task-queues] lists the queues the worker registry names, one row for each queue and task type, stuck first"
+    },
+    "task-queues#no-queues-yet": {
+      "test": "[task-queues] a registry with no workers says no queues yet"
+    }
+  }
+}

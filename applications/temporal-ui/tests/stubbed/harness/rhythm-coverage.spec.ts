@@ -92,6 +92,7 @@ const registeredAs: Record<string, string> = {
   'standalone-nexus': 'standalone-nexus',
   schedules: 'schedules',
   batches: 'batches',
+  'task-queues': 'task-queues',
   'task-queue': 'task-queue',
   workers: 'workers',
 };

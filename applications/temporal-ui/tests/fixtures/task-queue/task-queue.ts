@@ -1202,3 +1202,12 @@ export function queueHandlers(options: PageOptions = {}): StubHandlers {
     ...fleetHandlers(options.fleetOutcome ?? 'applies', options.fleetObserved),
   };
 }
+
+/** The handlers for the Task queues list: the registry names the queues, each read for its two task types. */
+export function listHandlers(
+  workers: StubWorker[] = registry,
+  list: StubQueue[] = queues,
+): StubHandlers {
+  const handlers = queueHandlers({ queues: list, workers });
+  return { ...handlers };
+}

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import type { WireRecord } from 'temporal-web';
 import {
   lastKnownWorker,
   matchWorker,
@@ -11,10 +12,11 @@ const poller = (identity: string, build?: string, ago = 1) => ({
   identity,
   lastAccessTime: { seconds: String(1000 - ago), nanos: 0 },
   ratePerSecond: 100_000,
-  observation:
-    build === undefined
-      ? {}
-      : { deploymentOptions: { deploymentName: 'orders', buildId: build } },
+  observation: (build === undefined
+    ? {}
+    : {
+        deploymentOptions: { deploymentName: 'orders', buildId: build },
+      }) as WireRecord,
 });
 const worker = (
   key: string,

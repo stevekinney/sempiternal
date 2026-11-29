@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import {
   billingWorkflow,
   failure,
+  listHandlers,
   now,
   ordersActivity,
   ordersWorkflow,
@@ -252,5 +253,48 @@ defineVisualChecks({
     await expect(
       page.getByText("The queue's statistics could not be read"),
     ).toBeVisible();
+  },
+});
+
+const listBase = '/connections/local/namespaces/default/task-queues';
+const list = (page: Page) => page.getByRole('table', { name: 'Task queues' });
+
+defineVisualChecks({
+  routeId: 'task-queues',
+  path: listBase,
+  fixture: async (page) => {
+    await page.clock.setFixedTime(new Date(now));
+    await installGatewayStub(page, { ...shell, ...listHandlers() });
+  },
+  ready: async (page) => {
+    await expect(list(page)).toBeVisible();
+  },
+});
+
+defineVisualChecks({
+  routeId: 'task-queues empty',
+  path: listBase,
+  fixture: async (page) => {
+    await page.clock.setFixedTime(new Date(now));
+    await installGatewayStub(page, { ...shell, ...listHandlers([]) });
+  },
+  ready: async (page) => {
+    await expect(page.getByText('No task queues yet')).toBeVisible();
+  },
+});
+
+defineVisualChecks({
+  routeId: 'task-queues loading',
+  path: listBase,
+  fixture: async (page) => {
+    await page.clock.setFixedTime(new Date(now));
+    await installGatewayStub(page, {
+      ...shell,
+      ...listHandlers(),
+      'worker.list': () => new Promise(() => undefined),
+    });
+  },
+  ready: async (page) => {
+    await expect(page.locator('[data-state-gate="loading"]')).toBeVisible();
   },
 });
