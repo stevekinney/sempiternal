@@ -66,4 +66,3 @@ Prototype version 30.1 is still the approved design. The second pass changed no 
 - Every wait for a loaded table that named a table by a word the placeholder's caption also contains (`Batches` against `Loading batches`, and the same for Schedules, Clusters, Nexus endpoints, Workers and Task queues) now matches the caption exactly. Two comparisons were vacuous under the old match and now fail against a placeholder that is wrong: the Clusters and Nexus endpoints "nothing above the rows moves" specs of `loading-states.spec.ts`.
 - Apply faces are asserted from Cinder's variant class: terminate and delete take `button-variant-danger`, and cancel, trigger and backfill take `button-variant-primary`.
 - The History page's connection line says `Not following new events` with Cinder's `out-of-date` state for a gap (a hollow ring), and `stale` is not drawn; a spec holds both.
-
