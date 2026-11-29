@@ -90,6 +90,8 @@ const registeredAs: Record<string, string> = {
   'run-actions': 'run-actions',
   'standalone-activity': 'standalone-activity',
   'standalone-nexus': 'standalone-nexus',
+  schedules: 'schedules',
+  batches: 'batches',
 };
 
 /** Visual specs that register nothing of their own, each with the reason it is not a route spec. */
