@@ -257,7 +257,8 @@ defineVisualChecks({
 });
 
 const listBase = '/connections/local/namespaces/default/task-queues';
-const list = (page: Page) => page.getByRole('table', { name: 'Task queues' });
+const list = (page: Page) =>
+  page.getByRole('table', { name: 'Task queues', exact: true });
 
 defineVisualChecks({
   routeId: 'task-queues',

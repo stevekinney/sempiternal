@@ -39,6 +39,8 @@ test('[task-queue] a live queue shows the pollers of the worker that polls it, a
     const pollers = async () => (await pollerList()).length;
     // A worker of the fixture package polls the scratch queue, which no other spec uses.
     const worker = await scratch.worker(scratchBundlePath);
+    // The 15 s is the live project's own ceiling for an eventually consistent read: the matching
+    // service lists a poller once its first long poll has arrived, a moment after the worker starts.
     await expect
       .poll(pollers, { timeout: 15_000, intervals: [500] })
       .toBeGreaterThan(0);
@@ -78,9 +80,13 @@ test('[task-queue] a live queue shows the pollers of the worker that polls it, a
 
     // Once the worker is stopped, Temporal reports no recent pollers and the diagnosis says so.
     await worker.stop();
+    // The server forgets a poller after four seconds (`matching.PollerHistoryTTL`, see
+    // `temporal-ui-live-setup.ts`), so the ceiling covers that and one poll interval.
     await expect.poll(pollers, { timeout: 15_000, intervals: [500] }).toBe(0);
     await reload(page);
     await page.getByRole('button', { name: 'Diagnose this queue' }).click();
+    // The diagnosis reads the queue's pollers and its worker registry, which answers once the
+    // server has dropped the stopped poller; the same ceiling as the poll above.
     await expect(
       page.locator('[data-finding="no-recent-pollers"]'),
     ).toBeVisible({ timeout: 15_000 });

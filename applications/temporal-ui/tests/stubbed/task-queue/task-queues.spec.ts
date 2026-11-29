@@ -26,7 +26,8 @@ async function open(page: Page, handlers: StubHandlers) {
 }
 const operations = (requests: Envelope[], id: string) =>
   requests.filter((request) => request.operation === id);
-const table = (page: Page) => page.getByRole('table', { name: 'Task queues' });
+const table = (page: Page) =>
+  page.getByRole('table', { name: 'Task queues', exact: true });
 
 test('[task-queues] lists the queues the worker registry names, one row for each queue and task type, stuck first', async ({
   page,

@@ -42,7 +42,10 @@ test('[nexus-endpoints] lists the endpoints that nexus-endpoint.list returns', a
   await expect(
     page.getByRole('heading', { level: 1, name: 'Nexus endpoints' }),
   ).toBeVisible();
-  const table = page.getByRole('table', { name: 'Nexus endpoints' });
+  const table = page.getByRole('table', {
+    name: 'Nexus endpoints',
+    exact: true,
+  });
   await expect(
     table.getByRole('rowheader', { name: /^(Endpoint )?payments/ }),
   ).toBeVisible();
@@ -57,7 +60,10 @@ test('[nexus-endpoints] a worker target and an external target each render their
   page,
 }) => {
   await open(page, endpointHandlers());
-  const table = page.getByRole('table', { name: 'Nexus endpoints' });
+  const table = page.getByRole('table', {
+    name: 'Nexus endpoints',
+    exact: true,
+  });
   await expect(table.getByText('A worker')).toBeVisible();
   await expect(table.getByText('An external service')).toBeVisible();
   await expect(table.getByText('payments-nexus')).toBeVisible();
@@ -85,10 +91,10 @@ test('[nexus-endpoints] the namespace and task queue of a worker target link to 
   ).toHaveAttribute('data-task-type', 'nexus');
   await page.goBack();
   await expect(
-    page.getByRole('table', { name: 'Nexus endpoints' }),
+    page.getByRole('table', { name: 'Nexus endpoints', exact: true }),
   ).toBeVisible();
   await page
-    .getByRole('table', { name: 'Nexus endpoints' })
+    .getByRole('table', { name: 'Nexus endpoints', exact: true })
     .getByRole('link', { name: 'payments', exact: true })
     .last()
     .click();
@@ -143,7 +149,7 @@ test('[nexus-endpoints] the list route and the detail route both resolve, and an
 }) => {
   const { requests } = await open(page, endpointHandlers());
   await expect(
-    page.getByRole('table', { name: 'Nexus endpoints' }),
+    page.getByRole('table', { name: 'Nexus endpoints', exact: true }),
   ).toBeVisible();
   expect(operations(requests, 'nexus-endpoint.describe')).toHaveLength(0);
   await visit(page, `${list}/endpoint-notifications`);
@@ -152,7 +158,7 @@ test('[nexus-endpoints] the list route and the detail route both resolve, and an
   ).toBeVisible();
   await visit(page, `${list}/`);
   await expect(
-    page.getByRole('table', { name: 'Nexus endpoints' }),
+    page.getByRole('table', { name: 'Nexus endpoints', exact: true }),
   ).toBeVisible();
   await expect(page.locator('[data-endpoint-detail]')).toHaveCount(0);
   await expect(page.locator('[data-route-status="unbuilt"]')).toHaveCount(0);
@@ -249,12 +255,12 @@ test('[nexus-endpoints] deleting goes through a reviewed plan whose apply sends 
   // The row under review stays where it was, marked as no longer listed, so its review does not
   // move (and is not mounted again to prepare a second plan for an endpoint that is gone).
   const row = page
-    .getByRole('table', { name: 'Nexus endpoints' })
+    .getByRole('table', { name: 'Nexus endpoints', exact: true })
     .getByRole('rowheader', { name: /^(Endpoint )?payments/ });
   await expect(row).toHaveCount(1);
   await expect(
     page
-      .getByRole('table', { name: 'Nexus endpoints' })
+      .getByRole('table', { name: 'Nexus endpoints', exact: true })
       .getByText('No longer listed', { exact: true }),
   ).toBeVisible();
   await expect(page.getByText('payments is no longer listed')).toBeVisible();
@@ -374,7 +380,7 @@ test('[nexus-endpoints] no New endpoint control exists and neither nexus-endpoin
 }) => {
   const { requests } = await open(page, endpointHandlers());
   await expect(
-    page.getByRole('table', { name: 'Nexus endpoints' }),
+    page.getByRole('table', { name: 'Nexus endpoints', exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: /new endpoint/i })).toHaveCount(
     0,
@@ -398,7 +404,10 @@ test('[nexus-endpoints] on a phone each row button sits in a labelled Actions ro
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, endpointHandlers());
-  const table = page.getByRole('table', { name: 'Nexus endpoints' });
+  const table = page.getByRole('table', {
+    name: 'Nexus endpoints',
+    exact: true,
+  });
   const buttons = table.getByRole('button', { name: /^Review delete of/ });
   await expect(buttons.first()).toBeVisible();
   for (const button of await buttons.all()) {
@@ -422,7 +431,10 @@ test('[nexus-endpoints] no row button label is cut at 1280 px', async ({
   page,
 }) => {
   await open(page, endpointHandlers());
-  const table = page.getByRole('table', { name: 'Nexus endpoints' });
+  const table = page.getByRole('table', {
+    name: 'Nexus endpoints',
+    exact: true,
+  });
   const buttons = table.getByRole('button', { name: /^Review delete of/ });
   await expect(buttons.first()).toBeVisible();
   for (const button of await buttons.all()) {

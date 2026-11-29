@@ -59,7 +59,9 @@ defineTouchTargetChecks({
   path: '/connections/local/clusters',
   fixture,
   ready: async (page) => {
-    await expect(page.getByRole('table', { name: 'Clusters' })).toBeVisible();
+    await expect(
+      page.getByRole('table', { name: 'Clusters', exact: true }),
+    ).toBeVisible();
   },
 });
 
@@ -69,7 +71,9 @@ for (const { title, viewport, colorScheme, name } of checks) {
     test(title, async ({ page }, testInfo) => {
       await fixture(page);
       await visit(page, '/connections/local/clusters');
-      await expect(page.getByRole('table', { name: 'Clusters' })).toBeVisible();
+      await expect(
+        page.getByRole('table', { name: 'Clusters', exact: true }),
+      ).toBeVisible();
       await page
         .getByRole('button', { name: 'Review removal of standby-west' })
         .click();

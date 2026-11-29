@@ -28,7 +28,7 @@ test('[schedules] a live scratch schedule is listed, triggered, deleted through 
     // It is listed, with its state and its own page.
     await visit(page, `${base}/schedules`);
     const row = page
-      .getByRole('table', { name: 'Schedules' })
+      .getByRole('table', { name: 'Schedules', exact: true })
       .getByRole('row')
       .filter({ hasText: scheduleId });
     await expect(row).toBeVisible();
@@ -41,6 +41,8 @@ test('[schedules] a live scratch schedule is listed, triggered, deleted through 
     // Trigger now starts a run, which Temporal lists under Recent runs.
     await page.getByRole('button', { name: 'Trigger now' }).click();
     const runs = page.locator('[data-recent-runs] a');
+    // The 15 s is the live project's own ceiling for an eventually consistent read: Temporal lists a
+    // schedule's started run in its info a moment after the trigger, and the page reads it again.
     await expect(runs).toHaveCount(1, { timeout: 15_000 });
     const href = (await runs.first().getAttribute('href')) ?? '';
     const match = /\/workflows\/([^/]+)\/runs\/([^/]+)$/.exec(href);
@@ -59,6 +61,8 @@ test('[schedules] a live scratch schedule is listed, triggered, deleted through 
       .click();
     await page.getByRole('button', { name: /press again/i }).click();
     await expect(page.getByText(`${scheduleId} was deleted`)).toBeVisible();
+    // The same ceiling: Temporal's schedule listing is visibility-backed, so a deleted schedule
+    // leaves it after a short delay and not at the moment the delete is accepted.
     await expect
       .poll(
         async () =>

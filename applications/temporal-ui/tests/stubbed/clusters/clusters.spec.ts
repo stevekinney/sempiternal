@@ -32,7 +32,8 @@ async function open(page: Page, handlers: StubHandlers) {
 
 const operations = (requests: Envelope[], id: string) =>
   requests.filter((request) => request.operation === id);
-const table = (page: Page) => page.getByRole('table', { name: 'Clusters' });
+const table = (page: Page) =>
+  page.getByRole('table', { name: 'Clusters', exact: true });
 
 test('[clusters] lists the clusters that cluster.list returns', async ({
   page,
@@ -288,7 +289,7 @@ test('[clusters] on a phone each row button sits in a labelled Actions row that 
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, clusterHandlers());
-  const table = page.getByRole('table', { name: 'Clusters' });
+  const table = page.getByRole('table', { name: 'Clusters', exact: true });
   const buttons = table.getByRole('button', { name: /^Review removal of/ });
   await expect(buttons.first()).toBeVisible();
   for (const button of await buttons.all()) {
@@ -310,7 +311,7 @@ test('[clusters] on a phone each row button sits in a labelled Actions row that 
 
 test('[clusters] no row button label is cut at 1280 px', async ({ page }) => {
   await open(page, clusterHandlers());
-  const table = page.getByRole('table', { name: 'Clusters' });
+  const table = page.getByRole('table', { name: 'Clusters', exact: true });
   const buttons = table.getByRole('button', { name: /^Review removal of/ });
   await expect(buttons.first()).toBeVisible();
   for (const button of await buttons.all()) {

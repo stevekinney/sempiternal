@@ -60,7 +60,7 @@ defineTouchTargetChecks({
   fixture,
   ready: async (page) => {
     await expect(
-      page.getByRole('table', { name: 'Nexus endpoints' }),
+      page.getByRole('table', { name: 'Nexus endpoints', exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Endpoint payments' }),
@@ -75,7 +75,7 @@ for (const { title, viewport, colorScheme, name } of checks) {
       await fixture(page);
       await visit(page, '/connections/local/nexus-endpoints/endpoint-payments');
       await expect(
-        page.getByRole('table', { name: 'Nexus endpoints' }),
+        page.getByRole('table', { name: 'Nexus endpoints', exact: true }),
       ).toBeVisible();
       await expect(
         page.getByRole('heading', { name: 'Endpoint payments' }),

@@ -52,7 +52,9 @@ defineVisualChecks({
   path: `${base}/schedules`,
   fixture: plain,
   ready: async (page) => {
-    await expect(page.getByRole('table', { name: 'Schedules' })).toBeVisible();
+    await expect(
+      page.getByRole('table', { name: 'Schedules', exact: true }),
+    ).toBeVisible();
     await expect(page.getByText('Daily at 02:00 UTC').first()).toBeVisible();
   },
 });

@@ -139,7 +139,7 @@ test('[nexus-endpoints] while the list is read it shows a table-shaped placehold
   const before = await geometry(page);
   gate.release();
   await expect(
-    page.getByRole('table', { name: 'Nexus endpoints' }),
+    page.getByRole('table', { name: 'Nexus endpoints', exact: true }),
   ).toBeVisible();
   const after = await geometry(page);
   expect(after.heading).toBe(before.heading);
@@ -162,7 +162,9 @@ test('[clusters] while the list is read it shows a table-shaped placeholder, and
   await expectPlaceholder(page, 'clusters');
   const before = await geometry(page);
   gate.release();
-  await expect(page.getByRole('table', { name: 'Clusters' })).toBeVisible();
+  await expect(
+    page.getByRole('table', { name: 'Clusters', exact: true }),
+  ).toBeVisible();
   const after = await geometry(page);
   expect(after.heading).toBe(before.heading);
   expect(after.gate).toBe(before.gate);

@@ -26,7 +26,8 @@ const withHandlers =
     await installGatewayStub(page, { ...shell, ...handlers });
   };
 const plain = withHandlers(workerHandlers(registry));
-const table = (page: Page) => page.getByRole('table', { name: 'Workers' });
+const table = (page: Page) =>
+  page.getByRole('table', { name: 'Workers', exact: true });
 
 defineVisualChecks({
   routeId: 'workers',
