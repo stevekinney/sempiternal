@@ -15,6 +15,7 @@ import {
   type Envelope,
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
+import { queueHandlers } from '../../fixtures/task-queue/task-queue.ts';
 import { visit } from '../../support/navigation.ts';
 import { attentionStub, calmState } from '../../fixtures/attention/stubs.ts';
 import { freezeTimers, thawTimers } from '../../support/two-press.ts';
@@ -70,18 +71,18 @@ test('[nexus-endpoints] a worker target and an external target each render their
   ).toBeVisible();
 });
 
-test('[nexus-endpoints] the namespace and task queue of a worker target link to the Attention page and to a page that is not built yet', async ({
+test('[nexus-endpoints] the namespace and task queue of a worker target link to the Attention page and to the task queue page', async ({
   page,
 }) => {
   await open(page, {
     ...attentionStub(calmState()),
     ...endpointHandlers(),
+    ...queueHandlers(),
   });
   await page.getByRole('link', { name: 'payments-nexus' }).click();
-  await expect(page.locator('[data-route-status="unbuilt"]')).toHaveAttribute(
-    'data-route-id',
-    'task-queue',
-  );
+  await expect(
+    page.locator('[data-task-queue="payments-nexus"]'),
+  ).toHaveAttribute('data-task-type', 'nexus');
   await page.goBack();
   await expect(
     page.getByRole('table', { name: 'Nexus endpoints' }),

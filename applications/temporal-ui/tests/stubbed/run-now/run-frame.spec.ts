@@ -513,10 +513,10 @@ test('[run-frame] no run tab is drawn by the placeholder any more, and a page th
   await openActions(page, { run: scenarios.open });
   await expect(page.locator('[data-run-actions]')).toBeVisible();
   await expect(page.locator('[data-route-status="unbuilt"]')).toHaveCount(0);
-  await visit(page, '/connections/local/namespaces/default/task-queues');
+  await visit(page, '/connections/local/namespaces/default/deployments');
   const placeholder = page.locator('[data-route-status="unbuilt"]');
   await expect(placeholder).toContainText(
-    'Task queues is part of the design and has a place in the navigation, but its page has not been built.',
+    'Deployments is part of the design and has a place in the navigation, but its page has not been built.',
   );
   await expect(placeholder).not.toContainText('Run:');
   await expect(placeholder.locator('code')).toHaveCount(0);

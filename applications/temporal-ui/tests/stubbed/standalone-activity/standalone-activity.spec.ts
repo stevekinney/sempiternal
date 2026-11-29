@@ -1,3 +1,4 @@
+import { queueHandlers } from '../../fixtures/task-queue/task-queue.ts';
 import { expect, test, type Page } from '@playwright/test';
 import {
   accepted,
@@ -524,10 +525,10 @@ test('[standalone-activity] pause, resume and update options are not built: no c
   ).toHaveLength(0);
 });
 
-test('[standalone-activity] the task queue links to the task queue page, which is not built yet', async ({
+test('[standalone-activity] the task queue links to the task queue page, which names its queue and task type', async ({
   page,
 }) => {
-  await open(page, activityHandlers());
+  await open(page, { ...activityHandlers(), ...queueHandlers() });
   const link = page
     .getByRole('complementary', { name: 'Activity details' })
     .getByRole('link', { name: 'Task queue' });
@@ -536,9 +537,9 @@ test('[standalone-activity] the task queue links to the task queue page, which i
     `/connections/local/namespaces/${namespace}/task-queues/media/activity`,
   );
   await link.click();
-  await expect(page.locator('[data-route-status="unbuilt"]')).toHaveAttribute(
-    'data-route-id',
-    'task-queue',
+  await expect(page.locator('[data-task-queue="media"]')).toHaveAttribute(
+    'data-task-type',
+    'activity',
   );
 });
 
