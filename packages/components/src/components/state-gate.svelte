@@ -46,6 +46,18 @@
         selectAllRow?: boolean;
         /** How each column aligns, as the loaded column does (a duration sits at the end). */
         align?: ('start' | 'end')[];
+        /**
+         * How each column is sized, as the loaded table's columns are (`FitTable`'s `sizing`): a table whose columns say
+         * so lays them out by their content, and the placeholder does the same, so no header label moves sideways
+         * when the rows arrive, at any width. A column left `undefined` is one the loaded table leaves without sizing.
+         */
+        sizings?: ('content' | 'fill' | undefined)[];
+        /**
+         * The width of each column's widest loaded content, in pixels, which the placeholder's bar takes where
+         * `sizings` is given: a content-sized column is as wide as its content, and the columns that fill share what
+         * is left in proportion to theirs.
+         */
+        contentWidths?: (number | undefined)[];
         /** The share of the width each column usually takes, as the loaded table settles it. */
         widths?: string[];
         /** The loaded table has a pager line under it, which the placeholder keeps the room for. */
@@ -63,6 +75,24 @@
          * placeholder keeps the room for: the note's height wide and stacked, in pixels.
          */
         note?: Pair;
+        /**
+         * Where the loaded rows wrap differently as their column narrows, which changes their height and the columns'
+         * widths, at the widths of the container (not the screen's): the placeholder follows at the same widths.
+         * `stackedRoomy` is a stacked card's height from 458px of column, where its lines stop wrapping (`touch` is its
+         * height under a touch, and `touchWide` its height under a touch from 607px). `snug` is a table's row height
+         * and column widths from 640px to 774px of column, where its columns hold their content's width, and `mid` the
+         * same from 775px to 804px, where the free room begins to widen them. Each is left out by a table that has
+         * no such band, and then the placeholder is unchanged. The widths apply to the full set of columns.
+         */
+        bands?: {
+          stackedRoomy?: {
+            row: number;
+            touch?: number;
+            touchWide?: { row: number; note?: number };
+          };
+          snug?: { row: number; widths?: string[] };
+          mid?: { row: number; widths?: string[] };
+        };
         /** How tall each column's loaded cell is in a stacked row, in pixels, where a cell is more than one line. */
         cellHeights?: (number | undefined)[];
         /** The same under a touch, where a link in a cell is a finger tall. A column left out keeps its `cellHeights`. */
@@ -138,13 +168,27 @@
   table: TableShape,
   shown: string[],
   columnWidths: string[] | undefined,
+  banded: boolean = false,
 )}
   <Table caption={`Loading ${noun}`} fit stackBelow="640px">
     {#if columnWidths}
       <colgroup>
         {#if table.selectable}<col class="selection-column" />{/if}
         {#each columnWidths as width, column (column)}
-          <col style={`width: ${width}`} />
+          <col
+            class="sized"
+            style={[
+              `--w: ${width}`,
+              banded && table.bands?.snug?.widths?.[column] !== undefined
+                ? `--w-snug: ${table.bands.snug.widths[column]}`
+                : undefined,
+              banded && table.bands?.mid?.widths?.[column] !== undefined
+                ? `--w-mid: ${table.bands.mid.widths[column]}`
+                : undefined,
+            ]
+              .filter(Boolean)
+              .join(';')}
+          />
         {/each}
       </colgroup>
     {/if}
@@ -164,6 +208,7 @@
           {#if shown.includes(label)}
             <Table.HeaderCell
               {label}
+              sizing={table.sizings?.[column]}
               align={table.align?.[column] === 'end' ? 'right' : 'left'}
             >
               {label}
@@ -207,10 +252,20 @@
                     .filter(Boolean)
                     .join(';') || undefined}
                 >
-                  <Skeleton
-                    height="1rem"
-                    width={widths[(row + column) % widths.length]}
-                  />
+                  {#if table.contentWidths?.[column] === undefined}
+                    <Skeleton
+                      height="1rem"
+                      width={widths[(row + column) % widths.length]}
+                    />
+                  {:else}
+                    <!-- A bar of the content's own width gives the column the width its content will. -->
+                    <span
+                      class="bar-of-content"
+                      style={`inline-size: ${table.contentWidths[column]}px`}
+                    >
+                      <Skeleton height="1rem" width="100%" />
+                    </span>
+                  {/if}
                 </span>
               </Table.Cell>
             {/if}
@@ -235,7 +290,31 @@
         class:flush={!shape.selectable}
         role="status"
         aria-busy="true"
-        style={`--row: ${shape.row?.[0] ?? 0}px; --row-phone: ${shape.row?.[1] ?? 0}px; --row-phone-touch: ${shape.row?.[2] ?? shape.row?.[1] ?? 0}px`}
+        style={[
+          `--row: ${shape.row?.[0] ?? 0}px`,
+          `--row-phone: ${shape.row?.[1] ?? 0}px`,
+          `--row-phone-touch: ${shape.row?.[2] ?? shape.row?.[1] ?? 0}px`,
+          shape.bands?.stackedRoomy === undefined
+            ? undefined
+            : `--row-roomy: ${shape.bands.stackedRoomy.row}px`,
+          shape.bands?.stackedRoomy?.touch === undefined
+            ? undefined
+            : `--row-roomy-touch: ${shape.bands.stackedRoomy.touch}px`,
+          shape.bands?.stackedRoomy?.touchWide === undefined
+            ? undefined
+            : `--row-roomy-wide-touch: ${shape.bands.stackedRoomy.touchWide.row}px`,
+          shape.bands?.stackedRoomy?.touchWide?.note === undefined
+            ? undefined
+            : `--note-roomy-wide-touch: ${shape.bands.stackedRoomy.touchWide.note}px`,
+          shape.bands?.snug === undefined
+            ? undefined
+            : `--row-snug: ${shape.bands.snug.row}px`,
+          shape.bands?.mid === undefined
+            ? undefined
+            : `--row-mid: ${shape.bands.mid.row}px`,
+        ]
+          .filter(Boolean)
+          .join(';')}
       >
         <VisuallyHidden>Loading {noun}</VisuallyHidden>
         {#if shape.selectable && shape.selectAllRow !== false}
@@ -253,7 +332,7 @@
             )}
           </div>
           <div class="not-tablet">
-            {@render placeholderTable(shape, shape.labels, shape.widths)}
+            {@render placeholderTable(shape, shape.labels, shape.widths, true)}
           </div>
         {:else}
           {@render placeholderTable(shape, shape.labels, shape.widths)}
@@ -382,6 +461,14 @@
   .gate :global(.cinder-empty-state-action) {
     justify-content: center;
   }
+  /* The placeholder table is measured by its own width, not the screen's: the shell's sidebar
+     takes room from the column at 900px and wider, so a table is stacked at a screen as wide as 1100px,
+     and a media query on the screen would draw the wide row for a stacked table. Cinder stacks the
+     table below 640px of its container, and every rule below that depends on the form asks the same
+     question of the same width. */
+  .loading {
+    container: placeholder-table / inline-size;
+  }
   /* A placeholder row is as tall as the row it stands for: the table's own row padding is 17px
      above and below the content, so the cell holds the rest. */
   .cell {
@@ -392,13 +479,23 @@
     min-block-size: calc(var(--row) - 17px);
   }
   /* A wide row is at least a finger tall on a touch screen, as the loaded table's rows are. */
-  @media (pointer: coarse) and (min-width: 700px) {
-    .cell {
-      min-block-size: calc(max(var(--row), 44px) - 17px);
+  @media (pointer: coarse) {
+    @container placeholder-table (min-width: 640px) {
+      .cell {
+        min-block-size: calc(max(var(--row), 44px) - 17px);
+      }
     }
   }
   .cell.end {
     justify-content: flex-end;
+  }
+  /* A column's width is its share (or its pixels, in a band): a custom property, so a band can say another. */
+  .sized {
+    inline-size: var(--w);
+  }
+  .bar-of-content {
+    display: block;
+    max-inline-size: 100%;
   }
   /* The selection column is as narrow as Cinder makes the loaded one, so the columns after it start
      where the loaded columns do. */
@@ -421,7 +518,7 @@
   }
   /* With the columns sized by a share of the width, the selection column holds the room Cinder's
      loaded one takes. The stacked cards have no columns. */
-  @media (min-width: 700px) {
+  @container placeholder-table (min-width: 640px) {
     .loading :global(.cinder-table__cell--selection),
     .loading :global(.cinder-table__header-cell--selection) {
       inline-size: 1px;
@@ -545,15 +642,19 @@
   .at-tablet {
     display: none;
   }
-  @media (min-width: 700px) and (max-width: 899px) {
-    .at-tablet {
-      display: block;
-    }
-    .not-tablet {
-      display: none;
+  @media (min-width: 640px) and (max-width: 899px) {
+    @container placeholder-table (min-width: 640px) {
+      .at-tablet {
+        display: block;
+      }
+      .not-tablet {
+        display: none;
+      }
     }
   }
-  @media (max-width: 699px) {
+  /* The stacked form: the loaded table is a list of cards where its container is under 640px,
+     whatever the screen's width (see the container above). */
+  @container placeholder-table not (min-width: 640px) {
     .select-all-room {
       display: block;
     }
@@ -578,7 +679,78 @@
         min-block-size: calc(var(--row-phone-touch) - var(--rule, 0px));
       }
     }
-
+  }
+  /* The bands (see `bands` above). A stacked card is shorter where its lines stop wrapping, from 458px
+     of column; under a touch it is taller again from 607px. The full table's rows and columns have
+     two bands where its content holds its width (640px to 774px) and where the room begins to
+     widen it (775px to 804px). The tablet table (`.at-tablet`) has none of them. */
+  @container placeholder-table (min-width: 458px) and (max-width: 639.98px) {
+    .loading :global(.cinder-table__body .cinder-table__row) {
+      min-block-size: calc(
+        var(--row-roomy, var(--row-phone)) - var(--rule, 0px)
+      );
+    }
+    @media (pointer: coarse) {
+      .loading :global(.cinder-table__body .cinder-table__row) {
+        min-block-size: calc(
+          var(--row-roomy-touch, var(--row-roomy, var(--row-phone-touch))) -
+            var(--rule, 0px)
+        );
+      }
+    }
+  }
+  /* Under a touch the stacked card is also taller from 900px of screen, where the shell's sidebar
+     narrows the column below 640px, as it is from 607px of column on a phone. */
+  @media (pointer: coarse) and (min-width: 900px) {
+    @container placeholder-table not (min-width: 640px) {
+      .loading :global(.cinder-table__body .cinder-table__row) {
+        min-block-size: calc(
+          var(
+              --row-roomy-wide-touch,
+              var(--row-roomy-touch, var(--row-roomy, var(--row-phone-touch)))
+            ) -
+            var(--rule, 0px)
+        );
+      }
+      .note {
+        block-size: var(--note-roomy-wide-touch, var(--note-phone));
+      }
+    }
+  }
+  @media (pointer: coarse) {
+    @container placeholder-table (min-width: 607px) and (max-width: 639.98px) {
+      .loading :global(.cinder-table__body .cinder-table__row) {
+        min-block-size: calc(
+          var(
+              --row-roomy-wide-touch,
+              var(--row-roomy-touch, var(--row-roomy, var(--row-phone-touch)))
+            ) -
+            var(--rule, 0px)
+        );
+      }
+      .note {
+        block-size: var(--note-roomy-wide-touch, var(--note-phone));
+      }
+    }
+  }
+  @container placeholder-table (min-width: 640px) and (max-width: 774.98px) {
+    .not-tablet .cell {
+      min-block-size: calc(var(--row-snug, var(--row)) - 17px);
+    }
+    .not-tablet .sized {
+      inline-size: var(--w-snug, var(--w));
+    }
+  }
+  @container placeholder-table (min-width: 775px) and (max-width: 804.98px) {
+    .not-tablet .cell {
+      min-block-size: calc(var(--row-mid, var(--row)) - 17px);
+    }
+    .not-tablet .sized {
+      inline-size: var(--w-mid, var(--w));
+    }
+  }
+  /* A block placeholder has no table to ask, so it follows the screen. */
+  @media (max-width: 699px) {
     .block {
       block-size: var(--block-phone);
     }

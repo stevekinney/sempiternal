@@ -257,8 +257,12 @@
     shape={{
       kind: 'table',
       labels: ['Batch', 'State', 'Progress', 'Started'],
+      sizings: ['fill', 'content', 'fill', 'content'],
+      contentWidths: [243, 69, 194, 84],
+      // A stacked row's first cell holds the id and the operation under it, and the progress cell its meter.
+      cellHeights: [64, undefined, 30, undefined],
       rows: 2,
-      row: [64, 183],
+      row: [64, 181.5],
     }}
     empty={{
       title: 'No batches yet',

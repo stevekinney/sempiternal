@@ -43,7 +43,9 @@ defineVisualChecks({
   path: `${base}/batches`,
   fixture: plain,
   ready: async (page) => {
-    await expect(page.getByRole('table', { name: 'Batches' })).toBeVisible();
+    await expect(
+      page.getByRole('table', { name: 'Batches', exact: true }),
+    ).toBeVisible();
     await expect(page.getByText('40 of 60 handled')).toBeVisible();
     await expect(page.getByText('3 failed')).toBeVisible();
   },
@@ -93,7 +95,9 @@ defineVisualChecks({
   path: `${base}/batches`,
   fixture: plain,
   ready: async (page) => {
-    await expect(page.getByRole('table', { name: 'Batches' })).toBeVisible();
+    await expect(
+      page.getByRole('table', { name: 'Batches', exact: true }),
+    ).toBeVisible();
     await openStart(page);
   },
 });
@@ -188,6 +192,9 @@ defineVisualChecks({
 // what sits under it is covered by design. The state keeps every check the others have: the page
 // rhythm at each width, the layout and the touch reach on a touch screen. The overlap check asks
 // about the controls the panel holds, which is the whole of what is read when it is a modal sheet.
+// `overlapWithin` is only ever what scopes the check where the panel is a non-modal popover (768
+// and wider): the state asserts that below, so a panel that became modal, or a phone's sheet, is
+// never excused by it silently.
 defineTouchTargetChecks({
   routeId: 'batches add filter',
   path: `${base}/batches`,
@@ -201,6 +208,11 @@ defineTouchTargetChecks({
       .click();
     const dialog = page.getByRole('dialog', { name: 'Add a filter' });
     await expect(dialog).toBeVisible();
+    // From 768px the panel is a popover, not a modal dialog: no `dialog` element is open (the
+    // closed review drawer is always in the page). A phone's panel is a modal sheet, the open dialog.
+    await expect(
+      page.locator('dialog[open][data-cinder-modal="true"]'),
+    ).toHaveCount((page.viewportSize()?.width ?? 0) >= 768 ? 0 : 1);
     // A numeric attribute shows the number field and its steppers, which a finger must reach.
     await dialog
       .getByRole('combobox', { name: 'Attribute' })

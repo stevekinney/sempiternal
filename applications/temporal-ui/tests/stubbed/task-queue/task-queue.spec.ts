@@ -853,6 +853,10 @@ async function placeholderBlocks(
 for (const viewport of [
   { width: 390, height: 844 },
   { width: 768, height: 1024 },
+  // 900 is where the shell's sidebar takes 310px from the column (a table stacks there) and 1101
+  // where the rail does, so the column is as narrow as a phone's on a wide screen.
+  { width: 900, height: 900 },
+  { width: 1101, height: 900 },
   { width: 1280, height: 800 },
 ]) {
   test(`[task-queue] the loading placeholder holds the header, the statistics and each section where the loaded page puts them at ${viewport.width}`, async ({
@@ -881,7 +885,7 @@ for (const viewport of [
     // the loaded block does not have.
     expect(loading.figures).toBe(loaded.figures);
     // Beside the content, the rail's configuration holds each row where the loaded rail puts it.
-    expect(loaded.rail.length).toBe(viewport.width >= 1100 ? 6 : 0);
+    expect(loaded.rail.length).toBe(viewport.width > 1100 ? 6 : 0);
     expect(loading.rail.length).toBe(loaded.rail.length);
     loaded.rail.forEach((top, index) =>
       expect(
@@ -934,3 +938,29 @@ test('[task-queue] a queue with no pollers, and a host that installs no telemetr
     ).toBeLessThanOrEqual(2);
   }
 });
+
+// The loaded blocks change height where their content wraps differently, which depends on the width
+// of the column and not the screen's. The placeholder changes at the same column widths (container
+// queries in `task-queue-page.svelte`), so each width either side of every change is held, in
+// pixels and not in a share: the four figures wrap below a column of 623px, the pollers stack
+// below 640px, and the telemetry's and the diagnosis's controls wrap at 373 to 613px. Below 900px
+// the column is the screen less 32px.
+for (const column of [373, 375, 383, 463, 527, 607, 613, 623, 640])
+  for (const side of [-1, 1])
+    test(`[task-queue] the loading placeholder changes height where the loaded blocks do, ${side < 0 ? 'just under' : 'at'} a column of ${column}px`, async ({
+      page,
+    }) => {
+      const { loading, loaded } = await placeholderBlocks(
+        page,
+        { queues: [ordersWorkflow] },
+        'orders/workflow',
+        { width: column + 32 + (side < 0 ? -2 : 1), height: 900 },
+      );
+      expect(loading.content.length).toBe(loaded.content.length);
+      loaded.content.forEach((block, index) =>
+        expect(
+          Math.abs(loading.content[index]!.height - block.height),
+          `block ${index} is ${loading.content[index]!.height}px loading and ${block.height}px loaded`,
+        ).toBeLessThanOrEqual(2),
+      );
+    });

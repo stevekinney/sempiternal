@@ -150,8 +150,26 @@
       // The shares the loaded columns settle at, at 1280 (seven) and at 768 (five).
       widths: ['16.3%', '20.4%', '12.7%', '7.5%', '13.7%', '13.2%', '16.2%'],
       tabletWidths: ['23%', '28.9%', '10.1%', '19.4%', '18.6%'],
+      // Where the loaded rows wrap differently as the column narrows (measured every 20px across
+      // 360 to 1400px, with a mouse and a touch): the stacked cards lose a line from 458px, and the
+      // table's columns hold their content's width until 775px, then widen from 805px.
+      bands: {
+        stackedRoomy: {
+          row: 291.33,
+          touch: 340.33,
+          touchWide: { row: 356.67, note: 18 },
+        },
+        snug: {
+          row: 75.67,
+          widths: ['122px', '135px', '100px', '74px', '109px', '104px', 'auto'],
+        },
+        mid: {
+          row: 69.67,
+          widths: ['126px', '149px', '100px', '73px', '109px', '104px', 'auto'],
+        },
+      },
       rows: 3,
-      row: [64, 297, 346],
+      row: [63.67, 297.33, 346.33],
       note: [18, 36],
       cellHeights: [64, 41, undefined, undefined, undefined, undefined, 41],
       touchCellHeights: [64, 41, 45, 44, undefined, undefined, 41],
@@ -251,8 +269,8 @@
       {/snippet}
     </FitTable>
     <Text variant="caption" as="p">
-      Slots, CPU and memory are from each worker's last heartbeat, not the whole
-      fleet.
+      Slots<span class="resources">, CPU and memory</span> are from each worker's
+      last heartbeat, not the whole fleet.
     </Text>
   </StateGate>
 {/if}
@@ -288,5 +306,13 @@
   }
   code {
     font-family: var(--cinder-font-mono);
+  }
+  /* The table drops its CPU and memory column from 640px to 899px of screen while it is still a
+     table, which is from 672px, where the column is 640px wide (below 900px the column is the
+     screen less 32px), so the note stops naming it. */
+  @media (min-width: 672px) and (max-width: 899px) {
+    .resources {
+      display: none;
+    }
   }
 </style>

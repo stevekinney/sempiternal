@@ -511,9 +511,20 @@
     align-content: start;
     min-block-size: 292.5px;
   }
-  @media (max-width: 699px) {
+  /* The query wraps by the width of the column, not the screen's (the shell's sidebar takes 310px
+     from the column at 900px and wider): to a second line under 640px and to a third under 340px,
+     as the loaded rows measure at every width from 360 to 1300px. */
+  .holder {
+    container: batch-hold / inline-size;
+  }
+  @container batch-hold (max-width: 639.98px) {
     .hold-details {
       min-block-size: 312px;
+    }
+  }
+  @container batch-hold (max-width: 339.98px) {
+    .hold-details {
+      min-block-size: 331px;
     }
   }
   .hold-receipt {

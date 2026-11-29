@@ -30,7 +30,8 @@ async function open(page: Page, handlers: StubHandlers, path = base) {
 }
 const operations = (requests: Envelope[], id: string) =>
   requests.filter((request) => request.operation === id);
-const table = (page: Page) => page.getByRole('table', { name: 'Workers' });
+const table = (page: Page) =>
+  page.getByRole('table', { name: 'Workers', exact: true });
 
 test('[workers] lists the registry with the workers whose heartbeat stopped first, and they say Not reported', async ({
   page,
@@ -281,6 +282,37 @@ for (const viewport of [
   });
 }
 
+// The table drops its Build and CPU and memory columns from 672px to 899px, where it is still a
+// table, so the note under it names CPU and memory only where that column is drawn.
+for (const [width, drawn] of [
+  [390, true],
+  [768, false],
+  [1280, true],
+] as const)
+  test(`[workers] the note under the list names CPU and memory only where that column is drawn, at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, workerHandlers());
+    await expect(table(page)).toBeVisible();
+    const note = page.getByText("are from each worker's last heartbeat");
+    await expect(note).toBeVisible();
+    // What is drawn, and not the text a hidden span still holds.
+    const said = await note.evaluate((element) => element.innerText);
+    if (drawn) {
+      expect(said).toContain('CPU and memory');
+      if (width >= 640)
+        await expect(
+          table(page).getByRole('columnheader', { name: 'CPU and memory' }),
+        ).toBeVisible();
+    } else {
+      expect(said).not.toContain('CPU and memory');
+      await expect(
+        table(page).getByRole('columnheader', { name: 'CPU and memory' }),
+      ).toHaveCount(0);
+    }
+  });
+
 async function gateBlocks(
   page: Page,
   path: string,
@@ -359,6 +391,11 @@ async function gateBlocks(
 for (const viewport of [
   { width: 390, height: 844 },
   { width: 768, height: 1024 },
+  // At 900 the shell's sidebar leaves a column under 640px, so the table is stacked on a screen as
+  // wide as a tablet's; at 1101 the column is 791px, where the seven columns are held to their
+  // content's width. A table stacks by the width of its column, not the screen's.
+  { width: 900, height: 900 },
+  { width: 1101, height: 900 },
   { width: 1280, height: 800 },
 ]) {
   test(`[workers] the loading placeholders hold the header and the list or the worker where the loaded page puts them at ${viewport.width}`, async ({
@@ -375,7 +412,9 @@ for (const viewport of [
     // No header label, and no label of a stacked row, changes or moves when the workers arrive. The
     // table is a table at 640px and wider and stacked below, with the build and the resources
     // dropped from 640px to 899px.
-    if (viewport.width < 640) {
+    // A stacked row puts each label over its value, further down the row, where a table's sit level.
+    const stacked = list.loaded.stacked.some((cell) => cell.top > 0);
+    if (stacked) {
       expect(list.loaded.stacked).toHaveLength(7);
     } else {
       expect(list.loaded.headers).toHaveLength(viewport.width < 900 ? 5 : 7);
@@ -384,7 +423,7 @@ for (const viewport of [
     expect(list.loading.headers.map((header) => header.label)).toEqual(
       list.loaded.headers.map((header) => header.label),
     );
-    if (viewport.width >= 640)
+    if (!stacked)
       list.loaded.headers.forEach((header, index) =>
         expect(
           Math.abs(header.left - list.loading.headers[index]!.left),

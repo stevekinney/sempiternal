@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   accepted,
   all,
@@ -23,7 +23,18 @@ import {
 } from '../../support/gateway-stub.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
+import {
+  expectListHeld,
+  measureListPlaceholder,
+  placeholderViewports,
+} from '../../fixtures/shared/list-placeholder.ts';
 import { freezeTimers, thawTimers } from '../../support/two-press.ts';
+
+/** The face of a button, named in Cinder's class: `button-variant-danger`, `button-variant-primary`. */
+const faceOf = (button: Locator) =>
+  button.evaluate(
+    (element) => /button-variant-([a-z-]+)/.exec(element.className)?.[1],
+  );
 
 const base = '/connections/local/namespaces/default';
 const list = `${base}/schedules`;
@@ -67,7 +78,7 @@ test('[schedules] lists the schedules that schedule.list returns, each linking t
   await expect(
     page.getByRole('heading', { level: 1, name: 'Schedules' }),
   ).toBeVisible();
-  const table = page.getByRole('table', { name: 'Schedules' });
+  const table = page.getByRole('table', { name: 'Schedules', exact: true });
   await expect(
     table.getByRole('link', { name: 'nightly-reconcile' }),
   ).toHaveAttribute('href', `${base}/schedules/nightly-reconcile`);
@@ -92,14 +103,18 @@ test('[schedules] the list route and the detail route both resolve, and an empty
   page,
 }) => {
   const { requests } = await open(page, scheduleHandlers());
-  await expect(page.getByRole('table', { name: 'Schedules' })).toBeVisible();
+  await expect(
+    page.getByRole('table', { name: 'Schedules', exact: true }),
+  ).toBeVisible();
   expect(operations(requests, 'schedule.describe')).toHaveLength(0);
   await visit(page, detail('hourly-digest'));
   await expect(
     page.getByRole('heading', { level: 1, name: 'hourly-digest' }),
   ).toBeVisible();
   await visit(page, `${list}/`);
-  await expect(page.getByRole('table', { name: 'Schedules' })).toBeVisible();
+  await expect(
+    page.getByRole('table', { name: 'Schedules', exact: true }),
+  ).toBeVisible();
   await expect(page.locator('[data-route-status="unbuilt"]')).toHaveCount(0);
 });
 
@@ -431,6 +446,10 @@ test('[schedules] on a plan-required host Trigger, Pause and Resume send schedul
       },
     },
   });
+  // A trigger deletes nothing, so Apply takes the primary face.
+  expect(
+    await faceOf(page.getByRole('button', { name: 'Apply plan: Trigger now' })),
+  ).toBe('primary');
   await apply(page, 'Trigger now');
   await expect(
     page.getByText('This is what Temporal shows now.'),
@@ -605,9 +624,9 @@ test('[schedules] a backfill plan names its window, overlap policy, estimated ac
   await expect(review).toContainText('expires');
   await expect(review).toContainText(' UTC');
   // A backfill starts runs; it deletes nothing, so Apply takes the primary face.
-  await expect(
-    review.getByRole('button', { name: 'Apply plan: Backfill' }),
-  ).toBeVisible();
+  expect(
+    await faceOf(review.getByRole('button', { name: 'Apply plan: Backfill' })),
+  ).toBe('primary');
 });
 
 test('[schedules] a backfill longer than three days is refused in the form and never prepared', async ({
@@ -721,6 +740,12 @@ test('[schedules] deleting goes through a reviewed plan, and a deleted schedule 
       input: { namespace: 'default', scheduleId: 'hourly-digest' },
     },
   });
+  // A deletion cannot be undone, so Apply takes the danger face.
+  expect(
+    await faceOf(
+      review.getByRole('button', { name: 'Apply plan: Delete schedule' }),
+    ),
+  ).toBe('danger');
   await apply(page, 'Delete schedule');
   await expect(page.getByText('hourly-digest was deleted')).toBeVisible();
   await expect(page.getByText('Temporal no longer lists it.')).toBeVisible();
@@ -731,9 +756,13 @@ test('[schedules] deleting goes through a reviewed plan, and a deleted schedule 
   expect(sent.confirm).toBe(sent.plan.digest);
   // Closing the review goes back to the list, which no longer holds it and says it was deleted.
   await page.getByRole('button', { name: 'Close' }).last().click();
-  await expect(page.getByRole('table', { name: 'Schedules' })).toBeVisible();
   await expect(
-    page.getByRole('table', { name: 'Schedules' }).getByText('hourly-digest'),
+    page.getByRole('table', { name: 'Schedules', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('table', { name: 'Schedules', exact: true })
+      .getByText('hourly-digest'),
   ).toHaveCount(0);
   await expect(page.locator('[data-schedule-deleted-note]')).toContainText(
     'Deleted hourly-digest.',
@@ -929,11 +958,7 @@ async function placeholderHeights(
   return { loading, loaded: await measure() };
 }
 
-for (const viewport of [
-  { width: 390, height: 844 },
-  { width: 768, height: 1024 },
-  { width: 1280, height: 800 },
-]) {
+for (const viewport of placeholderViewports) {
   test(`[schedules] the loading placeholder holds the header, the state line and each section where the loaded page puts them at ${viewport.width}`, async ({
     page,
   }) => {
@@ -960,6 +985,31 @@ for (const viewport of [
   });
 }
 
+// The list's placeholder draws the three rows the stubbed list has (`all`): a list of another size is
+// the named exception for the content height, since the placeholder cannot know how many schedules
+// are coming. The header labels, the first row and the rows' height hold where the loaded list puts
+// them, at a column the sidebar and the rail narrow as well as at the screen's widths.
+for (const viewport of placeholderViewports) {
+  test(`[schedules] the list placeholder holds the header labels and the rows where the loaded list puts them at ${viewport.width}`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date(now));
+    expectListHeld(
+      await measureListPlaceholder(page, {
+        path: list,
+        held: 'schedule.list',
+        handlers: { ...shell, ...scheduleHandlers(all) },
+        viewport,
+        loaded: async (page) => {
+          await expect(
+            page.getByRole('table', { name: 'Schedules', exact: true }),
+          ).toBeVisible();
+        },
+      }),
+    );
+  });
+}
+
 test('[schedules] a failing, a paused and a never-run schedule are the named exceptions for the content height, and hold the title block', async ({
   page,
 }) => {
@@ -982,7 +1032,9 @@ test('[schedules] has no layout problems on the list and on the schedule route',
   page,
 }) => {
   await open(page, scheduleHandlers());
-  await expect(page.getByRole('table', { name: 'Schedules' })).toBeVisible();
+  await expect(
+    page.getByRole('table', { name: 'Schedules', exact: true }),
+  ).toBeVisible();
   await assertNoOverlap(page);
   await visit(page, detail('nightly-reconcile'));
   await expect(page.locator('[data-recent-runs] a').first()).toBeVisible();

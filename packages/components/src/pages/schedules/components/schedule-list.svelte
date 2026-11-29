@@ -120,8 +120,12 @@
     shape={{
       kind: 'table',
       labels: ['Schedule', 'When', 'State', 'Last result', 'Next'],
+      sizings: ['fill', 'content', 'content', 'content', 'content'],
+      contentWidths: [140, 195, 49, 69, 114],
+      // A stacked row's title is the id with the kind above it.
+      cellHeights: [41, undefined, undefined, undefined, undefined],
       rows: 3,
-      row: [53, 163],
+      row: [37, 160],
     }}
     empty={{
       title: 'No schedules yet',

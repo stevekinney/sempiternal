@@ -312,7 +312,7 @@
 {#snippet placeholder()}
   <!-- The loaded page's own blocks, in its own two columns. Each block holds the loaded height. -->
   <div class="detail">
-    <div class="content page-layout">
+    <div class="content page-layout hold-content">
       <div class="hold hold-stats">
         <Skeleton height="2.25rem" width="55%" />
         <div class="hold-figures">
@@ -511,67 +511,92 @@
   }
   .hold-poller {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--cinder-space-4);
   }
-  /* Each block holds the height the loaded block measures for a queue with two pollers, at 1280 and
-     768, and on a phone (where the pollers stack as cards). */
+  /* Each block holds the height the loaded block measures for a queue with two pollers. What the loaded
+     blocks measure depends on the width of the column they sit in, and not on the screen's: the
+     shell's sidebar takes 310px from the column at 900px and wider, and the rail takes more from
+     1101px, so a column as narrow as a phone's sits on a 1200px screen. The column is the container,
+     and each block's height changes at the width where the loaded block's content wraps: the four
+     figures need 623px, the pollers table stacks below 640px (Cinder's own width for it), and the
+     telemetry's controls and the diagnosis's fields wrap at the widths below. Measured every 2px
+     across 360 to 1400px, in a mouse and a touch pointer (see the placeholder spec). */
+  .hold-content {
+    container: queue-content / inline-size;
+  }
   .hold-stats {
-    block-size: 146px;
+    block-size: 237px;
   }
   .hold-configuration {
     display: none;
     block-size: 36px;
   }
   .hold-pollers {
-    block-size: 181px;
+    block-size: 377px;
   }
   .hold-section-0 {
-    block-size: 142px;
+    block-size: 215px;
   }
   .hold-section-1 {
-    block-size: 186px;
+    block-size: 271px;
   }
   .hold-section-2 {
-    block-size: 197px;
+    block-size: 217px;
+  }
+  .hold-poller {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cinder-space-2);
   }
   @media (max-width: 1100px) {
     .hold-configuration {
       display: grid;
     }
   }
-  /* The telemetry's two selects stack under 528px of column, which is a phone. */
-  @media (max-width: 699px) {
+  @container queue-content (min-width: 373px) {
     .hold-stats {
-      block-size: 237px;
+      block-size: 202px;
     }
-    .hold-pollers {
-      block-size: 377px;
-    }
+  }
+  @container queue-content (min-width: 375px) {
     .hold-section-0 {
-      block-size: 215px;
+      block-size: 221px;
     }
-    .hold-section-1 {
-      block-size: 271px;
-    }
+  }
+  @container queue-content (min-width: 383px) {
     .hold-section-2 {
-      block-size: 217px;
+      block-size: 197px;
+    }
+  }
+  @container queue-content (min-width: 463px) {
+    .hold-section-1 {
+      block-size: 251px;
+    }
+  }
+  @container queue-content (min-width: 527px) {
+    .hold-section-1 {
+      block-size: 185px;
+    }
+  }
+  @container queue-content (min-width: 613px) {
+    .hold-section-0 {
+      block-size: 142px;
+    }
+  }
+  @container queue-content (min-width: 623px) {
+    .hold-stats {
+      block-size: 146px;
+    }
+  }
+  @container queue-content (min-width: 640px) {
+    .hold-pollers {
+      block-size: 181px;
     }
     .hold-poller {
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--cinder-space-2);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--cinder-space-4);
     }
   }
   /* Under a touch the controls of each section are a finger tall, and a stacked poller's links with them. */
   @media (pointer: coarse) {
-    .hold-section-1 {
-      block-size: 202px;
-    }
-    .hold-section-2 {
-      block-size: 211px;
-    }
-  }
-  @media (pointer: coarse) and (max-width: 699px) {
     .hold-pollers {
       block-size: 426px;
     }
@@ -583,6 +608,47 @@
     }
     .hold-section-2 {
       block-size: 231px;
+    }
+    @container queue-content (min-width: 375px) {
+      .hold-section-0 {
+        block-size: 221px;
+      }
+    }
+    @container queue-content (min-width: 383px) {
+      .hold-section-2 {
+        block-size: 211px;
+      }
+    }
+    @container queue-content (min-width: 463px) {
+      .hold-section-1 {
+        block-size: 283px;
+      }
+    }
+    @container queue-content (min-width: 527px) {
+      .hold-section-1 {
+        block-size: 201px;
+      }
+    }
+    @container queue-content (min-width: 607px) {
+      .hold-pollers {
+        block-size: 443px;
+      }
+    }
+    /* From 900px of screen a stacked poller is as tall as it is from 607px of column, whatever the column. */
+    @media (min-width: 900px) {
+      .hold-pollers {
+        block-size: 443px;
+      }
+    }
+    @container queue-content (min-width: 613px) {
+      .hold-section-0 {
+        block-size: 142px;
+      }
+    }
+    @container queue-content (min-width: 640px) {
+      .hold-pollers {
+        block-size: 181px;
+      }
     }
   }
 </style>

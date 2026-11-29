@@ -24,6 +24,11 @@ import {
 } from '../../fixtures/executions/stub-data.ts';
 import { animationsFinished } from '../../support/animation.ts';
 import {
+  expectListHeld,
+  measureListPlaceholder,
+  placeholderViewports,
+} from '../../fixtures/shared/list-placeholder.ts';
+import {
   installGatewayStub,
   namespaceListHandler,
   type Envelope,
@@ -68,7 +73,7 @@ test('[batches] lists the batches that batch.list returns, each linking to its o
   await expect(
     page.getByRole('heading', { level: 1, name: 'Batches' }),
   ).toBeVisible();
-  const table = page.getByRole('table', { name: 'Batches' });
+  const table = page.getByRole('table', { name: 'Batches', exact: true });
   await expect(
     table.getByRole('link', { name: 'terminate-stuck-approvals' }),
   ).toHaveAttribute('href', detail('terminate-stuck-approvals'));
@@ -92,7 +97,7 @@ test('[batches] a running job has a progress meter and a failed count, and a fin
   page,
 }) => {
   await open(page, batchHandlers([running, finished, withFailures]));
-  const table = page.getByRole('table', { name: 'Batches' });
+  const table = page.getByRole('table', { name: 'Batches', exact: true });
   const row = (id: string) => table.getByRole('row').filter({ hasText: id });
   await expect(
     row('terminate-stuck-approvals').getByRole('meter'),
@@ -122,7 +127,7 @@ test('[batches] every progress track in the stacked list is the same length, at 
   page,
 }) => {
   await open(page, batchHandlers([running, finished, withFailures]));
-  const table = page.getByRole('table', { name: 'Batches' });
+  const table = page.getByRole('table', { name: 'Batches', exact: true });
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     const tracks = table.locator('.cinder-meter__track');
@@ -142,7 +147,9 @@ test('[batches] the list route and the detail route both resolve, and an empty p
   page,
 }) => {
   const { requests } = await open(page, batchHandlers());
-  await expect(page.getByRole('table', { name: 'Batches' })).toBeVisible();
+  await expect(
+    page.getByRole('table', { name: 'Batches', exact: true }),
+  ).toBeVisible();
   await visit(page, detail('terminate-stuck-approvals'));
   await expect(
     page.getByRole('heading', { level: 1, name: /terminate-stuck-approvals/ }),
@@ -155,7 +162,9 @@ test('[batches] the list route and the detail route both resolve, and an empty p
     ).length,
   ).toBeGreaterThan(0);
   await visit(page, `${list}/`);
-  await expect(page.getByRole('table', { name: 'Batches' })).toBeVisible();
+  await expect(
+    page.getByRole('table', { name: 'Batches', exact: true }),
+  ).toBeVisible();
   await expect(page.locator('[data-route-status="unbuilt"]')).toHaveCount(0);
 });
 
@@ -422,13 +431,17 @@ test('[batches] a batch that terminates takes the danger face, and one that canc
   await form.getByRole('button', { name: 'Prepare plan' }).click();
   const apply = page.getByRole('button', { name: 'Apply plan: Start batch' });
   await expect(apply).toBeVisible();
-  const terminate = await apply.evaluate((button) => button.className);
+  // Cinder names the face in the button's class: `button-variant-danger` and `button-variant-primary`.
+  const face = (button: Locator) =>
+    button.evaluate(
+      (element) => /button-variant-([a-z-]+)/.exec(element.className)?.[1],
+    );
+  expect(await face(apply)).toBe('danger');
   await page.getByRole('button', { name: 'Close review' }).click();
   await form.getByLabel('Operation').selectOption('cancel');
   await form.getByRole('button', { name: 'Prepare plan' }).click();
   await expect(apply).toBeVisible();
-  const cancel = await apply.evaluate((button) => button.className);
-  expect(terminate).not.toBe(cancel);
+  expect(await face(apply)).toBe('primary');
 });
 
 test('[batches] a query too large to freeze says so and offers to review it live instead, with nothing prepared', async ({
@@ -569,7 +582,7 @@ test('[batches] applying a reviewed start sends the reviewed digest and the list
   await page.getByRole('button', { name: 'Close' }).last().click();
   await expect(
     page
-      .getByRole('table', { name: 'Batches' })
+      .getByRole('table', { name: 'Batches', exact: true })
       .getByRole('link', { name: 'terminate-stuck-approvals' }),
   ).toBeVisible();
   expect(operations(requests, 'batch.list').length).toBeGreaterThan(1);
@@ -657,7 +670,17 @@ test("[batches] the Add filter panel is the Executions page's own, with the same
   ).toBeVisible();
   // A phone's Executions page offers the same flow through its own filter sheet, so the markup is
   // compared with the Executions panel where that page opens the panel itself, from 640px.
-  if ((page.viewportSize()?.width ?? 1280) < 640) return;
+  if ((page.viewportSize()?.width ?? 1280) < 640) {
+    // Named in the report of the run, not silent: below 640px Executions offers the flow in its own
+    // filter sheet (a different container), so only the flow above is asserted on a phone. The
+    // desktop project holds the markup comparison.
+    test.info().annotations.push({
+      type: 'departure',
+      description:
+        'batches-add-filter-markup-is-compared-from-640px: a phone asserts the flow, the desktop project the markup',
+    });
+    return;
+  }
   await open(
     page,
     executionsHandlers({
@@ -731,7 +754,10 @@ test('[batches] a stop that Temporal accepted but has not applied reads Stopping
   // The list says the same.
   await page.getByRole('link', { name: 'Batches' }).first().click();
   await expect(
-    page.getByRole('table', { name: 'Batches' }).getByText('Stopping').first(),
+    page
+      .getByRole('table', { name: 'Batches', exact: true })
+      .getByText('Stopping')
+      .first(),
   ).toBeVisible();
 });
 
@@ -1027,11 +1053,7 @@ async function holdsThePlaceholder(
   batch: StubBatch,
   gateDiffers: boolean,
 ) {
-  for (const viewport of [
-    { width: 390, height: 844 },
-    { width: 768, height: 1024 },
-    { width: 1280, height: 800 },
-  ]) {
+  for (const viewport of placeholderViewports) {
     await page.setViewportSize(viewport);
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
@@ -1105,6 +1127,33 @@ test('[batches] a batch with no query holds the title block and the state block,
     true,
   );
 });
+
+// The list's placeholder draws the two rows the stubbed list has (`all`): a list of another size is
+// the named exception for the content height, since the placeholder cannot know how many batches are
+// coming. A batch's progress arrives with the description of each job, so the loaded list is read
+// once every row has its meter.
+for (const viewport of placeholderViewports) {
+  test(`[batches] the list placeholder holds the header labels and the rows where the loaded list puts them at ${viewport.width}`, async ({
+    page,
+  }) => {
+    expectListHeld(
+      await measureListPlaceholder(page, {
+        path: list,
+        held: 'batch.list',
+        handlers: { ...shell, ...batchHandlers() },
+        viewport,
+        loaded: async (page) => {
+          const table = page.getByRole('table', {
+            name: 'Batches',
+            exact: true,
+          });
+          await expect(table).toBeVisible();
+          await expect(table.getByRole('meter')).toHaveCount(2);
+        },
+      }),
+    );
+  });
+}
 
 test('[batches] has no layout problems on the list and on the batch route', async ({
   page,
