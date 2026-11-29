@@ -436,7 +436,7 @@
     },
     {
       "id": "project-status-doctor-verdict-in-description",
-      "summary": "The Connection section has no Healthy or Failed badge line above its table. Its description carries the verdict in a sentence said from what the checks actually reported (failed checks named first, then how many passed and how many were skipped and so did not fail), so the section's first line shares the heading's edge and gap like every other section. Before the checks have answered it says what Doctor will check. The prototype writes 'Healthy. Observed \u2026, every check that ran passed' under a badge; this line carries no observed time, which the prototype's line does."
+      "summary": "The Connection section has no Healthy or Failed badge line above its table. Its description carries the verdict in a sentence said from what the checks actually reported (failed checks named first, then how many passed and how many were skipped and so did not fail), so the section's first line shares the heading's edge and gap like every other section. Before the checks have answered it says what Doctor will check. The prototype writes 'Healthy. Observed …, every check that ran passed' under a badge; this line carries no observed time, which the prototype's line does."
     },
     {
       "id": "project-status-snapshot-tone-has-three-readings",
@@ -864,7 +864,7 @@
     },
     {
       "id": "task-queue-number-fields-keep-what-is-typed",
-      "summary": "The diagnosis interval and the replica count set no `min`, `max` or `step` and say their range in the label, because Cinder's number field clamps and snaps a typed value before the page can refuse it (gap `gap-number-input-snaps-typed-value`) and its description sits far from its label for the rhythm guard; an out-of-range value sends nothing."
+      "summary": "The diagnosis interval and the replica count set no `min`, `max` or `step`, because Cinder's number field clamps and snaps a typed value before the page can refuse it (gap `gap-number-input-snaps-typed-value`); the range is each field's description, as in the prototype, and an out-of-range value sends nothing."
     },
     {
       "id": "task-queue-inputs-are-not-in-links",
@@ -877,6 +877,10 @@
     {
       "id": "workers-heartbeat-stopped-is-derived",
       "summary": "The registry has no heartbeat-stopped status, so a running worker whose last heartbeat is older than 150 seconds reads Heartbeat stopped and sorts first, where the prototype's sample has the status."
+    },
+    {
+      "id": "workers-heartbeat-stopped-says-its-age-once",
+      "summary": "The sentence under a stopped worker's heading says why no slots, CPU or memory are reported and leaves out how long ago the heartbeat stopped, because the badge says it stopped and the Last heartbeat fact says when; the prototype restates the age in the sentence, which says the same fact three times in one view."
     },
     {
       "id": "workers-list-describes-each-worker",
