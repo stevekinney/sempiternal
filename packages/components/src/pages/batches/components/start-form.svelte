@@ -364,7 +364,7 @@
     {/if}
   {/if}
   {#if failure !== undefined}
-    <div data-prepare-failure={failure.kind}>
+    <div class="failure" data-prepare-failure={failure.kind}>
       <Callout
         variant="warning"
         title={failure.kind === 'too-large'
@@ -466,6 +466,11 @@
   .mode {
     display: grid;
     gap: var(--cinder-space-3);
+    inline-size: min(44rem, 100%);
+    min-inline-size: 0;
+  }
+  /* The notice runs the form's width: a grid item that sizes to its content would wrap it to a column of letters. */
+  .failure {
     inline-size: min(44rem, 100%);
     min-inline-size: 0;
   }
