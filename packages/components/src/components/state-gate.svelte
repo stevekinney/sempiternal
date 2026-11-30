@@ -15,6 +15,7 @@
   //   footer:     the loaded table has a pager line, so the placeholder keeps its room.
   // Each is left out by a table that has none of that, and then the placeholder is unchanged.
   import type { Snippet } from 'svelte';
+  import type { HTMLAttributes } from 'svelte/elements';
   import '../page-layout.css';
   import { lengthOf, type TableFit } from '../lib/table-fit.js';
   import {
@@ -152,7 +153,8 @@
     placeholder,
     empty,
     children,
-  }: {
+    ...rest
+  }: Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'children'> & {
     state: 'loading' | 'empty' | 'loaded';
     /** What is loading, such as `namespaces`: it names the loading region for assistive technology. */
     noun: string;
@@ -293,7 +295,7 @@
   </Table>
 {/snippet}
 
-<div class="gate page-layout" data-state-gate={state}>
+<div {...rest} class="gate page-layout" data-state-gate={state}>
   {#if state === 'loading'}
     {#if placeholder}
       <div class="custom" role="status" aria-busy="true">

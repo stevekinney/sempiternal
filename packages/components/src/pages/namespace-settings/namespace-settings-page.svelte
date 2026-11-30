@@ -364,6 +364,9 @@
 {:else}
   <StateGate
     state={notFound ? 'empty' : loading ? 'loading' : 'loaded'}
+    data-namespace-settings={!notFound && !loading && description !== undefined
+      ? namespace
+      : undefined}
     noun="namespace settings"
     shape={{
       kind: 'blocks',
@@ -381,338 +384,334 @@
     }}
   >
     {#if description !== undefined}
-      <div class="page page-layout" data-namespace-settings={namespace}>
-        <Section title="Retention and archival" level={2}>
-          {#if updateHeld && updateKind !== undefined}
-            <CapabilityReason
-              kind={updateKind}
-              operation={updateNamespace.descriptor.id}
-            />
-          {/if}
-          <div class="settings">
-            <div class="setting">
-              <SettingRow
-                id="retention-setting"
-                label="Retention"
-                description="How long closed runs are kept before they are deleted or archived."
-              >
-                {#snippet control()}
-                  <div class="control">
-                    <Select
-                      id="retention"
-                      disabled={updateHeld || retentionSending}
-                      value={retentionShown}
-                      onValueChange={chooseRetention}
-                      label="Retention"
-                      labelVisible={false}
-                      options={retentionOptions(description)}
-                    />
-                    {#if retentionSaved}<StatusBadge
-                        word="Saved"
-                        tone="success"
-                      />{/if}
-                  </div>
-                {/snippet}
-              </SettingRow>
-              {#if shortening && !retentionSending}
-                <div class="confirm" data-retention-confirm>
-                  <Text as="p">
-                    Closed runs older than {retentionLabel} will be deleted.
-                  </Text>
-                  <div class="buttons">
-                    <InlineConfirmFlow
-                      label={`Apply ${retentionLabel}`}
-                      armedLabel="Press again to apply"
-                      armedHint="Deletes the closed runs older than this"
-                      requestKey={`retention-${retentionShown}`}
-                      destructive
-                      onConfirm={() => void applyRetention(retentionShown)}
-                    />
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      label="Keep it"
-                      onclick={() => (retentionChosen = undefined)}
-                    />
-                  </div>
+      <Section title="Retention and archival" level={2}>
+        {#if updateHeld && updateKind !== undefined}
+          <CapabilityReason
+            kind={updateKind}
+            operation={updateNamespace.descriptor.id}
+          />
+        {/if}
+        <div class="settings">
+          <div class="setting">
+            <SettingRow
+              id="retention-setting"
+              label="Retention"
+              description="How long closed runs are kept before they are deleted or archived."
+            >
+              {#snippet control()}
+                <div class="control">
+                  <Select
+                    id="retention"
+                    disabled={updateHeld || retentionSending}
+                    value={retentionShown}
+                    onValueChange={chooseRetention}
+                    label="Retention"
+                    labelVisible={false}
+                    options={retentionOptions(description)}
+                  />
+                  {#if retentionSaved}<StatusBadge
+                      word="Saved"
+                      tone="success"
+                    />{/if}
                 </div>
-              {/if}
-              {#if retentionFailure}
-                <Text as="p" role="status" data-retention-failure>
-                  <ErrorMessage
-                    message={retentionFailure.message}
-                    code={retentionFailure.code}
-                  />
-                </Text>
-              {/if}
-            </div>
-            <div class="setting">
-              <SettingRow
-                id="archival-setting"
-                label="History archival"
-                description="Keep histories after retention, where the cluster enables it."
-              >
-                {#snippet control()}
-                  <div class="control">
-                    <Toggle
-                      id="archival"
-                      label="History archival"
-                      labelVisible={false}
-                      disabled={updateHeld || !canSwitchArchival(description)}
-                      pending={archivalSending}
-                      checked={archivalChecked}
-                      onValueChange={(next) => void switchArchival(next)}
-                    />
-                    {#if saved}<StatusBadge word="Saved" tone="success" />{/if}
-                  </div>
-                {/snippet}
-              </SettingRow>
-              {#if !canSwitchArchival(description)}
-                <Text variant="caption" as="p" data-archival-needs-address>
-                  Turning archival on needs an archive address, and this
-                  namespace reports none. This page does not take one.
-                </Text>
-              {:else if archivalAddress(description) !== undefined && archivalChecked}
-                <Text variant="caption" as="p">
-                  Archives to <code>{archivalAddress(description)}</code>
-                </Text>
-              {/if}
-              {#if archivalFailure}
-                <Text as="p" role="status" data-archival-failure>
-                  <ErrorMessage
-                    message={archivalFailure.message}
-                    code={archivalFailure.code}
-                  />
-                </Text>
-              {/if}
-            </div>
-          </div>
-        </Section>
-
-        <Section title="Search attributes" level={2}>
-          {#if removeHeld && removeKind !== undefined}
-            <CapabilityReason
-              kind={removeKind}
-              operation={removeSearchAttributes.descriptor.id}
-            />
-          {/if}
-          {#if attributes.initialError}
-            <ReadFailure
-              error={attributes.initialError}
-              heading="Search attributes"
-              onretry={() => void attributes.refresh().catch(() => undefined)}
-            />
-          {:else}
-            <div class="stack">
-              {#if shownAttributes.length > 0}
-                <FitTable
-                  caption="Custom search attributes"
-                  columns={[
-                    {
-                      key: 'name',
-                      label: 'Name',
-                      rowHeader: true,
-                      monospace: true,
-                      sizing: 'content',
-                    },
-                    {
-                      key: 'type',
-                      label: 'Type',
-                      custom: true,
-                      sizing: 'content',
-                    },
-                    {
-                      key: 'actions',
-                      label: 'Actions',
-                      custom: true,
-                      sizing: 'content',
-                    },
-                  ]}
-                  rows={shownAttributes}
-                  reviewId={reviewedAttribute?.id ?? null}
-                >
-                  {#snippet cell({ row, key, value })}
-                    {#if key === 'type'}
-                      <Badge
-                        size="sm"
-                        monospace
-                        variant={value === 'unknown' ? 'warning' : 'neutral'}
-                      >
-                        {String(value)}
-                      </Badge>
-                    {:else if key === 'actions'}
-                      {#if row.ghost}
-                        <span class="muted">No longer listed</span>
-                      {:else}
-                        <ReviewOpener
-                          variant="secondary"
-                          label="Remove"
-                          ariaLabel={`Remove ${row.name}`}
-                          active={reviewedAttribute?.id === row.name}
-                          activeLabel="Removal under review"
-                          disabled={removeHeld}
-                          onclick={() =>
-                            (reviewing = {
-                              kind: 'attribute',
-                              id: String(row.name),
-                              type: String(row.type),
-                            })}
-                        />
-                      {/if}
-                    {/if}
-                  {/snippet}
-                </FitTable>
-              {:else}
+              {/snippet}
+            </SettingRow>
+            {#if shortening && !retentionSending}
+              <div class="confirm" data-retention-confirm>
                 <Text as="p">
-                  No custom search attributes in this namespace.
+                  Closed runs older than {retentionLabel} will be deleted.
                 </Text>
-              {/if}
-              {#if hasUnknownType(customRows)}
-                <Text variant="caption" as="p" data-unknown-type-note>
-                  A type of <code>unknown</code> means the server reports a type this
-                  toolkit does not name.
-                </Text>
-              {/if}
-              <Collapsible
-                variant="flat"
-                trigger={`System attributes (${systemRows.length})`}
+                <div class="buttons">
+                  <InlineConfirmFlow
+                    label={`Apply ${retentionLabel}`}
+                    armedLabel="Press again to apply"
+                    armedHint="Deletes the closed runs older than this"
+                    requestKey={`retention-${retentionShown}`}
+                    destructive
+                    onConfirm={() => void applyRetention(retentionShown)}
+                  />
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    label="Keep it"
+                    onclick={() => (retentionChosen = undefined)}
+                  />
+                </div>
+              </div>
+            {/if}
+            {#if retentionFailure}
+              <Text as="p" role="status" data-retention-failure>
+                <ErrorMessage
+                  message={retentionFailure.message}
+                  code={retentionFailure.code}
+                />
+              </Text>
+            {/if}
+          </div>
+          <div class="setting">
+            <SettingRow
+              id="archival-setting"
+              label="History archival"
+              description="Keep histories after retention, where the cluster enables it."
+            >
+              {#snippet control()}
+                <div class="control">
+                  <Toggle
+                    id="archival"
+                    label="History archival"
+                    labelVisible={false}
+                    disabled={updateHeld || !canSwitchArchival(description)}
+                    pending={archivalSending}
+                    checked={archivalChecked}
+                    onValueChange={(next) => void switchArchival(next)}
+                  />
+                  {#if saved}<StatusBadge word="Saved" tone="success" />{/if}
+                </div>
+              {/snippet}
+            </SettingRow>
+            {#if !canSwitchArchival(description)}
+              <Text variant="caption" as="p" data-archival-needs-address>
+                Turning archival on needs an archive address, and this namespace
+                reports none. This page does not take one.
+              </Text>
+            {:else if archivalAddress(description) !== undefined && archivalChecked}
+              <Text variant="caption" as="p">
+                Archives to <code>{archivalAddress(description)}</code>
+              </Text>
+            {/if}
+            {#if archivalFailure}
+              <Text as="p" role="status" data-archival-failure>
+                <ErrorMessage
+                  message={archivalFailure.message}
+                  code={archivalFailure.code}
+                />
+              </Text>
+            {/if}
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Search attributes" level={2}>
+        {#if removeHeld && removeKind !== undefined}
+          <CapabilityReason
+            kind={removeKind}
+            operation={removeSearchAttributes.descriptor.id}
+          />
+        {/if}
+        {#if attributes.initialError}
+          <ReadFailure
+            error={attributes.initialError}
+            heading="Search attributes"
+            onretry={() => void attributes.refresh().catch(() => undefined)}
+          />
+        {:else}
+          <div class="stack">
+            {#if shownAttributes.length > 0}
+              <FitTable
+                caption="Custom search attributes"
+                columns={[
+                  {
+                    key: 'name',
+                    label: 'Name',
+                    rowHeader: true,
+                    monospace: true,
+                    sizing: 'content',
+                  },
+                  {
+                    key: 'type',
+                    label: 'Type',
+                    custom: true,
+                    sizing: 'content',
+                  },
+                  {
+                    key: 'actions',
+                    label: 'Actions',
+                    custom: true,
+                    sizing: 'content',
+                  },
+                ]}
+                rows={shownAttributes}
+                reviewId={reviewedAttribute?.id ?? null}
               >
-                <Text variant="caption" as="p" data-built-in>
-                  Built in. The server defines these, so none can be removed.
-                </Text>
-                <FitTable
-                  caption="System search attributes"
-                  columns={[
-                    {
-                      key: 'name',
-                      label: 'Name',
-                      rowHeader: true,
-                      monospace: true,
-                      sizing: 'content',
-                    },
-                    { key: 'type', label: 'Type', custom: true },
-                  ]}
-                  rows={systemRows}
-                >
-                  {#snippet cell({ value })}
-                    <Badge size="sm" monospace variant="neutral">
+                {#snippet cell({ row, key, value })}
+                  {#if key === 'type'}
+                    <Badge
+                      size="sm"
+                      monospace
+                      variant={value === 'unknown' ? 'warning' : 'neutral'}
+                    >
                       {String(value)}
                     </Badge>
-                  {/snippet}
-                </FitTable>
-              </Collapsible>
-            </div>
-          {/if}
-          {#if reviewedAttribute !== undefined}
-            <RemovalReview
-              kind="attribute"
-              {namespace}
-              id={reviewedAttribute.id}
-              type={reviewedAttribute.type}
-              {stillThere}
-              onclose={() => (reviewing = undefined)}
-              onapplied={refresh}
-            />
-          {/if}
-        </Section>
-
-        <Section title="Workflow rules" level={2}>
-          {#if ruleHeld && ruleKind !== undefined}
-            <CapabilityReason
-              kind={ruleKind}
-              operation={deleteRule.descriptor.id}
-            />
-          {/if}
-          {#if rules.state.state === 'off'}
-            <Text as="p" data-rules-off>
-              Turned off for this connection. Whoever runs the host or the
-              server decides whether it is enabled. This page cannot change it.
-              <code class="error-code">workflow-rule.list</code>
-            </Text>
-          {:else if rules.state.state === 'failed'}
-            <ReadFailure
-              error={rules.state.error}
-              heading="Workflow rules"
-              onretry={() => void rules.load()}
-            />
-          {:else if ruleRows.length === 0 && reviewedRule === undefined}
-            <Text as="p">No workflow rules in this namespace.</Text>
-          {:else}
-            <FitTable
-              caption="Workflow rules"
-              columns={[
-                {
-                  key: 'id',
-                  label: 'Rule',
-                  rowHeader: true,
-                  monospace: true,
-                  sizing: 'content',
-                },
-                { key: 'when', label: 'When', custom: true },
-                { key: 'effect', label: 'Then' },
-                { key: 'expires', label: 'Expires' },
-                {
-                  key: 'actions',
-                  label: 'Actions',
-                  custom: true,
-                  sizing: 'content',
-                },
-              ]}
-              rows={shownRules}
-              reviewId={reviewedRule?.id ?? null}
+                  {:else if key === 'actions'}
+                    {#if row.ghost}
+                      <span class="muted">No longer listed</span>
+                    {:else}
+                      <ReviewOpener
+                        variant="secondary"
+                        label="Remove"
+                        ariaLabel={`Remove ${row.name}`}
+                        active={reviewedAttribute?.id === row.name}
+                        activeLabel="Removal under review"
+                        disabled={removeHeld}
+                        onclick={() =>
+                          (reviewing = {
+                            kind: 'attribute',
+                            id: String(row.name),
+                            type: String(row.type),
+                          })}
+                      />
+                    {/if}
+                  {/if}
+                {/snippet}
+              </FitTable>
+            {:else}
+              <Text as="p">No custom search attributes in this namespace.</Text>
+            {/if}
+            {#if hasUnknownType(customRows)}
+              <Text variant="caption" as="p" data-unknown-type-note>
+                A type of <code>unknown</code> means the server reports a type this
+                toolkit does not name.
+              </Text>
+            {/if}
+            <Collapsible
+              variant="flat"
+              trigger={`System attributes (${systemRows.length})`}
             >
-              {#snippet cell({ row, key })}
-                {#if key === 'when'}
-                  {@const when = row.when as (typeof ruleRows)[number]['when']}
-                  {#if when.kind === 'activity-start'}
-                    <span class="trigger" data-rule-when>
-                      Activity starts where <code>{when.predicate}</code>
-                    </span>
-                  {:else if when.kind === 'unread'}
-                    <span class="muted" data-rule-when>
-                      Not reported <code class="error-code">{when.code}</code>
-                    </span>
-                  {:else}
-                    <span class="muted" data-rule-when>
-                      A trigger this toolkit does not name
-                    </span>
-                  {/if}
-                {:else if key === 'actions'}
-                  {#if row.ghost}
-                    <span class="muted">No longer listed</span>
-                  {:else}
-                    <ReviewOpener
-                      variant="secondary"
-                      label="Remove"
-                      ariaLabel={`Remove ${row.id}`}
-                      active={reviewedRule?.id === row.id}
-                      activeLabel="Removal under review"
-                      disabled={ruleHeld}
-                      onclick={() =>
-                        (reviewing = {
-                          kind: 'rule',
-                          id: String(row.id),
-                          row: row as unknown as RuleRow,
-                        })}
-                    />
-                  {/if}
+              <Text variant="caption" as="p" data-built-in>
+                Built in. The server defines these, so none can be removed.
+              </Text>
+              <FitTable
+                caption="System search attributes"
+                columns={[
+                  {
+                    key: 'name',
+                    label: 'Name',
+                    rowHeader: true,
+                    monospace: true,
+                    sizing: 'content',
+                  },
+                  { key: 'type', label: 'Type', custom: true },
+                ]}
+                rows={systemRows}
+              >
+                {#snippet cell({ value })}
+                  <Badge size="sm" monospace variant="neutral">
+                    {String(value)}
+                  </Badge>
+                {/snippet}
+              </FitTable>
+            </Collapsible>
+          </div>
+        {/if}
+        {#if reviewedAttribute !== undefined}
+          <RemovalReview
+            kind="attribute"
+            {namespace}
+            id={reviewedAttribute.id}
+            type={reviewedAttribute.type}
+            {stillThere}
+            onclose={() => (reviewing = undefined)}
+            onapplied={refresh}
+          />
+        {/if}
+      </Section>
+
+      <Section title="Workflow rules" level={2}>
+        {#if ruleHeld && ruleKind !== undefined}
+          <CapabilityReason
+            kind={ruleKind}
+            operation={deleteRule.descriptor.id}
+          />
+        {/if}
+        {#if rules.state.state === 'off'}
+          <Text as="p" data-rules-off>
+            Turned off for this connection. Whoever runs the host or the server
+            decides whether it is enabled. This page cannot change it.
+            <code class="error-code">workflow-rule.list</code>
+          </Text>
+        {:else if rules.state.state === 'failed'}
+          <ReadFailure
+            error={rules.state.error}
+            heading="Workflow rules"
+            onretry={() => void rules.load()}
+          />
+        {:else if ruleRows.length === 0 && reviewedRule === undefined}
+          <Text as="p">No workflow rules in this namespace.</Text>
+        {:else}
+          <FitTable
+            caption="Workflow rules"
+            columns={[
+              {
+                key: 'id',
+                label: 'Rule',
+                rowHeader: true,
+                monospace: true,
+                sizing: 'content',
+              },
+              { key: 'when', label: 'When', custom: true },
+              { key: 'effect', label: 'Then' },
+              { key: 'expires', label: 'Expires' },
+              {
+                key: 'actions',
+                label: 'Actions',
+                custom: true,
+                sizing: 'content',
+              },
+            ]}
+            rows={shownRules}
+            reviewId={reviewedRule?.id ?? null}
+          >
+            {#snippet cell({ row, key })}
+              {#if key === 'when'}
+                {@const when = row.when as (typeof ruleRows)[number]['when']}
+                {#if when.kind === 'activity-start'}
+                  <span class="trigger" data-rule-when>
+                    Activity starts where <code>{when.predicate}</code>
+                  </span>
+                {:else if when.kind === 'unread'}
+                  <span class="muted" data-rule-when>
+                    Not reported <code class="error-code">{when.code}</code>
+                  </span>
+                {:else}
+                  <span class="muted" data-rule-when>
+                    A trigger this toolkit does not name
+                  </span>
                 {/if}
-              {/snippet}
-            </FitTable>
-          {/if}
-          {#if reviewedRule !== undefined}
-            <RemovalReview
-              kind="rule"
-              {namespace}
-              id={reviewedRule.id}
-              type=""
-              {stillThere}
-              onclose={() => (reviewing = undefined)}
-              onapplied={refresh}
-            />
-          {/if}
-        </Section>
-      </div>
+              {:else if key === 'actions'}
+                {#if row.ghost}
+                  <span class="muted">No longer listed</span>
+                {:else}
+                  <ReviewOpener
+                    variant="secondary"
+                    label="Remove"
+                    ariaLabel={`Remove ${row.id}`}
+                    active={reviewedRule?.id === row.id}
+                    activeLabel="Removal under review"
+                    disabled={ruleHeld}
+                    onclick={() =>
+                      (reviewing = {
+                        kind: 'rule',
+                        id: String(row.id),
+                        row: row as unknown as RuleRow,
+                      })}
+                  />
+                {/if}
+              {/if}
+            {/snippet}
+          </FitTable>
+        {/if}
+        {#if reviewedRule !== undefined}
+          <RemovalReview
+            kind="rule"
+            {namespace}
+            id={reviewedRule.id}
+            type=""
+            {stillThere}
+            onclose={() => (reviewing = undefined)}
+            onapplied={refresh}
+          />
+        {/if}
+      </Section>
     {/if}
   </StateGate>
 {/if}

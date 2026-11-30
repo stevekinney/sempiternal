@@ -421,6 +421,9 @@
   {#if !gone}
     <StateGate
       state={notFound ? 'empty' : loading ? 'loading' : 'loaded'}
+      data-deployment={!notFound && !loading && description !== undefined
+        ? deploymentName
+        : undefined}
       noun={`${deploymentName} deployment`}
       shape={{
         kind: 'blocks',
@@ -439,183 +442,178 @@
       }}
     >
       {#if description !== undefined}
-        <div class="page page-layout" data-deployment={deploymentName}>
-          {#if queueNames.length > 0}
-            <Text data-deployment-queues>
-              Its workers poll the
-              {#each queueNames as name, index (name)}{#if index > 0}{index ===
-                  queueNames.length - 1
-                    ? ' and '
-                    : ', '}{:else}{' '}{/if}{#if queueHref(name)}<Link
-                    href={queueHref(name)}
-                  >
-                    <code>{name}</code>
-                  </Link>{:else}<code>{name}</code>{/if}{/each}
-              {queueNames.length === 1 ? 'task queue' : 'task queues'}.
-            </Text>
-          {/if}
+        {#if queueNames.length > 0}
+          <Text data-deployment-queues>
+            Its workers poll the
+            {#each queueNames as name, index (name)}{#if index > 0}{index ===
+                queueNames.length - 1
+                  ? ' and '
+                  : ', '}{:else}{' '}{/if}{#if queueHref(name)}<Link
+                  href={queueHref(name)}
+                >
+                  <code>{name}</code>
+                </Link>{:else}<code>{name}</code>{/if}{/each}
+            {queueNames.length === 1 ? 'task queue' : 'task queues'}.
+          </Text>
+        {/if}
 
-          {#if focus !== undefined && !focus.named}
-            <div data-build-not-in-deployment>
-              <Callout
-                variant="neutral"
-                title={`Build ${buildId} is not in this deployment`}
-              >
-                Temporal does not list it here, so the page shows
-                <code>{focus.row.build}</code> instead.
-              </Callout>
-            </div>
-          {/if}
+        {#if focus !== undefined && !focus.named}
+          <div data-build-not-in-deployment>
+            <Callout
+              variant="neutral"
+              title={`Build ${buildId} is not in this deployment`}
+            >
+              Temporal does not list it here, so the page shows
+              <code>{focus.row.build}</code> instead.
+            </Callout>
+          </div>
+        {/if}
 
-          {#if focus !== undefined && draining}
-            <div data-version-cannot-be-deleted>
-              <Callout
-                variant="neutral"
-                title={`Version ${focus.row.build} cannot be deleted yet`}
-              >
-                {#if running?.state === 'failed'}
-                  Pinned runs not reported. A version can be retired only once
-                  none remain.
-                {:else if pinnedCount === undefined}
-                  Counting the runs still pinned. A version can be retired only
-                  once none remain.
-                {:else if running?.state === 'ready' && running.value === 0}
-                  No run is pinned to it, but Temporal has not marked it drained
-                  yet. A version can be retired only once it is.
-                {:else}
-                  {pinnedCount} runs still pinned. A version can be retired only once
-                  none remain.
-                {/if}
-                {#if pinnedHref(focus.row.build)}
-                  <Link href={pinnedHref(focus.row.build)}>
-                    See the pinned runs
-                  </Link>
-                {/if}
-              </Callout>
-            </div>
-          {/if}
+        {#if focus !== undefined && draining}
+          <div data-version-cannot-be-deleted>
+            <Callout
+              variant="neutral"
+              title={`Version ${focus.row.build} cannot be deleted yet`}
+            >
+              {#if running?.state === 'failed'}
+                Pinned runs not reported. A version can be retired only once
+                none remain.
+              {:else if pinnedCount === undefined}
+                Counting the runs still pinned. A version can be retired only
+                once none remain.
+              {:else if running?.state === 'ready' && running.value === 0}
+                No run is pinned to it, but Temporal has not marked it drained
+                yet. A version can be retired only once it is.
+              {:else}
+                {pinnedCount} runs still pinned. A version can be retired only once
+                none remain.
+              {/if}
+              {#if pinnedHref(focus.row.build)}
+                <Link href={pinnedHref(focus.row.build)}>
+                  See the pinned runs
+                </Link>
+              {/if}
+            </Callout>
+          </div>
+        {/if}
 
-          {#if focus !== undefined}
-            <Section title="Rollout" level={2}>
-              <Steps
-                steps={rolloutSteps(focus.row.build)}
-                currentStep={stepPosition(statusName)}
-                variant="stepper"
-                label={`Rollout of ${focus.row.build}`}
-              />
+        {#if focus !== undefined}
+          <Section title="Rollout" level={2}>
+            <Steps
+              steps={rolloutSteps(focus.row.build)}
+              currentStep={stepPosition(statusName)}
+              variant="stepper"
+              label={`Rollout of ${focus.row.build}`}
+            />
+          </Section>
+
+          {#if ramping}
+            <Section
+              title={`Watch ${focus.row.build}`}
+              level={2}
+              description="What the runs pinned to this build are doing, from Visibility."
+            >
+              <ul class="watch" data-watch>
+                {#each [{ count: running, noun: 'running runs', status: 'Running' }, { count: failed, noun: 'failed runs', status: 'Failed' }] as line (line.status)}
+                  {@const said = countLine(line.count, line.noun)}
+                  {@const href = pinnedHref(
+                    focus.row.build,
+                    line.status as 'Running' | 'Failed',
+                  )}
+                  <li>
+                    {#if href}<Link {href}>
+                        {said.label}
+                      </Link>{:else}{said.label}{/if}
+                    pinned to it{said.note}
+                  </li>
+                {/each}
+                {#each queueEntries as entry (`${entry.name}:${entry.type}`)}
+                  <li>
+                    {#if entry.backlog === undefined}Backlog not reported on
+                    {:else}{entry.backlog.toLocaleString('en-US')} tasks waiting on
+                    {/if}
+                    {#if queueHref(entry.name, entry.type)}<Link
+                        href={queueHref(entry.name, entry.type)}
+                      >
+                        <code>{entry.name}</code>
+                      </Link>{:else}<code>{entry.name}</code>{/if}, {taskTypeWord[
+                      entry.type
+                    ]}
+                  </li>
+                {/each}
+              </ul>
             </Section>
 
-            {#if ramping}
-              <Section
-                title={`Watch ${focus.row.build}`}
-                level={2}
-                description="What the runs pinned to this build are doing, from Visibility."
-              >
-                <ul class="watch" data-watch>
-                  {#each [{ count: running, noun: 'running runs', status: 'Running' }, { count: failed, noun: 'failed runs', status: 'Failed' }] as line (line.status)}
-                    {@const said = countLine(line.count, line.noun)}
-                    {@const href = pinnedHref(
-                      focus.row.build,
-                      line.status as 'Running' | 'Failed',
-                    )}
-                    <li>
-                      {#if href}<Link {href}>
-                          {said.label}
-                        </Link>{:else}{said.label}{/if}
-                      pinned to it{said.note}
-                    </li>
-                  {/each}
-                  {#each queueEntries as entry (`${entry.name}:${entry.type}`)}
-                    <li>
-                      {#if entry.backlog === undefined}Backlog not reported on
-                      {:else}{entry.backlog.toLocaleString('en-US')} tasks waiting
-                        on
-                      {/if}
-                      {#if queueHref(entry.name, entry.type)}<Link
-                          href={queueHref(entry.name, entry.type)}
-                        >
-                          <code>{entry.name}</code>
-                        </Link>{:else}<code>{entry.name}</code>{/if}, {taskTypeWord[
-                        entry.type
-                      ]}
-                    </li>
-                  {/each}
-                </ul>
-              </Section>
-
-              <Section
-                title="Ramp"
-                level={2}
-                description="New runs on this deployment's task queues go to this build at this share."
-              >
-                <RampSection {serverRamp} held={rampHeld} send={sendRamp}>
-                  {#snippet reason()}
-                    {#if rampKind !== undefined && rampHeld}
-                      <CapabilityReason
-                        kind={rampKind}
-                        operation={setRamp.descriptor.id}
-                      />
-                    {/if}
-                  {/snippet}
-                </RampSection>
-              </Section>
-            {:else if versionHeld && versionKind !== undefined}
-              <CapabilityReason
-                kind={versionKind}
-                operation={deleteVersion.descriptor.id}
-              />
-            {/if}
-          {:else if deploymentHeld && deploymentKind !== undefined}
+            <Section
+              title="Ramp"
+              level={2}
+              description="New runs on this deployment's task queues go to this build at this share."
+            >
+              <RampSection {serverRamp} held={rampHeld} send={sendRamp}>
+                {#snippet reason()}
+                  {#if rampKind !== undefined && rampHeld}
+                    <CapabilityReason
+                      kind={rampKind}
+                      operation={setRamp.descriptor.id}
+                    />
+                  {/if}
+                {/snippet}
+              </RampSection>
+            </Section>
+          {:else if versionHeld && versionKind !== undefined}
             <CapabilityReason
-              kind={deploymentKind}
-              operation={deleteDeployment.descriptor.id}
+              kind={versionKind}
+              operation={deleteVersion.descriptor.id}
             />
           {/if}
+        {:else if deploymentHeld && deploymentKind !== undefined}
+          <CapabilityReason
+            kind={deploymentKind}
+            operation={deleteDeployment.descriptor.id}
+          />
+        {/if}
 
-          <Section title="Versions" level={2}>
-            {#if rows.length > 0}
-              <VersionTable
-                {rows}
-                {counts}
-                {now}
-                {buildHref}
-                {pinnedHref}
-                {chosen}
-                reviewing={reviewing?.kind === 'version'
-                  ? reviewing.build
-                  : null}
-                held={versionHeld}
-                onchoose={(build) => (chosen = build)}
-                onreview={(build) =>
-                  (reviewing = {
-                    kind: 'version',
-                    build,
-                    drainage: drainedText(build),
-                  })}
-              />
-            {:else}
-              <Text as="p">This deployment has no versions.</Text>
-            {/if}
-          </Section>
+        <Section title="Versions" level={2}>
+          {#if rows.length > 0}
+            <VersionTable
+              {rows}
+              {counts}
+              {now}
+              {buildHref}
+              {pinnedHref}
+              {chosen}
+              reviewing={reviewing?.kind === 'version' ? reviewing.build : null}
+              held={versionHeld}
+              onchoose={(build) => (chosen = build)}
+              onreview={(build) =>
+                (reviewing = {
+                  kind: 'version',
+                  build,
+                  drainage: drainedText(build),
+                })}
+            />
+          {:else}
+            <Text as="p">This deployment has no versions.</Text>
+          {/if}
+        </Section>
 
-          <Section title="Delete deployment" level={2}>
-            <div class="row">
-              <ReviewOpener
-                label="Delete deployment"
-                ariaLabel={`Review deleting the ${deploymentName} deployment`}
-                active={reviewing?.kind === 'deployment'}
-                activeLabel="Deletion under review"
-                disabled={deploymentHeld || rows.length > 0}
-                onclick={() => (reviewing = { kind: 'deployment' })}
-              />
-              <Text variant="caption" as="span" data-delete-deployment-note>
-                {rows.length > 0
-                  ? `Delete every version first. ${rows.length} ${rows.length === 1 ? 'remains' : 'remain'}.`
-                  : 'It has no versions left, so nothing is serving.'}
-              </Text>
-            </div>
-          </Section>
-        </div>
+        <Section title="Delete deployment" level={2}>
+          <div class="row">
+            <ReviewOpener
+              label="Delete deployment"
+              ariaLabel={`Review deleting the ${deploymentName} deployment`}
+              active={reviewing?.kind === 'deployment'}
+              activeLabel="Deletion under review"
+              disabled={deploymentHeld || rows.length > 0}
+              onclick={() => (reviewing = { kind: 'deployment' })}
+            />
+            <Text variant="caption" as="span" data-delete-deployment-note>
+              {rows.length > 0
+                ? `Delete every version first. ${rows.length} ${rows.length === 1 ? 'remains' : 'remain'}.`
+                : 'It has no versions left, so nothing is serving.'}
+            </Text>
+          </div>
+        </Section>
       {/if}
     </StateGate>
   {/if}
