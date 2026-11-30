@@ -111,7 +111,7 @@ test('[domain-view] the head of the queue shows the item that has waited longest
   await expect(card).toContainText('3 items');
   await expect(card).toContainText('Portland, OR');
   await expect(
-    card.getByRole('link', { name: 'approval-061' }),
+    card.getByRole('link', { name: 'Run' }),
   ).toHaveAttribute(
     'href',
     `${base}/workflows/approval-061/runs/${runIdOf(types, 'approval', 'approval-061')}`,

@@ -437,11 +437,13 @@
       kind: 'done',
     }}
   >
-    <div class="page page-layout" data-domain-view={workflowType}>
-      <SegmentedControl id="item-filter" label="Show" bind:value={filter}>
-        <Segment value="waiting">Waiting on you ({waitingAll.length})</Segment>
-        <Segment value="decided">Decided ({decided.length})</Segment>
-      </SegmentedControl>
+    <div class="page-layout" data-domain-view={workflowType}>
+      <div>
+        <SegmentedControl id="item-filter" label="Show" bind:value={filter}>
+          <Segment value="waiting">Waiting on you ({waitingAll.length})</Segment>
+          <Segment value="decided">Decided ({decided.length})</Segment>
+        </SegmentedControl>
+      </div>
 
       {#if live === 'unavailable' && filter === 'waiting'}
         <Text variant="caption" as="p" data-live-unavailable>
@@ -600,10 +602,6 @@
     font-weight: inherit;
     overflow-wrap: anywhere;
   }
-  .page {
-    display: grid;
-    gap: var(--cinder-space-5);
-  }
   .head {
     display: grid;
     gap: var(--cinder-space-4);
@@ -623,6 +621,6 @@
     align-items: center;
   }
   .next {
-    margin-inline: calc(var(--cinder-space-3) * -1);
+    margin-inline: calc(var(--cinder-space-4) * -1);
   }
 </style>
