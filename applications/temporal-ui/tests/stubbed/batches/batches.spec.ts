@@ -25,8 +25,11 @@ import {
 import { animationsFinished } from '../../support/animation.ts';
 import {
   expectListHeld,
+  expectSweepHeld,
   measureListPlaceholder,
   placeholderViewports,
+  sweepListPlaceholder,
+  sweepWidths,
 } from '../../fixtures/shared/list-placeholder.ts';
 import {
   installGatewayStub,
@@ -1154,6 +1157,26 @@ for (const viewport of placeholderViewports) {
     );
   });
 }
+
+// The widths in between: both fill columns share what the content columns leave in proportion, so
+// every column moves with the container, and the list holds at every 20px of screen from 360 to 1400.
+test('[batches] the list placeholder holds the header labels, the rows and the list height at every 20px from 360 to 1400', async ({
+  page,
+}) => {
+  expectSweepHeld(
+    await sweepListPlaceholder(page, {
+      path: list,
+      held: 'batch.list',
+      handlers: { ...shell, ...batchHandlers() },
+      widths: sweepWidths,
+      loaded: async (page) => {
+        const table = page.getByRole('table', { name: 'Batches', exact: true });
+        await expect(table).toBeVisible();
+        await expect(table.getByRole('meter')).toHaveCount(2);
+      },
+    }),
+  );
+});
 
 test('[batches] has no layout problems on the list and on the batch route', async ({
   page,

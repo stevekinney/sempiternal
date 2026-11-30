@@ -16,6 +16,7 @@
   // Each is left out by a table that has none of that, and then the placeholder is unchanged.
   import type { Snippet } from 'svelte';
   import '../page-layout.css';
+  import { lengthOf, type TableFit } from '../lib/table-fit.js';
   import {
     EmptyState,
     Skeleton,
@@ -76,13 +77,11 @@
          */
         note?: Pair;
         /**
-         * Where the loaded rows wrap differently as their column narrows, which changes their height and the columns'
-         * widths, at the widths of the container (not the screen's): the placeholder follows at the same widths.
-         * `stackedRoomy` is a stacked card's height from 458px of column, where its lines stop wrapping (`touch` is its
-         * height under a touch, and `touchWide` its height under a touch from 607px). `snug` is a table's row height
-         * and column widths from 640px to 774px of column, where its columns hold their content's width, and `mid` the
-         * same from 775px to 804px, where the free room begins to widen them. Each is left out by a table that has
-         * no such band, and then the placeholder is unchanged. The widths apply to the full set of columns.
+         * Where the loaded rows wrap differently as their column narrows, which changes their height, at the widths of
+         * the container (not the screen's): the placeholder follows at the same widths. `stackedRoomy` is a stacked
+         * card's height from 458px of column, where its lines stop wrapping (`touch` is its height under a touch, and
+         * `touchWide` its height under a touch from 607px). Left out by a table that has no such band, and then the
+         * placeholder is unchanged.
          */
         bands?: {
           stackedRoomy?: {
@@ -90,9 +89,16 @@
             touch?: number;
             touchWide?: { row: number; note?: number };
           };
-          snug?: { row: number; widths?: string[] };
-          mid?: { row: number; widths?: string[] };
         };
+        /**
+         * Where the loaded table puts its columns and rows from 640px of container (see `TableFit`). The
+         * placeholder lays its columns out by those widths, with a bar that fills its cell instead of a bar
+         * of its own width, so it holds the loaded table at every width and never runs wider than its
+         * column. `tablet` is the same for the table while it drops its `tabletLabels`.
+         */
+        fit?: TableFit & { tablet?: TableFit };
+        /** The loaded table drops its `tabletLabels` up to 1099px of screen (`FitTable`'s `tablet: 'wide'`), not 899px. */
+        tabletWide?: boolean;
         /** How tall each column's loaded cell is in a stacked row, in pixels, where a cell is more than one line. */
         cellHeights?: (number | undefined)[];
         /** The same under a touch, where a link in a cell is a finger tall. A column left out keeps its `cellHeights`. */
@@ -168,27 +174,30 @@
   table: TableShape,
   shown: string[],
   columnWidths: string[] | undefined,
-  banded: boolean = false,
+  fit: TableFit | undefined,
 )}
-  <Table caption={`Loading ${noun}`} fit stackBelow="640px">
-    {#if columnWidths}
+  <Table
+    caption={`Loading ${noun}`}
+    fit
+    stackBelow="640px"
+    style={fit ? 'table-layout: fixed' : undefined}
+  >
+    {#if fit}
+      <colgroup>
+        {#each fit.columns as knots, column (column)}
+          <col
+            class="fitted-column"
+            style={knots === undefined
+              ? undefined
+              : `--w-fit: ${lengthOf(knots)}`}
+          />
+        {/each}
+      </colgroup>
+    {:else if columnWidths}
       <colgroup>
         {#if table.selectable}<col class="selection-column" />{/if}
         {#each columnWidths as width, column (column)}
-          <col
-            class="sized"
-            style={[
-              `--w: ${width}`,
-              banded && table.bands?.snug?.widths?.[column] !== undefined
-                ? `--w-snug: ${table.bands.snug.widths[column]}`
-                : undefined,
-              banded && table.bands?.mid?.widths?.[column] !== undefined
-                ? `--w-mid: ${table.bands.mid.widths[column]}`
-                : undefined,
-            ]
-              .filter(Boolean)
-              .join(';')}
-          />
+          <col class="sized" style={`--w: ${width}`} />
         {/each}
       </colgroup>
     {/if}
@@ -221,9 +230,16 @@
       {#each { length: table.rows } as _, row (row)}
         <!-- The loaded last row has no hairline under it, which is the 1px its measured height holds. -->
         <Table.Row
-          style={table.lastRowHasNoRule && row === table.rows - 1
-            ? '--rule: 1px'
-            : undefined}
+          style={[
+            table.lastRowHasNoRule && row === table.rows - 1
+              ? '--rule: 1px'
+              : undefined,
+            fit?.rows?.[row] === undefined
+              ? undefined
+              : `--row-fit: ${lengthOf(fit.rows[row]!)}`,
+          ]
+            .filter(Boolean)
+            .join(';') || undefined}
         >
           {#if table.selectable}
             <td class="cinder-table__cell cinder-table__cell--selection">
@@ -261,7 +277,8 @@
                     <!-- A bar of the content's own width gives the column the width its content will. -->
                     <span
                       class="bar-of-content"
-                      style={`inline-size: ${table.contentWidths[column]}px`}
+                      class:fills={fit !== undefined}
+                      style={`--bar: ${table.contentWidths[column]}px`}
                     >
                       <Skeleton height="1rem" width="100%" />
                     </span>
@@ -306,12 +323,6 @@
           shape.bands?.stackedRoomy?.touchWide?.note === undefined
             ? undefined
             : `--note-roomy-wide-touch: ${shape.bands.stackedRoomy.touchWide.note}px`,
-          shape.bands?.snug === undefined
-            ? undefined
-            : `--row-snug: ${shape.bands.snug.row}px`,
-          shape.bands?.mid === undefined
-            ? undefined
-            : `--row-mid: ${shape.bands.mid.row}px`,
         ]
           .filter(Boolean)
           .join(';')}
@@ -324,18 +335,29 @@
         {/if}
         {#if shape.tabletLabels}
           {@const tabletLabels = shape.tabletLabels}
-          <div class="at-tablet">
+          <div class="at-tablet" class:wide={shape.tabletWide}>
             {@render placeholderTable(
               shape,
               shape.labels.filter((label) => !tabletLabels.includes(label)),
               shape.tabletWidths,
+              shape.fit?.tablet,
             )}
           </div>
-          <div class="not-tablet">
-            {@render placeholderTable(shape, shape.labels, shape.widths, true)}
+          <div class="not-tablet" class:wide={shape.tabletWide}>
+            {@render placeholderTable(
+              shape,
+              shape.labels,
+              shape.widths,
+              shape.fit,
+            )}
           </div>
         {:else}
-          {@render placeholderTable(shape, shape.labels, shape.widths)}
+          {@render placeholderTable(
+            shape,
+            shape.labels,
+            shape.widths,
+            shape.fit,
+          )}
         {/if}
         {#if shape.note}
           <div
@@ -476,13 +498,13 @@
     align-items: center;
     inline-size: 100%;
     flex: 1 1 auto;
-    min-block-size: calc(var(--row) - 17px);
+    min-block-size: calc(var(--row-fit, var(--row)) - 17px);
   }
   /* A wide row is at least a finger tall on a touch screen, as the loaded table's rows are. */
   @media (pointer: coarse) {
     @container placeholder-table (min-width: 640px) {
       .cell {
-        min-block-size: calc(max(var(--row), 44px) - 17px);
+        min-block-size: calc(max(var(--row-fit, var(--row)), 44px) - 17px);
       }
     }
   }
@@ -495,7 +517,19 @@
   }
   .bar-of-content {
     display: block;
+    inline-size: var(--bar);
     max-inline-size: 100%;
+  }
+  /* A fitted table's columns are the widths the loaded table measures (`fit`), and its bars fill them. A
+     bar of its own width would be the least the column could be, which is wider than the loaded column
+     where the container is narrow. */
+  .fitted-column {
+    inline-size: var(--w-fit, auto);
+  }
+  @container placeholder-table (min-width: 640px) {
+    .bar-of-content.fills {
+      inline-size: 100%;
+    }
   }
   /* The selection column is as narrow as Cinder makes the loaded one, so the columns after it start
      where the loaded columns do. */
@@ -652,6 +686,18 @@
       }
     }
   }
+  /* A table that drops its columns up to 1099px of screen (`tabletWide`) does so from 900px as well: its column is stacked up
+     to 949px of screen and a table from there. */
+  @media (min-width: 900px) and (max-width: 1099px) {
+    @container placeholder-table (min-width: 640px) {
+      .at-tablet.wide {
+        display: block;
+      }
+      .not-tablet.wide {
+        display: none;
+      }
+    }
+  }
   /* The stacked form: the loaded table is a list of cards where its container is under 640px,
      whatever the screen's width (see the container above). */
   @container placeholder-table not (min-width: 640px) {
@@ -731,22 +777,6 @@
       .note {
         block-size: var(--note-roomy-wide-touch, var(--note-phone));
       }
-    }
-  }
-  @container placeholder-table (min-width: 640px) and (max-width: 774.98px) {
-    .not-tablet .cell {
-      min-block-size: calc(var(--row-snug, var(--row)) - 17px);
-    }
-    .not-tablet .sized {
-      inline-size: var(--w-snug, var(--w));
-    }
-  }
-  @container placeholder-table (min-width: 775px) and (max-width: 804.98px) {
-    .not-tablet .cell {
-      min-block-size: calc(var(--row-mid, var(--row)) - 17px);
-    }
-    .not-tablet .sized {
-      inline-size: var(--w-mid, var(--w));
     }
   }
   /* A block placeholder has no table to ask, so it follows the screen. */

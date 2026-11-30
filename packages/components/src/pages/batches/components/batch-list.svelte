@@ -263,6 +263,21 @@
       cellHeights: [64, undefined, 30, undefined],
       rows: 2,
       row: [64, 181.5],
+      // Measured from the loaded table every 2px of column from 640px to 1010px (the widest the
+      // column gets). The batch and its progress share what the other two columns leave, in the
+      // proportion of their content, so both widen in a straight line; progress takes the rest.
+      fit: {
+        columns: [
+          [
+            [640, 241.52],
+            [1010, 446.88],
+          ],
+          [[640, 92.53]],
+          undefined,
+          [[640, 112.31]],
+        ],
+        rows: [[[640, 58.06]], [[640, 69.5]]],
+      },
     }}
     empty={{
       title: 'No batches yet',

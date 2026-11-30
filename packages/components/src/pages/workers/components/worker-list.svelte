@@ -12,6 +12,7 @@
   } from '@lostgradient/cinder';
   import { untrack, type Snippet } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
+  import IdentityLine from '../../../components/identity-line.svelte';
   import ErrorMessage from '../../../components/error-message.svelte';
   import FitTable from '../../../components/fit-table.svelte';
   import ReadFailure from '../../../components/read-failure.svelte';
@@ -147,25 +148,91 @@
         'CPU and memory',
       ],
       tabletLabels: ['Build', 'CPU and memory'],
-      // The shares the loaded columns settle at, at 1280 (seven) and at 768 (five).
-      widths: ['16.3%', '20.4%', '12.7%', '7.5%', '13.7%', '13.2%', '16.2%'],
-      tabletWidths: ['23%', '28.9%', '10.1%', '19.4%', '18.6%'],
-      // Where the loaded rows wrap differently as the column narrows (measured every 20px across
-      // 360 to 1400px, with a mouse and a touch): the stacked cards lose a line from 458px, and the
-      // table's columns hold their content's width until 775px, then widen from 805px.
+      tabletWide: true,
+      // Where the loaded rows wrap differently as the column narrows, measured every 20px across 360 to
+      // 1400px, with a mouse and a touch: the stacked cards lose a line from 458px.
       bands: {
         stackedRoomy: {
           row: 291.33,
           touch: 340.33,
           touchWide: { row: 356.67, note: 18 },
         },
-        snug: {
-          row: 75.67,
-          widths: ['122px', '135px', '100px', '74px', '109px', '104px', 'auto'],
-        },
-        mid: {
-          row: 69.67,
-          widths: ['126px', '149px', '100px', '73px', '109px', '104px', 'auto'],
+      },
+      // The table form, measured from the loaded table every 2px of column. The seven columns are a
+      // table from 790px of column (1100px of screen: below it the table is the five of the tablet's,
+      // which has no room for seven), and the five are a table from 640px to 1099px of screen, up to
+      // 866px of column on a tablet. The last column takes what the others leave. The rows' height
+      // changes where the Identity label stops wrapping over its identity (the first column is
+      // wider than the first row's room until 846px of column).
+      fit: {
+        columns: [
+          [
+            [790, 133.44],
+            [846, 168.22],
+            [1010, 203.92],
+          ],
+          [
+            [790, 141.2],
+            [846, 162.28],
+            [1010, 196.72],
+          ],
+          [
+            [790, 100.23],
+            [846, 100.27],
+            [1010, 121.55],
+          ],
+          [[790, 73.31]],
+          [
+            [790, 109.2],
+            [846, 109.23],
+            [1010, 132.42],
+          ],
+          [
+            [790, 104],
+            [846, 104.03],
+            [1010, 126.11],
+          ],
+          undefined,
+        ],
+        rows: [
+          [
+            [790, 75.89],
+            [844, 75.89],
+            [846, 58.34],
+          ],
+          [
+            [790, 75.89],
+            [794, 75.89],
+            [796, 75.59],
+            [808, 75.59],
+            [810, 66.5],
+          ],
+          [
+            [790, 74.89],
+            [794, 74.89],
+            [796, 74.59],
+            [808, 74.59],
+            [810, 65.5],
+          ],
+        ],
+        tablet: {
+          columns: [
+            [
+              [640, 175.3],
+              [866, 245.22],
+            ],
+            [
+              [640, 169.11],
+              [866, 236.56],
+            ],
+            [[640, 73.31]],
+            [
+              [640, 113.83],
+              [866, 159.23],
+            ],
+            undefined,
+          ],
+          rows: [[[640, 58.34]], [[640, 66.5]], [[640, 65.5]]],
         },
       },
       rows: 3,
@@ -193,7 +260,7 @@
           sizing: 'fill',
         },
         { key: 'state', label: 'Status', custom: true, sizing: 'fill' },
-        { key: 'build', label: 'Build', custom: true, tablet: true },
+        { key: 'build', label: 'Build', custom: true, tablet: 'wide' },
         { key: 'queue', label: 'Polls', custom: true, sizing: 'content' },
         { key: 'workflow', label: 'Workflow slots', custom: true },
         { key: 'activity', label: 'Activity slots', custom: true },
@@ -201,7 +268,7 @@
           key: 'resources',
           label: 'CPU and memory',
           custom: true,
-          tablet: true,
+          tablet: 'wide',
         },
       ]}
       {rows}
@@ -218,7 +285,7 @@
             {#if worker.keyHref}<Link href={worker.keyHref}>
                 <code>{worker.key}</code>
               </Link>{:else}<code>{worker.key}</code>{/if}
-            <span class="muted">{worker.identity}</span>
+            <IdentityLine identity={worker.identity} />
           </span>
         {:else if key === 'state'}
           <span class="stack">
@@ -307,10 +374,12 @@
   code {
     font-family: var(--cinder-font-mono);
   }
-  /* The table drops its CPU and memory column from 640px to 899px of screen while it is still a
-     table, which is from 672px, where the column is 640px wide (below 900px the column is the
-     screen less 32px), so the note stops naming it. */
-  @media (min-width: 672px) and (max-width: 899px) {
+  /* The table drops its CPU and memory column up to 1099px of screen while it is still a table, which
+     is from 672px to 899px (the column is the screen less 32px, and a table from 640px of it) and from
+     950px to 1099px (the sidebar takes 310px, and a table from 640px of what is left), so the note stops
+     naming it. Between them, at 900px to 949px, the list is stacked and keeps every field. */
+  @media (min-width: 672px) and (max-width: 899px),
+    (min-width: 950px) and (max-width: 1099px) {
     .resources {
       display: none;
     }

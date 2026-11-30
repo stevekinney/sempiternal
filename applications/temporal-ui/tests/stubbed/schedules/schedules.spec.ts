@@ -25,8 +25,11 @@ import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
 import {
   expectListHeld,
+  expectSweepHeld,
   measureListPlaceholder,
   placeholderViewports,
+  sweepListPlaceholder,
+  sweepWidths,
 } from '../../fixtures/shared/list-placeholder.ts';
 import { freezeTimers, thawTimers } from '../../support/two-press.ts';
 
@@ -650,6 +653,70 @@ test('[schedules] a backfill longer than three days is refused in the form and n
   expect(operations(requests, 'plan.prepare')).toHaveLength(0);
 });
 
+test('[schedules] a window with one run in it says About 1 run, at the time, with no end time', async ({
+  page,
+}) => {
+  const { requests } = await open(
+    page,
+    { ...scheduleHandlers(), ...planHandlers(() => accepted()) },
+    detail('nightly-reconcile'),
+  );
+  await press(page, 'Backfill');
+  const form = page.locator('[data-backfill-form]');
+  await form.locator('#backfill-window-start').fill('2026-11-17T00:00');
+  await page.keyboard.press('Tab');
+  await form.locator('#backfill-window-end').fill('2026-11-17T12:00');
+  await page.keyboard.press('Tab');
+  // The nightly schedule runs at 02:00 UTC, so this window holds exactly one time.
+  await expect(form.locator('[data-backfill-estimate]')).toHaveText(
+    'About 1 run, at Nov 17, 02:00 UTC.',
+  );
+  const asked = operations(requests, 'schedule.matching-times').at(-1)
+    ?.input as
+    | {
+        scheduleId: string;
+        start: { seconds: string };
+        end: { seconds: string };
+      }
+    | undefined;
+  expect(asked?.scheduleId).toBe('nightly-reconcile');
+  expect(Number(asked?.end.seconds)).toBe(
+    Date.parse('2026-11-17T12:00:00Z') / 1000,
+  );
+});
+
+test('[schedules] a backfill window with no start, or an end before its start, says so and prepares nothing', async ({
+  page,
+}) => {
+  const { requests } = await open(
+    page,
+    { ...scheduleHandlers(), ...planHandlers(() => accepted()) },
+    detail('nightly-reconcile'),
+  );
+  await press(page, 'Backfill');
+  const form = page.locator('[data-backfill-form]');
+  const prepare = form.getByRole('button', { name: 'Prepare plan' });
+  await form.locator('#backfill-window-end').fill('2026-11-18T00:00');
+  await page.keyboard.press('Tab');
+  await form.locator('#backfill-window-start').fill('');
+  await page.keyboard.press('Tab');
+  await expect(form).toContainText('Choose a start and an end.');
+  // The window's problem is said once, on the End field, and the estimate line only says there is none.
+  await expect(form.getByText('Choose a start and an end.')).toHaveCount(1);
+  await expect(form.locator('[data-backfill-estimate]')).toHaveText(
+    'No estimate until the window is valid.',
+  );
+  await expect(prepare).toBeDisabled();
+  await form.locator('#backfill-window-start').fill('2026-11-19T00:00');
+  await page.keyboard.press('Tab');
+  await expect(form.getByText('The end must be after the start.')).toHaveCount(
+    1,
+  );
+  await expect(form).not.toContainText('Choose a start and an end.');
+  await expect(prepare).toBeDisabled();
+  expect(operations(requests, 'plan.prepare')).toHaveLength(0);
+});
+
 test('[schedules] after a backfill applies the schedule says the backfill is running, with a meter', async ({
   page,
 }) => {
@@ -1009,6 +1076,28 @@ for (const viewport of placeholderViewports) {
     );
   });
 }
+
+// The widths in between: a column's width and a row's wrap move with the container, so the list holds
+// at every 20px of screen from 360 to 1400, which crosses each width the loaded table changes at
+// (the three schedule ids stop wrapping, one after another, from 640px to 684px of column).
+test('[schedules] the list placeholder holds the header labels, the rows and the list height at every 20px from 360 to 1400', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(now));
+  expectSweepHeld(
+    await sweepListPlaceholder(page, {
+      path: list,
+      held: 'schedule.list',
+      handlers: { ...shell, ...scheduleHandlers(all) },
+      widths: sweepWidths,
+      loaded: async (page) => {
+        await expect(
+          page.getByRole('table', { name: 'Schedules', exact: true }),
+        ).toBeVisible();
+      },
+    }),
+  );
+});
 
 test('[schedules] a failing, a paused and a never-run schedule are the named exceptions for the content height, and hold the title block', async ({
   page,

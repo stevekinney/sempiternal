@@ -28,18 +28,58 @@ export const placeholderViewports = [
   { width: 1280, height: 800 },
 ] as const;
 
-export async function measureListPlaceholder(
+/** Where the list's placeholder or its loaded table puts everything the page can show, measured as it stands. */
+const measureList = (page: Page) =>
+  page.evaluate((): ListMeasure => {
+    const gate = document.querySelector('[data-state-gate]');
+    const rectangle = gate?.getBoundingClientRect();
+    const visible = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+      return rect.width > 1 && rect.height > 1;
+    };
+    // The placeholder may draw a table twice, one of them hidden for the width.
+    const table =
+      [...(gate?.querySelectorAll('.cinder-table') ?? [])].find(
+        (candidate) => candidate.getClientRects().length > 0,
+      ) ?? null;
+    const firstRow = table?.querySelector(
+      '.cinder-table__body .cinder-table__row',
+    );
+    const rowTop = firstRow?.getBoundingClientRect().top ?? Number.NaN;
+    return {
+      top: (rectangle?.top ?? Number.NaN) + scrollY,
+      height: rectangle?.height ?? Number.NaN,
+      headers: [
+        ...(table?.querySelectorAll(
+          '.cinder-table__header .cinder-table__header-cell',
+        ) ?? []),
+      ]
+        .filter(visible)
+        .map((cell) => ({
+          label: (cell.textContent ?? '').trim(),
+          left: Math.round(cell.getBoundingClientRect().left),
+        })),
+      stacked: [
+        ...(firstRow?.querySelectorAll('[data-cinder-stack-label]') ?? []),
+      ]
+        .filter(visible)
+        .map((cell) => ({
+          label: cell.getAttribute('data-cinder-stack-label') ?? '',
+          top: Math.round(cell.getBoundingClientRect().top - rowTop),
+        })),
+    };
+  });
+
+/** Holds one read until `release` is called, so the placeholder can be measured, and visits the page. */
+async function visitWithReadHeld(
   page: Page,
   options: {
     path: string;
-    /** The read that fills the list, which is held until the placeholder is measured. */
     held: string;
     handlers: StubHandlers;
     viewport: { width: number; height: number };
-    /** What only the loaded list has: its own table, by name. */
-    loaded: (page: Page) => Promise<void>;
   },
-): Promise<{ loading: ListMeasure; loaded: ListMeasure }> {
+): Promise<() => void> {
   await page.setViewportSize(options.viewport);
   let release: () => void = () => undefined;
   const wait = new Promise<void>((resolve) => (release = resolve));
@@ -54,50 +94,85 @@ export async function measureListPlaceholder(
   });
   await visit(page, options.path);
   await expect(page.locator('[data-state-gate="loading"]')).toBeVisible();
-  const measure = () =>
-    page.evaluate((): ListMeasure => {
-      const gate = document.querySelector('[data-state-gate]');
-      const rectangle = gate?.getBoundingClientRect();
-      const visible = (element: Element) => {
-        const rect = element.getBoundingClientRect();
-        return rect.width > 1 && rect.height > 1;
-      };
-      // The placeholder may draw a table twice, one of them hidden for the width.
-      const table =
-        [...(gate?.querySelectorAll('.cinder-table') ?? [])].find(
-          (candidate) => candidate.getClientRects().length > 0,
-        ) ?? null;
-      const firstRow = table?.querySelector(
-        '.cinder-table__body .cinder-table__row',
-      );
-      const rowTop = firstRow?.getBoundingClientRect().top ?? Number.NaN;
-      return {
-        top: (rectangle?.top ?? Number.NaN) + scrollY,
-        height: rectangle?.height ?? Number.NaN,
-        headers: [
-          ...(table?.querySelectorAll(
-            '.cinder-table__header .cinder-table__header-cell',
-          ) ?? []),
-        ]
-          .filter(visible)
-          .map((cell) => ({
-            label: (cell.textContent ?? '').trim(),
-            left: Math.round(cell.getBoundingClientRect().left),
-          })),
-        stacked: [
-          ...(firstRow?.querySelectorAll('[data-cinder-stack-label]') ?? []),
-        ]
-          .filter(visible)
-          .map((cell) => ({
-            label: cell.getAttribute('data-cinder-stack-label') ?? '',
-            top: Math.round(cell.getBoundingClientRect().top - rowTop),
-          })),
-      };
-    });
-  const loading = await measure();
+  return release;
+}
+
+export async function measureListPlaceholder(
+  page: Page,
+  options: {
+    path: string;
+    /** The read that fills the list, which is held until the placeholder is measured. */
+    held: string;
+    handlers: StubHandlers;
+    viewport: { width: number; height: number };
+    /** What only the loaded list has: its own table, by name. */
+    loaded: (page: Page) => Promise<void>;
+  },
+): Promise<{ loading: ListMeasure; loaded: ListMeasure }> {
+  const release = await visitWithReadHeld(page, options);
+  const loading = await measureList(page);
   release();
   await options.loaded(page);
-  return { loading, loaded: await measure() };
+  return { loading, loaded: await measureList(page) };
+}
+
+/** Every 20px of screen from a phone to a wide desktop, which crosses each width where a list changes. */
+export const sweepWidths = Array.from(
+  { length: (1400 - 360) / 20 + 1 },
+  (_, index) => 360 + index * 20,
+);
+
+/** Two frames, so a resize has laid out and the container queries have answered. */
+const settle = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+
+/**
+ * The placeholder and the loaded list at every width of `widths`, from one visit: the read is held
+ * while the page is resized through each width and measured, then released, and the loaded list is
+ * resized through the same widths. A column's width and a row's wrap move with the container, so a
+ * list that holds at five widths can still move between them; this is the check for the widths in
+ * between. The first width is where the visit starts.
+ */
+export async function sweepListPlaceholder(
+  page: Page,
+  options: {
+    path: string;
+    held: string;
+    handlers: StubHandlers;
+    widths: readonly number[];
+    height?: number;
+    loaded: (page: Page) => Promise<void>;
+  },
+): Promise<{ width: number; loading: ListMeasure; loaded: ListMeasure }[]> {
+  const height = options.height ?? 900;
+  const release = await visitWithReadHeld(page, {
+    ...options,
+    viewport: { width: options.widths[0] ?? 1280, height },
+  });
+  const loading = new Map<number, ListMeasure>();
+  for (const width of options.widths) {
+    await page.setViewportSize({ width, height });
+    await settle(page);
+    loading.set(width, await measureList(page));
+  }
+  release();
+  await options.loaded(page);
+  const measured = [];
+  for (const width of options.widths) {
+    await page.setViewportSize({ width, height });
+    await settle(page);
+    measured.push({
+      width,
+      loading: loading.get(width)!,
+      loaded: await measureList(page),
+    });
+  }
+  return measured;
 }
 
 /** The assertions every list placeholder is held to against its loaded list. */
@@ -132,4 +207,24 @@ export function expectListHeld(
     Math.abs(loading.height - loaded.height),
     `the list is ${loading.height}px loading and ${loaded.height}px loaded`,
   ).toBeLessThanOrEqual(tolerance);
+}
+
+/** `expectListHeld` at every width of a sweep, naming each width that moved, so one run lists them all. */
+export function expectSweepHeld(
+  measured: { width: number; loading: ListMeasure; loaded: ListMeasure }[],
+  tolerance = 2,
+): void {
+  const moved: string[] = [];
+  for (const held of measured) {
+    try {
+      expectListHeld(held, tolerance);
+    } catch (error) {
+      moved.push(
+        `${held.width}px: ${(error as Error).message.split('\n')[0] ?? ''}`,
+      );
+    }
+  }
+  expect(moved, `widths where the list moved:\n${moved.join('\n')}`).toEqual(
+    [],
+  );
 }

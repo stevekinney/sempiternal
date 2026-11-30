@@ -18,6 +18,11 @@ import {
 } from '../../support/gateway-stub.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
+import {
+  expectSweepHeld,
+  sweepListPlaceholder,
+  sweepWidths,
+} from '../../fixtures/shared/list-placeholder.ts';
 
 const base = '/connections/local/namespaces/default/workers';
 const shell = namespaceListHandler(['default', 'payments']);
@@ -282,11 +287,15 @@ for (const viewport of [
   });
 }
 
-// The table drops its Build and CPU and memory columns from 672px to 899px, where it is still a
-// table, so the note under it names CPU and memory only where that column is drawn.
+// The table drops its Build and CPU and memory columns from 672px to 899px and from 950px to 1099px,
+// where it is a table with no room for them (between them, 900px to 949px, it is stacked and keeps
+// every field), so the note under it names CPU and memory only where that column is drawn.
 for (const [width, drawn] of [
   [390, true],
   [768, false],
+  [900, true],
+  [1000, false],
+  [1100, true],
   [1280, true],
 ] as const)
   test(`[workers] the note under the list names CPU and memory only where that column is drawn, at ${width}`, async ({
@@ -471,6 +480,27 @@ for (const viewport of [
     ).toBeLessThanOrEqual(2);
   });
 }
+
+// The widths in between: the seven columns and the five of the tablet table move with the container,
+// and the list holds at every 20px of screen from 360 to 1400.
+test('[workers] the list placeholder holds the header labels, the rows and the list height at every 20px from 360 to 1400', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(now));
+  expectSweepHeld(
+    await sweepListPlaceholder(page, {
+      path: base,
+      held: 'worker.list',
+      handlers: { ...shell, ...workerHandlers() },
+      widths: sweepWidths,
+      loaded: async (page) => {
+        await expect(
+          page.locator('[data-state-gate="loaded"] table'),
+        ).toBeVisible();
+      },
+    }),
+  );
+});
 
 test('[workers] a registry of another size and a worker that stopped heartbeating are the named exceptions for the content height and hold the header', async ({
   page,

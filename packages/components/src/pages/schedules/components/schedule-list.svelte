@@ -126,6 +126,37 @@
       cellHeights: [41, undefined, undefined, undefined, undefined],
       rows: 3,
       row: [37, 160],
+      // Measured from the loaded table every 2px of column from 640px to 1010px (the widest the
+      // column gets). The columns that hold their content are constant, and the schedule id takes
+      // the rest. The three ids of the stubbed list stop wrapping at 654, 668 and 682px of column
+      // (a row is 19.5px taller until then); a list whose ids are longer or shorter wraps at other
+      // widths, so the rows' height is the named exception for such a list.
+      fit: {
+        columns: [
+          undefined,
+          [[640, 219.41]],
+          [[640, 73.3]],
+          [[640, 92.53]],
+          [[640, 142.23]],
+        ],
+        rows: [
+          [
+            [640, 56.03],
+            [680, 56.03],
+            [682, 36.52],
+          ],
+          [
+            [640, 56.03],
+            [652, 56.03],
+            [654, 36.52],
+          ],
+          [
+            [640, 55.03],
+            [666, 55.03],
+            [668, 35.52],
+          ],
+        ],
+      },
     }}
     empty={{
       title: 'No schedules yet',
