@@ -696,6 +696,18 @@ test('[schedules] a backfill window with no start says so, an end held at its st
   );
   await expect(form).not.toContainText('The end is before the start.');
   await expect(prepare).toBeDisabled();
+  // The gateway rejects a range that does not end after it starts, so the page never asks it for
+  // one. The page's other reads (the next three runs, the form's opening window) all have a length.
+  const emptyAsks = operations(requests, 'schedule.matching-times').filter(
+    (request) => {
+      const asked = request.input as {
+        start: { seconds: string };
+        end: { seconds: string };
+      };
+      return asked.start.seconds === asked.end.seconds;
+    },
+  );
+  expect(emptyAsks).toHaveLength(0);
   await form.locator('#backfill-window-start').fill('');
   await page.keyboard.press('Tab');
   await expect(form).toContainText('Choose a start and an end.');
@@ -982,4 +994,133 @@ test('[schedules] has no layout problems on the list and on the schedule route',
   await visit(page, detail('nightly-reconcile'));
   await expect(page.locator('[data-recent-runs] a').first()).toBeVisible();
   await assertNoOverlap(page);
+});
+
+/** A run Temporal lists only after the first read that follows a trigger. */
+const triggeredRun = {
+  workflowId: 'reconcile-triggered',
+  runId: '00000000-0000-4000-8000-000000000999',
+  at: now + 60_000,
+  status: 'running' as const,
+};
+
+/** Counts `schedule.describe` reads and lists `triggeredRun` from read number `listedAtRead` on. */
+function describeListing(listedAtRead: number | undefined) {
+  const reads = { count: 0 };
+  const handler = () => {
+    reads.count += 1;
+    const listed = listedAtRead !== undefined && reads.count >= listedAtRead;
+    return {
+      data: describeData(
+        listed
+          ? { ...nightly, runs: [triggeredRun, ...nightly.runs] }
+          : nightly,
+      ),
+    };
+  };
+  return { reads, handler };
+}
+
+/** The count once it has stopped moving, so a read still in flight is not taken for a stop. */
+async function settled(read: () => number) {
+  let last = -1;
+  await expect
+    .poll(
+      async () => {
+        const current = read();
+        const stable = current === last;
+        last = current;
+        return stable;
+      },
+      { intervals: [300] },
+    )
+    .toBe(true);
+  return read();
+}
+
+test('[schedules] a run that Temporal lists only after the first read that follows a direct trigger shows in Recent runs without a reload', async ({
+  page,
+}) => {
+  // Read 1 is the page, read 2 follows the trigger without the run, read 3 is the first re-read.
+  const { reads, handler } = describeListing(3);
+  await page.clock.install({ time: new Date(now) });
+  await open(
+    page,
+    {
+      ...scheduleHandlers(),
+      'schedule.describe': handler,
+      'schedule.patch': () => accepted(),
+    },
+    detail('nightly-reconcile'),
+    { fixedTime: false },
+  );
+  const recent = page.locator('[data-recent-runs]');
+  await expect(recent).not.toContainText('reconcile-triggered');
+  await press(page, 'Trigger now');
+  await expect(
+    page.getByText('Triggered. Temporal lists the run under Recent runs'),
+  ).toBeVisible();
+  await expect.poll(() => reads.count).toBeGreaterThanOrEqual(2);
+  await expect(recent).not.toContainText('reconcile-triggered');
+  await page.clock.runFor(2_000);
+  await expect(recent).toContainText('reconcile-triggered');
+});
+
+test('[schedules] a run that Temporal lists only after the first read that follows a plan-applied trigger shows in Recent runs without a reload', async ({
+  page,
+}) => {
+  const { reads, handler } = describeListing(3);
+  await open(
+    page,
+    {
+      ...scheduleHandlers(),
+      'connection.capabilities': capabilities({
+        dispatch: 'review-plan-required',
+      }),
+      ...planHandlers(() => accepted()),
+      'schedule.describe': handler,
+      'schedule.patch': () => accepted(),
+    },
+    detail('nightly-reconcile'),
+    { fixedTime: false },
+  );
+  const recent = page.locator('[data-recent-runs]');
+  await expect(recent).not.toContainText('reconcile-triggered');
+  await press(page, 'Trigger now');
+  await apply(page, 'Trigger now');
+  await expect(
+    page.getByText('This is what Temporal shows now.'),
+  ).toBeVisible();
+  await expect.poll(() => reads.count).toBeGreaterThanOrEqual(2);
+  await expect(recent).not.toContainText('reconcile-triggered');
+  await page.clock.runFor(2_000);
+  await expect(recent).toContainText('reconcile-triggered');
+});
+
+test('[schedules] a trigger that starts no run is read again for half a minute and then not at all', async ({
+  page,
+}) => {
+  const { reads, handler } = describeListing(undefined);
+  await page.clock.install({ time: new Date(now) });
+  await open(
+    page,
+    {
+      ...scheduleHandlers(),
+      'schedule.describe': handler,
+      'schedule.patch': () => accepted(),
+    },
+    detail('nightly-reconcile'),
+    { fixedTime: false },
+  );
+  await press(page, 'Trigger now');
+  await expect(
+    page.getByText('Triggered. Temporal lists the run under Recent runs'),
+  ).toBeVisible();
+  const afterTrigger = await settled(() => reads.count);
+  // Past the thirty seconds, every two-second tick has fired and the interval has cleared itself.
+  await page.clock.runFor(40_000);
+  const afterBound = await settled(() => reads.count);
+  expect(afterBound).toBeGreaterThan(afterTrigger);
+  await page.clock.runFor(60_000);
+  expect(await settled(() => reads.count)).toBe(afterBound);
 });

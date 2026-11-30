@@ -239,8 +239,14 @@
       : `${newest.workflowId}/${newest.runId}/${newest.at}`;
   };
   let triggered = $state.raw<{ at: number; newest: string } | undefined>();
+  // Keyed to the trigger and to one boolean, never to the facts: `facts` is a new object on every
+  // read, so an effect that read it would restart its interval on each refresh. The boolean changes
+  // once, when the run is listed, and that stops the polling.
+  const triggeredRunListed = $derived(
+    triggered !== undefined && newestRun() !== triggered.newest,
+  );
   $effect(() => {
-    if (triggered === undefined || newestRun() !== triggered.newest) return;
+    if (triggered === undefined || triggeredRunListed) return;
     const stopAt = triggered.at + 30_000;
     const timer = setInterval(() => {
       if (Date.now() > stopAt) clearInterval(timer);
@@ -661,6 +667,8 @@
       direct={reviewing.kind === 'delete' ? directDelete : undefined}
       onclose={closeReview}
       onapplied={async () => {
+        if (reviewing?.kind === 'trigger')
+          triggered = { at: Date.now(), newest: newestRun() };
         await refresh();
       }}
       {report}
