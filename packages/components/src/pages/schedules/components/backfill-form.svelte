@@ -73,6 +73,9 @@
           ? 'A backfill covers at most 3 days. Choose a shorter window.'
           : undefined,
   );
+  // A window held at its start has no length, so no scheduled time can fall in it. The gateway
+  // rejects a range that does not end after it starts, so the page says so without asking.
+  const emptyWindow = $derived(windowError === undefined && end === start);
   const policy = $derived(
     overlapPolicies.find((item) => item.value === overlap) ??
       overlapPolicies[0],
@@ -89,17 +92,21 @@
       end: { seconds: String(Math.floor(end / 1000)), nanos: 0 },
     }),
     enabled: () =>
-      host().scope.namespace !== undefined && windowError === undefined,
+      host().scope.namespace !== undefined &&
+      windowError === undefined &&
+      !emptyWindow,
   });
   $effect(() => estimate.activate());
 
   const times = $derived(
     windowError !== undefined
       ? undefined
-      : estimate.result?.data.times.flatMap((time) => {
-          const value = millisecondsOf(time);
-          return value === undefined ? [] : [value];
-        }),
+      : emptyWindow
+        ? []
+        : estimate.result?.data.times.flatMap((time) => {
+            const value = millisecondsOf(time);
+            return value === undefined ? [] : [value];
+          }),
   );
 
   // Changing an input after a plan was prepared drops the review: it was made from the old ones.
@@ -142,7 +149,7 @@
   <Text as="p" data-backfill-estimate>
     {#if windowError}
       No estimate until the window is valid.
-    {:else if estimate.initialError}
+    {:else if !emptyWindow && estimate.initialError}
       <ErrorMessage
         message={estimate.initialError.message}
         code={estimate.initialError.code}

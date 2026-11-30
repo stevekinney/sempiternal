@@ -89,15 +89,12 @@
     }
 
     /* The clip ends where the text ends, so a copy control at the end of a cell's text has the
-       sideways reach Cinder draws past it cut off at its own edge. Padding takes the clip 16px past
-       the text, and the negative margin takes that room back out of the layout, so the control is
-       reached from both sides and the text wraps and ends where it did. A fit table caps the text's
-       box at its cell's width (`max-inline-size: 100%`), which would leave the padding inside that
-       cap and cut the text 16px short with an ellipsis, so the cap is raised by the same 16px. */
+       sideways reach Cinder draws past it (16px) cut off at its own edge. A clip margin of that
+       reach moves the clip out by it without touching the text's box, so the box is the cell's width
+       and no wider: it does not poke past the cell, and the text is not cut short to make room. The
+       ellipsis of a truncated value still sits at the box's own edge. */
     .cinder-table__cell-text {
-      padding-inline-end: 16px;
-      margin-inline-end: -16px;
-      max-inline-size: calc(100% + 16px);
+      overflow-clip-margin: 16px;
     }
 
     .cinder-payload-inspector__toggle {

@@ -229,6 +229,25 @@
     pause: 'Paused. It starts nothing until it is resumed.',
     resume: 'Resumed. It starts on its calendar again.',
   };
+  // Temporal lists a triggered run in the schedule's info a moment after it accepts the trigger, so
+  // the one read that follows can still come back without it. The schedule is read again, for half
+  // a minute at most, until its newest run is not the one it showed at the trigger.
+  const newestRun = () => {
+    const newest = facts?.runs[0];
+    return newest === undefined
+      ? ''
+      : `${newest.workflowId}/${newest.runId}/${newest.at}`;
+  };
+  let triggered = $state.raw<{ at: number; newest: string } | undefined>();
+  $effect(() => {
+    if (triggered === undefined || newestRun() !== triggered.newest) return;
+    const stopAt = triggered.at + 30_000;
+    const timer = setInterval(() => {
+      if (Date.now() > stopAt) clearInterval(timer);
+      else void refresh();
+    }, 2_000);
+    return () => clearInterval(timer);
+  });
   async function sendDirect(kind: PatchKind) {
     sending = kind;
     note = undefined;
@@ -240,6 +259,8 @@
         patchSchedule.reference(request.input as never, transport().context),
       );
       note = { type: 'done', text: doneText[kind] };
+      if (kind === 'trigger')
+        triggered = { at: Date.now(), newest: newestRun() };
       await refresh();
     } catch (cause) {
       note = { type: 'failed', error: operationErrorOf(cause) };
