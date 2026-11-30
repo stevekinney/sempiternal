@@ -400,20 +400,34 @@ test('[workers] a stacked card puts the label of a count over a meter on the cou
     const status = byLabel('Status');
     const align = (cell: Element | undefined) =>
       cell === undefined ? undefined : getComputedStyle(cell).alignItems;
+    // The browser's own spelling of a value, read from an element it is set on, because a browser
+    // may serialise `flex-start` under another name (Chrome 159 reads it back as `flow-start`).
+    const spelled = (value: string) => {
+      const probe = document.createElement('div');
+      probe.style.alignItems = value;
+      document.body.append(probe);
+      const read = getComputedStyle(probe).alignItems;
+      probe.remove();
+      return read;
+    };
     const slot = (cell: Element | undefined) =>
       cell?.querySelector('[data-label-first-line]')?.getBoundingClientRect();
     return {
       workflow: align(workflow),
       activity: align(activity),
       status: align(status),
+      center: spelled('center'),
+      start: spelled('flex-start'),
       workflowBottom: slot(workflow)?.bottom,
       activityTop: activity?.getBoundingClientRect().top,
     };
   });
   // Negative control: the Status value is one line and keeps the label on its centre line.
-  expect(measured.status).toBe('center');
-  expect(measured.workflow).toBe('flex-start');
-  expect(measured.activity).toBe('flex-start');
+  expect(measured.status).toBe(measured.center);
+  expect(measured.workflow).toBe(measured.start);
+  expect(measured.activity).toBe(measured.start);
+  // The two spellings differ, so the comparison above cannot pass by reading one value twice.
+  expect(measured.start).not.toBe(measured.center);
   // The meter closes one row and the next row starts a space below it.
   expect(
     measured.activityTop! - measured.workflowBottom!,

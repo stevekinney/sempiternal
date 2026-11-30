@@ -804,13 +804,28 @@ test('[deployments] the version rows carry no selection tint at rest, and only a
   // The mouse is away from every row, so no hover tint is read as a selection.
   await page.mouse.move(0, 0);
   // A table row is tinted on the row; a stacked card is tinted on the row's `::after`. Both are read.
+  // A row fades its tint in and out over a fraction of a second, and following a build link scrolls
+  // the chosen row to the middle of the screen, which can carry a different row under the pointer
+  // that has since moved away. Each read waits until the rows' own transitions have ended, so a
+  // tint on its way out is never read as a tint at rest.
   const backgrounds = () =>
-    rows.evaluateAll((elements) =>
-      elements.map(
+    rows.evaluateAll(async (elements) => {
+      await Promise.all(
+        elements.flatMap((element) =>
+          element
+            .getAnimations({ subtree: true })
+            .filter(
+              (animation) =>
+                animation.effect?.getComputedTiming().endTime !== Infinity,
+            )
+            .map((animation) => animation.finished.catch(() => undefined)),
+        ),
+      );
+      return elements.map(
         (element) =>
           `${getComputedStyle(element).backgroundColor}|${getComputedStyle(element, '::after').backgroundColor}`,
-      ),
-    );
+      );
+    });
   const rest = await backgrounds();
   // Every row, the page's own build and the current one included, is drawn alike.
   expect(new Set(rest).size).toBe(1);

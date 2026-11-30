@@ -427,7 +427,7 @@
       spaced: true,
       blocks: [
         { height: [38, 38], lines: 1 },
-        { height: [330, 330], lines: 3, as: 'card' },
+        { height: [330, 330], lines: 3, as: 'card', fill: true },
         { height: [171, 220], lines: 2, as: 'grouped' },
       ],
     }}

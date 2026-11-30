@@ -127,6 +127,8 @@
           header?: boolean;
           /** For `section`: how many cards sit under the heading bar. */
           cards?: 1 | 2;
+          /** For `card`: the card's surface takes the block's whole height, so no hole is left under it. */
+          fill?: boolean;
         }[];
       };
   type TableShape = Extract<Shape, { kind: 'table' }>;
@@ -436,7 +438,9 @@
                 {/if}
                 <Skeleton variant="grouped" rows={block.lines} />
               {:else if block.as === 'card'}
-                <Skeleton variant="card" lines={block.lines} />
+                <div class="card" class:fill={block.fill}>
+                  <Skeleton variant="card" lines={block.lines} />
+                </div>
               {:else}
                 <Skeleton
                   lines={block.lines}
@@ -658,6 +662,12 @@
   .block {
     block-size: var(--block);
     overflow: hidden;
+  }
+  /* A card measured from a loaded head that is taller than a few bars: its surface runs the block's
+     height, so the block is a card, not a short card over an empty hole. */
+  .card.fill {
+    display: grid;
+    block-size: 100%;
   }
   /* The loaded stacked list starts 12px higher than Cinder's own row padding would put it (see
      `fit-table.svelte`), so its placeholder starts there too and nothing moves when the rows arrive.
