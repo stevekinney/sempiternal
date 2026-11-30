@@ -501,8 +501,15 @@ function findViolations(input: {
             above.getBoundingClientRect().height <= 1)
         )
           above = above.previousElementSibling;
-        const under =
-          above !== null && above !== label && visible(above) ? above : label;
+        // A setting row (Cinder's SettingRow) draws its control in a column of its own beside the
+        // label and the description, so what is above the description in the text column is the
+        // label, whatever the control's box does beside it.
+        const inTextColumn = own.matches('.cinder-setting-row__field');
+        const under = inTextColumn
+          ? (label.closest('.cinder-form-field__label-row') ?? label)
+          : above !== null && above !== label && visible(above)
+            ? above
+            : label;
         control = own;
         gap =
           description.getBoundingClientRect().top -
