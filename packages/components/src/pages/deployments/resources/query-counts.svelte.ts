@@ -34,8 +34,15 @@ export function createQueryCounts(options: {
       counts = {};
       return;
     }
+    // A count already read stays until its new answer arrives, so a read again never blanks it.
+    const previous = counts;
     counts = Object.fromEntries(
-      queries.map(({ key }) => [key, { state: 'loading' } as Count]),
+      queries.map(({ key }) => [
+        key,
+        previous[key]?.state === 'ready'
+          ? previous[key]
+          : ({ state: 'loading' } as Count),
+      ]),
     );
     let next = 0;
     const lane = async () => {

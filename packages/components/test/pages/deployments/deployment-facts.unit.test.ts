@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import {
+  countLine,
   countOf,
   dayText,
   focusOf,
+  pinnedLabel,
   pinnedQuery,
   shareOf,
   stepPosition,
@@ -191,6 +193,40 @@ describe('counts from Visibility', () => {
     expect(countOf({ state: 'loading' })).toBeUndefined();
     expect(countOf({ state: 'failed', code: 'UNAVAILABLE' })).toBeUndefined();
     expect(countOf(undefined)).toBeUndefined();
+  });
+});
+
+describe('a count as a line says it', () => {
+  test('gives the number with its noun once it is read', () => {
+    expect(countLine({ state: 'ready', value: 38 }, 'running runs')).toEqual({
+      label: '38 running runs',
+      note: '',
+    });
+    expect(countLine({ state: 'ready', value: 0 }, 'failed runs')).toEqual({
+      label: '0 failed runs',
+      note: '',
+    });
+  });
+
+  test('says counting while it is read and not reported only when it failed', () => {
+    expect(countLine({ state: 'loading' }, 'running runs')).toEqual({
+      label: 'Running runs',
+      note: ': counting',
+    });
+    expect(countLine(undefined, 'running runs').note).toBe(': counting');
+    expect(
+      countLine({ state: 'failed', code: 'UNAVAILABLE' }, 'failed runs'),
+    ).toEqual({ label: 'Failed runs', note: ': not reported' });
+  });
+
+  test('a draining build says the same of its pinned runs', () => {
+    expect(pinnedLabel({ state: 'ready', value: 14 })).toBe(
+      '14 runs still pinned',
+    );
+    expect(pinnedLabel({ state: 'loading' })).toBe('Counting pinned runs');
+    expect(pinnedLabel({ state: 'failed', code: 'UNAVAILABLE' })).toBe(
+      'Pinned runs not reported',
+    );
   });
 });
 

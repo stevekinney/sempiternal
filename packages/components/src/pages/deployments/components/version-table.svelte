@@ -7,8 +7,8 @@
   import ReviewOpener from '../../../components/review-opener.svelte';
   import StatusBadge from '../../../components/status-badge.svelte';
   import {
-    countOf,
     dayText,
+    pinnedLabel,
     type Count,
     type VersionRow,
   } from '../lib/deployment-facts.js';
@@ -99,16 +99,12 @@
           {#if href}
             <Link class="pinned" {href}>
               <Badge size="sm" variant="warning">
-                {countOf(count) === undefined
-                  ? 'Pinned runs not reported'
-                  : `${countOf(count)} runs still pinned`}
+                {pinnedLabel(count)}
               </Badge>
             </Link>
           {:else}
             <Badge size="sm" variant="warning">
-              {countOf(count) === undefined
-                ? 'Pinned runs not reported'
-                : `${countOf(count)} runs still pinned`}
+              {pinnedLabel(count)}
             </Badge>
           {/if}
         {:else if version.drainedAt !== undefined}

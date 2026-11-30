@@ -179,6 +179,8 @@ test('[deployments] the title is the deploymentName in the address, in monospace
   );
   const title = page.getByRole('heading', { level: 1 });
   await expect(title.locator('code')).toHaveText('orders');
+  // The identifier carries its kind, as the task queue's and the worker's titles do.
+  await expect(title.getByText('Deployment', { exact: true })).toBeVisible();
   await expect(page.locator('[data-deployment]')).toBeVisible();
   // The identifier is set in the monospace face, as the table's identifiers are.
   const face = (locator: Locator) =>
@@ -843,6 +845,58 @@ test('[deployments] the version rows carry no selection tint at rest, and only a
   expect(chosen[1]).not.toBe(rest[1]);
 });
 
+test('[deployments] the page keeps its placeholder until the counts have answered, and a count still being read is never said to be not reported', async ({
+  page,
+}) => {
+  let release: () => void = () => undefined;
+  const wait = new Promise<void>((resolve) => (release = resolve));
+  const handlers = deploymentHandlers(world());
+  await open(
+    page,
+    {
+      ...handlers,
+      'workflow.count': async (input) => {
+        await wait;
+        return handlers['workflow.count']!(input);
+      },
+    },
+    detail('orders', '2026.11.13'),
+  );
+  await expect(page.locator('[data-state-gate="loading"]')).toBeVisible();
+  await expect(page.locator('main')).not.toContainText('not reported');
+  release();
+  await expect(page.locator('[data-deployment]')).toBeVisible();
+  await expect(versionTable(page)).toContainText('14 runs still pinned');
+});
+
+test('[deployments] choosing another build keeps the page drawn while that build is read, and does not bring the placeholder back', async ({
+  page,
+}) => {
+  let hold: Promise<void> | undefined;
+  let release: () => void = () => undefined;
+  const handlers = deploymentHandlers(world());
+  await open(
+    page,
+    {
+      ...handlers,
+      'deployment.describe-version': async (input) => {
+        if ((input as { buildId: string }).buildId === '2026.11.13') await hold;
+        return handlers['deployment.describe-version']!(input);
+      },
+    },
+    detail('orders', '2026.11.20'),
+  );
+  await expect(page.locator('[data-deployment]')).toBeVisible();
+  hold = new Promise<void>((resolve) => (release = resolve));
+  await versionTable(page).getByRole('link', { name: '2026.11.13' }).click();
+  await expect(page.locator('[data-deployment]')).toBeVisible();
+  await expect(page.locator('[data-state-gate="loading"]')).toHaveCount(0);
+  release();
+  await expect(
+    page.getByRole('navigation', { name: 'Rollout of 2026.11.13' }),
+  ).toBeVisible();
+});
+
 test('[deployments] has no layout problems on the list and on the deployment route', async ({
   page,
 }) => {
@@ -893,6 +947,9 @@ for (const viewport of [
       expect(listed.rows.length).toBe(4);
       for (const left of listed.rows)
         expect(Math.abs(left - listed.column)).toBeLessThanOrEqual(1);
+    } else {
+      // At 1280 both tables are tables: no row is stacked, so there is no stacked edge to hold.
+      expect(listed.rows).toHaveLength(0);
     }
     await visit(page, detail('orders', '2026.11.20'));
     await expect(page.locator('[data-deployment]')).toBeVisible();
@@ -901,6 +958,8 @@ for (const viewport of [
       expect(versions.rows.length).toBe(4);
       for (const left of versions.rows)
         expect(Math.abs(left - versions.column)).toBeLessThanOrEqual(1);
+    } else {
+      expect(versions.rows).toHaveLength(0);
     }
   });
 }

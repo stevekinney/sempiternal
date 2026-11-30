@@ -187,6 +187,31 @@ export type Count =
 export const countOf = (count: Count | undefined): string | undefined =>
   count?.state === 'ready' ? count.value.toLocaleString('en-US') : undefined;
 
+/**
+ * One count as a line says it: the number with its noun once it is read, otherwise the noun and a
+ * note, `counting` while Visibility is asked and `not reported` when it could not be read.
+ */
+export function countLine(
+  count: Count | undefined,
+  noun: string,
+): { label: string; note: string } {
+  const number = countOf(count);
+  if (number !== undefined) return { label: `${number} ${noun}`, note: '' };
+  return {
+    label: noun.charAt(0).toUpperCase() + noun.slice(1),
+    note: count?.state === 'failed' ? ': not reported' : ': counting',
+  };
+}
+
+/** What a draining build's badge says of the runs still pinned to it. */
+export const pinnedLabel = (count: Count | undefined): string => {
+  const number = countOf(count);
+  if (number !== undefined) return `${number} runs still pinned`;
+  return count?.state === 'failed'
+    ? 'Pinned runs not reported'
+    : 'Counting pinned runs';
+};
+
 /** `Nov 13`, or `Nov 13, 2025` when it is not this year. UTC, as the page's other times are. */
 export function dayText(milliseconds: number, now: number): string {
   const sameYear =

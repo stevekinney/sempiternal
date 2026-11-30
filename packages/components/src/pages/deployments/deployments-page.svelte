@@ -30,6 +30,7 @@
   import RampSection from './components/ramp-section.svelte';
   import VersionTable from './components/version-table.svelte';
   import {
+    countLine,
     countOf,
     dayText,
     focusOf,
@@ -146,7 +147,8 @@
     namespace: () => namespace,
     queries: () => queries,
   });
-  // The counts are read once the rows are known, and again when the builds that need one change.
+  // The counts are read once the rows are known, and again whenever the deployment is read again
+  // or the builds that need one change. A count already read stays until its new answer arrives.
   const queryKey = $derived(queries.map(({ key }) => key).join('|'));
   $effect(() => {
     void queryKey;
@@ -155,36 +157,57 @@
     return () => queryCounts.dispose();
   });
   const counts = $derived(queryCounts.counts);
+  /** Every count the page needs has been read or has failed, so none is drawn as still coming. */
+  const countsSettled = $derived(
+    queries.every(({ key }) => {
+      const count = counts[key];
+      return count !== undefined && count.state !== 'loading';
+    }),
+  );
 
   // What `connection.capabilities` reports for the exact calls this page may make. The conflict
-  // token and the build only propose the calls; each ramp and each review makes its own.
-  let proposedToken: string | undefined;
+  // token and the builds only propose the calls, and they are fixed when the deployment is first
+  // read, so the answer is not asked for again (and the controls do not flicker) when a build is
+  // chosen or a version is deleted; each ramp and each review makes its own call.
+  let proposed:
+    | {
+        deployment: string;
+        token: string;
+        build: string;
+        drained: string | undefined;
+      }
+    | undefined;
   const capabilities = createCapabilityResource({
     transport,
     scope,
     calls: () => {
       if (description === undefined || namespace === undefined) return [];
-      proposedToken ??= description.conflictToken;
+      if (proposed?.deployment !== deploymentName)
+        proposed = {
+          deployment: deploymentName,
+          token: description.conflictToken,
+          build: focus?.row.build ?? '',
+          drained: rows.find((row) => row.statusName === 'drained')?.build,
+        };
       const list: { operation: string; input: unknown }[] = [];
-      if (ramping && focus !== undefined)
+      if (proposed.build !== '')
         list.push({
           operation: setRamp.descriptor.id,
           input: rampRequest({
             namespace,
             deployment: deploymentName,
-            buildId: focus.row.build,
-            conflictToken: proposedToken,
+            buildId: proposed.build,
+            conflictToken: proposed.token,
             percentage: 0,
           }),
         });
-      const drained = rows.find((row) => row.statusName === 'drained');
-      if (drained !== undefined)
+      if (proposed.drained !== undefined)
         list.push({
           operation: deleteVersion.descriptor.id,
           input: {
             namespace,
             deployment: deploymentName,
-            buildId: drained.build,
+            buildId: proposed.drained,
           },
         });
       list.push({
@@ -212,20 +235,26 @@
   const settled = (read: { result: unknown; initialError: unknown }): boolean =>
     read.result !== undefined || read.initialError !== undefined;
   // The page is drawn once every read it makes has answered or failed, so nothing it says moves
-  // when a late answer arrives.
-  const loading = $derived(
+  // when a late answer arrives. Once it is drawn it stays drawn: choosing another build or
+  // reading again never brings the placeholder back.
+  const pending = $derived(
     namespace !== undefined &&
       (!settled(detail) ||
         (description !== undefined &&
           ((focus !== undefined && !settled(version)) ||
-            !settled(capabilities.resource)))),
+            !settled(capabilities.resource) ||
+            !countsSettled))),
   );
+  let drawnFor = $state<string | undefined>();
+  $effect(() => {
+    if (!pending && namespace !== undefined) drawnFor = deploymentName;
+  });
+  const loading = $derived(pending && drawnFor !== deploymentName);
 
   const refresh = async () => {
     await Promise.all([
       detail.refresh().catch(() => undefined),
       version.refresh().catch(() => undefined),
-      queryCounts.load(),
     ]);
   };
 
@@ -259,14 +288,16 @@
     }
   }
 
-  type Reviewing = { kind: 'deployment' } | { kind: 'version'; build: string };
+  /** What is under review, fixed when its opener is pressed, so the review outlives the row it deletes. */
+  type Reviewing =
+    | { kind: 'deployment' }
+    | { kind: 'version'; build: string; drainage: string };
   let reviewing = $state.raw<Reviewing | undefined>();
   let chosen = $state<string | undefined>();
   /** The build whose delete is under review, or `undefined` for none or for the deployment's. */
   const reviewedBuild = $derived(
     reviewing?.kind === 'version' ? reviewing.build : undefined,
   );
-  const reviewedRow = $derived(rows.find((row) => row.build === reviewedBuild));
 
   const now = $derived.by(() => {
     void detail.result;
@@ -374,15 +405,13 @@
     </div>
   {/if}
 
-  {#if reviewing !== undefined && description !== undefined && namespace !== undefined && (reviewing.kind === 'deployment' ? rows.length === 0 : reviewedRow?.statusName === 'drained')}
+  {#if reviewing !== undefined && namespace !== undefined}
     <DeleteReview
       kind={reviewing.kind}
       {namespace}
       deployment={deploymentName}
       build={reviewing.kind === 'version' ? reviewing.build : ''}
-      drainage={reviewing.kind === 'version'
-        ? drainedText(reviewing.build)
-        : ''}
+      drainage={reviewing.kind === 'version' ? reviewing.drainage : ''}
       {stillThere}
       onclose={() => (reviewing = undefined)}
       onapplied={refresh}
@@ -410,7 +439,7 @@
       }}
     >
       {#if description !== undefined}
-        <div class="page" data-deployment={deploymentName}>
+        <div class="page page-layout" data-deployment={deploymentName}>
           {#if queueNames.length > 0}
             <Text data-deployment-queues>
               Its workers poll the
@@ -444,9 +473,12 @@
                 variant="neutral"
                 title={`Version ${focus.row.build} cannot be deleted yet`}
               >
-                {#if pinnedCount === undefined}
+                {#if running?.state === 'failed'}
                   Pinned runs not reported. A version can be retired only once
                   none remain.
+                {:else if pinnedCount === undefined}
+                  Counting the runs still pinned. A version can be retired only
+                  once none remain.
                 {:else if running?.state === 'ready' && running.value === 0}
                   No run is pinned to it, but Temporal has not marked it drained
                   yet. A version can be retired only once it is.
@@ -480,34 +512,19 @@
                 description="What the runs pinned to this build are doing, from Visibility."
               >
                 <ul class="watch" data-watch>
-                  <li>
-                    {#if pinnedHref(focus.row.build)}<Link
-                        href={pinnedHref(focus.row.build)}
-                      >
-                        {countOf(running) === undefined
-                          ? 'Running runs'
-                          : `${countOf(running)} running runs`}
-                      </Link>{:else}{countOf(running) === undefined
-                        ? 'Running runs'
-                        : `${countOf(running)} running runs`}{/if}
-                    pinned to it{countOf(running) === undefined
-                      ? ': not reported'
-                      : ''}
-                  </li>
-                  <li>
-                    {#if pinnedHref(focus.row.build, 'Failed')}<Link
-                        href={pinnedHref(focus.row.build, 'Failed')}
-                      >
-                        {countOf(failed) === undefined
-                          ? 'Failed runs'
-                          : `${countOf(failed)} failed runs`}
-                      </Link>{:else}{countOf(failed) === undefined
-                        ? 'Failed runs'
-                        : `${countOf(failed)} failed runs`}{/if}
-                    pinned to it{countOf(failed) === undefined
-                      ? ': not reported'
-                      : ''}
-                  </li>
+                  {#each [{ count: running, noun: 'running runs', status: 'Running' }, { count: failed, noun: 'failed runs', status: 'Failed' }] as line (line.status)}
+                    {@const said = countLine(line.count, line.noun)}
+                    {@const href = pinnedHref(
+                      focus.row.build,
+                      line.status as 'Running' | 'Failed',
+                    )}
+                    <li>
+                      {#if href}<Link {href}>
+                          {said.label}
+                        </Link>{:else}{said.label}{/if}
+                      pinned to it{said.note}
+                    </li>
+                  {/each}
                   {#each queueEntries as entry (`${entry.name}:${entry.type}`)}
                     <li>
                       {#if entry.backlog === undefined}Backlog not reported on
@@ -569,7 +586,12 @@
                   : null}
                 held={versionHeld}
                 onchoose={(build) => (chosen = build)}
-                onreview={(build) => (reviewing = { kind: 'version', build })}
+                onreview={(build) =>
+                  (reviewing = {
+                    kind: 'version',
+                    build,
+                    drainage: drainedText(build),
+                  })}
               />
             {:else}
               <Text as="p">This deployment has no versions.</Text>
@@ -606,13 +628,19 @@
     font-weight: inherit;
     overflow-wrap: anywhere;
   }
-  .page {
-    display: grid;
-    gap: var(--cinder-space-6);
+  .kind {
+    display: block;
+    color: var(--cinder-text-muted);
+    font-family: var(--cinder-font-sans);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-normal);
+    line-height: var(--cinder-leading-snug);
   }
+  /* The facts start on the heading's edge, so the list draws no marker and no indent. */
   .watch {
     margin: 0;
-    padding-inline-start: var(--cinder-space-5);
+    padding: 0;
+    list-style: none;
     display: grid;
     gap: var(--cinder-space-2);
   }
