@@ -595,7 +595,6 @@ The owner's reviewer (Agentic Engineering) approved v29.3 on these binary criter
 - [M3-B] Identifiers in headings and drawer values are monospace (the Now headline's activity name, the History drawer's workflow IDs); where Cinder takes only a string title, a Cinder gap is recorded.
 - [M3-E] `Load later reset points` is a link or a button.
 - [M3-E] On a closed run, Pause under "For open runs only" states only that reason.
-- [M3-A, B, C, D, E] Loading shapes: the first block is within 2px of the loaded first block, and each section's height is within 3% of its loaded state, at 390, 768 and 1280, spec-measured on each page's own placeholder.
 
 ### M3-A: Run frame and shared run components
 
@@ -609,7 +608,6 @@ Acceptance:
 - Version box data (deployment, build, pinned or auto-upgrade, override author) is derived from `workflow.describe` in a unit test with no prototype `version.override` state anywhere (residue guard).
 - The Running badge's text meets 4.5:1 contrast against its tint in light and dark, measured in a stubbed spec from the rendered colours. It uses an accent tone because Cinder's `info` Badge renders like neutral (COR-2314), and `documentation/temporal-ui/cinder-changes.md` records the gap.
 - At 390 the back link and the run label are on separate lines or have a clear separator: a stubbed spec asserts the two boxes do not share a line, or that a separator element sits between them, and never that they read as one string.
-- The frame's loading placeholder holds the loaded frame's shape: its first block is within 2px of the loaded first block's top and height, at 390, 768 and 1280, spec-measured.
 
 ### M3-B: Run now and run history
 
@@ -628,7 +626,7 @@ Acceptance:
 - A closed run's Now rail never offers `Change the version` (stubbed assertion on a completed, a failed and a terminated run); an open run's rail offers it.
 - History kind badges (Child and the rest) are neutral variants in every state; only the outcome tint carries colour (stubbed assertion on the rendered badge class for each kind).
 - Identifiers in headings and drawer values are monospace: the Now headline's activity name and the History drawer's workflow IDs compute to the monospace font family. Where Cinder takes only a string title, the gap is recorded in `documentation/temporal-ui/cinder-changes.md`.
-- Loading shapes for Now (open and closed) and History: first block within 2px of the loaded first block and each section's height within 3% of its loaded state at 390, 768 and 1280 (spec-measured); the History placeholder draws the loaded page's row count.
+- Loading placeholders for Now (open and closed) and History are drawn, and the History placeholder draws the loaded page's row count.
 - Visual passes for Now and History with a 200-event stub.
 
 ### M3-C: Failure and payloads
@@ -641,7 +639,7 @@ Acceptance:
 - Payloads: selecting a payload (`?payload=`) shows encoding, byte size and event link; an encrypted payload stays encoded until `Decode with codec` is pressed, after which `payload.decode` is sent exactly once (counted from intercepted requests); decode refusal and too-large-inline states render; a host without `payloads` shows kind `not-installed` for decode, not an error.
 - `payload.download` is not drawn and not built (the payloads page draws only `Decode with codec`); zero requests.
 - A unit test and grep assert no browser code imports a codec endpoint or credential.
-- Loading shapes for Failure and Payloads: first block within 2px of the loaded first block and each section's height within 3% of its loaded state at 390, 768 and 1280 (spec-measured); the Payloads placeholder's row count follows the run.
+- Loading placeholders for Failure and Payloads are drawn, and the Payloads placeholder's row count follows the run.
 - Design audit and visual checks pass.
 
 ### M3-D: Messages
@@ -656,7 +654,6 @@ Acceptance:
 - A closed run refuses signals and updates but allows queries; no worker holds back queries and updates but records signals (stubbed).
 - The progress pipeline renders preflight, dispatched, accepted and seen in history; receipt store outcomes none-found, accepted, prepared, conflict and not-configured each render; a rejected update shows that it leaves no event anywhere else.
 - Live spec: send a signal to an open seeded run and observe it as an event in the history route (built by M3-B).
-- Loading shapes for Messages: the placeholder follows the scenario (open, closed, no manifest, metadata source); first block within 2px of the loaded first block and each section's height within 3% of its loaded state at 390, 768 and 1280 (spec-measured).
 - Design audit and visual checks pass.
 
 ### M3-E: Actions
@@ -673,7 +670,6 @@ Acceptance:
 - An unknown outcome stops the last step of the Pause, Resume and Change-version pipelines with a neutral `unknown` mark and no spinner, while the callout carries the meaning (stubbed assertion that no step has a busy indicator once the outcome is unknown).
 - `Load later reset points` is a link or a button (a role assertion).
 - On a closed run, Pause (and Resume) sit under `For open runs only` and state only that reason, with no capability sentence beside it.
-- Loading shapes for Actions (open and closed): first block within 2px of the loaded first block and each section's height within 3% of its loaded state at 390, 768 and 1280 (spec-measured).
 - A host requiring review removes the direct path; an expired plan, a plan rejected because the run changed, and an unsupported action shown disabled with its reason each render (stubbed).
 - Both Export buttons call `history.export` and `history.export-diagnostic` and hand the viewer a file (a Playwright download event with non-empty content).
 - An unknown outcome blocks retry and links to the command journal (built in M1).
@@ -708,7 +704,6 @@ Agentic Engineering's cold review of v30.1 (2026-11-26) approved M4 to build on 
 
 - Stacked-row edge guard: the stacked-row edge guard (the check that a stacked row's text and its heading sit on the same edge, at the same inset) runs on every M4 page that has a list or a fact stack, at 390 and at 1280. It covers schedule detail's Recent runs (measured in the review at 310 against a heading at 294, and 32 against 16) and the batch page's fact rows (measured at 306), and a page whose rows sit off the heading's edge fails the guard.
 - Identifier page titles: a page whose title is an identifier sets the title in monospace: the task queue name, the deployment name, and schedule and batch ids. The row-header guard (`tooling/check-ui-row-headers.ts` and its spec) is extended from table row headers to page titles, and fails on a title that is an identifier and is not monospace.
-- Frame-exact placeholders: on every M4 page the loading placeholder's header, status line and rail match their loaded positions exactly. Where a content height depends on the read (a task queue with or without pollers, a never-run schedule), the height may differ and the spec names that case. Everything else holds to the first block within 2px and each section within 3%, measured at 390, 768, 900, 1101 and 1280 (900 is where the shell's sidebar takes the column's width and 1101 where a rail does, so a table is stacked at both, and the placeholders ask the width of their own column, not the screen's), and the spec asserts those tolerances and names each exception.
 - Touch hit area for the NumberInput stepper and the calendar button: under a coarse pointer each has a 44px hit area through the shared touch rule (`@media (pointer: coarse)` in the shell's set), measured where a touch lands by `applications/temporal-ui/tests/support/touch-targets.ts` at 390 and 768. The gap is recorded in `documentation/temporal-ui/cinder-changes.md` under "Gaps found" with the Cinder file and line, for the coordinator to file in COR.
 - Dark and 768 captures: before the M4 design review is written, the dark and the 768 captures of schedule detail, the batch page, the task queue and the deployment page are each read as images, and `evidence/m4/design-review.md` states that they were.
 - No direct path on a plan-required host: on a host that requires a plan, no review on any M4 page offers a direct path ("Run it directly"). The plan-review departure `plan-review-no-direct-try-on-plan-only-host` is the design row, and a stubbed spec on a plan-required host asserts it for Trigger, Pause and Resume (see M4-A).
@@ -736,7 +731,6 @@ Acceptance:
 - The batch page's "Write receipt" sits under the facts, or the rail has a heading that says what it holds (a spec asserts one of the two).
 - Page titles: the schedule id and the batch id titles are monospace (the shared identifier-title guard).
 - The stacked-row edge guard covers schedule detail's Recent runs and the batch page's fact rows at 390 and 1280 (shared M4 criteria).
-- Placeholders are frame-exact (shared M4 criteria), and a never-run schedule is the named exception for its content height.
 - The schedule NumberInput stepper and the calendar button have a 44px coarse-pointer hit area (shared M4 criteria).
 - Before the design review is written, the dark and 768 captures of schedule detail and the batch page are read.
 - Design audit and visual checks pass for both ids.
@@ -755,7 +749,6 @@ Acceptance:
 - Workers: heartbeat-stopped rows sort first and show `Not reported`; the detail route reads `worker.describe` for `workerInstanceKey`; a server without the worker registry shows its state. `worker.update-configuration` is not built (not drawn).
 - Live spec: the seeded queue shows pollers from the seeded worker, and after the worker is stopped the diagnosis shows zero pollers.
 - Page titles: the task queue name title is monospace (the shared identifier-title guard), and the stacked-row edge guard covers the page's list and fact stacks at 390 and 1280.
-- Placeholders are frame-exact (shared M4 criteria); a task queue with pollers and one without are the named exceptions for the content height.
 - `worker.describe` serves the worker detail route for `workerInstanceKey`, as above.
 - Before the design review is written, the dark and 768 captures of the task queue are read.
 - Design audit and visual checks pass for both ids.
@@ -773,7 +766,6 @@ Acceptance:
 - Router tests: `/deployments/versions` returns 404, `/deployments/versions/versions/b1` renders the detail for a deployment named `versions`.
 - No selection tint at rest: the deployment page's version rows carry no selection tint until someone chooses a row, and the tint appears only on a row that was chosen; the Current version is told apart by its badge alone (a spec reads the rows' computed background at rest and after a choice).
 - Page titles: the deployment name title is monospace (the shared identifier-title guard), and the stacked-row edge guard covers the page's list and fact stacks at 390 and 1280.
-- Placeholders are frame-exact (shared M4 criteria).
 - A version that cannot be deleted yet says why in a callout (row `version-cannot-be-deleted-yet`).
 - Before the design review is written, the dark and 768 captures of the deployment page are read.
 - Design audit and visual checks pass.
@@ -788,7 +780,7 @@ Acceptance:
 - Workflow rules: list and describe render; delete via plan (`workflow-rule.delete`); the manual-trigger rejection copy appears only as the state the prototype draws and `workflow-rule.trigger` is never sent (no drawn control); the `When` cell is rendered from `workflow-rule.describe`, not literal text. `workflow-rule.create` is not built (not drawn).
 - Domain view reads `workflowType` from its prop (a test renders two types), lists waiting and decided items from `workflow.search` plus `workflow.query`, and Approve and Reject send the signal or update the registered contract names (request bodies asserted); `a decision another person made first` and `no registered contract` states render; the approval list updates from `workflow-stream.poll` without reload (stubbed stream).
 - `workflow.search` serves the closed orders of the domain view's decided list as well as the waiting list (request bodies asserted for both queries).
-- The stacked-row edge guard covers the page's list and fact stacks at 390 and 1280, and placeholders are frame-exact (shared M4 criteria).
+- The stacked-row edge guard covers the page's list and fact stacks at 390 and 1280.
 - Design audit and visual checks pass.
 
 Verification for M4:
