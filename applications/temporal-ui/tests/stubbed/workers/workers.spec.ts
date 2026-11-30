@@ -410,28 +410,42 @@ test('[workers] a stacked card puts the label of a count over a meter on the cou
       probe.remove();
       return read;
     };
-    const slot = (cell: Element | undefined) =>
-      cell?.querySelector('[data-label-first-line]')?.getBoundingClientRect();
+    // The bar of a slot's meter, which is what closes the slot's row. The slot's own box holds the
+    // space under the bar as padding, so its bottom is the end of the space, not the bar.
+    const bar = (cell: Element | undefined) =>
+      cell?.querySelector('.cinder-meter__track')?.getBoundingClientRect();
     return {
+      coarse: matchMedia('(pointer: coarse)').matches,
       workflow: align(workflow),
       activity: align(activity),
       status: align(status),
       center: spelled('center'),
       start: spelled('flex-start'),
-      workflowBottom: slot(workflow)?.bottom,
+      workflowBar: bar(workflow)?.bottom,
       activityTop: activity?.getBoundingClientRect().top,
     };
   });
-  // Negative control: the Status value is one line and keeps the label on its centre line.
-  expect(measured.status).toBe(measured.center);
-  expect(measured.workflow).toBe(measured.start);
-  expect(measured.activity).toBe(measured.start);
-  // The two spellings differ, so the comparison above cannot pass by reading one value twice.
-  expect(measured.start).not.toBe(measured.center);
-  // The meter closes one row and the next row starts a space below it.
-  expect(
-    measured.activityTop! - measured.workflowBottom!,
-  ).toBeGreaterThanOrEqual(8);
+  // A slot's label is never centred between the count and the meter, where it would read as the
+  // label of the meter's line.
+  expect(measured.workflow).not.toBe(measured.center);
+  expect(measured.activity).not.toBe(measured.center);
+  if (measured.coarse) {
+    // Under a finger a link is 44px tall, and the shell centres each label on its value, so a slot
+    // says its label belongs on the first line instead. Negative control: the Status cell, which
+    // does not say so, is centred, so the slot's alignment is the slot rule's doing.
+    expect(measured.status).toBe(measured.center);
+    expect(measured.workflow).toBe(measured.start);
+    expect(measured.activity).toBe(measured.start);
+    // The two spellings differ, so the comparison above cannot pass by reading one value twice.
+    expect(measured.start).not.toBe(measured.center);
+  }
+  // (Under a mouse no link is a finger tall and no rule centres a label, so every label sits at the
+  // top of its cell, on the first line of its value.)
+  // The meter closes one row and the next row starts a space below it, more than the 4px Cinder
+  // leaves between two fields of a card.
+  expect(measured.activityTop! - measured.workflowBar!).toBeGreaterThanOrEqual(
+    8,
+  );
 });
 
 test('[workers] at 1101px the heartbeat keeps its age whole and the identity sits on its own line under the word', async ({
