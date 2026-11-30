@@ -6,7 +6,10 @@ import {
   assertNoOverlapWhereItIsRead,
 } from '../../support/layout-assertions.ts';
 import { scrollPage } from '../../support/scroll.ts';
-import { touchViewports } from '../../support/touch-targets.ts';
+import {
+  touchCheckTitles,
+  touchViewports,
+} from '../../support/touch-targets.ts';
 
 // Negative controls: each check must fail on a page built to break it, and pass on a sound page.
 test('assertNoOverlap passes on a sound page', async ({ page }) => {
@@ -216,4 +219,12 @@ test('the touch checks capture the 768 tablet in light and in dark, as they do t
     touchViewports.find((viewport) => viewport.name === name)?.schemes;
   expect(schemes('phone')).toEqual(['light', 'dark']);
   expect(schemes('tablet')).toEqual(['light', 'dark']);
+  // And a route's checks carry a title for each of them: the four a route registers are the phone and
+  // the tablet, each in light and in dark.
+  expect(touchCheckTitles('workers')).toEqual([
+    '[workers] every control reaches 44 px where a touch lands at 390x844 in light',
+    '[workers] every control reaches 44 px where a touch lands at 390x844 in dark',
+    '[workers] every control reaches 44 px where a touch lands at 768x1024 in light',
+    '[workers] every control reaches 44 px where a touch lands at 768x1024 in dark',
+  ]);
 });

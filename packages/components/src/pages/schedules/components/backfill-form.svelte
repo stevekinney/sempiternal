@@ -139,7 +139,7 @@
   </div>
   <Text as="p" data-backfill-estimate>
     {#if windowError}
-      {windowError}
+      No estimate until the window is valid.
     {:else if estimate.initialError}
       <ErrorMessage
         message={estimate.initialError.message}

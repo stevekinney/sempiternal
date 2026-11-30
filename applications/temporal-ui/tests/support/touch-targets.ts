@@ -21,6 +21,15 @@ export const touchViewports = [
   { name: 'tablet', width: 768, height: 1024, schemes: ['light', 'dark'] },
 ] as const;
 
+/** The title of each touch check a route gets, one for each screen and colour scheme, as the checks are registered. */
+export const touchCheckTitles = (routeId: string) =>
+  touchViewports.flatMap((viewport) =>
+    viewport.schemes.map(
+      (colorScheme) =>
+        `[${routeId}] every control reaches 44 px where a touch lands at ${viewport.width}x${viewport.height} in ${colorScheme}`,
+    ),
+  );
+
 /** Half a pixel is the resolution of the measure, so a 44 px region reads as 43.5 to 44. */
 const minimumReach = 43.5;
 
@@ -156,7 +165,11 @@ export function defineTouchTargetChecks({
   definePageRhythmChecks({ routeId, path, fixture, ready });
   for (const viewport of touchViewports) {
     for (const colorScheme of viewport.schemes) {
-      const title = `[${routeId}] every control reaches 44 px where a touch lands at ${viewport.width}x${viewport.height} in ${colorScheme}`;
+      const title = touchCheckTitles(routeId).find((candidate) =>
+        candidate.endsWith(
+          `${viewport.width}x${viewport.height} in ${colorScheme}`,
+        ),
+      )!;
       test.describe(title, () => {
         test.use({
           viewport: { width: viewport.width, height: viewport.height },
