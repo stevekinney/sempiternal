@@ -71,13 +71,12 @@
       min-block-size: 44px;
     }
 
-    /* A breadcrumb trail, and the text of a table cell Cinder cuts (every `content` column of a
-       sized table), clip their overflow so a long value ends in an ellipsis, which also clips the
-       height of a link's or a button's touch area. They still clip sideways. Cinder fix: COR-2808. */
+    /* A breadcrumb trail clips its overflow so a long value ends in an ellipsis, which also clips
+       the height of a link's or a button's touch area. It still clips sideways. (Cinder clips a cut
+       table cell's text with a margin itself since COR-2808.) */
     .cinder-payload-inspector__header .cinder-segmented-control,
     .cinder-payload-inspector__header .cinder-segmented-control-container,
-    .cinder-breadcrumbs__list,
-    .cinder-table__cell-text {
+    .cinder-breadcrumbs__list {
       overflow: clip visible;
     }
 
@@ -86,18 +85,6 @@
        off its hit area. A pixel or two of clip margin lets the box show past the cell's edge. */
     .cinder-table__cell {
       overflow-clip-margin: 2px;
-    }
-
-    /* The clip ends where the text ends, so a copy control at the end of a cell's text has the
-       sideways reach Cinder draws past it cut off at its own edge. A clip margin on the text moves
-       the clip out without touching the text's box, so the box is the cell's width and no wider and
-       the text is not cut short to make room. How far the control shows is bounded by the cell, not
-       by this margin: the cell clips what the text paints past its own edge, and the cell's edge
-       is its padding (12px at the default density, less in a denser one) plus the 2px clip margin
-       above. So the reach is about 14px at the default density, and paint never passes the cell's edge
-       by more than those 2px, so it cannot reach a neighbour's text. The ellipsis of a truncated value still sits at the box's own edge. */
-    .cinder-table__cell-text {
-      overflow-clip-margin: 16px;
     }
 
     .cinder-payload-inspector__toggle {
