@@ -85,8 +85,8 @@ deployments#an-action-held-back-by-a-capability-result | match
 deployments#version-cannot-be-deleted-yet | departure | deployments-cannot-delete-callout-on-draining-page
 ```
 
-- Fixed before this review: the stacked Versions card's fields stood unevenly (about 46px under the Build title, 24px between the rest). Every stacked card now stands its title and fields in bands of one height (`fit-table-card-fields-stand-in-bands`), and the card was measured at 390 touch: each field 44px under the last. The title of a card whose controls column is empty stands about 49px above the next field, because Cinder holds that empty cell at 44px (a Cinder gap, filed).
-- Found and filed on Cinder, not fixed here: at 1280 the Rollout stepper's descriptions under Ramp and Watch run into each other with no gap, because Cinder's horizontal `Steps` lays its columns out as equal flex items with no gap and lets a description take its whole column. The prototype uses the same component.
+- Fixed before this review: the stacked Versions card's fields stood unevenly (about 46px under the Build title, 24px between the rest). Every stacked card now stands its title and fields in bands of one height (`fit-table-card-fields-stand-in-bands`), and the card was measured at 390 touch: each field 44px under the last. The title of a card whose controls column is empty stands about 49px above the next field, because Cinder holds that empty cell at 44px (COR-2957).
+- Found and filed on Cinder, not fixed here: at 1280 the Rollout stepper's descriptions under Ramp and Watch run into each other with no gap, because Cinder's horizontal `Steps` lays its columns out as equal flex items with no gap and lets a description take its whole column. The prototype uses the same component. Filed as COR-2956.
 - The touch captures were taken against a Cinder older than COR-2808, so the controls in cut cells (Delete, Remove, a queue link) fail their 44px reach locally; the full suite on the sprite runs against the merged Cinder and checks them.
 
 ## Namespace settings and domain view (M4-D)
