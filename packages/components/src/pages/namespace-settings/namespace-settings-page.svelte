@@ -182,11 +182,7 @@
     ]);
   };
 
-  const commands = createCommandOperation({
-    transport,
-    scope,
-    invalidate: () => void detail.refresh().catch(() => undefined),
-  });
+  const commands = createCommandOperation({ transport, scope });
   $effect(() => () => commands.dispose());
 
   // The archival switch: sent at once, and it shows the server's answer. A refused or failed send
@@ -212,6 +208,9 @@
         connectionId: host().scope.connectionId,
         namespace,
       });
+      // The switch is released only once the namespace is read again, so it never falls back to
+      // the old value for a moment before it follows the new one.
+      await detail.refresh().catch(() => undefined);
       saved = true;
     } catch (cause) {
       const detailOfCause = (
@@ -226,10 +225,11 @@
       archivalSending = false;
     }
   }
-  // Once the server's answer is read, the switch follows it again.
+  // Once the server's answer agrees, the switch follows it again. An answer that has not caught up
+  // leaves the switch where the accepted change put it.
   $effect(() => {
-    void serverArchival;
-    if (!archivalSending) archivalShown = undefined;
+    if (!archivalSending && archivalShown === serverArchival)
+      archivalShown = undefined;
   });
 
   /** What is under review, fixed when its opener is pressed. */
