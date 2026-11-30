@@ -623,10 +623,6 @@
       "summary": "The History log shows every event, workflow tasks included, drawn quiet, with a `Workflow tasks` switch that folds them away. Prototype v29.3 folds workflow tasks away by default. The placeholder draws one row for each event the run's description says it holds, up to the first page, and the loaded log has exactly those rows, so nothing moves when the events arrive; a default that hides a count the description cannot give would not hold that."
     },
     {
-      "id": "run-history-event-title-leaves-out-its-number-in-the-log",
-      "summary": "Beside the log the event's panel is titled by its type alone, because the log marks the row that opened it and already says its number there; the timeline, which has no row, titles the panel with the number as well. Prototype v29.3 titles the panel `#id type` in both."
-    },
-    {
       "id": "run-history-reads-the-events-it-is-given",
       "summary": "Each row's summary, each identifier in it (activity names, timer ids, signal names, child workflow ids) and the times come from the events the page read, an identifier in monospace; an activity that starts or closes is named from the event that scheduled it. Prototype v29.3 draws the sample's summaries, and a worker's identity shortened by a pattern over its sample."
     },
@@ -661,10 +657,6 @@
     {
       "id": "run-failure-reads-the-child-history",
       "summary": "The events a layer inside a child workflow cites come from the child's own History, read once for each child the failure passed through; a child whose History cannot be read is said once, above the chain, and cites nothing. The prototype reads the child's sample run."
-    },
-    {
-      "id": "run-payloads-detail-link-says-no-event-number",
-      "summary": "The open payload's link to its event reads `See it in the History`, and the list row says the event's number, because the rhythm guard (R8) holds an Event number to one place in the view. The prototype prints `Event #N` in the row and again in the detail."
     },
     {
       "id": "run-payloads-signal-says-its-kind-once",
@@ -771,10 +763,6 @@
       "summary": "Schedule detail says the next run once, as one sentence in the state area (`Next run Nov 21, 02:00 UTC, then Nov 22, 02:00 UTC and Nov 23, 02:00 UTC`) from `schedule.matching-times`, where the prototype says it in the state line and again, in a shorter form, in the rail's Next three. A paused schedule says nothing in the state line and keeps `Would run if resumed` in the rail, and a failing schedule says that it is failing and then its next run, where the prototype's failing line replaces the next run."
     },
     {
-      "id": "batches-operation-is-said-once",
-      "summary": "The batch page says its operation once, in the Operation fact, and the header's line opens with when the job started (`Started Nov 20, 21:36 UTC.`), where the prototype's line opens with the operation too (`Terminate. Started Nov 20, 21:36 UTC.`) above a fact row that says it again."
-    },
-    {
       "id": "schedules-list-says-failing-as-its-page-does",
       "summary": "The Schedules list's State column says Failing for an active schedule whose newest run ended badly, the word the schedule's own header badge says, where the prototype's list says Active beside a Failed last result. A paused schedule says Paused whatever its last run did."
     },
@@ -823,10 +811,6 @@
       "summary": "`schedule.patch` pause and resume need a note and `batch.stop` needs a reason, and the design draws no field for either, so each sends the words `Paused from the Temporal UI`, `Resumed from the Temporal UI` or `Stopped from the Temporal UI`, as the standalone activity's cancel and terminate do."
     },
     {
-      "id": "schedule-and-batch-titles-name-their-kind",
-      "summary": "The schedule's and the batch's page titles carry the word Schedule or Batch above the monospace identifier, as the run, activity and Nexus pages do (rule R7), where the prototype's title is the bare identifier."
-    },
-    {
       "id": "batches-selection-from-executions-is-a-query",
       "summary": "Runs selected in Executions arrive as workflow ids, and an exact `batch.start` target needs run ids too, so the form asks the host to freeze `WorkflowId IN (...) AND ExecutionStatus = 'Running'`. A selected run that has closed is left out, because Terminate and Cancel act on open runs. The count and the `Change the selection` link are the prototype's."
     },
@@ -851,10 +835,6 @@
       "summary": "An empty batch list shows its empty state and that state's Start a batch action, and the header does not draw the same opener beside it, where the prototype hides the header's opener only in its empty example."
     },
     {
-      "id": "task-queue-and-worker-titles-name-their-kind",
-      "summary": "The task queue's and the worker's page titles carry the word Task queue or Worker above the monospace identifier, as the schedule, batch, run, activity and Nexus pages do (rule R7), where the prototype's title is the bare identifier."
-    },
-    {
       "id": "task-queue-diagnosis-is-one-wait",
       "summary": "The diagnosis is one request that takes both samples, so the page says one wait (`Reading the queue`, or `Reading two samples N ms apart`) where the prototype shows `Reading sample 0` and then a wait; the gateway reports no phase between the samples."
     },
@@ -865,10 +845,6 @@
     {
       "id": "task-queue-fleet-apply-says-what-it-returned",
       "summary": "The fleet apply is one request, so the review shows the host's acknowledgement or the refusal with its code, and not the prototype's list of six steps, which no part of the response reports. A refusal after dispatch reads `Unknown, check the fleet` and offers no new plan."
-    },
-    {
-      "id": "task-queue-controls-sit-under-their-fields",
-      "summary": "Diagnose this queue and Read telemetry sit on a row of their own under their labelled fields, because a button level with the bottom of labelled controls is an action row of mixed heights (rule R4); the prototype's row ends at the bottom edge."
     },
     {
       "id": "task-queue-number-fields-keep-what-is-typed",
