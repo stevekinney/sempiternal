@@ -13,7 +13,7 @@ import {
   type Slots,
   type WorkerState,
 } from '../../../lib/worker-facts.js';
-import { agoText } from '../../task-queue/lib/queue-facts.js';
+import { agoText, durationText } from '../../task-queue/lib/queue-facts.js';
 import type { WorkerDescription, WorkerSummary } from '../operations.js';
 
 export type WorkerRow = {
@@ -29,6 +29,8 @@ export type WorkerRow = {
   heartbeatAt: number | undefined;
   /** `4 s ago`; absent when no heartbeat was reported. */
   heartbeatAgo: string | undefined;
+  /** `4 s`, the same age without `ago`; absent when no heartbeat was reported. */
+  heartbeatAge: string | undefined;
   workflow: Slots | undefined;
   activity: Slots | undefined;
   cpu: number | undefined;
@@ -82,6 +84,7 @@ export function workerRow(
     state: workerState(described?.status ?? summary.status, age),
     heartbeatAt,
     heartbeatAgo: age === undefined ? undefined : agoText(age),
+    heartbeatAge: age === undefined ? undefined : durationText(age),
     workflow:
       described === undefined
         ? undefined

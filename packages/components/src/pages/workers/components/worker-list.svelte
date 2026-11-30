@@ -83,17 +83,24 @@
 
 {#snippet slotCell(slots: Slots | undefined, label: string)}
   {#if slots}
+    {@const total = slots.used + slots.available}
+    {@const count = `${slots.used} of ${total}`}
+    {@const full = slots.available === 0}
+    <!-- A full slot says so with a badge after its count, so the value is a line over its bar like
+         any other slot's. The bar is red by the meter's own reading: fewer slots in use is better
+         (`optimum` 0), and a full slot is past its high mark. Only a full slot sets the marks, and
+         its fill covers the whole track, so no other bar draws the threshold bands. -->
     <span class="slot">
-      <Text variant="caption" as="span">
-        {slots.used} of {slots.used + slots.available}
-      </Text>
+      <span class="count">
+        {count}{#if full}<StatusBadge word="Full" tone="danger" />{/if}
+      </span>
       <Meter
         size="sm"
         value={slots.used}
-        max={Math.max(1, slots.used + slots.available)}
-        verdict={slots.available === 0
-          ? { level: 'high', label: 'Full' }
-          : undefined}
+        max={Math.max(1, total)}
+        optimum={full ? 0 : undefined}
+        high={full ? Math.max(0, total - 1) : undefined}
+        ariaValueText={full ? `${count}, full` : undefined}
         ariaLabel={label}
       />
     </span>
@@ -145,102 +152,116 @@
         'Polls',
         'Workflow slots',
         'Activity slots',
-        'CPU and memory',
+        'Resources',
       ],
-      tabletLabels: ['Build', 'CPU and memory'],
+      tabletLabels: ['Build', 'Resources'],
       tabletWide: true,
-      // The stacked cards' loaded heights, for a mouse and for a touch, which the placeholder holds:
-      // a card loses a line from 458px. They were measured from the loaded page once; no spec
-      // sweeps the widths again, so a change to the card's content is checked by looking at it.
+      // Measured from the loaded list on 2026-11-30, after the card put a heartbeat's age beside the
+      // state and a full slot's badge beside its count. Each height is the mean of the three loaded
+      // rows, so the placeholder's rows add up to the loaded list. A stacked card is the same height
+      // from 458px of column with a mouse or a finger; under a finger it is taller from 607px, where
+      // links stop giving back their reach. No spec sweeps the widths again, so a change to the
+      // card's content is checked by looking at it.
       bands: {
         stackedRoomy: {
-          row: 291.33,
-          touch: 340.33,
+          row: 268.84,
+          touch: 317.3,
           touchWide: { row: 356.67, note: 18 },
         },
       },
-      // The table form, measured once from the loaded table. The seven columns are a
-      // table from 790px of column (1100px of screen: below it the table is the five of the tablet's,
-      // which has no room for seven), and the five are a table from 640px to 1099px of screen, up to
-      // 866px of column on a tablet. The last column takes what the others leave. The rows' height
-      // changes where the Identity label stops wrapping over its identity (the first column is
-      // wider than the first row's room until 846px of column).
+      // The table form. The seven columns are a table from 790px of column (1100px of screen: below
+      // it the table is the five of the tablet's, which has no room for seven), and the five are a
+      // table from 640px to 1099px of screen, up to 866px of column on a tablet. The last column
+      // takes what the others leave. A row is about 2px taller until its Status column holds the
+      // heartbeat on one line, from 793px to 853px of column by row.
       fit: {
         columns: [
           [
-            [790, 133.44],
-            [846, 168.22],
-            [1010, 203.92],
+            [790, 123.11],
+            [854, 123.3],
+            [1010, 147.94],
           ],
           [
-            [790, 141.2],
-            [846, 162.28],
-            [1010, 196.72],
+            [790, 147.89],
+            [868, 165.41],
+            [1010, 194.97],
           ],
           [
             [790, 100.23],
-            [846, 100.27],
-            [1010, 121.55],
+            [854, 100.38],
+            [1010, 120.44],
           ],
           [[790, 73.31]],
           [
             [790, 109.2],
-            [846, 109.23],
-            [1010, 132.42],
+            [854, 109.36],
+            [1010, 131.22],
           ],
           [
-            [790, 104],
-            [846, 104.03],
-            [1010, 126.11],
+            [790, 106.19],
+            [855, 108.94],
+            [1010, 130.55],
           ],
           undefined,
         ],
         rows: [
           [
-            [790, 75.89],
-            [844, 75.89],
-            [846, 58.34],
+            [790, 75.59],
+            [852, 75.59],
+            [853, 73.89],
           ],
           [
-            [790, 75.89],
-            [794, 75.89],
-            [796, 75.59],
-            [808, 75.59],
-            [810, 66.5],
+            [790, 75.59],
+            [793, 75.59],
+            [794, 73.89],
           ],
           [
-            [790, 74.89],
-            [794, 74.89],
-            [796, 74.59],
-            [808, 74.59],
-            [810, 65.5],
+            [790, 74.59],
+            [792, 74.59],
+            [793, 72.89],
           ],
         ],
         tablet: {
           columns: [
             [
-              [640, 175.3],
-              [866, 245.22],
+              [640, 138.64],
+              [866, 193.92],
             ],
             [
-              [640, 169.11],
-              [866, 236.56],
+              [640, 182.72],
+              [866, 255.58],
             ],
             [[640, 73.31]],
             [
-              [640, 113.83],
-              [866, 159.23],
+              [640, 122.97],
+              [866, 172.02],
             ],
             undefined,
           ],
-          rows: [[[640, 58.34]], [[640, 66.5]], [[640, 65.5]]],
+          rows: [[[640, 73.89]], [[640, 73.89]], [[640, 72.89]]],
         },
       },
       rows: 3,
-      row: [63.67, 297.33, 346.33],
+      row: [73.56, 268.84, 317.3],
       note: [18, 36],
-      cellHeights: [64, 41, undefined, undefined, undefined, undefined, 41],
-      touchCellHeights: [64, 41, 45, 44, undefined, undefined, 41],
+      cellHeights: [
+        81.3,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ],
+      touchCellHeights: [
+        81.3,
+        undefined,
+        44,
+        44,
+        undefined,
+        undefined,
+        undefined,
+      ],
     }}
     empty={{
       title: 'No workers registered',
@@ -267,7 +288,7 @@
         { key: 'activity', label: 'Activity slots', custom: true },
         {
           key: 'resources',
-          label: 'CPU and memory',
+          label: 'Resources',
           custom: true,
           tablet: 'wide',
         },
@@ -294,9 +315,11 @@
               word={worker.state}
               tone={worker.state === 'Running' ? 'success' : undefined}
             />
-            {#if worker.heartbeatAgo !== undefined}<span class="muted">
-                <span class="whole">Last heartbeat</span>
-                <span class="whole">{worker.heartbeatAgo}</span>
+            {#if worker.heartbeatAge !== undefined}<span class="muted">
+                <span class="whole spoken">Last heartbeat</span>
+                <span class="whole">
+                  {worker.heartbeatAge}<span class="spoken">{' ago'}</span>
+                </span>
               </span>{/if}
           </span>
         {:else if key === 'build'}
@@ -321,13 +344,13 @@
             )}{:else}<span class="muted" aria-label="Not reported">—</span>{/if}
         {:else if key === 'resources'}
           {#if worker.capacity && (worker.cpu !== undefined || worker.memory !== undefined)}
-            <span class="stack phrases">
+            <span class="resources-value">
               <span>
                 {worker.cpu === undefined
                   ? 'CPU not reported'
                   : `CPU ${percent(worker.cpu)}`}
               </span>
-              <span class="muted">
+              <span>
                 {worker.memory === undefined
                   ? 'Memory not reported'
                   : `Memory ${percent(worker.memory)}`}
@@ -369,6 +392,12 @@
     gap: var(--cinder-space-1);
     min-inline-size: 5rem;
   }
+  .count {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--cinder-space-2);
+  }
   .muted {
     color: var(--cinder-text-muted);
     font-size: 0.9em;
@@ -379,10 +408,10 @@
     .slot {
       padding-block-end: var(--cinder-space-2);
     }
-    /* A card's value has the room of a line, so a worker's state and its heartbeat, and its CPU and
-       its memory, share one line where they fit. The second phrase moves to its own line whole when
-       it does not, and the label stays on the first. A table's column is narrow, so there they
-       stand one over the other. */
+    /* A card's value has the room of a line, so a worker's state and its heartbeat share one line.
+       The card says the age alone (`3 min` beside `Heartbeat stopped`): `Last heartbeat` and `ago`
+       are still read aloud, and the table, whose column is narrow, says them in full under the
+       state. */
     .phrases {
       display: flex;
       flex-wrap: wrap;
@@ -390,6 +419,22 @@
       column-gap: var(--cinder-space-2);
       row-gap: var(--cinder-space-1);
     }
+    .spoken {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  /* A worker's CPU and memory are one line in the same face, in a table too, and the memory moves to
+     a line of its own only where the column has no room for both. */
+  .resources-value {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--cinder-space-2);
   }
   /* The heartbeat is two phrases that each stay whole, so the line breaks between `Last heartbeat` and
      `3 min ago` and never inside the age, which would leave `ago` alone on a second line. */

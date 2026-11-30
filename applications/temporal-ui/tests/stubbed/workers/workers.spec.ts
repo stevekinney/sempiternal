@@ -308,12 +308,12 @@ for (const [width, drawn] of [
       expect(said).toContain('CPU and memory');
       if (width >= 640)
         await expect(
-          table(page).getByRole('columnheader', { name: 'CPU and memory' }),
+          table(page).getByRole('columnheader', { name: 'Resources' }),
         ).toBeVisible();
     } else {
       expect(said).not.toContain('CPU and memory');
       await expect(
-        table(page).getByRole('columnheader', { name: 'CPU and memory' }),
+        table(page).getByRole('columnheader', { name: 'Resources' }),
       ).toHaveCount(0);
     }
   });
@@ -398,7 +398,7 @@ test("[workers] a stacked card puts each label on its value's first line, and se
     const workflow = byLabel('Workflow slots');
     const activity = byLabel('Activity slots');
     const status = byLabel('Status');
-    const resources = byLabel('CPU and memory');
+    const resources = byLabel('Resources');
     const align = (cell: Element | undefined) =>
       cell === undefined ? undefined : getComputedStyle(cell).alignItems;
     // The browser's own spelling of a value, read from an element it is set on, because a browser
@@ -444,6 +444,57 @@ test("[workers] a stacked card puts each label on its value's first line, and se
   );
 });
 
+test('[workers] a stacked card shows a heartbeat as its age beside the state and still reads it in full, and a full slot says so with a badge after its count', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, workerHandlers());
+  await expect(table(page)).toHaveAttribute('data-cinder-stack-card', 'true');
+  const stopped = table(page).getByRole('row').nth(1);
+  await expect(stopped).toContainText('billing-7');
+  const said = await stopped.evaluate((row) => {
+    const status = row.querySelector('[data-cinder-stack-label="Status"]');
+    // The words a screen reader still reads but the card does not draw sit in a box of a pixel.
+    const drawn = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return box.width > 1 && box.height > 1;
+    };
+    const words = [...(status?.querySelectorAll('span') ?? [])].filter(
+      (span) => span.children.length === 0 && span.textContent?.trim(),
+    );
+    // The age itself, `3 min`, is the text the drawn phrase starts with.
+    const age = [...(status?.querySelectorAll('span') ?? [])].find(
+      (span) => span.firstChild?.textContent?.trim() === '3 min',
+    );
+    return {
+      ageDrawn: age !== undefined && drawn(age),
+      shown: words
+        .filter(drawn)
+        .map((span) => span.textContent?.trim())
+        .join(' '),
+      hidden: words
+        .filter((span) => !drawn(span))
+        .map((span) => span.textContent?.trim()),
+      read: status?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    };
+  });
+  // What is drawn, against what a screen reader is given.
+  expect(said.ageDrawn).toBe(true);
+  expect(said.hidden).toEqual(['Last heartbeat', 'ago']);
+  expect(said.shown).not.toContain('Last heartbeat');
+  expect(said.shown).not.toContain('ago');
+  expect(said.read).toContain('Last heartbeat 3 min ago');
+  // A full slot has a Full badge after its count, and its meter reads the same aloud.
+  const activity = table(page)
+    .getByRole('row')
+    .nth(2)
+    .locator('[data-cinder-stack-label="Activity slots"]');
+  await expect(activity.locator('[data-status-badge]')).toHaveText('Full');
+  await expect(
+    activity.getByRole('meter', { name: /Activity slots in use/ }),
+  ).toHaveAttribute('aria-valuetext', '10 of 10, full');
+});
+
 test('[workers] at 1101px the heartbeat keeps its age whole and the identity sits on its own line under the word', async ({
   page,
 }) => {
@@ -454,7 +505,11 @@ test('[workers] at 1101px the heartbeat keeps its age whole and the identity sit
   const lines = await row.evaluate((element) => {
     const whole = [...element.querySelectorAll('.whole')].map((phrase) => ({
       text: phrase.textContent?.trim(),
-      lines: phrase.getClientRects().length,
+      // The lines a phrase is drawn on: a phrase that holds a span of its own (` ago`) is drawn as
+      // two boxes on one line, so the boxes are counted by the line they sit on.
+      lines: new Set(
+        [...phrase.getClientRects()].map((box) => Math.round(box.top)),
+      ).size,
     }));
     const identity = element.querySelector('[data-worker-identity]');
     const word = identity?.querySelector('span')?.getBoundingClientRect();
@@ -466,6 +521,6 @@ test('[workers] at 1101px the heartbeat keeps its age whole and the identity sit
     'Last heartbeat',
     '3 min ago',
   ]);
-  expect(lines.whole.every((phrase) => phrase.lines === 1)).toBe(true);
+  expect(lines.whole.map((phrase) => phrase.lines)).toEqual([1, 1]);
   expect(lines.codeTop!).toBeGreaterThanOrEqual(lines.wordBottom! - 1);
 });
