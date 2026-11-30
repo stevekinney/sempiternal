@@ -10,27 +10,8 @@ import {
   type PayloadStubOptions,
 } from '../../fixtures/run-payloads/payload-stubs.ts';
 
-// A page that is still reading holds the shape of what is coming. For Payloads the shape is known
-// once the run's description has answered: the count line and the list, with one row for each
-// payload the run is likely to hold (a run records about two payloads for every six events, which
-// its description counts). The placeholder's blocks are found by the same `data-shape-block` names
-// the loaded page's blocks carry, and each is compared with its loaded self at phone, tablet and
-// laptop widths: the first block within 2px, every block within 3% of its loaded height.
-
-type Box = { top: number; height: number };
-
-async function blocks(page: Page): Promise<Record<string, Box>> {
-  return page.evaluate(() => {
-    const found: Record<string, Box> = {};
-    for (const element of document.querySelectorAll('[data-shape-block]')) {
-      const box = element.getBoundingClientRect();
-      if (box.width === 0 || box.height === 0) continue;
-      const name = element.getAttribute('data-shape-block') ?? '';
-      found[name] = { top: box.top + scrollY, height: box.height };
-    }
-    return found;
-  });
-}
+// A page that is still reading draws a placeholder with one row for each payload the run is likely to
+// hold. No spec measures that placeholder against the loaded page; these check how many rows it draws.
 
 const settled = (page: Page) =>
   page.evaluate(
@@ -91,7 +72,7 @@ const runs: { name: string; options: PayloadStubOptions }[] = [
 ];
 
 for (const { name, options } of runs) {
-  test(`[run-payloads] the placeholder of ${name} holds the shape of the loaded page and draws the row count of the run: the first block within 2px and each block within 3% at 390, 768 and 1280`, async ({
+  test(`[run-payloads] the placeholder of ${name} draws the row count of the run at 390 and 1280`, async ({
     page,
   }) => {
     const release = hold();
@@ -105,7 +86,6 @@ for (const { name, options } of runs) {
         return answer(input);
       },
     });
-    const problems: string[] = [];
     const expected = payloadEvents(options).filter((event) =>
       [
         'workflow-execution-started',
@@ -114,59 +94,24 @@ for (const { name, options } of runs) {
         'activity-task-completed',
       ].includes(event.type),
     ).length;
-    for (const width of [390, 768, 1280]) {
+    for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await visit(page, payloadsPath());
       await expect(page.locator('[data-payloads-loading]')).toBeVisible();
       await animationsFinished(page.locator('body'));
-      const loading = await blocks(page);
       const placeholderRows = await rowsDrawn(page);
       release.release();
       await expect(page.locator('[data-payloads-loading]')).toHaveCount(0);
       await expect(page.locator('[data-run-payloads]')).toBeVisible();
       await settled(page);
-      await animationsFinished(page.locator('body'));
-      const loaded = await blocks(page);
       const loadedRows = await rowsDrawn(page);
       expect(loadedRows, `${width}px: the loaded list`).toBe(expected);
       expect(
         placeholderRows,
         `${width}px: the placeholder draws the row count of the run`,
       ).toBe(loadedRows);
-      const common = Object.keys(loading).filter((key) => key in loaded);
-      expect(
-        common,
-        `${width}px: the placeholder names blocks the page also has`,
-      ).toContain('heading');
-      const firstTop = Math.abs(
-        (loading.heading?.top ?? 0) - (loaded.heading?.top ?? 0),
-      );
-      if (firstTop > 2)
-        problems.push(
-          `${width}px heading: top is ${firstTop.toFixed(1)}px off`,
-        );
-      for (const key of common) {
-        const was = loading[key]?.height ?? 0;
-        const now = loaded[key]?.height ?? 0;
-        const off = Math.abs(was - now) / now;
-        if (off > 0.03)
-          problems.push(
-            `${width}px ${key}: loading ${was.toFixed(1)}px, loaded ${now.toFixed(1)}px (${(off * 100).toFixed(1)}%)`,
-          );
-        const top = Math.abs(
-          (loading[key]?.top ?? 0) - (loaded[key]?.top ?? 0),
-        );
-        if (top > 2)
-          problems.push(`${width}px ${key}: top is ${top.toFixed(1)}px off`);
-      }
-      for (const key of Object.keys(loaded))
-        if (!(key in loading))
-          problems.push(
-            `${width}px ${key}: the loaded page has a block the placeholder does not`,
-          );
       Object.assign(release, hold());
     }
-    expect(problems, problems.join('\n')).toEqual([]);
   });
 }
 

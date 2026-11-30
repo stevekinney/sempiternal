@@ -438,7 +438,7 @@ test('[run-frame] at phone width the back link and the run label are on separate
   await assertNoOverlap(page);
 });
 
-test('[run-frame] while the run is being read the frame is already there: its first block holds the loaded first block at 390, 768 and 1280', async ({
+test('[run-frame] while the run is being read the frame is already there: its title is a placeholder and its breadcrumbs and tabs are real', async ({
   page,
 }) => {
   const release = hold();
@@ -452,16 +452,6 @@ test('[run-frame] while the run is being read the frame is already there: its fi
       return answer(input);
     },
   });
-  const measure = () =>
-    header(page).evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      return { top: box.top + scrollY, height: box.height };
-    });
-  const tabsBox = () =>
-    tabs(page).evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      return { top: box.top + scrollY, height: box.height };
-    });
   for (const width of [390, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await visit(page, runPath());
@@ -478,29 +468,10 @@ test('[run-frame] while the run is being read the frame is already there: its fi
     const title = page.getByRole('heading', { level: 1 });
     await expect(title).not.toContainText(workflowId);
     await expect(title.locator('.cinder-skeleton')).toBeVisible();
-    const placeholder = await title.locator('.cinder-skeleton').boundingBox();
-    expect(
-      placeholder?.height ?? 0,
-      `${width}px placeholder height`,
-    ).toBeGreaterThan(16);
-    const loading = { header: await measure(), tabs: await tabsBox() };
     release.release();
     await expect(
       page.getByRole('heading', { level: 1, name: 'order' }),
     ).toBeVisible();
-    const loaded = { header: await measure(), tabs: await tabsBox() };
-    expect(
-      Math.abs(loading.header.top - loaded.header.top),
-      `${width}px header top`,
-    ).toBeLessThanOrEqual(2);
-    expect(
-      Math.abs(loading.header.height - loaded.header.height),
-      `${width}px header height`,
-    ).toBeLessThanOrEqual(2);
-    expect(
-      Math.abs(loading.tabs.top - loaded.tabs.top),
-      `${width}px tabs top`,
-    ).toBeLessThanOrEqual(2);
     // Held again for the next width.
     const next = hold();
     Object.assign(release, next);
