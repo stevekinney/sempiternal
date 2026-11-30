@@ -202,7 +202,13 @@ export function createAdministrationOperations(
     command(
       namespace.update,
       async (
-        { namespace, historyArchival, visibilityArchival, ...updateInfo },
+        {
+          namespace,
+          historyArchival,
+          visibilityArchival,
+          retention,
+          ...updateInfo
+        },
         _,
         send,
       ) =>
@@ -214,11 +220,14 @@ export function createAdministrationOperations(
                 namespace,
                 updateInfo,
                 config:
-                  historyArchival || visibilityArchival
-                    ? archivalConfiguration({
-                        historyArchival,
-                        visibilityArchival,
-                      })
+                  historyArchival || visibilityArchival || retention
+                    ? {
+                        ...archivalConfiguration({
+                          historyArchival,
+                          visibilityArchival,
+                        }),
+                        workflowExecutionRetentionTtl: toDuration(retention),
+                      }
                     : undefined,
               }),
             ),

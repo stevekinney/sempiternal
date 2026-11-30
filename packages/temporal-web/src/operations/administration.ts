@@ -411,6 +411,7 @@ export const namespaceOperations = {
         ...namespaceInput,
         description: z.string().max(4096),
         ownerEmail: z.email().optional(),
+        retention: durationSchema.optional(),
         ...archivalSettings,
       }),
       reference: namespaceReference,
