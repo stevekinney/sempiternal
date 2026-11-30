@@ -440,7 +440,9 @@
     <div class="page-layout" data-domain-view={workflowType}>
       <div>
         <SegmentedControl id="item-filter" label="Show" bind:value={filter}>
-          <Segment value="waiting">Waiting on you ({waitingAll.length})</Segment>
+          <Segment value="waiting">
+            Waiting on you ({waitingAll.length})
+          </Segment>
           <Segment value="decided">Decided ({decided.length})</Segment>
         </SegmentedControl>
       </div>
