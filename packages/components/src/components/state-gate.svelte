@@ -154,7 +154,10 @@
     empty,
     children,
     ...rest
-  }: Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'children'> & {
+  }: Omit<
+    HTMLAttributes<HTMLDivElement>,
+    'class' | 'children' | 'placeholder'
+  > & {
     state: 'loading' | 'empty' | 'loaded';
     /** What is loading, such as `namespaces`: it names the loading region for assistive technology. */
     noun: string;
