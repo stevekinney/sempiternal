@@ -149,8 +149,9 @@
       ],
       tabletLabels: ['Build', 'CPU and memory'],
       tabletWide: true,
-      // Where the loaded rows wrap differently as the column narrows, measured every 20px across 360 to
-      // 1400px, with a mouse and a touch: the stacked cards lose a line from 458px.
+      // The stacked cards' loaded heights, for a mouse and for a touch, which the placeholder holds:
+      // a card loses a line from 458px. They were measured from the loaded page once; no spec
+      // sweeps the widths again, so a change to the card's content is checked by looking at it.
       bands: {
         stackedRoomy: {
           row: 291.33,
@@ -158,7 +159,7 @@
           touchWide: { row: 356.67, note: 18 },
         },
       },
-      // The table form, measured from the loaded table every 2px of column. The seven columns are a
+      // The table form, measured once from the loaded table. The seven columns are a
       // table from 790px of column (1100px of screen: below it the table is the five of the tablet's,
       // which has no room for seven), and the five are a table from 640px to 1099px of screen, up to
       // 866px of column on a tablet. The last column takes what the others leave. The rows' height
