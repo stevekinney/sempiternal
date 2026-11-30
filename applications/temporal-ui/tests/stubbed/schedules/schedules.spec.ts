@@ -675,7 +675,7 @@ test('[schedules] a window with one run in it says About 1 run, at the time, wit
   );
 });
 
-test('[schedules] a backfill window with no start, or an end before its start, says so and prepares nothing', async ({
+test('[schedules] a backfill window with no start says so, an end held at its start has no runs, and neither prepares anything', async ({
   page,
 }) => {
   const { requests } = await open(
@@ -687,22 +687,21 @@ test('[schedules] a backfill window with no start, or an end before its start, s
   const form = page.locator('[data-backfill-form]');
   const prepare = form.getByRole('button', { name: 'Prepare plan' });
   // The one range field never holds an end before its start: an end typed before the start is held
-  // at the start, which leaves a window of no length, and the page says the end must be after it.
+  // at the start, which leaves a window of no length. The window is valid, so the field says
+  // nothing, and the estimate says no scheduled time falls in it and nothing can be prepared.
   await form.locator('#backfill-window-end').fill('2026-11-18T00:00');
   await page.keyboard.press('Tab');
-  await expect(form.getByText('The end must be after the start.')).toHaveCount(
-    1,
-  );
   await expect(form.locator('[data-backfill-estimate]')).toHaveText(
-    'No estimate until the window is valid.',
+    'No scheduled time falls in this window.',
   );
+  await expect(form).not.toContainText('The end is before the start.');
   await expect(prepare).toBeDisabled();
   await form.locator('#backfill-window-start').fill('');
   await page.keyboard.press('Tab');
   await expect(form).toContainText('Choose a start and an end.');
   // The window's problem is said once, on the field, and the estimate line only says there is none.
   await expect(form.getByText('Choose a start and an end.')).toHaveCount(1);
-  await expect(form).not.toContainText('The end must be after the start.');
+  await expect(form).not.toContainText('The end is before the start.');
   await expect(form.locator('[data-backfill-estimate]')).toHaveText(
     'No estimate until the window is valid.',
   );

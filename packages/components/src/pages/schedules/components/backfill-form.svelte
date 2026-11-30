@@ -67,8 +67,8 @@
   const windowError = $derived(
     !windowValue.start || !windowValue.end
       ? 'Choose a start and an end.'
-      : end <= start
-        ? 'The end must be after the start.'
+      : end < start
+        ? 'The end is before the start.'
         : end - start > maximumBackfill
           ? 'A backfill covers at most 3 days. Choose a shorter window.'
           : undefined,
