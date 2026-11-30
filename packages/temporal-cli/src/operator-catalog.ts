@@ -108,11 +108,12 @@ const nativeCommands: CommandEntry[] = [
   {
     path: 'ui start',
     purpose:
-      'Serve the bundled Web UI on loopback for an existing Temporal frontend.',
+      'Serve the Temporal UI on loopback for an existing Temporal frontend.',
     flags: flags(uiFlags),
-    example: 'sempiternal ui start --address 127.0.0.1:7233 --port 8233',
+    example:
+      'sempiternal ui start --address 127.0.0.1:7233 --namespace default --port 8233',
     requirement:
-      'Requires the bundled UI executable and a reachable Temporal frontend.',
+      'Requires the packaged Temporal UI (or TEMPORAL_UI_ENTRY) and a reachable Temporal frontend.',
   },
   {
     path: 'server start',

@@ -1,5 +1,6 @@
 import type { Handle } from '@sveltejs/kit/hooks';
 import { originConfigurationWarning } from '#lib/server/origin-warning.js';
+import { bindStdinLifetime } from '#lib/server/parent-lifetime.js';
 import { closeConnectionRegistry } from '#lib/server/registry.js';
 import { registerShutdown } from '#lib/server/shutdown.js';
 
@@ -17,3 +18,4 @@ export const handle: Handle = ({ event, resolve }) => {
 };
 
 registerShutdown(process, closeConnectionRegistry);
+bindStdinLifetime(process);

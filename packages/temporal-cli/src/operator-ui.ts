@@ -1,15 +1,15 @@
 import { parseArgs } from 'node:util';
-import { spawnNativeTemporalUi } from 'temporal-web/testing/server';
 import { z } from 'zod';
 import { uiFlags } from './operator-flags.js';
+import { launchUi } from './ui-launcher.js';
 
 const port = z
   .string()
   .regex(/^\d+$/)
   .transform(Number)
-  .pipe(z.number().min(1).max(65535));
+  .pipe(z.number().min(0).max(65535));
 
-/** Run the bundled UI as a loopback process attached to an existing Temporal frontend. */
+/** Run the Temporal UI as a loopback process attached to an existing Temporal frontend. */
 export async function runOperatorUi(args: readonly string[]) {
   const { values } = parseArgs({ args, options: uiFlags });
   const address = values.address ?? '127.0.0.1:7233';
@@ -24,29 +24,25 @@ export async function runOperatorUi(args: readonly string[]) {
       'Specify both --tls-cert-path and --tls-key-path for mTLS.',
     );
   const serverName = values['tls-server-name'];
-  const child = spawnNativeTemporalUi(
-    {
+  const tls = Boolean(values.tls || caFile || certFile || serverName);
+  const ui = await launchUi({
+    port: port.parse(values.port ?? '8233'),
+    connection: {
       address,
-      port: port.parse(values.port ?? '8233'),
-      oidcConfig: values['oidc-config'],
+      namespace: values.namespace,
+      tls: tls || undefined,
+      tlsCaPath: caFile,
+      tlsCertPath: certFile,
+      tlsKeyPath: keyFile,
+      tlsServerName: tls
+        ? (serverName ?? endpoint[1]!.replace(/^\[|\]$/g, ''))
+        : undefined,
       codecEndpoint: values['codec-endpoint'],
-      tls:
-        values.tls || caFile || certFile || serverName
-          ? {
-              caFile,
-              certFile,
-              keyFile,
-              serverName: serverName ?? endpoint[1]!.replace(/^\[|\]$/g, ''),
-              enableHostVerification: true,
-            }
-          : undefined,
     },
-    values['native-executable'],
-  );
-  const stop = () => child.stdin.end();
-  child.stdin.on('error', stop);
-  child.stdout.pipe(process.stdout, { end: false });
-  child.stderr.pipe(process.stderr, { end: false });
+    oidcConfig: values['oidc-config'],
+    log: (text) => process.stderr.write(text),
+  });
+  const stop = () => void ui.close();
   process.once('SIGTERM', stop);
   process.once('SIGINT', stop);
   if (values['shutdown-on-stdin-close']) {
@@ -55,10 +51,8 @@ export async function runOperatorUi(args: readonly string[]) {
     if (process.stdin.readableEnded) stop();
   }
   try {
-    return await new Promise<number>((resolve, reject) => {
-      child.once('error', reject);
-      child.once('close', (code) => resolve(code ?? 1));
-    });
+    process.stdout.write(JSON.stringify({ uiUrl: ui.url }) + '\n');
+    return await ui.exited;
   } finally {
     process.off('SIGTERM', stop);
     process.off('SIGINT', stop);

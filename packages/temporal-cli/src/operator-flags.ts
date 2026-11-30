@@ -86,6 +86,7 @@ export const replayFlags = {
 
 export const uiFlags = {
   address: { type: 'string' },
+  namespace: { type: 'string' },
   port: { type: 'string' },
   'oidc-config': { type: 'string' },
   'codec-endpoint': { type: 'string' },
@@ -94,6 +95,5 @@ export const uiFlags = {
   'tls-cert-path': { type: 'string' },
   'tls-key-path': { type: 'string' },
   'tls-server-name': { type: 'string' },
-  'native-executable': { type: 'string' },
   'shutdown-on-stdin-close': { type: 'boolean' },
 } as const;

@@ -31,7 +31,7 @@
     "test:service-auth": "pnpm --filter temporal-cli... run build && pnpm --filter @temporal-toolkit/temporal-fixture run test:service-auth",
     "pack:local": "pnpm run build && pnpm --dir packages/temporal-web pack --pack-destination \"$PWD/artifacts\" && pnpm --dir packages/temporal-mcp pack --pack-destination \"$PWD/artifacts\" && pnpm --dir packages/temporal-cli pack --pack-destination \"$PWD/artifacts\" && pnpm --dir packages/temporal-svelte pack --pack-destination \"$PWD/artifacts\" && pnpm --dir packages/temporal-toolset pack --pack-destination \"$PWD/artifacts\" && pnpm --dir packages/components pack --pack-destination \"$PWD/artifacts\"",
     "pack:server": "node tooling/pack-temporal-server.ts",
-    "test:installed-server": "pnpm --filter temporal-cli... run build && node tooling/test-installed-temporal-server.ts",
+    "test:installed-server": "pnpm --filter temporal-cli... --filter temporal-ui... run build && node tooling/test-installed-temporal-server.ts",
     "test:browser": "pnpm run build && env -u NO_COLOR -u FORCE_COLOR playwright test --config tooling/playwright.config.ts && env -u NO_COLOR -u FORCE_COLOR playwright test --config tooling/playwright.temporal-ui.config.ts && node tooling/check-ui-ports-released.ts",
     "test:consumers": "pnpm run build && node tooling/packed-consumers.ts",
     "test:mtls": "pnpm --filter temporal-cli... run build && pnpm --filter temporal-svelte run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx mutual-tls.ts",
