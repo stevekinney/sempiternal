@@ -316,7 +316,7 @@
 </script>
 
 <PageHeader headingLevel={1} titleText={workflowId}>
-  {#snippet title()}<span class="kind">Workflow</span><code class="identifier">
+  {#snippet title()}<code class="identifier">
       {workflowId}
     </code>{/snippet}
 </PageHeader>
@@ -567,13 +567,6 @@
 {/snippet}
 
 <style>
-  .kind {
-    display: block;
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-normal);
-    line-height: var(--cinder-leading-snug);
-  }
   .identifier {
     font-family: var(--cinder-font-mono);
     font-size: 0.95em;

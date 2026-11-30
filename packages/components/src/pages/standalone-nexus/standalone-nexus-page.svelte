@@ -333,9 +333,7 @@
   {/snippet}
 </PageHeader>
 
-{#snippet identifier()}<span class="kind">Nexus operation</span><code
-    class="identifier"
-  >
+{#snippet identifier()}<code class="identifier">
     {operationId}
   </code>{/snippet}
 {#snippet summary()}{#if loading}A standalone Nexus operation on the
@@ -521,13 +519,6 @@
   .endpoint-hold {
     display: inline-block;
     vertical-align: baseline;
-  }
-  .kind {
-    display: block;
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-normal);
-    line-height: var(--cinder-leading-snug);
   }
   .identifier {
     font-family: var(--cinder-font-mono);

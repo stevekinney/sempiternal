@@ -102,7 +102,7 @@ describe('[standalone-activity] props', () => {
       .element(
         view.getByRole('heading', {
           level: 1,
-          name: 'Activity first-activity',
+          name: 'first-activity',
         }),
       )
       .toBeVisible();
@@ -120,7 +120,7 @@ describe('[standalone-activity] props', () => {
       .element(
         other.getByRole('heading', {
           level: 1,
-          name: 'Activity second-activity',
+          name: 'second-activity',
         }),
       )
       .toBeVisible();

@@ -53,7 +53,7 @@ suite('workflow chain page', () => {
         .element(
           screen.getByRole('heading', {
             level: 1,
-            name: `Workflow ${workflowId}`,
+            name: workflowId,
           }),
         )
         .toBeVisible();

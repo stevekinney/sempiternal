@@ -89,7 +89,7 @@ describe('[standalone-nexus] props', () => {
       .element(
         view.getByRole('heading', {
           level: 1,
-          name: 'Nexus operation first-operation',
+          name: 'first-operation',
         }),
       )
       .toBeVisible();
@@ -107,7 +107,7 @@ describe('[standalone-nexus] props', () => {
       .element(
         other.getByRole('heading', {
           level: 1,
-          name: 'Nexus operation second-operation',
+          name: 'second-operation',
         }),
       )
       .toBeVisible();

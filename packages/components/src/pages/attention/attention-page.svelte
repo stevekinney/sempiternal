@@ -243,9 +243,7 @@
   );
 </script>
 
-{#snippet namespaceTitle()}<span class="kind">Namespace</span><code
-    class="namespace"
-  >
+{#snippet namespaceTitle()}<code class="namespace">
     {namespace}
   </code>{/snippet}
 
@@ -488,13 +486,6 @@
     font-family: var(--cinder-font-mono);
   }
   /* The namespace is an identifier, so the page title is monospace at the heading's own size. */
-  .kind {
-    display: block;
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-normal);
-    line-height: var(--cinder-leading-snug);
-  }
   .namespace {
     font-size: inherit;
     font-weight: inherit;
