@@ -893,6 +893,74 @@
     {
       "id": "task-queues-list-is-built-from-the-registry",
       "summary": "The Task queues list is built from the worker registry and `task-queue.section`, twelve queues at most, because a server cannot list its queues; the plan names no workstream for it."
+    },
+    {
+      "id": "deployment-list-no-versioning-callout",
+      "summary": "A server without Worker Versioning gets the shared capability reason (`UNSUPPORTED`) above the empty table, where the prototype draws the table alone, so the page says why it is empty as every other held-back page does."
+    },
+    {
+      "id": "deployments-ramp-held-on-plan-host",
+      "summary": "Set ramp is held with the capability reason on a plan-required host, because `deployment.set-ramping` has no plan and such a host refuses a direct call; the prototype sends the ramp directly on every host."
+    },
+    {
+      "id": "deployments-delete-openers-named-by-plan",
+      "summary": "The delete openers' accessible names are the plan's `Review deleting <build>` and `Review deleting the <name> deployment`; their visible labels stay the prototype's `Delete` and `Delete deployment`."
+    },
+    {
+      "id": "deployments-address-build-untinted",
+      "summary": "The address's own build is not tinted at rest; a row is marked only once it is chosen (its build link followed or its delete under review), where the prototype marks the address's build at rest."
+    },
+    {
+      "id": "deployments-created-raw-utc-date",
+      "summary": "A version's Created column reads the description's own `createTime` as a UTC date (`Nov 13`, with the year when it is not this one), and `Not reported` when there is none, where the prototype prints sample dates."
+    },
+    {
+      "id": "deployments-watch-list-unmarked",
+      "summary": "The Watch facts are an unmarked list on the heading's edge, where the prototype indents a bulleted list."
+    },
+    {
+      "id": "deployments-cannot-delete-callout-on-draining-page",
+      "summary": "The `cannot be deleted yet` callout is drawn on a draining version's page, because no control opens a review for a version that is not drained; the prototype draws it only for such a review opened by address."
+    },
+    {
+      "id": "fit-table-card-fields-stand-in-bands",
+      "summary": "Every stacked card's title and fields stand in bands of one height (28px under a mouse, 40px under a finger), so its fields are an even distance apart whether a field holds a link or text; the prototype's cards keep Cinder's own spacing (owner, 2026-11-30, for the Workers card and every card)."
+    },
+    {
+      "id": "namespace-settings-retention-options-from-server",
+      "summary": "The retention Select offers a day, three days, thirty days and the retention the server keeps, shortest first, where the prototype offers the first three; a shorter retention waits for the two-press confirmation."
+    },
+    {
+      "id": "namespace-settings-archival-needs-reported-address",
+      "summary": "Archival is turned on with the address the server already reports, and the Toggle is held with a note when it reports none, because the contract needs an address and the design draws no field for one."
+    },
+    {
+      "id": "namespace-settings-plan-host-holds-toggle",
+      "summary": "On a plan-required host the retention Select and archival Toggle are held with the capability reason, because `namespace.update` has no plan; the removals are reviewed on every host."
+    },
+    {
+      "id": "namespace-settings-reason-above-held-section",
+      "summary": "A held-back reason is drawn above each section it holds (retention and archival, search attributes, workflow rules), each naming its own operation, where the prototype draws one reason at the top of the page."
+    },
+    {
+      "id": "namespace-settings-removal-named-by-rule",
+      "summary": "A rule's removal opener reads `Remove` with the accessible name `Remove <rule>`, and the review's title says what it removes, where the plan names it `Review removal`."
+    },
+    {
+      "id": "namespace-settings-rule-trigger-as-predicate",
+      "summary": "A rule's When cell is its activity predicate from `workflow-rule.describe`, in monospace (`Activity starts where <predicate>`), where the prototype's sentence about a failure type is sample text the contract has no fields for."
+    },
+    {
+      "id": "domain-view-decision-fields-from-contract",
+      "summary": "The head and the lists show what the run's `decision` query answers (summary, reason, facts, waiting since, outcome), where the prototype names an order's customer, amount, items and address, which the kit cannot know for any workflow type."
+    },
+    {
+      "id": "domain-view-title-is-type-identifier",
+      "summary": "The title is the workflow type in monospace and the page names a run by its id, where the prototype's sample says `Orders` and `order`, friendly names a real type does not have."
+    },
+    {
+      "id": "domain-view-reason-said-whole",
+      "summary": "A waiting item's reason is said whole in its badge, as the workflow answered it, where the prototype shortens its two sample reasons (`Above $400`); a real reason has no short form, and cutting it mid-word hid what it said."
     }
   ]
 }

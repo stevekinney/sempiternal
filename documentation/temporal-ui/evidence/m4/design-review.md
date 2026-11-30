@@ -69,34 +69,46 @@ Prototype version 30.1 is still the approved design. The second pass changed no 
 
 ## Deployments (M4-C)
 
-Not yet reviewed. The Deployments list and the deployment page (`packages/components/src/pages/deployment-list`, `packages/components/src/pages/deployments`) were built under the 2026-11-29 fast track: no capture was taken, no check but format, lint and the type check was run, and no verdict is recorded. The M4 close captures these states at 390 touch, 768 touch and 1280, in light and dark, reads the dark and the 768 captures of the deployment page as images, and writes one verdict per row. The rows below have no verdict yet, so `node tooling/check-design-review.ts --routes deployments,deployment-list` fails with "has no verdict" until then, which is the true state. They are written as a table, not as verdict lines, so no verdict is claimed.
+The Deployments list and the deployment page (`packages/components/src/pages/deployment-list`, `packages/components/src/pages/deployments`) were captured from the stubbed app on 2026-11-30 at 390 and 1280 with a mouse and at 390 and 768 with a touch screen, in light and dark, in 16 states: the list (rows, empty, loading, a server without Worker Versioning, a failed read), a current, a ramping and a draining version, a stale ramp, a ramp managed by another identity, a held-back host, a deployment with no versions, a build the deployment does not list, the page's loading placeholder, the delete review and the delete-version review. A read-only visual reviewer opened every state at 768 touch dark and the main states at 390 touch light as images, and compared each with the prototype's `pages/deployment-list.svelte` and `pages/deployments.svelte` and with `documentation/temporal-ui/design-rules.md`. The deployment page's 768 dark and 1280 dark captures (`deployment ramping`) were read in full as images, as the milestone requires: nothing clipped or overlapping, the status tones read in dark, and the Versions table keeps every column at 768.
 
-| Row | State |
-| --- | --- |
-| deployment-list#layout | not yet reviewed |
-| deployment-list#a-server-without-worker-versioning | not yet reviewed |
-| deployment-list#a-deployment-ramping-a-new-version | not yet reviewed |
-| deployment-list#no-deployments-yet | not yet reviewed |
-| deployments#layout | not yet reviewed |
-| deployments#a-write-rejected-because-the-conflict-token-is | not yet reviewed |
-| deployments#a-version-still-draining-which-cannot-be-deleted | not yet reviewed |
-| deployments#a-deployment-managed-by-another-identity | not yet reviewed |
-| deployments#a-pinned-run-count-that-lags-because-it | not yet reviewed |
-| deployments#an-action-held-back-by-a-capability-result | not yet reviewed |
-| deployments#version-cannot-be-deleted-yet | not yet reviewed |
+```text
+deployment-list#layout | match
+deployment-list#a-server-without-worker-versioning | departure | deployment-list-no-versioning-callout
+deployment-list#a-deployment-ramping-a-new-version | match
+deployment-list#no-deployments-yet | match
+deployments#layout | departure | deployments-ramp-held-on-plan-host, deployments-delete-openers-named-by-plan, deployments-address-build-untinted, deployments-created-raw-utc-date, deployments-watch-list-unmarked, fit-table-card-fields-stand-in-bands
+deployments#a-write-rejected-because-the-conflict-token-is | match
+deployments#a-version-still-draining-which-cannot-be-deleted | match
+deployments#a-deployment-managed-by-another-identity | match
+deployments#a-pinned-run-count-that-lags-because-it | match
+deployments#an-action-held-back-by-a-capability-result | match
+deployments#version-cannot-be-deleted-yet | departure | deployments-cannot-delete-callout-on-draining-page
+```
+
+- Fixed before this review: the stacked Versions card's fields stood unevenly (about 46px under the Build title, 24px between the rest). Every stacked card now stands its title and fields in bands of one height (`fit-table-card-fields-stand-in-bands`), and the card was measured at 390 touch: each field 44px under the last. The title of a card whose controls column is empty stands about 49px above the next field, because Cinder holds that empty cell at 44px (a Cinder gap, filed).
+- Found and filed on Cinder, not fixed here: at 1280 the Rollout stepper's descriptions under Ramp and Watch run into each other with no gap, because Cinder's horizontal `Steps` lays its columns out as equal flex items with no gap and lets a description take its whole column. The prototype uses the same component.
+- The touch captures were taken against a Cinder older than COR-2808, so the controls in cut cells (Delete, Remove, a queue link) fail their 44px reach locally; the full suite on the sprite runs against the merged Cinder and checks them.
 
 ## Namespace settings and domain view (M4-D)
 
-Not yet reviewed. Namespace settings and the domain view (`packages/components/src/pages/namespace-settings`, `packages/components/src/pages/domain-view`) were built under the 2026-11-29 fast track: no capture was taken, no check but format, lint and the type check was run, and no verdict is recorded. The M4 close captures these states at 390 touch, 768 touch and 1280, in light and dark, and writes one verdict per row; the placeholder heights are the prototype's and have not been measured against these pages. The rows below have no verdict yet, so `node tooling/check-design-review.ts --routes namespace-settings,domain-view` fails with "has no verdict" until then, which is the true state. They are written as a table, not as verdict lines, so no verdict is claimed.
+Namespace settings and the domain view (`packages/components/src/pages/namespace-settings`, `packages/components/src/pages/domain-view`) were captured the same way in 17 states: namespace settings (loaded, loading, a failed read, a host held back, an operator grant missing, archival without an address, rules turned off, no rules, two rules) and the domain view (waiting, loading, a failed read, a host held back, nothing waiting, an update contract, a type with no registered contract, and a decision another person made first, added at this review so the row has a capture). The reviewer read every state at 768 touch dark and the main states at 390 touch light as images, against the prototype's `pages/namespace-settings.svelte` and `pages/domain-view.svelte`.
 
-| Row | State |
-| --- | --- |
-| namespace-settings#layout | not yet reviewed |
-| namespace-settings#a-search-attribute-whose-type-the-server-reports | not yet reviewed |
-| namespace-settings#a-change-that-needs-an-operator-grant | not yet reviewed |
-| namespace-settings#manually-triggering-a-rule-which-the-pinned-server | not yet reviewed |
-| namespace-settings#an-action-held-back-by-a-capability-result | not yet reviewed |
-| domain-view#layout | not yet reviewed |
-| domain-view#a-decision-another-person-made-first | not yet reviewed |
-| domain-view#a-workflow-type-with-no-registered-contract-which | not yet reviewed |
-| domain-view#head-of-queue | not yet reviewed |
+```text
+namespace-settings#layout | departure | namespace-settings-retention-options-from-server, namespace-settings-archival-needs-reported-address, namespace-settings-plan-host-holds-toggle, namespace-settings-reason-above-held-section, namespace-settings-removal-named-by-rule, namespace-settings-rule-trigger-as-predicate
+namespace-settings#a-search-attribute-whose-type-the-server-reports | match
+namespace-settings#a-change-that-needs-an-operator-grant | departure | namespace-settings-reason-above-held-section
+namespace-settings#manually-triggering-a-rule-which-the-pinned-server | match
+namespace-settings#an-action-held-back-by-a-capability-result | departure | namespace-settings-plan-host-holds-toggle, namespace-settings-reason-above-held-section
+domain-view#layout | departure | domain-view-decision-fields-from-contract, domain-view-title-is-type-identifier, domain-view-reason-said-whole
+domain-view#a-decision-another-person-made-first | match
+domain-view#a-workflow-type-with-no-registered-contract-which | match
+domain-view#head-of-queue | match
+```
+
+- Fixed before this review, each read again as an image at 1280 dark and 390 light:
+  - a held-back reason sat flush on what it holds back (the Retention row and the tops of both tables); it now stands one sub-block gap above it;
+  - the custom attributes' and the rules' Actions column showed its header, which the prototype hides (`hiddenLabel`); `FitTable` gained `hiddenLabel`, and a stubbed spec holds the header for assistive technology only;
+  - a waiting item's reason was cut at 27 characters (`Total above the auto-approv…`); it is now said whole, and a stubbed spec holds it (`domain-view-reason-said-whole`).
+- `namespace-settings#manually-triggering-a-rule-which-the-pinned-server` rests on v30.1 drawing no trigger control; the stubbed spec that no trigger control exists and `workflow-rule.trigger` is never sent holds it.
+- The decided-first state matches the prototype's `signal=first` copy, naming the run by its id where the prototype says `order` (`domain-view-title-is-type-identifier`).
+- Not changed, for the owner: the placeholders of namespace settings and the domain view keep the loaded blocks' places but draw less inside them (a short block where the loaded page has an eight-row table, a wide bar for the segmented control). No spec measures a placeholder (the owner's 2026-11-29 rule); they read as layout-shaped, not exact.
