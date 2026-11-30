@@ -66,3 +66,21 @@ Prototype version 30.1 is still the approved design. The second pass changed no 
 - Every wait for a loaded table that named a table by a word the placeholder's caption also contains (`Batches` against `Loading batches`, and the same for Schedules, Clusters, Nexus endpoints, Workers and Task queues) now matches the caption exactly. Two comparisons were vacuous under the old match and now fail against a placeholder that is wrong: the Clusters and Nexus endpoints "nothing above the rows moves" specs of `loading-states.spec.ts`.
 - Apply faces are asserted from Cinder's variant class: terminate and delete take `button-variant-danger`, and cancel, trigger and backfill take `button-variant-primary`.
 - The History page's connection line says `Not following new events` with Cinder's `out-of-date` state for a gap (a hollow ring), and `stale` is not drawn; a spec holds both.
+
+## Deployments (M4-C)
+
+Not yet reviewed. The Deployments list and the deployment page (`packages/components/src/pages/deployment-list`, `packages/components/src/pages/deployments`) were built under the 2026-11-29 fast track: no capture was taken, no check but format, lint and the type check was run, and no verdict is recorded. The M4 close captures these states at 390 touch, 768 touch and 1280, in light and dark, reads the dark and the 768 captures of the deployment page as images, and writes one verdict per row. The rows below have no verdict yet, so `node tooling/check-design-review.ts --routes deployments,deployment-list` fails with "has no verdict" until then, which is the true state. They are written as a table, not as verdict lines, so no verdict is claimed.
+
+| Row | State |
+| --- | --- |
+| deployment-list#layout | not yet reviewed |
+| deployment-list#a-server-without-worker-versioning | not yet reviewed |
+| deployment-list#a-deployment-ramping-a-new-version | not yet reviewed |
+| deployment-list#no-deployments-yet | not yet reviewed |
+| deployments#layout | not yet reviewed |
+| deployments#a-write-rejected-because-the-conflict-token-is | not yet reviewed |
+| deployments#a-version-still-draining-which-cannot-be-deleted | not yet reviewed |
+| deployments#a-deployment-managed-by-another-identity | not yet reviewed |
+| deployments#a-pinned-run-count-that-lags-because-it | not yet reviewed |
+| deployments#an-action-held-back-by-a-capability-result | not yet reviewed |
+| deployments#version-cannot-be-deleted-yet | not yet reviewed |
