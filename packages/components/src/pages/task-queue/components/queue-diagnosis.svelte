@@ -562,9 +562,14 @@
 </div>
 
 <style>
+  /* A SegmentedControl draws its box 3px past its layout on every side (room for its focus ring,
+     taken back with a negative margin), so when the controls are the last row of the section their
+     box ends past the section's own bottom and reads as content closer than the section step to the
+     next section. A step of room under the block holds the box inside the section. */
   .diagnosis {
     display: grid;
     gap: var(--cinder-space-4);
+    padding-block-end: var(--cinder-space-1);
   }
   /* The task types, the observations, the interval and the action share one row that wraps, and the
      action sits level with the bottom of the fields. */
