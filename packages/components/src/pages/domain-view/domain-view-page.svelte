@@ -369,10 +369,6 @@
     link('run-now', { workflowId: item.id, runId: item.runId });
   const decidedBy = (item: DomainItem) =>
     item.decidedBy ?? (mine.includes(item.id) ? 'you' : '');
-  const reasonShort = (reason: string | undefined) =>
-    reason === undefined || reason.length <= 28
-      ? reason
-      : `${reason.slice(0, 27)}…`;
 </script>
 
 {#snippet identifier()}<code class="identifier">
@@ -540,7 +536,7 @@
                           </Badge>
                         {:else if item.reason}
                           <Badge size="sm" variant="neutral">
-                            {reasonShort(item.reason)}
+                            {item.reason}
                           </Badge>
                         {/if}
                         <span>

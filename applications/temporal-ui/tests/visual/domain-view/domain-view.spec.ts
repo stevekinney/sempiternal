@@ -40,6 +40,29 @@ defineVisualChecks({
   ready: loaded,
 });
 
+// Someone else decides the head while the page is open, and an approve finds it before sending.
+const decidedFirst = world();
+defineVisualChecks({
+  routeId: 'domain view decided first',
+  path: domain('approval'),
+  fixture: async (page) => {
+    const run = decidedFirst[0]!.runs[0]!;
+    delete run.outcome;
+    delete run.decidedBy;
+    await plain(decidedFirst)(page);
+  },
+  ready: async (page) => {
+    await loaded(page);
+    const run = decidedFirst[0]!.runs[0]!;
+    run.outcome = 'Approved';
+    run.decidedBy = 'ops-oncall';
+    await page.getByRole('button', { name: 'Approve' }).click();
+    await expect(page.locator('[data-decision-result]')).toContainText(
+      'was decided by ops-oncall',
+    );
+  },
+});
+
 defineVisualChecks({
   routeId: 'domain view update contract',
   path: domain('refund'),

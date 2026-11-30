@@ -121,6 +121,14 @@ test('[domain-view] the head of the queue shows the item that has waited longest
   await expect(next).toBeVisible();
   await expect(page.locator('main')).toContainText('$1,280.00 from Priya Nair');
   await expect(page.locator('main')).toContainText('$412.50 from Sam Okafor');
+  // An item's reason is said whole, never cut short: a reason is the workflow's own words, and the
+  // line wraps to hold it.
+  // approval-063 waits in Next with its reason whole, as the workflow said it.
+  const later = page.getByRole('listitem').filter({
+    hasText: '$412.50 from Sam Okafor',
+  });
+  await expect(later).toContainText('Total above the auto-approve limit');
+  await expect(later).not.toContainText('…');
   // The counts on the filter say how many wait and how many are decided.
   await expect(
     page.getByRole('radio', { name: 'Waiting on you (3)' }),

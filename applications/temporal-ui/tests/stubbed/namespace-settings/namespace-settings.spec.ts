@@ -340,6 +340,20 @@ test('[namespace-settings] the system attributes are built in and have no remove
   expect(operations(requests, 'plan.prepare')).toHaveLength(0);
 });
 
+test('[namespace-settings] the custom attributes and the rules name their Actions column for assistive technology only, as the design draws them', async ({
+  page,
+}) => {
+  await open(page, settingsHandlers());
+  for (const table of [attributeTable(page), rulesTable(page)]) {
+    const header = table.getByRole('columnheader', { name: 'Actions' });
+    await expect(header).toHaveCount(1);
+    // The header cell keeps its place; the word in it takes no space on screen.
+    const word = header.getByText('Actions', { exact: true });
+    const box = await word.boundingBox();
+    expect(box?.width ?? 0).toBeLessThanOrEqual(1);
+  }
+});
+
 test('[namespace-settings] namespace.add-search-attributes, workflow-rule.create and workflow-rule.trigger are not built: no control for them and zero requests', async ({
   page,
 }) => {

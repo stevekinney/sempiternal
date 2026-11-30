@@ -386,10 +386,12 @@
     {#if description !== undefined}
       <Section title="Retention and archival" level={2}>
         {#if updateHeld && updateKind !== undefined}
-          <CapabilityReason
-            kind={updateKind}
-            operation={updateNamespace.descriptor.id}
-          />
+          <div class="held">
+            <CapabilityReason
+              kind={updateKind}
+              operation={updateNamespace.descriptor.id}
+            />
+          </div>
         {/if}
         <div class="settings">
           <div class="setting">
@@ -493,10 +495,12 @@
 
       <Section title="Search attributes" level={2}>
         {#if removeHeld && removeKind !== undefined}
-          <CapabilityReason
-            kind={removeKind}
-            operation={removeSearchAttributes.descriptor.id}
-          />
+          <div class="held">
+            <CapabilityReason
+              kind={removeKind}
+              operation={removeSearchAttributes.descriptor.id}
+            />
+          </div>
         {/if}
         {#if attributes.initialError}
           <ReadFailure
@@ -526,6 +530,7 @@
                   {
                     key: 'actions',
                     label: 'Actions',
+                    hiddenLabel: true,
                     custom: true,
                     sizing: 'content',
                   },
@@ -618,10 +623,12 @@
 
       <Section title="Workflow rules" level={2}>
         {#if ruleHeld && ruleKind !== undefined}
-          <CapabilityReason
-            kind={ruleKind}
-            operation={deleteRule.descriptor.id}
-          />
+          <div class="held">
+            <CapabilityReason
+              kind={ruleKind}
+              operation={deleteRule.descriptor.id}
+            />
+          </div>
         {/if}
         {#if rules.state.state === 'off'}
           <Text as="p" data-rules-off>
@@ -654,6 +661,7 @@
               {
                 key: 'actions',
                 label: 'Actions',
+                hiddenLabel: true,
                 custom: true,
                 sizing: 'content',
               },
@@ -754,6 +762,11 @@
   .stack {
     display: grid;
     gap: var(--cinder-space-5);
+  }
+  /* A section's held-back reason is its first sub-block, so what it holds back sits one sub-block
+     gap under it, as the blocks of `.stack` do, and never flush against the callout's edge. */
+  .held {
+    margin-block-end: var(--cinder-space-5);
   }
   .muted {
     color: var(--cinder-text-muted);
