@@ -229,7 +229,95 @@ test('[workers] has no layout problems on the list and on the worker route', asy
 });
 
 // ---------------------------------------------------------------------------------------------
-// Edges and placeholders
+// Edges and columns
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  test(`[workers] the stacked worker rows and a worker's detail rows start on the heading's edge at ${viewport.width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await open(page, workerHandlers());
+    await expect(table(page)).toBeVisible();
+    const edgesOf = () =>
+      page.evaluate(() => {
+        const textEdge = (element: Element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return range.getBoundingClientRect().left;
+        };
+        return {
+          column:
+            document.querySelector('h1')?.getBoundingClientRect().left ?? NaN,
+          rows: [
+            ...document.querySelectorAll(
+              '.cinder-table[data-cinder-stack-card] .cinder-table__body .cinder-table__row',
+            ),
+          ]
+            .map((row) => row.querySelector('th, td'))
+            .filter((cell): cell is Element => cell !== null)
+            .map(textEdge),
+          terms: [
+            ...document.querySelectorAll(
+              '.cinder-description-list[data-cinder-stacked] .cinder-description-list__row dt',
+            ),
+          ].map(textEdge),
+        };
+      });
+    const list = await edgesOf();
+    if (viewport.width < 700) {
+      expect(list.rows.length).toBe(3);
+      for (const left of list.rows)
+        expect(Math.abs(left - list.column)).toBeLessThanOrEqual(1);
+    }
+    await visit(page, `${base}/worker%40lab-1`);
+    await expect(page.locator('[data-worker]')).toBeVisible();
+    const detail = await edgesOf();
+    expect(detail.terms.length).toBeGreaterThan(1);
+    if (viewport.width < 700)
+      for (const left of detail.terms)
+        expect(Math.abs(left - detail.column)).toBeLessThanOrEqual(1);
+  });
+}
+
+// The table drops its Build and CPU and memory columns from 672px to 899px and from 950px to 1099px,
+// where it is a table with no room for them (between them, 900px to 949px, it is stacked and keeps
+// every field), so the note under it names CPU and memory only where that column is drawn.
+for (const [width, drawn] of [
+  [390, true],
+  [768, false],
+  [900, true],
+  [1000, false],
+  [1100, true],
+  [1280, true],
+] as const)
+  test(`[workers] the note under the list names CPU and memory only where that column is drawn, at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, workerHandlers());
+    await expect(table(page)).toBeVisible();
+    const note = page.getByText("are from each worker's last heartbeat");
+    await expect(note).toBeVisible();
+    // What is drawn, and not the text a hidden span still holds.
+    const said = await note.evaluate((element) =>
+      element instanceof HTMLElement ? element.innerText : '',
+    );
+    if (drawn) {
+      expect(said).toContain('CPU and memory');
+      if (width >= 640)
+        await expect(
+          table(page).getByRole('columnheader', { name: 'CPU and memory' }),
+        ).toBeVisible();
+    } else {
+      expect(said).not.toContain('CPU and memory');
+      await expect(
+        table(page).getByRole('columnheader', { name: 'CPU and memory' }),
+      ).toHaveCount(0);
+    }
+  });
 
 for (const viewport of [
   { width: 390, height: 844 },
