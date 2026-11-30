@@ -1,12 +1,13 @@
 <script lang="ts">
   // One namespace's settings: how long it keeps closed runs, whether it archives history, the
-  // search attributes it knows and the workflow rules it holds. The only changes are the archival
-  // switch, which is sent directly, and the removal of a custom search attribute or of a workflow
-  // rule, which is reviewed first. Retention is read and shown; the gateway's `namespace.update`
-  // does not carry it, so the Select is held and says so. Adding a search attribute, creating a
-  // rule and triggering a rule by hand are not here: the design draws no control for them.
+  // search attributes it knows and the workflow rules it holds. The changes are the retention and
+  // the archival switch, which are sent directly (a retention shorter than the one the namespace
+  // keeps deletes closed runs, so it is confirmed first), and the removal of a custom search
+  // attribute or of a workflow rule, which is reviewed first. Adding a search attribute, creating
+  // a rule and triggering a rule by hand are not here: the design draws no control for them.
   import {
     Badge,
+    Button,
     Collapsible,
     PageHeader,
     Section,
@@ -20,6 +21,7 @@
   import CapabilityReason from '../../components/capability-reason.svelte';
   import ErrorMessage from '../../components/error-message.svelte';
   import FitTable from '../../components/fit-table.svelte';
+  import InlineConfirmFlow from '../../components/inline-confirm-flow.svelte';
   import ReadFailure from '../../components/read-failure.svelte';
   import ReviewOpener from '../../components/review-opener.svelte';
   import StateGate from '../../components/state-gate.svelte';
@@ -38,7 +40,10 @@
     attributeRows,
     canSwitchArchival,
     hasUnknownType,
-    retentionText,
+    retentionOptions,
+    retentionRequest,
+    retentionSeconds,
+    shortensRetention,
     type AttributeRow,
     type RuleRow,
   } from './lib/settings-facts.js';
@@ -198,6 +203,7 @@
   async function switchArchival(next: boolean) {
     if (description === undefined || namespace === undefined) return;
     saved = false;
+    retentionSaved = false;
     archivalFailure = undefined;
     archivalSending = true;
     archivalShown = next;
@@ -230,6 +236,80 @@
   $effect(() => {
     if (!archivalSending && archivalShown === serverArchival)
       archivalShown = undefined;
+  });
+
+  // The retention: a longer one (or the same) is sent at once. A shorter one deletes closed runs, so
+  // it waits for a confirmation, and the Select shows the choice until it is applied or dropped.
+  // A refused or failed send puts the Select back where the server has it.
+  let retentionChosen = $state<string | undefined>();
+  let retentionSending = $state(false);
+  let retentionSaved = $state(false);
+  let retentionFailure = $state<
+    { message: string; code: string } | undefined
+  >();
+  const serverRetention = $derived(
+    description === undefined ? '' : retentionSeconds(description),
+  );
+  const retentionShown = $derived(retentionChosen ?? serverRetention);
+  const retentionLabel = $derived(
+    description === undefined
+      ? ''
+      : (retentionOptions(description).find(
+          (option) => option.value === retentionShown,
+        )?.label ?? ''),
+  );
+  const shortening = $derived(
+    description !== undefined &&
+      retentionChosen !== undefined &&
+      shortensRetention(description, retentionChosen),
+  );
+  function chooseRetention(next: string) {
+    retentionSaved = false;
+    saved = false;
+    retentionFailure = undefined;
+    if (next === serverRetention) {
+      retentionChosen = undefined;
+      return;
+    }
+    retentionChosen = next;
+    if (description !== undefined && !shortensRetention(description, next))
+      void applyRetention(next);
+  }
+  async function applyRetention(seconds: string) {
+    if (description === undefined || namespace === undefined) return;
+    retentionSaved = false;
+    retentionFailure = undefined;
+    retentionSending = true;
+    retentionChosen = seconds;
+    try {
+      await commands.run(
+        updateNamespace,
+        retentionRequest(namespace, description, seconds),
+        {
+          kind: 'namespace',
+          connectionId: host().scope.connectionId,
+          namespace,
+        },
+      );
+      // The Select is released only once the namespace is read again, so it never falls back to
+      // the old value for a moment before it follows the new one.
+      await detail.refresh().catch(() => undefined);
+      retentionSaved = true;
+    } catch (cause) {
+      retentionFailure = (
+        cause as { detail?: { message: string; code: string } }
+      ).detail ?? {
+        message: 'The change could not be sent.',
+        code: 'INTERNAL',
+      };
+      retentionChosen = undefined;
+    } finally {
+      retentionSending = false;
+    }
+  }
+  $effect(() => {
+    if (!retentionSending && retentionChosen === serverRetention)
+      retentionChosen = undefined;
   });
 
   /** What is under review, fixed when its opener is pressed. */
@@ -320,22 +400,51 @@
                   <div class="control">
                     <Select
                       id="retention"
-                      disabled
-                      value="server"
+                      disabled={updateHeld || retentionSending}
+                      value={retentionShown}
+                      onValueChange={chooseRetention}
                       label="Retention"
                       labelVisible={false}
-                      options={[
-                        { value: 'server', label: retentionText(description) },
-                      ]}
+                      options={retentionOptions(description)}
                     />
+                    {#if retentionSaved}<StatusBadge
+                        word="Saved"
+                        tone="success"
+                      />{/if}
                   </div>
                 {/snippet}
               </SettingRow>
-              <Text variant="caption" as="p" data-retention-held>
-                This page cannot change it. The gateway's
-                <code>namespace.update</code>
-                does not carry a retention.
-              </Text>
+              {#if shortening && !retentionSending}
+                <div class="confirm" data-retention-confirm>
+                  <Text as="p">
+                    Closed runs older than {retentionLabel} will be deleted.
+                  </Text>
+                  <div class="buttons">
+                    <InlineConfirmFlow
+                      label={`Apply ${retentionLabel}`}
+                      armedLabel="Press again to apply"
+                      armedHint="Deletes the closed runs older than this"
+                      requestKey={`retention-${retentionShown}`}
+                      destructive
+                      onConfirm={() => void applyRetention(retentionShown)}
+                    />
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      label="Keep it"
+                      onclick={() => (retentionChosen = undefined)}
+                    />
+                  </div>
+                </div>
+              {/if}
+              {#if retentionFailure}
+                <Text as="p" role="status" data-retention-failure>
+                  <ErrorMessage
+                    message={retentionFailure.message}
+                    code={retentionFailure.code}
+                  />
+                </Text>
+              {/if}
             </div>
             <div class="setting">
               <SettingRow
@@ -631,6 +740,17 @@
   }
   .control {
     display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-3);
+    align-items: center;
+  }
+  .confirm {
+    display: grid;
+    gap: var(--cinder-space-2);
+    justify-items: start;
+  }
+  .buttons {
+    display: flex;
     flex-wrap: wrap;
     gap: var(--cinder-space-3);
     align-items: center;

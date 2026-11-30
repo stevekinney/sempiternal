@@ -1,7 +1,7 @@
 // The gateway operations the namespace settings page uses, and nothing else. A namespace is read
 // with `namespace.describe` and `namespace.search-attributes`, its workflow rules with
 // `workflow-rule.list` and `workflow-rule.describe`. The changes are `namespace.update` (the
-// archival switch, sent directly) and two reviewed removals. Adding a search attribute, creating a
+// retention and the archival switch, sent directly) and two reviewed removals. Adding a search attribute, creating a
 // rule and triggering a rule by hand are not here, because the design draws no control for them.
 import {
   namespaceOperations,

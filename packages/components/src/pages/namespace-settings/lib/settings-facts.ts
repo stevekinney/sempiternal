@@ -43,23 +43,19 @@ export const canSwitchArchival = (description: NamespaceDescription) =>
   archivalOn(description) || archivalAddress(description) !== undefined;
 
 /**
- * `namespace.update` for the archival switch. The call carries the namespace's own description
- * (it is a required field and an update replaces it) and its owner when that is an address the
- * contract accepts; the retention is not part of the contract.
+ * `namespace.update` with one change. The call carries the namespace's own description (it is a
+ * required field and an update replaces it) and its owner when that is an address the contract
+ * accepts.
  */
-export function archivalRequest(
+function updateRequest<Change extends Record<string, unknown>>(
   namespace: string,
   description: NamespaceDescription,
-  enable: boolean,
+  change: Change,
 ) {
-  const address = archivalAddress(description);
   const base = {
     namespace,
     description: description.namespaceInfo.description,
-    historyArchival:
-      enable && address !== undefined
-        ? { state: 'enabled' as const, uri: address }
-        : { state: 'disabled' as const },
+    ...change,
   };
   const owner = description.namespaceInfo.ownerEmail;
   const withOwner = { ...base, ownerEmail: owner };
@@ -67,6 +63,70 @@ export function archivalRequest(
     ? withOwner
     : base;
 }
+
+/** `namespace.update` for the archival switch. */
+export function archivalRequest(
+  namespace: string,
+  description: NamespaceDescription,
+  enable: boolean,
+) {
+  const address = archivalAddress(description);
+  return updateRequest(namespace, description, {
+    historyArchival:
+      enable && address !== undefined
+        ? { state: 'enabled' as const, uri: address }
+        : { state: 'disabled' as const },
+  });
+}
+
+/** The retentions the Select offers: a day, three days and thirty days, in seconds. */
+export const standardRetentions = [86_400, 259_200, 2_592_000] as const;
+
+/**
+ * The retention as whole seconds in text, which is the Select's value, or an empty string when
+ * the server reports none.
+ */
+export const retentionSeconds = (description: NamespaceDescription) =>
+  description.retention === undefined
+    ? ''
+    : String(BigInt(description.retention.seconds));
+
+/** The Select's options: the standard ones and the retention the server reports, shortest first. */
+export function retentionOptions(description: NamespaceDescription) {
+  const reported = retentionSeconds(description);
+  const seconds = new Set<string>(standardRetentions.map(String));
+  if (reported !== '') seconds.add(reported);
+  const options = [...seconds]
+    .sort((left, right) => Number(left) - Number(right))
+    .map((value) => ({
+      value,
+      label: formatRetention({ seconds: value, nanos: 0 }),
+    }));
+  return reported === ''
+    ? [{ value: '', label: retentionText(description) }, ...options]
+    : options;
+}
+
+/** Whether a retention in seconds is shorter than the one the server keeps. */
+export const shortensRetention = (
+  description: NamespaceDescription,
+  seconds: string,
+) => {
+  const reported = retentionSeconds(description);
+  return (
+    reported !== '' && seconds !== '' && Number(seconds) < Number(reported)
+  );
+};
+
+/** `namespace.update` for a new retention, in whole seconds. */
+export const retentionRequest = (
+  namespace: string,
+  description: NamespaceDescription,
+  seconds: string,
+) =>
+  updateRequest(namespace, description, {
+    retention: { seconds, nanos: 0 },
+  });
 
 export type RuleRow = {
   id: string;

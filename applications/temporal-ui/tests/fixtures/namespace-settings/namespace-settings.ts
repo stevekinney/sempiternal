@@ -174,11 +174,14 @@ export function settingsHandlers(
       return { data: { rule: ruleData(rule) } };
     },
     'namespace.update': (input) => {
-      const { historyArchival } = input as {
+      const { historyArchival, retention } = input as {
         historyArchival?: { state: 'enabled' | 'disabled' };
+        retention?: { seconds: string };
       };
       if (historyArchival !== undefined)
         state.archival = historyArchival.state === 'enabled';
+      if (retention !== undefined)
+        state.retentionDays = Number(retention.seconds) / 86_400;
       return accepted();
     },
     ...planHandlers((input) => {

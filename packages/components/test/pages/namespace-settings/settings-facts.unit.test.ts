@@ -5,7 +5,11 @@ import {
   attributeRows,
   canSwitchArchival,
   hasUnknownType,
+  retentionOptions,
+  retentionRequest,
+  retentionSeconds,
   ruleRow,
+  shortensRetention,
   unreadRule,
 } from '../../../src/pages/namespace-settings/lib/settings-facts.js';
 import {
@@ -91,6 +95,50 @@ describe('the archival request', () => {
         true,
       ),
     ).not.toHaveProperty('retention');
+  });
+  test('a retention request carries the description, the owner and the retention in whole seconds', () => {
+    expect(
+      retentionRequest('default', described({ state: 'disabled' }), '2592000'),
+    ).toEqual({
+      namespace: 'default',
+      description: 'The default namespace.',
+      ownerEmail: 'platform@example.com',
+      retention: { seconds: '2592000', nanos: 0 },
+    });
+    expect(
+      retentionRequest(
+        'default',
+        described({ state: 'disabled' }, ''),
+        '86400',
+      ),
+    ).not.toHaveProperty('ownerEmail');
+  });
+  test('the retention options are a day, three days and thirty days, and the one the server keeps', () => {
+    const withRetention = (seconds: string) =>
+      ({
+        ...described({ state: 'disabled' }),
+        retention: { seconds, nanos: 0 },
+      }) as never;
+    expect(
+      retentionOptions(withRetention('259200')).map((option) => option.label),
+    ).toEqual(['1 day', '3 days', '30 days']);
+    expect(
+      retentionOptions(withRetention('129600')).map((option) => option.label),
+    ).toEqual(['1 day', '36 hours', '3 days', '30 days']);
+    expect(retentionSeconds(withRetention('259200'))).toBe('259200');
+    expect(retentionSeconds(described({ state: 'disabled' }))).toBe('');
+  });
+  test('only a retention shorter than the reported one is a shortening', () => {
+    const kept = {
+      ...described({ state: 'disabled' }),
+      retention: { seconds: '259200', nanos: 0 },
+    } as never;
+    expect(shortensRetention(kept, '86400')).toBe(true);
+    expect(shortensRetention(kept, '259200')).toBe(false);
+    expect(shortensRetention(kept, '2592000')).toBe(false);
+    expect(shortensRetention(described({ state: 'disabled' }), '86400')).toBe(
+      false,
+    );
   });
   test('archival can be switched on only with an address, and off whenever it is on', () => {
     expect(canSwitchArchival(described({ state: 'disabled' }))).toBe(false);

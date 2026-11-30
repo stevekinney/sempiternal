@@ -58,22 +58,96 @@ async function apply(page: Page, label: string) {
 // ---------------------------------------------------------------------------------------------
 // Retention and archival
 
-test('[namespace-settings] the retention Select shows what the server reports, is held with its reason, and sends nothing', async ({
+test('[namespace-settings] the retention Select shows what the server reports and sends nothing until it is changed', async ({
   page,
 }) => {
   const { requests } = await open(page, settingsHandlers());
   await expect(
     page.getByRole('heading', { level: 1, name: 'Namespace settings' }),
   ).toBeVisible();
-  await expect(retention(page)).toBeDisabled();
+  await expect(retention(page)).toBeEnabled();
   await expect(retention(page).locator('option:checked')).toHaveText('3 days');
-  await expect(page.locator('[data-retention-held]')).toContainText(
-    'namespace.update',
-  );
+  await expect(retention(page).locator('option')).toHaveText([
+    '1 day',
+    '3 days',
+    '30 days',
+  ]);
   const [describe] = operations(requests, 'namespace.describe');
   expect(describe?.input).toEqual({ namespace: 'default' });
   expect(operations(requests, 'namespace.update')).toHaveLength(0);
   await expect(page.locator('main')).not.toContainText('Example');
+});
+
+test('[namespace-settings] a longer retention is sent at once as namespace.update with the retention in seconds, and says Saved', async ({
+  page,
+}) => {
+  const { requests } = await open(page, settingsHandlers());
+  await retention(page).selectOption({ label: '30 days' });
+  await expect(page.locator('[data-status-badge]')).toHaveText('Saved');
+  const [sent] = operations(requests, 'namespace.update');
+  expect(sent?.input).toEqual({
+    namespace: 'default',
+    description: 'The default namespace.',
+    ownerEmail: 'platform@example.com',
+    retention: { seconds: '2592000', nanos: 0 },
+  });
+  await expect(retention(page).locator('option:checked')).toHaveText('30 days');
+  await expect(page.locator('[data-retention-confirm]')).toHaveCount(0);
+});
+
+test('[namespace-settings] a shorter retention sends nothing until it is confirmed with a second press, and then sends it', async ({
+  page,
+}) => {
+  const { requests } = await open(page, settingsHandlers());
+  await retention(page).selectOption({ label: '1 day' });
+  const confirm = page.locator('[data-retention-confirm]');
+  await expect(confirm).toContainText(
+    'Closed runs older than 1 day will be deleted.',
+  );
+  expect(operations(requests, 'namespace.update')).toHaveLength(0);
+  await freezeTimers(page);
+  await confirm.getByRole('button', { name: 'Apply 1 day' }).click();
+  expect(operations(requests, 'namespace.update')).toHaveLength(0);
+  await confirm.getByRole('button', { name: /press again/i }).click();
+  await thawTimers(page);
+  await expect(page.locator('[data-status-badge]')).toHaveText('Saved');
+  const [sent] = operations(requests, 'namespace.update');
+  expect(sent?.input).toEqual({
+    namespace: 'default',
+    description: 'The default namespace.',
+    ownerEmail: 'platform@example.com',
+    retention: { seconds: '86400', nanos: 0 },
+  });
+  await expect(retention(page).locator('option:checked')).toHaveText('1 day');
+  await expect(confirm).toHaveCount(0);
+});
+
+test('[namespace-settings] Keep it drops a shorter retention and puts the Select back, with nothing sent', async ({
+  page,
+}) => {
+  const { requests } = await open(page, settingsHandlers());
+  await retention(page).selectOption({ label: '1 day' });
+  await page.getByRole('button', { name: 'Keep it' }).click();
+  await expect(page.locator('[data-retention-confirm]')).toHaveCount(0);
+  await expect(retention(page).locator('option:checked')).toHaveText('3 days');
+  expect(operations(requests, 'namespace.update')).toHaveLength(0);
+});
+
+test('[namespace-settings] a refused retention change puts the Select back and says why with its code after', async ({
+  page,
+}) => {
+  const { requests } = await open(page, {
+    ...settingsHandlers(),
+    'namespace.update': () =>
+      failure('FORBIDDEN', 'You may not change this namespace.'),
+  });
+  await retention(page).selectOption({ label: '30 days' });
+  const failed = page.locator('[data-retention-failure]');
+  await expect(failed).toContainText('You may not change this namespace.');
+  await expect(failed.locator('[data-error-code="FORBIDDEN"]')).toBeVisible();
+  await expect(retention(page).locator('option:checked')).toHaveText('3 days');
+  await expect(page.locator('[data-status-badge]')).toHaveCount(0);
+  expect(operations(requests, 'namespace.update')).toHaveLength(1);
 });
 
 test('[namespace-settings] the archival Toggle sends namespace.update with the namespace description and the reported address, and says Saved', async ({
@@ -102,7 +176,7 @@ test('[namespace-settings] the archival Toggle sends namespace.update with the n
     ownerEmail: 'platform@example.com',
     historyArchival: { state: 'disabled' },
   });
-  // A call that carried retention would be refused by the contract; none does.
+  // The archival switch changes archival and nothing else, so no call of it carries a retention.
   for (const request of operations(requests, 'namespace.update'))
     expect(Object.keys(request.input as object)).not.toContain('retention');
 });
@@ -425,6 +499,7 @@ test('[namespace-settings] a change that needs an operator grant renders that st
     3,
   );
   await expect(archival(page)).toBeDisabled();
+  await expect(retention(page)).toBeDisabled();
   await expect(
     page.getByRole('button', { name: 'Remove CustomerId' }),
   ).toBeDisabled();
