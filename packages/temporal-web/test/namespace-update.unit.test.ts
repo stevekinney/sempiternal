@@ -68,11 +68,9 @@ test('a retention duration is sent as the namespace config workflowExecutionRete
     '259200',
   );
   assert.equal(config.workflowExecutionRetentionTtl.nanos, 0);
-  assert.equal('retention' in (request?.updateInfo as object), false);
-  assert.equal(
-    (request?.updateInfo as { description: string }).description,
-    'Orders',
-  );
+  const updateInfo = request?.updateInfo as { description: string };
+  assert.equal('retention' in updateInfo, false);
+  assert.equal(updateInfo.description, 'Orders');
 });
 
 test('an update without a retention sends no config at all', async () => {
