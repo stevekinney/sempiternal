@@ -44,6 +44,19 @@ async function edges(page: Page) {
   return page.evaluate(() => {
     const column = document.querySelector('h1')?.getBoundingClientRect().left;
     const textEdge = (element: Element) => {
+      // A cell whose label is generated content (Cinder's stacked label, or an identifier title's kind
+      // set beside it in the card's label column) starts with the label, at the cell's content edge;
+      // a range over the cell's nodes cannot see generated content.
+      const label = getComputedStyle(element, '::before');
+      if (
+        label.display !== 'none' &&
+        label.content !== 'none' &&
+        label.content !== 'normal'
+      )
+        return (
+          element.getBoundingClientRect().left +
+          parseFloat(getComputedStyle(element).paddingInlineStart)
+        );
       const range = document.createRange();
       range.selectNodeContents(element);
       return range.getBoundingClientRect().left;

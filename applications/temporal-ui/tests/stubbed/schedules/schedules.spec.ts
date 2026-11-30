@@ -289,6 +289,19 @@ for (const viewport of [
     await expect(page.locator('[data-recent-runs] a').first()).toBeVisible();
     const edges = await page.evaluate(() => {
       const textEdge = (element: Element) => {
+        // A cell whose label is generated content (Cinder's stacked label, or an identifier title's kind
+        // set beside it in the card's label column) starts with the label, at the cell's content edge;
+        // a range over the cell's nodes cannot see generated content.
+        const label = getComputedStyle(element, '::before');
+        if (
+          label.display !== 'none' &&
+          label.content !== 'none' &&
+          label.content !== 'normal'
+        )
+          return (
+            element.getBoundingClientRect().left +
+            parseFloat(getComputedStyle(element).paddingInlineStart)
+          );
         const range = document.createRange();
         range.selectNodeContents(element);
         return range.getBoundingClientRect().left;
@@ -1062,8 +1075,15 @@ test('[schedules] a run that Temporal lists only after the first read that follo
   ).toBeVisible();
   await expect.poll(() => reads.count).toBeGreaterThanOrEqual(2);
   await expect(recent).not.toContainText('reconcile-triggered');
-  await page.clock.runFor(2_000);
-  await expect(recent).toContainText('reconcile-triggered');
+  // The read that follows the trigger reaches the stub before its answer reaches the page, and a
+  // refresh joins a read still in flight, so the first tick can fold into it. The clock moves one
+  // tick at a time, as it does for a person, until the run is listed.
+  await expect(async () => {
+    await page.clock.runFor(2_000);
+    await expect(recent).toContainText('reconcile-triggered', {
+      timeout: 500,
+    });
+  }).toPass();
 });
 
 test('[schedules] a run that Temporal lists only after the first read that follows a plan-applied trigger shows in Recent runs without a reload', async ({
@@ -1093,8 +1113,15 @@ test('[schedules] a run that Temporal lists only after the first read that follo
   ).toBeVisible();
   await expect.poll(() => reads.count).toBeGreaterThanOrEqual(2);
   await expect(recent).not.toContainText('reconcile-triggered');
-  await page.clock.runFor(2_000);
-  await expect(recent).toContainText('reconcile-triggered');
+  // The read that follows the trigger reaches the stub before its answer reaches the page, and a
+  // refresh joins a read still in flight, so the first tick can fold into it. The clock moves one
+  // tick at a time, as it does for a person, until the run is listed.
+  await expect(async () => {
+    await page.clock.runFor(2_000);
+    await expect(recent).toContainText('reconcile-triggered', {
+      timeout: 500,
+    });
+  }).toPass();
 });
 
 test('[schedules] a trigger that starts no run is read again for half a minute and then not at all', async ({
@@ -1118,9 +1145,15 @@ test('[schedules] a trigger that starts no run is read again for half a minute a
   ).toBeVisible();
   const afterTrigger = await settled(() => reads.count);
   // Past the thirty seconds, every two-second tick has fired and the interval has cleared itself.
-  await page.clock.runFor(40_000);
+  // The clock moves in steps of eight seconds, not forty at once: every tick inside one jump fires
+  // in the same instant, and a refresh joins a read still in flight, so a single jump can fold all
+  // the ticks into the read that followed the trigger. Between steps the reads land.
+  for (let step = 0; step < 5; step += 1) {
+    await page.clock.runFor(8_000);
+    await settled(() => reads.count);
+  }
+  await expect.poll(() => reads.count).toBeGreaterThan(afterTrigger);
   const afterBound = await settled(() => reads.count);
-  expect(afterBound).toBeGreaterThan(afterTrigger);
   await page.clock.runFor(60_000);
   expect(await settled(() => reads.count)).toBe(afterBound);
 });
