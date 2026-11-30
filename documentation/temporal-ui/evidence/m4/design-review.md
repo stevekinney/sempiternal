@@ -84,3 +84,19 @@ Not yet reviewed. The Deployments list and the deployment page (`packages/compon
 | deployments#a-pinned-run-count-that-lags-because-it | not yet reviewed |
 | deployments#an-action-held-back-by-a-capability-result | not yet reviewed |
 | deployments#version-cannot-be-deleted-yet | not yet reviewed |
+
+## Namespace settings and domain view (M4-D)
+
+Not yet reviewed. Namespace settings and the domain view (`packages/components/src/pages/namespace-settings`, `packages/components/src/pages/domain-view`) were built under the 2026-11-29 fast track: no capture was taken, no check but format, lint and the type check was run, and no verdict is recorded. The M4 close captures these states at 390 touch, 768 touch and 1280, in light and dark, and writes one verdict per row; the placeholder heights are the prototype's and have not been measured against these pages. The rows below have no verdict yet, so `node tooling/check-design-review.ts --routes namespace-settings,domain-view` fails with "has no verdict" until then, which is the true state. They are written as a table, not as verdict lines, so no verdict is claimed.
+
+| Row | State |
+| --- | --- |
+| namespace-settings#layout | not yet reviewed |
+| namespace-settings#a-search-attribute-whose-type-the-server-reports | not yet reviewed |
+| namespace-settings#a-change-that-needs-an-operator-grant | not yet reviewed |
+| namespace-settings#manually-triggering-a-rule-which-the-pinned-server | not yet reviewed |
+| namespace-settings#an-action-held-back-by-a-capability-result | not yet reviewed |
+| domain-view#layout | not yet reviewed |
+| domain-view#a-decision-another-person-made-first | not yet reviewed |
+| domain-view#a-workflow-type-with-no-registered-contract-which | not yet reviewed |
+| domain-view#head-of-queue | not yet reviewed |
