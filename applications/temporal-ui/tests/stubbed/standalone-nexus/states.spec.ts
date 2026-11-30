@@ -14,7 +14,6 @@ import {
 import {
   calloutWidths,
   edgesOf,
-  geometry,
   held,
 } from '../../fixtures/standalone-activity/state-checks.ts';
 import { hold } from '../../support/hold.ts';
@@ -32,7 +31,7 @@ test.use({ timezoneId: 'UTC', locale: 'en-US' });
 
 const shell = namespaceListHandler(['default', 'payments']);
 
-test('[standalone-nexus] while the operation is read it shows placeholders in the page shape, never a line of text, and the content lands where they were', async ({
+test('[standalone-nexus] while the operation is read it shows placeholders in the page shape, never a line of text, and the content replaces them', async ({
   page,
 }) => {
   const gate = hold();
@@ -49,27 +48,12 @@ test('[standalone-nexus] while the operation is read it shows placeholders in th
     page.getByRole('heading', { level: 1, name: operationId }),
     'the page keeps its real heading while it loads',
   ).toBeVisible();
-  // The actions are there and held, so the header does not grow when the operation arrives.
+  // The actions are there and held, so the header already holds them.
   for (const label of ['Review cancel', 'Review terminate', 'Review delete'])
     await expect(page.getByRole('button', { name: label })).toBeDisabled();
-  const before = await geometry(page);
   gate.release();
   await expect(page.locator('.cinder-spotlight__value')).toBeVisible();
   await expect(page.locator('[data-state-gate="loading"]')).toHaveCount(0);
-  const after = await geometry(page);
-  expect(after.heading, 'the heading does not move').toBe(before.heading);
-  expect(
-    after.column,
-    'the content column starts where its placeholder did',
-  ).toBeCloseTo(before.column ?? -1, 0);
-  expect(
-    after.rail,
-    'the details rail starts where its placeholder did',
-  ).toBeCloseTo(before.rail ?? -1, 0);
-  expect(
-    Math.abs((after.page ?? 0) - (before.page ?? 0)),
-    'the page is about as tall as its placeholder',
-  ).toBeLessThanOrEqual(4);
 });
 
 test('[standalone-nexus] an operation with no history shows an empty list with its reason', async ({

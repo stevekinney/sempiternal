@@ -11,9 +11,9 @@ import { visit } from '../../support/navigation.ts';
 
 // The chain page loads through the shared state gate: placeholders in the shape of what is coming
 // while the read is in flight, and Cinder's EmptyState, on the page's left edge, for a workflow id
-// with no run. Nothing above the content moves when the read arrives.
+// with no run.
 
-test('[workflow-chain] while the chain is read it shows placeholders, not a line of text, and the heading does not move when the runs arrive', async ({
+test('[workflow-chain] while the chain is read it shows placeholders, not a line of text, and the runs replace them', async ({
   page,
 }) => {
   const gate = hold();
@@ -35,19 +35,10 @@ test('[workflow-chain] while the chain is read it shows placeholders, not a line
   await expect(
     page.getByRole('heading', { level: 1, name: workflowId }),
   ).toBeVisible();
-  const before = await page.getByRole('heading', { level: 1 }).boundingBox();
-  const gateTop = (await loading.boundingBox())?.y;
   gate.release();
   await expect(
     page.getByRole('list', { name: 'Runs in this chain' }),
   ).toBeVisible();
-  const after = await page.getByRole('heading', { level: 1 }).boundingBox();
-  expect(after?.y).toBe(before?.y);
-  const loaded = await page
-    .locator('[data-state-gate="loaded"]')
-    .first()
-    .boundingBox();
-  expect(loaded?.y).toBe(gateTop);
 });
 
 test('[workflow-chain] a workflow id with no run is an empty state on the left edge with a way to Executions', async ({

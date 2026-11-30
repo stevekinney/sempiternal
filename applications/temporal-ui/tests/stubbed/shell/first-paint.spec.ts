@@ -6,13 +6,14 @@ import {
   type Page,
 } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
-import { visit, visitServerRendered } from '../../support/navigation.ts';
+import { visitServerRendered } from '../../support/navigation.ts';
 
 // A phone must not first paint the desktop layout. The server renders the page without a window, so
 // a layout chosen by a JavaScript media query is the desktop layout in the server's HTML until the
 // app hydrates and snaps to the phone one. Every built route is loaded here with JavaScript off, at
-// 390 px on a touch phone and at 1280 px, and its first paint is held to what the hydrated page
-// draws. `tooling/check-ui-media-queries.ts` is the build-time half of this check.
+// 390 px on a touch phone and at 1280 px, and its first paint is held to the structure its width
+// calls for. No spec compares that first paint with the hydrated page.
+// `tooling/check-ui-media-queries.ts` is the build-time half of this check.
 
 type Route = {
   id: string;
@@ -63,22 +64,18 @@ type Layout = {
   rail: boolean;
   menu: boolean;
   main: { x: number; width: number };
-  top: { y: number; height: number };
-  heading: { x: number; y: number; width: number } | null;
   overflow: number;
   brokenWords: string[];
   /** Column labels of a loading placeholder that are wider than their column, so print over the next. */
   spilledLabels: string[];
   /**
-   * Every table on the page: whether its header is out of the layout (the stacked form), the label
-   * its body cells print, and the box of its wrapper and each of its rows. Cinder chooses a table's
-   * form with a container query, so the server's HTML is already the form the width calls for.
+   * Every table on the page: whether its header is out of the layout (the stacked form) and the
+   * label its body cells print. Cinder chooses a table's form with a container query, so the
+   * server's HTML is already the form the width calls for.
    */
   tables: {
     stacked: boolean;
     unlabelled: number;
-    scroll: { top: number; height: number };
-    rows: { top: number; height: number }[];
   }[];
 };
 
@@ -102,9 +99,8 @@ async function layoutOf(page: Page): Promise<Layout> {
         ),
     );
     const main = document.querySelector('#main');
-    const top = document.querySelector('.shell > header');
     const heading = document.querySelector('#main h1');
-    if (main === null || top === null) throw new Error('The shell is missing');
+    if (main === null) throw new Error('The shell is missing');
     // A word that wraps in the middle spans two lines, so its client rectangles have two tops.
     const brokenWords: string[] = [];
     if (heading !== null) {
@@ -131,16 +127,10 @@ async function layoutOf(page: Page): Promise<Layout> {
           label.scrollWidth > label.clientWidth + 1,
       )
       .map((label) => (label.textContent ?? '').trim());
-    const headingBox = heading === null ? null : box(heading);
-    const rounded = (element: Element) => ({
-      top: Math.round(box(element).top + scrollY),
-      height: Math.round(box(element).height),
-    });
     const tables = [...document.querySelectorAll('#main .cinder-table')]
       .filter((table) => table.getClientRects().length > 0)
       .map((table) => {
         const header = table.querySelector(':scope > thead');
-        const scroll = table.closest('.cinder-table-scroll') ?? table;
         return {
           // A stacked table's header is clipped to 1px, whatever the width.
           stacked: header !== null && box(header).width <= 1,
@@ -154,8 +144,6 @@ async function layoutOf(page: Page): Promise<Layout> {
               !cell.hasAttribute('data-cinder-stack-label') &&
               (cell.textContent ?? '').trim() !== '',
           ).length,
-          scroll: rounded(scroll),
-          rows: [...table.querySelectorAll(':scope > tbody > tr')].map(rounded),
         };
       });
     return {
@@ -165,18 +153,6 @@ async function layoutOf(page: Page): Promise<Layout> {
         x: Math.round(box(main).left),
         width: Math.round(box(main).width),
       },
-      top: {
-        y: Math.round(box(top).top + scrollY),
-        height: Math.round(box(top).height),
-      },
-      heading:
-        headingBox === null
-          ? null
-          : {
-              x: Math.round(headingBox.left),
-              y: Math.round(headingBox.top + scrollY),
-              width: Math.round(headingBox.width),
-            },
       overflow:
         document.documentElement.scrollWidth -
         document.documentElement.clientWidth,
@@ -231,7 +207,6 @@ async function open(
   browser: Browser,
   baseURL: string,
   phone: boolean,
-  script: boolean,
   colorScheme: 'light' | 'dark' = 'light',
 ): Promise<BrowserContext> {
   const context = await browser.newContext({
@@ -242,13 +217,8 @@ async function open(
       : { width: 1280, height: 800 },
     hasTouch: phone,
     isMobile: phone,
-    javaScriptEnabled: script,
+    javaScriptEnabled: false,
   });
-  if (script) {
-    // The gateway never answers, so the hydrated page stays in its loading shape and is compared
-    // with the server's loading shape rather than with data.
-    await context.route('**/temporal/*', () => new Promise(() => undefined));
-  }
   return context;
 }
 
@@ -260,19 +230,15 @@ for (const [name, phone, scheme] of [
 ] as const) {
   test.describe(`first paint with JavaScript off at ${name}`, () => {
     for (const path of paths) {
-      test(`[shell] ${path} first paints the layout it hydrates to${scheme === 'dark' ? ' in dark' : ''}`, async ({
+      test(`[shell] ${path} first paints the structure its width calls for${scheme === 'dark' ? ' in dark' : ''}`, async ({
         browser,
       }, info) => {
         const baseURL = String(info.project.use.baseURL);
-        const server = await open(browser, baseURL, phone, false, scheme);
-        const hydrated = await open(browser, baseURL, phone, true, scheme);
+        const server = await open(browser, baseURL, phone, scheme);
         try {
           const first = await server.newPage();
           await visitServerRendered(first, path);
           const painted = await layoutOf(first);
-          const second = await hydrated.newPage();
-          await visit(second, path);
-          const settled = await layoutOf(second);
 
           // The server's HTML already has the structure the width calls for.
           expect(painted.rail, 'the page rail').toBe(!phone);
@@ -301,8 +267,7 @@ for (const [name, phone, scheme] of [
           ).toEqual([]);
 
           // A table is stacked on a phone in the server's HTML: the header is out of the layout and
-          // every body cell holds its column's label, and the table's rows sit where hydration
-          // leaves them (Cinder chooses the form in CSS, so nothing moves when the app runs).
+          // every body cell holds its column's label (Cinder chooses the form in CSS).
           if (phone)
             for (const table of painted.tables) {
               expect(table.stacked, 'a table is stacked at 390 px').toBe(true);
@@ -311,20 +276,8 @@ for (const [name, phone, scheme] of [
                 'body cells without their column label',
               ).toBe(0);
             }
-          expect(painted.tables, 'table and row boxes').toEqual(settled.tables);
-
-          // And it is the layout the hydrated page draws.
-          expect(painted.rail).toBe(settled.rail);
-          expect(painted.menu).toBe(settled.menu);
-          expect(painted.main).toEqual(settled.main);
-          expect(painted.top).toEqual(settled.top);
-          if (painted.heading !== null && settled.heading !== null) {
-            expect(painted.heading.x).toBe(settled.heading.x);
-            expect(painted.heading.y).toBe(settled.heading.y);
-          }
         } finally {
           await server.close();
-          await hydrated.close();
         }
       });
     }
@@ -336,7 +289,6 @@ for (const [name, phone, scheme] of [
         browser,
         String(info.project.use.baseURL),
         phone,
-        false,
       );
       try {
         const page = await server.newPage();

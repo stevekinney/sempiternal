@@ -169,7 +169,7 @@ test('[connections] a connection you can reach but cannot list namespaces says i
   });
   await visit(page, '/connections');
   await expect(profileRow(page, 'local')).toContainText('Healthy');
-  // The cell is one short line, so the row is as tall as its loading placeholder.
+  // The cell is one short line.
   await expect(profileRow(page, 'local')).toContainText('Listing not allowed');
   await expect(profileRow(page, 'staging')).not.toContainText(
     'Listing not allowed',

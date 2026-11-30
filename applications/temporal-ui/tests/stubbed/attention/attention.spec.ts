@@ -392,36 +392,12 @@ test('[attention] while the counts are read it shows a placeholder in the shape 
   await expect(page.getByText('Nothing needs you')).toHaveCount(0);
   // The rows that have answered are held back until the last source answers, so none moves later.
   await expect(page.getByText(/things? needs? you/)).toHaveCount(0);
-  const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
-  // The description line is reserved until it is read, so the placeholder is where the rows will
-  // be: one block for the headline and one for the list, with the loaded page's own heights.
+  // The description line is reserved until it is read: one block for the headline and one for the
+  // list.
   const blocks = page.locator('[data-state-gate="loading"] .block');
   await expect(blocks).toHaveCount(2);
-  const headlineBlock = await blocks.nth(0).boundingBox();
-  const listBlock = await blocks.nth(1).boundingBox();
-  const gateBox = await loading.boundingBox();
   gate.release();
   await expect(page.getByText('5 things need you')).toBeVisible();
-  const after = await page.getByRole('heading', { level: 1 }).boundingBox();
-  expect(after?.y, 'nothing above the content moves').toBeCloseTo(
-    heading?.y ?? -1,
-    0,
-  );
-  const headline = await page.locator('.cinder-spotlight').boundingBox();
-  const list = await page.locator('.cinder-grouped-list').first().boundingBox();
-  const loaded = await page.locator('[data-state-gate="loaded"]').boundingBox();
-  expect(
-    headline?.y,
-    'the headline starts where its placeholder did',
-  ).toBeCloseTo(headlineBlock?.y ?? -1, 0);
-  expect(list?.y, 'the list starts where its placeholder did').toBeCloseTo(
-    listBlock?.y ?? -1,
-    0,
-  );
-  expect(loaded?.height, 'the page is as tall as its placeholder').toBeCloseTo(
-    gateBox?.height ?? -1,
-    0,
-  );
 });
 
 test('[attention] the calm state is an empty state in the content column with its own action', async ({

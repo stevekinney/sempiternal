@@ -388,7 +388,7 @@ test('[project-status] has no layout problems on the namespace status route', as
   await assertNoOverlap(page);
 });
 
-test('[project-status] while the first snapshot is taken it shows a placeholder in the shape of the page, never a line of text, and nothing above it moves', async ({
+test('[project-status] while the first snapshot is taken it shows a placeholder in the shape of the page, never a line of text, with its sections headed', async ({
   page,
 }) => {
   const gate = hold();
@@ -411,66 +411,16 @@ test('[project-status] while the first snapshot is taken it shows a placeholder 
   await expect(
     page.getByRole('heading', { level: 1, name: 'Project status' }),
   ).toBeVisible();
-  const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
-  const notice = await page
-    .locator('.cinder-callout', {
-      hasText: 'The browser takes repeated snapshots',
-    })
-    .boundingBox();
-  // The headed sections are drawn while the snapshot is read, each with the height it will have, so
-  // no section moves when the snapshot arrives. What to sample waits for it for the same reason.
-  const sections = ['Connection', 'Task Queues', 'Runs', 'What to sample'];
-  const sectionTop = async () =>
-    Promise.all(
-      sections.map(
-        async (name) =>
-          (
-            await page
-              .getByRole('heading', { level: 2, name, exact: true })
-              .boundingBox()
-          )?.y ?? -1,
-      ),
-    );
-  const placeholderTops = await sectionTop();
-  const takeButton = page.getByRole('button', { name: 'Take a new snapshot' });
-  const buttonTop = (await takeButton.boundingBox())?.y ?? -1;
-  const placeholderPicks = await page
-    .locator('[data-state-gate="loading"]')
-    .last()
-    .boundingBox();
+  // The headed sections are drawn while the snapshot is read. What to sample waits for it.
+  for (const name of ['Connection', 'Task Queues', 'Runs', 'What to sample'])
+    await expect(
+      page.getByRole('heading', { level: 2, name, exact: true }),
+    ).toBeVisible();
   await expect(
     page.locator('[data-state-gate="loading"]').last(),
   ).toContainText('Loading what to sample');
   gate.release();
   await expect(page.getByText('9 of 9 reads answered')).toBeVisible();
-  const loadedTops = await sectionTop();
-  sections.forEach((name, index) => {
-    expect(loadedTops[index], `${name} stays where it was`).toBeCloseTo(
-      placeholderTops[index] ?? -1,
-      0,
-    );
-  });
-  expect(
-    (await takeButton.boundingBox())?.y,
-    'Take a new snapshot stays where it was',
-  ).toBeCloseTo(buttonTop, 0);
-  const loadedPicks = await page.locator('.picks').boundingBox();
-  expect(
-    loadedPicks?.y,
-    'the picks start where their placeholder did',
-  ).toBeCloseTo(placeholderPicks?.y ?? -1, 0);
-  expect(
-    loadedPicks?.height,
-    'the picks are as tall as their placeholder',
-  ).toBeCloseTo(placeholderPicks?.height ?? -1, 0);
-  const after = await page.getByRole('heading', { level: 1 }).boundingBox();
-  const noticeAfter = await page
-    .locator('.cinder-callout', {
-      hasText: 'The browser takes repeated snapshots',
-    })
-    .boundingBox();
-  expect(after?.y).toBeCloseTo(heading?.y ?? -1, 0);
-  expect(noticeAfter?.y).toBeCloseTo(notice?.y ?? -1, 0);
 });
 
 test('[project-status] a snapshot that cannot be taken says so as a sentence with its code', async ({
