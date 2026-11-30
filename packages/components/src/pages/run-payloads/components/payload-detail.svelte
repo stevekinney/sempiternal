@@ -107,7 +107,7 @@
       {/if}
       <Badge size="sm">{sizeText(payload.bytes)}</Badge>
       {#if eventHref !== undefined}
-        <Link href={eventHref} variant="more">See it in the History</Link>
+        <Link href={eventHref}>Event <code>#{payload.eventId}</code></Link>
       {/if}
     </div>
   </header>

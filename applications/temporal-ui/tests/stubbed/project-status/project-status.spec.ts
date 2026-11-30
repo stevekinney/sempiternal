@@ -87,6 +87,14 @@ test('[project-status] one child fails and the rest still show, each with its ow
   await expect(
     runTable(page).getByRole('row', { name: /run-1/ }),
   ).toContainText('Completed');
+  // An observed run names its workflow type beside its status, as the design's row does.
+  await expect(
+    runTable(page)
+      .getByRole('row', { name: /run-1/ })
+      .locator('code', {
+        hasText: /^order$/,
+      }),
+  ).toBeVisible();
 });
 
 test('[project-status] a FORBIDDEN child says this connection is not allowed to read it', async ({

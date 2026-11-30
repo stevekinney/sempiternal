@@ -338,7 +338,13 @@
   >
     {operationId}
   </code>{/snippet}
-{#snippet summary()}A standalone Nexus operation, started without a workflow.{/snippet}
+{#snippet summary()}{#if loading}A standalone Nexus operation on the
+    <span class="endpoint-hold" aria-hidden="true">
+      <Skeleton width="5rem" height="0.75rem" />
+    </span> endpoint.{:else if endpoint === undefined}A standalone Nexus
+    operation, started without a workflow.{:else}A standalone Nexus operation on
+    the
+    <code class="identifier">{endpoint}</code> endpoint.{/if}{/snippet}
 
 {#if description !== undefined && phase !== undefined}
   <Text
@@ -511,6 +517,10 @@
     position: absolute;
     inset-block-start: 0.3rem;
     inset-inline-start: 0;
+  }
+  .endpoint-hold {
+    display: inline-block;
+    vertical-align: baseline;
   }
   .kind {
     display: block;

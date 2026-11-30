@@ -471,7 +471,8 @@
           {/if}
           {#if open?.workers === 'none'}
             <Callout variant="warning">
-              No worker polls this queue, so nothing here will progress.
+              No worker polls <code>{open.queue}</code>, so nothing here will
+              progress.
               {#if taskQueueHref !== undefined}
                 <Link href={taskQueueHref}>Diagnose this queue</Link>
               {/if}

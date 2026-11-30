@@ -175,7 +175,7 @@ test('[run-now] no worker polls the queue: one warning under the headline with a
   const warning = page.locator('[data-shape-block="headline"] .cinder-callout');
   await expect(warning).toHaveCount(1);
   await expect(warning).toContainText(
-    'No worker polls this queue, so nothing here will progress.',
+    'No worker polls orders, so nothing here will progress.',
   );
   await expect(
     warning.getByRole('link', { name: 'Diagnose this queue' }),

@@ -241,6 +241,10 @@
         item.observation.state === 'observed'
           ? statusWord(item.observation.data.status)
           : '',
+      workflowType:
+        item.observation.state === 'observed'
+          ? item.observation.data.workflowType
+          : undefined,
       closed:
         item.observation.state === 'observed'
           ? closedText(item.observation.data.closeTime)
@@ -683,6 +687,9 @@
               {:else}
                 <span class="wrap">
                   <StatusBadge word={String(value)} />
+                  {#if row.workflowType !== undefined}<code>
+                      {String(row.workflowType)}
+                    </code>{#if row.closed !== undefined},{/if}{/if}
                   {#if row.closed !== undefined}
                     <span class="closed">
                       {String(row.closed)}
@@ -853,10 +860,6 @@
   /* A close time is one unit, so its AM or PM never wraps alone. */
   .closed {
     white-space: nowrap;
-  }
-  /* In a table the code always takes its own line under the sentence, so every row wraps alike. */
-  .wrap :global(.error-code) {
-    display: block;
   }
   .stale {
     font-weight: 600;
