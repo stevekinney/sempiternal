@@ -924,7 +924,7 @@
     },
     {
       "id": "fit-table-card-fields-stand-in-bands",
-      "summary": "Every stacked card's title and fields stand in bands of one height (28px under a mouse, 40px under a finger), so its fields are an even distance apart whether a field holds a link or text; the prototype's cards keep Cinder's own spacing (owner, 2026-11-30, for the Workers card and every card)."
+      "summary": "Every stacked card's title and fields stand in bands of one height (28px under a mouse, 42px under a finger), so its fields are an even distance apart whether a field holds a link or text; the prototype's cards keep Cinder's own spacing (owner, 2026-11-30, for the Workers card and every card)."
     },
     {
       "id": "namespace-settings-retention-options-from-server",

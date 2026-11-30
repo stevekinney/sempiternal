@@ -186,14 +186,16 @@
 
 <style>
   /* A field's band: 28px under a mouse, so a card's fields stand 32px apart with Cinder's 4px between
-     them, and 40px under a finger, so they stand 44px apart, the nearest two finger-tall links can
-     stand without one's reach covering the other's. */
+     them, and 42px under a finger, so they stand 46px apart. Two finger-tall (44px) links in
+     neighbouring fields then keep a pixel of room each side instead of meeting edge to edge, where
+     the touch check, and a finger on the seam, can land on the wrong one (the workflow chain's run
+     links measured 43px of reach at a 44px pitch; owner's choice, 2026-11-30). */
   .fit[data-bands] {
     --fit-field-band: 28px;
   }
   @media (pointer: coarse) {
     .fit[data-bands] {
-      --fit-field-band: 40px;
+      --fit-field-band: 42px;
     }
   }
   /* A field is its value as it is in a table; in a stacked card it is a band, its value centred in

@@ -158,15 +158,16 @@
       tabletWide: true,
       // Measured from the loaded list on 2026-11-30, after a card's fields came to stand in bands
       // (28px under a mouse, 40px under a finger) with the worker's key and identity as two of
-      // them. Each height is the mean of the three loaded rows, so the placeholder's rows add up to
+      // them; the touch heights then gained 2px for each of the card's eight fields when the band
+      // under a finger became 42px. Each height is the mean of the three loaded rows, so the placeholder's rows add up to
       // the loaded list. A card is the same height at every width it is a card, beside the sidebar
       // too. No spec sweeps the widths again, so a change to the card's content is checked by
       // looking at it.
       bands: {
         stackedRoomy: {
           row: 286.67,
-          touch: 372.67,
-          touchWide: { row: 372.67, note: 18 },
+          touch: 388.67,
+          touchWide: { row: 388.67, note: 18 },
         },
       },
       // The table form. The seven columns are a table from 790px of column (1100px of screen: below
