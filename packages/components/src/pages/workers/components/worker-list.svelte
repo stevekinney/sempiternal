@@ -256,7 +256,6 @@
   >
     <FitTable
       caption="Workers"
-      bands
       columns={[
         {
           key: 'key',
@@ -286,67 +285,65 @@
           queueHref: string | undefined;
           capacity: boolean;
         }}
-        <span class="field">
-          {#if key === 'key'}
-            <WorkerTitle
-              workerKey={worker.key}
-              href={worker.keyHref}
-              identity={worker.identity}
+        {#if key === 'key'}
+          <WorkerTitle
+            workerKey={worker.key}
+            href={worker.keyHref}
+            identity={worker.identity}
+          />
+        {:else if key === 'state'}
+          <span class="stack phrases">
+            <StatusBadge
+              word={worker.state}
+              tone={worker.state === 'Running' ? 'success' : undefined}
             />
-          {:else if key === 'state'}
-            <span class="stack phrases">
-              <StatusBadge
-                word={worker.state}
-                tone={worker.state === 'Running' ? 'success' : undefined}
-              />
-              {#if worker.heartbeatAge !== undefined}<span class="muted">
-                  <span class="whole spoken">Last heartbeat</span>
-                  <span class="whole">
-                    {worker.heartbeatAge}<span class="spoken">{' ago'}</span>
-                  </span>
-                </span>{/if}
-            </span>
-          {:else if key === 'build'}
-            {#if worker.build === undefined}<span class="muted">
-                Not reported
-              </span>{:else if worker.buildHref}<Link href={worker.buildHref}>
-                <Badge size="sm" monospace>{worker.build}</Badge>
-              </Link>{:else}<Badge size="sm" monospace>
-                {worker.build}
-              </Badge>{/if}
-          {:else if key === 'queue'}
-            {#if worker.queueHref}<Link href={worker.queueHref}>
-                <code>{worker.taskQueue}</code>
-              </Link>{:else}<code>{worker.taskQueue}</code>{/if}
-          {:else if key === 'workflow'}
-            {@render slotCell(
-              worker.capacity ? worker.workflow : undefined,
-              `Workflow slots in use on ${worker.key}`,
-            )}
-          {:else if key === 'activity'}
-            {#if worker.capacity && worker.activity}{@render slotCell(
-                worker.activity,
-                `Activity slots in use on ${worker.key}`,
-              )}{:else}<span class="muted" aria-label="Not reported">
-                —
+            {#if worker.heartbeatAge !== undefined}<span class="muted">
+                <span class="whole spoken">Last heartbeat</span>
+                <span class="whole">
+                  {worker.heartbeatAge}<span class="spoken">{' ago'}</span>
+                </span>
               </span>{/if}
-          {:else if key === 'resources'}
-            {#if worker.capacity && (worker.cpu !== undefined || worker.memory !== undefined)}
-              <span class="resources-value">
-                <span>
-                  {worker.cpu === undefined
-                    ? 'CPU not reported'
-                    : `CPU ${percent(worker.cpu)}`}
-                </span>
-                <span>
-                  {worker.memory === undefined
-                    ? 'Memory not reported'
-                    : `Memory ${percent(worker.memory)}`}
-                </span>
+          </span>
+        {:else if key === 'build'}
+          {#if worker.build === undefined}<span class="muted">
+              Not reported
+            </span>{:else if worker.buildHref}<Link href={worker.buildHref}>
+              <Badge size="sm" monospace>{worker.build}</Badge>
+            </Link>{:else}<Badge size="sm" monospace>
+              {worker.build}
+            </Badge>{/if}
+        {:else if key === 'queue'}
+          {#if worker.queueHref}<Link href={worker.queueHref}>
+              <code>{worker.taskQueue}</code>
+            </Link>{:else}<code>{worker.taskQueue}</code>{/if}
+        {:else if key === 'workflow'}
+          {@render slotCell(
+            worker.capacity ? worker.workflow : undefined,
+            `Workflow slots in use on ${worker.key}`,
+          )}
+        {:else if key === 'activity'}
+          {#if worker.capacity && worker.activity}{@render slotCell(
+              worker.activity,
+              `Activity slots in use on ${worker.key}`,
+            )}{:else}<span class="muted" aria-label="Not reported">
+              —
+            </span>{/if}
+        {:else if key === 'resources'}
+          {#if worker.capacity && (worker.cpu !== undefined || worker.memory !== undefined)}
+            <span class="resources-value">
+              <span>
+                {worker.cpu === undefined
+                  ? 'CPU not reported'
+                  : `CPU ${percent(worker.cpu)}`}
               </span>
-            {:else}<span class="muted" aria-label="Not reported">—</span>{/if}
-          {/if}
-        </span>
+              <span>
+                {worker.memory === undefined
+                  ? 'Memory not reported'
+                  : `Memory ${percent(worker.memory)}`}
+              </span>
+            </span>
+          {:else}<span class="muted" aria-label="Not reported">—</span>{/if}
+        {/if}
       {/snippet}
     </FitTable>
     <Text variant="caption" as="p">
@@ -393,22 +390,7 @@
   }
   /* A stacked card says a meter's row apart from the row under it: the bar closes one row and the next
      row's label and value start a row's pitch below it, as two single lines do. */
-  /* A field is its value as it is in a table; in a stacked card it is a band, a finger tall under a
-     finger (`bands` on the table), with its value centred in it, so every field of a card sits the
-     same distance under the last, a link's or a line of text's. */
-  .field {
-    display: contents;
-  }
   @container cinder-table not (min-width: 640px) {
-    .field {
-      display: flex;
-      align-items: center;
-      min-block-size: var(--fit-field-band, auto);
-      min-inline-size: 0;
-    }
-    .field > * {
-      min-inline-size: 0;
-    }
     .slot {
       padding-block-end: var(--cinder-space-2);
     }

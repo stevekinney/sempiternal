@@ -7,11 +7,16 @@
   // at 1000px instead of stacking. Between 640px and 900px it drops the `tablet` columns even when
   // no review is open, so a row's action is never clipped by the table's edge.
   import type { Snippet } from 'svelte';
-  import { Link, Table } from '@lostgradient/cinder';
+  import { Link, Table, VisuallyHidden } from '@lostgradient/cinder';
 
   type Column = {
     key: string;
     label: string;
+    /**
+     * The column has a header for assistive technology and none on screen, such as a column that
+     * holds one quiet action on each row (the prototype's `hiddenLabel`).
+     */
+    hiddenLabel?: boolean;
     /**
      * How the column takes its width where the table is a table, passed to Cinder's
      * `Table.HeaderCell sizing`. `'content'` is for a column of short values (a status word, a
@@ -57,7 +62,7 @@
     cell,
     linkedId,
     reviewId,
-    bands = false,
+    bands = true,
   }: {
     caption: string;
     columns: Column[];
@@ -72,8 +77,10 @@
     reviewId?: string | null;
     /**
      * A stacked card's fields each stand in a band of one height (`--fit-field-band`), so a field
-     * with a link and a field of text sit the same distance apart. The page's `cell` snippet wraps
-     * each value in a band of that height; a finger-tall link gives back what it reaches past it.
+     * with a link and a field of text sit the same distance apart (owner, 2026-11-30, for every
+     * card). The table stands the title and each field in a band of that height (a column of
+     * controls keeps Cinder's own line); a finger-tall link gives back what it reaches past it. On
+     * by default; `false` keeps Cinder's own spacing.
      */
     bands?: boolean;
   } = $props();
@@ -90,7 +97,29 @@
   });
 </script>
 
-<div class="fit" data-bands={bands ? '' : undefined} bind:this={root}>
+{#snippet value(row: Record<string, unknown>, column: Column)}
+  {#if cell && column.custom}{@render cell({
+      row,
+      key: column.key,
+      value: row[column.key],
+    })}{:else if row[`${column.key}Href`]}<Link
+      href={String(row[`${column.key}Href`])}
+      onclick={() => onLinkClick?.(row, column.key)}
+    >
+      {#if column.monospace}<code class="value">
+          {String(row[column.key] ?? '')}
+        </code>{:else}{String(row[column.key] ?? '')}{/if}
+    </Link>{:else if column.monospace}<code class="value">
+      {String(row[column.key] ?? '')}
+    </code>{:else}{String(row[column.key] ?? '')}{/if}
+{/snippet}
+
+<div
+  class="fit"
+  data-bands={bands ? '' : undefined}
+  data-reviewing={reviewId ? '' : undefined}
+  bind:this={root}
+>
   <Table
     {caption}
     fit
@@ -109,7 +138,9 @@
                 ? ''
                 : undefined}
           >
-            {column.label}
+            {#if column.hiddenLabel}<VisuallyHidden>
+                {column.label}
+              </VisuallyHidden>{:else}{column.label}{/if}
           </Table.HeaderCell>{/each}
       </Table.Row>
     </Table.Header>
@@ -131,20 +162,11 @@
                   ? ''
                   : undefined}
             >
-              {#if cell && column.custom}{@render cell({
-                  row,
-                  key: column.key,
-                  value: row[column.key],
-                })}{:else if row[`${column.key}Href`]}<Link
-                  href={String(row[`${column.key}Href`])}
-                  onclick={() => onLinkClick?.(row, column.key)}
-                >
-                  {#if column.monospace}<code class="value">
-                      {String(row[column.key] ?? '')}
-                    </code>{:else}{String(row[column.key] ?? '')}{/if}
-                </Link>{:else if column.monospace}<code class="value">
-                  {String(row[column.key] ?? '')}
-                </code>{:else}{String(row[column.key] ?? '')}{/if}
+              {#if bands && column.rowHeader}<span class="title-band">
+                  {@render value(row, column)}
+                </span>{:else if bands && !column.controls}<span class="field">
+                  <span class="field-value">{@render value(row, column)}</span>
+                </span>{:else}{@render value(row, column)}{/if}
             </Table.Cell>
           {/each}
         {/snippet}
@@ -174,6 +196,53 @@
       --fit-field-band: 40px;
     }
   }
+  /* A field is its value as it is in a table; in a stacked card it is a band, its value centred in
+     it, so every field of a card sits the same distance under the last, a link's or a line of
+     text's. The card form follows the table's own container, as Cinder stacks by it: 640px, or
+     400px beside an open review. */
+  .field,
+  .field-value,
+  .title-band {
+    display: contents;
+  }
+  @container cinder-table not (min-width: 640px) {
+    .fit[data-bands]:not([data-reviewing]) .field {
+      display: flex;
+      align-items: center;
+      min-block-size: var(--fit-field-band);
+      min-inline-size: 0;
+    }
+    .fit[data-bands]:not([data-reviewing]) .field-value {
+      display: block;
+      min-inline-size: 0;
+    }
+    /* The title is a field too: its value centred in a band, so it stands as far above the next
+       field as any field does, whatever stands beside it in the card's first row. */
+    .fit[data-bands]:not([data-reviewing]) .title-band {
+      display: flex;
+      align-items: center;
+      min-block-size: var(--fit-field-band);
+      min-inline-size: 0;
+    }
+  }
+  @container cinder-table not (min-width: 400px) {
+    .fit[data-bands] .field {
+      display: flex;
+      align-items: center;
+      min-block-size: var(--fit-field-band);
+      min-inline-size: 0;
+    }
+    .fit[data-bands] .field-value {
+      display: block;
+      min-inline-size: 0;
+    }
+    .fit[data-bands] .title-band {
+      display: flex;
+      align-items: center;
+      min-block-size: var(--fit-field-band);
+      min-inline-size: 0;
+    }
+  }
 
   /* A stacked card's title is its row header, and Cinder draws it with no label. When the title is
      an identifier (a monospace row header) it says what kind it is, in the column's own header
@@ -195,6 +264,9 @@
       float: inline-start;
       inline-size: var(--_cinder-table-stack-label-size, 6.5rem);
       margin-inline-end: var(--cinder-space-3);
+      /* In a banded card the label's line is the band, so it sits on the centre line its value
+         is centred on. */
+      line-height: var(--fit-field-band, inherit);
       color: var(--cinder-text-muted);
       font-family: var(--cinder-font-sans);
       font-size: var(--cinder-text-sm);
@@ -212,6 +284,9 @@
       float: inline-start;
       inline-size: var(--_cinder-table-stack-label-size, 6.5rem);
       margin-inline-end: var(--cinder-space-3);
+      /* In a banded card the label's line is the band, so it sits on the centre line its value
+         is centred on. */
+      line-height: var(--fit-field-band, inherit);
       color: var(--cinder-text-muted);
       font-family: var(--cinder-font-sans);
       font-size: var(--cinder-text-sm);

@@ -113,10 +113,6 @@
 </div>
 
 <style>
-  .stack {
-    display: grid;
-    gap: var(--cinder-space-1);
-  }
   .muted {
     color: var(--cinder-text-muted);
     font-size: 0.9em;
