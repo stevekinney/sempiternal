@@ -3,7 +3,7 @@
   // policy. The estimate under them comes from `schedule.matching-times` for that window, so the
   // review that follows names times Temporal itself computed. A backfill covers at most three
   // days, because the gateway takes three windows of at most 24 hours.
-  import { Button, DatePicker, Select, Text } from '@lostgradient/cinder';
+  import { Button, DateRangeField, Select, Text } from '@lostgradient/cinder';
   import { getTemporalTransport } from 'temporal-svelte';
   import { getTemporalUiHost } from '../../../host/context.js';
   import ErrorMessage from '../../../components/error-message.svelte';
@@ -52,15 +52,20 @@
     value ? Date.parse(`${value.slice(0, 16)}:00Z`) : Number.NaN;
 
   const now = Math.floor(Date.now() / minute) * minute;
-  let startValue = $state<string | undefined>(field(now - 24 * 60 * minute));
-  let endValue = $state<string | undefined>(field(now));
+  let windowValue = $state<{
+    start: string | undefined;
+    end: string | undefined;
+  }>({
+    start: field(now - 24 * 60 * minute),
+    end: field(now),
+  });
   // svelte-ignore state_referenced_locally
   let overlap = $state<OverlapName>(initialOverlap);
 
-  const start = $derived(fromField(startValue));
-  const end = $derived(fromField(endValue));
+  const start = $derived(fromField(windowValue.start));
+  const end = $derived(fromField(windowValue.end));
   const windowError = $derived(
-    !startValue || !endValue
+    !windowValue.start || !windowValue.end
       ? 'Choose a start and an end.'
       : end <= start
         ? 'The end must be after the start.'
@@ -100,7 +105,7 @@
   // Changing an input after a plan was prepared drops the review: it was made from the old ones.
   let seen = '';
   $effect(() => {
-    const key = `${startValue}|${endValue}|${overlap}`;
+    const key = `${windowValue.start}|${windowValue.end}|${overlap}`;
     if (seen !== '' && seen !== key && prepared) onedit();
     seen = key;
   });
@@ -113,17 +118,14 @@
     they were due now.
   </Text>
   <div class="inputs">
-    <DatePicker
-      id="backfill-window-start"
-      label="Start, UTC"
+    <DateRangeField
+      id="backfill-window"
+      label="Window, UTC"
+      startLabel="Start"
+      endLabel="End"
       granularity="minute"
-      bind:value={startValue}
-    />
-    <DatePicker
-      id="backfill-window-end"
-      label="End, UTC"
-      granularity="minute"
-      bind:value={endValue}
+      presetsVisible={false}
+      bind:value={windowValue}
       error={windowError}
     />
     <Select
