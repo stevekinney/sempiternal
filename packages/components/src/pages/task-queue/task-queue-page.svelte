@@ -493,8 +493,13 @@
   }
   .hold-figures {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--cinder-space-4);
+  }
+  @container queue-content (min-width: 623px) {
+    .hold-figures {
+      grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+    }
   }
   .hold-term {
     display: grid;
@@ -531,7 +536,7 @@
     block-size: 36px;
   }
   .hold-pollers {
-    block-size: 377px;
+    block-size: 338px;
   }
   .hold-section-0 {
     block-size: 215px;
@@ -598,7 +603,7 @@
   /* Under a touch the controls of each section are a finger tall, and a stacked poller's links with them. */
   @media (pointer: coarse) {
     .hold-pollers {
-      block-size: 426px;
+      block-size: 387px;
     }
     .hold-section-0 {
       block-size: 227px;

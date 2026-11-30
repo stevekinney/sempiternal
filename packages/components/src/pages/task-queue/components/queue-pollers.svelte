@@ -4,6 +4,7 @@
   // A queue nothing polls says so in one sentence and names the last worker the registry knew.
   import { Badge, Link, Section } from '@lostgradient/cinder';
   import FitTable from '../../../components/fit-table.svelte';
+  import IdentityLine from '../../../components/identity-line.svelte';
   import ReadFailure from '../../../components/read-failure.svelte';
   import type { OperationError } from 'temporal-web';
   import { getTemporalUiHost } from '../../../host/context.js';
@@ -76,7 +77,7 @@
           },
           { key: 'build', label: 'Build', custom: true },
           { key: 'lastPoll', label: 'Last poll' },
-          { key: 'rate', label: 'Rate limit per second' },
+          { key: 'rate', label: 'Rate limit' },
         ]}
         rows={rows.map((row) => ({
           ...row,
@@ -90,9 +91,9 @@
               {#if row.workerHref}<Link href={String(row.workerHref)}>
                   <code>{String(value)}</code>
                 </Link>{:else}<code>{String(value)}</code>{/if}
-              {#if row.identity}<span class="muted">
-                  {String(row.identity)}
-                </span>{/if}
+              {#if row.identity}<IdentityLine
+                  identity={String(row.identity)}
+                />{/if}
             </span>
           {:else if row.build}
             {@const href = versionHref(

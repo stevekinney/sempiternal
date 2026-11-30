@@ -515,12 +515,12 @@
   .mode {
     display: grid;
     gap: var(--cinder-space-3);
-    inline-size: min(44rem, 100%);
+    inline-size: 100%;
     min-inline-size: 0;
   }
   /* The notice runs the form's width: a grid item that sizes to its content would wrap it to a column of letters. */
   .failure {
-    inline-size: min(44rem, 100%);
+    inline-size: 100%;
     min-inline-size: 0;
   }
   /* The query's Add filter button and the link beside it each reach 44px with a touch region that

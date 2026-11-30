@@ -46,12 +46,20 @@
   .stats {
     display: grid;
     gap: var(--cinder-space-3);
+    container: queue-figures / inline-size;
   }
+  /* Two figures a row until the column has room for every figure on one row (four need 623px), so a
+     column in between never leaves the last figure alone on a row of its own. */
   .figures {
     margin: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--cinder-space-4);
+  }
+  @container queue-figures (min-width: 623px) {
+    .figures {
+      grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    }
   }
   .figures dt {
     color: var(--cinder-text-muted);

@@ -218,7 +218,6 @@
   .receipt {
     display: grid;
     gap: var(--cinder-space-3);
-    max-inline-size: 44rem;
   }
   .checks {
     display: flex;

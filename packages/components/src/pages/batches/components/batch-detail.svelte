@@ -456,7 +456,6 @@
   .state {
     display: grid;
     gap: var(--cinder-space-2);
-    max-inline-size: 44rem;
   }
   .line {
     display: flex;
@@ -478,7 +477,6 @@
     display: grid;
     gap: var(--cinder-space-5);
     min-inline-size: 0;
-    max-inline-size: 44rem;
   }
   .receipt {
     min-inline-size: 0;

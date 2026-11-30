@@ -105,7 +105,7 @@ export function pollerRows(
         build: pollerBuild(poller),
         deployment: pollerDeployment(poller),
         lastPoll: at === undefined ? absent : agoText(now - at),
-        rate: rateText(poller.ratePerSecond),
+        rate: `${rateText(poller.ratePerSecond)} per second`,
       };
     });
 }

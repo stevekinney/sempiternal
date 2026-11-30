@@ -151,8 +151,12 @@
     display: grid;
     gap: var(--cinder-space-4);
   }
+  /* Each select is 16rem wide where two share a row and takes the row where each has one to itself,
+     as the diagnosis's task type control does on a phone, up to 24rem. */
   .pick {
-    inline-size: min(16rem, 100%);
+    flex: 1 1 16rem;
+    min-inline-size: 0;
+    max-inline-size: min(24rem, 100%);
   }
   /* The fields share a row, and the action sits on its own row under them: a button level with the
      bottom of two labelled fields would be an action row of mixed heights. */
