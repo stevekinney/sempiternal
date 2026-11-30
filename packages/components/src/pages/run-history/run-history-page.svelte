@@ -627,7 +627,6 @@
         at={selectedRow.at}
         {related}
         {relatedHref}
-        numbered={lens === 'timeline'}
         onclose={() => selectEvent(undefined)}
       />
     {/key}

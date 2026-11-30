@@ -27,7 +27,6 @@
     at,
     related,
     relatedHref,
-    numbered,
     onclose,
   }: {
     event: HistoryEvent;
@@ -36,11 +35,6 @@
     at: number;
     related: RelatedRun | undefined;
     relatedHref: string | undefined;
-    /**
-     * Whether the title says the event's number. The log marks the row that opened the event and
-     * already says its number there, so the title leaves it out; the timeline has no row to say it.
-     */
-    numbered: boolean;
     onclose: () => void;
   } = $props();
 
@@ -86,7 +80,7 @@
 >
   {#snippet header()}
     <h2 id="event-detail-title" class="title">
-      {#if numbered}<code>#{event.eventId}</code>{' '}{/if}{row.typeLabel}
+      <code>#{event.eventId}</code>{' '}{row.typeLabel}
     </h2>
   {/snippet}
   <div class="body">

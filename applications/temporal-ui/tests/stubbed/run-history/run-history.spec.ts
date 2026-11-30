@@ -367,12 +367,13 @@ test('[run-history] a child workflow event links to the child, and its workflow 
     '#event-detail code:text-is("invoice-9")',
   );
   expect(id.family).toBe(id.monospace);
-  // The log marks the row and says its number there, so the title does not say it again; the
-  // timeline has no row, so its title does, and sets it in monospace.
-  await expect(page.locator('#event-detail-title code')).toHaveCount(0);
-  await openHistory(page, rich, { query: `?lens=timeline&event=${started}` });
+  // The title says the event's number, in monospace, in the log and in the timeline alike.
   const number = await fontFamilies(page, '#event-detail-title code');
   expect(number.family).toBe(number.monospace);
+  await expect(page.locator('#event-detail-title')).toContainText(
+    `#${started}`,
+  );
+  await openHistory(page, rich, { query: `?lens=timeline&event=${started}` });
   await expect(page.locator('#event-detail-title')).toContainText(
     `#${started}`,
   );
