@@ -40,6 +40,8 @@ const values: Record<string, string> = {
   taskType: 'workflow',
   workerInstanceKey: 'worker-1',
   workflowType: 'approval',
+  deploymentName: 'orders-deployment',
+  buildId: 'build-2026-11-20',
 };
 const resolve = (pattern: string) =>
   pattern.replace(/:([A-Za-z]+)/g, (_, name: string) => {
