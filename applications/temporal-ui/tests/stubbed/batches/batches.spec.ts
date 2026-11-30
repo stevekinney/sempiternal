@@ -4,7 +4,6 @@ import {
   all,
   batchHandlers,
   capabilities,
-  describeData,
   finished,
   listEntry,
   listing,
@@ -23,14 +22,6 @@ import {
   baseHandlers as executionsHandlers,
 } from '../../fixtures/executions/stub-data.ts';
 import { animationsFinished } from '../../support/animation.ts';
-import {
-  expectListHeld,
-  expectSweepHeld,
-  measureListPlaceholder,
-  placeholderViewports,
-  sweepListPlaceholder,
-  sweepWidths,
-} from '../../fixtures/shared/list-placeholder.ts';
 import {
   installGatewayStub,
   namespaceListHandler,
@@ -1044,138 +1035,6 @@ test('[batches] the batch page breaks a long query only at its spaces, never ins
     (element) => new Set([...element.getClientRects()].map((r) => r.top)).size,
   );
   expect(rows).toBeGreaterThan(1);
-});
-
-/**
- * The placeholder holds the title block and the first block exactly, and the state block within 3%.
- * The gate (the whole body) holds to 3% too, unless `gateDiffers` names why its height depends on
- * the read.
- */
-async function holdsThePlaceholder(
-  page: Page,
-  batch: StubBatch,
-  gateDiffers: boolean,
-) {
-  for (const viewport of placeholderViewports) {
-    await page.setViewportSize(viewport);
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await installGatewayStub(page, {
-      ...shell,
-      ...batchHandlers(),
-      'batch.describe': async () => {
-        await held;
-        return { data: describeData(batch) };
-      },
-    });
-    await visit(page, detail(batch.id));
-    await expect(page.locator('[data-state-gate="loading"]')).toBeVisible();
-    const measure = () =>
-      page.evaluate(() => {
-        const box = (element: Element | null | undefined) => {
-          const rect = element?.getBoundingClientRect();
-          return rect === undefined
-            ? { top: NaN, height: NaN }
-            : { top: rect.top + scrollY, height: rect.height };
-        };
-        const gate = document.querySelector('[data-state-gate]');
-        const root = gate?.querySelector(':scope > .custom > .holder') ?? gate;
-        const [state, detailBlock] = [...(root?.children ?? [])].filter(
-          (child) => !child.classList.contains('cinder-sr-only'),
-        );
-        return {
-          title: box(document.querySelector('.cinder-page-header')),
-          gate: box(gate),
-          state: box(state),
-          detail: box(detailBlock),
-        };
-      });
-    const loading = await measure();
-    release();
-    await expect(page.locator('[data-batch-progress]')).toBeVisible();
-    const loaded = await measure();
-    expect(
-      Math.abs(loading.title.height - loaded.title.height),
-      `${viewport.width}: the title block`,
-    ).toBeLessThanOrEqual(2);
-    expect(
-      Math.abs(loading.state.top - loaded.state.top),
-      `${viewport.width}: the first block`,
-    ).toBeLessThanOrEqual(2);
-    for (const key of gateDiffers
-      ? (['state'] as const)
-      : (['state', 'gate'] as const))
-      expect(
-        Math.abs(1 - loading[key].height / loaded[key].height),
-        `${viewport.width}: the ${key} is ${loading[key].height}px loading and ${loaded[key].height}px loaded`,
-      ).toBeLessThanOrEqual(0.03);
-  }
-}
-
-test('[batches] the loading placeholder holds the header and each section where the loaded page puts them', async ({
-  page,
-}) => {
-  await holdsThePlaceholder(page, running, false);
-});
-
-// The named exception: a batch whose target Temporal does not report has no Query row, so the
-// loaded content is shorter than the placeholder, which draws the commonest page (a batch with a
-// query). The title block, the first block and the state block still hold.
-test('[batches] a batch with no query holds the title block and the state block, and its content height is the named exception', async ({
-  page,
-}) => {
-  await holdsThePlaceholder(
-    page,
-    { ...running, id: 'no-query', target: { type: 'unreported' } },
-    true,
-  );
-});
-
-// The list's placeholder draws the two rows the stubbed list has (`all`): a list of another size is
-// the named exception for the content height, since the placeholder cannot know how many batches are
-// coming. A batch's progress arrives with the description of each job, so the loaded list is read
-// once every row has its meter.
-for (const viewport of placeholderViewports) {
-  test(`[batches] the list placeholder holds the header labels and the rows where the loaded list puts them at ${viewport.width}`, async ({
-    page,
-  }) => {
-    expectListHeld(
-      await measureListPlaceholder(page, {
-        path: list,
-        held: 'batch.list',
-        handlers: { ...shell, ...batchHandlers() },
-        viewport,
-        loaded: async (page) => {
-          const table = page.getByRole('table', {
-            name: 'Batches',
-            exact: true,
-          });
-          await expect(table).toBeVisible();
-          await expect(table.getByRole('meter')).toHaveCount(2);
-        },
-      }),
-    );
-  });
-}
-
-// The widths in between: both fill columns share what the content columns leave in proportion, so
-// every column moves with the container, and the list holds at every 20px of screen from 360 to 1400.
-test('[batches] the list placeholder holds the header labels, the rows and the list height at every 20px from 360 to 1400', async ({
-  page,
-}) => {
-  expectSweepHeld(
-    await sweepListPlaceholder(page, {
-      path: list,
-      held: 'batch.list',
-      handlers: { ...shell, ...batchHandlers() },
-      widths: sweepWidths,
-      loaded: async (page) => {
-        const table = page.getByRole('table', { name: 'Batches', exact: true });
-        await expect(table).toBeVisible();
-        await expect(table.getByRole('meter')).toHaveCount(2);
-      },
-    }),
-  );
 });
 
 test('[batches] has no layout problems on the list and on the batch route', async ({

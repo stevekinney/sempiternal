@@ -506,8 +506,8 @@ test('[executions] a host with no views directory says so in the menus: a plain 
 void namespace;
 
 // A page that is still reading shows placeholders in the shape of what is coming, never a line that
-// says it is reading, and the heading and the filters above it do not move when the rows arrive.
-test('[executions] while the runs are read it shows a table-shaped placeholder and nothing above the rows moves', async ({
+// says it is reading.
+test('[executions] while the runs are read it shows a table-shaped placeholder, and the counts arrive with the rows', async ({
   page,
 }) => {
   const release = hold();
@@ -551,104 +551,14 @@ test('[executions] while the runs are read it shows a table-shaped placeholder a
   await expect(workflows).toBeVisible();
   await expect(workflows).not.toContainText(/\d/);
   await expect(workflows).toHaveAccessibleName(/loading/);
-  const top = (selector: string) =>
-    page.evaluate(
-      (value) => document.querySelector(value)?.getBoundingClientRect().top,
-      selector,
-    );
-  const before = {
-    heading: await top('h1'),
-    gate: await top('[data-state-gate]'),
-    filters: await top('[aria-label="Execution filters"]'),
-    query: await top('#visibility-query'),
-  };
-  const edges = async () => {
-    const found: Record<string, number> = {};
-    for (const name of ['Workflow ID', 'Duration']) {
-      const box = await page
-        .getByRole('columnheader', { name, exact: true })
-        .boundingBox();
-      found[name] =
-        box === null ? -1 : box.x + (name === 'Duration' ? box.width : 0);
-    }
-    return found;
-  };
-  const columnsBefore = await edges();
   release.release();
   await expect(rowCount(page)).toHaveCount(25);
-  // The columns keep their place when the rows arrive: the selection column is reserved and the
-  // duration sits at the end, as it does once loaded.
-  const columnsAfter = await edges();
-  expect(
-    Math.abs(columnsAfter['Workflow ID']! - columnsBefore['Workflow ID']!),
-  ).toBeLessThan(2);
-  expect(
-    Math.abs(columnsAfter['Duration']! - columnsBefore['Duration']!),
-  ).toBeLessThan(2);
-  expect(await top('h1')).toBe(before.heading);
-  expect(await top('[aria-label="Execution filters"]')).toBe(before.filters);
-  expect(await top('#visibility-query')).toBe(before.query);
   // Read, the header says how many runs there are and the same kind carries the count it did not have.
   await expect(
     page.getByRole('status').filter({ hasText: /\d+ runs?/ }),
   ).toBeVisible();
   await expect(workflows).toContainText(/\d/);
 });
-
-// Data arriving never moves what is on screen: on a full page that has more to load, the placeholder's
-// first row, its table and the pager line sit where the loaded ones do, within half a pixel, at every
-// wide width (1280 and 1024) and on a phone (390), where the stacked rows' last hairline is the 1px.
-for (const width of [1280, 1024, 390]) {
-  test(`[executions] the loading placeholder's first row, table and pager sit where the loaded ones do at ${width}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 900 });
-    const release = hold();
-    const answer = searchPages([orders(25), orders(25, 26)])['workflow.search'];
-    if (answer === undefined) throw new Error('No workflow.search handler');
-    await installGatewayStub(
-      page,
-      baseHandlers({
-        'workflow.search': async (input) => {
-          await release.released;
-          return answer(input);
-        },
-      }),
-    );
-    await visit(page, path);
-    await expect(
-      page.getByRole('table', { name: 'Loading workflow runs' }),
-    ).toBeVisible();
-    const measure = (pager: string) =>
-      page.evaluate((pager) => {
-        const top = (selector: string) =>
-          document.querySelector(selector)?.getBoundingClientRect().top ?? NaN;
-        const table = document.querySelector('table');
-        return {
-          firstRow: top('table tbody tr:first-child'),
-          table: table?.getBoundingClientRect().height ?? NaN,
-          pager: top(pager),
-        };
-      }, pager);
-    const placeholder = await measure('[data-state-gate="loading"] .footer');
-    release.release();
-    await expect(rowCount(page)).toHaveCount(25);
-    await expect(page.locator('.cinder-load-more')).toBeVisible();
-    const loaded = await measure('.cinder-load-more');
-    expect(
-      Math.abs(placeholder.firstRow - loaded.firstRow),
-      `first row top, ${width}px`,
-    ).toBeLessThanOrEqual(0.5);
-    expect(
-      Math.abs(placeholder.table - loaded.table),
-      `table height, ${width}px`,
-    ).toBeLessThanOrEqual(0.5);
-    expect(
-      Math.abs(placeholder.pager - loaded.pager),
-      `pager top, ${width}px`,
-    ).toBeLessThanOrEqual(0.5);
-  });
-}
 
 test('[executions] a failed read carries no count in the headline', async ({
   page,

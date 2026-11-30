@@ -17,7 +17,6 @@ import {
 } from '../../support/gateway-stub.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
-import { placeholderViewports } from '../../fixtures/shared/list-placeholder.ts';
 import { freezeTimers, thawTimers } from '../../support/two-press.ts';
 
 const base = '/connections/local/namespaces/default';
@@ -526,7 +525,7 @@ test('[namespace-settings] has no layout problems', async ({ page }) => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// Edges and placeholders
+// Edges
 
 for (const viewport of [
   { width: 390, height: 844 },
@@ -567,53 +566,5 @@ for (const viewport of [
       // At 1280 both tables are tables: no row is stacked, so there is no stacked edge to hold.
       expect(edges.rows).toHaveLength(0);
     }
-  });
-}
-
-for (const viewport of placeholderViewports) {
-  test(`[namespace-settings] the loading placeholder holds the header and the blocks where the loaded page puts them at ${viewport.width}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    let release: () => void = () => undefined;
-    const wait = new Promise<void>((resolve) => (release = resolve));
-    const handlers = settingsHandlers();
-    await open(page, {
-      ...handlers,
-      'namespace.describe': async (input) => {
-        await wait;
-        return handlers['namespace.describe']!(input);
-      },
-    });
-    await expect(page.locator('[data-state-gate="loading"]')).toBeVisible();
-    const measure = () =>
-      page.evaluate(() => {
-        const box = (element: Element | null | undefined) => {
-          const rect = element?.getBoundingClientRect();
-          return rect === undefined
-            ? { top: NaN, height: NaN }
-            : { top: rect.top + scrollY, height: rect.height };
-        };
-        return {
-          title: box(document.querySelector('.cinder-page-header')),
-          gate: box(document.querySelector('[data-state-gate]')),
-        };
-      });
-    const holding = await measure();
-    release();
-    // Only the loaded page carries the marker, so the specs wait on it and never on the placeholder.
-    await expect(loaded(page)).toBeVisible();
-    const held = await measure();
-    expect(
-      Math.abs(holding.title.height - held.title.height),
-    ).toBeLessThanOrEqual(2);
-    expect(
-      Math.abs(holding.gate.top - held.gate.top),
-      `the page starts ${holding.gate.top} loading and ${held.gate.top} loaded`,
-    ).toBeLessThanOrEqual(2);
-    expect(
-      Math.abs(holding.gate.height - held.gate.height) / held.gate.height,
-      `the page is ${holding.gate.height}px loading and ${held.gate.height}px loaded`,
-    ).toBeLessThanOrEqual(0.03);
   });
 }

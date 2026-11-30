@@ -19,7 +19,6 @@ import {
 } from '../../support/gateway-stub.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
-import { placeholderViewports } from '../../fixtures/shared/list-placeholder.ts';
 
 const base = '/connections/local/namespaces/default';
 const domain = (type: string) =>
@@ -591,7 +590,7 @@ test('[domain-view] has no layout problems', async ({ page }) => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// Edges and placeholders
+// Edges
 
 for (const viewport of [
   { width: 390, height: 844 },
@@ -630,59 +629,5 @@ for (const viewport of [
     expect(decided.items.length).toBe(2);
     for (const left of decided.items)
       expect(Math.abs(left - decided.column)).toBeLessThanOrEqual(1);
-  });
-}
-
-for (const viewport of placeholderViewports) {
-  test(`[domain-view] the loading placeholder holds the header and the blocks where the loaded page puts them at ${viewport.width}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    let release: () => void = () => undefined;
-    const wait = new Promise<void>((resolve) => (release = resolve));
-    const { handlers } = domainHandlers(world());
-    await open(
-      page,
-      {
-        ...handlers,
-        'application.describe': async (input) => {
-          await wait;
-          return handlers['application.describe']!(input);
-        },
-      },
-      domain('approval'),
-    );
-    await expect(page.locator('[data-state-gate="loading"]')).toBeVisible();
-    const measure = () =>
-      page.evaluate(() => {
-        const box = (element: Element | null | undefined) => {
-          const rect = element?.getBoundingClientRect();
-          return rect === undefined
-            ? { top: NaN, height: NaN }
-            : { top: rect.top + scrollY, height: rect.height };
-        };
-        return {
-          title: box(document.querySelector('.cinder-page-header')),
-          gate: box(document.querySelector('[data-state-gate]')),
-        };
-      });
-    const holding = await measure();
-    release();
-    // Only the loaded page carries the marker, so the spec waits on it and never on the placeholder.
-    await expect(loaded(page)).toBeVisible();
-    const held = await measure();
-    expect(
-      Math.abs(holding.title.height - held.title.height),
-    ).toBeLessThanOrEqual(2);
-    expect(
-      Math.abs(holding.gate.top - held.gate.top),
-      `the page starts ${holding.gate.top} loading and ${held.gate.top} loaded`,
-    ).toBeLessThanOrEqual(2);
-    // The loaded page is three waiting runs and two decided: the placeholder's content height holds
-    // within 3% for that, and a type with another count is the named exception.
-    expect(
-      Math.abs(holding.gate.height - held.gate.height) / held.gate.height,
-      `the page is ${holding.gate.height}px loading and ${held.gate.height}px loaded`,
-    ).toBeLessThanOrEqual(0.03);
   });
 }

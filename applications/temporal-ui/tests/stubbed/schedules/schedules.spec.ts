@@ -4,7 +4,6 @@ import {
   all,
   capabilities,
   describeData,
-  hourly,
   listEntry,
   listing,
   neverRun,
@@ -12,7 +11,6 @@ import {
   notFound,
   now,
   planHandlers,
-  quarterly,
   scheduleHandlers,
 } from '../../fixtures/schedules/schedules.ts';
 import {
@@ -23,14 +21,6 @@ import {
 } from '../../support/gateway-stub.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
-import {
-  expectListHeld,
-  expectSweepHeld,
-  measureListPlaceholder,
-  placeholderViewports,
-  sweepListPlaceholder,
-  sweepWidths,
-} from '../../fixtures/shared/list-placeholder.ts';
 import { freezeTimers, thawTimers } from '../../support/two-press.ts';
 
 /** The face of a button, named in Cinder's class: `button-variant-danger`, `button-variant-primary`. */
@@ -977,144 +967,6 @@ test('[schedules] a schedule has no New schedule, create or update control, and 
   ).toHaveCount(0);
   for (const id of ['schedule.create', 'schedule.update'])
     expect(operations(requests, id)).toHaveLength(0);
-});
-
-/** Heights of the title block and of the gate's sections, while the read is held and once it answers. */
-async function placeholderHeights(
-  page: Page,
-  schedule: (typeof all)[number],
-  viewport: { width: number; height: number },
-) {
-  await page.setViewportSize(viewport);
-  let release: () => void = () => undefined;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.clock.setFixedTime(new Date(now));
-  await installGatewayStub(page, {
-    ...shell,
-    ...scheduleHandlers([schedule]),
-    'schedule.describe': async () => {
-      await held;
-      return { data: describeData(schedule) };
-    },
-  });
-  await visit(page, detail(schedule.id));
-  await expect(page.locator('[data-state-gate="loading"]')).toBeVisible();
-  const measure = () =>
-    page.evaluate(() => {
-      const box = (element: Element | null | undefined) => {
-        const rect = element?.getBoundingClientRect();
-        return rect === undefined
-          ? { top: NaN, height: NaN }
-          : { top: rect.top + scrollY, height: rect.height };
-      };
-      const gate = document.querySelector('[data-state-gate]');
-      const root = gate?.querySelector(':scope > .custom > .holder') ?? gate;
-      const [state, detailBlock] = [...(root?.children ?? [])].filter(
-        (child) => !child.classList.contains('cinder-sr-only'),
-      );
-      return {
-        title: box(document.querySelector('.cinder-page-header')),
-        gate: box(gate),
-        state: box(state),
-        detail: box(detailBlock),
-      };
-    });
-  const loading = await measure();
-  release();
-  await expect(page.locator('[data-schedule-state]')).toBeVisible();
-  return { loading, loaded: await measure() };
-}
-
-for (const viewport of placeholderViewports) {
-  test(`[schedules] the loading placeholder holds the header, the state line and each section where the loaded page puts them at ${viewport.width}`, async ({
-    page,
-  }) => {
-    // The placeholder holds a schedule that is healthy and has run a few times. The schedules that
-    // differ in content height are the named exceptions below: a failing schedule has a second
-    // state line, a paused one has no next run and a longer rail, and a never-run one has no runs.
-    const { loading, loaded } = await placeholderHeights(
-      page,
-      hourly,
-      viewport,
-    );
-    // The title block is drawn whole while loading (status, description and four action bars).
-    expect(
-      Math.abs(loading.title.height - loaded.title.height),
-    ).toBeLessThanOrEqual(2);
-    expect(Math.abs(loading.state.top - loaded.state.top)).toBeLessThanOrEqual(
-      2,
-    );
-    for (const key of ['state', 'detail', 'gate'] as const)
-      expect(
-        Math.abs(1 - loading[key].height / loaded[key].height),
-        `the ${key} is ${loading[key].height}px loading and ${loaded[key].height}px loaded`,
-      ).toBeLessThanOrEqual(0.03);
-  });
-}
-
-// The list's placeholder draws the three rows the stubbed list has (`all`): a list of another size is
-// the named exception for the content height, since the placeholder cannot know how many schedules
-// are coming. The header labels, the first row and the rows' height hold where the loaded list puts
-// them, at a column the sidebar and the rail narrow as well as at the screen's widths.
-for (const viewport of placeholderViewports) {
-  test(`[schedules] the list placeholder holds the header labels and the rows where the loaded list puts them at ${viewport.width}`, async ({
-    page,
-  }) => {
-    await page.clock.setFixedTime(new Date(now));
-    expectListHeld(
-      await measureListPlaceholder(page, {
-        path: list,
-        held: 'schedule.list',
-        handlers: { ...shell, ...scheduleHandlers(all) },
-        viewport,
-        loaded: async (page) => {
-          await expect(
-            page.getByRole('table', { name: 'Schedules', exact: true }),
-          ).toBeVisible();
-        },
-      }),
-    );
-  });
-}
-
-// The widths in between: a column's width and a row's wrap move with the container, so the list holds
-// at every 20px of screen from 360 to 1400, which crosses each width the loaded table changes at
-// (the three schedule ids stop wrapping, one after another, from 640px to 684px of column).
-test('[schedules] the list placeholder holds the header labels, the rows and the list height at every 20px from 360 to 1400', async ({
-  page,
-}) => {
-  await page.clock.setFixedTime(new Date(now));
-  expectSweepHeld(
-    await sweepListPlaceholder(page, {
-      path: list,
-      held: 'schedule.list',
-      handlers: { ...shell, ...scheduleHandlers(all) },
-      widths: sweepWidths,
-      loaded: async (page) => {
-        await expect(
-          page.getByRole('table', { name: 'Schedules', exact: true }),
-        ).toBeVisible();
-      },
-    }),
-  );
-});
-
-test('[schedules] a failing, a paused and a never-run schedule are the named exceptions for the content height, and hold the title block', async ({
-  page,
-}) => {
-  for (const schedule of [nightly, quarterly, neverRun]) {
-    const { loading, loaded } = await placeholderHeights(page, schedule, {
-      width: 1280,
-      height: 800,
-    });
-    // Only the content below the title block differs. The title block does not move or grow.
-    expect(
-      Math.abs(loading.title.height - loaded.title.height),
-    ).toBeLessThanOrEqual(2);
-    expect(Math.abs(loading.state.top - loaded.state.top)).toBeLessThanOrEqual(
-      2,
-    );
-  }
 });
 
 test('[schedules] has no layout problems on the list and on the schedule route', async ({

@@ -61,7 +61,7 @@ export const baseNamespace = (): StubNamespace => ({
   description: 'The default namespace.',
   ownerEmail: 'platform@example.com',
   // Eight custom attributes, one of them of a type the toolkit does not name, and one rule: the
-  // counts the loading placeholder is drawn for.
+  // counts the page draws.
   customAttributes: {
     CustomerId: 'keyword',
     OrderNotes: 'text',
