@@ -86,6 +86,58 @@ test('runs the narrowest script for a missing token output, and types when they 
   }
 });
 
+test('runs tokens:seed when a token JSON that Cinder imports is missing', () => {
+  for (const path of [
+    'src/tokens/index.json',
+    'src/tokens/resolved/light.json',
+    'src/tokens/resolved/dark-reduced-motion.json',
+  ]) {
+    assert.ok(tokenOutputs.includes(path), `${path} is a token output`);
+    const directory = fakeCinder();
+    try {
+      rmSync(join(directory, path));
+      assert.deepEqual(
+        staleOutputs(directory).map((item) => item.script),
+        ['tokens:seed'],
+      );
+      const calls: string[] = [];
+      assert.equal(
+        ensureCinderGenerated(directory, (script) => (calls.push(script), 0)),
+        0,
+      );
+      assert.deepEqual(calls, ['tokens:seed']);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+});
+
+test('runs tokens:seed when a token source is newer than the generated token CSS', () => {
+  const directory = fakeCinder();
+  try {
+    const source = join(directory, 'src/tokens/themes/light.tokens.json');
+    mkdirSync(join(source, '..'), { recursive: true });
+    writeFileSync(source, '{}');
+    // The generated CSS is a minute old and the source was just written: the canvas colour changed.
+    assert.deepEqual(
+      staleOutputs(directory).map((item) => item.script),
+      ['tokens:seed'],
+    );
+    const calls: string[] = [];
+    assert.equal(
+      ensureCinderGenerated(directory, (script) => (calls.push(script), 0)),
+      0,
+    );
+    assert.deepEqual(calls, ['tokens:seed']);
+    // A source older than the generated CSS is fresh.
+    const old = new Date(Date.now() - 120_000);
+    utimesSync(source, old, old);
+    assert.deepEqual(staleOutputs(directory), []);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('runs the install when a Cinder tsconfig extends a package whose workspace link is dangling', () => {
   const directory = fakeCinder();
   try {

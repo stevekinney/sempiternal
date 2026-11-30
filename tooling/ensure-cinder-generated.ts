@@ -9,7 +9,7 @@
 // Usage: node tooling/ensure-cinder-generated.ts [--cinder <directory>] [--check]
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 export const defaultCinderDirectory =
@@ -21,7 +21,36 @@ export const tokenOutputs = [
   'src/styles/token-utilities.css',
   'src/tokens/registry.generated.json',
   'src/tokens/registry.generated.ts',
+  // Cinder's `src/index.ts` imports these (lines 1532 to 1544 at corvidae 7ff35e8574), so a missing one fails every build.
+  'src/tokens/index.json',
+  'src/tokens/resolved/light.json',
+  'src/tokens/resolved/dark.json',
+  'src/tokens/resolved/light-reduced-motion.json',
+  'src/tokens/resolved/dark-reduced-motion.json',
 ];
+
+/** The directories, relative to the Cinder directory, whose `.json` files the token CSS is generated from. */
+export const tokenSourceDirectories = [
+  'src/tokens/sets',
+  'src/tokens/themes',
+  'src/tokens/modes',
+];
+
+/** Every `.json` file under the token source directories. */
+function tokenSources(cinderDirectory: string): string[] {
+  const found: string[] = [];
+  const walk = (directory: string) => {
+    if (!existsSync(directory)) return;
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith('.json')) found.push(path);
+    }
+  };
+  for (const directory of tokenSourceDirectories)
+    walk(join(cinderDirectory, directory));
+  return found;
+}
 
 /** Outputs of the component artifact step of `metadata`. */
 export const metadataOutputs = ['.metadata/components.json'];
@@ -87,6 +116,24 @@ export function staleOutputs(cinderDirectory: string): Staleness[] {
       script: 'tokens:seed',
       reason: `${missingTokens} is missing`,
     });
+  }
+  if (missingMetadata === undefined && missingTokens === undefined) {
+    // A token change (a canvas colour, say) edits a source file and nothing else, so the existence of
+    // the generated CSS says nothing about whether it carries the change.
+    const oldestToken = Math.min(
+      ...tokenOutputs.map(
+        (path) => statSync(join(cinderDirectory, path)).mtimeMs,
+      ),
+    );
+    const newer = tokenSources(cinderDirectory).find(
+      (path) => statSync(path).mtimeMs > oldestToken,
+    );
+    if (newer !== undefined) {
+      stale.push({
+        script: 'tokens:seed',
+        reason: `${newer.slice(cinderDirectory.length + 1)} is newer than the generated token CSS`,
+      });
+    }
   }
   const missingTypes = typeOutputs.find(
     (path) => !existsSync(join(cinderDirectory, path)),
