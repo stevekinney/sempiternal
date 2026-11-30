@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { quietSettingsHandlers } from '../../fixtures/namespace-settings/namespace-settings.ts';
 import {
   installGatewayStub,
   namespaceListHandler,
@@ -21,7 +22,10 @@ for (const viewport of [
     test(`[shell] the scope slash is evenly spaced between its triggers at ${viewport.width}x${viewport.height}`, async ({
       page,
     }) => {
-      await installGatewayStub(page, namespaceListHandler(['default']));
+      await installGatewayStub(page, {
+        ...quietSettingsHandlers(),
+        ...namespaceListHandler(['default']),
+      });
       await visit(page, '/connections/local/namespaces/default/settings');
       const box = async (locator: ReturnType<typeof page.locator>) => {
         const found = await locator.boundingBox();

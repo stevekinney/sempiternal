@@ -82,14 +82,14 @@ defineVisualChecks({
   fixture: withHandlers({
     ...settingsHandlers(),
     'connection.capabilities': capabilities({
-      'namespace.update': 'host-configuration',
-      'namespace.remove-search-attributes': 'host-configuration',
-      'workflow-rule.delete': 'host-configuration',
+      'namespace.update': 'forbidden',
+      'namespace.remove-search-attributes': 'forbidden',
+      'workflow-rule.delete': 'forbidden',
     }),
   }),
   ready: async (page) => {
     await expect(
-      page.locator('[data-capability-kind="host-configuration"]').first(),
+      page.locator('[data-capability-kind="forbidden"]').first(),
     ).toBeVisible();
   },
 });
@@ -100,13 +100,13 @@ defineVisualChecks({
   fixture: withHandlers({
     ...settingsHandlers(),
     'connection.capabilities': capabilities({
-      'namespace.update': 'forbidden',
+      'namespace.update': 'host-configuration',
       'workflow-rule.delete': 'unsupported',
     }),
   }),
   ready: async (page) => {
     await expect(
-      page.locator('[data-capability-kind="forbidden"]'),
+      page.locator('[data-capability-kind="host-configuration"]'),
     ).toBeVisible();
   },
 });

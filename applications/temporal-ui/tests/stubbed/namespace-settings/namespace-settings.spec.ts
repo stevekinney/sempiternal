@@ -271,9 +271,10 @@ test('[namespace-settings] namespace.add-search-attributes, workflow-rule.create
 }) => {
   const { requests } = await open(page, settingsHandlers());
   await expect(loaded(page)).toBeVisible();
+  const main = page.getByRole('main');
   for (const name of [/add/i, /new/i, /create/i, /trigger/i, /run now/i])
-    await expect(page.getByRole('button', { name })).toHaveCount(0);
-  await expect(page.getByRole('textbox')).toHaveCount(0);
+    await expect(main.getByRole('button', { name })).toHaveCount(0);
+  await expect(main.getByRole('textbox')).toHaveCount(0);
   for (const id of [
     'namespace.add-search-attributes',
     'workflow-rule.create',
@@ -416,14 +417,14 @@ test('[namespace-settings] a change that needs an operator grant renders that st
   const { requests } = await open(page, {
     ...settingsHandlers(),
     'connection.capabilities': capabilities({
-      'namespace.update': 'host-configuration',
-      'namespace.remove-search-attributes': 'host-configuration',
-      'workflow-rule.delete': 'host-configuration',
+      'namespace.update': 'forbidden',
+      'namespace.remove-search-attributes': 'forbidden',
+      'workflow-rule.delete': 'forbidden',
     }),
   });
-  await expect(
-    page.locator('[data-capability-kind="host-configuration"]'),
-  ).toHaveCount(3);
+  await expect(page.locator('[data-capability-kind="forbidden"]')).toHaveCount(
+    3,
+  );
   await expect(archival(page)).toBeDisabled();
   await expect(
     page.getByRole('button', { name: 'Remove CustomerId' }),
@@ -441,12 +442,12 @@ test('[namespace-settings] an action held back by a capability result renders it
   const { requests } = await open(page, {
     ...settingsHandlers(),
     'connection.capabilities': capabilities({
-      'namespace.update': 'forbidden',
+      'namespace.update': 'host-configuration',
       'workflow-rule.delete': 'unsupported',
     }),
   });
   await expect(
-    page.locator('[data-capability-kind="forbidden"]'),
+    page.locator('[data-capability-kind="host-configuration"]'),
   ).toBeVisible();
   await expect(
     page.locator('[data-capability-kind="unsupported"]'),

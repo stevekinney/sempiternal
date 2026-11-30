@@ -386,6 +386,27 @@ test('[domain-view] a decision held back by a capability result renders its reas
   expect(operations(requests, 'workflow.signal')).toHaveLength(0);
 });
 
+test('[domain-view] on a plan-required host a decision is held, since a signal has no plan, and nothing is sent', async ({
+  page,
+}) => {
+  const { handlers } = domainHandlers(world());
+  const { requests } = await open(
+    page,
+    {
+      ...handlers,
+      'connection.capabilities': capabilities({}, 'plan-required'),
+    },
+    domain('approval'),
+  );
+  await expect(
+    page.locator('[data-capability-kind="plan-required"]'),
+  ).toBeVisible();
+  await expect(approve(page)).toBeDisabled();
+  await expect(reject(page)).toBeDisabled();
+  expect(operations(requests, 'workflow.signal')).toHaveLength(0);
+  expect(operations(requests, 'plan.prepare')).toHaveLength(0);
+});
+
 // ---------------------------------------------------------------------------------------------
 // Live updates
 
@@ -394,8 +415,6 @@ test('[domain-view] the lists update from workflow-stream.poll without a reload'
 }) => {
   const types = world();
   const { handlers, control } = domainHandlers(types);
-  const navigations: string[] = [];
-  page.on('framenavigated', (frame) => navigations.push(frame.url()));
   const { requests } = await open(page, handlers, domain('approval'));
   await expect(head(page)).toHaveAttribute('data-head', 'approval-061');
   // The page follows the head run's stream: one poll is held open for it.
@@ -412,6 +431,10 @@ test('[domain-view] the lists update from workflow-stream.poll without a reload'
     pollId: expect.stringMatching(/^[0-9a-f-]{36}$/),
   });
   const reads = operations(requests, 'workflow.search').length;
+  // The page is marked, so a reload would show: the mark does not survive one.
+  await page.evaluate(() => {
+    (window as unknown as { __kept: boolean }).__kept = true;
+  });
   // Another person decides the head, and the stream says something changed.
   types[0]!.runs[0]!.outcome = 'Approved';
   types[0]!.runs[0]!.decidedBy = 'ops-oncall';
@@ -422,18 +445,37 @@ test('[domain-view] the lists update from workflow-stream.poll without a reload'
     page.getByRole('radio', { name: 'Waiting on you (2)' }),
   ).toBeChecked();
   expect(operations(requests, 'workflow.search').length).toBeGreaterThan(reads);
-  // The next poll resumes after the frame it was given, and the page was never reloaded.
+  // The first run's stream resumed after the frame it was given, and the page now follows the new
+  // head's from the start.
+  const polls = () =>
+    operations(requests, 'workflow-stream.poll').map(
+      (request) =>
+        request.input as {
+          execution: { workflowId: string };
+          offset: number;
+        },
+    );
   await expect
-    .poll(() => operations(requests, 'workflow-stream.poll').length)
-    .toBeGreaterThanOrEqual(2);
-  expect(operations(requests, 'workflow-stream.poll')[1]?.input).toMatchObject({
-    execution: execution(
-      'approval-062',
-      runIdOf(types, 'approval', 'approval-062'),
+    .poll(() =>
+      polls().some(
+        (poll) =>
+          poll.execution.workflowId === 'approval-061' && poll.offset === 1,
+      ),
+    )
+    .toBe(true);
+  await expect
+    .poll(() =>
+      polls().some(
+        (poll) =>
+          poll.execution.workflowId === 'approval-062' && poll.offset === 0,
+      ),
+    )
+    .toBe(true);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __kept?: boolean }).__kept,
     ),
-    offset: 0,
-  });
-  expect(navigations).toHaveLength(1);
+  ).toBe(true);
 });
 
 test('[domain-view] a stream that cannot be followed says so, and the page keeps reading by itself', async ({

@@ -265,7 +265,6 @@ export function domainHandlers(types: StubType[] = world()) {
               : { closeTime: second(minutesAgo(run.closedMinutes)) }),
             observation: {},
           })),
-          observation: {},
         },
       };
     },

@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { quietSettingsHandlers } from '../../fixtures/namespace-settings/namespace-settings.ts';
 import {
   installGatewayStub,
   namespaceListHandler,
@@ -28,7 +29,10 @@ for (const viewport of viewports) {
     test(`[shell] the brand, scope and menu button share one centre line at ${viewport.width}x${viewport.height}`, async ({
       page,
     }) => {
-      await installGatewayStub(page, namespaceListHandler(['default']));
+      await installGatewayStub(page, {
+        ...quietSettingsHandlers(),
+        ...namespaceListHandler(['default']),
+      });
       await visit(page, '/connections/local/namespaces/default/settings');
       const header = page.locator('header.top');
       const items = [

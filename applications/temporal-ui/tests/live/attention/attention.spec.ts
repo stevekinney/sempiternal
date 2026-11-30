@@ -41,6 +41,7 @@ const headingOf = (id: string, namespace: string): string | undefined =>
     clusters: 'Clusters',
     'nexus-endpoints': 'Nexus endpoints',
     'command-journal': 'Command journal',
+    'namespace-settings': 'Namespace settings',
   })[id];
 
 test('[attention] the seeded namespace renders without error and every link lands on its page or the placeholder', async ({
