@@ -100,30 +100,28 @@
     />
   {:else}
     <div class="ask">
-      <div class="fields">
-        <div class="pick">
-          <Select
-            id="telemetry-task-type"
-            label="Task type"
-            size="sm"
-            value={taskType}
-            onValueChange={(next) => (chosenType = next as QueueTaskType)}
-            options={[
-              { value: 'workflow', label: 'Workflow' },
-              { value: 'activity', label: 'Activity' },
-              { value: 'nexus', label: 'Nexus' },
-            ]}
-          />
-        </div>
-        <div class="pick">
-          <Select
-            id="telemetry-window"
-            label="Window, ending now"
-            size="sm"
-            bind:value={chosenWindow}
-            options={[...windowOptions] as { value: string; label: string }[]}
-          />
-        </div>
+      <div class="pick">
+        <Select
+          id="telemetry-task-type"
+          label="Task type"
+          size="sm"
+          value={taskType}
+          onValueChange={(next) => (chosenType = next as QueueTaskType)}
+          options={[
+            { value: 'workflow', label: 'Workflow' },
+            { value: 'activity', label: 'Activity' },
+            { value: 'nexus', label: 'Nexus' },
+          ]}
+        />
+      </div>
+      <div class="pick">
+        <Select
+          id="telemetry-window"
+          label="Window, ending now"
+          size="sm"
+          bind:value={chosenWindow}
+          options={[...windowOptions] as { value: string; label: string }[]}
+        />
       </div>
       <div class="action">
         <Button
@@ -158,20 +156,13 @@
     min-inline-size: 0;
     max-inline-size: min(24rem, 100%);
   }
-  /* The fields share a row, and the action sits on its own row under them: a button level with the
-     bottom of two labelled fields would be an action row of mixed heights. */
+  /* The two fields and the action share one row that wraps, and the action sits level with the
+     bottom of the fields. */
   .ask {
-    display: grid;
-    gap: var(--cinder-space-4);
-  }
-  .action {
-    justify-self: start;
-  }
-  .fields {
     display: flex;
     flex-wrap: wrap;
     gap: var(--cinder-space-4);
-    align-items: start;
+    align-items: end;
     min-inline-size: 0;
     max-inline-size: 100%;
   }

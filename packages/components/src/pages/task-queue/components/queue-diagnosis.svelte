@@ -161,7 +161,7 @@
 
 <div class="diagnosis" data-queue-diagnosis>
   <div class="controls">
-    <div class="pickers">
+    <div class="field">
       <SegmentedControl
         id="diagnose-type"
         label="Task types"
@@ -174,6 +174,8 @@
         <Segment value="both">Workflow and Activity</Segment>
         <Segment value="nexus">Nexus</Segment>
       </SegmentedControl>
+    </div>
+    <div class="field">
       <SegmentedControl
         id="diagnose-sampling"
         label="Observations"
@@ -182,21 +184,21 @@
         <Segment value="snapshot">One snapshot</Segment>
         <Segment value="two">Two samples</Segment>
       </SegmentedControl>
-      {#if sampling === 'two'}
-        <div class="interval">
-          <NumberInput
-            id="diagnose-interval"
-            label="Time between samples"
-            adornment="ms"
-            description="From 100 to 10,000."
-            value={interval}
-            onValueChange={(next) => (interval = next)}
-            error={problem}
-          />
-        </div>
-      {/if}
     </div>
-    <div>
+    {#if sampling === 'two'}
+      <div class="interval">
+        <NumberInput
+          id="diagnose-interval"
+          label="Time between samples"
+          adornment="ms"
+          description="From 100 to 10,000."
+          value={interval}
+          onValueChange={(next) => (interval = next)}
+          error={problem}
+        />
+      </div>
+    {/if}
+    <div class="field">
       <Button
         variant="secondary"
         size="md"
@@ -564,24 +566,17 @@
     display: grid;
     gap: var(--cinder-space-4);
   }
-  /* The pickers share a row, and the action sits on its own row under them: a button level with the
-     bottom of two labelled controls would be an action row of mixed heights. */
+  /* The task types, the observations, the interval and the action share one row that wraps, and the
+     action sits level with the bottom of the fields. */
   .controls {
-    display: grid;
-    gap: var(--cinder-space-5);
-    justify-items: start;
-    min-inline-size: 0;
-    max-inline-size: 100%;
-  }
-  .pickers {
     display: flex;
     flex-wrap: wrap;
     gap: var(--cinder-space-5);
-    align-items: start;
+    align-items: end;
     min-inline-size: 0;
     max-inline-size: 100%;
   }
-  .pickers > * {
+  .field {
     min-inline-size: 0;
     max-inline-size: 100%;
   }

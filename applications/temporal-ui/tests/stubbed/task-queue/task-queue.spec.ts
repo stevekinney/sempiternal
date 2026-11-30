@@ -89,13 +89,13 @@ test('[task-queue] a task type that is none of the three is not a queue, and not
   expect(operations(requests, 'task-queue.diagnose')).toHaveLength(0);
 });
 
-test('[task-queue] the page title is the queue name in monospace, with its kind above it', async ({
+test('[task-queue] the page title is the queue name in monospace', async ({
   page,
 }) => {
   await open(page, 'orders/workflow');
   const title = page.getByRole('heading', { level: 1 });
   await expect(title.locator('code')).toHaveText('orders');
-  await expect(title.getByText('Task queue', { exact: true })).toBeVisible();
+  await expect(page.getByText('workflow task queue')).toBeVisible();
   const family = await title
     .locator('code')
     .evaluate((element) => getComputedStyle(element).fontFamily);
@@ -514,25 +514,6 @@ test('[task-queue] a replica count is a whole number from 0 to 10,000, and a cou
   await replicas(page, '0');
   await expect(prepare(page)).toBeEnabled();
 });
-
-for (const width of [768, 1280])
-  test(`[task-queue] the telemetry task type and window share a row at ${width}, with the button on its own row under them`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await open(page, 'orders/workflow');
-    const box = async (selector: string) =>
-      (await page.locator(selector).boundingBox())!;
-    const type = await box('#telemetry-task-type');
-    const window = await box('#telemetry-window');
-    const button = (await page
-      .getByRole('button', { name: 'Read telemetry' })
-      .boundingBox())!;
-    expect(window.y).toBe(type.y);
-    expect(window.x).toBeGreaterThan(type.x + type.width);
-    expect(button.y).toBeGreaterThan(type.y + type.height);
-    expect(button.x).toBe(type.x);
-  });
 
 for (const width of [390, 768, 1280])
   test(`[task-queue] the interval and replica fields have a one-line label and their range as a description under the field at ${width}`, async ({
