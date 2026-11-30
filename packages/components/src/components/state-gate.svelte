@@ -557,7 +557,7 @@
     .loading :global(.cinder-table__header-cell--selection) {
       inline-size: 1px;
     }
-    .columns :global(.selection-column) {
+    .selection-column {
       inline-size: calc(1.125rem + 2 * var(--cinder-space-3));
     }
   }

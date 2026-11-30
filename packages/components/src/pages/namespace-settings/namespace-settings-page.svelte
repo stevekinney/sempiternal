@@ -735,9 +735,6 @@
     border-block-end: 0;
     padding-block-end: 0;
   }
-  .setting :global(p) {
-    margin: 0;
-  }
   .control {
     display: inline-flex;
     flex-wrap: wrap;
