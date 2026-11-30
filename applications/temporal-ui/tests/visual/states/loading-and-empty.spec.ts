@@ -20,7 +20,7 @@ import {
 import { hold } from '../../support/hold.ts';
 
 // The loading and the empty state of every list page, at the two viewports and in both colour
-// schemes. Each is measured for overlap and clipped text and its screenshot is kept for the
+// schemes. Each is measured for overlap and its screenshot is kept for the
 // design review. A loading page is held in flight and never released, so what is measured is the
 // placeholder; an empty page answers with nothing to list.
 

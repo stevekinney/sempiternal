@@ -15,7 +15,7 @@ import { namespaceListHandler } from '../../support/gateway-stub.ts';
 import { scrollPage } from '../../support/scroll.ts';
 
 // The plan review open in its drawer beside the list, with its row marked, in light and dark at both viewports. Measured for
-// overlap and clipped text; the screenshots are kept for the design review.
+// overlap; the screenshots are kept for the design review.
 defineVisualChecks({
   routeId: 'namespaces-plan-review',
   path: '/connections/local/namespaces',

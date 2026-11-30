@@ -18,7 +18,7 @@ export type OverlapOptions = {
    * A selector for an open panel that floats over the page by design (a non-modal popover). Only
    * the controls the panel holds are asked about overlap: what sits under the panel is covered on
    * purpose, and the panel's own contents are still measured. The other checks (sideways scroll,
-   * clipped text, charts) keep covering the whole page.
+   * charts) keep covering the whole page.
    */
   within?: string;
 };
@@ -94,35 +94,6 @@ function findProblems(options: OverlapOptions = {}): Finding[] {
     }
   }
 
-  // Text hidden on purpose for assistive technology (the visually-hidden pattern, which Cinder uses
-  // for a stacked table's header row) is clipped by design, not by a layout fault.
-  const visuallyHidden = (element: Element, style: CSSStyleDeclaration) => {
-    const rectangle = element.getBoundingClientRect();
-    return (
-      style.clip === 'rect(0px, 0px, 0px, 0px)' ||
-      style.clipPath === 'inset(50%)' ||
-      (rectangle.width <= 1 && rectangle.height <= 1)
-    );
-  };
-  for (const element of document.querySelectorAll('body *')) {
-    const style = getComputedStyle(element);
-    if (style.overflow === 'visible' || !element.textContent?.trim()) continue;
-    if (visuallyHidden(element, style)) continue;
-    const clipped =
-      element.scrollWidth > element.clientWidth + 1 &&
-      ['hidden', 'clip'].includes(style.overflowX) &&
-      style.textOverflow !== 'ellipsis';
-    if (
-      clipped &&
-      !element.hasAttribute('title') &&
-      !element.hasAttribute('aria-label')
-    ) {
-      problems.push(
-        `clipped text without a title or accessible expansion: ${describe(element)}`,
-      );
-    }
-  }
-
   for (const chart of document.querySelectorAll(
     'canvas, svg[data-chart], svg[role="img"]',
   )) {
@@ -140,7 +111,7 @@ function findProblems(options: OverlapOptions = {}): Finding[] {
   return problems;
 }
 
-/** Fails when the page scrolls sideways, controls overlap, text is clipped, or a chart is empty. */
+/** Fails when the page scrolls sideways, controls overlap, or a chart is empty. */
 export async function assertNoOverlap(
   page: Page,
   options?: OverlapOptions,

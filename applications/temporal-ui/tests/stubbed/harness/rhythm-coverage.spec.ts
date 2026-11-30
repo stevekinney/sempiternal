@@ -101,7 +101,6 @@ const registeredAs: Record<string, string> = {
 const notRouteSpecs: Record<string, string> = {
   'executions/states.spec.ts':
     'captures 55 interactive states of the Executions route, which the `executions` route spec measures for its rhythm; each capture keeps the layout assertions',
-  'harness/visually-hidden.spec.ts': 'a self-test of the harness',
   'shell/brand-alignment.spec.ts':
     'measures the shell header alignment, not a route',
   'shell/phone-scope.spec.ts': 'measures the shell scope control on a phone',

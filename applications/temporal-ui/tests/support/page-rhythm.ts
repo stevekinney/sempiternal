@@ -24,58 +24,28 @@
 //                  to what follows; a pick group's helper sits 0-8px under its options and its
 //                  options 0-8px under its legend; a control that acts on a list above it sits
 //                  within 16px of the list. Measured at 390 and 1280.
-//   R4 action rows: an action row holds only actions (a button beside a badge is metadata in an
-//                  action row), and a row of mixed-height children aligns on baseline or centre,
-//                  never `align-items: end`. Measured at 390 and 1280.
-//   R5 columns:    in a table that is a table (not stacked), no cell's text wraps while another
-//                  column of the table has 80px or more of unused width. Measured at 1280 and 1024.
-//
-//   R6 composition: one control per action (no two buttons with the same name in one block of the
-//                  page), no empty group of options (the section that offers it says why, once), and
-//                  a status badge is never followed by its own paraphrase (Running, then "still
-//                  open"): each fact is said once. Measured at 390 and 1280.
-//   R7 kinds:      an identifier that titles the page or a stacked card carries its kind, as words in
-//                  the same heading or cell (Workflow, Namespace, Workflow ID), so a bare monospace
-//                  title fails. A status badge drawn beside a title sits level with the identifier,
-//                  never with the kind line above it, and an Event number (#2) has the word Event
-//                  beside it. A table cell counts as a title only where its table is stacked (its
-//                  header clipped to 1px), because Cinder writes the title mark into every `fit`
-//                  table and a wide table's header already names the kind; that a table that must
-//                  stack does stack at 390 is held by `first-paint.spec.ts` (`table.stacked`).
-//                  Measured at 390 and 1280.
-//
-//   R8 once:       a count or an identifier shown in the rail is not shown again in the trail above
-//                  the page or in its prose, and a bare count in the rail is not the number of
-//                  items the page lists beside it ("Runs 1" beside one run). Measured at 390 and
-//                  1280.
-//
-//   R8 also holds an Event number to one place in the view: "Event #2" in a pending row and again
-//                  in a list of cited events is the same fact twice, and a citation is not an
-//                  exemption (the row that points at an event is the link, the list says its number).
-//
 //   R9 text edge:  a quiet (ghost) button or link that stands alone on its own row under a line of
 //                  text starts its label where that line's text starts, within 1px, so a button
 //                  with its own padding (Cinder's `flush` option removes it) fails. Measured at 390
 //                  and 1280, in the rail and the Timeline as in the column.
 //
 // An exemption is named and dated in `exemptions` below, and carries its reason; none is recorded now,
-// so every rule measures every part of every route. R8 also reads
-// as one fact a list's one item (the item of a list of one is the rail's value said twice, one of
-// several is a pointer), leaves out a review drawer, and leaves out the server's own words (quoted
-// or after an "error:" or "failed:" label). Those are its only exemptions, and the rail-pointer one
-// applies to the rail's counts and identifiers only: an Event number has none. The overlap check is
-// in `layout-assertions.ts`: every state is read at the top of the page in full and sets nothing
-// aside; a page read at its end is also checked there for what a docked bar covers.
+// so every rule measures every part of every route. The overlap check is in `layout-assertions.ts`:
+// every state is read at the top of the page in full and sets nothing aside; a page read at its end
+// is also checked there for what a docked bar covers.
+//
+// Only rules that measure spacing and edges are here. The owner cut every rule whose verdict reads
+// text (its content, its width, where it wraps, which font it is set in) on 2026-11-29: the
+// action-row (R4), column-wrap (R5), composition (R6), kind (R7) and said-once (R8) rules. Their
+// numbers moved with the font, and the design is read by eye as it is built.
 //
 // The check reads layout, so it runs in light only: colour does not move anything.
 
 import { expect, test, type Page } from '@playwright/test';
 import { animationsFinished } from './animation.ts';
 import { visit } from './navigation.ts';
-import { statusTones } from '../../../../packages/components/src/lib/status-tone.ts';
 
-export type RhythmRule =
-  'R1' | 'R1b' | 'R1c' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8' | 'R9';
+export type RhythmRule = 'R1' | 'R1b' | 'R1c' | 'R2' | 'R3' | 'R9';
 
 /**
  * Parts of a route that a rule does not measure yet, each named, dated and explained, so nothing is
@@ -91,93 +61,12 @@ export type RhythmExemption = {
 /** None is recorded: the Executions control area, the last part of any route, is measured by every rule. */
 export const exemptions: readonly RhythmExemption[] = [];
 
-/**
- * What each status word of the status model (`statusTones`, the one map of every word a badge
- * renders) is paraphrased as. The stem of every word in the model is derived, so a status added to
- * the model is covered without a line here; the synonyms below add the other ways to say it.
- */
-export const statusSynonyms: Readonly<Record<string, readonly string[]>> = {
-  Running: ['open', 'in progress', 'active', 'ongoing', 'executing', 'live'],
-  Started: ['begun', 'underway', 'under way'],
-  Completed: ['finished', 'done', 'succeeded', 'closed successfully'],
-  Failed: ['errored', 'did not succeed', 'unsuccessful'],
-  'Failed twice': ['errored twice', 'two failures'],
-  Terminated: ['stopped', 'ended', 'killed'],
-  Canceled: ['cancelled', 'withdrawn'],
-  'Timed out': ['expired', 'ran out of time'],
-  Paused: ['on hold', 'suspended'],
-  Healthy: ['ok', 'fine', 'working'],
-  Approved: ['accepted', 'signed off'],
-  Rejected: ['declined', 'refused'],
-  Connected: ['online', 'reachable'],
-  Disconnected: ['offline', 'cut off'],
-  Unreachable: ['cannot be reached', "can't be reached"],
-  Active: ['enabled', 'live'],
-  Draining: ['winding down'],
-  Deleting: ['being removed', 'being deleted'],
-  'Continued as new': ['restarted as a new run', 'handed on'],
-  'Heartbeat stopped': ['no heartbeat', 'stopped heartbeating'],
-  Stuck: ['not progressing', 'making no progress'],
-};
-
-const escapeForPattern = (text: string) =>
-  text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/**
- * The pattern for a word and its other forms: a word that ends in an inflection (failed, running,
- * completed) is matched as its stem plus any inflection (fail, failed, fails, failing), so a
- * sentence that opens with "Run details" is not read as a paraphrase of Running, and a word with
- * none (healthy, unknown) is matched as written.
- */
-const formsOf = (word: string) => {
-  const lower = word.toLowerCase();
-  const trimmed = lower.replace(/(ing|ed|es|s|d|e)$/, '');
-  if (trimmed === lower || trimmed.length < 3) return escapeForPattern(lower);
-  const doubled = /(.)\1$/.test(trimmed);
-  const stem = doubled ? trimmed.slice(0, -1) : trimmed;
-  const last = stem.slice(-1);
-  return `${escapeForPattern(stem)}${doubled ? `${last}?` : ''}(?:e|es|ed|d|s|ing)`;
-};
-
-/**
- * One pattern source per status word, keyed by the lower-case word: a sentence that starts with
- * the word's own stem (the first word inflected, the rest as written) or any of its synonyms, with
- * the small words people put before it ("It is still ...").
- */
-export function statusParagraphPatterns(): Record<string, string> {
-  const lead =
-    '^(?:(?:it|this|the run|the workflow|this run|this workflow)\\s+)?(?:(?:is|was|has|have|has been|are|now|still|currently|just)\\s+)*';
-  const patterns: Record<string, string> = {};
-  for (const status of Object.keys(statusTones)) {
-    const [first = '', ...rest] = status.split(' ');
-    const own = [
-      formsOf(first),
-      ...rest.map((word) => escapeForPattern(word.toLowerCase())),
-    ].join('\\s+');
-    // A synonym restates the status only when it ends the thought ("Still open", "open since
-    // 6:52"), so a button's label that opens with the same word ("Open the run") is not one.
-    const ends =
-      '(?=\\s*(?:$|[.,;:]|since\\b|for\\b|now\\b|right\\b|at\\b|until\\b|and\\b))';
-    const alternatives = [
-      `(?:${own})`,
-      ...(statusSynonyms[status] ?? []).map(
-        (phrase) =>
-          `(?:${escapeForPattern(phrase).replace(/\s+/g, '\\s+')})${ends}`,
-      ),
-    ];
-    patterns[status.toLowerCase()] =
-      `${lead}(?:${alternatives.join('|')})(?![\\w])`;
-  }
-  return patterns;
-}
-
 /** Runs in the page: every violation of the rules asked for, each with its numbers. */
 function findViolations(input: {
   rules: RhythmRule[];
   exempt: Record<string, string[]>;
-  paragraphPatterns: Record<string, string>;
 }): string[] {
-  const { rules, exempt, paragraphPatterns } = input;
+  const { rules, exempt } = input;
   const problems: string[] = [];
   const main = document.querySelector('main');
   if (main === null) return ['the page has no main element'];
@@ -428,395 +317,6 @@ function findViolations(input: {
         fail(
           'R1c',
           `the section ${describe(section)} has no content but ends ${slack}px under its own text; a section with only a description ends where the text ends`,
-        );
-    }
-  }
-
-  // R4: an action row holds only actions, and a row of mixed heights is never end-aligned.
-  if (rules.includes('R4')) {
-    const isAction = (element: Element) =>
-      element.matches(
-        'button, [role="button"], a.cinder-button, .cinder-button',
-      ) ||
-      element.querySelector(':scope > button, :scope > .cinder-button') !==
-        null;
-    const isBadge = (element: Element): boolean =>
-      element.matches(
-        '.cinder-badge, .cinder-status-badge, [data-status-badge]',
-      ) ||
-      (element.firstElementChild !== null &&
-        element.children.length === 1 &&
-        isBadge(element.firstElementChild));
-    for (const row of main.querySelectorAll('*')) {
-      const style = getComputedStyle(row);
-      if (
-        style.display !== 'flex' &&
-        style.display !== 'inline-flex' &&
-        style.display !== 'grid'
-      )
-        continue;
-      if (!visible(row) || !inColumn(row, 'R4')) continue;
-      if (row.closest('table, .cinder-table, .cinder-timeline') !== null)
-        continue;
-      const kids = stackedChildren(row);
-      if (kids.length < 2) continue;
-      const heights = new Set(
-        kids.map((kid) => Math.round(kid.getBoundingClientRect().height)),
-      );
-      if (/\bend\b|flex-end/.test(style.alignItems) && heights.size > 1)
-        fail(
-          'R4',
-          `${describe(row)} aligns children of different heights (${[...heights].join(', ')}px) with align-items: ${style.alignItems}; use baseline or centre`,
-        );
-      if (kids.some(isAction) && kids.some(isBadge))
-        fail(
-          'R4',
-          `${describe(row)} mixes an action with a badge in one row; an action row holds only actions and the badge sits with the field it describes`,
-        );
-    }
-  }
-
-  // R6: one control per action, and an empty group of options says why in words.
-  if (rules.includes('R6')) {
-    const seen = new Map<string, Element>();
-    for (const button of main.querySelectorAll('button, a.cinder-button')) {
-      if (!visible(button) || !inColumn(button, 'R6')) continue;
-      // A switch between two views of one thing (Fields and JSON on each payload) is not an action.
-      if (
-        button.closest(
-          '.cinder-segmented-control-container, [role="tablist"], [role="radiogroup"]',
-        ) !== null
-      )
-        continue;
-      // A button repeated down a table, list or card carries its row's name; the same label
-      // twice at the page's own level is two controls for one action.
-      if (
-        button.closest(
-          'tr, li, [role="row"], .cinder-grouped-list-item, .cinder-card, .cinder-callout, [role="listitem"]',
-        ) !== null
-      )
-        continue;
-      const name = (
-        button.getAttribute('aria-label') ??
-        button.textContent ??
-        ''
-      )
-        .trim()
-        .replace(/\s+/g, ' ');
-      if (name === '') continue;
-      const first = seen.get(name);
-      if (first !== undefined)
-        fail(
-          'R6',
-          `two buttons are named "${name}" (${describe(first)} and ${describe(button)}); one control per action`,
-        );
-      else seen.set(name, button);
-    }
-    for (const group of main.querySelectorAll('fieldset')) {
-      if (!visible(group) || !inColumn(group, 'R6')) continue;
-      if (group.querySelector('input, select, textarea') !== null) continue;
-      // The placeholder rows drawn while the options load are not an empty group.
-      if (group.querySelector('.cinder-skeleton, [data-skeleton]') !== null)
-        continue;
-      const legend = (group.querySelector('legend')?.textContent ?? '').trim();
-      const words = (group.textContent ?? '').trim().replace(/\s+/g, ' ');
-      fail(
-        'R6',
-        words === legend || words === ''
-          ? `the empty group ${describe(group)} has no options and says nothing about why`
-          : `the empty group ${describe(group)} is drawn with no options; a group with nothing to pick is left out, and the section that offers it says why, once`,
-      );
-    }
-  }
-
-  // R6, one fact once: a status badge is not followed by a sentence that says the same thing.
-  if (rules.includes('R6')) {
-    const paraphrases: Record<string, RegExp> = Object.fromEntries(
-      Object.entries(paragraphPatterns).map(([word, source]) => [
-        word,
-        new RegExp(source, 'i'),
-      ]),
-    );
-    const normalize = (text: string | null) =>
-      (text ?? '').trim().replace(/\s+/g, ' ');
-    for (const badge of main.querySelectorAll('[data-status-badge]')) {
-      if (!visible(badge) || !inColumn(badge, 'R6')) continue;
-      const word = normalize(badge.textContent).toLowerCase();
-      const following: string[] = [];
-      for (const start of [badge, badge.parentElement]) {
-        let next = start?.nextElementSibling ?? null;
-        for (let count = 0; next !== null && count < 2; count += 1) {
-          if (visible(next)) following.push(normalize(next.textContent));
-          next = next.nextElementSibling;
-        }
-      }
-      const paraphrase = paraphrases[word];
-      const repeated = following.find(
-        (text) =>
-          text.toLowerCase() === word ||
-          (paraphrase !== undefined && paraphrase.test(text)),
-      );
-      if (repeated !== undefined)
-        fail(
-          'R6',
-          `the status badge "${normalize(badge.textContent)}" is followed by "${repeated.slice(0, 40)}", which says it again; a fact is said once`,
-        );
-    }
-  }
-
-  // R8, one fact once across the page's regions: what the rail says is not said again in the trail
-  // above the page or in its prose, and a bare count in the rail is not the size of a list beside it.
-  if (rules.includes('R8')) {
-    const normalize = (text: string | null) =>
-      (text ?? '').trim().replace(/\s+/g, ' ');
-    const railSelector =
-      'aside:not(.cinder-callout):not(.cinder-drawer), [data-run-details]';
-    // The visible rails, and a closed "Run details" disclosure, whose rows are on the page once opened.
-    const rails = [...main.querySelectorAll(railSelector)].filter(
-      (rail) =>
-        visible(rail) &&
-        rail.parentElement?.closest(railSelector) === null &&
-        rail.closest('dialog, [role="dialog"], [inert], [hidden]') === null,
-    );
-    if (rails.length > 0) {
-      const body = main.cloneNode(true) as HTMLElement;
-      for (const rail of body.querySelectorAll(railSelector)) rail.remove();
-      for (const element of body.querySelectorAll(
-        'dialog, [role="dialog"], aside.cinder-drawer, [inert], [hidden], script, style',
-      ))
-        element.remove();
-      const elsewhere = normalize(body.textContent);
-      const singular = (word: string) =>
-        word.toLowerCase().replace(/ies$/, 'y').replace(/s$/, '');
-      const reported = new Set<string>();
-      const pattern = (token: string) =>
-        new RegExp(
-          `(?<![\\w-])${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`,
-        );
-      // Where the page says a token again, as a whole word ("orders" is not found inside
-      // "reorders" or "orders-queue"). One of several listed items that the rail points at (the
-      // rail's Current run among the runs of a chain) selects an item and does not restate it; the
-      // one item of a list of one is the same fact said twice.
-      const itemSelector =
-        'li, [role="listitem"], [role="row"], tr, .cinder-timeline-item';
-      const saidAgain = (token: string): string | undefined => {
-        const wanted = pattern(token);
-        const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          const text = normalize(node.textContent);
-          const at = wanted.exec(text)?.index;
-          if (at === undefined) continue;
-          // The server's own words, which a page marks (`data-server-text`), quotes or follows with
-          // a label ("Last error:", "Attempt 2 failed:"), are not the page's prose: an endpoint named in a handler's
-          // message is not the endpoint said again.
-          const before = text.slice(0, at);
-          const quoted = (before.match(/["“]/g)?.length ?? 0) % 2 === 1;
-          const afterLabel =
-            /\b(?:errors?|failed|failure|refused)\b[^.]*:\s/i.test(before);
-          const verbatim =
-            node.parentElement?.closest('[data-server-text]') != null;
-          if (quoted || afterLabel || verbatim) continue;
-          const item = node.parentElement?.closest(itemSelector) ?? null;
-          const siblings = item?.parentElement?.children.length ?? 0;
-          if (item !== null && siblings > 1) continue;
-          return `${node.parentElement ? describe(node.parentElement) : ''}: …${text.slice(Math.max(0, at - 24), at + token.length + 24)}…`;
-        }
-        return undefined;
-      };
-      const say = (
-        kind: string,
-        rail: Element,
-        token: string,
-        context = '',
-      ) => {
-        const key = `${kind}|${token}`;
-        if (reported.has(key)) return;
-        reported.add(key);
-        fail(
-          'R8',
-          `${kind} "${token}" is in the rail (${describe(rail)}) and again in the page's trail or prose${context === '' ? '' : ` (${context})`}; a fact is said once`,
-        );
-      };
-      for (const rail of rails) {
-        // Identifiers: a short id (…df64e9), an Event number (#2) and anything set in code.
-        const identifiers = new Set<string>();
-        for (const match of normalize(rail.textContent).matchAll(
-          /…[0-9A-Za-z]{4,}|#\d+/g,
-        ))
-          identifiers.add(match[0]);
-        for (const code of rail.querySelectorAll('code'))
-          if (normalize(code.textContent).length >= 4)
-            identifiers.add(normalize(code.textContent));
-        for (const token of identifiers) {
-          const context = saidAgain(token);
-          if (context !== undefined)
-            say('the identifier', rail, token, context);
-        }
-        // Counts: a row whose value is a bare number, against the same count said in words, and
-        // against the number of items of that name listed beside the rail.
-        for (const term of rail.querySelectorAll('dt')) {
-          const value = normalize(term.nextElementSibling?.textContent ?? '');
-          if (!/^\d+$/.test(value)) continue;
-          const label = normalize(term.textContent);
-          const noun = singular(label.split(' ').pop() ?? label);
-          const said = new RegExp(`\\b${value}\\s+${noun}(?:s|es)?\\b`, 'i');
-          if (said.test(elsewhere)) say('the count', rail, `${value} ${noun}`);
-          const listed = body.querySelectorAll(`[data-${noun}-id]`).length;
-          if (listed === Number(value))
-            say(
-              'the count',
-              rail,
-              `${label} ${value} (the page lists ${listed} ${noun}${listed === 1 ? '' : 's'})`,
-            );
-        }
-      }
-    }
-  }
-
-  // R8 (Event numbers): one Event number appears in one place in the view. A citation is not an
-  // exemption: a pending row that names its start event and a list of cited events that holds the
-  // same event say it twice.
-  if (rules.includes('R8')) {
-    const seen = new Map<string, Element>();
-    for (const number of main.querySelectorAll('code, span, a')) {
-      const text = (number.textContent ?? '').trim();
-      if (
-        number.children.length > 0 ||
-        !/^#\d+$/.test(text) ||
-        !visible(number) ||
-        number.closest('dialog, [role="dialog"], [inert], [hidden]') !== null
-      )
-        continue;
-      const first = seen.get(text);
-      if (first === undefined) seen.set(text, number);
-      else
-        fail(
-          'R8',
-          `Event ${text} is said twice in the view (${describe(first.parentElement ?? first)} and ${describe(number.parentElement ?? number)}); a fact is said once, and a citation is not an exemption`,
-        );
-    }
-  }
-
-  // R7: a title that is an identifier says what kind of thing it names.
-  if (rules.includes('R7')) {
-    // A table cell is a title only where its table is stacked (its header is out of the layout,
-    // clipped to 1px). Cinder writes `data-cinder-stack-title` into the server's HTML of every
-    // `fit` table, wide or not, and a wide table's header names the kind of its row headers. A table
-    // that wrongly fails to stack at 390 is caught by `table.stacked` in `first-paint.spec.ts`.
-    const stackedTitle = (element: Element) => {
-      const header = element.closest('table')?.querySelector(':scope > thead');
-      return header !== null && header !== undefined
-        ? header.getBoundingClientRect().width <= 1
-        : false;
-    };
-    const titles = [
-      ...main.querySelectorAll('h1, [data-cinder-stack-title]'),
-    ].filter(
-      (element) =>
-        visible(element) &&
-        inColumn(element, 'R7') &&
-        (element.tagName === 'H1' || stackedTitle(element)),
-    );
-    for (const title of titles) {
-      const words: { text: string; mono: boolean }[] = [];
-      const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const text = (node.textContent ?? '').trim();
-        const parent = node.parentElement;
-        if (text === '' || parent === null) continue;
-        // Text that is not drawn (a screen-reader label) is not a kind.
-        if (!visible(parent)) continue;
-        words.push({
-          text,
-          mono: /mono/i.test(getComputedStyle(parent).fontFamily),
-        });
-      }
-      // A kind drawn as generated content above the title (a stacked card's column label) is words
-      // too: it is in the accessibility tree and on the screen, though not in the text nodes.
-      const generated = getComputedStyle(title, '::before');
-      const generatedText = generated.content
-        .replace(/^["']|["']$/g, '')
-        .trim();
-      if (
-        generated.display !== 'none' &&
-        generatedText !== '' &&
-        !['none', 'normal'].includes(generated.content)
-      )
-        words.push({
-          text: generatedText,
-          mono: /mono/i.test(generated.fontFamily),
-        });
-      if (words.length > 0 && words.every((word) => word.mono))
-        fail(
-          'R7',
-          `${describe(title)} is an identifier with no kind beside it; say what it names (Workflow, Namespace, Activity) in words outside the monospace`,
-        );
-    }
-  }
-
-  // R7, a status badge beside a title is level with the identifier, not the kind line above it.
-  if (rules.includes('R7')) {
-    for (const status of main.querySelectorAll(
-      '[data-cinder-placement="inline"]',
-    )) {
-      const title = status
-        .closest('.cinder-page-header__title-line')
-        ?.querySelector('h1');
-      if (!title || !visible(status) || !visible(title)) continue;
-      const badge = status.getBoundingClientRect();
-      const box = title.getBoundingClientRect();
-      // On a phone the badge is drawn under the title, not beside it, and the title's own line is
-      // above it, so only a badge that shares the title's rows is measured.
-      if (badge.top >= box.bottom - 1) continue;
-      const lines: DOMRect[] = [];
-      const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const parent = node.parentElement;
-        if (
-          parent === null ||
-          !visible(parent) ||
-          (node.textContent ?? '').trim() === '' ||
-          !/mono/i.test(getComputedStyle(parent).fontFamily)
-        )
-          continue;
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        lines.push(...range.getClientRects());
-      }
-      if (lines.length === 0) continue;
-      // Level means the badge's centre is within a quarter of a line of the identifier's centre: the
-      // edge of the line box is not enough, since the kind line above it ends there.
-      const middle = badge.top + badge.height / 2;
-      if (
-        !lines.some(
-          (line) =>
-            Math.abs(middle - (line.top + line.height / 2)) <= line.height / 4,
-        )
-      )
-        fail(
-          'R7',
-          `${describe(status)} sits at y=${round(middle)}, beside the kind line and not level with the identifier (${lines.map((line) => `${round(line.top)}-${round(line.bottom)}`).join(', ')}) it describes`,
-        );
-    }
-    // An Event number is a bare identifier too: the word Event is beside it, in the same line or
-    // stacked over it.
-    for (const number of main.querySelectorAll('code, span, a')) {
-      if (
-        number.children.length > 0 ||
-        !/^#\d+$/.test((number.textContent ?? '').trim()) ||
-        !visible(number) ||
-        !inColumn(number, 'R7')
-      )
-        continue;
-      const holder = number.parentElement;
-      const words = (holder?.textContent ?? '').replace(
-        (number.textContent ?? '').trim(),
-        '',
-      );
-      if (holder === null || !/\bevent\b/i.test(words))
-        fail(
-          'R7',
-          `${describe(number)} is an Event number with no kind beside it; write Event #n`,
         );
     }
   }
@@ -1089,106 +589,6 @@ function findViolations(input: {
         );
     }
   }
-
-  // R5: no cell wraps while another column of its table has 80px or more to spare.
-  if (rules.includes('R5')) {
-    const wrapped = (cell: Element) => {
-      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-      while (walker.nextNode()) {
-        if (!(walker.currentNode.textContent ?? '').trim()) continue;
-        const range = document.createRange();
-        range.selectNodeContents(walker.currentNode);
-        const tops = new Set(
-          [...range.getClientRects()]
-            .filter((box) => box.width > 0)
-            .map((box) => Math.round(box.top / 5)),
-        );
-        if (tops.size > 1) return true;
-      }
-      return false;
-    };
-    const extent = (cell: Element) => {
-      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-      let low = Infinity;
-      let high = -Infinity;
-      while (walker.nextNode()) {
-        if (!(walker.currentNode.textContent ?? '').trim()) continue;
-        const range = document.createRange();
-        range.selectNodeContents(walker.currentNode);
-        for (const box of range.getClientRects())
-          if (box.width > 0) {
-            low = Math.min(low, box.left);
-            high = Math.max(high, box.right);
-          }
-      }
-      return high > low ? high - low : 0;
-    };
-    for (const table of main.querySelectorAll('table')) {
-      if (!visible(table) || !inColumn(table, 'R5')) continue;
-      const head = table.querySelector('thead');
-      if (
-        head === null ||
-        getComputedStyle(head).display === 'none' ||
-        head.getBoundingClientRect().height === 0 ||
-        table.hasAttribute('data-cinder-stack-card')
-      )
-        continue;
-      const headers = [...table.querySelectorAll('thead th')].filter(visible);
-      const rows = [...table.querySelectorAll('tbody tr')].filter(visible);
-      const columns = headers.map((header) => {
-        const index = [...(header.parentElement?.children ?? [])].indexOf(
-          header,
-        );
-        return [
-          header,
-          ...rows
-            .map((row) => row.children[index])
-            .filter(
-              (cell): cell is Element => cell !== undefined && visible(cell),
-            ),
-        ];
-      });
-      const inner = (cell: Element) => {
-        const style = getComputedStyle(cell);
-        return (
-          cell.getBoundingClientRect().width -
-          parseFloat(style.paddingLeft) -
-          parseFloat(style.paddingRight)
-        );
-      };
-      const live = columns.map((cells) => ({
-        width: inner(cells[0]!),
-        wrapped: cells
-          .filter(wrapped)
-          .map((cell) => (cell.textContent ?? '').trim().slice(0, 32)),
-      }));
-      const style = document.createElement('style');
-      style.textContent =
-        'table.__rhythm * { white-space: nowrap !important; }';
-      document.head.appendChild(style);
-      table.classList.add('__rhythm');
-      const natural = columns.map((cells) => Math.max(...cells.map(extent)));
-      table.classList.remove('__rhythm');
-      style.remove();
-      const caption = (table.querySelector('caption')?.textContent ?? '')
-        .trim()
-        .slice(0, 40);
-      headers.forEach((header, column) => {
-        for (const text of live[column]!.wrapped)
-          columns.forEach((_, other) => {
-            if (other === column) return;
-            const spare = round(
-              Math.max(0, live[other]!.width - natural[other]!),
-            );
-            if (spare >= 80)
-              fail(
-                'R5',
-                `in the table "${caption}", "${text}" wraps in the "${(header.textContent ?? '').trim()}" column while the "${(headers[other]!.textContent ?? '').trim()}" column has ${spare}px unused`,
-              );
-          });
-      });
-    }
-  }
   return problems;
 }
 
@@ -1207,7 +607,6 @@ export async function assertPageRhythm(
   const problems = await page.evaluate(findViolations, {
     rules,
     exempt,
-    paragraphPatterns: statusParagraphPatterns(),
   });
   expect(
     problems,
@@ -1226,17 +625,17 @@ export const rhythmViewports: readonly {
     width: 390,
     height: 844,
     touch: true,
-    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R6', 'R7', 'R8', 'R9'],
+    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R9'],
   },
   {
     width: 1280,
     height: 800,
     touch: false,
-    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9'],
+    rules: ['R1', 'R1b', 'R1c', 'R2', 'R3', 'R9'],
   },
   // At 1024 the layouts that stack a rail under the content (the workflow chain's) do so, so the
   // rail's step is measured here as well as at 390.
-  { width: 1024, height: 800, touch: false, rules: ['R1b', 'R5'] },
+  { width: 1024, height: 800, touch: false, rules: ['R1b'] },
 ];
 
 export type PageRhythmOptions = {
@@ -1248,7 +647,7 @@ export type PageRhythmOptions = {
   ready?: (page: Page) => Promise<void>;
 };
 
-/** The rhythm checks for a route: R1, R2 and R3 at 390 and 1280, and R5 at 1280 and 1024. */
+/** The rhythm checks for a route: R1, R1c, R2, R3 and R9 at 390 and 1280, and R1b at 390, 1024 and 1280. */
 export function definePageRhythmChecks({
   routeId,
   path,

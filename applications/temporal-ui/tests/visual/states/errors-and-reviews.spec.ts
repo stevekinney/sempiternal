@@ -30,7 +30,7 @@ import { scrollPage } from '../../support/scroll.ts';
 
 // The states the other visual files leave out: the workflow chain loading, not found and failed,
 // the namespaces and command journal failures, and the Nexus endpoints plan review. Each is
-// measured for overlap and clipped text, and its screenshot is kept for the design review.
+// measured for overlap, and its screenshot is kept for the design review.
 
 const refuse = (
   code: string,
