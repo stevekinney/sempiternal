@@ -380,6 +380,10 @@ test('[workers] a stacked card puts the label of a count over a meter on the cou
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, workerHandlers());
+  // The rows arrive after the registry is read, and the table draws its stacked card once it has
+  // hydrated, so the card is measured once both have happened.
+  await expect(table(page).getByRole('row').nth(1)).toContainText('billing-7');
+  await expect(table(page)).toHaveAttribute('data-cinder-stack-card', 'true');
   const measured = await page.evaluate(() => {
     const row = [
       ...document.querySelectorAll(
