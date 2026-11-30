@@ -478,17 +478,12 @@ test('[run-frame] while the run is being read the frame is already there: its ti
   }
 });
 
-test('[run-frame] no run tab is drawn by the placeholder any more, and a page that is not built names itself in a sentence, with no group prefix and no raw route template', async ({
+// Every page of the design is built now, so no route reaches the placeholder any more; the sentence
+// it names an unbuilt page with is read in the unbuilt route's own component test.
+test('[run-frame] no run tab is drawn by the placeholder any more', async ({
   page,
 }) => {
   await openActions(page, { run: scenarios.open });
   await expect(page.locator('[data-run-actions]')).toBeVisible();
   await expect(page.locator('[data-route-status="unbuilt"]')).toHaveCount(0);
-  await visit(page, '/connections/local/namespaces/default/deployments');
-  const placeholder = page.locator('[data-route-status="unbuilt"]');
-  await expect(placeholder).toContainText(
-    'Deployments is part of the design and has a place in the navigation, but its page has not been built.',
-  );
-  await expect(placeholder).not.toContainText('Run:');
-  await expect(placeholder.locator('code')).toHaveCount(0);
 });
