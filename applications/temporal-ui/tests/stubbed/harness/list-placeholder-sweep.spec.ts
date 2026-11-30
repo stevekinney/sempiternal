@@ -53,9 +53,7 @@ test('the sweep fails, naming the width, where a header has moved by more than 2
 
 test('the sweep fails where the list is taller loaded than it was loading', () => {
   const taller = same.map((held) =>
-    held.width === 960
-      ? { ...held, loaded: measure({ height: 202 }) }
-      : held,
+    held.width === 960 ? { ...held, loaded: measure({ height: 202 }) } : held,
   );
   expect(() => expectSweepHeld(taller)).toThrow(/960px: the list is 145px/);
 });

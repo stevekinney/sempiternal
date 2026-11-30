@@ -7,6 +7,7 @@ import {
 } from '../../support/layout-assertions.ts';
 import { scrollPage } from '../../support/scroll.ts';
 import {
+  touchCheckTitle,
   touchCheckTitles,
   touchViewports,
 } from '../../support/touch-targets.ts';
@@ -214,6 +215,22 @@ test('the chart check fails for a chart with no text alternative', async ({
 
 // The 768 captures are read in both colour schemes before a design review is written, so every route
 // that is measured for touch produces the tablet in light and in dark, as it does the phone.
+// The title of a check is built from its screen and scheme directly, so a new screen or scheme whose
+// description ends the same way cannot be given another's title. Negative control: two screens that
+// differ only in height, and two schemes, each get their own.
+test('a touch check takes its title from its own screen and scheme', () => {
+  const titles = [
+    touchCheckTitle('workers', { width: 390, height: 844 }, 'light'),
+    touchCheckTitle('workers', { width: 390, height: 900 }, 'light'),
+    touchCheckTitle('workers', { width: 390, height: 844 }, 'dark'),
+    touchCheckTitle('workers', { width: 1390, height: 844 }, 'light'),
+  ];
+  expect(new Set(titles).size).toBe(titles.length);
+  expect(titles[3]).toContain('1390x844 in light');
+  expect(touchCheckTitles('workers')).toContain(titles[0]);
+  expect(touchCheckTitles('workers')).not.toContain(titles[1]);
+});
+
 test('the touch checks capture the 768 tablet in light and in dark, as they do the phone', () => {
   const schemes = (name: string) =>
     touchViewports.find((viewport) => viewport.name === name)?.schemes;

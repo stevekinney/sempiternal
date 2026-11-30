@@ -233,13 +233,14 @@ test('[harness] R7 reads a table cell as a title only where its table is stacked
   await browser.setViewportSize({ width: 1280, height: 800 });
   await browser.setContent(wide);
   await assertPageRhythm(browser, ['R7']);
-  // Negative control: the filter is what lets the wide table pass. A wide table whose header is
-  // clipped (stacked) with the same cell fails, so the narrowing cannot hide a stacked bare id.
+  // Negative control: the table's form is what lets the wide table pass, not the screen's width. A
+  // table whose header is clipped (stacked) inside this 1280px screen, as a table in a narrow column
+  // is, fails with the same cell, so the narrowing cannot hide a stacked bare id on a wide screen.
   await browser.setContent(
-    stacked('<code style="font-family:monospace">m3-slice-demo</code>'),
+    stacked('<code style="font-family:monospace">m3-wide-demo</code>'),
   );
   await expect(assertPageRhythm(browser, ['R7'])).rejects.toThrow(
-    /identifier with no kind/,
+    /"m3-wide-demo" is an identifier with no kind/,
   );
 });
 
