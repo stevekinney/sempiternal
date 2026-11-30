@@ -80,13 +80,6 @@
       overflow: clip visible;
     }
 
-    /* A cell clips what overflows it, and a finger-tall link in a row exactly 44px tall is the cell's
-       own height, give or take the fraction a row's position falls on, so the clip cut a half pixel
-       off its hit area. A pixel or two of clip margin lets the box show past the cell's edge. */
-    .cinder-table__cell {
-      overflow-clip-margin: 2px;
-    }
-
     .cinder-payload-inspector__toggle {
       min-block-size: 44px;
     }
