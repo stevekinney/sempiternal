@@ -614,9 +614,6 @@
     display: grid;
     gap: var(--cinder-space-5);
   }
-  .head :global(.cinder-description-list) {
-    padding-inline: 0;
-  }
   .head {
     display: grid;
     gap: var(--cinder-space-4);
