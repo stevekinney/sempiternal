@@ -81,6 +81,22 @@
       overflow: clip visible;
     }
 
+    /* A cell clips what overflows it, and a finger-tall link in a row exactly 44px tall is the cell's
+       own height, give or take the fraction a row's position falls on, so the clip cut a half pixel
+       off its hit area. A pixel or two of clip margin lets the box show past the cell's edge. */
+    .cinder-table__cell {
+      overflow-clip-margin: 2px;
+    }
+
+    /* The clip ends where the text ends, so a copy control at the end of a cell's text has the
+       sideways reach Cinder draws past it cut off at its own edge. Padding takes the clip 16px past
+       the text, and the negative margin takes that room back out of the layout, so the control is
+       reached from both sides and the text wraps and ends where it did. */
+    .cinder-table__cell-text {
+      padding-inline-end: 16px;
+      margin-inline-end: -16px;
+    }
+
     .cinder-payload-inspector__toggle {
       min-block-size: 44px;
     }
@@ -124,17 +140,35 @@
        state is a control, not a word in a sentence. Padding makes its box as tall as a finger needs
        (the line's own height counts toward the 44px) and a minimum width keeps a short word
        reachable. Negative margins take the padding back out of the layout, so the hit area grows
-       and the page does not: a row of a table or a list is already further apart than the reach. */
+       and the page does not: a row of a table or a list is already further apart than the reach.
+       `data-finger-link` marks a link that stands beside other controls on a line of its own (the
+       payload's Event link). */
     .cinder-table__cell a:not(.cinder-button, .cinder-table__cell-title a),
     .cinder-description-list__definition a:not(.cinder-button),
     .cinder-breadcrumbs__link,
-    .cinder-empty-state-action a.cinder-link {
+    .cinder-empty-state-action a.cinder-link,
+    a[data-finger-link] {
       --_touch-pad: max(0px, calc((44px - 1lh) / 2));
       display: inline-block;
       max-inline-size: 100%;
       min-inline-size: 44px;
       padding-block: var(--_touch-pad);
       margin-block: calc(-1 * var(--_touch-pad));
+    }
+
+    /* A link in a table cell or a description value is exactly a finger tall, whatever its text is
+       set in. The padded box above is the line box plus the padding, and a line that holds an
+       identifier in the monospace face is a pixel taller than `1lh` under another font's metrics,
+       so the links of two rows 44px apart overlapped by that pixel. A flex box of
+       `min-block-size: 44px` is 44px and centres the line in it, under any font. */
+    .cinder-table__cell a:not(.cinder-button, .cinder-table__cell-title a),
+    .cinder-description-list__definition a:not(.cinder-button),
+    a[data-finger-link] {
+      display: inline-flex;
+      align-items: center;
+      box-sizing: border-box;
+      min-block-size: 44px;
+      padding-block: 0;
     }
 
     /* Cinder's hit area for a copy control reaches 16px past its box, and Cinder's stacked row
