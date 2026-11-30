@@ -375,7 +375,7 @@ for (const viewport of [
   });
 }
 
-test('[workers] a stacked card puts the label of a count over a meter on the count, and sets one meter apart from the next', async ({
+test("[workers] a stacked card puts each label on its value's first line, and sets one meter apart from the next", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -389,7 +389,7 @@ test('[workers] a stacked card puts the label of a count over a meter on the cou
       ...document.querySelectorAll(
         '[data-state-gate] .cinder-table__body .cinder-table__row',
       ),
-    ].find((candidate) => candidate.querySelector('[data-label-first-line]'));
+    ].find((candidate) => candidate.querySelector('.cinder-meter__track'));
     const cells = [...(row?.querySelectorAll('.cinder-table__cell') ?? [])];
     const byLabel = (label: string) =>
       cells.find(
@@ -398,10 +398,11 @@ test('[workers] a stacked card puts the label of a count over a meter on the cou
     const workflow = byLabel('Workflow slots');
     const activity = byLabel('Activity slots');
     const status = byLabel('Status');
+    const resources = byLabel('CPU and memory');
     const align = (cell: Element | undefined) =>
       cell === undefined ? undefined : getComputedStyle(cell).alignItems;
     // The browser's own spelling of a value, read from an element it is set on, because a browser
-    // may serialise `flex-start` under another name (Chrome 159 reads it back as `flow-start`).
+    // may serialise a keyword under another name (Chrome 159 reads `flex-start` back as `flow-start`).
     const spelled = (value: string) => {
       const probe = document.createElement('div');
       probe.style.alignItems = value;
@@ -416,30 +417,25 @@ test('[workers] a stacked card puts the label of a count over a meter on the cou
       cell?.querySelector('.cinder-meter__track')?.getBoundingClientRect();
     return {
       coarse: matchMedia('(pointer: coarse)').matches,
-      workflow: align(workflow),
-      activity: align(activity),
-      status: align(status),
+      cells: [workflow, activity, status, resources].map(align),
       center: spelled('center'),
-      start: spelled('flex-start'),
+      baseline: spelled('baseline'),
       workflowBar: bar(workflow)?.bottom,
       activityTop: activity?.getBoundingClientRect().top,
     };
   });
-  // A slot's label is never centred between the count and the meter, where it would read as the
-  // label of the meter's line.
-  expect(measured.workflow).not.toBe(measured.center);
-  expect(measured.activity).not.toBe(measured.center);
+  expect(measured.cells).toHaveLength(4);
+  // No label is centred between the lines of a value of two (a count over its meter, a state over
+  // its heartbeat), where it would read as the label of the line under it.
+  for (const cell of measured.cells) expect(cell).not.toBe(measured.center);
   if (measured.coarse) {
-    // Under a finger a link is 44px tall, and the shell centres each label on its value, so a slot
-    // says its label belongs on the first line instead. Negative control: the Status cell, which
-    // does not say so, is centred, so the slot's alignment is the slot rule's doing.
-    expect(measured.status).toBe(measured.center);
-    expect(measured.workflow).toBe(measured.start);
-    expect(measured.activity).toBe(measured.start);
+    // Under a finger a link is 44px tall, and the shell sets every label on its value's first
+    // baseline: the words of a link, the count over a meter, the state before its heartbeat.
+    for (const cell of measured.cells) expect(cell).toBe(measured.baseline);
     // The two spellings differ, so the comparison above cannot pass by reading one value twice.
-    expect(measured.start).not.toBe(measured.center);
+    expect(measured.baseline).not.toBe(measured.center);
   }
-  // (Under a mouse no link is a finger tall and no rule centres a label, so every label sits at the
+  // (Under a mouse no link is a finger tall and no rule moves a label, so every label sits at the
   // top of its cell, on the first line of its value.)
   // The meter closes one row and the next row starts a space below it, more than the 4px Cinder
   // leaves between two fields of a card.

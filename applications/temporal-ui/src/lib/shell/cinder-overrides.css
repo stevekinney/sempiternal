@@ -184,24 +184,17 @@
       padding-inline-end: var(--cinder-space-2);
     }
 
-    /* The label shares the value's centre line, or its first line when the value has several. The
-       card form is the table's own container's, so these two rules follow the card hook and not
-       the width of the screen (a card stands beside an open review on a wide screen too). */
+    /* A stacked label sits on its value's first line of text: a value of two lines (a badge over a
+       heartbeat, a count over its meter) keeps its label on the first, not centred between the two
+       where it reads as the label of the line under it, and a finger-tall link keeps its label on
+       its words. One rule says so for every value, so no value has to mark itself. The card form
+       is the table's own container's, so the rule follows the card hook and not the width of the
+       screen (a card stands beside an open review on a wide screen too). Under a mouse no link is
+       a finger tall, and a label sits at the top of its cell, on the same first line. */
     .cinder-table[data-cinder-stack-card]
       .cinder-table__body
       .cinder-table__cell[data-cinder-stack-label] {
-      align-items: center;
-    }
-
-    /* A value of two lines or more (a count over its meter) has its label on the first line, not
-       between the two, which read as the label of the line under it. The value says so with
-       `data-label-first-line`. */
-    .cinder-table[data-cinder-stack-card]
-      .cinder-table__body
-      .cinder-table__cell[data-cinder-stack-label]:has(
-        [data-label-first-line]
-      ) {
-      align-items: flex-start;
+      align-items: baseline;
     }
 
     /* Fields of a stacked card, and the rows of a description list, sit about 24px apart. A link

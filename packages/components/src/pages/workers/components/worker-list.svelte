@@ -83,7 +83,7 @@
 
 {#snippet slotCell(slots: Slots | undefined, label: string)}
   {#if slots}
-    <span class="slot" data-label-first-line>
+    <span class="slot">
       <Text variant="caption" as="span">
         {slots.used} of {slots.used + slots.available}
       </Text>
@@ -289,7 +289,7 @@
             <IdentityLine identity={worker.identity} />
           </span>
         {:else if key === 'state'}
-          <span class="stack">
+          <span class="stack phrases">
             <StatusBadge
               word={worker.state}
               tone={worker.state === 'Running' ? 'success' : undefined}
@@ -321,7 +321,7 @@
             )}{:else}<span class="muted" aria-label="Not reported">—</span>{/if}
         {:else if key === 'resources'}
           {#if worker.capacity && (worker.cpu !== undefined || worker.memory !== undefined)}
-            <span class="stack">
+            <span class="stack phrases">
               <span>
                 {worker.cpu === undefined
                   ? 'CPU not reported'
@@ -378,6 +378,17 @@
   @container cinder-table not (min-width: 640px) {
     .slot {
       padding-block-end: var(--cinder-space-2);
+    }
+    /* A card's value has the room of a line, so a worker's state and its heartbeat, and its CPU and
+       its memory, share one line where they fit. The second phrase moves to its own line whole when
+       it does not, and the label stays on the first. A table's column is narrow, so there they
+       stand one over the other. */
+    .phrases {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: var(--cinder-space-2);
+      row-gap: var(--cinder-space-1);
     }
   }
   /* The heartbeat is two phrases that each stay whole, so the line breaks between `Last heartbeat` and
