@@ -95,6 +95,10 @@ const registeredAs: Record<string, string> = {
   'task-queues': 'task-queues',
   'task-queue': 'task-queue',
   workers: 'workers',
+  'deployment-list': 'deployment list',
+  deployments: 'deployment current',
+  'namespace-settings': 'namespace settings',
+  'domain-view': 'domain view waiting',
 };
 
 /** Visual specs that register nothing of their own, each with the reason it is not a route spec. */
