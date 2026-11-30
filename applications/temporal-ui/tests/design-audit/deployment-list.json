@@ -1,0 +1,16 @@
+{
+  "rows": {
+    "deployment-list#layout": {
+      "test": "[deployments] has no layout problems on the list and on the deployment route"
+    },
+    "deployment-list#a-server-without-worker-versioning": {
+      "test": "[deployments] a server without Worker Versioning says so and offers its code"
+    },
+    "deployment-list#a-deployment-ramping-a-new-version": {
+      "test": "[deployments] lists each deployment with its current, ramping and draining versions, and links its name to a build"
+    },
+    "deployment-list#no-deployments-yet": {
+      "test": "[deployments] an empty list says there are no deployments yet, and a refused list renders the reason"
+    }
+  }
+}

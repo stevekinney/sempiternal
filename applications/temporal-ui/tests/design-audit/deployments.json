@@ -1,0 +1,25 @@
+{
+  "rows": {
+    "deployments#layout": {
+      "test": "[deployments] has no layout problems on the list and on the deployment route"
+    },
+    "deployments#a-write-rejected-because-the-conflict-token-is": {
+      "test": "[deployments] a write rejected because the conflict token is stale says so, reads the deployment again and sends the new token next"
+    },
+    "deployments#a-version-still-draining-which-cannot-be-deleted": {
+      "test": "[deployments] a draining version is not deletable, shows its pinned runs and links to Executions with the exact filter"
+    },
+    "deployments#a-deployment-managed-by-another-identity": {
+      "test": "[deployments] a deployment managed by another identity says its ramp is set there"
+    },
+    "deployments#a-pinned-run-count-that-lags-because-it": {
+      "test": "[deployments] a pinned count comes from Visibility, which can lag the server, and the table says so"
+    },
+    "deployments#an-action-held-back-by-a-capability-result": {
+      "test": "[deployments] an action held back by a capability result renders its reason instead of the control working"
+    },
+    "deployments#version-cannot-be-deleted-yet": {
+      "test": "[deployments] a version that cannot be deleted yet says why, with the pinned runs and a link to them"
+    }
+  }
+}
