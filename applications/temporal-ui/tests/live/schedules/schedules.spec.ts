@@ -23,7 +23,18 @@ test('[schedules] a live scratch schedule is listed, triggered, deleted through 
     const call = await gatewayFor(page, request, baseURL ?? '', 'live');
     // A paused scratch schedule, made through the fixture package, never starts a run by itself.
     const { scheduleId } = await scratch.createSchedule('schedule');
-    expect(await listedSchedules(call, 'default')).toContain(scheduleId);
+    // Temporal's schedule listing is visibility-backed, so a new schedule joins it a moment after
+    // the create is accepted, not at that moment: the same ceiling the delete below polls under.
+    await expect
+      .poll(
+        async () =>
+          (await listedSchedules(call, 'default')).includes(scheduleId),
+        {
+          intervals: [250],
+          timeout: 15_000,
+        },
+      )
+      .toBe(true);
 
     // It is listed, with its state and its own page.
     await visit(page, `${base}/schedules`);
