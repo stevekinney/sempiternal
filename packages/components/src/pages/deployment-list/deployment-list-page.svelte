@@ -175,11 +175,13 @@
             </Badge>{:else}<span class="muted">{deployment.current}</span>{/if}
         {:else if key === 'ramping'}
           {#if deployment.ramping}
+            {#snippet ramp()}<span>
+                <code>{deployment.ramping?.build}</code> at {deployment.ramping
+                  ?.percentage}%
+              </span>{/snippet}
             {#if deployment.rampHref}<Link href={deployment.rampHref}>
-                <code>{deployment.ramping.build}</code> at {deployment.ramping
-                  .percentage}%
-              </Link>{:else}<code>{deployment.ramping.build}</code> at {deployment
-                .ramping.percentage}%{/if}
+                {@render ramp()}
+              </Link>{:else}{@render ramp()}{/if}
           {:else}<span class="muted">None</span>{/if}
         {:else if deployment.unread !== undefined}
           <span class="muted">Not reported</span>

@@ -108,7 +108,7 @@
       <Badge size="sm">{sizeText(payload.bytes)}</Badge>
       {#if eventHref !== undefined}
         <Link href={eventHref} data-finger-link>
-          Event <code>#{payload.eventId}</code>
+          <span>Event <code>#{payload.eventId}</code></span>
         </Link>
       {/if}
     </div>

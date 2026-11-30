@@ -91,10 +91,13 @@
     /* The clip ends where the text ends, so a copy control at the end of a cell's text has the
        sideways reach Cinder draws past it cut off at its own edge. Padding takes the clip 16px past
        the text, and the negative margin takes that room back out of the layout, so the control is
-       reached from both sides and the text wraps and ends where it did. */
+       reached from both sides and the text wraps and ends where it did. A fit table caps the text's
+       box at its cell's width (`max-inline-size: 100%`), which would leave the padding inside that
+       cap and cut the text 16px short with an ellipsis, so the cap is raised by the same 16px. */
     .cinder-table__cell-text {
       padding-inline-end: 16px;
       margin-inline-end: -16px;
+      max-inline-size: calc(100% + 16px);
     }
 
     .cinder-payload-inspector__toggle {
@@ -181,29 +184,32 @@
       padding-inline-end: var(--cinder-space-2);
     }
 
+    /* The label shares the value's centre line, or its first line when the value has several. The
+       card form is the table's own container's, so these two rules follow the card hook and not
+       the width of the screen (a card stands beside an open review on a wide screen too). */
+    .cinder-table[data-cinder-stack-card]
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-stack-label] {
+      align-items: center;
+    }
+
+    /* A value of two lines or more (a count over its meter) has its label on the first line, not
+       between the two, which read as the label of the line under it. The value says so with
+       `data-label-first-line`. */
+    .cinder-table[data-cinder-stack-card]
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-stack-label]:has(
+        [data-label-first-line]
+      ) {
+      align-items: flex-start;
+    }
+
     /* Fields of a stacked card, and the rows of a description list, sit about 24px apart. A link
        between two non-links takes its padding back out of the layout as above, but where the next
        or the previous row holds a link too, the two reaches would overlap, so those links take
        their room and the card grows (a loading placeholder holds the taller card with `row` in the
-       state gate's table shape). The label shares the value's centre line, or its first line when the value has several. */
+       state gate's table shape). */
     @media (max-width: 639.98px) {
-      .cinder-table[data-cinder-stack-card]
-        .cinder-table__body
-        .cinder-table__cell[data-cinder-stack-label] {
-        align-items: center;
-      }
-
-      /* A value of two lines or more (a count over its meter) has its label on the first line, not
-         between the two, which read as the label of the line under it. The value says so with
-         `data-label-first-line`. */
-      .cinder-table[data-cinder-stack-card]
-        .cinder-table__body
-        .cinder-table__cell[data-cinder-stack-label]:has(
-          [data-label-first-line]
-        ) {
-        align-items: flex-start;
-      }
-
       .cinder-table__cell:has(a):has(+ .cinder-table__cell a)
         a:not(.cinder-button, .cinder-table__cell-title a),
       .cinder-table__cell:has(a)

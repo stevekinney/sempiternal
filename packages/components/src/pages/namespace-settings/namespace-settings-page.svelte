@@ -758,13 +758,13 @@
   .muted {
     color: var(--cinder-text-muted);
   }
-  /* A trigger wraps between its words, never inside an identifier. */
+  /* A trigger's condition is a whole expression, not an identifier, so it wraps at its spaces and,
+     where one word is wider than the card, inside it: it is never cut by the card's edge. */
   .trigger {
     display: inline;
   }
   .trigger code {
-    white-space: nowrap;
-    overflow-wrap: normal;
-    word-break: keep-all;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 </style>
