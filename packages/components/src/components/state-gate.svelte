@@ -479,12 +479,6 @@
   .gate:empty {
     display: none;
   }
-  /* Cinder centres an empty state's title and sentence but ends its action row at the trailing edge
-     of the words' measure, so a lone action sits right of centre under centred words. The action is
-     centred with them (gap-empty-state-action). */
-  .gate :global(.cinder-empty-state-action) {
-    justify-content: center;
-  }
   /* The placeholder table is measured by its own width, not the screen's: the shell's sidebar
      takes room from the column at 900px and wider, so a table is stacked at a screen as wide as 1100px,
      and a media query on the screen would draw the wide row for a stacked table. Cinder stacks the

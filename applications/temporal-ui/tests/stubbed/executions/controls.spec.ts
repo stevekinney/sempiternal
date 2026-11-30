@@ -357,7 +357,7 @@ test.describe('on a wide screen', () => {
     expect(edge.panelTop).toBeGreaterThanOrEqual(edge.queryBottom);
   });
 
-  test('[executions] an empty state centres its action under its words, first use and filtered alike', async ({
+  test('[executions] an empty state starts its action on the edge of its words, first use and filtered alike', async ({
     page,
   }) => {
     await open(
@@ -371,9 +371,7 @@ test.describe('on a wide screen', () => {
     const action = await box(
       state.getByRole('button', { name: 'Start workflow' }),
     );
-    expect(
-      Math.abs(title.x + title.width / 2 - (action.x + action.width / 2)),
-    ).toBeLessThan(2);
+    expect(Math.abs(title.x - action.x)).toBeLessThan(2);
     // A query that matches nothing is the same state with its own words and its own action.
     await visit(page, withQuery("WorkflowType = 'ghost'"));
     const filtered = page.locator(
@@ -385,9 +383,7 @@ test.describe('on a wide screen', () => {
     const clear = await box(
       filtered.getByRole('button', { name: 'Clear filters' }),
     );
-    expect(
-      Math.abs(heading.x + heading.width / 2 - (clear.x + clear.width / 2)),
-    ).toBeLessThan(2);
+    expect(Math.abs(heading.x - clear.x)).toBeLessThan(2);
   });
 
   test('[executions] the control area is a budget: the table starts 240px or less from the top of the viewport', async ({
