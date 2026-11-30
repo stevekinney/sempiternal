@@ -7,6 +7,7 @@ import {
 } from '../../support/gateway-stub.ts';
 import { visit, reload } from '../../support/navigation.ts';
 import { attentionStub, calmState } from '../../fixtures/attention/stubs.ts';
+import { quietSettingsHandlers } from '../../fixtures/namespace-settings/namespace-settings.ts';
 import {
   baseHandlers,
   orders,
@@ -45,6 +46,8 @@ const base = '/connections/local/namespaces/default';
 
 test.beforeEach(async ({ page }) => {
   await installGatewayStub(page, {
+    // Namespace settings is built, so the page reads what it reads: a namespace with nothing custom.
+    ...quietSettingsHandlers(),
     // Attention is built, so choosing it reads what that page reads.
     ...attentionStub(calmState()),
     ...namespaceListHandler(['default', 'orders']),

@@ -38,6 +38,7 @@ const values: Record<string, string> = {
   taskQueue: 'orders',
   taskType: 'workflow',
   workerInstanceKey: 'worker-1',
+  workflowType: 'approval',
 };
 const resolve = (pattern: string) =>
   pattern.replace(/:([A-Za-z]+)/g, (_, name: string) => {
@@ -56,12 +57,7 @@ for (const route of manifest.routes) {
   patterns.add(route.pattern);
   if (route.listPattern !== undefined) patterns.add(route.listPattern);
 }
-// A page of the design the application has not built is a built route too: its placeholder sits in
-// the same shell.
-const paths = [
-  ...[...patterns].map(resolve),
-  '/connections/local/namespaces/default/settings',
-];
+const paths = [...patterns].map(resolve);
 
 type Layout = {
   rail: boolean;

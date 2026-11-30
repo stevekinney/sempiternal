@@ -3,6 +3,7 @@ import {
   installGatewayStub,
   namespaceListHandler,
 } from '../../support/gateway-stub.ts';
+import { quietSettingsHandlers } from '../../fixtures/namespace-settings/namespace-settings.ts';
 import { visit } from '../../support/navigation.ts';
 
 // The built application, not only the dev server, must order the cascade layers so that
@@ -10,8 +11,11 @@ import { visit } from '../../support/navigation.ts';
 test('[shell] the built stylesheets order the layers cinder.tokens to cinder.utilities and then app.overrides', async ({
   page,
 }) => {
-  await installGatewayStub(page, namespaceListHandler(['default']));
-  // An unbuilt route, so the page reads nothing beyond the namespace list the shell stubs.
+  await installGatewayStub(page, {
+    ...quietSettingsHandlers(),
+    ...namespaceListHandler(['default']),
+  });
+  // A page that reads only what the stub above answers: the namespace list and the empty settings.
   await visit(page, '/connections/local/namespaces/default/settings');
   const appearance = await page.evaluate(() => {
     const names: string[] = [];

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { installConnectionsStub } from '../../fixtures/connections/stub.ts';
+import { quietSettingsHandlers } from '../../fixtures/namespace-settings/namespace-settings.ts';
 import { visit } from '../../support/navigation.ts';
 
 // The prototype's drawer is a titled "Pages" panel with a close button, 44 px rows and the list
@@ -14,7 +15,10 @@ test.describe('390 px', () => {
   test('[shell] the open drawer is titled, closes with its own button, and keeps 44 px rows', async ({
     page,
   }) => {
-    await installConnectionsStub(page, { local: { namespaces: ['default'] } });
+    // Namespace settings is built, so the page reads what it reads, and this stub answers it.
+    await installConnectionsStub(page, {
+      local: { namespaces: ['default'], extra: quietSettingsHandlers() },
+    });
     await visit(page, '/connections/local/namespaces/default/settings');
     await page.getByRole('button', { name: 'Pages' }).click();
     const drawer = page.getByRole('dialog', { name: 'Pages' });

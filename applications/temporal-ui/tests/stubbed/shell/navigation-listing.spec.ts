@@ -6,6 +6,7 @@ import {
   namespaceListHandler,
 } from '../../support/gateway-stub.ts';
 import { queueHandlers } from '../../fixtures/task-queue/task-queue.ts';
+import { quietSettingsHandlers } from '../../fixtures/namespace-settings/namespace-settings.ts';
 import { visit } from '../../support/navigation.ts';
 
 // The navigation shows only the level the person is on, and every row it shows can be opened: it
@@ -19,7 +20,11 @@ async function navigationOf(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await installGatewayStub(page, namespaceListHandler(['default']));
+  await installGatewayStub(page, {
+    // Namespace settings is built, so the page reads what it reads, and this stub answers it.
+    ...quietSettingsHandlers(),
+    ...namespaceListHandler(['default']),
+  });
 });
 
 test('[shell] inside a namespace the menu lists that namespace pages and a way back up, and nothing else', async ({
