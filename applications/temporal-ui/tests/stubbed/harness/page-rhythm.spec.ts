@@ -40,6 +40,26 @@ test('[harness] R2 fails on a label above a group that is inset from the heading
   );
 });
 
+test('[harness] R2 reads a stacked title that starts with a generated label from the label', async ({
+  page: browser,
+}) => {
+  // The label is generated content, which a range over the title's nodes cannot see: the title's
+  // own text starts past the label column, and the row starts where the label does.
+  const card = (inset: string) =>
+    page(
+      `<style>th[data-cinder-stack-title]::before{content:'Worker';float:left;inline-size:104px;margin-inline-end:12px}</style>` +
+        `<div class="cinder-table-scroll"><table data-cinder-stack-card style="border-spacing:0"><tbody class="cinder-table__body"><tr>` +
+        `<th class="cinder-table__cell" data-cinder-stack-title style="padding:0;padding-inline-start:${inset};text-align:start;font-weight:normal"><code>billing-7</code></th>` +
+        `</tr></tbody></table></div>`,
+    );
+  await browser.setContent(card('0px'));
+  await assertPageRhythm(browser, ['R2']);
+  await browser.setContent(card('16px'));
+  await expect(assertPageRhythm(browser, ['R2'])).rejects.toThrow(
+    /start their text at 32px/,
+  );
+});
+
 test('[harness] R3 fails on a description 12px under its control', async ({
   page: browser,
 }) => {

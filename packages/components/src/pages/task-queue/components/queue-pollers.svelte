@@ -4,7 +4,7 @@
   // A queue nothing polls says so in one sentence and names the last worker the registry knew.
   import { Badge, Link, Section } from '@lostgradient/cinder';
   import FitTable from '../../../components/fit-table.svelte';
-  import IdentityLine from '../../../components/identity-line.svelte';
+  import WorkerTitle from '../../../components/worker-title.svelte';
   import ReadFailure from '../../../components/read-failure.svelte';
   import type { OperationError } from 'temporal-web';
   import { getTemporalUiHost } from '../../../host/context.js';
@@ -73,7 +73,6 @@
             label: 'Worker',
             rowHeader: true,
             custom: true,
-            identifier: true,
           },
           { key: 'build', label: 'Build', custom: true },
           { key: 'lastPoll', label: 'Last poll' },
@@ -87,14 +86,13 @@
       >
         {#snippet cell({ row, key, value })}
           {#if key === 'header'}
-            <span class="stack">
-              {#if row.workerHref}<Link href={String(row.workerHref)}>
-                  <code>{String(value)}</code>
-                </Link>{:else}<code>{String(value)}</code>{/if}
-              {#if row.identity}<IdentityLine
-                  identity={String(row.identity)}
-                />{/if}
-            </span>
+            <WorkerTitle
+              workerKey={String(value)}
+              href={row.workerHref === undefined
+                ? undefined
+                : String(row.workerHref)}
+              identity={row.identity ? String(row.identity) : undefined}
+            />
           {:else if row.build}
             {@const href = versionHref(
               String(row.build),

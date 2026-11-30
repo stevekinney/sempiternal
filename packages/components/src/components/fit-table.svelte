@@ -57,6 +57,7 @@
     cell,
     linkedId,
     reviewId,
+    bands = false,
   }: {
     caption: string;
     columns: Column[];
@@ -69,6 +70,12 @@
     linkedId?: string;
     /** The row whose plan is under review. Only that row is marked, as Table's current row; the review opens beside the list. */
     reviewId?: string | null;
+    /**
+     * A stacked card's fields each stand in a band of one height (`--fit-field-band`), so a field
+     * with a link and a field of text sit the same distance apart. The page's `cell` snippet wraps
+     * each value in a band of that height; a finger-tall link gives back what it reaches past it.
+     */
+    bands?: boolean;
   } = $props();
 
   let root = $state<HTMLElement>();
@@ -83,7 +90,7 @@
   });
 </script>
 
-<div class="fit" bind:this={root}>
+<div class="fit" data-bands={bands ? '' : undefined} bind:this={root}>
   <Table
     {caption}
     fit
@@ -156,10 +163,24 @@
 </div>
 
 <style>
+  /* A field's band: 28px under a mouse, so a card's fields stand 32px apart with Cinder's 4px between
+     them, and 40px under a finger, so they stand 44px apart, the nearest two finger-tall links can
+     stand without one's reach covering the other's. */
+  .fit[data-bands] {
+    --fit-field-band: 28px;
+  }
+  @media (pointer: coarse) {
+    .fit[data-bands] {
+      --fit-field-band: 40px;
+    }
+  }
+
   /* A stacked card's title is its row header, and Cinder draws it with no label. When the title is
      an identifier (a monospace row header) it says what kind it is, in the column's own header
-     text above it. Generated content, so it sits outside the title's two-line clamp and out of the
-     text the tooltip carries. The card form is chosen by the table's own container (640px, and
+     text, beside it in the card's label column like every other field's label (owner, 2026-11-30:
+     a label over its value broke the card's rhythm). It floats, so the title, which Cinder clamps
+     in a box of its own, sits beside it. Generated content, so it sits outside the title's
+     two-line clamp and out of the text the tooltip carries. The card form is chosen by the table's own container (640px, and
      400px beside an open review), the same query Cinder stacks by, so the label is in the first
      paint and the card does not grow when the app runs; the `data-cinder-stack-card` hook is only
      set once the app has. */
@@ -171,7 +192,9 @@
           .cinder-table__cell[data-cinder-stack-title][data-identifier]::before
       ) {
       content: attr(data-cinder-stack-label);
-      display: block;
+      float: inline-start;
+      inline-size: var(--_cinder-table-stack-label-size, 6.5rem);
+      margin-inline-end: var(--cinder-space-3);
       color: var(--cinder-text-muted);
       font-family: var(--cinder-font-sans);
       font-size: var(--cinder-text-sm);
@@ -186,7 +209,9 @@
           .cinder-table__cell[data-cinder-stack-title][data-identifier]::before
       ) {
       content: attr(data-cinder-stack-label);
-      display: block;
+      float: inline-start;
+      inline-size: var(--_cinder-table-stack-label-size, 6.5rem);
+      margin-inline-end: var(--cinder-space-3);
       color: var(--cinder-text-muted);
       font-family: var(--cinder-font-sans);
       font-size: var(--cinder-text-sm);

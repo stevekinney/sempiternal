@@ -201,13 +201,15 @@
        between two non-links takes its padding back out of the layout as above, but where the next
        or the previous row holds a link too, the two reaches would overlap, so those links take
        their room and the card grows (a loading placeholder holds the taller card with `row` in the
-       state gate's table shape). */
+       state gate's table shape). A table whose fields stand in bands (`FitTable`'s `bands`) sets
+       its fields 44px apart, so two reaches meet and never overlap, and its links give back their
+       reach there too. */
     @media (max-width: 639.98px) {
       .cinder-table__cell:has(a):has(+ .cinder-table__cell a)
-        a:not(.cinder-button, .cinder-table__cell-title a),
+        a:not(.cinder-button, .cinder-table__cell-title a, [data-bands] a),
       .cinder-table__cell:has(a)
         + .cinder-table__cell:has(a)
-        a:not(.cinder-button, .cinder-table__cell-title a) {
+        a:not(.cinder-button, .cinder-table__cell-title a, [data-bands] a) {
         margin-block: 0;
       }
     }
@@ -245,6 +247,26 @@
         content: '';
         position: absolute;
         inset: 0;
+      }
+    }
+
+    /* The rule above follows the screen, and a list in a narrow column is a stacked card on a wide
+       screen (beside the sidebar from 900px, or beside an open review): there a cell is a field of
+       the card, and a fixed height cut a field of two lines short, so it painted over the field
+       under it. The card form is the table's own container's, below 640px of it, or 400px with a
+       review open (`FitTable`), so the height is released by the same query. */
+    @container cinder-table not (min-width: 640px) {
+      .cinder-table:not([data-reviewing-table])
+        .cinder-table__body
+        .cinder-table__cell {
+        block-size: auto;
+      }
+    }
+    @container cinder-table not (min-width: 400px) {
+      .cinder-table[data-reviewing-table]
+        .cinder-table__body
+        .cinder-table__cell {
+        block-size: auto;
       }
     }
 

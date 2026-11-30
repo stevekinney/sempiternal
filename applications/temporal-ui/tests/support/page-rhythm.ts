@@ -375,7 +375,23 @@ function findViolations(input: {
               '.cinder-table__body .cinder-table__cell[data-cinder-stack-title]',
             ) ??
             element.querySelector('.cinder-table__body .cinder-table__cell');
-          const titleLeft = title === null ? undefined : textLeft(title);
+          // A title whose label is generated content (an identifier's kind, set beside it in the
+          // card's label column) starts its text with the label, at the cell's content edge; a
+          // range over the cell's nodes cannot see generated content, so it is read from the box.
+          const label =
+            title === null ? undefined : getComputedStyle(title, '::before');
+          const labelled =
+            label !== undefined &&
+            label.display !== 'none' &&
+            label.content !== 'none' &&
+            label.content !== 'normal';
+          const titleLeft =
+            title === null
+              ? undefined
+              : labelled
+                ? title.getBoundingClientRect().left +
+                  parseFloat(getComputedStyle(title).paddingInlineStart)
+                : textLeft(title);
           if (titleLeft !== undefined && Math.abs(titleLeft - edge) > 1)
             fail(
               'R2',
