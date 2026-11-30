@@ -307,7 +307,9 @@ for (const [width, drawn] of [
     const note = page.getByText("are from each worker's last heartbeat");
     await expect(note).toBeVisible();
     // What is drawn, and not the text a hidden span still holds.
-    const said = await note.evaluate((element) => element.innerText);
+    const said = await note.evaluate((element) =>
+      element instanceof HTMLElement ? element.innerText : '',
+    );
     if (drawn) {
       expect(said).toContain('CPU and memory');
       if (width >= 640)
@@ -515,4 +517,71 @@ test('[workers] a registry of another size and a worker that stopped heartbeatin
   expect(
     Math.abs(stopped.loading.title.height - stopped.loaded.title.height),
   ).toBeLessThanOrEqual(2);
+});
+
+test('[workers] a stacked card puts the label of a count over a meter on the count, and sets one meter apart from the next', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, workerHandlers());
+  const measured = await page.evaluate(() => {
+    const row = [
+      ...document.querySelectorAll(
+        '[data-state-gate] .cinder-table__body .cinder-table__row',
+      ),
+    ].find((candidate) => candidate.querySelector('[data-label-first-line]'));
+    const cells = [...(row?.querySelectorAll('.cinder-table__cell') ?? [])];
+    const byLabel = (label: string) =>
+      cells.find(
+        (cell) => cell.getAttribute('data-cinder-stack-label') === label,
+      );
+    const workflow = byLabel('Workflow slots');
+    const activity = byLabel('Activity slots');
+    const status = byLabel('Status');
+    const align = (cell: Element | undefined) =>
+      cell === undefined ? undefined : getComputedStyle(cell).alignItems;
+    const slot = (cell: Element | undefined) =>
+      cell?.querySelector('[data-label-first-line]')?.getBoundingClientRect();
+    return {
+      workflow: align(workflow),
+      activity: align(activity),
+      status: align(status),
+      workflowBottom: slot(workflow)?.bottom,
+      activityTop: activity?.getBoundingClientRect().top,
+    };
+  });
+  // Negative control: the Status value is one line and keeps the label on its centre line.
+  expect(measured.status).toBe('center');
+  expect(measured.workflow).toBe('flex-start');
+  expect(measured.activity).toBe('flex-start');
+  // The meter closes one row and the next row starts a space below it.
+  expect(
+    measured.activityTop! - measured.workflowBottom!,
+  ).toBeGreaterThanOrEqual(8);
+});
+
+test('[workers] at 1101px the heartbeat keeps its age whole and the identity sits on its own line under the word', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1101, height: 900 });
+  await open(page, workerHandlers());
+  const row = table(page).getByRole('row').nth(1);
+  await expect(row).toContainText('Last heartbeat 3 min ago');
+  const lines = await row.evaluate((element) => {
+    const whole = [...element.querySelectorAll('.whole')].map((phrase) => ({
+      text: phrase.textContent?.trim(),
+      lines: phrase.getClientRects().length,
+    }));
+    const identity = element.querySelector('[data-worker-identity]');
+    const word = identity?.querySelector('span')?.getBoundingClientRect();
+    const code = identity?.querySelector('code')?.getBoundingClientRect();
+    return { whole, wordBottom: word?.bottom, codeTop: code?.top };
+  });
+  // `3 min ago` is one line: `ago` is never alone under `3 min`.
+  expect(lines.whole.map((phrase) => phrase.text)).toEqual([
+    'Last heartbeat',
+    '3 min ago',
+  ]);
+  expect(lines.whole.every((phrase) => phrase.lines === 1)).toBe(true);
+  expect(lines.codeTop!).toBeGreaterThanOrEqual(lines.wordBottom! - 1);
 });

@@ -151,12 +151,23 @@
        between two non-links takes its padding back out of the layout as above, but where the next
        or the previous row holds a link too, the two reaches would overlap, so those links take
        their room and the card grows (a loading placeholder holds the taller card with `row` in the
-       state gate's table shape). The label shares the value's centre line. */
+       state gate's table shape). The label shares the value's centre line, or its first line when the value has several. */
     @media (max-width: 639.98px) {
       .cinder-table[data-cinder-stack-card]
         .cinder-table__body
         .cinder-table__cell[data-cinder-stack-label] {
         align-items: center;
+      }
+
+      /* A value of two lines or more (a count over its meter) has its label on the first line, not
+         between the two, which read as the label of the line under it. The value says so with
+         `data-label-first-line`. */
+      .cinder-table[data-cinder-stack-card]
+        .cinder-table__body
+        .cinder-table__cell[data-cinder-stack-label]:has(
+          [data-label-first-line]
+        ) {
+        align-items: flex-start;
       }
 
       .cinder-table__cell:has(a):has(+ .cinder-table__cell a)

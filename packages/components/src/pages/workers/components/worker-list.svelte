@@ -83,7 +83,7 @@
 
 {#snippet slotCell(slots: Slots | undefined, label: string)}
   {#if slots}
-    <span class="slot">
+    <span class="slot" data-label-first-line>
       <Text variant="caption" as="span">
         {slots.used} of {slots.used + slots.available}
       </Text>
@@ -294,7 +294,8 @@
               tone={worker.state === 'Running' ? 'success' : undefined}
             />
             {#if worker.heartbeatAgo !== undefined}<span class="muted">
-                Last heartbeat {worker.heartbeatAgo}
+                <span class="whole">Last heartbeat</span>
+                <span class="whole">{worker.heartbeatAgo}</span>
               </span>{/if}
           </span>
         {:else if key === 'build'}
@@ -370,6 +371,18 @@
   .muted {
     color: var(--cinder-text-muted);
     font-size: 0.9em;
+  }
+  /* A stacked card says a meter's row apart from the row under it: the bar closes one row and the next
+     row's label and value start a row's pitch below it, as two single lines do. */
+  @container cinder-table not (min-width: 640px) {
+    .slot {
+      padding-block-end: var(--cinder-space-2);
+    }
+  }
+  /* The heartbeat is two phrases that each stay whole, so the line breaks between `Last heartbeat` and
+     `3 min ago` and never inside the age, which would leave `ago` alone on a second line. */
+  .whole {
+    white-space: nowrap;
   }
   code {
     font-family: var(--cinder-font-mono);
