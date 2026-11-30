@@ -12,26 +12,45 @@
 // Usage, from a package folder:
 //   node ../../tooling/build-in-place.ts dist -- tsc -p tsconfig.build.json --outDir {output}
 // `{output}` in the command is replaced with the staging folder.
+//
+// The command also gets a working folder of its own in `BUILD_IN_PLACE_WORK`, removed afterwards.
+// A tool that keeps scratch files in a fixed folder can read it to keep a build apart from anything
+// else using that folder: svelte-package clears `.svelte-kit/__package__` as it goes, and the dev
+// server's kit watcher packages into the same folder, so a build beside a running dev server used to
+// race it (ENOTEMPTY). `packages/components/svelte.config.ts` points svelte-package at this folder.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, renameSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+export const workEnvironmentVariable = 'BUILD_IN_PLACE_WORK';
+
 export function buildInPlace(
   outputFolder: string,
   command: readonly string[],
-  run: (command: readonly string[]) => number = runCommand,
+  run: (
+    command: readonly string[],
+    environment: Readonly<Record<string, string>>,
+  ) => number = runCommand,
 ): number {
   const target = resolve(outputFolder);
   const staging = resolve(`.build-in-place-${process.pid}-next`);
   const previous = resolve(`.build-in-place-${process.pid}-previous`);
+  const work = resolve(`.build-in-place-${process.pid}-work`);
   rmSync(staging, { recursive: true, force: true });
   rmSync(previous, { recursive: true, force: true });
+  rmSync(work, { recursive: true, force: true });
 
-  const status = run(
-    command.map((part) => part.replaceAll('{output}', staging)),
-  );
+  let status: number;
+  try {
+    status = run(
+      command.map((part) => part.replaceAll('{output}', staging)),
+      { [workEnvironmentVariable]: work },
+    );
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
   if (status !== 0 || !existsSync(staging)) {
     rmSync(staging, { recursive: true, force: true });
     return status === 0 ? 1 : status;
@@ -44,10 +63,14 @@ export function buildInPlace(
   return 0;
 }
 
-function runCommand(command: readonly string[]): number {
+function runCommand(
+  command: readonly string[],
+  environment: Readonly<Record<string, string>>,
+): number {
   const [executable, ...parameters] = command;
   if (!executable) return 1;
   const result = spawnSync(executable, parameters, {
+    env: { ...process.env, ...environment },
     stdio: 'inherit',
     shell: process.platform === 'win32',
   });

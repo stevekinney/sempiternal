@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { buildInPlace } from './build-in-place.ts';
+import { buildInPlace, workEnvironmentVariable } from './build-in-place.ts';
 
 function inPackage(body: (folder: string) => void): void {
   const folder = mkdtempSync(join(tmpdir(), 'build-in-place-'));
@@ -83,4 +83,67 @@ test('a first build with no previous output still lands in place', () => {
     assert.equal(status, 0);
     assert.equal(readFileSync(join(folder, 'dist', 'index.js'), 'utf8'), 'new');
   });
+});
+
+test('the command gets a working folder of its own, apart from the staging folder, and it is removed afterwards', () => {
+  inPackage((folder) => {
+    let seen: string | undefined;
+    const status = buildInPlace(
+      'dist',
+      ['emit', '{output}'],
+      ([, output], environment) => {
+        seen = environment[workEnvironmentVariable];
+        assert.ok(seen !== undefined, 'the working folder is named');
+        assert.notEqual(seen, output);
+        mkdirSync(join(seen, '__package__'), { recursive: true });
+        mkdirSync(output!);
+        writeFileSync(join(output!, 'index.js'), 'new');
+        return 0;
+      },
+    );
+    assert.equal(status, 0);
+    assert.equal(existsSync(seen!), false, 'the working folder is removed');
+    assert.deepEqual(readdirSync(folder), ['dist']);
+  });
+});
+
+test('the working folder is removed after a failed build too', () => {
+  inPackage((folder) => {
+    let seen: string | undefined;
+    const status = buildInPlace(
+      'dist',
+      ['emit', '{output}'],
+      (_, environment) => {
+        seen = environment[workEnvironmentVariable];
+        mkdirSync(seen!, { recursive: true });
+        return 3;
+      },
+    );
+    assert.equal(status, 3);
+    assert.equal(existsSync(seen!), false);
+    assert.deepEqual(readdirSync(folder), []);
+  });
+});
+
+test("the kit's svelte-package scratch folder follows the build's working folder, and the dev watcher keeps the default", async () => {
+  const configuration = new URL(
+    '../packages/components/svelte.config.ts',
+    import.meta.url,
+  );
+  const previous = process.env[workEnvironmentVariable];
+  try {
+    process.env[workEnvironmentVariable] = '/tmp/a-build-work-folder';
+    const building = (await import(`${configuration.href}?building`)) as {
+      default: { outDir?: string };
+    };
+    assert.equal(building.default.outDir, '/tmp/a-build-work-folder');
+    delete process.env[workEnvironmentVariable];
+    const watching = (await import(`${configuration.href}?watching`)) as {
+      default: { outDir?: string };
+    };
+    assert.equal(watching.default.outDir, undefined);
+  } finally {
+    if (previous === undefined) delete process.env[workEnvironmentVariable];
+    else process.env[workEnvironmentVariable] = previous;
+  }
 });
