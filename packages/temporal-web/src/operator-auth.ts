@@ -11,7 +11,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 const callbackPath = '/oidc/callback';
 const maximumSessionBytes = 256 * 1024;
 const sessionError = new Error(
-  'could not use the configured OIDC session; run temporal auth login',
+  'could not use the configured OIDC session; run sempiternal auth login',
 );
 
 type Token = {

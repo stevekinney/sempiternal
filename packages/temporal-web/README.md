@@ -2,7 +2,7 @@
 
 `temporal-web` lets an application expose a scoped subset of self-hosted Temporal to browser clients. The core defines operation schemas and normalization. Your server owns the official SDK client, authorization, and the operations it installs. Use Node for the server entry point. The browser can use the root, HTTP, and codec entry points.
 
-Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. Install `temporal-cli` for the `temporal` command or `temporal-mcp` for the standalone STDIO server. The integration fixtures use Node 22.23.2, the Temporal TypeScript SDK 1.26.0, and Temporal Server 1.32.2. [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
+Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. Install `temporal-cli` for the `sempiternal` command or `temporal-mcp` for the standalone STDIO server. The integration fixtures use Node 26.13.1, the Temporal TypeScript SDK 1.26.0, and Temporal Server 1.32.2. [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
 
 ## `temporal-web`
 
@@ -372,6 +372,7 @@ export function readWorkflowPage(
 | Export | Contract |
 | --- | --- |
 | `connectTemporal`, `TemporalConnection`, `scopedCall` | Create and close a Node SDK connection, use its service client, and propagate one operation's deadline and cancellation signal. |
+| `lazyTemporalConnection`, `connectTemporalConnection` | Create a lazy or connected Node SDK `Connection` that also works over TLS to an IP-literal address on Node.js 26. Node.js 26 rejects an IP address as the TLS ServerName, so these connections send the reserved name `ip-address.invalid` and verify the certificate against the IP address. Other connections pass to the SDK unchanged. |
 | `Access`, `AuthorizationCheck`, `RequestContext`, `createAuthorizationScopes` | Derive the trusted principal, grant or deny actions against resource references, and create or revoke opaque session scope identifiers. |
 | `createSessionRefresh` | Coalesce a host-supplied refresh callback per session. Use `current`, `replace`, `refresh`, and `logout` to own the state and invalidate previous sessions with `onReplace`. |
 | `installWorkerDiagnosis` | Wrap installed operations so that each one with `requiresWorker` reports the task queue's recent pollers when it times out. It holds back up to a quarter of the deadline, at most 2 seconds, for the diagnosis. `createTemporalOperator` applies it. |
@@ -392,6 +393,7 @@ export function readWorkflowPage(
 | `startWorktreeDevelopment`, `controlWorktreeDevelopment`, `WorktreeDevelopmentOptions` | Own a worktree-scoped server and Worker, seed real executions, and manage the owner through a private local socket. |
 | `createLocalOperatorHost`, `LocalOperatorHostOptions` | Own named embedded servers, Codec Servers, local OIDC sessions, replay jobs, and development worktrees. Pass the returned host to `createTemporalOperator` and close or asynchronously dispose it at shutdown. |
 | `beginOperatorOIDCLogin`, `inspectOperatorOIDCSession`, `clearOperatorOIDCSession`, `OperatorOIDCLoginOptions`, `OperatorOIDCSessionStatus` | Start a configured loopback OIDC flow, inspect a session's public identity and expiry, and clear a local session under its lock. The login call returns the authorization URL and a completion promise. |
+| `operatorToolName`, `operatorToolDescription` | Derive consistent agent tool names and descriptions for installed operations, including any Worker requirement. |
 | `createTemporalOperator`, `TemporalOperatorOptions` | Build `{ operations, executor }` from a configured SDK `Client`. Pass an operator identity and optional application manifest, Data Converter, replay metadata, Activity token authorization, payload resolver and decoder, exact-run Workflow Stream registration, execution hooks, a trusted `doctor` callback, and optional host management. Each installation exposes its descriptor and Zod input and output schemas. Set `execution.planOnly` to the IDs of commands that require a verified plan, such as `['schedule.delete', 'workflow.reset']`. Direct calls return `FORBIDDEN` before dispatch. Plan apply still checks authorization and reviewed state. Invalid policy IDs fail during assembly. |
 | `createWorkflowOperations`, `createWorkflowControlOperations` | Install Workflow read, message, history, reset, and control adapters for a configured SDK connection. Supply the operator identity and converter or export metadata where the adapter accepts them. |
 | `createWorkerOperations`, `createActivityOperations`, `ActivityAdapterOptions` | Install Worker, queue, deployment, and Activity adapters. Supply a trusted Activity token authorization callback when enabling token commands. |
@@ -405,7 +407,7 @@ export function readWorkflowPage(
 
 Configure a server preset on the trusted Node host with `createLocalOperatorHost({ servers: { development: { options: { configuration: './temporal.config.yaml' } } } })`. The preset can take its namespaces from the YAML. Add explicit `namespaces` to the preset to override them. The browser sends `{ preset: 'development' }` to `hostOperations.serverStart` through the authorized operation transport. The server process uses the host's configuration and working directory. [Host-managed commands](../../cli/README.md#host-managed-commands)
 
-Use the executor with `createHttpHandler` and supply your host's authentication and authorization policy. Mount `createMcpHttpHandler` from `temporal-mcp` at `/mcp` to expose the same authorized operations to remote MCP clients. [MCP gateway setup](../temporal-mcp/README.md#streamable-http) The same registry backs the installed `temporal` command and STDIO MCP. Use `temporal --help` for options and `temporal schema` for the operation catalog. A trusted `--module` default export receives `{ client, namespace, scope, identity }` and returns `TemporalOperatorOptions` or a promise for those options. See the [operator command examples](../../cli/README.md#shared-operator-commands).
+Use the executor with `createHttpHandler` and supply your host's authentication and authorization policy. Mount `createMcpHttpHandler` from `temporal-mcp` at `/mcp` to expose the same authorized operations to remote MCP clients. [MCP gateway setup](../temporal-mcp/README.md#streamable-http) The same registry backs the installed `sempiternal` command and STDIO MCP. Use `sempiternal --help` for options and `sempiternal schema` for the operation catalog. A trusted `--module` default export receives `{ client, namespace, scope, identity }` and returns `TemporalOperatorOptions` or a promise for those options. See the [operator command examples](../../cli/README.md#shared-operator-commands).
 
 For `doctor`, bind the diagnostic callback to the authorized connection's configuration. Its public input supplies the namespace, and the host supplies credentials and network destinations. For host management, configure named presets and grant access using the operation's authorization action. Treat replay inputs, executable paths, and credential locations as host configuration. Use a separate controller or authorization callback when different users own different presets.
 
@@ -444,7 +446,7 @@ await using server = await startTemporalServer(['orders'], {
 // Connect your SDK Worker and test client to server.address.
 ```
 
-Pass the same [server configuration](../../cli/README.md#use-an-external-persistence-store) used by `temporal server start` as a YAML path, file URL, or typed `TemporalServerConfiguration` object.
+Pass the same [server configuration](../../cli/README.md#use-an-external-persistence-store) used by `sempiternal server start` as a YAML path, file URL, or typed `TemporalServerConfiguration` object.
 
 ```ts
 await using fromFile = await startTemporalServer({
@@ -463,9 +465,13 @@ The harness reads only the configuration you pass. Relative paths resolve from t
 
 `TemporalServerOptions` also accepts a specific port, cluster metadata, JWT and archival settings, dynamic configuration, and bundled Web UI settings. The optional `seed` receives a `TemporalServerSeedContext` with the address, provisioned namespaces, and an SDK client scoped to the first namespace for the duration of the callback. Pass SDK connection options such as an API key through `seedConnection` when seeding an authenticated server. The returned `TemporalServer` exposes `address`, `namespaces`, `close()`, and asynchronous disposal. It also exposes `uiUrl` and `codecUrl` when it starts a Web UI or accompanying Codec Server. Closing the server releases those resources.
 
+Use `spawnNativeTemporalUi` with the frontend `address`, a nonzero loopback HTTP `port`, optional `oidcConfig`, `codecEndpoint`, and frontend TLS settings to launch only the bundled UI. It reports `uiUrl` on stdout and stops when stdin closes.
+
 Call `spawnNativeTemporalServer` with a `NativeTemporalServerConfiguration` and an optional executable path to get the native child process with pipes. It writes the configuration to stdin and leaves the pipe open. Read the readiness line from stdout and close stdin to request graceful shutdown. The adapter owns pipe consumption and child process error handling.
 
-Server adapters can use `resolveServerConfiguration(flags, env?, cwd?)` for the CLI's flag, environment, and project file precedence. Pass the resolved settings and the adapter's default port, namespaces, and optional SQLite path to `prepareTemporalServer`. It returns native launch settings, an optional Codec Server URL, and a `close()` function for the resources it prepares. Call `close()` after the native process exits or if startup fails.
+Use `resolveServerConfiguration` when implementing a launcher that should follow the CLI's flag, environment, and project file precedence. It accepts a flags object and optional environment and working directory overrides. Use `startTemporalServer` with its explicit `configuration` option when a test should control which file or object it reads.
+
+Pass the resolved settings and the adapter's default port, namespaces, and optional SQLite path to `prepareTemporalServer`. It returns native launch settings, an optional Codec Server URL, and a `close()` function for the resources it prepares. Call `close()` after the native process exits or if startup fails.
 
 ## Mutual TLS gateways
 

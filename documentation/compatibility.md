@@ -4,7 +4,7 @@ The checked-in [toolchain manifest](../tooling/toolchain.json) records fixture v
 
 | Component | Pin | Source |
 | --- | --- | --- |
-| Node.js | 22.23.2 | [Node 22 release line](https://nodejs.org/en/blog/release/v22.23.2) |
+| Node.js | 26.13.1 | [Node 26 release line](https://nodejs.org/en/blog/release/v26.13.1) |
 | pnpm | 12.21.0 | [Installation](https://pnpm.io/installation), [CI](https://pnpm.io/continuous-integration), [catalogs](https://pnpm.io/catalogs), [workspaces](https://pnpm.io/workspaces) |
 | TypeScript | 6.0.3 | [TypeScript release](https://github.com/microsoft/TypeScript/releases/tag/v6.0.3) |
 | Svelte | 5.58.0, consumer peer `~5.58.0` | [Svelte release](https://github.com/sveltejs/svelte/releases/tag/svelte%405.58.0), [runes](https://svelte.dev/docs/svelte/what-are-runes), [attachments](https://svelte.dev/docs/svelte/svelte-attachments) |

@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
+import {
+  createServer as createHttpsServer,
+  type ServerOptions,
+} from 'node:https';
+import * as oidc from 'openid-client';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { once } from 'node:events';
 import Provider from 'oidc-provider';
@@ -13,23 +18,35 @@ export async function startOidcFixture(
     temporalNamespace?: string;
     webRedirect?: URL;
     webSecret?: string;
+    tls?: ServerOptions;
+    mcpResource?: URL;
   } = {},
 ) {
   let handle: (
     request: IncomingMessage,
     response: ServerResponse,
   ) => void = () => {};
-  const server = createServer((request, response) => handle(request, response));
+  const listener = (request: IncomingMessage, response: ServerResponse) =>
+    handle(request, response);
+  const server = options.tls
+    ? createHttpsServer(options.tls, listener)
+    : createServer(listener);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address();
   if (!address || typeof address === 'string')
     throw new Error('OIDC fixture failed to bind');
-  const issuer = new URL(`http://127.0.0.1:${address.port}`);
+  const issuer = new URL(
+    `${options.tls ? 'https' : 'http'}://127.0.0.1:${address.port}`,
+  );
   const redirect = options.redirect ?? new URL('/callback', issuer);
   const clientId = 'toolkit-fixture';
   const webClientId = 'toolkit-web-fixture';
-  const resource = 'urn:temporal:fixture';
+  const resource = options.mcpResource?.href ?? 'urn:temporal:fixture';
+  const resourceScope = options.mcpResource ? 'workflow:read' : 'temporal';
+  const resourceTokens = Boolean(
+    options.temporalNamespace || options.mcpResource,
+  );
   const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const jwk = privateKey.export({ format: 'jwk' });
 
@@ -60,13 +77,13 @@ export async function startOidcFixture(
     pkce: { required: (_context, client) => client.clientId === clientId },
     features: {
       devInteractions: { enabled: false },
-      ...(options.temporalNamespace
+      ...(resourceTokens
         ? {
             resourceIndicators: {
               enabled: true,
               defaultResource: () => resource,
               getResourceServerInfo: () => ({
-                scope: 'temporal',
+                scope: resourceScope,
                 accessTokenFormat: 'jwt',
               }),
               useGrantedResource: () => true,
@@ -125,8 +142,7 @@ export async function startOidcFixture(
         accountId: session.accountId,
       });
       grant.addOIDCScope('openid offline_access');
-      if (options.temporalNamespace)
-        grant.addResourceScope(resource, 'temporal');
+      if (resourceTokens) grant.addResourceScope(resource, resourceScope);
       const grantId = await grant.save();
       await provider.interactionFinished(
         request,
@@ -187,4 +203,46 @@ export async function authorizationRedirect(
     url = new URL(location, url);
   }
   throw new Error('OIDC callback was not reached');
+}
+
+/** Complete a PKCE authorization-code flow for a fixture resource. */
+export async function issueFixtureToken(
+  fixture: Awaited<ReturnType<typeof startOidcFixture>>,
+  resource: string,
+  scope: string,
+) {
+  const client = await oidc.discovery(
+    fixture.issuer,
+    fixture.clientId,
+    undefined,
+    oidc.None(),
+    fixture.issuer.protocol === 'http:'
+      ? { execute: [oidc.allowInsecureRequests] }
+      : undefined,
+  );
+  const verifier = oidc.randomPKCECodeVerifier();
+  const state = oidc.randomState();
+  const nonce = oidc.randomNonce();
+  const authorization = oidc.buildAuthorizationUrl(client, {
+    response_type: 'code',
+    scope: `openid ${scope}`,
+    resource,
+    redirect_uri: fixture.redirect.href,
+    state,
+    nonce,
+    code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
+    code_challenge_method: 'S256',
+  });
+  const response = await authorizationRedirect(authorization, fixture.redirect);
+  const tokens = await oidc.authorizationCodeGrant(
+    client,
+    response,
+    {
+      pkceCodeVerifier: verifier,
+      expectedState: state,
+      expectedNonce: nonce,
+    },
+    { resource },
+  );
+  return tokens.access_token;
 }

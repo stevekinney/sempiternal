@@ -15,19 +15,19 @@ pnpm exec playwright install chromium
 pnpm verify
 ```
 
-The [toolkit CLI](cli/README.md) starts the local development and fixture servers with `temporal server start`. The TypeScript CLI supervises an embedded Temporal executable built with Go. `pnpm test:parity` uses the same server command for HTTP, CLI, and STDIO MCP parity tests.
+The [toolkit CLI](cli/README.md) starts the local development and fixture servers with `sempiternal server start`. The TypeScript CLI supervises an embedded Temporal executable built with Go. `pnpm test:parity` uses the same server command for HTTP, CLI, and STDIO MCP parity tests.
 
 Run `pnpm test:agent-evaluation` to execute the operator recipes over STDIO MCP against a seeded Temporal server. The suite grades ten operator scenarios covering Workflow diagnostics and recovery, reset review, encoded payloads, replay, local profiles, and server capabilities. It runs locally with no model service or API key. Supply `--task` to isolate one case. [Operator recipes and agent evaluation](cli/README.md#operator-recipes-and-agent-evaluation)
 
-For a standalone installation, pack the JavaScript packages with `pnpm pack:local` and the platform binary with `pnpm pack:server`. Both commands write tarballs to `artifacts/`. `pnpm test:installed-server` installs the CLI and platform binary in a fresh Node container without Go. It starts a real Workflow on an SDK Worker, inspects and signals the Run through STDIO MCP, verifies completion, and exercises startup, seeding, and shutdown through the public test harness. Pass `--host` to run the same check in an isolated install with Go removed from the test `PATH`, as the macOS CI jobs do. [Release notes](documentation/release-notes.md) · [Install and run the server](cli/README.md#start-a-local-server)
+For a standalone installation, pack the JavaScript packages with `pnpm pack:local` and the platform binary with `pnpm pack:server`. Both commands write tarballs to `artifacts/`. `pnpm test:installed-server` installs the CLI and platform binary in a fresh Node container without Go. It starts a real Workflow on an SDK Worker, inspects and signals the Run through STDIO MCP, verifies completion, and exercises startup, seeding, and shutdown through the public test harness. Linux installed-package CI uses the Node container. The macOS jobs pass `--host` to use an isolated install with Go removed from the test `PATH`. [Release notes](documentation/release-notes.md) · [Install and run the server](cli/README.md#start-a-local-server)
 
-`pnpm test:temporal` runs a disposable server on loopback and provisions an owned namespace. `pnpm test:preview` enables the version-pinned Workflow Rules setting. `pnpm test:stress` exercises paginated history with bounded retention. `pnpm dev:temporal` starts a persistent loopback server with a repository-owned SQLite database. Run `pnpm dev:temporal --ui` to enable the bundled Web UI at `http://127.0.0.1:8233`. Add `--codec-key-file PATH` or `--codec-module PATH` to run the local Codec Server concurrently, or run `temporal codec start` on its own. See the [Codec Server commands](cli/README.md#run-a-codec-server).
+`pnpm test:temporal` runs a disposable server on loopback and provisions an owned namespace. `pnpm test:preview` enables the version-pinned Workflow Rules setting. `pnpm test:stress` exercises paginated history with bounded retention. `pnpm dev:temporal` starts a persistent loopback server with a repository-owned SQLite database. Run `pnpm dev:temporal --ui` to enable the bundled Web UI at `http://127.0.0.1:8233`. Add `--codec-key-file PATH` or `--codec-module PATH` to run the local Codec Server concurrently, or run `sempiternal codec start` on its own. See the [Codec Server commands](cli/README.md#run-a-codec-server).
 
-Both `temporal server start` and `pnpm dev:temporal` read `temporal.config.yaml` from the working directory. Add a `persistence` block to use existing Temporal databases or pass `--persistence-config PATH` for a standalone file. See the [external persistence configuration](cli/README.md#use-an-external-persistence-store).
+Both `sempiternal server start` and `pnpm dev:temporal` read `temporal.config.yaml` from the working directory. Add a `persistence` block to use existing Temporal databases or pass `--persistence-config PATH` for a standalone file. See the [external persistence configuration](cli/README.md#use-an-external-persistence-store).
 
 Run `pnpm test:service-auth` to verify JWT authentication, namespace-scoped principal attribution, and file-backed History and Visibility archival. The fixture starts the embedded Temporal server on loopback with generated signing keys and a temporary archive directory. Run `pnpm test:oidc` to verify issuer login and refresh with the CLI, STDIO MCP, gateway, and bundled Web UI. The default local server and toolkit clients can run without OIDC configuration.
 
-Use `temporal doctor --profile NAME` to check a named connection and its codec. CLI and MCP read the same profiles file. Run `pnpm test:doctor` to exercise diagnostics and opted-in host controls against real local servers. [Profiles and doctor](cli/README.md#connection-profiles-and-doctor)
+Use `sempiternal doctor --profile NAME` to check a named connection and its codec. CLI and MCP read the same profiles file. Run `pnpm test:doctor` to exercise diagnostics and opted-in host controls against real local servers. [Profiles and doctor](cli/README.md#connection-profiles-and-doctor)
 
 After `pnpm build`, run `pnpm --filter @temporal-toolkit/temporal-fixture test:temporal --profile standard --scenario activities` for the Activity scenarios. Use `--profile preview` to verify that standalone execution works when the operator and batch controls are disabled. Use `--scenario workflow-rules` to check rule administration in the preview profile and the disabled responses in standard. Use `--scenario task-issues` with standard to isolate Workflow Task failure and recovery.
 
@@ -88,7 +88,7 @@ This excerpt shows the probe record from a smoke seed. The full manifest include
 }
 ```
 
-`pnpm test:consumers` builds and inspects the tarballs, installs them in isolated plain Svelte and Kit projects, and verifies browser import boundaries.
+`pnpm test:consumers` builds and inspects the tarballs, checks browser import boundaries in isolated Svelte and Kit projects, and runs packaged Armorer tools against a local Temporal server.
 
 ## Packages
 
@@ -98,8 +98,10 @@ This excerpt shows the probe record from a smoke seed. The full manifest include
 | `temporal-web/http` | Scope-bound browser Fetch transport |
 | `temporal-web/codecs` | Codec transport and explicit payload projections |
 | `temporal-web/server` | Official SDK connection, allowlisted operation adapters, and application authorization |
-| `temporal-cli` | Node CLI for operator commands, local server startup, and Codec Server hosting. Includes `temporal mcp`. |
-| `temporal-mcp` | Independently installable STDIO MCP server using the same operator contracts and profiles |
+| `temporal-web/server/replay` | Host-owned SDK replay against saved exact-run History |
+| `temporal-cli` | Node CLI for operator commands, local server startup, and Codec Server hosting. Includes `sempiternal mcp`. |
+| `temporal-mcp` | Standalone STDIO server and hosted Streamable HTTP gateway using the shared operator contracts |
+| `temporal-toolset` | In-process Armorer tools for the installed operator catalog |
 | `temporal-web/testing` | Deterministic transport fixtures |
 | `temporal-web/testing/server` | Disposable embedded servers with per-test seeding, persistence, and async disposal |
 | `temporal-svelte` | Read resources, workflow search, history, command tracking, and component-tree context |
@@ -111,4 +113,18 @@ The native `temporal-server-*` npm package templates live under [`distribution/`
 
 See the [Kit integration guide](documentation/integration.md#resource-ownership) for seeded finite queries and opt-in live queries with cursor recovery.
 
-The [core README](packages/temporal-web/README.md) and [Svelte README](packages/temporal-svelte/README.md) document the exports and ship with their tarballs. See the [integration API guide](documentation/api-reference.md), [compatibility matrix](documentation/compatibility.md), [RPC coverage](documentation/api-coverage.json), and [release coverage](documentation/release-coverage.md) for cross-package conventions.
+## Documentation
+
+| I want to… | Start here |
+| --- | --- |
+| Install the CLI, choose a profile, or run a local server | [CLI package](packages/temporal-cli/README.md) and [operator guide](cli/README.md) |
+| Look up a command, CLI flag, or MCP tool name | [Generated operator reference](documentation/operator-reference.md) |
+| Connect an MCP client over STDIO or deploy an HTTPS MCP resource | [MCP package](packages/temporal-mcp/README.md) |
+| Give an agent Temporal tools in-process | [Armorer toolset package](packages/temporal-toolset/README.md) |
+| Build a browser client, own a Node gateway, or seed a test server | [Web package API](packages/temporal-web/README.md) |
+| Add finite reads, exact-run state, or live queries to a Svelte or Kit app | [Svelte package API](packages/temporal-svelte/README.md) |
+| Connect a separately hosted UI and MCP gateway to authenticated Temporal | [Remote deployment and verification](documentation/integration.md#remote-deployment) |
+| Run Temporal and a Worker in a browser tab | [Browser playground](applications/playground/README.md) |
+| Check server requirements, API coverage, or release evidence | [Public API guide](documentation/api-reference.md), [compatibility matrix](documentation/compatibility.md), [RPC inventory](documentation/api-coverage.json), and [release coverage](documentation/release-coverage.md) |
+
+Run `pnpm reference:generate` when you change the CLI catalog. `pnpm reference:check` compares the generated command reference with the built catalog. `pnpm test:consumers` checks that package READMEs ship in the tarballs and cover their public exports and operation families.

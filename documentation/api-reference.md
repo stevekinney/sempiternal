@@ -2,6 +2,8 @@
 
 Start with an operation contract. It names the input and output schemas, the resource it acts on, and the authorization and idempotency rules. Your server installs the operations it supports. Your browser calls them through the application's HTTP endpoint. A Svelte resource adds state for rendering, paging, and lifecycle to that same contract.
 
+Look up public TypeScript exports under their import paths in the [Web](../packages/temporal-web/README.md), [Svelte](../packages/temporal-svelte/README.md), and [MCP](../packages/temporal-mcp/README.md) package READMEs. Find commands, flags, and MCP tools in the [operator reference](operator-reference.md).
+
 ## Core contracts and transport
 
 | Import from | Use |

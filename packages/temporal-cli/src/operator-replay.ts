@@ -8,7 +8,7 @@ import { readLocalFile } from 'temporal-web/server';
 import { replayCorpus, replayHistories } from 'temporal-web/server/replay';
 
 const usage =
-  'Usage: temporal history replay --bundle PATH (--corpus FILE | --history FILE_OR_DIRECTORY [--history FILE_OR_DIRECTORY ...]) [--module PATH]';
+  'Usage: sempiternal history replay --bundle PATH (--corpus FILE | --history FILE_OR_DIRECTORY [--history FILE_OR_DIRECTORY ...]) [--module PATH]';
 
 async function* historyFiles(paths: readonly string[]) {
   for (const path of paths) {

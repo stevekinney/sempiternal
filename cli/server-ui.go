@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -24,7 +25,7 @@ type localWebUI struct {
 	stop func()
 }
 
-func startLocalUI(ctx context.Context, temporalAddress string, port int, oidcConfig, codecEndpoint string) (localWebUI, error) {
+func startLocalUI(ctx context.Context, temporalAddress string, port int, oidcConfig, codecEndpoint string, tls uiconfig.TLS) (localWebUI, error) {
 	auth, err := webUIAuthentication(oidcConfig, port)
 	if err != nil {
 		return localWebUI{}, err
@@ -39,6 +40,7 @@ func startLocalUI(ctx context.Context, temporalAddress string, port int, oidcCon
 		Host:                localServerHost,
 		Port:                port,
 		TemporalGRPCAddress: temporalAddress,
+		TLS:                 tls,
 		EnableUI:            true,
 		Auth:                auth,
 		Codec:               uiconfig.Codec{Endpoint: codecEndpoint},
@@ -80,6 +82,41 @@ func startLocalUI(ctx context.Context, temporalAddress string, port int, oidcCon
 		case <-ticker.C:
 		}
 	}
+}
+
+type standaloneUIOptions struct {
+	Address       string
+	Port          int
+	OIDCConfig    string
+	CodecEndpoint string
+	TLS           uiconfig.TLS
+}
+
+func serveStandaloneUI(ctx context.Context, options standaloneUIOptions, stdout io.Writer) error {
+	if options.Port < 1 || options.Port > 65535 {
+		return fmt.Errorf("a standalone Web UI requires a valid nonzero port")
+	}
+	if _, _, err := net.SplitHostPort(options.Address); err != nil {
+		return fmt.Errorf("the Temporal frontend address must be host:port")
+	}
+	if options.CodecEndpoint != "" && !secureHTTPURL(options.CodecEndpoint, true) {
+		return fmt.Errorf("the Web UI Codec Server must use HTTPS or a literal loopback address")
+	}
+	ui, err := startLocalUI(ctx, options.Address, options.Port, options.OIDCConfig, options.CodecEndpoint, options.TLS)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
+		return err
+	}
+	defer ui.stop()
+	if err := json.NewEncoder(stdout).Encode(struct {
+		UIURL string `json:"uiUrl"`
+	}{ui.url}); err != nil {
+		return err
+	}
+	<-ctx.Done()
+	return nil
 }
 
 func webUIAuthentication(path string, port int) (uiconfig.Auth, error) {

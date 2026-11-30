@@ -1,7 +1,7 @@
 import { workflowOperations } from 'temporal-web';
 import { operatorToolDescription } from 'temporal-mcp';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -43,7 +43,7 @@ test('leaf and group help resolve offline before profiles, endpoint, or module',
       module,
     ];
     const batch = run('batch', 'start', '--help', ...options);
-    assert.match(batch, /^Usage: temporal batch start /);
+    assert.match(batch, /^Usage: sempiternal batch start /);
     assert.match(batch, /Required JSON fields: .*jobId.*target/);
     assert.match(batch, /temporal\.batch\.start/);
     assert.match(run('workflow.start', '-h', ...options), /--request-id/);
@@ -107,15 +107,16 @@ test('schema retrieval and MCP discovery agree on operation identities', () => {
 
 test('Bash completions handle command groups and leaf flags', () => {
   const completion = run('completion', 'bash');
+  assert.match(completion, /^complete -F _sempiternal_complete sempiternal$/m);
   const script = [
     completion,
-    'COMP_WORDS=(temporal history co)',
+    'COMP_WORDS=(sempiternal history co)',
     'COMP_CWORD=2',
-    '_temporal_complete',
+    '_sempiternal_complete',
     'printf "%s\\n" "${COMPREPLY[@]}"',
-    'COMP_WORDS=(temporal --profile local workflow start --request)',
+    'COMP_WORDS=(sempiternal --profile local workflow start --request)',
     'COMP_CWORD=5',
-    '_temporal_complete',
+    '_sempiternal_complete',
     'printf "%s\\n" "${COMPREPLY[@]}"',
   ].join('\n');
   assert.deepEqual(
@@ -124,8 +125,12 @@ test('Bash completions handle command groups and leaf flags', () => {
       .split('\n'),
     ['compare', 'corpus', '--request-file', '--request-id'],
   );
-  assert.match(run('completion', 'zsh'), /compdef _temporal_complete temporal/);
+  assert.match(
+    run('completion', 'zsh'),
+    /compdef _sempiternal_complete sempiternal/,
+  );
   assert.match(run('completion', 'fish'), /case 'history corpus'\n/);
+  assert.match(run('completion', 'fish'), /^complete -c sempiternal /m);
 });
 
 test('the MCP tool says which operations need a running worker', () => {
@@ -139,13 +144,52 @@ test('the MCP tool says which operations need a running worker', () => {
   );
 });
 
-test('CLI MCP configuration preserves the temporal mcp launch path', () => {
+test('CLI MCP configuration preserves the sempiternal mcp launch path', () => {
   const configuration = z
     .object({ command: z.string(), args: z.array(z.string()) })
     .parse(
       JSON.parse(run('mcp', 'configuration', '--namespace', 'operations')),
     );
-  assert.equal(configuration.command, 'temporal');
+  assert.equal(configuration.command, 'sempiternal');
   assert.equal(configuration.args[0], 'mcp');
   assert.ok(configuration.args.includes('operations'));
+});
+
+test('standalone UI help documents its OIDC configuration path', () => {
+  assert.match(run('ui', 'start', '--help'), /--oidc-config VALUE/);
+});
+
+test('embedded MCP requires a distinct Temporal credential for a JWT frontend', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'temporal-credential-test-'));
+  try {
+    const token = join(directory, 'mcp-token');
+    writeFileSync(token, 'a'.repeat(64), { mode: 0o600 });
+    const arguments_ = [
+      executable,
+      'server',
+      'start',
+      '--jwks-file',
+      'placeholder',
+      '--mcp-port',
+      '0',
+      '--mcp-token-file',
+      token,
+    ];
+    const invoke = (...extra: string[]) =>
+      spawnSync(process.execPath, [...arguments_, ...extra], {
+        cwd: directory,
+        encoding: 'utf8',
+      });
+    const missing = invoke();
+    assert.equal(missing.status, 1);
+    assert.match(
+      missing.stderr,
+      /requires a separate --mcp-temporal-token-file/,
+    );
+    const duplicate = invoke('--mcp-temporal-token-file', token);
+    assert.equal(duplicate.status, 1);
+    assert.match(duplicate.stderr, /separate from the MCP bearer token/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

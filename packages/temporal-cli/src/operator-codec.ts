@@ -12,11 +12,11 @@ export async function runCodecCommand(
     signal?: AbortSignal;
   } = {},
 ) {
-  const stdin = io.stdin ?? process.stdin;
+  const stdin: NodeJS.ReadableStream = io.stdin ?? process.stdin;
   const stdout = io.stdout ?? process.stdout;
   const stderr = io.stderr ?? process.stderr;
   const usage =
-    'Usage: temporal codec start (--key-file PATH | --module PATH) [--port PORT] [--allow-origin ORIGIN] [--shutdown-on-stdin-close]\n';
+    'Usage: sempiternal codec start (--key-file PATH | --module PATH) [--port PORT] [--allow-origin ORIGIN] [--shutdown-on-stdin-close]\n';
   if (
     !arguments_.length ||
     arguments_.includes('--help') ||
@@ -41,7 +41,7 @@ export async function runCodecCommand(
       (values['key-file'] === undefined) === (values.module === undefined)
     ) {
       stderr.write(
-        'Usage: temporal codec start (--key-file PATH | --module PATH) [options]\n',
+        'Usage: sempiternal codec start (--key-file PATH | --module PATH) [options]\n',
       );
       return 2;
     }

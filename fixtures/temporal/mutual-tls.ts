@@ -24,44 +24,18 @@ import { mcpEntry, operatorEntry } from '../../tooling/temporal-server.ts';
 import { startTemporalServer } from './environment.ts';
 import { cliInvoker, mcpInvoker } from './parity-transports.ts';
 import { createSvelteParity } from './svelte-operator-parity.ts';
-import { withTlsForwarder } from './tls-forwarder.ts';
+import { createFixtureCertificate, withTlsForwarder } from './tls-forwarder.ts';
 
 const execute = promisify(execFile);
 const serverName = 'temporal.fixture.test';
-
-async function certificate(directory: string, name: string) {
-  const configuration = join(directory, `${name}.cnf`);
-  const cert = join(directory, `${name}.pem`);
-  const key = join(directory, `${name}.key`);
-  await writeFile(
-    configuration,
-    `[req]\ndistinguished_name=dn\nprompt=no\nx509_extensions=extensions\n[dn]\nCN=${name}\n[extensions]\nsubjectAltName=DNS:${name}\nbasicConstraints=critical,CA:true\n`,
-  );
-  await execute('openssl', [
-    'req',
-    '-x509',
-    '-newkey',
-    'rsa:2048',
-    '-nodes',
-    '-days',
-    '1',
-    '-config',
-    configuration,
-    '-keyout',
-    key,
-    '-out',
-    cert,
-  ]);
-  return { cert, key };
-}
 
 const directory = await mkdtemp(join(tmpdir(), 'temporal-mtls-'));
 const namespace = 'mutual-tls';
 const workflowId = `mutual-tls-${randomUUID()}`;
 try {
   const [serverIdentity, clientIdentity] = await Promise.all([
-    certificate(directory, serverName),
-    certificate(directory, 'operator.fixture.test'),
+    createFixtureCertificate(directory, serverName),
+    createFixtureCertificate(directory, 'operator.fixture.test'),
   ]);
   await using temporal = await startTemporalServer([namespace], {
     serverExecutable: process.env.TEMPORAL_NATIVE_EXECUTABLE,

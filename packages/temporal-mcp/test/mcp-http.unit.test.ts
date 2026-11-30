@@ -8,7 +8,11 @@ import {
   createOperationExecutor,
   installOperation,
 } from 'temporal-web/server';
-import { createMcpHttpHandler, startMcpHttpServer } from '../src/mcp-http.js';
+import {
+  createMcpHttpHandler,
+  startMcpHttpServer,
+  type McpHttpAuditEvent,
+} from '../src/mcp-http.js';
 
 test('remote MCP authenticates each request and applies the host policy before starting a server', async () => {
   const scope = { connectionId: 'remote', authorizationKey: 'fixture' };
@@ -140,4 +144,46 @@ test('a Web gateway mounts MCP beside its normal operation route', async () => {
   } finally {
     await client.close();
   }
+});
+
+test('MCP bounds concurrent requests and correlates sanitized audit records', async () => {
+  const pending = Promise.withResolvers<void>();
+  const entered = Promise.withResolvers<void>();
+  const audit: McpHttpAuditEvent[] = [];
+  const operations = [
+    installOperation(hostOperations.serverStatus, async () => ({
+      state: 'closed' as const,
+    })),
+  ];
+  const handler = createMcpHttpHandler({
+    operator: { operations, executor: createOperationExecutor(operations) },
+    namespace: 'default',
+    maxConcurrentRequests: 1,
+    resourceMetadataUrl:
+      'https://example.test/.well-known/oauth-protected-resource/mcp',
+    audit: (event) => audit.push(event),
+    async authenticate() {
+      entered.resolve();
+      await pending.promise;
+      return undefined;
+    },
+  });
+  const request = () =>
+    new Request('https://example.test/mcp', {
+      headers: { authorization: 'Bearer confidential' },
+    });
+  const first = handler(request());
+  await entered.promise;
+  try {
+    const busy = await handler(request());
+    assert.equal(busy.status, 429);
+    assert.equal(busy.headers.get('retry-after'), '1');
+    assert.equal(audit[0]?.requestId, busy.headers.get('x-request-id'));
+  } finally {
+    pending.resolve();
+  }
+  const unauthorized = await first;
+  assert.equal(unauthorized.status, 401);
+  assert.equal(audit[1]?.requestId, unauthorized.headers.get('x-request-id'));
+  assert.doesNotMatch(JSON.stringify(audit), /confidential/);
 });

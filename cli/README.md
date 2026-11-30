@@ -1,13 +1,13 @@
 # Temporal CLI and MCP
 
-Install `temporal-cli` for the `temporal` CLI, including `temporal mcp`. Install [`temporal-mcp`](../packages/temporal-mcp/README.md) to run the same STDIO server independently with the same connection profiles. It uses the same TypeScript operation schemas and handlers as the `temporal-web` gateway. Local `server start` also needs the embedded Temporal executable.
+Install `temporal-cli` for the `sempiternal` CLI, including `sempiternal mcp`. Install [`temporal-mcp`](../packages/temporal-mcp/README.md) to run the same STDIO server independently with the same connection profiles. It uses the same TypeScript operation schemas and handlers as the `temporal-web` gateway. Local `server start` also needs the embedded Temporal executable.
 
 ## Shared operator commands
 
 ```sh
-temporal schema
-temporal workflow count --input '{"criteria":{"namespace":"default","query":""}}'
-temporal mcp --address 127.0.0.1:7233 --namespace default
+sempiternal schema
+sempiternal workflow count --input '{"criteria":{"namespace":"default","query":""}}'
+sempiternal mcp --address 127.0.0.1:7233 --namespace default
 ```
 
 From a source checkout, run `pnpm --filter temporal-cli... run build` and use `node packages/temporal-cli/dist/operator-cli.js` with the same arguments.
@@ -19,39 +19,39 @@ Both commands default to the `local` context and `default` namespace. Supply `--
 ## Discover commands offline
 
 ```sh
-temporal workflow start --help
-temporal help search reset
-temporal help batch start --json
-temporal schema list
-temporal schema get workflow.start
-temporal mcp tools
+sempiternal workflow start --help
+sempiternal help search reset
+sempiternal help batch start --json
+sempiternal schema list
+sempiternal schema get workflow.start
+sempiternal mcp tools
 ```
 
-Help, schema retrieval, and the MCP catalog work offline. They describe built-in contracts, including operations that require host configuration. Use `temporal schema` or MCP `tools/list` to see what the current operator actually installed. The [generated CLI and MCP reference](../documentation/operator-reference.md) shows the CLI command and MCP tool for each shared operation. The [migration map](../documentation/cli-migration.json) records commands and flags from Temporal CLI v1.10.1, including unavailable behaviors and replacements that take JSON input.
+Help, schema retrieval, and the MCP catalog work offline. They describe built-in contracts, including operations that require host configuration. Use `sempiternal schema` or MCP `tools/list` to see what the current operator actually installed. The [generated CLI and MCP reference](../documentation/operator-reference.md) shows the CLI command and MCP tool for each shared operation. The [migration map](../documentation/cli-migration.json) records commands and flags from Temporal CLI v1.10.1, including unavailable behaviors and replacements that take JSON input.
 
-Use `temporal connection capabilities --request-file checks.json` or `temporal_connection_capabilities` to inspect up to 20 proposed calls. Supply `{ namespace, checks: [{ operation, input }] }` with the exact input each action would receive. Results distinguish installed actions, host configuration requirements, caller authorization, runtime capability evidence, and plan requirements. The host can supply runtime evidence through `RequestContext.capability` or a trusted operator module. A result of `unknown` means the host has no evidence for the action.
+Use `sempiternal connection capabilities --request-file checks.json` or `temporal_connection_capabilities` to inspect up to 20 proposed calls. Supply `{ namespace, checks: [{ operation, input }] }` with the exact input each action would receive. Results distinguish installed actions, host configuration requirements, caller authorization, runtime capability evidence, and plan requirements. The host can supply runtime evidence through `RequestContext.capability` or a trusted operator module. A result of `unknown` means the host has no evidence for the action.
 
 ## Read and watch project status
 
-Run `temporal connection status --profile development` for a single human-readable sample, or pass `--output json` for its operation envelope. To add resources, pass `--request-file status.json` with `namespace`, up to four `queues`, and up to eight exact `executions`. Run the same command with `--watch --watch-samples 10 --watch-interval-ms 1000` for versioned NDJSON sample and end records. Interrupting the watch stops local observation. MCP and Web callers can repeat the same snapshot operation.
+Run `sempiternal connection status --profile development` for a single human-readable sample, or pass `--output json` for its operation envelope. To add resources, pass `--request-file status.json` with `namespace`, up to four `queues`, and up to eight exact `executions`. Run the same command with `--watch --watch-samples 10 --watch-interval-ms 1000` for versioned NDJSON sample and end records. Interrupting the watch stops local observation. MCP and Web callers can repeat the same snapshot operation.
 
-Use `temporal view export` and `temporal view import` with the typed request files for moving project views. `view run` accepts an optional `enrichment: { max: 20 }` input. Use `temporal receipt inspect-write` with an exact Update or batch receipt identity to inspect the journal, and `temporal receipt reconcile` to check current Temporal state.
+Use `sempiternal view export` and `sempiternal view import` with the typed request files for moving project views. `view run` accepts an optional `enrichment: { max: 20 }` input. Use `sempiternal receipt inspect-write` with an exact Update or batch receipt identity to inspect the journal, and `sempiternal receipt reconcile` to check current Temporal state.
 
-Generate completions for Bash, Zsh, Fish, or PowerShell with `temporal completion <shell>`. Save the output to your shell's completions directory or source it from your shell configuration. For example, in Bash or Zsh use `source <(temporal completion bash)` or `source <(temporal completion zsh)` after enabling completion. In PowerShell, save `temporal completion powershell` to a `.ps1` file and dot-source it from your profile.
+Generate completions for Bash, Zsh, Fish, or PowerShell with `sempiternal completion <shell>`. Save the output to your shell's completions directory or source it from your shell configuration. For example, in Bash or Zsh use `source <(sempiternal completion bash)` or `source <(sempiternal completion zsh)` after enabling completion. In PowerShell, save `sempiternal completion powershell` to a `.ps1` file and dot-source it from your profile.
 
 ## Configure and check STDIO MCP
 
-`temporal mcp configuration --profile NAME` prints the `command` and `args` for an MCP client. Credential file paths are redacted by default and listed under `requiredInputs` when the client needs them. Pass `--include-credential-paths` to include those paths explicitly. The output never reads or prints credential contents.
+`sempiternal mcp configuration --profile NAME` prints the `command` and `args` for an MCP client. Credential file paths are redacted by default and listed under `requiredInputs` when the client needs them. Pass `--include-credential-paths` to include those paths explicitly. The output never reads or prints credential contents.
 
-`temporal mcp check --profile NAME` starts the same STDIO server in a subprocess, completes MCP initialization, validates tool discovery, then runs `connection.doctor` over MCP. It reports protocol readiness separately from the Temporal and Codec Server checks. The CLI exits nonzero when any required check fails.
+`sempiternal mcp check --profile NAME` starts the same STDIO server in a subprocess, completes MCP initialization, validates tool discovery, then runs `connection.doctor` over MCP. It reports protocol readiness separately from the Temporal and Codec Server checks. The CLI exits nonzero when any required check fails.
 
 ## Discover application contracts
 
 Set `applicationManifest` in your trusted operator module to publish your project's Workflow types, Task Queues, and message schemas.
 
 ```sh
-temporal application describe --module ./operator.mjs --input '{"namespace":"default"}'
-temporal mcp --namespace default --module ./operator.mjs
+sempiternal application describe --module ./operator.mjs --input '{"namespace":"default"}'
+sempiternal mcp --namespace default --module ./operator.mjs
 ```
 
 In MCP, use `temporal_application_describe`. The report identifies its project source and revision. The gateway checks declared start arguments and Task Queues and validates declared Signal, Query, and Update arguments before dispatch. Existing-run validation needs permission to Describe the exact Run. For atomic with-start calls, validation uses the requested Workflow type, including when Temporal may reuse a run. Calls with `encoding: "wire"` bypass validation for that argument group. Without an operator module declaring a manifest, the standard Temporal commands work as before.
@@ -79,10 +79,10 @@ Put named profiles in `profiles.json` in the toolkit configuration directory. On
 ```
 
 ```sh
-temporal doctor --profile development
-temporal workflow describe --profile work --workflow-id order-42
-temporal mcp --profile work
-temporal auth login --profile work --issuer https://identity.example.com --client-id temporal-cli
+sempiternal doctor --profile development
+sempiternal workflow describe --profile work --workflow-id order-42
+sempiternal mcp --profile work
+sempiternal auth login --profile work --issuer https://identity.example.com --client-id temporal-cli
 ```
 
 CLI flags override the selected profile. A named profile uses its name as the connection context unless `context` is set. Supply `cluster: true` for connection-level operations, or use `--cluster` and `--no-cluster`. Use `--tls` or `--no-tls` to override TLS. Without `--profile`, the existing local defaults apply.
@@ -92,7 +92,7 @@ Profiles point to a `bearerTokenFile` or `oidcSessionFile`. Paths inside a profi
 For mutual TLS, set `tlsCertPath` and `tlsKeyPath` in the profile or pass `--tls-cert-path` and `--tls-key-path` together. Add `tlsCaPath` or `--tls-ca-path` for a private CA, and `tlsServerName` or `--tls-server-name` when the certificate names a different host than the connection address. Certificate paths in profiles are relative to the profiles file. TLS options enable TLS unless the profile explicitly disables it. When changing the target or its TLS trust settings, explicitly select the client certificate and key for that target.
 
 ```sh
-temporal doctor --address 127.0.0.1:7233 \
+sempiternal doctor --address 127.0.0.1:7233 \
   --tls-cert-path ./client.pem --tls-key-path ./client.key \
   --tls-ca-path ./ca.pem --tls-server-name temporal.example.test
 ```
@@ -101,20 +101,20 @@ temporal doctor --address 127.0.0.1:7233 \
 
 ## Wait for a Workflow result
 
-Run `temporal workflow result --workflow-id ID --run-id RUN --timeout 30s` or call `temporal_workflow_result` in STDIO MCP with an exact `execution`. The result includes the closing Run and Event ID. `completed` carries encoded result payloads, and `failed`, `canceled`, `terminated`, `timed-out`, and `continued-as-new` return their respective recorded details. Add `--follow-runs` in the CLI or `followRuns: true` in MCP to follow Temporal's successor Run IDs. A request deadline ends the wait without changing the Workflow.
+Run `sempiternal workflow result --workflow-id ID --run-id RUN --timeout 30s` or call `temporal_workflow_result` in STDIO MCP with an exact `execution`. The result includes the closing Run and Event ID. `completed` carries encoded result payloads, and `failed`, `canceled`, `terminated`, `timed-out`, and `continued-as-new` return their respective recorded details. Add `--follow-runs` in the CLI or `followRuns: true` in MCP to follow Temporal's successor Run IDs. A request deadline ends the wait without changing the Workflow.
 
 Use `workflow metadata`, `workflow stack-trace`, or `workflow trace` with `--workflow-id` and `--run-id`. The metadata and stack commands return encoded Worker Query results. Use `"mode": "enhanced"` in a stack-trace request file to request the enhanced SDK stack. `workflow trace` reads parent, child, and successor Run relationships from History. Every edge includes the Run and Event ID that established it. Use `maxRuns` and `maxEventsPerRun` to bound the trace.
 
 ## Recover operation receipts
 
-Use `temporal receipt get --input '{"namespace":"default","operationId":"..."}'` to inspect a persisted Workflow start receipt. `receipt list` accepts the namespace and optional `limit` and `after` cursor. CLI and STDIO MCP use the same private `--receipt-directory` and connection scope. Receipts are stored in one directory per namespace under `by-namespace`, so a listing reads only its own namespace. A namespace of any size lists: the directory is streamed and each page keeps only the smallest IDs after the `after` cursor, so memory stays bounded by the page. Receipts an earlier version wrote beside each other in the receipt directory are moved into their namespace's directory the first time the directory is used. Versions before the `by-namespace/` layout cannot read it: after a downgrade, `receipt list` and `receipt get` find none of the receipts written since, so keep a receipt directory on one version, or move the files out of `by-namespace/` into the receipt directory before going back. A recorded acceptance carries `evidence: "local-receipt"`. A receipt remains `unconfirmed` when the client never recorded the Run that accepted the request.
+Use `sempiternal receipt get --input '{"namespace":"default","operationId":"..."}'` to inspect a persisted Workflow start receipt. `receipt list` accepts the namespace and optional `limit` and `after` cursor. CLI and STDIO MCP use the same private `--receipt-directory` and connection scope. Receipts are stored in one directory per namespace under `by-namespace`, so a listing reads only its own namespace. A namespace of any size lists: the directory is streamed and each page keeps only the smallest IDs after the `after` cursor, so memory stays bounded by the page. Receipts an earlier version wrote beside each other in the receipt directory are moved into their namespace's directory the first time the directory is used. Versions before the `by-namespace/` layout cannot read it: after a downgrade, `receipt list` and `receipt get` find none of the receipts written since, so keep a receipt directory on one version, or move the files out of `by-namespace/` into the receipt directory before going back. A recorded acceptance carries `evidence: "local-receipt"`. A receipt remains `unconfirmed` when the client never recorded the Run that accepted the request.
 
 Use `receipt reconcile` or `temporal_receipt_reconcile` with a typed `receipt` to read evidence for an exact Workflow Run, Update ID, or batch job ID. The command performs reads only. A Workflow start receipt without a known Run ID stays unresolved. Describing a Run or batch shows its observed state and does not prove that a particular request caused it.
 
 ## Explain a Workflow run
 
 ```sh
-temporal workflow explain --profile development --workflow-id "$WORKFLOW_ID" --run-id "$RUN_ID"
+sempiternal workflow explain --profile development --workflow-id "$WORKFLOW_ID" --run-id "$RUN_ID"
 ```
 
 The report summarizes the exact run's status and recent sampled transitions and cites their Event IDs. It surfaces pending work, including Workflow Tasks and Activity attempts, and says when the available observations leave the blocker unknown. Current queue statistics and recent poller counts provide context. MCP exposes the same operation as `temporal_workflow_explain`, with an exact `execution` reference as input.
@@ -122,21 +122,21 @@ The report summarizes the exact run's status and recent sampled transitions and 
 ## Incident capture
 
 ```sh
-temporal incident capture --profile development --workflow-id "$WORKFLOW_ID" --run-id "$RUN_ID" \
+sempiternal incident capture --profile development --workflow-id "$WORKFLOW_ID" --run-id "$RUN_ID" \
   | jq -e '.data // empty' > incident.json
 ```
 
 The JSON artifact contains the exact run's status, a redacted History timeline, and current Task Queue and Worker observations. An unavailable section includes an error code. Use `temporal_incident_capture` in MCP with an `execution` reference containing `kind: "workflow-execution"`, `connectionId`, `namespace`, `workflowId`, and `runId`.
 
-Pass `--include-replay-history` in the CLI or `includeReplayHistory: true` in MCP to request encoded History for a closed run. The host must supply replay metadata and authorize the export. If the section was captured, extract `.replayHistory.data` from the artifact for `temporal history replay`. Captures with replay History can contain application payloads.
+Pass `--include-replay-history` in the CLI or `includeReplayHistory: true` in MCP to request encoded History for a closed run. The host must supply replay metadata and authorize the export. If the section was captured, extract `.replayHistory.data` from the artifact for `sempiternal history replay`. Captures with replay History can contain application payloads.
 
 Pass `--include-queue-diagnosis` with the workflow ID and Run ID to include the same bounded Task Queue diagnosis in an incident capture. The JSON field is `includeQueueDiagnosis: true` for MCP and other typed callers.
 
 ## Diagnose a Task Queue
 
-Run `temporal task-queue diagnose --request-file request.json` to collect bounded queue samples and explain findings. The default terminal output includes sample timestamps, queue observations, findings, and suggested follow-up inputs. The same read-only contract is available through MCP as `temporal_task_queue_diagnose`.
+Run `sempiternal task-queue diagnose --request-file request.json` to collect bounded queue samples and explain findings. The default terminal output includes sample timestamps, queue observations, findings, and suggested follow-up inputs. The same read-only contract is available through MCP as `temporal_task_queue_diagnose`.
 
-Run `temporal task-queue diagnose --profile development --task-queue orders --task-type activity --sample-interval-ms 6000` for a two-sample Activity report. Omit the task type to inspect Workflow and Activity queues separately. Omit the interval for a snapshot. With JSON input, pass a `queue` reference with `kind: "task-queue"`, `connectionId`, `namespace`, and `taskQueue`, plus optional `taskType` and `sampleIntervalMs`. Use `--output json` to keep the typed operation envelope.
+Run `sempiternal task-queue diagnose --profile development --task-queue orders --task-type activity --sample-interval-ms 6000` for a two-sample Activity report. Omit the task type to inspect Workflow and Activity queues separately. Omit the interval for a snapshot. With JSON input, pass a `queue` reference with `kind: "task-queue"`, `connectionId`, `namespace`, and `taskQueue`, plus optional `taskType` and `sampleIntervalMs`. Use `--output json` to keep the typed operation envelope.
 
 Optional metrics and Worker fleet management require a trusted operator module. Return `taskQueueTelemetry` to install `task-queue telemetry` and attach metrics to the diagnosis. Return `workerFleet` to install `worker-fleet prepare` and `worker-fleet apply`. Review the signed plan from prepare and pass its digest as `confirm` alongside the plan to apply.
 
@@ -144,14 +144,14 @@ Optional metrics and Worker fleet management require a trusted operator module. 
 
 Pass `--artifacts-directory` to CLI commands or to the MCP launch command to enable the same private host directory. CLI and STDIO MCP invocations share uploads when they use the same endpoint, TLS setting, context, and namespace. The directory can be created on first upload. An existing directory must be private to the host user.
 
-Use the JSON input contracts for `temporal artifact begin`, `artifact append`, `artifact finalize`, `artifact list`, `artifact read`, and `artifact discard`. For example, run `temporal schema get artifact.begin` for the declaration fields. Append base64 chunks of at most 64 KiB, then finalize once the received byte length matches the declaration. Read a finalized artifact from offset zero and follow each `nextOffset` until it is absent. To replay a corpus locally, verify and save the reconstructed bytes and pass the file to `temporal history replay --corpus`.
+Use the JSON input contracts for `sempiternal artifact begin`, `artifact append`, `artifact finalize`, `artifact list`, `artifact read`, and `artifact discard`. For example, run `sempiternal schema get artifact.begin` for the declaration fields. Append base64 chunks of at most 64 KiB, then finalize once the received byte length matches the declaration. Read a finalized artifact from offset zero and follow each `nextOffset` until it is absent. To replay a corpus locally, verify and save the reconstructed bytes and pass the file to `sempiternal history replay --corpus`.
 
 MCP finalization returns a resource link for the first range. MCP resource reads use the same scope and authorization as `artifact.read`. Clients can use the typed tool to get the descriptor and the next byte offset. Use `artifact compare-incidents` to compare two finalized incident IDs directly in the host.
 
 ## Compare incident Histories
 
 ```sh
-temporal history compare --left baseline.json --right incident.json
+sempiternal history compare --left baseline.json --right incident.json
 ```
 
 Pass two incident artifact files, or supply `{ "left": ..., "right": ... }` with `--request-file`. The comparison runs locally and returns the first differing or unmatched event with its Event ID and the original Workflow and Run IDs. The result identifies missing History when comparison is unavailable. MCP exposes the same contract as `temporal_history_compare`, with the two artifacts as tool arguments.
@@ -160,18 +160,18 @@ By default the comparison uses event types from the redacted timelines. It compa
 
 ## Review a Workflow reset
 
-Use `temporal workflow reset-points --request-file execution.json` to page through eligible Workflow Task events for an exact `execution` reference. Each record includes the readable `type` and numeric `eventType` when known. Surrounding events are included when they are on the same page. A reset-plan error identifies the requested Event ID and distinguishes a missing event from an ineligible event type.
+Use `sempiternal workflow reset-points --request-file execution.json` to page through eligible Workflow Task events for an exact `execution` reference. Each record includes the readable `type` and numeric `eventType` when known. Surrounding events are included when they are on the same page. A reset-plan error identifies the requested Event ID and distinguishes a missing event from an ineligible event type.
 
-Prepare an artifact with `temporal workflow reset-plan --request-file reset.json | jq -e '.data // empty' > reset-plan.json`. The reset request supplies `execution`, `workflowTaskFinishEventId`, `reason`, `requestId`, and optional `reapply`. Review the source Run, the current Run the reset would affect, and the digest before apply. Plans expire after five minutes. Apply rechecks state and authorization. Temporal can change the current Run between the final check and dispatch.
+Prepare an artifact with `sempiternal workflow reset-plan --request-file reset.json | jq -e '.data // empty' > reset-plan.json`. The reset request supplies `execution`, `workflowTaskFinishEventId`, `reason`, `requestId`, and optional `reapply`. Review the source Run, the current Run the reset would affect, and the digest before apply. Plans expire after five minutes. Apply rechecks state and authorization. Temporal can change the current Run between the final check and dispatch.
 
 ```sh
 jq --arg confirm "$REVIEWED_DIGEST" '{plan: ., confirm: $confirm}' reset-plan.json \
-  | temporal workflow apply-reset-plan --request-file -
+  | sempiternal workflow apply-reset-plan --request-file -
 ```
 
 ## Review destructive and bulk actions
 
-Use `temporal plan prepare --request-file request.json` to review a destructive or bulk action. The request file contains `request.operation` and `request.input`. Run `temporal schema get plan.prepare` for the supported actions and their inputs.
+Use `sempiternal plan prepare --request-file request.json` to review a destructive or bulk action. The request file contains `request.operation` and `request.input`. Run `sempiternal schema get plan.prepare` for the supported actions and their inputs.
 
 | Target | Reviewable actions |
 | --- | --- |
@@ -184,7 +184,7 @@ Use `temporal plan prepare --request-file request.json` to review a destructive 
 
 For a batch Visibility query, set `queryMode` to `"freeze"` to capture exact Run IDs or `"live"` to let Temporal evaluate the query during processing. A frozen query reads up to ten pages and fails if the list exceeds the review limit.
 
-Save the prepare response's `data` field as the plan. To verify and display it, pass `temporal plan show --request-file review.json` with `{"plan": <saved plan object>}`. To apply, pass the same object and `"confirm": "<reviewed digest>"` to `temporal plan apply --request-file approval.json`. The five-minute plan records the target identity and available version or state evidence. Before dispatch, apply checks the digest, reauthorizes the command, and compares the current evidence. Nexus endpoint deletion sends the reviewed version to Temporal. Other rechecks leave a race between observation and dispatch.
+Save the prepare response's `data` field as the plan. To verify and display it, pass `sempiternal plan show --request-file review.json` with `{"plan": <saved plan object>}`. To apply, pass the same object and `"confirm": "<reviewed digest>"` to `sempiternal plan apply --request-file approval.json`. The five-minute plan records the target identity and available version or state evidence. Before dispatch, apply checks the digest, reauthorizes the command, and compares the current evidence. Nexus endpoint deletion sends the reviewed version to Temporal. Other rechecks leave a race between observation and dispatch.
 
 Keep the plan in the same access boundary as the operation inputs. Plans can contain reasons and Visibility expressions. An exact Workflow termination plan accepts a reason and execution reference. Termination detail payloads require the direct command.
 
@@ -192,24 +192,24 @@ A trusted `--module` can return `execution: { planOnly: ['schedule.delete', 'wor
 
 ## Reconcile existing Temporal configuration
 
-Pass one `desired` entry to `temporal reconciliation prepare --request-file desired.json`. For example, use `{"desired":[{"type":"schedule","namespace":"default","scheduleId":"hourly","set":{"paused":true,"notes":"Maintenance"},"clear":[]}]}`. Inspect the returned diff and submit its plan and digest to `temporal reconciliation apply`. Apply checks live state again, and unchanged settings cause zero writes. The supported fields are Schedule pause state, namespace description, custom Search Attributes, Worker-targeted Nexus endpoint routing and description, and Worker Deployment manager identity. Search Attribute additions and removals use separate plans. Schedule patch and namespace update have a race between the final read and write. Nexus and deployment updates also use native conflict tokens.
+Pass one `desired` entry to `sempiternal reconciliation prepare --request-file desired.json`. For example, use `{"desired":[{"type":"schedule","namespace":"default","scheduleId":"hourly","set":{"paused":true,"notes":"Maintenance"},"clear":[]}]}`. Inspect the returned diff and submit its plan and digest to `sempiternal reconciliation apply`. Apply checks live state again, and unchanged settings cause zero writes. The supported fields are Schedule pause state, namespace description, custom Search Attributes, Worker-targeted Nexus endpoint routing and description, and Worker Deployment manager identity. Search Attribute additions and removals use separate plans. Schedule patch and namespace update have a race between the final read and write. Nexus and deployment updates also use native conflict tokens.
 
 ## Inspect legacy routing and advanced APIs
 
-Legacy Build ID compatibility and rules are available through `task-queue build-id-compatibility`, `task-queue versioning-rules`, `task-queue build-id-reachability`, and their update commands. Enable the matching legacy API in Temporal first. Rules updates take the conflict token returned by `versioning-rules`. Run `temporal schema get task-queue.update-versioning-rules` for the supported JSON variants.
+Legacy Build ID compatibility and rules are available through `task-queue build-id-compatibility`, `task-queue versioning-rules`, `task-queue build-id-reachability`, and their update commands. Enable the matching legacy API in Temporal first. Rules updates take the conflict token returned by `versioning-rules`. Run `sempiternal schema get task-queue.update-versioning-rules` for the supported JSON variants.
 
 `advanced system-info` and `advanced search-attributes` read the native connection-scoped system information and Search Attribute registry. Pass `--cluster` or use a profile with a cluster grant. Trusted `--module` exports can explicitly install namespace-scoped operation handlers with a versioned extension manifest. `extension list` shows installed manifests, and `schema` and MCP tool discovery include their installed contracts.
 
 ## Save a diagnostic view
 
-Give CLI and MCP the same `--views-directory PATH` to share saved views. Save or import a definition with `temporal view save --request-file view.json`. Query and export a definition with `temporal view get --input '{"namespace":"default","name":"recent-failures"}'`. `view list`, `view run`, and `view delete` use the same directory flag. The built-in `recent-failures` and `task-issues` views are read-only. A definition contains `name`, a versioned query `preset`, and optional `sinceSeconds`. A relative window expects a Visibility predicate and applies it to Start Time. Pass the returned `asOf` with a continuation cursor.
+Give CLI and MCP the same `--views-directory PATH` to share saved views. Save or import a definition with `sempiternal view save --request-file view.json`. Query and export a definition with `sempiternal view get --input '{"namespace":"default","name":"recent-failures"}'`. `view list`, `view run`, and `view delete` use the same directory flag. The built-in `recent-failures` and `task-issues` views are read-only. A definition contains `name`, a versioned query `preset`, and optional `sinceSeconds`. A relative window expects a Visibility predicate and applies it to Start Time. Pass the returned `asOf` with a continuation cursor.
 
 ## Run a worktree development environment
 
 ```sh
-temporal dev up --module ./development.mjs
-temporal dev status
-temporal dev down
+sempiternal dev up --module ./development.mjs
+sempiternal dev status
+sempiternal dev down
 ```
 
 Run `up` in a terminal or supervisor and use `status` and `down` from another process. Use `--worktree PATH` to target a different checkout. The module default-exports an SDK `worker` configuration and an async `seed({ client, taskQueue, namespace, signal })` callback returning the exact seeded Workflow and Run IDs. The default is an isolated loopback server on an assigned port with temporary storage. Use the module's `server` configuration to supply a database if you need persistence.
@@ -231,22 +231,38 @@ export default {
 
 The worktree's private control socket directs shutdown to its owner. The owner stops its Worker and server before acknowledging `down`. Hosts can opt in to `host.dev.up`, `host.dev.status`, and `host.dev.down` using preconfigured presets. [Development host API](../packages/temporal-web/README.md#temporal-webserver)
 
+## Run the Web UI separately
+
+```sh
+sempiternal server start --ui-port 0
+# In a second process, use the address reported by server start.
+sempiternal ui start --address 127.0.0.1:7233 --port 8233
+```
+
+The first command leaves the bundled UI disabled. The second starts only the UI on loopback and reports `uiUrl`. Use `--address HOST:PORT` to target a remote Temporal frontend. Add `--tls` for TLS, `--tls-ca-path` for a private CA, and `--tls-cert-path` with `--tls-key-path` for mTLS. `--tls-server-name` overrides the server name used for certificate verification. Use `--oidc-config` or `--codec-endpoint` for the UI's own optional integrations. `--shutdown-on-stdin-close` ties the UI to its parent process when desired.
+
+Run `pnpm test:official-temporal` with Docker to verify the separately launched UI and MCP gateway against the official Temporal CLI image running headless. The fixture also starts the official Temporal UI image against the same frontend and removes its containers and network when it finishes. The regular development and CI server paths use the embedded server.
+
+Run `pnpm test:oidc` for the authenticated remote fixture. It starts the bundled UI separately, completes browser sign-in and refresh, and reads an exact Workflow Run from a JWT-protected Temporal server through an mTLS listener. The same fixture reads that Run from an HTTPS MCP client using a separate issuer and token audience.
+
+Run `pnpm test:official-oidc` with a local Docker daemon to run those same UI and HTTPS MCP checks against the official `temporalio/server` image at the repository's pinned version. The fixture uses disposable SQLite, the container's own mTLS and JWT validation, and a distinct MCP issuer and audience. The UI and gateway run separately from the headless container. This official-image fixture is opt-in. The default OIDC job uses the embedded server. See the [remote deployment guide](../documentation/integration.md#remote-deployment) for the connection and credential requirements at each hop.
+
 ## Serve remote MCP over HTTP
 
 ```sh
 (umask 077 && openssl rand -hex 32 > mcp-token)
-temporal server start --mcp-port 8084 --mcp-token-file ./mcp-token
+sempiternal server start --mcp-port 8084 --mcp-token-file ./mcp-token
 ```
 
 The startup JSON includes `mcpUrl`, such as `http://127.0.0.1:8084/mcp`. Configure your MCP client for Streamable HTTP with `Authorization: Bearer <token>`. Use `embedded-temporal` as the connection ID in operation references. Port `0` selects an available port. The listener stays on loopback and closes with the server. For a remote client, publish the route through your HTTPS reverse proxy or mount the handler in your Web gateway.
 
-The token grants the embedded MCP listener access to built-in operator tools for the server's configured namespaces and to connection-scoped tools. Host-only tools require a separately opted-in operator host. If you enabled server JWT authentication with `--jwks-file`, supply a JWT accepted by that server in the MCP token file. [Mount the endpoint in a gateway](../packages/temporal-mcp/README.md#streamable-http)
+The token grants the embedded MCP listener access to built-in operator tools for the server's configured namespaces and to connection-scoped tools. Host-only tools require a separately opted-in operator host. If you enabled server JWT authentication with `--jwks-file`, supply a separate Temporal JWT via `--mcp-temporal-token-file PATH`. The MCP token remains the listener credential. [Mount the endpoint in a gateway](../packages/temporal-mcp/README.md#streamable-http)
 
 ## Host-managed commands
 
 A trusted `--module` can explicitly install the operations in `hostOperations`. Use `createLocalOperatorHost` for named embedded servers, Codec Servers, local OIDC sessions, and replay jobs, or provide your own handlers with the same contract. Each invocation accepts a preset name. The host supplies the executable, settings, session paths, workflow bundle, and History sources.
 
-Bind a server preset to the same YAML used by `temporal server start` in your trusted host module.
+Bind a server preset to the same YAML used by `sempiternal server start` in your trusted host module.
 
 ```ts
 import { createLocalOperatorHost } from 'temporal-web/server';
@@ -268,8 +284,8 @@ Use `{ "preset": "development" }` with `temporal_host_server_start` in MCP or `h
 Use `--cluster` or the profile's `cluster` setting to run these connection-scoped operations in CLI and MCP. For web sessions, grant each operation in your host's authorization policy. A long-lived gateway or MCP session owns the resources it starts. CLI-local server and codec starts run in the foreground. To start, inspect, or stop resources on the same persistent host from separate CLI calls, configure the module with `host: { handlers: forwardHostOperations(transport, enabled) }` and an authenticated transport to that host. When running a local OIDC preset, the browser must be able to open the loopback callback on the host. Hosts with remote users can supply an application-owned sign-in handler.
 
 ```sh
-temporal mcp --profile development --cluster --module ./operator.mjs
-temporal host codec status --cluster --module ./operator.mjs --input '{"preset":"development"}'
+sempiternal mcp --profile development --cluster --module ./operator.mjs
+sempiternal host codec status --cluster --module ./operator.mjs --input '{"preset":"development"}'
 ```
 
 MCP exposes the installed operations under names such as `temporal_host_codec_start`. Web and Svelte invoke the same contracts with an authorized Fetch transport. [Host API](../packages/temporal-web/README.md#temporal-webserver)
@@ -279,17 +295,17 @@ MCP exposes the installed operations under names such as `temporal_host_codec_st
 The default target is `127.0.0.1:7233` in namespace `default` with context ID `local`. Set `--address`, `--namespace`, and `--context` explicitly when using another target. Use `--tls` for TLS with the system trust store. This foundation uses explicit connection flags and Temporal's built-in JSON payload representation. It has been verified against the repository's Temporal OSS 1.32.2 fixture.
 
 ```sh
-temporal workflow describe --workflow-id order-42 --output json
-temporal workflow describe --workflow-id order-42 --run-id 936ff03b-fb45-4d0c-b3c8-97266db720c1 --output json
-temporal workflow start --workflow-id order-42 --workflow-type Order --task-queue orders --request-id order-42-start --arguments '["order-42"]' --output json
+sempiternal workflow describe --workflow-id order-42 --output json
+sempiternal workflow describe --workflow-id order-42 --run-id 936ff03b-fb45-4d0c-b3c8-97266db720c1 --output json
+sempiternal workflow start --workflow-id order-42 --workflow-type Order --task-queue orders --request-id order-42-start --arguments '["order-42"]' --output json
 ```
 
-A Describe selector without a Run ID resolves the current Run. Describing a failed Workflow succeeds and reports the failure as the execution's status. A successful start acknowledges submission and returns the accepted Run ID. For nested options or already encoded payloads, use `--request-file` or `--input` with the request shape from `temporal schema`.
+A Describe selector without a Run ID resolves the current Run. Describing a failed Workflow succeeds and reports the failure as the execution's status. A successful start acknowledges submission and returns the accepted Run ID. For nested options or already encoded payloads, use `--request-file` or `--input` with the request shape from `sempiternal schema`.
 
 Launch STDIO MCP as a subprocess of an MCP client.
 
 ```sh
-temporal mcp --address 127.0.0.1:7233 --namespace default --context local
+sempiternal mcp --address 127.0.0.1:7233 --namespace default --context local
 ```
 
 The client can discover and call `temporal_workflow_describe` and `temporal_workflow_start`. Results use MCP structured content. Both tools run inside the configured namespace and context. Help and schema discovery work without a Temporal connection.
@@ -303,22 +319,24 @@ Both the CLI and STDIO MCP accept `--bearer-token-file PATH` for a host-issued T
 Register a public authorization-code client with your issuer and allow the loopback callback `http://127.0.0.1:<port>/oidc/callback`. Use `--callback-port` if the issuer requires a specific port. Configure the issuer to issue a Temporal access token with the audience and permissions expected by your Temporal Service.
 
 ```sh
-temporal auth login --issuer https://identity.example.com --client-id temporal-cli --address temporal.example.com:7233 --tls --session-file ~/.config/temporal-toolkit/work.json
-temporal workflow describe --address temporal.example.com:7233 --tls --namespace orders --workflow-id order-42 --oidc-session-file ~/.config/temporal-toolkit/work.json
-temporal mcp --address temporal.example.com:7233 --tls --namespace orders --oidc-session-file ~/.config/temporal-toolkit/work.json
-temporal auth status --session-file ~/.config/temporal-toolkit/work.json
-temporal auth logout --session-file ~/.config/temporal-toolkit/work.json
+sempiternal auth login --issuer https://identity.example.com --client-id temporal-cli --address temporal.example.com:7233 --tls --session-file ~/.config/temporal-toolkit/work.json
+sempiternal workflow describe --address temporal.example.com:7233 --tls --namespace orders --workflow-id order-42 --oidc-session-file ~/.config/temporal-toolkit/work.json
+sempiternal mcp --address temporal.example.com:7233 --tls --namespace orders --oidc-session-file ~/.config/temporal-toolkit/work.json
+sempiternal auth status --session-file ~/.config/temporal-toolkit/work.json
+sempiternal auth logout --session-file ~/.config/temporal-toolkit/work.json
 ```
 
 Open the displayed URL in your browser. Login uses PKCE and verifies the ID token and callback nonce. The CLI stores the resulting credentials in the private session file. CLI and MCP refresh expired access tokens through the configured issuer and share the rotated session file. Use `--scopes` to request provider-specific Temporal scopes. `auth status` shows identity, target, and expiry. `auth logout` clears the local session and leaves the browser’s issuer session under the issuer’s control. Use the same address and TLS mode you chose at login.
 
 ## Start a local server
 
-On macOS or Linux with an arm64 or x64 CPU, `temporal` resolves the matching native npm dependency automatically. Install the release tarballs in your project, substituting the package for your operating system and CPU:
+On Windows, use a Linux distribution under WSL 2 and install the matching Linux tarball. [WSL 2 setup and smoke test](../documentation/release-notes.md#windows-development-with-wsl-2)
+
+On macOS or Linux with an arm64 or x64 CPU, `sempiternal` resolves the matching native npm dependency automatically. Install the release tarballs in your project, substituting the package for your operating system and CPU:
 
 ```sh
 npm install ./temporal-cli-0.1.0.tgz ./temporal-mcp-0.1.0.tgz ./temporal-web-0.1.0.tgz ./temporal-server-linux-arm64-0.1.0.tgz
-npx temporal server start
+npx sempiternal server start
 ```
 
 The install needs Node. The platform package already contains the executable. From a source checkout, use `pnpm dev:temporal` to build and start the server or `pnpm pack:server` to produce a native tarball from the package templates in `distribution/`. Pass `--platform` and `--architecture` to build for a different supported target.
@@ -326,8 +344,8 @@ The install needs Node. The platform package already contains the executable. Fr
 To select a custom build, pass `--native-executable PATH` or set `TEMPORAL_NATIVE_EXECUTABLE`. The launcher also accepts a standalone `temporal-server` on your PATH.
 
 ```sh
-temporal server start
-temporal server start --port 0 --namespace orders --database ./orders.sqlite
+sempiternal server start
+sempiternal server start --port 0 --namespace orders --database ./orders.sqlite
 ```
 
 The command runs Temporal Server 1.32.2 in the foreground on loopback using SQLite. It uses port `7233` and namespace `default` unless you specify them. Use `--port 0` for an available port, repeat `--namespace` to provision multiple namespaces, and pass `--database` to keep state across restarts. Otherwise the command creates a temporary database and removes it at shutdown. Use `--ui-port 8233` to serve the bundled Web UI on loopback. Repeat `--dynamic-config-value KEY=YAML_VALUE` for inline settings or use `--dynamic-config-file PATH` for a Temporal YAML file with namespace constraints.
@@ -351,10 +369,10 @@ Supply `clientSecret` in that private file if the provider requires it. The Web 
 ## Use an external persistence store
 
 ```sh
-temporal server start --persistence-config ./temporal-persistence.yaml --namespace orders
+sempiternal server start --persistence-config ./temporal-persistence.yaml --namespace orders
 ```
 
-Supply a trusted YAML file with Temporal's [`persistence` section](https://docs.temporal.io/references/service-configuration#persistence). For either `temporal server start` or `pnpm dev:temporal`, you can put the same block directly in the project's `temporal.config.yaml` alongside settings such as `port` and `ui`. This example uses separate databases for Workflow state and Visibility on the same PostgreSQL instance.
+Supply a trusted YAML file with Temporal's [`persistence` section](https://docs.temporal.io/references/service-configuration#persistence). For either `sempiternal server start` or `pnpm dev:temporal`, you can put the same block directly in the project's `temporal.config.yaml` alongside settings such as `port` and `ui`. This example uses separate databases for Workflow state and Visibility on the same PostgreSQL instance.
 
 ```yaml
 persistence:
@@ -394,18 +412,18 @@ Create a private file containing 32 random bytes for the local AES-256-GCM codec
 ```sh
 mkdir -p .toolkit
 (umask 077 && openssl rand -out .toolkit/codec.key 32)
-temporal codec start --key-file .toolkit/codec.key --port 8081 --allow-origin http://127.0.0.1:8233
+sempiternal codec start --key-file .toolkit/codec.key --port 8081 --allow-origin http://127.0.0.1:8233
 ```
 
 To start the codec together with Temporal and point the bundled Web UI at it, run:
 
 ```sh
-temporal server start --ui-port 8233 --codec-key-file .toolkit/codec.key --codec-port 8081
+sempiternal server start --ui-port 8233 --codec-key-file .toolkit/codec.key --codec-port 8081
 ```
 
 Both modes bind the codec to loopback and support `--shutdown-on-stdin-close`. Use port `0` to allocate a port and read the endpoint from the JSON readiness line. The combined command reports `codecUrl` and allows the bundled Web UI origin automatically. Use `server start --ui-port 8233 --ui-codec-endpoint URL` to connect the Web UI to a separately hosted codec.
 
-For an existing SDK Payload Codec, run `temporal codec start --module ./codec.mjs` or pass `--codec-module ./codec.mjs` to `server start` or `pnpm dev:temporal`. The module must default-export the [Codec Server options](../packages/temporal-web/README.md#host-a-codec-server), for example `export default { codec: applicationPayloadCodec }`. Use a module you trust.
+For an existing SDK Payload Codec, run `sempiternal codec start --module ./codec.mjs` or pass `--codec-module ./codec.mjs` to `server start` or `pnpm dev:temporal`. The module must default-export the [Codec Server options](../packages/temporal-web/README.md#host-a-codec-server), for example `export default { codec: applicationPayloadCodec }`. Use a module you trust.
 
 The built-in codec uses the `binary/toolkit-aes-gcm` format. Reuse the same key to read its payloads. The Codec Server serves `POST /encode` and `POST /decode` for inline Temporal payloads. Configure your SDK's `DataConverter` to use the matching codec, or supply already encoded wire payloads to the CLI. The Workflow commands accept raw application values by default. You can run Temporal and the Web UI with neither a codec nor OIDC.
 
@@ -448,10 +466,10 @@ Provide `--module` with a trusted operator module that supplies `historyExportMe
 
 ```sh
 umask 077
-temporal history corpus capture --profile development --module ./operator.mjs \
+sempiternal history corpus capture --profile development --module ./operator.mjs \
   --request-file runs.json | jq -e '.data // empty' > corpus.json
 
-temporal history replay --bundle ./workflow-bundle.js --corpus corpus.json
+sempiternal history replay --bundle ./workflow-bundle.js --corpus corpus.json
 ```
 
 Replay verifies the checksum and rejects a corpus with any unavailable History. It reads the saved files offline and exits with status 1 on a failed replay. Supply any required Data Converter through the replay command's own `--module` flag. Histories with external payload references still need the configured storage resolver.
@@ -460,10 +478,10 @@ MCP exposes capture as `temporal_history_corpus_capture`. Configure an approved 
 
 ## Replay encoded Histories in CI
 
-Install the toolkit with the matching `@temporalio/worker` version and build a candidate Workflow bundle. Capture complete Histories for closed Runs with `temporal history export`. Supply an exact Run reference and a trusted operator module that provides `historyExportMetadata`, then save each result's `data` field.
+Install the toolkit with the matching `@temporalio/worker` version and build a candidate Workflow bundle. Capture complete Histories for closed Runs with `sempiternal history export`. Supply an exact Run reference and a trusted operator module that provides `historyExportMetadata`, then save each result's `data` field.
 
 ```sh
-temporal history replay --bundle ./workflow-bundle.js --history ./captured-histories
+sempiternal history replay --bundle ./workflow-bundle.js --history ./captured-histories
 ```
 
 Repeat `--history` to include multiple files or directories. A directory contributes its top-level JSON files in filename order. Pass `--module PATH` for a trusted JavaScript module that default-exports SDK replay options such as the original Data Converter. The command prints one JSON report and exits with status 1 if any input is invalid, replay fails, or the candidate Workflow code is nondeterministic against a supplied History.

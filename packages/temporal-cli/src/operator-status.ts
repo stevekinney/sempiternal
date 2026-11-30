@@ -21,7 +21,7 @@ export function statusWatchOptions(
   if (!supplied) return;
   if (command !== statusId || !flags.watch)
     throw new Error(
-      'Watch options require temporal connection status --watch.',
+      'Watch options require sempiternal connection status --watch.',
     );
   if (flags.output !== undefined && flags.output !== 'ndjson')
     throw new Error('Status watch uses NDJSON output.');

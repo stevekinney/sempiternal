@@ -11,10 +11,11 @@ import {
   spawnNativeTemporalServer,
 } from 'temporal-web/testing/server';
 
-const usage = `Usage: temporal server start [options]
+const usage = `Usage: sempiternal server start [options]
   --port PORT                       Loopback gRPC port (default 7233, 0 picks a port)
   --mcp-port PORT                   Enable the authenticated loopback MCP HTTP listener (0 picks a port)
   --mcp-token-file PATH              Required bearer token file for --mcp-port
+  --mcp-temporal-token-file PATH     Separate Temporal JWT file for an authenticated frontend
   --namespace NAME                  Provision a namespace (repeatable, default default)
   --database PATH                   SQLite file (defaults to a temporary database)
   --persistence-config PATH         Temporal persistence YAML for existing external databases
@@ -47,7 +48,11 @@ const readySchema = z
   })
   .loose();
 
-async function prepareEmbeddedMcp(port: number, tokenFile: string) {
+async function prepareEmbeddedMcp(
+  port: number,
+  tokenFile: string,
+  temporalTokenFile?: string,
+) {
   const token = (await readLocalFile(tokenFile, 8192)).trim();
   if (token.length < 32 || !/^[-a-zA-Z0-9_.~+/]+=*$/.test(token))
     throw new Error(
@@ -55,15 +60,24 @@ async function prepareEmbeddedMcp(port: number, tokenFile: string) {
     );
   const digest = (value: string) => createHash('sha256').update(value).digest();
   const expected = digest(token);
+  const temporalToken =
+    temporalTokenFile === undefined
+      ? undefined
+      : (await readLocalFile(temporalTokenFile, 8192)).trim();
+  if (
+    temporalToken !== undefined &&
+    (!temporalToken || temporalToken === token)
+  )
+    throw new Error(
+      'The Temporal JWT must be a nonempty credential separate from the MCP bearer token.',
+    );
   const { startMcpHttpServer } = await import('temporal-mcp');
-  return async (
-    { address, namespaces }: z.output<typeof readySchema>,
-    jwt: boolean,
-  ) => {
+  return async ({ address, namespaces }: z.output<typeof readySchema>) => {
     const namespace = namespaces[0]!;
     const connection = Connection.lazy({
       address,
-      apiKey: jwt ? token : undefined,
+      apiKey: temporalToken,
+      tls: false,
     });
     const scope = {
       connectionId: 'embedded-temporal',
@@ -144,6 +158,22 @@ export async function runOperatorHost(
     namespaces: namespace,
     dynamicConfigValues,
   });
+  const mcpTemporalTokenFile = values['mcp-temporal-token-file'];
+  if (
+    mcpTemporalTokenFile !== undefined &&
+    (mcpPort === undefined || !settings.jwksFile)
+  )
+    throw new Error(
+      '--mcp-temporal-token-file requires MCP and a JWT-enabled Temporal frontend.',
+    );
+  if (
+    mcpPort !== undefined &&
+    settings.jwksFile &&
+    mcpTemporalTokenFile === undefined
+  )
+    throw new Error(
+      'JWT-enabled Temporal requires a separate --mcp-temporal-token-file.',
+    );
   let prepared: Awaited<ReturnType<typeof prepareTemporalServer>> | undefined;
   let remoteMcp: { url: string; close(): Promise<void> } | undefined;
   let stopped = false;
@@ -178,7 +208,7 @@ export async function runOperatorHost(
     );
     const launchMcp =
       mcpPort !== undefined && mcpTokenFile !== undefined
-        ? await prepareEmbeddedMcp(mcpPort, mcpTokenFile)
+        ? await prepareEmbeddedMcp(mcpPort, mcpTokenFile, mcpTemporalTokenFile)
         : undefined;
     if (stopped) return 0;
     const { configuration } = prepared;
@@ -216,10 +246,7 @@ export async function runOperatorHost(
     lines.once('line', (line) => {
       report = (async () => {
         const ready = readySchema.parse(JSON.parse(line));
-        remoteMcp = await launchMcp?.(
-          ready,
-          configuration.jwksFile !== undefined,
-        );
+        remoteMcp = await launchMcp?.(ready);
         if (!stopped)
           process.stdout.write(
             JSON.stringify({ ...ready, codecUrl, mcpUrl: remoteMcp?.url }) +

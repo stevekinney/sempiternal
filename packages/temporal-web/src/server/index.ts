@@ -36,6 +36,10 @@ export {
   type RunningCodecServer,
 } from './configured-codec-server.js';
 export * from './operator.js';
+export {
+  operatorToolDescription,
+  operatorToolName,
+} from './operator-tool-metadata.js';
 export type { TrustedOperatorExtension } from './trusted-extensions.js';
 
 export {

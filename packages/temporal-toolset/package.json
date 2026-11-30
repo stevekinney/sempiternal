@@ -1,0 +1,44 @@
+{
+  "name": "temporal-toolset",
+  "version": "0.1.0",
+  "description": "Armorer tools for the Sempiternal Temporal operator",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "node": "./dist/index.js"
+    },
+    "./open-ai/agents": {
+      "types": "./dist/openai-agents.d.ts",
+      "node": "./dist/openai-agents.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "tsx --test 'test/*.unit.test.ts'"
+  },
+  "dependencies": {
+    "temporal-web": "workspace:*"
+  },
+  "peerDependencies": {
+    "armorer": "^2.5.0",
+    "@openai/agents": "^0.15.0"
+  },
+  "devDependencies": {
+    "@openai/agents": "0.15.0",
+    "@types/node": "catalog:",
+    "armorer": "2.5.0",
+    "temporal-mcp": "workspace:*",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "@openai/agents": {
+      "optional": true
+    }
+  }
+}

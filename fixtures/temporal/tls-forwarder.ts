@@ -1,6 +1,42 @@
 import assert from 'node:assert/strict';
-import { createConnection, type Socket } from 'node:net';
+import { execFile } from 'node:child_process';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { createConnection, isIP, type Socket } from 'node:net';
 import { createServer, type TlsOptions } from 'node:tls';
+
+const execute = promisify(execFile);
+
+/** Generate a short-lived, test-owned certificate for an exact DNS name or IP. */
+export async function createFixtureCertificate(
+  directory: string,
+  name: string,
+) {
+  const configuration = join(directory, `${name}.cnf`);
+  const cert = join(directory, `${name}.pem`);
+  const key = join(directory, `${name}.key`);
+  await writeFile(
+    configuration,
+    `[req]\ndistinguished_name=dn\nprompt=no\nx509_extensions=extensions\n[dn]\nCN=${name}\n[extensions]\nsubjectAltName=${isIP(name) ? 'IP' : 'DNS'}:${name}\nbasicConstraints=critical,CA:true\n`,
+  );
+  await execute('openssl', [
+    'req',
+    '-x509',
+    '-newkey',
+    'rsa:2048',
+    '-nodes',
+    '-days',
+    '1',
+    '-config',
+    configuration,
+    '-keyout',
+    key,
+    '-out',
+    cert,
+  ]);
+  return { cert, key };
+}
 
 /** Expose a real Temporal endpoint through a test-owned TLS listener. */
 export async function withTlsForwarder<Result>(

@@ -1,4 +1,4 @@
-import { Client, Connection } from '@temporalio/client';
+import { Client } from '@temporalio/client';
 import type { ConnectionOptions } from '@temporalio/client';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -9,6 +9,7 @@ import {
   loadServerConfiguration,
   prepareTemporalServer,
 } from './server-configuration.js';
+import { lazyTemporalConnection } from './server/connection.js';
 import type { TemporalServerConfiguration } from './server-configuration.js';
 
 export {
@@ -129,6 +130,30 @@ export function spawnNativeTemporalServer(
   if (configuration.uiOIDCConfig && !configuration.uiPort)
     throw new Error('--ui-oidc-config requires --ui-port.');
 
+  return spawnNativeProcess(configuration, executable);
+}
+
+/** Start only the bundled Web UI process, pointing it at an existing Temporal frontend. */
+export function spawnNativeTemporalUi(
+  configuration: {
+    address: string;
+    port: number;
+    oidcConfig?: string;
+    codecEndpoint?: string;
+    tls?: {
+      caFile?: string;
+      certFile?: string;
+      keyFile?: string;
+      serverName: string;
+      enableHostVerification: true;
+    };
+  },
+  executable?: string,
+) {
+  return spawnNativeProcess({ standaloneUI: configuration }, executable);
+}
+
+function spawnNativeProcess(configuration: object, executable?: string) {
   const child = spawn(nativeExecutable(executable), [], {
     stdio: ['pipe', 'pipe', 'pipe'],
   });
@@ -281,7 +306,7 @@ async function startPreparedTemporalServer(
 
     if (options.seed) {
       phase = 'seed';
-      const connection = Connection.lazy({
+      const connection = lazyTemporalConnection({
         ...options.seedConnection,
         address: ready.address,
       });
