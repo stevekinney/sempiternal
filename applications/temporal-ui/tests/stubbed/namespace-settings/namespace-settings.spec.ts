@@ -15,7 +15,8 @@ import {
   type Envelope,
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
-import { assertNoOverlap } from '../../support/layout-assertions.ts';
+import { animationsFinished } from '../../support/animation.ts';
+import { assertNoOverlapWhereItIsRead } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
 import { freezeTimers, thawTimers } from '../../support/two-press.ts';
 
@@ -593,10 +594,13 @@ test('[namespace-settings] a namespace the server does not know says there are n
 test('[namespace-settings] has no layout problems', async ({ page }) => {
   await open(page, settingsHandlers());
   await expect(loaded(page)).toBeVisible();
-  await assertNoOverlap(page);
+  await assertNoOverlapWhereItIsRead(page);
   await page.getByRole('button', { name: /System attributes/ }).click();
   await expect(systemTable(page)).toBeVisible();
-  await assertNoOverlap(page);
+  // The disclosure slides open, and its table is laid out at full height while the panel is still
+  // growing, so the table is read once the slide has finished, at the top where a person reads it.
+  await animationsFinished(page.locator('body'));
+  await assertNoOverlapWhereItIsRead(page);
 });
 
 // ---------------------------------------------------------------------------------------------
