@@ -298,7 +298,7 @@
   );
 </script>
 
-{#snippet title()}<span class="kind">Task queue</span><code class="identifier">
+{#snippet title()}<code class="identifier">
     {taskQueue}
   </code>{/snippet}
 
@@ -442,14 +442,6 @@
 </StateGate>
 
 <style>
-  .kind {
-    display: block;
-    color: var(--cinder-text-muted);
-    font-family: var(--cinder-font-sans);
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-normal);
-    line-height: var(--cinder-leading-snug);
-  }
   .identifier {
     font-family: var(--cinder-font-mono);
     font-size: 0.95em;
@@ -523,8 +515,9 @@
      1101px, so a column as narrow as a phone's sits on a 1200px screen. The column is the container,
      and each block's height changes at the width where the loaded block's content wraps: the four
      figures need 623px, the pollers table stacks below 640px (Cinder's own width for it), and the
-     telemetry's controls and the diagnosis's fields wrap at the widths below. Measured every 2px
-     across 360 to 1400px, in a mouse and a touch pointer (see the placeholder spec). */
+     telemetry's controls and the diagnosis's fields wrap at the widths below. Measured once, in a
+     mouse and a touch pointer, before the controls shared a row with their buttons again; the two
+     sections' heights are checked by looking at the loaded page against the placeholder. */
   .hold-content {
     container: queue-content / inline-size;
   }

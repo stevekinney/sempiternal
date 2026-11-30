@@ -628,14 +628,6 @@
     font-weight: inherit;
     overflow-wrap: anywhere;
   }
-  .kind {
-    display: block;
-    color: var(--cinder-text-muted);
-    font-family: var(--cinder-font-sans);
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-normal);
-    line-height: var(--cinder-leading-snug);
-  }
   /* The facts start on the heading's edge, so the list draws no marker and no indent. */
   .watch {
     margin: 0;

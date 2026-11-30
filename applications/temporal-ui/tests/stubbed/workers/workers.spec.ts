@@ -147,7 +147,6 @@ test('[workers] the detail route reads worker.describe for the workerInstanceKey
   );
   const title = page.getByRole('heading', { level: 1 });
   await expect(title.locator('code')).toHaveText('worker@lab-1');
-  await expect(title.getByText('Worker', { exact: true })).toBeVisible();
   await expect(page.getByText('Identity')).toBeVisible();
   const [describe] = operations(requests, 'worker.describe');
   expect(describe?.input).toEqual({

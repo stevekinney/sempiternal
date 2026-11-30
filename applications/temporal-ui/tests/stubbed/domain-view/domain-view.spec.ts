@@ -573,7 +573,9 @@ test('[domain-view] the title is the workflowType in the address, in monospace',
   await open(page, handlers, domain('approval'));
   const title = page.getByRole('heading', { level: 1 });
   await expect(title.locator('code')).toHaveText('approval');
-  await expect(title.getByText('Workflow type', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Workflow type', { exact: false }).first(),
+  ).toBeVisible();
   const face = (locator: Locator) =>
     locator.evaluate((element) => getComputedStyle(element).fontFamily);
   expect(await face(title.locator('code'))).toMatch(/mono/i);

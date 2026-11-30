@@ -435,9 +435,7 @@
   </span>
 {/snippet}
 
-{#snippet identifier()}<span class="kind">Schedule</span><code
-    class="identifier"
-  >
+{#snippet identifier()}<code class="identifier">
     {scheduleId}
   </code>{/snippet}
 
@@ -788,15 +786,6 @@
 {/if}
 
 <style>
-  /* The kind of the identifier sits above it, in the title, so the page says what it names. */
-  .kind {
-    display: block;
-    color: var(--cinder-text-muted);
-    font-family: var(--cinder-font-sans);
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-normal);
-    line-height: var(--cinder-leading-snug);
-  }
   .identifier {
     font-family: var(--cinder-font-mono);
     font-size: 0.95em;

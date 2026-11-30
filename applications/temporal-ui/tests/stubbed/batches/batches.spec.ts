@@ -231,13 +231,11 @@ test('[batches] the batch page reads batch.describe and shows its progress, fail
   await expect(facts).toContainText(
     'Approvals stuck behind the card-processor outage',
   );
-  await expect(page.getByText('Started Nov 20, 21:36 UTC.')).toBeVisible();
-  // The operation is said once: the Operation fact says it, and the header's line does not open with it.
-  await expect(page.getByText('Terminate', { exact: true })).toHaveCount(1);
+  await expect(
+    page.getByText('Terminate. Started Nov 20, 21:36 UTC.'),
+  ).toBeVisible();
+  // The header's line opens with the operation, and the Operation fact names it too.
   await expect(facts.getByText('Terminate', { exact: true })).toHaveCount(1);
-  await expect(page.locator('.cinder-page-header')).not.toContainText(
-    'Terminate',
-  );
   expect(operations(requests, 'batch.describe')[0]?.input).toEqual({
     namespace: 'default',
     jobId: 'terminate-stuck-approvals',
@@ -270,9 +268,7 @@ test('[batches] a batch Temporal does not list says so', async ({ page }) => {
   await expect(page.getByText('No batch by this ID')).toBeVisible();
 });
 
-test('[batches] the batch id title is set in monospace and says what it names', async ({
-  page,
-}) => {
+test('[batches] the batch id title is set in monospace', async ({ page }) => {
   await open(page, batchHandlers(), detail('terminate-stuck-approvals'));
   const title = page.getByRole('heading', { level: 1 });
   await expect(title.locator('code')).toHaveCount(1);
@@ -280,7 +276,6 @@ test('[batches] the batch id title is set in monospace and says what it names', 
     .locator('code')
     .evaluate((element) => getComputedStyle(element).fontFamily);
   expect(family).toMatch(/mono|Menlo|Consolas|Courier/i);
-  await expect(title).toContainText('Batch');
 });
 
 test('[batches] the form takes an operation, the runs, a reason and a job id, and prepares a plan only from them', async ({

@@ -375,9 +375,7 @@
       : `${reason.slice(0, 27)}…`;
 </script>
 
-{#snippet identifier()}<span class="kind">Workflow type</span><code
-    class="identifier"
-  >
+{#snippet identifier()}<code class="identifier">
     {workflowType}
   </code>{/snippet}
 
@@ -595,14 +593,6 @@
 <style>
   code {
     font-family: var(--cinder-font-mono);
-  }
-  .kind {
-    display: block;
-    color: var(--cinder-text-muted);
-    font-family: var(--cinder-font-sans);
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-normal);
-    line-height: var(--cinder-leading-snug);
   }
   .identifier {
     font-family: var(--cinder-font-mono);

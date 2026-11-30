@@ -171,8 +171,7 @@ test('[deployments] the title is the deploymentName in the address, in monospace
   );
   const title = page.getByRole('heading', { level: 1 });
   await expect(title.locator('code')).toHaveText('orders');
-  // The identifier carries its kind, as the task queue's and the worker's titles do.
-  await expect(title.getByText('Deployment', { exact: true })).toBeVisible();
+  await expect(page.getByText('Worker deployment')).toBeVisible();
   await expect(page.locator('[data-deployment]')).toBeVisible();
   // The identifier is set in the monospace face, as the table's identifiers are.
   const face = (locator: Locator) =>

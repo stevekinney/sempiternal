@@ -1,7 +1,7 @@
 <script lang="ts">
   // One batch job, read from `batch.describe` for that id: its state, how far it has got, what it
-  // does to which runs and who started it. The operation is said once, in the facts, and the header's
-  // line says when it started. A running job can be stopped, from a reviewed plan. The
+  // does to which runs and who started it. The header's line opens with the operation and says when
+  // it started, and the facts name it again. A running job can be stopped, from a reviewed plan. The
   // write receipt sits under the facts, where the write is. A job Temporal still reports as
   // running after a stop was accepted reads `Stopping`, because the stop has not taken effect yet.
   import {
@@ -212,7 +212,7 @@
       ? undefined
       : facts.startedAt === undefined
         ? undefined
-        : `Started ${facts.startedAt} UTC${facts.closedAt === undefined ? '' : `, closed ${facts.closedAt} UTC`}.`,
+        : `${facts.operation === undefined ? '' : `${facts.operation}. `}Started ${facts.startedAt} UTC${facts.closedAt === undefined ? '' : `, closed ${facts.closedAt} UTC`}.`,
   );
   const verdict = $derived(
     facts === undefined || phase === undefined
@@ -221,7 +221,7 @@
   );
 </script>
 
-{#snippet identifier()}<span class="kind">Batch</span><code class="identifier">
+{#snippet identifier()}<code class="identifier">
     {jobId}
   </code>{/snippet}
 {#snippet queryText()}<code class="query">
@@ -234,7 +234,7 @@
 
 {#snippet descriptionHold()}
   <span class="hold-text" aria-hidden="true">
-    <span class="ghost">Started Nov 20, 21:36 UTC.</span>
+    <span class="ghost">Terminate. Started Nov 20, 21:36 UTC.</span>
     <span class="bar"><Skeleton width="14rem" height="0.75rem" /></span>
   </span>
 {/snippet}
@@ -426,15 +426,6 @@
 {/if}
 
 <style>
-  /* The kind of the identifier sits above it, in the title, so the page says what it names. */
-  .kind {
-    display: block;
-    color: var(--cinder-text-muted);
-    font-family: var(--cinder-font-sans);
-    font-size: var(--cinder-text-sm);
-    font-weight: var(--cinder-font-normal);
-    line-height: var(--cinder-leading-snug);
-  }
   .identifier {
     font-family: var(--cinder-font-mono);
     font-size: 0.95em;
