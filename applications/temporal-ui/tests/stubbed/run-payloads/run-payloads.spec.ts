@@ -9,7 +9,7 @@ import {
   payloadsPath,
   sent,
 } from '../../fixtures/run-payloads/payload-stubs.ts';
-import { nextRunId, runPath } from '../../fixtures/run-now/run-stubs.ts';
+import { nextRunId, runId, runPath } from '../../fixtures/run-now/run-stubs.ts';
 
 // The Payloads tab, read from the stubbed gateway. A wide screen draws the list beside the open
 // payload and a phone draws the list and opens a payload in a sheet, so the specs that read one of
@@ -203,6 +203,51 @@ test('[run-payloads] moving to another run keeps the page but not what one run d
     0,
   );
   expect(sent(requests, 'payload.decode')).toBe(1);
+});
+
+test('[run-payloads] a decode still in flight when the address moves to another run never shows its answer under the next run', async ({
+  page,
+}) => {
+  await wide(page);
+  const release = hold();
+  const { requests } = await openPayloads(page, {
+    ...withEncrypted,
+    decode: { kind: 'first-held', release: release.released },
+  });
+  await decodeButton(page).click();
+  await expect(
+    detail(page).locator('.cinder-inline-loading__label'),
+  ).toHaveText('Decoding with the codec');
+  await page.evaluate(
+    (href) => {
+      const link = document.createElement('a');
+      link.href = href;
+      document.body.append(link);
+      link.click();
+    },
+    `${runPath(nextRunId)}/payloads`,
+  );
+  await expect(page).toHaveURL(`${runPath(nextRunId)}/payloads`);
+  // The same payload of the next run has the same event and place, so the same name.
+  await decodeButton(page).click();
+  const inspector = detail(page).locator('.cinder-payload-inspector');
+  await expect(inspector).toContainText(nextRunId);
+  expect(sent(requests, 'payload.decode')).toBe(2);
+  // The first run's answer arrives late, and the next run keeps its own.
+  const late = page.waitForResponse(
+    (response) =>
+      response.url().includes('/temporal/') &&
+      (response.request().postData() ?? '').includes('payload.decode') &&
+      (response.request().postData() ?? '').includes(runId),
+  );
+  release.release();
+  await late;
+  // One frame for the page to handle what arrived.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(resolve)),
+  );
+  await expect(inspector).toContainText(nextRunId);
+  await expect(inspector).not.toContainText(runId);
 });
 
 test('[run-payloads] pressing Decode with codec twice while it is in flight sends one call, and the control shows that it is decoding', async ({

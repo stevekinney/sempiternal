@@ -159,7 +159,9 @@ export type DecodeOutcome =
   | { kind: 'refused' }
   | { kind: 'too-large' }
   | { kind: 'failed' }
-  | { kind: 'held'; release: Promise<void> };
+  | { kind: 'held'; release: Promise<void> }
+  /** The first decode waits for `release`; every later one answers at once. Each answers its run's ID. */
+  | { kind: 'first-held'; release: Promise<void> };
 
 export type PayloadStubOptions = PayloadRunOptions & {
   /** What `payload.decode` answers. */
@@ -180,6 +182,8 @@ const bigValue = { text: 'x'.repeat(70 * 1024) };
 /** Handlers for a completed run with payloads. */
 export function payloadRun(options: PayloadStubOptions = {}): RunStub {
   const events = payloadEvents(options);
+  /** How many decodes this stub has answered or is answering, for `first-held`. */
+  let decodes = 0;
   const stub = runHandlers({ status: 'completed' });
   const describe = stub.handlers['workflow.describe'];
   if (describe === undefined) throw new Error('the run stub has no describe');
@@ -271,12 +275,16 @@ export function payloadRun(options: PayloadStubOptions = {}): RunStub {
           'The codec could not transform this payload batch.',
         );
       if (outcome.kind === 'held') await outcome.release;
+      if (outcome.kind === 'first-held' && decodes++ === 0)
+        await outcome.release;
       const decoded = jsonPayload(
         outcome.kind === 'too-large'
           ? bigValue
           : outcome.kind === 'decoded'
             ? outcome.value
-            : null,
+            : outcome.kind === 'first-held'
+              ? { decodedFor: asked.resource.runId }
+              : null,
       );
       return {
         data: {

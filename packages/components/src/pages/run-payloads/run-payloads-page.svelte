@@ -163,7 +163,10 @@
 
   // What decoding has done to each payload so far. The call goes out on the press, once.
   let attempts = $state.raw<Readonly<Record<string, Attempt>>>({});
+  // The decode each payload is waiting for. Generations come from one counter that only grows, so a
+  // payload of the next run that shares a name with one still decoding never takes its answer.
   const generations = new Map<string, number>();
+  let lastGeneration = 0;
   // The page is kept when the address moves to another run's Payloads, and a payload is named by
   // its event and its place, which another run shares: what one run decoded is never shown under
   // another's.
@@ -186,7 +189,7 @@
   };
   async function decode(payload: RecordedPayload) {
     if (attempts[payload.id]?.state === 'decoding') return;
-    const mine = (generations.get(payload.id) ?? 0) + 1;
+    const mine = ++lastGeneration;
     generations.set(payload.id, mine);
     setAttempt(payload.id, { state: 'decoding' });
     try {
@@ -220,7 +223,7 @@
     }
   }
   const stopShowing = (payload: RecordedPayload) => {
-    generations.set(payload.id, (generations.get(payload.id) ?? 0) + 1);
+    generations.set(payload.id, ++lastGeneration);
     setAttempt(payload.id, undefined);
   };
 
