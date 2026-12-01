@@ -22,6 +22,11 @@ export function ensureSession(cookies: Pick<Cookies, 'get' | 'set'>): string {
   return rotateSession(cookies);
 }
 
+/** Sets a key chosen by the caller, such as the one a completed sign-in stored tokens under. */
+export function setSession(cookies: Pick<Cookies, 'set'>, key: string): void {
+  cookies.set(sessionCookieName, key, options);
+}
+
 /** Replaces the session key, which invalidates every key issued before it. */
 export function rotateSession(cookies: Pick<Cookies, 'set'>): string {
   const key = randomUUID();

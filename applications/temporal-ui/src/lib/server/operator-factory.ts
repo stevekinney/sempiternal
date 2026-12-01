@@ -29,6 +29,7 @@ import {
   type RequestContext,
 } from 'temporal-web/server';
 import { localTrustPrincipal } from './authorization.js';
+import { callBearer } from './oidc/call-bearer.js';
 import type { ConnectionFactory, GatewayConnection } from './connections.js';
 import { resolveProfile } from './profiles.js';
 
@@ -141,7 +142,8 @@ async function openConnection(
         tls,
         namespace,
         signal: context.signal,
-        readToken: () => readOperatorToken(settings),
+        readToken: async () =>
+          callBearer.getStore() ?? readOperatorToken(settings),
         codec,
       }),
   });
@@ -159,7 +161,8 @@ async function openConnection(
         );
       let token: string | undefined;
       try {
-        token = await readOperatorToken(settings);
+        // A signed-in session's bearer (OIDC) comes first; otherwise the profile's own credential.
+        token = callBearer.getStore() ?? (await readOperatorToken(settings));
       } catch {
         if (operationId === projectStatusOperation.descriptor.id) {
           const limited: RequestContext = {

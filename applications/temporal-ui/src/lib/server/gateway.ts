@@ -16,6 +16,7 @@ import {
   type GatewayAuthorization,
 } from './authorization.js';
 import type { ConnectionRegistry } from './connections.js';
+import { callBearer } from './oidc/call-bearer.js';
 import { sessionCookieName } from './session.js';
 
 /** The largest request body the gateway reads: 1 MiB, which the handler rejects as INVALID_INPUT. */
@@ -25,6 +26,11 @@ export type GatewayOptions = {
   registry: ConnectionRegistry;
   /** The replaceable authorization hook; defaults to local trust. */
   authorization?: GatewayAuthorization;
+  /**
+   * Present when the app signs people in through OIDC: the session's Temporal bearer, or
+   * `undefined` for a session that has not signed in, which the gateway answers UNAUTHENTICATED.
+   */
+  bearerFor?: (sessionKey: string | undefined) => Promise<string | undefined>;
 };
 
 export type GatewayRequest = {
@@ -47,7 +53,9 @@ export function createGatewayHandler(options: GatewayOptions) {
     const connection = await options.registry
       .get(connectionId)
       .catch(() => undefined);
-    return createHttpHandler({
+    const bearer = await options.bearerFor?.(sessionKey);
+    const signedOut = options.bearerFor !== undefined && bearer === undefined;
+    const handle = createHttpHandler({
       // An unknown connection never reaches an executor: the handler answers UNAUTHENTICATED.
       executor: connection?.executor ?? unreachableExecutor,
       origin,
@@ -56,7 +64,8 @@ export function createGatewayHandler(options: GatewayOptions) {
         if (
           connection === undefined ||
           sessionKey === undefined ||
-          sessionKey === ''
+          sessionKey === '' ||
+          signedOut
         )
           return undefined;
         return {
@@ -68,7 +77,10 @@ export function createGatewayHandler(options: GatewayOptions) {
           }),
         };
       },
-    })(request);
+    });
+    return bearer === undefined
+      ? handle(request)
+      : callBearer.run(bearer, () => handle(request));
   };
 }
 
