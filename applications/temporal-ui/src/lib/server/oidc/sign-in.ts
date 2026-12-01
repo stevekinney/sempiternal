@@ -157,6 +157,37 @@ export function createOidcSignIn(
     });
   };
 
+  /** The refresh in flight for each session, shared by every call that finds it expired. */
+  const refreshing = new Map<string, Promise<SignedIn | undefined>>();
+
+  /**
+   * Exchanges a session's refresh token once. A refused refresh ends the session. A session signed
+   * out, or signed in again, while the refresh ran keeps what it has now: the refresh never brings
+   * back a session that ended or overwrites a newer one.
+   */
+  const refreshSession = async (
+    sessionKey: string,
+    session: SignedIn,
+  ): Promise<SignedIn | undefined> => {
+    if (session.refreshToken === undefined) {
+      sessions.delete(sessionKey);
+      return undefined;
+    }
+    let tokens: oidc.TokenEndpointResponse;
+    try {
+      tokens = await oidc.refreshTokenGrant(
+        await server(),
+        session.refreshToken,
+      );
+    } catch {
+      if (sessions.get(sessionKey) === session) sessions.delete(sessionKey);
+      return undefined;
+    }
+    if (sessions.get(sessionKey) !== session) return sessions.get(sessionKey);
+    store(sessionKey, tokens, session);
+    return sessions.get(sessionKey);
+  };
+
   return {
     configuration,
     async begin(returnPath) {
@@ -214,21 +245,18 @@ export function createOidcSignIn(
       let session = sessions.get(sessionKey);
       if (session === undefined) return undefined;
       if (session.refreshAt !== undefined && session.refreshAt <= now()) {
-        if (session.refreshToken === undefined) {
-          sessions.delete(sessionKey);
-          return undefined;
-        }
-        try {
-          store(
-            sessionKey,
-            await oidc.refreshTokenGrant(await server(), session.refreshToken),
-            session,
+        // One refresh per session at a time: a page's parallel reads all reach this point
+        // together, and a provider that rotates single-use refresh tokens would refuse every
+        // refresh after the first and sign the person out.
+        let refresh = refreshing.get(sessionKey);
+        if (refresh === undefined) {
+          refresh = refreshSession(sessionKey, session).finally(() =>
+            refreshing.delete(sessionKey),
           );
-        } catch {
-          sessions.delete(sessionKey);
-          return undefined;
+          refreshing.set(sessionKey, refresh);
         }
-        session = sessions.get(sessionKey)!;
+        session = await refresh;
+        if (session === undefined) return undefined;
       }
       return configuration.useIdTokenAsBearer
         ? session.idToken

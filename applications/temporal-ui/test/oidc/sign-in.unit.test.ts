@@ -202,6 +202,26 @@ describe('OIDC sign-in through the fixture provider', () => {
     expect(second).toBeTruthy();
     expect(second).not.toBe(first);
   });
+
+  test('concurrent calls on an expired session share one refresh and keep the session', async () => {
+    let clock = Date.now();
+    const signIn = createOidcSignIn(configuration, undefined, () => clock);
+    const { callback, state } = await providerRedirect(signIn);
+    await signIn.complete(callback, state, 'session-concurrent');
+    const first = await signIn.bearerFor('session-concurrent');
+    clock += 60 * 60 * 1000;
+    // A page's parallel reads all reach the refresh point together; with a provider that rotates
+    // single-use refresh tokens, separate refreshes would sign the person out.
+    const refreshed = await Promise.all([
+      signIn.bearerFor('session-concurrent'),
+      signIn.bearerFor('session-concurrent'),
+      signIn.bearerFor('session-concurrent'),
+    ]);
+    expect(refreshed[0]).toBeTruthy();
+    expect(refreshed[0]).not.toBe(first);
+    expect(new Set(refreshed).size).toBe(1);
+    expect(await signIn.bearerFor('session-concurrent')).toBe(refreshed[0]);
+  });
 });
 
 test('a return path never leaves the app', () => {

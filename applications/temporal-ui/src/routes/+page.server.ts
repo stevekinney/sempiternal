@@ -5,10 +5,9 @@ import {
   successSchema,
 } from 'temporal-web';
 import type { PageServerLoad } from './$types';
-import { createGatewayHandler } from '#lib/server/gateway.js';
+import { appGateway } from '#lib/server/app-gateway.js';
 import { lastNamespaceCookieName } from '#lib/server/last-namespace.js';
 import { listProfiles } from '#lib/server/profiles.js';
-import { getConnectionRegistry } from '#lib/server/registry.js';
 import { ensureSession } from '#lib/server/session.js';
 import { rootRedirectTarget } from './root-redirect.js';
 
@@ -16,7 +15,7 @@ import { rootRedirectTarget } from './root-redirect.js';
 // gateway handler the browser uses, so the redirect sees exactly what the person would.
 export const load: PageServerLoad = async ({ cookies, url }) => {
   const sessionKey = ensureSession(cookies);
-  const gateway = createGatewayHandler({ registry: getConnectionRegistry() });
+  const gateway = await appGateway();
   const profiles = await listProfiles().catch(() => []);
   const target = await rootRedirectTarget({
     connectionIds: profiles.map((profile) => profile.id),
