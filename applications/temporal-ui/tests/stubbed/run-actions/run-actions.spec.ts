@@ -947,6 +947,25 @@ test('[run-actions] the builds a version change can name are the deployment’s 
   await expect(builds).not.toContainText('2026.10.9');
 });
 
+test('[run-actions] a host that keeps no replay metadata says so in place of Export for replay, and the redacted timeline still exports', async ({
+  page,
+}) => {
+  const { requests } = await opened(page, {
+    search: '?action=export',
+    held: { 'history.export': 'host-configuration-required' },
+  });
+  await expect(button(page, 'Export a redacted timeline')).toBeVisible();
+  await expect(button(page, 'Export for replay')).toHaveCount(0);
+  const replay = panel(page).locator('[data-export="replay"]');
+  await expect(
+    replay.locator('[data-capability-kind="host-configuration"]'),
+  ).toBeVisible();
+  await expect(
+    replay.locator('[data-capability-call="history.export"]'),
+  ).toHaveCount(1);
+  expect(requestsOf(requests, 'history.export')).toHaveLength(0);
+});
+
 test('[run-actions] both exports call their own read and hand the viewer a file with content', async ({
   page,
 }) => {

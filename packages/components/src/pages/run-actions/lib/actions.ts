@@ -10,6 +10,7 @@ import {
   cancelWorkflow,
   changeVersion,
   deleteWorkflow,
+  exportHistory,
   pauseWorkflow,
   resetWorkflow,
   resumeWorkflow,
@@ -173,6 +174,11 @@ export function proposedCalls(execution: WorkflowExecution) {
     {
       operation: resumeWorkflow.descriptor.id,
       input: { execution, requestId, reason: requestReason },
+    },
+    // Replay export works only where the host supplies replay metadata.
+    {
+      operation: exportHistory.descriptor.id,
+      input: { execution, source: 'history' },
     },
   ];
 }

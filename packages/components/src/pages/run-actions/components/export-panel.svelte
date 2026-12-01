@@ -4,6 +4,7 @@
   // an incident. Each is a read the gateway answers (`history.export` and
   // `history.export-diagnostic`) and the page hands the viewer the answer as a file.
   import { Button, InlineLoading, Text } from '@lostgradient/cinder';
+  import CapabilityReason from '../../../components/capability-reason.svelte';
   import ErrorMessage from '../../../components/error-message.svelte';
   import { getActionsModel, type ExportKind } from '../model.svelte.js';
 
@@ -36,7 +37,15 @@
       <Text variant="h4" as="h3">{item.title}</Text>
       <Text variant="caption" as="p">{item.text}</Text>
       <div class="state" aria-live="polite">
-        {#if exporting?.kind === item.kind && exporting.state === 'working'}
+        {#if item.kind === 'replay' && model.replayHeld !== null}
+          <!-- A host without replay metadata cannot export a history for replay; its reason
+               stands in for the button. -->
+          <CapabilityReason
+            kind={model.replayHeld}
+            operation="history.export"
+            consequence="Nothing is exported."
+          />
+        {:else if exporting?.kind === item.kind && exporting.state === 'working'}
           <InlineLoading status="active" description="Reading the history" />
         {:else}
           <Button

@@ -234,24 +234,31 @@ export function createWorkflowHistoryOperations(
     installOperation(operations.followHistory, (input, context) =>
       history(input, context, true),
     ),
-    installOperation(operations.exportHistory, async (input, context) => {
-      const operationId = operations.exportHistory.descriptor.id;
-      await authorizeExport(input, context);
-      const metadata = await historyExportMetadata?.(input.execution);
-      if (!metadata)
-        throw exportError(
-          operationId,
-          'Replay metadata is unavailable for this execution.',
-          'UNSUPPORTED',
-        );
-      const index = await readExportHistory(input, context, operationId);
-      if (!isHistoryClose(index.events.at(-1)))
-        throw exportError(
-          operationId,
-          'Replay export requires the recorded terminal event.',
-        );
-      return exportEncodedHistory(index, metadata);
-    }),
+    // Replay export is installed only when the host supplies replay metadata, as other host-
+    // configured operations are; without it, capability discovery reports that the host must
+    // configure it rather than offering a call that always fails.
+    ...(historyExportMetadata === undefined
+      ? []
+      : [
+          installOperation(operations.exportHistory, async (input, context) => {
+            const operationId = operations.exportHistory.descriptor.id;
+            await authorizeExport(input, context);
+            const metadata = await historyExportMetadata(input.execution);
+            if (!metadata)
+              throw exportError(
+                operationId,
+                'Replay metadata is unavailable for this execution.',
+                'UNSUPPORTED',
+              );
+            const index = await readExportHistory(input, context, operationId);
+            if (!isHistoryClose(index.events.at(-1)))
+              throw exportError(
+                operationId,
+                'Replay export requires the recorded terminal event.',
+              );
+            return exportEncodedHistory(index, metadata);
+          }),
+        ]),
     installOperation(
       operations.exportDiagnosticHistory,
       async (input, context) => {

@@ -11,6 +11,7 @@ import {
   storedReceiptOperations,
   inspectWriteReceiptOperation,
   workerFleetOperations,
+  workflowOperations,
   workflowStreamOperations,
 } from 'temporal-web';
 import { payloadOperations } from 'temporal-web/codecs';
@@ -289,6 +290,7 @@ export async function operatorCatalog(): Promise<CommandEntry[]> {
       ...Object.values(workflowStreamOperations),
       taskQueueTelemetryOperation,
       ...Object.values(workerFleetOperations),
+      workflowOperations.exportHistory,
     ]);
     const seen = new Set<string>();
     const commands = contracts.map((contract) => {
@@ -317,7 +319,10 @@ export async function operatorCatalog(): Promise<CommandEntry[]> {
                     : descriptor.id ===
                         applicationManifestOperation.descriptor.id
                       ? 'Requires a trusted operator module that sets applicationManifest.'
-                      : undefined;
+                      : descriptor.id ===
+                          workflowOperations.exportHistory.descriptor.id
+                        ? 'Requires a trusted operator module that supplies historyExportMetadata.'
+                        : undefined;
       return {
         path,
         purpose: operatorToolDescription(descriptor),

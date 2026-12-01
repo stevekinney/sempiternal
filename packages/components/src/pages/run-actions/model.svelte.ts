@@ -15,7 +15,7 @@ import { TemporalOperationError } from 'temporal-web';
 import type { TemporalUiHost } from '../../host/types.js';
 import { resolveLink } from '../../host/links.js';
 import type { RunContext } from '../../components/run/run-reading.svelte.js';
-import type { CapabilityKind } from '../../lib/capability.js';
+import { capabilityCopy, type CapabilityKind } from '../../lib/capability.js';
 import { resetRunIdOf, versioningOf } from '../../lib/run/run-versioning.js';
 import { createCapabilityResource } from '../../resources/capability-resource.svelte.js';
 import { createCommandOperation } from '../../resources/command-operation.svelte.js';
@@ -155,6 +155,11 @@ export function createActionsModel(options: {
   const choose = (id: ActionId) => host().setSearch({ action: id });
   const panelOperation = $derived(operationOf(chosenId, paused));
   const panelKind = $derived(kindOf(panelOperation));
+  // Replay export is held back where the host says so, such as a host with no replay metadata.
+  const replayHeld = $derived.by<CapabilityKind | null>(() => {
+    const kind = kindOf(exportHistory.descriptor.id);
+    return kind !== undefined && capabilityCopy[kind].blocks ? kind : null;
+  });
 
   // The History, for what a reset runs again and for the lookup of an Event ID.
   const history = createHistoryResource({
@@ -655,6 +660,9 @@ export function createActionsModel(options: {
     // Exports
     get exporting() {
       return exporting;
+    },
+    get replayHeld() {
+      return replayHeld;
     },
     exportNow,
     /** Starts the reads that are not started by being derived. Returns what stops them. */

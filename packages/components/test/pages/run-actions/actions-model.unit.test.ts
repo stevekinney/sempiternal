@@ -31,6 +31,7 @@ import {
   pauseWorkflow,
   resetWorkflow,
   resumeWorkflow,
+  exportHistory,
   terminateWorkflow,
 } from '../../../src/pages/run-actions/operations.js';
 import {
@@ -111,6 +112,7 @@ describe('the calls the host is asked about', () => {
       deleteWorkflow,
       pauseWorkflow,
       resumeWorkflow,
+      exportHistory,
     ];
     const calls = proposedCalls(execution);
     expect(calls.map((call) => call.operation)).toEqual(
