@@ -1,6 +1,9 @@
 // What the domain view says about the runs of one workflow type. Each run answers the contract's
-// query with the decision it holds; the view reads that answer and nothing else about the run, and
-// never guesses at a payload it cannot read.
+// query with `{ version, pending, decision? }`: the version a decision must be made against,
+// whether a decision is reserved and waiting to be applied, and the decision once one is applied.
+// The view reads that answer and nothing else about the run, and never guesses at a payload it
+// cannot read. The contract carries no summary, reason or author, so an item is named by its
+// workflow id and waits from the moment its run started.
 import type { WirePayload, WorkflowExecution } from 'temporal-web';
 import { answerOf } from '../../run-messages/lib/answer.js';
 import type { Outcome } from './contract.js';
@@ -15,14 +18,18 @@ export type DomainItem = {
   execution: WorkflowExecution;
   /** False when the run's query could not be read or did not answer in the shape the contract names. */
   readable: boolean;
+  /** What the item is called: the run's workflow id, since the contract names nothing else. */
   summary: string;
-  reason: string | undefined;
+  /** The version a decision on this run is made against, as the query last reported it. */
+  version: number | undefined;
+  /** Whether a decision is reserved on the run and waits to be applied. */
+  pending: boolean;
   facts: ItemFact[];
+  /** When the run began, which is when it began to wait for a decision. */
   waitingSince: number | undefined;
   /** The outcome the run reports, or the word for how it closed when it reports none. */
   outcome: string | undefined;
   decidedAt: number | undefined;
-  decidedBy: string | undefined;
   closed: boolean;
 };
 
@@ -44,70 +51,81 @@ export const decidedQuery = (workflowType: string) =>
 /** The query's argument: the contract's query takes none. */
 export const noArguments = { encoding: 'application' as const, values: [] };
 
+/** The word a decision takes on the wire, which the update carries. */
+export const wireDecision = (outcome: Outcome) =>
+  outcome === 'Approved' ? ('approved' as const) : ('rejected' as const);
+
+/** The decision update's one argument: the version the query last reported and the decision. */
+export const decisionArguments = (version: number, outcome: Outcome) => ({
+  encoding: 'application' as const,
+  values: [{ version, decision: wireDecision(outcome) }],
+});
+
 const record = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
-const text = (value: unknown): string | undefined =>
-  typeof value === 'string' && value.trim() !== '' ? value : undefined;
-const time = (value: unknown): number | undefined => {
-  const parsed = typeof value === 'string' ? Date.parse(value) : Number.NaN;
-  return Number.isNaN(parsed) ? undefined : parsed;
-};
 
-function factsOf(value: unknown): ItemFact[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((entry) => {
-    const fact = record(entry);
-    const term = text(fact?.term);
-    const definition = text(fact?.definition);
-    return term === undefined || definition === undefined
-      ? []
-      : [{ term, definition }];
-  });
-}
+/** `approved` as the page says it: `Approved`. */
+const outcomeOf = (decision: unknown): string | undefined =>
+  decision === 'approved'
+    ? 'Approved'
+    : decision === 'rejected'
+      ? 'Rejected'
+      : undefined;
 
 /**
- * One run as an item, from its query's answer. The answer is an object with a `summary` and,
- * optionally, a `reason`, `facts` (term and definition pairs), `waitingSince`, `outcome`,
- * `decidedAt` and `decidedBy`. An answer that is anything else leaves the run unreadable.
+ * One run as an item, from its query's answer. The answer is an object with a positive integer
+ * `version`, a boolean `pending` and, once a decision is applied, a `decision` of `approved` or
+ * `rejected`. An answer that is anything else leaves the run unreadable.
  */
 export function itemOf(
   run: WorkflowExecution,
   answer: WirePayload[] | undefined,
-  closed: { closed: boolean; status: string; closeTime: number | undefined },
+  closed: {
+    closed: boolean;
+    status: string;
+    closeTime: number | undefined;
+    startTime?: number | undefined;
+  },
 ): DomainItem {
   const base = {
     id: run.workflowId,
     runId: run.runId,
     execution: run,
     closed: closed.closed,
+    summary: run.workflowId,
+    waitingSince: closed.startTime,
   };
   const read = answer === undefined ? undefined : answerOf(answer);
   const body = read?.state === 'value' ? record(read.value) : undefined;
-  const summary = text(body?.summary);
-  if (body === undefined || summary === undefined)
+  const version = body?.version;
+  const decision = body?.decision;
+  if (
+    body === undefined ||
+    typeof version !== 'number' ||
+    !Number.isInteger(version) ||
+    version < 1 ||
+    typeof body.pending !== 'boolean' ||
+    (decision !== undefined && outcomeOf(decision) === undefined)
+  )
     return {
       ...base,
       readable: false,
-      summary: run.workflowId,
-      reason: undefined,
+      version: undefined,
+      pending: false,
       facts: [],
-      waitingSince: undefined,
       outcome: closed.closed ? closed.status : undefined,
       decidedAt: closed.closeTime,
-      decidedBy: undefined,
     };
   return {
     ...base,
     readable: true,
-    summary,
-    reason: text(body.reason),
-    facts: factsOf(body.facts),
-    waitingSince: time(body.waitingSince),
-    outcome: text(body.outcome) ?? (closed.closed ? closed.status : undefined),
-    decidedAt: time(body.decidedAt) ?? closed.closeTime,
-    decidedBy: text(body.decidedBy),
+    version,
+    pending: body.pending,
+    facts: [{ term: 'Version', definition: String(version) }],
+    outcome: outcomeOf(decision) ?? (closed.closed ? closed.status : undefined),
+    decidedAt: closed.closeTime,
   };
 }
 

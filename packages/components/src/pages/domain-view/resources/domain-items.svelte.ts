@@ -102,6 +102,10 @@ export function createDomainItems(options: {
             run.closeTime === undefined
               ? undefined
               : Number(run.closeTime.seconds) * 1000;
+          const startTime =
+            run.startTime === undefined
+              ? undefined
+              : Number(run.startTime.seconds) * 1000;
           let answer;
           try {
             answer = (
@@ -122,6 +126,7 @@ export function createDomainItems(options: {
             closed: entry.closed,
             status: statusWord(run.status),
             closeTime,
+            startTime,
           });
         }
       };

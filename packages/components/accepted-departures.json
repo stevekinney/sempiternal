@@ -952,7 +952,7 @@
     },
     {
       "id": "domain-view-decision-fields-from-contract",
-      "summary": "The head and the lists show what the run's `decision` query answers (summary, reason, facts, waiting since, outcome), where the prototype names an order's customer, amount, items and address, which the kit cannot know for any workflow type."
+      "summary": "The head and the lists show what the run's `decision` query answers (the version a decision is made against, whether one is reserved, and the decision once applied) and the run's own start time, where the prototype names an order's customer, amount, items, address and reason, which the contract does not carry and the kit cannot know for any workflow type."
     },
     {
       "id": "domain-view-title-is-type-identifier",
@@ -960,7 +960,7 @@
     },
     {
       "id": "domain-view-reason-said-whole",
-      "summary": "A waiting item's reason is said whole in its badge, as the workflow answered it, where the prototype shortens its two sample reasons (`Above $400`); a real reason has no short form, and cutting it mid-word hid what it said."
+      "summary": "Recorded at M4: a waiting item's reason is said whole in its badge, as the workflow answered it, where the prototype shortens its two sample reasons (`Above $400`). From M5 the registered contract answers no reason, so none is drawn; the rule applies again if a contract ever answers one."
     },
     {
       "id": "run-messages-links-to-domain-view",

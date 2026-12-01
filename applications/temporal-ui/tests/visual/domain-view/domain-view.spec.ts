@@ -5,6 +5,7 @@ import {
   domainHandlers,
   failure,
   now,
+  release,
   world,
   type StubType,
 } from '../../fixtures/domain-view/domain-view.ts';
@@ -19,6 +20,7 @@ import { defineVisualChecks } from '../../support/define-visual-checks.ts';
 
 const base = '/connections/local/namespaces/default';
 const domain = (type: string) => `${base}/workflow-types/${type}`;
+const approvalType = approvals().name;
 const shell = namespaceListHandler(['default', 'payments']);
 
 const withHandlers =
@@ -35,44 +37,76 @@ const loaded = async (page: Page) => {
 
 defineVisualChecks({
   routeId: 'domain view waiting',
-  path: domain('approval'),
+  path: domain(approvalType),
   fixture: plain(),
   ready: loaded,
 });
 
 // Someone else decides the head while the page is open, and an approve finds it before sending.
 const decidedFirst = world();
+/** The head waits again, as it did before a check released it. */
+const waitAgain = (types: StubType[]) => {
+  const run = types[0]!.runs[0]!;
+  delete run.decision;
+  delete run.closedMinutes;
+  run.version = 1;
+  run.pending = false;
+};
 defineVisualChecks({
   routeId: 'domain view decided first',
-  path: domain('approval'),
+  path: domain(approvalType),
   fixture: async (page) => {
-    const run = decidedFirst[0]!.runs[0]!;
-    delete run.outcome;
-    delete run.decidedBy;
+    waitAgain(decidedFirst);
     await plain(decidedFirst)(page);
   },
   ready: async (page) => {
     await loaded(page);
-    const run = decidedFirst[0]!.runs[0]!;
-    run.outcome = 'Approved';
-    run.decidedBy = 'ops-oncall';
+    release(decidedFirst[0]!.runs[0]!, 'approved');
     await page.getByRole('button', { name: 'Approve' }).click();
     await expect(page.locator('[data-decision-result]')).toContainText(
-      'was decided by ops-oncall',
+      'was decided by someone else',
+    );
+  },
+});
+
+// The version moves between the page's read and the update: the workflow refuses it as a
+// `DecisionConflict`, and the page says another person decided first.
+const conflicting = world();
+const conflictHandlers = domainHandlers(conflicting).handlers;
+defineVisualChecks({
+  routeId: 'domain view version conflict',
+  path: domain(approvalType),
+  fixture: async (page) => {
+    waitAgain(conflicting);
+    await withHandlers({
+      ...conflictHandlers,
+      'workflow.update': (input, ...rest) => {
+        conflicting[0]!.runs[0]!.version = 2;
+        return (
+          conflictHandlers['workflow.update'] as (...all: unknown[]) => never
+        )(input, ...rest);
+      },
+    })(page);
+  },
+  ready: async (page) => {
+    await loaded(page);
+    await page.getByRole('button', { name: 'Approve' }).click();
+    await expect(page.locator('[data-decision-result]')).toContainText(
+      'DecisionConflict',
     );
   },
 });
 
 defineVisualChecks({
   routeId: 'domain view update contract',
-  path: domain('refund'),
+  path: domain('refundWorkflow'),
   fixture: plain(),
   ready: loaded,
 });
 
 defineVisualChecks({
   routeId: 'domain view nothing waiting',
-  path: domain('approval'),
+  path: domain(approvalType),
   fixture: plain([{ ...approvals(), runs: [] }]),
   ready: async (page) => {
     await expect(page.locator('[data-nothing-waiting]')).toBeVisible();
@@ -81,7 +115,7 @@ defineVisualChecks({
 
 defineVisualChecks({
   routeId: 'domain view no registered contract',
-  path: domain('shipment'),
+  path: domain('shipmentWorkflow'),
   fixture: plain(),
   ready: async (page) => {
     await expect(page.locator('[data-no-registered-contract]')).toBeVisible();
@@ -90,10 +124,10 @@ defineVisualChecks({
 
 defineVisualChecks({
   routeId: 'domain view held back',
-  path: domain('approval'),
+  path: domain(approvalType),
   fixture: withHandlers({
     ...domainHandlers(world()).handlers,
-    'connection.capabilities': capabilities({ 'workflow.signal': 'forbidden' }),
+    'connection.capabilities': capabilities({ 'workflow.update': 'forbidden' }),
   }),
   ready: async (page) => {
     await expect(
@@ -104,7 +138,7 @@ defineVisualChecks({
 
 defineVisualChecks({
   routeId: 'domain view loading',
-  path: domain('approval'),
+  path: domain(approvalType),
   fixture: withHandlers({
     ...domainHandlers(world()).handlers,
     'application.describe': () => new Promise(() => undefined),
@@ -116,7 +150,7 @@ defineVisualChecks({
 
 defineVisualChecks({
   routeId: 'domain view read failed',
-  path: domain('approval'),
+  path: domain(approvalType),
   fixture: withHandlers({
     ...domainHandlers(world()).handlers,
     'workflow.search': () => failure('UNAVAILABLE', 'Visibility is down.'),

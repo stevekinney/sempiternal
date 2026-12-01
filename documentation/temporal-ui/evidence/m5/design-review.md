@@ -385,7 +385,7 @@ namespace-settings#an-action-held-back-by-a-capability-result | departure | name
 Opened: `domain-view-waiting-phone-light`, `domain-view-waiting-phone-dark`, `domain-view-waiting-desktop-light`. Measured and not opened: the remaining states of this route and every tablet and touch capture (their rows carry the verdicts below, which hold because the layout and the tones they establish are the ones the opened captures show). The Show tabs, the loud waiting headline, the facts, Approve and Reject and the Next list follow the design. Same as M4. The way in is a departure from v30.1, which draws none: the run's Messages tab links here when the run's workflow type has a registered contract (`run-messages-links-to-domain-view`).
 
 ```text
-domain-view#layout | departure | domain-view-decision-fields-from-contract, domain-view-title-is-type-identifier, domain-view-reason-said-whole
+domain-view#layout | departure | domain-view-decision-fields-from-contract, domain-view-title-is-type-identifier
 domain-view#a-decision-another-person-made-first | match
 domain-view#a-workflow-type-with-no-registered-contract-which | match
 domain-view#head-of-queue | match

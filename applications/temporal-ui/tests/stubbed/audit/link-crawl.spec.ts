@@ -336,7 +336,7 @@ const starts: Record<string, Start> = {
     handlers: () => settingsHandlers(baseNamespace()),
   },
   'domain-view': {
-    path: `${base}/workflow-types/approval`,
+    path: `${base}/workflow-types/approvalWorkflow`,
     handlers: () => domainHandlers(domainWorld()).handlers,
     now: domainNow,
   },

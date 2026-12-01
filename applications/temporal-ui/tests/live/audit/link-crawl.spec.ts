@@ -20,10 +20,12 @@ import { visitLoaded } from '../../support/navigation.ts';
  * standalone activities or Nexus operations, workers or deployments, so the detail pages of those
  * routes (and a detail address nothing links to) are covered by the stubbed crawl in
  * `tests/stubbed/audit/link-crawl.spec.ts`, which has data for every route. `domain-view` is one of
- * them: the Messages tab links to it only for a workflow type whose manifest declares a `decision`
- * query and `approve` and `reject` handlers (`contractOf`), and the standard seed declares none (its
- * one contract, `approvalWorkflow`, names `decision`, `decide`, `allowDecision` and
- * `withdrawDecision`, and the live host serves no `application.describe` manifest). The first test fails
+ * them: the Messages tab links to it only for a workflow type whose manifest declares the `decision`
+ * query and the versioned `decide` update (`contractOf`). The standard seed's one contract,
+ * `approvalWorkflow`, is exactly that, but the live server installs `application.describe` only when
+ * its operator options carry an `applicationManifest`, and `applications/temporal-ui`'s operator
+ * factory sets none and no profile field supplies one, so the live host has no manifest to describe
+ * (the page reads that answer as no manifest) and no run links to the domain view. The first test fails
  * if any route named here is not reached, and if a name here is not a shipped route.
  */
 const seededKeys = [

@@ -1,8 +1,13 @@
 // Stubbed workflow types with a registered contract, their runs, and the gateway handlers that
-// serve them, validated against each operation's output schema by the stub. A type keeps its runs,
-// so a decision sent through the stub moves a run from waiting to decided and the next read shows
-// it. The stream is held until a spec releases a frame, as a long poll is.
+// serve them, validated against each operation's output schema by the stub. The contract is the
+// repository's own: `approvalContract` (`fixtures/temporal/approval-contract.ts`) names the
+// `decision` query, the versioned `decide` update and their schemas, and the stub answers them as
+// `approvalWorkflow` does. A decision reserves a run until the application releases it, so a
+// decision sent through the stub marks the run pending; a spec releases it by deciding the run, as
+// the application does. The stream is held until a spec releases a frame, as a long poll is.
 
+import { z } from 'zod';
+import { approvalContract } from '../../../../../fixtures/temporal/approval-contract.ts';
 import type { StubAnswer, StubHandlers } from '../../support/gateway-stub.ts';
 import { accepted, capabilities, failure } from '../deployments/deployments.ts';
 
@@ -12,18 +17,45 @@ export const connectionId = 'local';
 export const namespaceName = 'default';
 export const now = Date.parse('2026-11-20T21:45:00Z');
 
+const { messages } = approvalContract;
+export const contractNames = {
+  query: messages.status.name,
+  decide: messages.decide.name,
+};
+const jsonSchema = (schema: z.ZodType, io: 'input' | 'output') =>
+  z.toJSONSchema(schema, { io, target: 'draft-07' }) as Record<string, unknown>;
+
+/** The messages `application.describe` lists for a workflow type that registers the decision contract. */
+export const decisionMessages = [
+  {
+    kind: 'query' as const,
+    name: messages.status.name,
+    description: messages.status.description,
+    inputSchema: jsonSchema(messages.status.input, 'input'),
+    outputSchema: jsonSchema(messages.status.output, 'output'),
+  },
+  {
+    kind: 'update' as const,
+    name: messages.decide.name,
+    description: messages.decide.description,
+    inputSchema: jsonSchema(messages.decide.input, 'input'),
+    outputSchema: jsonSchema(messages.decide.output, 'output'),
+  },
+];
+
+export type Decision = z.output<typeof messages.decide.output>;
+
 export type StubRun = {
   id: string;
   runId: string;
-  /** What the contract's query answers with. */
-  summary: string;
-  reason?: string;
-  facts?: { term: string; definition: string }[];
-  /** Minutes before `now` that the run began to wait. */
+  /** The version the `decision` query reports, and a decision must carry. */
+  version?: number;
+  /** Minutes before `now` that the run began, which is when it began to wait. */
   waitingMinutes?: number;
-  /** Set once a decision was made, by the stub or before the page opened. */
-  outcome?: 'Approved' | 'Rejected';
-  decidedBy?: string;
+  /** A decision is reserved and waits to be applied. */
+  pending?: boolean;
+  /** Set once a decision was applied, by the stub or before the page opened. */
+  decision?: Decision;
   /** Minutes before `now` that the run closed; a run with one is closed. */
   closedMinutes?: number;
   /** The query of this run is refused. */
@@ -33,10 +65,8 @@ export type StubType = {
   name: string;
   /** Whether `application.describe` registers the contract for it. */
   declared: boolean;
-  /** Whether the contract names the handlers a domain view needs. */
+  /** Whether the contract names the update a domain view needs. */
   complete?: boolean;
-  /** The kind of the decision handlers. */
-  kind?: 'signal' | 'update';
   runs: StubRun[];
 };
 
@@ -44,70 +74,43 @@ const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 export const approvals = (): StubType => ({
-  name: 'approval',
+  name: approvalContract.workflowType,
   declared: true,
-  kind: 'signal',
   runs: [
-    {
-      id: 'approval-061',
-      runId: uuid(61),
-      summary: '$456.00 from Dana Whitfield',
-      reason: 'Total above the auto-approve limit',
-      facts: [
-        { term: 'Items', definition: '3 items' },
-        { term: 'Ship to', definition: 'Portland, OR' },
-      ],
-      waitingMinutes: 42,
-    },
-    {
-      id: 'approval-062',
-      runId: uuid(62),
-      summary: '$1,280.00 from Priya Nair',
-      reason: 'New customer',
-      waitingMinutes: 18,
-    },
-    {
-      id: 'approval-063',
-      runId: uuid(63),
-      summary: '$412.50 from Sam Okafor',
-      reason: 'Total above the auto-approve limit',
-      waitingMinutes: 3,
-    },
+    { id: 'approval-061', runId: uuid(61), waitingMinutes: 42 },
+    { id: 'approval-062', runId: uuid(62), waitingMinutes: 18 },
+    { id: 'approval-063', runId: uuid(63), waitingMinutes: 3 },
     {
       id: 'approval-058',
       runId: uuid(58),
-      summary: '$512.00 from Lee Ng',
-      outcome: 'Rejected',
+      version: 2,
+      waitingMinutes: 120,
+      decision: 'rejected',
       closedMinutes: 47,
     },
     {
       id: 'approval-057',
       runId: uuid(57),
-      summary: '$433.10 from Ana Costa',
-      outcome: 'Approved',
+      version: 2,
+      waitingMinutes: 200,
+      decision: 'approved',
       closedMinutes: 74,
     },
   ],
 });
 
-/** A second type, to prove the page reads its type from its prop and never a fixed one. */
+/** A second type with the same contract, to prove the page reads its type from its prop and never a fixed one. */
 export const refunds = (): StubType => ({
-  name: 'refund',
+  name: 'refundWorkflow',
   declared: true,
-  kind: 'update',
   runs: [
-    {
-      id: 'refund-9',
-      runId: uuid(9),
-      summary: '$20.00 back to Mina Park',
-      reason: 'Item arrived damaged',
-      waitingMinutes: 130,
-    },
+    { id: 'refund-9', runId: uuid(9), waitingMinutes: 130 },
     {
       id: 'refund-7',
       runId: uuid(7),
-      summary: '$75.00 back to Jo Ruiz',
-      outcome: 'Approved',
+      version: 2,
+      waitingMinutes: 400,
+      decision: 'approved',
       closedMinutes: 300,
     },
   ],
@@ -115,7 +118,7 @@ export const refunds = (): StubType => ({
 
 /** A type no manifest names. */
 export const unregistered = (): StubType => ({
-  name: 'shipment',
+  name: 'shipmentWorkflow',
   declared: false,
   runs: [],
 });
@@ -138,14 +141,9 @@ const minutesAgo = (minutes: number) => now - minutes * 60_000;
 
 /** What the contract's query answers for one run. */
 export const answerOf = (run: StubRun) => ({
-  summary: run.summary,
-  ...(run.reason === undefined ? {} : { reason: run.reason }),
-  ...(run.facts === undefined ? {} : { facts: run.facts }),
-  ...(run.waitingMinutes === undefined
-    ? {}
-    : { waitingSince: new Date(minutesAgo(run.waitingMinutes)).toISOString() }),
-  ...(run.outcome === undefined ? {} : { outcome: run.outcome }),
-  ...(run.decidedBy === undefined ? {} : { decidedBy: run.decidedBy }),
+  version: run.version ?? 1,
+  pending: run.pending === true,
+  ...(run.decision === undefined ? {} : { decision: run.decision }),
 });
 
 const executionOf = (run: StubRun) => ({
@@ -169,28 +167,8 @@ const manifest = (types: StubType[]) => ({
       workflowType: type.name,
       protocolVersion: '1',
       startSchema: { type: 'object' },
-      messages: [
-        {
-          kind: 'query' as const,
-          name: 'decision',
-          inputSchema: { type: 'array' },
-          outputSchema: { type: 'object' },
-        },
-        ...(type.complete === false
-          ? []
-          : [
-              { name: 'approve', inputSchema: { type: 'array' } },
-              { name: 'reject', inputSchema: { type: 'array' } },
-            ].map((message) =>
-              type.kind === 'update'
-                ? {
-                    kind: 'update' as const,
-                    ...message,
-                    outputSchema: { type: 'object' },
-                  }
-                : { kind: 'signal' as const, ...message },
-            )),
-      ],
+      messages:
+        type.complete === false ? [decisionMessages[0]!] : decisionMessages,
     })),
 });
 
@@ -229,16 +207,11 @@ export function domainHandlers(types: StubType[] = world()) {
   };
   const find = (workflowId: string) =>
     types.flatMap((type) => type.runs).find((run) => run.id === workflowId);
-  const decide = (input: unknown, outcome: 'Approved' | 'Rejected') => {
-    const { execution } = input as { execution: { workflowId: string } };
-    const run = find(execution.workflowId);
-    if (run !== undefined) {
-      run.outcome = outcome;
-      run.closedMinutes = 0;
-    }
-  };
-  const nameOf = (input: unknown) =>
-    (input as { name: string }).name === 'approve' ? 'Approved' : 'Rejected';
+  const identity = (execution: object, updateId: string) => ({
+    execution,
+    updateId,
+    observation: {},
+  });
   const handlers: StubHandlers = {
     'connection.capabilities': capabilities(),
     'application.describe': () => ({ data: manifest(types) }),
@@ -259,7 +232,7 @@ export function domainHandlers(types: StubType[] = world()) {
                 run.closedMinutes === undefined ? 'running' : 'completed'
               ],
             workflowType: type?.name,
-            startTime: second(minutesAgo(600)),
+            startTime: second(minutesAgo(run.waitingMinutes ?? 600)),
             ...(run.closedMinutes === undefined
               ? {}
               : { closeTime: second(minutesAgo(run.closedMinutes)) }),
@@ -277,23 +250,52 @@ export function domainHandlers(types: StubType[] = world()) {
         return failure('UNAVAILABLE', 'The worker did not answer.');
       return { data: { result: [payload(answerOf(run))], observation: {} } };
     },
-    'workflow.signal': (input) => {
-      decide(input, nameOf(input));
-      return accepted();
-    },
     'workflow.update': (input) => {
-      decide(input, nameOf(input));
-      const { execution, updateId } = input as {
-        execution: object;
+      const {
+        execution,
+        updateId,
+        name,
+        arguments: sent,
+      } = input as {
+        execution: { workflowId: string };
         updateId: string;
+        name: string;
+        arguments: { values: [{ version: number; decision: Decision }] };
       };
+      const run = find(execution.workflowId);
+      const [request] = sent.values;
+      if (
+        name !== contractNames.decide ||
+        run === undefined ||
+        request === undefined
+      )
+        return failure('UNAVAILABLE', 'No such run.');
+      // The workflow's validator refuses a decision against a stale version, while another is
+      // reserved and once one is applied: the update completes with the workflow's failure.
+      if (
+        request.version !== (run.version ?? 1) ||
+        run.pending === true ||
+        run.decision !== undefined
+      )
+        return {
+          data: {
+            stage: 'completed' as const,
+            ...identity(execution, updateId),
+            outcome: {
+              type: 'failure' as const,
+              failure: {
+                message: 'Decision conflicts with current application state',
+                info: {
+                  type: 'application' as const,
+                  attributes: { type: 'DecisionConflict', nonRetryable: true },
+                },
+              },
+            },
+          },
+        };
+      run.pending = true;
       return {
-        data: {
-          stage: 'accepted' as const,
-          execution,
-          updateId,
-          observation: {},
-        },
+        data: { stage: 'accepted' as const, ...identity(execution, updateId) },
       };
     },
     'workflow-stream.poll': () =>
@@ -310,3 +312,11 @@ export const itemsFrame = (offset: number) => ({
   nextOffset: offset + 1,
   moreReady: false,
 });
+
+/** The application releases a reserved decision: the run applies it and closes. */
+export function release(run: StubRun, decision: Decision) {
+  run.pending = false;
+  run.decision = decision;
+  run.version = (run.version ?? 1) + 1;
+  run.closedMinutes = 0;
+}

@@ -12,6 +12,7 @@ import {
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
 import { visit } from '../../support/navigation.ts';
+import { decisionMessages } from '../domain-view/domain-view.ts';
 import {
   connectionId,
   namespace,
@@ -97,15 +98,6 @@ export const manifestMessages = [
   },
 ];
 
-/** The query a workflow type registers, with `approve` and `reject` above, to have a domain view. */
-const decisionQuery = {
-  kind: 'query' as const,
-  name: 'decision',
-  description: 'The decision a run holds',
-  inputSchema: { type: 'array', items: [], minItems: 0 },
-  outputSchema: { type: 'object' },
-};
-
 /** What the worker's own metadata query lists. */
 export const metadataDefinition = {
   type: 'order',
@@ -127,7 +119,7 @@ export type MessageStubOptions = {
     | 'none'
     | 'unreadable'
     | 'other-type'
-    /** Declared, with the contract a domain view needs: `decision`, `approve` and `reject`. */
+    /** Declared, with the contract a domain view needs: the `decision` query and the `decide` update. */
     | 'contract';
   /** What `workflow.metadata` says. */
   metadata?: 'observed' | 'rejected' | 'fails';
@@ -212,7 +204,7 @@ export function messageRun(options: MessageStubOptions = {}): MessageStub {
               startSchema: { type: 'array', items: [] },
               messages:
                 manifest === 'contract'
-                  ? [decisionQuery, ...manifestMessages]
+                  ? [...decisionMessages, ...manifestMessages]
                   : manifestMessages,
             },
           ],

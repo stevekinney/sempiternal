@@ -1517,7 +1517,7 @@
       "notes": {
         "reads": ["workflow.search", "workflow.query"],
         "live": ["workflow-stream.poll"],
-        "commands": ["workflow.signal", "workflow.update"],
+        "commands": ["workflow.update"],
         "states": [
           "A decision another person made first",
           "A workflow type with no registered contract, which has no domain view"

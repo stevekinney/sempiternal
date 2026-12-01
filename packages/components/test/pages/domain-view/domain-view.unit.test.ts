@@ -30,49 +30,108 @@ const run = (workflowId: string) =>
   }) as never;
 const open = { closed: false, status: '', closeTime: undefined };
 
-const declared = (
-  messages: { kind: string; name: string }[],
-  workflowType = 'approval',
-): DeclaredWorkflow =>
-  ({ namespace: 'default', workflowType, messages }) as never;
+// The messages `approvalWorkflow` declares, as `application.describe` lists them.
+const query = {
+  kind: 'query',
+  name: 'decision',
+  inputSchema: { type: 'array', items: [], maxItems: 0 },
+  outputSchema: {
+    type: 'object',
+    properties: {
+      version: { type: 'integer' },
+      pending: { type: 'boolean' },
+      decision: { type: 'string', enum: ['approved', 'rejected'] },
+    },
+    required: ['version', 'pending'],
+  },
+};
+const decide = {
+  kind: 'update',
+  name: 'decide',
+  inputSchema: {
+    type: 'array',
+    items: [
+      {
+        type: 'object',
+        properties: {
+          version: { type: 'integer' },
+          decision: { type: 'string', enum: ['approved', 'rejected'] },
+        },
+        required: ['version', 'decision'],
+      },
+    ],
+  },
+  outputSchema: { type: 'string', enum: ['approved', 'rejected'] },
+};
+const declared = (messages: object[], workflowType = 'approvalWorkflow') =>
+  ({
+    namespace: 'default',
+    workflowType,
+    messages,
+  }) as never as DeclaredWorkflow;
 
 describe('the registered contract', () => {
-  const all = [
-    { kind: 'query', name: 'decision' },
-    { kind: 'signal', name: 'approve' },
-    { kind: 'update', name: 'reject' },
-  ];
-  test('names the query and a signal or an update for each outcome', () => {
-    expect(contractOf([declared(all)], 'default', 'approval')).toEqual({
+  const all = [query, decide];
+  test('names the decision query and the versioned decide update', () => {
+    expect(contractOf([declared(all)], 'default', 'approvalWorkflow')).toEqual({
       query: contractNames.query,
-      approve: { name: 'approve', kind: 'signal' },
-      reject: { name: 'reject', kind: 'update' },
+      decide: contractNames.decide,
     });
   });
   test('a type the manifest does not declare has none, and neither has one in another namespace', () => {
     expect(contractOf([declared(all)], 'default', 'refund')).toBeUndefined();
-    expect(contractOf([declared(all)], 'other', 'approval')).toBeUndefined();
-  });
-  test('a declaration missing the query or an outcome has none', () => {
     expect(
-      contractOf([declared(all.slice(1))], 'default', 'approval'),
-    ).toBeUndefined();
-    expect(
-      contractOf([declared(all.slice(0, 2))], 'default', 'approval'),
+      contractOf([declared(all)], 'other', 'approvalWorkflow'),
     ).toBeUndefined();
   });
-  test('a handler of the wrong kind does not count: the outcomes are never queries', () => {
+  test('a declaration missing the query or the update has none', () => {
+    expect(
+      contractOf([declared([decide])], 'default', 'approvalWorkflow'),
+    ).toBeUndefined();
+    expect(
+      contractOf([declared([query])], 'default', 'approvalWorkflow'),
+    ).toBeUndefined();
+  });
+  test('the old approve and reject handlers are not a contract', () => {
     expect(
       contractOf(
         [
           declared([
-            { kind: 'query', name: 'decision' },
-            { kind: 'query', name: 'approve' },
-            { kind: 'signal', name: 'reject' },
+            query,
+            { kind: 'signal', name: 'approve', inputSchema: {} },
+            { kind: 'signal', name: 'reject', inputSchema: {} },
           ]),
         ],
         'default',
-        'approval',
+        'approvalWorkflow',
+      ),
+    ).toBeUndefined();
+  });
+  test('a decide that is a signal, or takes no version and decision, does not count', () => {
+    expect(
+      contractOf(
+        [declared([query, { ...decide, kind: 'signal' }])],
+        'default',
+        'approvalWorkflow',
+      ),
+    ).toBeUndefined();
+    expect(
+      contractOf(
+        [
+          declared([
+            query,
+            { ...decide, inputSchema: { type: 'array', items: [] } },
+          ]),
+        ],
+        'default',
+        'approvalWorkflow',
+      ),
+    ).toBeUndefined();
+    expect(
+      contractOf(
+        [declared([{ ...query, outputSchema: { type: 'object' } }, decide])],
+        'default',
+        'approvalWorkflow',
       ),
     ).toBeUndefined();
   });
@@ -95,52 +154,52 @@ describe('the Visibility queries', () => {
 
 describe('an item', () => {
   test('is read from the answer of the contract query', () => {
-    const item = itemOf(
-      run('a-1'),
-      [
-        payload({
-          summary: '$20 back to Mina',
-          reason: 'Damaged',
-          facts: [
-            { term: 'Items', definition: '1' },
-            { term: 3, definition: 'dropped' },
-          ],
-          waitingSince: '2026-11-20T21:00:00Z',
-        }),
-      ],
-      open,
-    );
+    const item = itemOf(run('a-1'), [payload({ version: 3, pending: false })], {
+      ...open,
+      startTime: 1000,
+    });
     expect(item).toMatchObject({
       id: 'a-1',
       readable: true,
-      summary: '$20 back to Mina',
-      reason: 'Damaged',
-      facts: [{ term: 'Items', definition: '1' }],
-      waitingSince: Date.parse('2026-11-20T21:00:00Z'),
+      summary: 'a-1',
+      version: 3,
+      pending: false,
+      facts: [{ term: 'Version', definition: '3' }],
+      waitingSince: 1000,
       outcome: undefined,
     });
     expect(isWaiting(item)).toBe(true);
   });
-  test('whose answer is not an object with a summary is unreadable, and names itself by its id', () => {
+  test('whose answer is not a version, a pending flag and an optional decision is unreadable, and names itself by its id', () => {
     for (const answer of [
       undefined,
       [],
       [payload('text')],
-      [payload({ reason: 'no summary' })],
+      [payload({ pending: false })],
+      [payload({ version: 0, pending: false })],
+      [payload({ version: 1, pending: 'no' })],
+      [payload({ version: 1, pending: false, decision: 'maybe' })],
     ]) {
       const item = itemOf(run('a-2'), answer as never, open);
       expect(item.readable).toBe(false);
       expect(item.summary).toBe('a-2');
     }
   });
-  test('with an outcome is decided even while its run is open, and a closed run takes the word for how it closed', () => {
+  test('with a decision is decided even while its run is open, and a closed run takes the word for how it closed', () => {
     const decided = itemOf(
       run('a-3'),
-      [payload({ summary: 's', outcome: 'Approved', decidedBy: 'ops' })],
+      [payload({ version: 2, pending: false, decision: 'approved' })],
       open,
     );
-    expect(decided).toMatchObject({ outcome: 'Approved', decidedBy: 'ops' });
+    expect(decided).toMatchObject({ outcome: 'Approved' });
     expect(isWaiting(decided)).toBe(false);
+    const reserved = itemOf(
+      run('a-5'),
+      [payload({ version: 1, pending: true })],
+      open,
+    );
+    expect(reserved).toMatchObject({ pending: true, outcome: undefined });
+    expect(isWaiting(reserved)).toBe(true);
     const closed = itemOf(run('a-4'), undefined, {
       closed: true,
       status: 'Timed out',
