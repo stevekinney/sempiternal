@@ -62,10 +62,16 @@ export function safeReturnPath(raw: string | null | undefined): string {
     !raw ||
     !raw.startsWith('/') ||
     raw.startsWith('//') ||
-    raw.includes('\\')
+    raw.includes('\\') ||
+    // URL parsing drops tabs and newlines, so `/\n/evil.example` would become `//evil.example`.
+    // oxlint-disable-next-line no-control-regex -- control characters are what this rejects
+    /[\u0000-\u001f\u007f]/.test(raw)
   )
     return '/';
-  return raw;
+  // What the browser will follow must still be this app: resolved against an origin, the path
+  // keeps it.
+  const base = new URL('http://app.invalid');
+  return new URL(raw, base).origin === base.origin ? raw : '/';
 }
 
 export type ProviderDiscovery = (

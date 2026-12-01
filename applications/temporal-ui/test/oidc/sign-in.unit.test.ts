@@ -235,6 +235,13 @@ test('a return path never leaves the app', () => {
     '',
     null,
     'relative',
+    // URL parsing drops tabs and newlines, so each of these would become //evil.example.
+    '/\n/evil.example',
+    '/\t/evil.example',
+    '/\r/evil.example',
+    '/\u007f/evil.example',
   ])
     expect(safeReturnPath(unsafe)).toBe('/');
+  // An encoded slash is a path segment on this app, not another origin.
+  expect(safeReturnPath('/%2F/evil.example')).toBe('/%2F/evil.example');
 });
