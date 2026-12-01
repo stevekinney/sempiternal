@@ -429,6 +429,81 @@ describe('PlanReview', () => {
     expect(calls.filter((call) => call.id === 'plan.apply')).toHaveLength(1);
   });
 
+  test('an UNKNOWN_OUTCOME from the direct command offers neither the direct command nor the plan again', async () => {
+    const { calls, transport } = inMemoryTransport();
+    let directCalls = 0;
+    const direct = {
+      dispatch: 'direct' as const,
+      run: async () => {
+        directCalls += 1;
+        throw failure('UNKNOWN_OUTCOME', 'The answer was lost.', 'unknown');
+      },
+    };
+    const screen = await render(PlanReviewHost, { transport, direct });
+    await applyReady(screen);
+    await screen.getByRole('button', { name: 'Run it directly' }).click();
+    await screen.getByRole('button', { name: /press again/i }).click();
+    await expect
+      .poll(() => bodyText())
+      .toContain('The outcome of this request is not known');
+    const link = screen.getByRole('link', {
+      name: 'See it in the command journal',
+    });
+    await expect.element(link).toBeVisible();
+    expect(
+      document.querySelector('[data-error-code="UNKNOWN_OUTCOME"]'),
+    ).not.toBeNull();
+    // Temporal may already have run it: nothing in the drawer can send it again.
+    expect(
+      page
+        .getByRole('button')
+        .elements()
+        .map(
+          (button) =>
+            button.getAttribute('aria-label') ?? button.textContent?.trim(),
+        ),
+    ).toEqual(['Close review', 'Copy the plan digest', 'Close']);
+    expect(directCalls).toBe(1);
+    expect(calls.filter((call) => call.id === 'plan.apply')).toHaveLength(0);
+  });
+
+  test('a direct command that was sent leaves no plan to apply on top of it', async () => {
+    const { calls, transport } = inMemoryTransport();
+    const direct = { dispatch: 'direct' as const, run: async () => ({}) };
+    const screen = await render(PlanReviewHost, { transport, direct });
+    await applyReady(screen);
+    await screen.getByRole('button', { name: 'Run it directly' }).click();
+    await screen.getByRole('button', { name: /press again/i }).click();
+    await expect.poll(() => bodyText()).toContain('Sent without a review');
+    expect(
+      page.getByRole('button', { name: /Apply plan/ }).elements(),
+    ).toHaveLength(0);
+    expect(calls.filter((call) => call.id === 'plan.apply')).toHaveLength(0);
+  });
+
+  test('a direct command refused before dispatch says nothing was sent and can be run again', async () => {
+    const { transport } = inMemoryTransport();
+    const direct = {
+      dispatch: 'direct' as const,
+      run: async () => {
+        throw failure('UNAVAILABLE', 'Temporal is not answering.');
+      },
+    };
+    const screen = await render(PlanReviewHost, { transport, direct });
+    await applyReady(screen);
+    await screen.getByRole('button', { name: 'Run it directly' }).click();
+    await screen.getByRole('button', { name: /press again/i }).click();
+    await expect
+      .poll(() => bodyText())
+      .toContain('Nothing was sent to Temporal (outcome: not-dispatched).');
+    expect(
+      document.querySelector('[data-error-code="UNAVAILABLE"]'),
+    ).not.toBeNull();
+    await expect
+      .element(screen.getByRole('button', { name: 'Run it directly' }))
+      .toBeVisible();
+  });
+
   test('the resource and the operation are set in monospace as whole words only, never inside another word', async () => {
     await page.viewport(1280, 800);
     const { transport } = inMemoryTransport({

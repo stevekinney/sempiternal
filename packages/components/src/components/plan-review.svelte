@@ -105,7 +105,15 @@
   });
 
   let open = $state(true);
-  let directState = $state<'idle' | 'sending' | 'sent' | 'forbidden'>('idle');
+  // A direct command skips the plan, so its outcome is held here: sent, refused before dispatch
+  // (`failed`, which can be run again), or unconfirmed, when Temporal may have run it and nothing
+  // may be sent again until the command journal has been checked.
+  let directState = $state<
+    'idle' | 'sending' | 'sent' | 'forbidden' | 'failed' | 'unconfirmed'
+  >('idle');
+  let directError = $state<
+    { code: string; message: string; outcome?: string } | undefined
+  >();
 
   // A panel beside the list at 900px and wider, a sheet from the bottom below that. The panel is a
   // little narrower below 1280px so the list keeps its room.
@@ -139,7 +147,12 @@
   const showDirect = $derived(
     direct?.dispatch === 'direct' &&
       directState !== 'forbidden' &&
-      directState !== 'sent',
+      directState !== 'sent' &&
+      directState !== 'unconfirmed',
+  );
+  // A command that was sent directly, or may have been, is not sent again through the plan.
+  const showApply = $derived(
+    directState !== 'sent' && directState !== 'unconfirmed',
   );
   const directLabel = $derived(copy.reset ? 'reset' : copy.operation);
 
@@ -210,13 +223,29 @@
 
   async function runDirect() {
     directState = 'sending';
+    directError = undefined;
     try {
       await direct?.run();
       directState = 'sent';
     } catch (cause) {
-      const detail = (cause as { detail?: { code?: string } }).detail;
-      directState = detail?.code === 'FORBIDDEN' ? 'forbidden' : 'idle';
-      if (detail?.code !== 'FORBIDDEN') throw cause;
+      const detail = (
+        cause as {
+          detail?: { code?: string; message?: string; outcome?: string };
+        }
+      ).detail;
+      directError = {
+        code: detail?.code ?? 'UNKNOWN_OUTCOME',
+        message:
+          detail?.message ??
+          (cause instanceof Error ? cause.message : 'The command failed.'),
+        outcome: detail?.outcome,
+      };
+      directState =
+        detail?.code === 'FORBIDDEN'
+          ? 'forbidden'
+          : detail?.outcome === 'not-dispatched'
+            ? 'failed'
+            : 'unconfirmed';
     }
   }
 </script>
@@ -374,6 +403,28 @@
               The direct command was dispatched with no digest and no recheck. {copy
                 .observed.detail} appears once Temporal reports it.
             </Callout>
+          {:else if directState === 'failed' && directError}
+            <Callout variant="warning" title={directError.message}>
+              Nothing was sent to Temporal (outcome: not-dispatched).
+              <code class="error-code" data-error-code={directError.code}>
+                {directError.code}
+              </code>
+            </Callout>
+          {:else if directState === 'unconfirmed' && directError}
+            <Callout
+              variant="warning"
+              title="The outcome of this request is not known"
+            >
+              The direct command was sent and the answer was lost, so this page
+              cannot say whether it ran. Check what Temporal shows now before
+              doing anything else.
+              <code class="error-code" data-error-code={directError.code}>
+                {directError.code}
+              </code>
+              {#snippet action()}{#if journalHref}<a href={journalHref}>
+                    See it in the command journal
+                  </a>{/if}{/snippet}
+            </Callout>
           {/if}
         </div>
       {/if}
@@ -451,7 +502,7 @@
   </div>
 
   {#snippet footer()}
-    {#if planning.stage === 'review'}
+    {#if planning.stage === 'review' && showApply}
       <div class="actions">
         {#if showDirect}
           <InlineConfirmFlow
