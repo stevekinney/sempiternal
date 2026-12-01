@@ -360,4 +360,19 @@ describe('connection registry', () => {
     listeners.get('sveltekit:shutdown')?.();
     expect(close).toHaveBeenCalledOnce();
   });
+
+  test('a connection that fails to close during shutdown is reported, never an unhandled rejection', async () => {
+    const listeners = new Map<string, () => unknown>();
+    const reported: unknown[] = [];
+    registerShutdown(
+      { on: (event, listener) => void listeners.set(event, listener) },
+      async () => {
+        throw new Error('the Temporal client would not close');
+      },
+      (failure) => reported.push(failure),
+    );
+    await listeners.get('sveltekit:shutdown')?.();
+    expect(reported).toHaveLength(1);
+    expect(String(reported[0])).toMatch(/would not close/);
+  });
 });
