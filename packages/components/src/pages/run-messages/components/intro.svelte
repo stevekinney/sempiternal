@@ -3,7 +3,7 @@
   // come from. Each is one statement, said once. The worker line is the shared `WorkerPresence`;
   // a closed run that has no worker is said here, because the shared notice talks of signals still
   // being recorded, which a closed run refuses.
-  import { Badge, Callout, Text } from '@lostgradient/cinder';
+  import { Badge, Callout, Link, Text } from '@lostgradient/cinder';
   import type { WorkerPresence as Presence } from 'temporal-web';
   import ErrorMessage from '../../../components/error-message.svelte';
   import WorkerPresence from '../../../components/worker-presence.svelte';
@@ -16,6 +16,7 @@
     source,
     queue,
     manifestFailure,
+    domainViewHref = undefined,
   }: {
     presence: Presence | undefined;
     closed: boolean;
@@ -24,6 +25,8 @@
     queue: string | undefined;
     /** Why the manifest could not be read, when it failed for a reason other than being absent. */
     manifestFailure: { code: string; message: string } | undefined;
+    /** The domain view of this run's workflow type, when it registers a contract. */
+    domainViewHref?: string | undefined;
   } = $props();
 </script>
 
@@ -64,6 +67,9 @@
       <Text variant="caption" as="span">
         Arguments are checked against it before anything is sent.
       </Text>
+      {#if domainViewHref !== undefined}
+        <Link variant="more" href={domainViewHref}>Domain view</Link>
+      {/if}
     {:else if source.kind === 'metadata'}
       <Badge size="sm" variant="accent">Worker metadata</Badge>
       <Text variant="caption" as="span">

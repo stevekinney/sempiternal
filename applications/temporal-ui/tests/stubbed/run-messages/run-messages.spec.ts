@@ -11,6 +11,10 @@ import {
   type MessageStubOptions,
 } from '../../fixtures/run-messages/message-stubs.ts';
 import { runPath } from '../../fixtures/run-now/run-stubs.ts';
+import {
+  approvals,
+  domainHandlers,
+} from '../../fixtures/domain-view/domain-view.ts';
 
 // The Messages tab, read from the stubbed gateway. One composer serves every source of handlers, so
 // each spec sets the source it means (the project manifest, the worker's metadata, a refusal, or
@@ -846,4 +850,41 @@ test('[run-messages] the tab is the Messages page inside the run frame, with its
   ).toHaveAttribute('aria-current', 'page');
   await expect(page).toHaveURL(new RegExp(`${runPath()}/messages`));
   expect(messagesPath()).toBe(`${runPath()}/messages`);
+});
+
+test('[run-messages] a type with a registered contract links to its domain view, and a type without one draws no link', async ({
+  page,
+}) => {
+  // The domain view's own reads, with the run's manifest answering `application.describe`.
+  const { 'application.describe': _manifest, ...domainReads } = domainHandlers([
+    { ...approvals(), name: 'order' },
+  ]).handlers;
+  await opened(page, { manifest: 'contract', handlers: domainReads });
+  const link = source(page).getByRole('link', { name: 'Domain view' });
+  await expect(link).toHaveAttribute(
+    'href',
+    '/connections/local/namespaces/default/workflow-types/order',
+  );
+  await link.click();
+  await expect(page).toHaveURL(
+    /\/connections\/local\/namespaces\/default\/workflow-types\/order$/,
+  );
+  await expect(page.locator('[data-domain-view]')).toBeVisible();
+});
+
+test('[run-messages] no domain view link when the type has no contract, no manifest, or the manifest cannot be read', async ({
+  page,
+}) => {
+  for (const options of [
+    { manifest: 'declared' },
+    { manifest: 'other-type' },
+    { manifest: 'none', metadata: 'observed' },
+    { manifest: 'unreadable', metadata: 'observed' },
+  ] satisfies MessageStubOptions[]) {
+    await opened(page, options);
+    await expect(source(page)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Domain view' })).toHaveCount(
+      0,
+    );
+  }
 });

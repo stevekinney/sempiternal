@@ -199,7 +199,7 @@ run-failure#root-cause | departure | run-failure-retry-line-is-its-own-line
 Opened: `run-messages-390-light`, `run-messages-390-dark`, `run-messages-1280-light`, phone-light `run-messages-held-back`. Measured and not opened: the remaining states of this route and every tablet and touch capture (their rows carry the verdicts below, which hold because the layout and the tones they establish are the ones the opened captures show). The workers-polling line, the manifest chip, the Query, Signal and Update tabs, the Form and Raw JSON switch and the Send signal action follow the design; the held-back notice is a callout under the form. Same as M2.
 
 ```text
-run-messages#layout | departure | run-messages-registered-contract-is-the-manifest, run-messages-source-follows-the-reads, run-messages-seen-in-history-is-observed, run-messages-receipt-store-is-read, run-messages-query-answer-names-no-worker, run-messages-generate-id-beside-send, run-messages-handler-rows-comfortable, run-messages-placeholder-is-one-block-per-section, example-controls-removed, prototype-annotation-chrome-not-shipped
+run-messages#layout | departure | run-messages-registered-contract-is-the-manifest, run-messages-source-follows-the-reads, run-messages-seen-in-history-is-observed, run-messages-receipt-store-is-read, run-messages-query-answer-names-no-worker, run-messages-generate-id-beside-send, run-messages-handler-rows-comfortable, run-messages-placeholder-is-one-block-per-section, run-messages-links-to-domain-view, example-controls-removed, prototype-annotation-chrome-not-shipped
 run-messages#typed-forms-from-the-project-manifest-a-registered | departure | run-messages-registered-contract-is-the-manifest
 run-messages#arguments-the-manifest-rejects-before-anything-is-sent | match | read at 390 dark: the field is marked, its error names the rule the manifest declares, and the line under it says the gateway checked it and sent nothing; no request left the page
 run-messages#metadata-the-worker-rejects | match | read at 390 dark: a warning badge and one sentence say the worker rejected the metadata query, and the handler is typed by name with the arguments unchecked
@@ -382,7 +382,7 @@ namespace-settings#an-action-held-back-by-a-capability-result | departure | name
 
 ## domain-view
 
-Opened: `domain-view-waiting-phone-light`, `domain-view-waiting-phone-dark`, `domain-view-waiting-desktop-light`. Measured and not opened: the remaining states of this route and every tablet and touch capture (their rows carry the verdicts below, which hold because the layout and the tones they establish are the ones the opened captures show). The Show tabs, the loud waiting headline, the facts, Approve and Reject and the Next list follow the design. Same as M4.
+Opened: `domain-view-waiting-phone-light`, `domain-view-waiting-phone-dark`, `domain-view-waiting-desktop-light`. Measured and not opened: the remaining states of this route and every tablet and touch capture (their rows carry the verdicts below, which hold because the layout and the tones they establish are the ones the opened captures show). The Show tabs, the loud waiting headline, the facts, Approve and Reject and the Next list follow the design. Same as M4. The way in is a departure from v30.1, which draws none: the run's Messages tab links here when the run's workflow type has a registered contract (`run-messages-links-to-domain-view`).
 
 ```text
 domain-view#layout | departure | domain-view-decision-fields-from-contract, domain-view-title-is-type-identifier, domain-view-reason-said-whole

@@ -97,6 +97,15 @@ export const manifestMessages = [
   },
 ];
 
+/** The query a workflow type registers, with `approve` and `reject` above, to have a domain view. */
+const decisionQuery = {
+  kind: 'query' as const,
+  name: 'decision',
+  description: 'The decision a run holds',
+  inputSchema: { type: 'array', items: [], minItems: 0 },
+  outputSchema: { type: 'object' },
+};
+
 /** What the worker's own metadata query lists. */
 export const metadataDefinition = {
   type: 'order',
@@ -113,7 +122,13 @@ export const metadataDefinition = {
 export type MessageStubOptions = {
   run?: RunScenario;
   /** What `application.describe` says. */
-  manifest?: 'declared' | 'none' | 'unreadable' | 'other-type';
+  manifest?:
+    | 'declared'
+    | 'none'
+    | 'unreadable'
+    | 'other-type'
+    /** Declared, with the contract a domain view needs: `decision`, `approve` and `reject`. */
+    | 'contract';
   /** What `workflow.metadata` says. */
   metadata?: 'observed' | 'rejected' | 'fails';
   /** What the host's receipt store holds for an Update ID before the page sends. */
@@ -195,7 +210,10 @@ export function messageRun(options: MessageStubOptions = {}): MessageStub {
               workflowType: manifest === 'other-type' ? 'invoice' : 'order',
               protocolVersion: '1',
               startSchema: { type: 'array', items: [] },
-              messages: manifestMessages,
+              messages:
+                manifest === 'contract'
+                  ? [decisionQuery, ...manifestMessages]
+                  : manifestMessages,
             },
           ],
         },

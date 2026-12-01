@@ -20,6 +20,7 @@
     source,
     queue,
     manifestFailure,
+    domainViewHref = undefined,
     journalHref,
     historyHref,
     covered = false,
@@ -32,6 +33,8 @@
     source: FormSource;
     queue: string | undefined;
     manifestFailure: { code: string; message: string } | undefined;
+    /** Where the run's workflow type has a domain view, when it registers a contract. */
+    domainViewHref?: string | undefined;
     journalHref: string | undefined;
     historyHref: string | undefined;
     /** Draw each block held and inert, with a skeleton over it: the loading state. */
@@ -50,7 +53,14 @@
       inert={covered}
       aria-hidden={covered || undefined}
     >
-      <Intro {presence} {closed} {source} {queue} {manifestFailure} />
+      <Intro
+        {presence}
+        {closed}
+        {source}
+        {queue}
+        {manifestFailure}
+        {domainViewHref}
+      />
     </div>
     {#if covered}<div class="cover">
         <Skeleton height="100%" width="100%" />

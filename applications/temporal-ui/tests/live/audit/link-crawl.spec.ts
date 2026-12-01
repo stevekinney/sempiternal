@@ -19,7 +19,11 @@ import { visitLoaded } from '../../support/navigation.ts';
  * The routes the standard seed has an address for. The seed has no schedules, Nexus endpoints,
  * standalone activities or Nexus operations, workers or deployments, so the detail pages of those
  * routes (and a detail address nothing links to) are covered by the stubbed crawl in
- * `tests/stubbed/audit/link-crawl.spec.ts`, which has data for every route. The first test fails
+ * `tests/stubbed/audit/link-crawl.spec.ts`, which has data for every route. `domain-view` is one of
+ * them: the Messages tab links to it only for a workflow type whose manifest declares a `decision`
+ * query and `approve` and `reject` handlers (`contractOf`), and the standard seed declares none (its
+ * one contract, `approvalWorkflow`, names `decision`, `decide`, `allowDecision` and
+ * `withdrawDecision`, and the live host serves no `application.describe` manifest). The first test fails
  * if any route named here is not reached, and if a name here is not a shipped route.
  */
 const seededKeys = [
@@ -46,7 +50,6 @@ const seededKeys = [
   'batches list',
   'batches',
   'namespace-settings',
-  'domain-view',
 ];
 const fixtureKeys = seededKeys.filter((key) => shippedKeys.includes(key));
 

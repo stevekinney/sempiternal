@@ -21,6 +21,7 @@
     source,
     queue,
     manifestFailure,
+    domainViewHref,
     blocked,
     commands,
     journalHref,
@@ -33,6 +34,7 @@
     source: FormSource;
     queue: string | undefined;
     manifestFailure: { code: string; message: string } | undefined;
+    domainViewHref: string | undefined;
     blocked: (
       kind: 'signal' | 'update',
       name: string,
@@ -77,6 +79,7 @@
   {source}
   {queue}
   {manifestFailure}
+  {domainViewHref}
   {journalHref}
   {historyHref}
 />

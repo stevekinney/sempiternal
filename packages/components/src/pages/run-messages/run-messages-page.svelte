@@ -15,6 +15,7 @@
   import { createCapabilityResource } from '../../resources/capability-resource.svelte.js';
   import { createCommandOperation } from '../../resources/command-operation.svelte.js';
   import { createReadOperation } from '../../resources/read-operation.svelte.js';
+  import { contractOf } from '../domain-view/lib/contract.js';
   import MessagesLoaded from './components/messages-loaded.svelte';
   import MessagesLoading from './components/messages-loading.svelte';
   import { handlersOfMetadata } from './lib/handlers.js';
@@ -80,6 +81,20 @@
   });
   $effect(() => application.activate());
   const workflowType = $derived(description?.workflowType);
+  // The domain view is where a type's decisions are made in bulk, so a run whose type registers its
+  // contract links to it. No manifest, a type without a contract, or a failed read draws no link.
+  const domainViewHref = $derived.by(() => {
+    const declared = application.result?.data;
+    if (declared === undefined || workflowType === undefined) return undefined;
+    return contractOf(declared.workflows, execution.namespace, workflowType) ===
+      undefined
+      ? undefined
+      : resolveLink(host().links, 'domain-view', {
+          connectionId: execution.connectionId,
+          namespace: execution.namespace,
+          workflowType,
+        });
+  });
   const applicationReading = $derived.by<ApplicationReading>(() => {
     const declared = application.result?.data;
     if (declared !== undefined) {
@@ -283,6 +298,7 @@
       source={loadedSource}
       {queue}
       {manifestFailure}
+      {domainViewHref}
       {blocked}
       {commands}
       {journalHref}

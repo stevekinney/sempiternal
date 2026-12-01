@@ -248,7 +248,14 @@ const starts: Record<string, Start> = {
   },
   'run-messages': {
     path: messagesPath(),
-    handlers: () => messageRun({ manifest: 'declared' }).handlers,
+    // The run's type registers a contract, so its Messages tab links to the domain view, which
+    // reads the same manifest and then its own runs.
+    handlers: () => {
+      const { 'application.describe': _manifest, ...domainReads } =
+        domainHandlers([{ ...domainWorld()[0]!, name: 'order' }]).handlers;
+      return messageRun({ manifest: 'contract', handlers: domainReads })
+        .handlers;
+    },
   },
   'run-payloads': {
     path: payloadsPath(),

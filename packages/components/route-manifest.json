@@ -1507,7 +1507,7 @@
       "id": "domain-view",
       "level": "namespace",
       "parent": "executions",
-      "reachedFrom": "A link from Executions or Project status",
+      "reachedFrom": "A link from a run's Messages tab, when the run's workflow type has a registered contract",
       "shape": "detail",
       "label": "Domain view",
       "pattern": "/connections/:connectionId/namespaces/:namespace/workflow-types/:workflowType",

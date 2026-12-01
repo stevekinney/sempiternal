@@ -961,6 +961,10 @@
     {
       "id": "domain-view-reason-said-whole",
       "summary": "A waiting item's reason is said whole in its badge, as the workflow answered it, where the prototype shortens its two sample reasons (`Above $400`); a real reason has no short form, and cutting it mid-word hid what it said."
+    },
+    {
+      "id": "run-messages-links-to-domain-view",
+      "summary": "v30.1 draws no way into the domain view. The run page's Messages tab links to it, in the line that names where the forms come from, when the run's workflow type has a registered contract (a `decision` query and `approve` and `reject` handlers in the project manifest the page already reads); with no manifest, no contract or a failed read there is no link."
     }
   ]
 }

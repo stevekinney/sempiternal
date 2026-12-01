@@ -46,6 +46,15 @@ capture({
 });
 
 capture({
+  id: 'run-messages-domain-view-link',
+  path: messagesPath(),
+  fixture: answered({ manifest: 'contract' }),
+  ready: async (page) => {
+    await expect(page.getByRole('link', { name: 'Domain view' })).toBeVisible();
+  },
+});
+
+capture({
   id: 'run-messages-manifest-refused',
   path: messagesPath(),
   fixture: answered({ manifest: 'declared' }),
