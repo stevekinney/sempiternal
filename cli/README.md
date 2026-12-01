@@ -236,10 +236,10 @@ The worktree's private control socket directs shutdown to its owner. The owner s
 ```sh
 sempiternal server start --ui-port 0
 # In a second process, use the address reported by server start.
-sempiternal ui start --address 127.0.0.1:7233 --port 8233
+sempiternal ui start --address 127.0.0.1:7233 --namespace default --port 8233
 ```
 
-The first command leaves the bundled UI disabled. The second starts only the UI on loopback and reports `uiUrl`. Use `--address HOST:PORT` to target a remote Temporal frontend. Add `--tls` for TLS, `--tls-ca-path` for a private CA, and `--tls-cert-path` with `--tls-key-path` for mTLS. `--tls-server-name` overrides the server name used for certificate verification. Use `--oidc-config` or `--codec-endpoint` for the UI's own optional integrations. `--shutdown-on-stdin-close` ties the UI to its parent process when desired.
+The first command leaves the UI disabled. The second starts only the Temporal UI on loopback and reports `uiUrl`. The Temporal UI is the SvelteKit application packaged with the CLI, run as a child Node process. `server start --ui` and `--ui-port` start the same application next to the embedded server, and the native server serves no UI of its own. Use `--address HOST:PORT` to target a remote Temporal frontend and `--namespace` for the namespace the UI opens first. Add `--tls` for TLS, `--tls-ca-path` for a private CA, and `--tls-cert-path` with `--tls-key-path` for mTLS. `--tls-server-name` overrides the server name used for certificate verification. Use `--oidc-config` or `--codec-endpoint` for the UI's own optional integrations. `--shutdown-on-stdin-close` ties the UI to its parent process when desired. The UI process always ends with the CLI that started it. `GET <uiUrl>/healthz` answers 200 once Temporal reports itself serving, and 503 before that. Set `TEMPORAL_UI_ENTRY` to run a different build of the application.
 
 Run `pnpm test:official-temporal` with Docker to verify the separately launched UI and MCP gateway against the official Temporal CLI image running headless. The fixture also starts the official Temporal UI image against the same frontend and removes its containers and network when it finishes. The regular development and CI server paths use the embedded server.
 
@@ -348,7 +348,7 @@ sempiternal server start
 sempiternal server start --port 0 --namespace orders --database ./orders.sqlite
 ```
 
-The command runs Temporal Server 1.32.2 in the foreground on loopback using SQLite. It uses port `7233` and namespace `default` unless you specify them. Use `--port 0` for an available port, repeat `--namespace` to provision multiple namespaces, and pass `--database` to keep state across restarts. Otherwise the command creates a temporary database and removes it at shutdown. Use `--ui-port 8233` to serve the bundled Web UI on loopback. Repeat `--dynamic-config-value KEY=YAML_VALUE` for inline settings or use `--dynamic-config-file PATH` for a Temporal YAML file with namespace constraints.
+The command runs Temporal Server 1.32.2 in the foreground on loopback using SQLite. It uses port `7233` and namespace `default` unless you specify them. Use `--port 0` for an available port, repeat `--namespace` to provision multiple namespaces, and pass `--database` to keep state across restarts. Otherwise the command creates a temporary database and removes it at shutdown. Use `--ui-port 8233` to serve the Temporal UI on loopback. Repeat `--dynamic-config-value KEY=YAML_VALUE` for inline settings or use `--dynamic-config-file PATH` for a Temporal YAML file with namespace constraints.
 
 For scripts, read the first line of stdout as JSON. It contains `address` and `namespaces` after the gRPC health check and namespace lookups pass. When enabled, the ready Web UI URL appears as `uiUrl`. Server logs go to stderr. Send SIGINT or SIGTERM to stop the process. For a managed subprocess, pass `--shutdown-on-stdin-close` and keep a pipe to stdin open. Closing the write end requests graceful shutdown, including when the parent exits unexpectedly and the OS closes the pipe. The server discards any bytes sent to the pipe. Wait for the server process to exit before reopening its database.
 
@@ -356,7 +356,7 @@ Pass `--jwks-file PATH` to enable Temporal’s default JWT ClaimMapper and Autho
 
 For a multi-cluster development fixture, start a peer with `--cluster-name remote --initial-failover-version 2 --global-namespaces --port 0`. Give each peer a distinct name and failover version from 1 through 9. Use `cluster.connect`, `cluster.list`, or `cluster.remove` on the operator CLI with `--cluster`.
 
-For Web UI sign-in, register a web client with callback `http://127.0.0.1:8233/auth/sso/callback`. Save the provider settings in a private file and start the server with `--ui-port 8233 --ui-oidc-config PATH`. The file accepts Temporal Web UI OIDC provider settings, such as:
+For UI sign-in, register a web client with callback `http://127.0.0.1:8233/auth/sso/callback`. Save the provider settings in a private file and start the server with `--ui-port 8233 --ui-oidc-config PATH` (or `ui start --oidc-config PATH`). The file accepts the Temporal Web UI's OIDC provider settings, read by the same rules, such as:
 
 ```yaml
 providerUrl: https://identity.example.com
@@ -364,7 +364,7 @@ clientId: temporal-web
 scopes: [openid, profile, offline_access]
 ```
 
-Supply `clientSecret` in that private file if the provider requires it. The Web UI forwards the issuer's access token to Temporal by default. To validate signed JWTs on the Temporal API itself, also supply `--jwks-file PATH` with that issuer's public JWKS. For ordinary local development, launch `server start` with the default configuration and connect without credential options.
+Supply `clientSecret` in that private file if the provider requires it. Sign-in uses an authorization-code grant with PKCE. The tokens stay in the UI process and never reach the browser. The UI sends the issuer's access token to Temporal as the bearer of each call, or the ID token with `useIdTokenAsBearer: true`, and refreshes it before it expires. Restarting the UI signs everyone out. To validate signed JWTs on the Temporal API itself, also supply `--jwks-file PATH` with that issuer's public JWKS. For ordinary local development, launch `server start` with the default configuration and connect without credential options.
 
 ## Use an external persistence store
 
@@ -415,13 +415,13 @@ mkdir -p .toolkit
 sempiternal codec start --key-file .toolkit/codec.key --port 8081 --allow-origin http://127.0.0.1:8233
 ```
 
-To start the codec together with Temporal and point the bundled Web UI at it, run:
+To start the codec together with Temporal and point the Temporal UI at it, run:
 
 ```sh
 sempiternal server start --ui-port 8233 --codec-key-file .toolkit/codec.key --codec-port 8081
 ```
 
-Both modes bind the codec to loopback and support `--shutdown-on-stdin-close`. Use port `0` to allocate a port and read the endpoint from the JSON readiness line. The combined command reports `codecUrl` and allows the bundled Web UI origin automatically. Use `server start --ui-port 8233 --ui-codec-endpoint URL` to connect the Web UI to a separately hosted codec.
+Both modes bind the codec to loopback and support `--shutdown-on-stdin-close`. Use port `0` to allocate a port and read the endpoint from the JSON readiness line. The combined command reports `codecUrl` and allows the Temporal UI origin automatically. The UI decodes payloads on its server through that codec. Use `server start --ui-port 8233 --ui-codec-endpoint URL` to connect the Temporal UI to a separately hosted codec.
 
 For an existing SDK Payload Codec, run `sempiternal codec start --module ./codec.mjs` or pass `--codec-module ./codec.mjs` to `server start` or `pnpm dev:temporal`. The module must default-export the [Codec Server options](../packages/temporal-web/README.md#host-a-codec-server), for example `export default { codec: applicationPayloadCodec }`. Use a module you trust.
 

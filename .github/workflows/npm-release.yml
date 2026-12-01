@@ -25,7 +25,7 @@ jobs:
       - name: Pack the JavaScript packages
         shell: bash
         run: |
-          pnpm --filter temporal-cli... run build
+          pnpm --filter temporal-cli... --filter temporal-ui... run build
           mkdir -p artifacts
           for package in temporal-cli temporal-mcp temporal-web; do
             pnpm --dir "packages/$package" pack --pack-destination "$PWD/artifacts"
