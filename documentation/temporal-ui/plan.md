@@ -858,7 +858,7 @@ Acceptance:
 
 Verification for M5:
 
-- `mise exec node@22.23.2 -- node --version` prints `v22.23.2`
+- `node --version` prints `v26.13.1` (the pin `main` moved to; M5 merged it)
 - `pnpm install --frozen-lockfile`
 - `pnpm run verify`
 - `pnpm test:installed-server`
