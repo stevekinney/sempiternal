@@ -18,8 +18,8 @@ The production build uses `@sveltejs/adapter-node`. Commands and gateway reads a
 ORIGIN=http://127.0.0.1:3000 PORT=3000 HOST=127.0.0.1 node build/index.js
 ```
 
-Without `ORIGIN`, every gateway call answers `FORBIDDEN` with "Cross-origin operation denied." The server prints a warning at startup when `ORIGIN` (or both `PROTOCOL_HEADER` and `HOST_HEADER`) is missing. The Playwright helpers and the future launcher set it for you.
+Without `ORIGIN`, every gateway call answers `FORBIDDEN` with "Cross-origin operation denied." The server prints a warning at startup when `ORIGIN` (or both `PROTOCOL_HEADER` and `HOST_HEADER`) is missing. The Playwright helpers and the CLI's launcher set it for you.
 
-## Cinder generated files
+## Cinder
 
-While Cinder is linked from local source, its generated files must exist. Package scripts only check them and never write into the Cinder checkout. Run `pnpm run cinder:prepare` once from the repository root to generate or refresh them.
+The application and the kit use the published `@lostgradient/cinder` package, pinned to one version in the `pnpm-workspace.yaml` catalog. `node tooling/check-single-svelte.ts` proves Cinder and the application share one Svelte runtime.

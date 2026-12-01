@@ -2,14 +2,18 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 import { singleSvelteRuntime } from '../../tooling/single-svelte-runtime.ts';
+import { stripSvelteModuleTypes } from '../../tooling/strip-svelte-module-types.ts';
 
 const hostEntry = new URL('./src/index.ts', import.meta.url).pathname;
 
 // Two projects: `logic` runs in Node and also compiles `.svelte.ts` rune files; `component` runs in
 // real Chromium, never a DOM shim. Both resolve one Svelte runtime for the host and for Cinder.
+// Cinder ships `.svelte.ts` rune modules that dependency pre-bundling cannot compile on its own; see
+// tooling/strip-svelte-module-types.ts.
 const shared = {
   plugins: [svelte(), singleSvelteRuntime(hostEntry)],
   resolve: { dedupe: ['svelte'] },
+  optimizeDeps: { rolldownOptions: { plugins: [stripSvelteModuleTypes] } },
 };
 
 export default defineConfig({

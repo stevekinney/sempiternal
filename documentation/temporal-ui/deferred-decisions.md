@@ -11,6 +11,9 @@ Decisions the owner made himself are not listed here. They are recorded in `plan
 
 ## Cinder
 
+- **Cinder is pinned to 0.31.0, released from corvidae `main` (2026-12-01).** The release waited a day for a green Nightly, which its workflow requires. The kit's peer range is `^0.31.0`. The generated-files step and its script are gone, `check-single-svelte.ts` reads Cinder's installed path, and its negative control installs a second Svelte (the installed one, copied with a marked version) for Cinder's imports. Alternative: wait for COR-2772 (FilterBar's first paint) to merge and release after it.
+- **`pnpm run lint` fails on warnings (2026-12-01).** The three warnings left in the run and payload stubs were cleared, and `--deny-warnings` keeps new ones out.
+
 - **A fit table's prose column has no measure cap (COR-2769).** Affects every `fit` table whose last column is prose, including Connection checks on project status. Short columns hug their content, and the prose column takes all the remaining width, even past about 90 characters a line at 1280. Alternative: cap the prose column at a reading measure (65ch or 80ch), which leaves an empty strip inside the table frame at wide widths.
 - **A stacked table row keeps 8px of trailing padding (COR-2760).** Affects every stacked table on a phone. Alternative: the design reviewer's symmetric 12px, so timestamps, chevrons and divider lines end on one edge.
 - **A sortable fit table reserves its sort control on the first paint (COR-2771).** A new `sortable` setting on Table draws the stacked sort control's row on the server, with a fixed width and disabled until its options arrive, so rows don't move at hydration. Alternatives: draw the control after the rows and lift it with CSS order (keyboard and screen readers then reach it after the rows), or leave it client-only (rows move).

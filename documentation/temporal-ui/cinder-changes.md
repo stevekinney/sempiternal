@@ -1,6 +1,6 @@
 # Cinder changes
 
-Cinder is linked from local source (`/Users/stevekinney/Developer/corvidae/components/cinder`) and is changed only when a milestone cannot proceed without it. Every change is recorded here with its path, reason and milestone.
+Since M5-D the application and the kit use the published `@lostgradient/cinder` 0.31.0, released from corvidae `main` on 2026-12-01 and pinned in the `pnpm-workspace.yaml` catalog; the kit names `^0.31.0` as its peer. Until then Cinder was linked from a local corvidae checkout, and the line and commit references below (corvidae `7ff35e8574` and the like) are to that checkout. Cinder is changed only when a milestone cannot proceed without it, and every change is recorded here with its path, reason and milestone.
 
 ## Changes
 

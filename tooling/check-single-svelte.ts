@@ -1,6 +1,6 @@
-// Proves the application and Cinder share one Svelte runtime. Cinder is linked from local source,
-// so Vite follows the link to its real path, where `svelte` could resolve to a second copy that
-// breaks context and effect scheduling. The proof is on outcomes, not on configuration:
+// Proves the application and Cinder share one Svelte runtime. Cinder is installed from npm with
+// Svelte as a peer, and pnpm keeps it at its own real path, where `svelte` could resolve to a second
+// copy that breaks context and effect scheduling. The proof is on outcomes, not on configuration:
 //
 //   1. Build the application into scratch directories with source maps, read every map, and
 //      collect the version of each `node_modules/svelte` package a source file came from. The set
@@ -10,14 +10,15 @@
 //      one identical path.
 //
 // `--negative-control` runs the same check on a variant build in which a pre-enforced resolver
-// forces every Svelte import made from Cinder's files to Cinder's own copy, so a second runtime is
-// guaranteed. The check must then fail (exit 1). If the variant still reports one runtime, the
+// forces every Svelte import made from Cinder's files to a second copy of Svelte (the installed one,
+// copied into the scratch directory with a version of its own), so a second runtime is guaranteed. The check must then fail (exit 1). If the variant still reports one runtime, the
 // check proves nothing and the script exits 2.
 //
 // Usage: node tooling/check-single-svelte.ts [--negative-control]
 
 import { spawnSync } from 'node:child_process';
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -25,16 +26,46 @@ import {
   readdirSync,
   realpathSync,
   rmSync,
+  symlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createServer } from 'vite';
-import { defaultCinderDirectory } from './ensure-cinder-generated.ts';
 
 const root = join(import.meta.dirname, '..');
 const application = join(root, 'applications/temporal-ui');
 const toolchain = JSON.parse(
   readFileSync(join(root, 'tooling/toolchain.json'), 'utf8'),
 ) as { svelte: string };
+
+/** Cinder's real path, as pnpm installed it for the application. */
+export const cinderDirectory = (): string =>
+  realpathSync(join(application, 'node_modules/@lostgradient/cinder'));
+
+/**
+ * Installs a second Svelte under `root/node_modules/svelte`: a copy of the application's own, with
+ * its version changed so the source maps can tell it apart, and its dependencies linked beside it
+ * from the original's own `node_modules`.
+ */
+function installSecondSvelte(root: string): void {
+  const original = realpathSync(join(application, 'node_modules/svelte'));
+  const copy = join(root, 'node_modules/svelte');
+  cpSync(original, copy, { recursive: true, dereference: false });
+  const manifestPath = join(copy, 'package.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+    version: string;
+    dependencies?: Record<string, string>;
+  };
+  manifest.version = `${manifest.version}-second-runtime`;
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+  for (const name of Object.keys(manifest.dependencies ?? {})) {
+    const target = join(dirname(original), name);
+    const link = join(root, 'node_modules', name);
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(realpathSync(target), link, 'dir');
+  }
+  writeFileSync(join(root, 'package.json'), '{"private":true}');
+}
 
 /** Versions of every `node_modules/svelte` package the source maps in a directory point into. */
 export function svelteVersionsIn(directory: string): Set<string> {
@@ -98,9 +129,17 @@ async function runCheck(options: {
     TEMPORAL_UI_BUILD_SOURCEMAP: 'true',
     TEMPORAL_UI_VITE_CACHE_DIRECTORY: join(scratch, 'vite-cache'),
     ...(options.negativeControl
-      ? { TEMPORAL_UI_SECOND_SVELTE_RUNTIME_FROM: defaultCinderDirectory }
+      ? {
+          TEMPORAL_UI_SECOND_SVELTE_RUNTIME_FROM: cinderDirectory(),
+          TEMPORAL_UI_SECOND_SVELTE_RUNTIME_ROOT: join(
+            scratch,
+            'second-svelte',
+          ),
+        }
       : {}),
   };
+  if (options.negativeControl)
+    installSecondSvelte(join(scratch, 'second-svelte'));
   try {
     const build = spawnSync(
       join(application, 'node_modules/.bin/vite'),
@@ -129,7 +168,7 @@ async function runCheck(options: {
       'application file': join(application, 'src/routes/+layout.svelte'),
       'kit file': join(root, 'packages/components/src/index.ts'),
       'Cinder file': join(
-        defaultCinderDirectory,
+        cinderDirectory(),
         'src/components/button/button.svelte',
       ),
     };
