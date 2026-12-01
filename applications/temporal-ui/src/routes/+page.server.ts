@@ -14,7 +14,7 @@ import { rootRedirectTarget } from './root-redirect.js';
 // `/` renders nothing: this load always redirects. The namespace list goes through the same
 // gateway handler the browser uses, so the redirect sees exactly what the person would.
 export const load: PageServerLoad = async ({ cookies, url }) => {
-  const sessionKey = ensureSession(cookies);
+  const sessionKey = ensureSession(cookies, url);
   const gateway = await appGateway();
   const profiles = await listProfiles().catch(() => []);
   const target = await rootRedirectTarget({

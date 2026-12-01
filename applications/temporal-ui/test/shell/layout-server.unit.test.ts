@@ -7,7 +7,11 @@ function event(params: Record<string, string>) {
   const cookies = { get: vi.fn(() => undefined), set };
   return {
     set,
-    event: { cookies, params } as unknown as Parameters<typeof load>[0],
+    event: {
+      cookies,
+      params,
+      url: new URL('http://127.0.0.1:5173/'),
+    } as unknown as Parameters<typeof load>[0],
   };
 }
 

@@ -3,7 +3,7 @@ import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getOidcSignIn, stateCookieName } from '#lib/server/oidc/index.js';
 import { InvalidSignInState } from '#lib/server/oidc/sign-in.js';
-import { setSession } from '#lib/server/session.js';
+import { secureCookie, setSession } from '#lib/server/session.js';
 
 const escapeAttribute = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -16,7 +16,10 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   const signIn = await getOidcSignIn();
   if (signIn === undefined) error(404, 'Sign-in is not configured.');
   const cookieState = cookies.get(stateCookieName);
-  cookies.delete(stateCookieName, { path: '/auth/sso' });
+  cookies.delete(stateCookieName, {
+    path: '/auth/sso',
+    secure: secureCookie(url),
+  });
   const providerError = url.searchParams.get('error');
   if (providerError !== null)
     error(400, `The sign-in provider refused the sign-in (${providerError}).`);
@@ -32,7 +35,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
       );
     error(400, 'The sign-in provider did not accept the sign-in.');
   }
-  setSession(cookies, sessionKey);
+  setSession(cookies, sessionKey, url);
   const target = escapeAttribute(returnPath);
   return new Response(
     `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${target}"><title>Signed in</title><p>Signed in. <a href="${target}">Continue</a>.</p>\n`,

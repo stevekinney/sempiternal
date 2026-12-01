@@ -3,7 +3,7 @@ import { rememberNamespace } from '#lib/server/last-namespace.js';
 import { listProfiles } from '#lib/server/profiles.js';
 import { ensureSession } from '#lib/server/session.js';
 
-export const load: LayoutServerLoad = async ({ cookies, params }) => {
+export const load: LayoutServerLoad = async ({ cookies, params, url }) => {
   const { connectionId, namespace } = params as {
     connectionId?: string;
     namespace?: string;
@@ -13,6 +13,6 @@ export const load: LayoutServerLoad = async ({ cookies, params }) => {
   }
   return {
     profiles: await listProfiles(),
-    authorizationKey: ensureSession(cookies),
+    authorizationKey: ensureSession(cookies, url),
   };
 };
