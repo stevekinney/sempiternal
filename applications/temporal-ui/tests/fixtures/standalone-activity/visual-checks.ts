@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { animationsFinished } from '../../support/animation.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
+import { scrollPage } from '../../support/scroll.ts';
 import {
   assertTouchTargets,
   defineTouchTargetChecks,
@@ -97,11 +98,10 @@ export function defineStandaloneVisualChecks(options: {
             await expect(page.locator('main')).toBeVisible();
             await assertNoOverlap(page);
             if (viewport.touch) await assertTouchTargets(page);
-            // The narrow top bar sticks to the top, which a full-page capture paints over the
-            // middle of the page; it is laid out in flow for the capture so the whole page reads.
-            await page.addStyleTag({
-              content: '.top.narrow { position: static !important; }',
-            });
+            // The overlap check ends scrolled down, and a full-page capture paints the sticky top bar
+            // wherever the viewport was, over the middle of the page. The capture is taken from the
+            // top, where a person arrives, so the bar sits above the title as it does on screen.
+            await scrollPage(page, 'top');
             await page.screenshot({
               path: testInfo.outputPath(
                 `${file}-${viewport.name}-${colorScheme}.png`,
