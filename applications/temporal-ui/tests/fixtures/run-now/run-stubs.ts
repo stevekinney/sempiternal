@@ -261,7 +261,7 @@ export function timelineOf(scenario: RunScenario) {
     );
     extraIds.push(
       add(extra.type, 1.45 + index * 0.001, {
-        ...(extra.attributes ?? {}),
+        ...extra.attributes,
         ...linked,
       }),
     );
@@ -567,7 +567,8 @@ export function runHandlers(scenario: RunScenario): RunStub {
   const pending: { after: number; resolve: (answer: StubAnswer) => void }[] =
     [];
   const flush = () => {
-    for (const request of [...pending]) {
+    // A copy, because answering a request takes it out of `pending` mid-loop.
+    for (const request of pending.slice()) {
       const answer = answerFollow(request.after);
       if (answer === undefined) continue;
       pending.splice(pending.indexOf(request), 1);

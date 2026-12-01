@@ -12,10 +12,34 @@ import { createReadOperation } from './read-operation.svelte.js';
 export type ProposedCall = { operation: string; input: unknown };
 
 export type CapabilityVerdict = {
-  entry: CapabilityEntry;
+  /** The host's entry for the call; absent when the host's answer left the call out. */
+  entry?: CapabilityEntry;
   kind: CapabilityKind;
   observedAt: number;
 };
+
+/**
+ * The verdict for one proposed operation in a capability answer: `undefined` only until the host
+ * has answered. A call the answer leaves out is `unknown`, so no page waits on an entry that will
+ * never come.
+ */
+export function verdictIn(
+  result:
+    { data: { observedAt: number; checks: CapabilityEntry[] } } | undefined,
+  operation: string,
+): CapabilityVerdict | undefined {
+  if (result === undefined) return undefined;
+  const entry = result.data.checks.find(
+    (candidate) => candidate.operation === operation,
+  );
+  return entry === undefined
+    ? { kind: 'unknown', observedAt: result.data.observedAt }
+    : {
+        entry,
+        kind: capabilityKind(entry),
+        observedAt: result.data.observedAt,
+      };
+}
 
 /**
  * What `connection.capabilities` reports for the exact calls a page proposes (up to twenty), so a
@@ -47,17 +71,7 @@ export function createCapabilityResource(options: {
     resource,
     /** The verdict for one proposed operation, or `undefined` until the host has answered. */
     verdict(operation: string): CapabilityVerdict | undefined {
-      const result = resource.result;
-      const entry = result?.data.checks.find(
-        (candidate) => candidate.operation === operation,
-      );
-      return result === undefined || entry === undefined
-        ? undefined
-        : {
-            entry,
-            kind: capabilityKind(entry),
-            observedAt: result.data.observedAt,
-          };
+      return verdictIn(resource.result, operation);
     },
   };
 }

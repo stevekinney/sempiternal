@@ -16,9 +16,7 @@ import {
   connectionId,
   namespace,
   runHandlers,
-  runId,
   runPath,
-  workflowId,
   type RunStub,
 } from '../run-now/run-stubs.ts';
 

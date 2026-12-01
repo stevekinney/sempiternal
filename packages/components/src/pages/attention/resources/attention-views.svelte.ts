@@ -60,7 +60,7 @@ function createScoped<Data>(
  * answer is read from the capability and never guessed from an error.
  */
 export function createViewsConfigured(options: Options) {
-  return createScoped<boolean | undefined>(
+  return createScoped<boolean>(
     { ...options, id: 'attention.views-configured' },
     async ({ transport, namespace, signal }) => {
       const answer = await transport.execute(
@@ -71,13 +71,24 @@ export function createViewsConfigured(options: Options) {
         },
         { signal },
       );
-      const entry = answer.checks.find(
-        (check) => check.operation === 'view.list',
-      );
-      if (entry === undefined) return undefined;
-      return entry.installation === 'installed';
+      return viewsConfiguredFrom(answer.checks);
     },
   );
+}
+
+/**
+ * Whether `view.list` is installed, from a capability answer. The gateway answers one entry for
+ * each check, so an answer without one is a failed read the page can retry, never a wait.
+ */
+export function viewsConfiguredFrom(
+  checks: readonly { operation: string; installation: string }[],
+): boolean {
+  const entry = checks.find((check) => check.operation === 'view.list');
+  if (entry === undefined)
+    throw new Error(
+      'The capability report left out view.list, so whether saved views are configured is unknown.',
+    );
+  return entry.installation === 'installed';
 }
 
 export type ViewRow = {
