@@ -20,6 +20,41 @@ export async function visit(
   return response;
 }
 
+/**
+ * What a page shows while it waits for data: Cinder's skeleton bars and groups, anything marked
+ * `aria-busy`, the state gate's loading state, and the run pages' own placeholders. A page has read
+ * its data once none of them is left.
+ */
+const placeholders = [
+  '.cinder-skeleton',
+  '[aria-busy="true"]',
+  '[data-state-gate="loading"]',
+  '[data-now-loading]',
+  '[data-history-loading]',
+  '[data-failure-loading]',
+].join(', ');
+
+/**
+ * Waits for a hydrated page to finish loading its data. `visit` returns at hydration, before a
+ * list's rows have arrived from the gateway, so a spec that reads links or rows uses this.
+ */
+export async function dataLoaded(page: Page): Promise<void> {
+  await expect(
+    page.locator(placeholders),
+    `${new URL(page.url()).pathname} has finished loading its data`,
+  ).toHaveCount(0, { timeout: 15_000 });
+}
+
+/** `visit`, then waits for the page to finish loading its data. */
+export async function visitLoaded(
+  page: Page,
+  path: string,
+): Promise<Response | null> {
+  const response = await visit(page, path);
+  if (response === null || response.ok()) await dataLoaded(page);
+  return response;
+}
+
 export async function reload(page: Page): Promise<Response | null> {
   const response = await page.reload();
   if (response === null || response.ok()) await hydrated(page);

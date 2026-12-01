@@ -1,74 +1,59 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { readLiveState } from '../../../../../tooling/temporal-ui-live-state.ts';
 import {
-  readLiveState,
-  root,
-} from '../../../../../tooling/temporal-ui-live-state.ts';
-import { visit } from '../../support/navigation.ts';
+  collectErrors,
+  expectBuiltPage,
+  fixtureKeys as shippedKeys,
+  inAppLinks,
+  routeOf,
+} from '../../support/link-audit.ts';
+import { visitLoaded } from '../../support/navigation.ts';
 
-// The full link audit (M5-C). Starting from every list page of the seeded namespace, the crawl
-// follows links until it holds one real address for every shipped route: its route fixture. Every
-// in-app link on every fixture is then opened, and each must answer 200 with a heading, no
-// placeholder for an unbuilt page, and no console error.
+// The live link audit (M5-C). Starting from every list page of the seeded namespace, the crawl
+// follows links until it holds one real address for every route the standard seed provides: its
+// route fixture. Every in-app link on every fixture is then opened, and each must answer 200 with
+// a heading, no placeholder for an unbuilt page, and no console error. Every page is read once it
+// has loaded its data, because a list's rows, and the links in them, arrive after hydration.
 
-type ManifestRoute = {
-  id: string;
-  shipped: boolean;
-  pattern: string;
-  listPattern?: string;
-};
-
-const routes = (
-  JSON.parse(
-    readFileSync(join(root, 'packages/components/route-manifest.json'), 'utf8'),
-  ) as { routes: ManifestRoute[] }
-).routes.filter(
-  (route) => route.shipped && route.id !== 'root' && route.id !== 'design',
-);
-
-const matcher = (pattern: string) =>
-  new RegExp(`^${pattern.replace(/:[A-Za-z]+/g, '[^/]+')}$`);
-/** Every page a fixture is needed for: each route, and separately the list of a route that has one. */
-const fixtureKeys = routes.flatMap((route) =>
-  route.listPattern === undefined ? [route.id] : [`${route.id} list`, route.id],
-);
-/** The fixture key an address belongs to. */
-function routeOf(path: string): string | undefined {
-  for (const route of routes) {
-    if (matcher(route.pattern).test(path)) return route.id;
-    if (
-      route.listPattern !== undefined &&
-      matcher(route.listPattern).test(path)
-    )
-      return `${route.id} list`;
-  }
-  return undefined;
-}
+/**
+ * The routes the standard seed has an address for. The seed has no schedules, Nexus endpoints,
+ * standalone activities or Nexus operations, workers or deployments, so the detail pages of those
+ * routes (and a detail address nothing links to) are covered by the stubbed crawl in
+ * `tests/stubbed/audit/link-crawl.spec.ts`, which has data for every route. The first test fails
+ * if any route named here is not reached, and if a name here is not a shipped route.
+ */
+const seededKeys = [
+  'connections',
+  'namespaces',
+  'nexus-endpoints list',
+  'clusters',
+  'command-journal',
+  'attention',
+  'project-status',
+  'executions',
+  'workflow-chain',
+  'run-now',
+  'run-history',
+  'run-failure',
+  'run-messages',
+  'run-payloads',
+  'run-actions',
+  'schedules list',
+  'task-queues',
+  'task-queue',
+  'workers list',
+  'deployment-list',
+  'batches list',
+  'batches',
+  'namespace-settings',
+  'domain-view',
+];
+const fixtureKeys = seededKeys.filter((key) => shippedKeys.includes(key));
 
 const connection = 'live';
 const fixtures = new Map<string, string>();
 const linksOf = new Map<string, Set<string>>();
 const checked = new Set<string>();
-
-async function inAppLinks(page: Page): Promise<string[]> {
-  const hrefs = await page
-    .locator('a[href]')
-    .evaluateAll((anchors) =>
-      anchors.map((anchor) => (anchor as HTMLAnchorElement).href),
-    );
-  const origin = new URL(page.url()).origin;
-  return [
-    ...new Set(
-      hrefs
-        .map((href) => new URL(href))
-        .filter(
-          (url) => url.origin === origin && !url.pathname.startsWith('/_app/'),
-        )
-        .map((url) => url.pathname + url.search),
-    ),
-  ];
-}
 
 test.describe.configure({ mode: 'serial' });
 
@@ -102,15 +87,20 @@ test.beforeAll(async ({ browser }) => {
       if (visited.has(address)) continue;
       visited.add(address);
       const route = routeOf(new URL(address, 'http://x').pathname);
-      if (route === undefined) continue;
-      const response = await visit(page, address);
+      if (route === undefined || !fixtureKeys.includes(route)) continue;
+      const response = await visitLoaded(page, address);
       if (!response?.ok()) continue;
       if (!fixtures.has(route)) fixtures.set(route, address);
       const links = await inAppLinks(page);
       linksOf.set(address, new Set(links));
       for (const link of links) {
         const target = routeOf(new URL(link, 'http://x').pathname);
-        if (target !== undefined && !fixtures.has(target)) queue.push(link);
+        if (
+          target !== undefined &&
+          fixtureKeys.includes(target) &&
+          !fixtures.has(target)
+        )
+          queue.push(link);
       }
     }
   } finally {
@@ -118,7 +108,11 @@ test.beforeAll(async ({ browser }) => {
   }
 });
 
-test('[link audit] the crawl finds a fixture for every shipped route', () => {
+test('[link audit] the crawl finds a fixture for every route the seed provides', () => {
+  expect(
+    seededKeys.filter((key) => !shippedKeys.includes(key)),
+    'names in seededKeys that are not shipped routes',
+  ).toEqual([]);
   const missing = fixtureKeys.filter((key) => !fixtures.has(key));
   expect(missing, 'routes the seeded namespace never linked to').toEqual([]);
 });
@@ -134,26 +128,10 @@ for (const key of fixtureKeys) {
     );
     // Each link is one page load; the default 30 seconds covers a page, not a list of them.
     test.setTimeout(30_000 + links.length * 10_000);
-    const errors: string[] = [];
-    page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(message.text());
-    });
-    page.on('pageerror', (error) => errors.push(error.message));
+    const errors = collectErrors(page);
     for (const link of links) {
       checked.add(link);
-      errors.length = 0;
-      const response = await visit(page, link);
-      expect(response?.status(), `${link} answers 200`).toBe(200);
-      await expect(
-        page.getByRole('heading', { level: 1 }).first(),
-        `${link} has a heading`,
-      ).not.toBeEmpty();
-      await expect(
-        page.locator('[data-route-status="unbuilt"]'),
-        `${link} is not a placeholder`,
-      ).toHaveCount(0);
-      await expect(page.getByText('This page is not built yet')).toHaveCount(0);
-      expect(errors, `${link} logs no console error`).toEqual([]);
+      await expectBuiltPage(page, link, errors);
     }
   });
 }

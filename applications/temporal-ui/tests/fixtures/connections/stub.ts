@@ -193,7 +193,8 @@ const failure = (
   error: { code, message, retry: 'do-not-retry', outcome: 'not-dispatched' },
 });
 
-function handlersFor(stub: ConnectionStub): StubHandlers {
+/** The handlers for one connection stub, for a spec that installs them through `installGatewayStub`. */
+export function handlersFor(stub: ConnectionStub): StubHandlers {
   const answers = { ...stub.extra, ...answersFor(stub) };
   return Object.fromEntries(
     Object.entries(answers).map(([operation, answer]) => [

@@ -55,6 +55,15 @@ export type StubHandlers = Record<
   (input: unknown) => StubAnswer | Promise<StubAnswer>
 >;
 
+const notFoundAnswer = (): StubAnswer => ({
+  error: {
+    code: 'NOT_FOUND',
+    message: 'The stub has no answer for this read.',
+    retry: 'do-not-retry',
+    outcome: 'not-dispatched',
+  },
+});
+
 export type Envelope = {
   version: 1;
   operation: string;
@@ -62,18 +71,30 @@ export type Envelope = {
   input: unknown;
 };
 
+export type GatewayStubOptions = {
+  /**
+   * What an operation with no handler gets. By default the stub throws, so a spec that forgot a
+   * read fails loudly. `not-found` is an explicit opt-in for a spec that follows links onto pages
+   * its handlers were not written for: each such read is answered with a valid `NOT_FOUND` error.
+   */
+  unstubbed?: 'throw' | 'not-found';
+};
+
 /** Builds the response envelope for one request, throwing when a stubbed answer breaks its contract. */
 export async function answerEnvelope(
   request: Envelope,
   handlers: StubHandlers,
   operations: Map<string, AnyOperation> = collectOperations(),
+  options: GatewayStubOptions = {},
 ): Promise<{ status: number; body: unknown }> {
   const operation = operations.get(request.operation);
   if (operation === undefined)
     throw new Error(
       `The stub was asked for ${request.operation}, which is not a temporal-web operation.`,
     );
-  const handler = handlers[request.operation];
+  const handler =
+    handlers[request.operation] ??
+    (options.unstubbed === 'not-found' ? notFoundAnswer : undefined);
   if (handler === undefined)
     throw new Error(`No stub is registered for ${request.operation}.`);
   const answer = await handler(request.input);
@@ -102,6 +123,7 @@ export async function answerEnvelope(
 export async function installGatewayStub(
   page: Page,
   handlers: StubHandlers,
+  options: GatewayStubOptions = {},
 ): Promise<{ requests: Envelope[] }> {
   const requests: Envelope[] = [];
   const operations = collectOperations();
@@ -113,6 +135,7 @@ export async function installGatewayStub(
       envelope,
       handlers,
       operations,
+      options,
     );
     await route.fulfill({
       status,
