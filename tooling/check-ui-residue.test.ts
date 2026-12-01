@@ -15,7 +15,8 @@ const cases: Record<string, { positive: string; negative: string }> = {
   },
   'prototype data file': {
     positive: "import x from './data.json'",
-    negative: 'const data = { json: 1 };',
+    // SvelteKit's own client data request ends in `/__data.json`; it is not a prototype file.
+    negative: "path.endsWith('/__data.json')",
   },
   'route notes': {
     positive: "import n from './route-notes.svelte'",

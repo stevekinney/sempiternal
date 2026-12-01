@@ -16,7 +16,8 @@ export const residuePatterns: { name: string; pattern: RegExp }[] = [
   // The prototype's example data is `sampleRuns` and the like. The task queue diagnosis contract names
   // its own field `sampleIntervalMs`, which is a key the gateway defines and not example data.
   { name: 'sample identifier', pattern: /\bsample(?!IntervalMs\b)[A-Z]\w*/ },
-  { name: 'prototype data file', pattern: /data\.json/ },
+  // SvelteKit requests a page's data at `<path>/__data.json`, which the server hooks name.
+  { name: 'prototype data file', pattern: /(?<!__)data\.json/ },
   { name: 'route notes', pattern: /route-notes/ },
   // Placeholder markup is drawn hidden and measures the loaded page; its words carry no domain meaning.
   {
