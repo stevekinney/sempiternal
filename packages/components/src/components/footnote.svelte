@@ -4,11 +4,18 @@
   import { Text } from '@lostgradient/cinder';
   import type { Snippet } from 'svelte';
 
-  let { children }: { children: Snippet } = $props();
+  let {
+    children,
+    as = 'p',
+  }: {
+    children: Snippet;
+    /** `div` when the footnote holds block content, such as the placeholder that reserves its line. */
+    as?: 'p' | 'div';
+  } = $props();
 </script>
 
 <div class="footnote" data-footnote>
-  <Text variant="caption" as="p">{@render children()}</Text>
+  <Text variant="caption" {as}>{@render children()}</Text>
 </div>
 
 <style>

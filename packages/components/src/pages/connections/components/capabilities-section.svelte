@@ -203,10 +203,10 @@
     {:else}
       <!-- The footnote's own line is reserved while the host answers, so the section below does
            not move when it arrives. -->
-      <Footnote>
-        <span class="reserve">
+      <Footnote as="div">
+        <div class="reserve">
           <Skeleton lines={2} />
-        </span>
+        </div>
       </Footnote>
     {/if}
   {/if}
