@@ -1,0 +1,226 @@
+// The Temporal UI's sign-in routes, through the CLI that launches the built app, against the
+// repository's OIDC fixture provider. Temporal itself is unreachable here (127.0.0.1:1): a signed-in
+// gateway call gets past authentication and fails at the connection, which is what tells it apart
+// from a signed-out one.
+
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import {
+  authorizationRedirect,
+  startOidcFixture,
+} from '../../../fixtures/oidc/provider.js';
+
+const executable = fileURLToPath(
+  new URL('../dist/operator-cli.js', import.meta.url),
+);
+
+async function freePort() {
+  const server = createServer();
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address() as { port: number };
+  server.close();
+  await once(server, 'close');
+  return port;
+}
+
+function startUi(port: number, oidcConfig: string) {
+  const child = spawn(
+    process.execPath,
+    [
+      executable,
+      'ui',
+      'start',
+      '--address',
+      '127.0.0.1:1',
+      '--namespace',
+      'default',
+      '--port',
+      String(port),
+      '--oidc-config',
+      oidcConfig,
+      '--shutdown-on-stdin-close',
+    ],
+    { stdio: ['pipe', 'pipe', 'pipe'] },
+  );
+  let stderr = '';
+  child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+    stderr += chunk;
+  });
+  return { child, stderr: () => stderr };
+}
+
+class CookieJar {
+  readonly cookies = new Map<string, string>();
+  keep(response: Response) {
+    for (const entry of response.headers.getSetCookie()) {
+      const first = entry.split(';', 1)[0] ?? '';
+      const separator = first.indexOf('=');
+      if (separator > 0)
+        this.cookies.set(first.slice(0, separator), first.slice(separator + 1));
+    }
+  }
+  header() {
+    return [...this.cookies]
+      .map(([name, value]) => `${name}=${value}`)
+      .join('; ');
+  }
+}
+
+test('a signed-out page goes to the provider, a forged state is refused, and a real sign-in reaches the gateway', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'temporal-ui-sign-in-'));
+  const port = await freePort();
+  const base = new URL(`http://127.0.0.1:${port}/`);
+  const callback = new URL('/auth/sso/callback', base);
+  const fixture = await startOidcFixture({
+    webRedirect: callback,
+    webSecret: 'fixture-secret',
+    temporalNamespace: 'default',
+  });
+  const configuration = join(directory, 'oidc.yaml');
+  writeFileSync(
+    configuration,
+    `providerUrl: ${fixture.issuer.href}\nclientId: ${fixture.webClientId}\nclientSecret: fixture-secret\nscopes: [offline_access, temporal]\n`,
+    { mode: 0o600 },
+  );
+  const { child, stderr } = startUi(port, configuration);
+  const exited = once(child, 'close');
+  try {
+    const [line] = (await Promise.race([
+      once(createInterface({ input: child.stdout }), 'line'),
+      exited.then(([code]) => {
+        throw new Error(`ui start exited with ${code}:\n${stderr()}`);
+      }),
+    ])) as [string];
+    assert.deepEqual(JSON.parse(line), { uiUrl: base.origin });
+
+    const gateway = (jar: CookieJar, key: string) =>
+      fetch(new URL('/temporal/local', base), {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: base.origin,
+          cookie: jar.header(),
+        },
+        body: JSON.stringify({
+          version: 1,
+          operation: 'namespace.list',
+          context: { connectionId: 'local', authorizationKey: key },
+          input: {},
+        }),
+      }).then(
+        async (response) =>
+          (await response.json()) as { ok: boolean; error?: { code: string } },
+      );
+
+    // Signed out: a page goes to sign-in, and the gateway refuses.
+    const page = await fetch(new URL('/connections', base), {
+      redirect: 'manual',
+    });
+    assert.equal(page.status, 303);
+    assert.equal(
+      page.headers.get('location'),
+      '/auth/sso?returnUrl=%2Fconnections',
+    );
+    const stranger = new CookieJar();
+    stranger.cookies.set('temporal-ui-session', 'never-signed-in');
+    assert.equal(
+      (await gateway(stranger, 'never-signed-in')).error?.code,
+      'UNAUTHENTICATED',
+    );
+
+    const jar = new CookieJar();
+    const start = await fetch(new URL(page.headers.get('location')!, base), {
+      redirect: 'manual',
+    });
+    assert.equal(start.status, 302);
+    jar.keep(start);
+    assert.ok(jar.cookies.get('temporal-ui-oidc-state'));
+    const authorization = new URL(start.headers.get('location')!);
+    assert.equal(authorization.origin, fixture.issuer.origin);
+    assert.equal(
+      authorization.searchParams.get('code_challenge_method'),
+      'S256',
+    );
+    assert.equal(
+      authorization.searchParams.get('state'),
+      jar.cookies.get('temporal-ui-oidc-state'),
+    );
+    const back = await authorizationRedirect(
+      authorization,
+      callback,
+      jar.cookies,
+    );
+
+    // A callback carrying a state the browser did not start signs nobody in.
+    const forged = new URL(back);
+    forged.searchParams.set('state', 'forged');
+    const refused = await fetch(forged, {
+      redirect: 'manual',
+      headers: { cookie: jar.header() },
+    });
+    assert.equal(refused.status, 400);
+    assert.ok(
+      !refused.headers
+        .getSetCookie()
+        .some((entry) => entry.startsWith('temporal-ui-session=')),
+    );
+
+    // The genuine callback issues the session and moves on to the return path.
+    const signedIn = await fetch(back, {
+      redirect: 'manual',
+      headers: { cookie: jar.header() },
+    });
+    assert.equal(signedIn.status, 200);
+    assert.match(await signedIn.text(), /url=\/connections"/);
+    jar.keep(signedIn);
+    const key = jar.cookies.get('temporal-ui-session');
+    assert.ok(key);
+    const after = await fetch(new URL('/connections', base), {
+      redirect: 'manual',
+      headers: { cookie: jar.header() },
+    });
+    assert.equal(after.status, 200);
+    // Past authentication: the call is dispatched and fails only because Temporal is unreachable.
+    const reached = await gateway(jar, key);
+    assert.equal(reached.ok, false);
+    assert.notEqual(reached.error?.code, 'UNAUTHENTICATED');
+  } finally {
+    child.stdin.end();
+    await exited;
+    await fixture.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+  assert.deepEqual(await exited, [0, null]);
+});
+
+test('an invalid OIDC file stops ui start before its ready line', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'temporal-ui-bad-oidc-'));
+  try {
+    const configuration = join(directory, 'oidc.yaml');
+    writeFileSync(
+      configuration,
+      'providerUrl: http://issuer.example\nclientId: ui\n',
+    );
+    const { child, stderr } = startUi(await freePort(), configuration);
+    child.stdin.end();
+    const lines: string[] = [];
+    createInterface({ input: child.stdout }).on('line', (line) =>
+      lines.push(line),
+    );
+    const [code] = await once(child, 'close');
+    assert.notEqual(code, 0);
+    assert.deepEqual(lines, []);
+    assert.match(stderr(), /OIDC requires a provider URL and client ID/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

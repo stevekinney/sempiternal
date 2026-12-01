@@ -198,6 +198,7 @@ export async function runOperatorHost(
   let prepared: Awaited<ReturnType<typeof prepareTemporalServer>> | undefined;
   let remoteMcp: { url: string; close(): Promise<void> } | undefined;
   let ui: LaunchedUi | undefined;
+  let uiFailed = false;
   let stopped = false;
   let stopNative: (() => void) | undefined;
   const stop = () => {
@@ -281,6 +282,16 @@ export async function runOperatorHost(
             oidcConfig: configuration.uiOIDCConfig,
             log: (text) => process.stderr.write(text),
           });
+        // The UI ending on its own stops the server too, rather than leaving a ready line that
+        // names a UI nothing serves.
+        void ui?.exited.then((code) => {
+          if (stopped) return;
+          uiFailed = true;
+          process.stderr.write(
+            `The Temporal UI exited with code ${code}; stopping the server.\n`,
+          );
+          stop();
+        });
         if (!stopped)
           process.stdout.write(
             JSON.stringify({
@@ -299,7 +310,7 @@ export async function runOperatorHost(
       const code = await exited;
       await report;
       if (reportError) throw reportError;
-      return code;
+      return uiFailed ? 1 : code;
     } finally {
       lines.close();
     }

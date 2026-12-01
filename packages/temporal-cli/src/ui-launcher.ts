@@ -164,10 +164,9 @@ export async function launchUi(options: UiLaunchOptions): Promise<LaunchedUi> {
   }
   // The app ends itself when this pipe closes, so it cannot outlive a parent that is killed.
   child.stdin?.on('error', () => undefined);
+  // A signal death is a failure: adapter-node ends itself with code 0 when asked to stop.
   const exited = new Promise<number>((resolve) => {
-    child.once('exit', (code, signal) =>
-      resolve(code ?? (signal === null ? 1 : 0)),
-    );
+    child.once('exit', (code) => resolve(code ?? 1));
   }).finally(removeDirectory);
   const errored = new Promise<never>((_, reject) => {
     child.once('error', reject);

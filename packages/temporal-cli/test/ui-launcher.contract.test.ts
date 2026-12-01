@@ -61,6 +61,7 @@ writeFileSync(record, JSON.stringify({
 const server = createServer((_, response) => response.end('ok'));
 server.listen(Number(process.env.PORT), process.env.HOST, () => {
   console.log('Listening on http://127.0.0.1:' + server.address().port);
+  if (process.env.FAKE_UI_DIE_AFTER_READY) setTimeout(() => process.kill(process.pid, 'SIGKILL'), 200);
 });
 process.on('SIGTERM', () => {
   appendFileSync(record + '.stopped', 'SIGTERM');
@@ -341,3 +342,43 @@ test(
     assert.equal(await ui.close(), 0);
   },
 );
+
+test('server start stops with a failure when its UI dies after the ready line', async () => {
+  using files = fixtures();
+  const uiPort = await freePort();
+  const { child, ready } = await startCli(
+    [
+      'server',
+      'start',
+      '--port',
+      '7999',
+      '--ui-port',
+      String(uiPort),
+      '--native-executable',
+      files.native,
+    ],
+    {
+      FAKE_NATIVE_RECORD: files.nativeRecord,
+      FAKE_UI_RECORD: files.uiRecord,
+      FAKE_UI_DIE_AFTER_READY: '1',
+      [uiEntryVariable]: files.ui,
+    },
+  );
+  assert.equal(ready.uiUrl, `http://127.0.0.1:${uiPort}`);
+  const [code] = await once(child, 'exit');
+  assert.notEqual(code, 0);
+});
+
+test('ui start exits with a failure when the app is killed', async () => {
+  using files = fixtures();
+  const { child } = await startCli(
+    ['ui', 'start', '--port', String(await freePort())],
+    {
+      FAKE_UI_RECORD: files.uiRecord,
+      FAKE_UI_DIE_AFTER_READY: '1',
+      [uiEntryVariable]: files.ui,
+    },
+  );
+  const [code] = await once(child, 'exit');
+  assert.notEqual(code, 0);
+});
