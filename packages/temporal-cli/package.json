@@ -14,7 +14,8 @@
     "build": "node ../../tooling/build-in-place.ts dist -- tsc -p tsconfig.build.json --outDir {output}",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:contracts": "tsx --test 'test/*.contract.test.ts'",
-    "prepack": "node ../../tooling/package-temporal-ui.ts"
+    "prepack": "node ../../tooling/package-temporal-ui.ts",
+    "postpack": "node ../../tooling/package-temporal-ui.ts --remove"
   },
   "dependencies": {
     "@temporalio/client": "catalog:",

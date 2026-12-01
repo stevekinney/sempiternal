@@ -326,3 +326,18 @@ test('the built app serves its pages and ends when the launcher closes its stdin
     await ui.close();
   }
 });
+
+// A hang here is the defect: a resumed stdin pipe that holds the app open after SIGTERM, so the app
+// waits for the CLI to close the pipe while the CLI waits for the app to exit.
+test(
+  'the built app exits on SIGTERM while the launcher still holds its stdin',
+  { timeout: 60_000 },
+  async () => {
+    const ui = await launchUi({
+      port: 0,
+      connection: { address: '127.0.0.1:1', namespace: 'default' },
+    });
+    assert.equal((await fetch(`${ui.url}/connections`)).status, 200);
+    assert.equal(await ui.close(), 0);
+  },
+);
