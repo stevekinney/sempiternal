@@ -655,9 +655,11 @@ test('[run-messages] an update whose outcome is unknown is not sent again, and s
   await expect(send(page, 'Send update')).toBeEnabled();
 });
 
-test('[run-messages] a signal whose outcome is unknown is not sent again and points to the History', async ({
+test('[run-messages] a signal whose outcome is unknown is not sent again until the History shows it was not recorded', async ({
   page,
 }) => {
+  // The page looks at the History on its own schedule (about eight seconds) before it settles.
+  test.setTimeout(30_000);
   const { stub } = await opened(page, {
     manifest: 'declared',
     signal: 'unknown',
@@ -670,7 +672,37 @@ test('[run-messages] a signal whose outcome is unknown is not sent again and poi
   await expect(
     result(page).getByRole('link', { name: 'Look for it in the History' }),
   ).toBeVisible();
-  await expect.poll(() => stub.sent('workflow.signal').length).toBe(1);
+  // Held while the History is checked, even across a change of kind and back, and Enter in a
+  // field sends nothing.
+  await expect(send(page, 'Send signal')).toBeDisabled();
+  await expect(page.locator('[data-held-unconfirmed]')).toBeVisible();
+  await kind(page, 'Update').click();
+  await kind(page, 'Signal').click();
+  await expect(send(page, 'Send signal')).toBeDisabled();
+  await page.getByLabel('Approver').fill('dana');
+  await page.getByLabel('Approver').press('Enter');
+  expect(stub.sent('workflow.signal')).toHaveLength(1);
+  await expect(page.locator('[data-signal-recorded="not-seen"]')).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(send(page, 'Send signal')).toBeEnabled();
+  expect(stub.sent('workflow.signal')).toHaveLength(1);
+});
+
+test('[run-messages] a signal whose outcome is unknown and that the History recorded is said to be received, and Send is released', async ({
+  page,
+}) => {
+  const { stub } = await opened(page, {
+    manifest: 'declared',
+    signal: 'unknown-recorded',
+  });
+  await page.getByLabel('Approver').fill('dana');
+  await send(page, 'Send signal').click();
+  await expect(page.locator('[data-signal-recorded="seen"]')).toContainText(
+    'The History recorded it, so it was received.',
+  );
+  await expect(send(page, 'Send signal')).toBeEnabled();
+  expect(stub.sent('workflow.signal')).toHaveLength(1);
 });
 
 test('[run-messages] an update the workflow rejects says the rejection leaves no event anywhere else, and links the command journal', async ({

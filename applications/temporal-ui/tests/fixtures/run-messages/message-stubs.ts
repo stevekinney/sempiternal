@@ -140,7 +140,8 @@ export type MessageStubOptions = {
     | 'failed-after-accepted'
     | 'conflict'
     | 'unknown';
-  signal?: 'ok' | 'unknown' | 'fails';
+  /** `unknown-recorded` loses the answer but records the Signal in the History all the same. */
+  signal?: 'ok' | 'unknown' | 'unknown-recorded' | 'fails';
   /** The task queue's pollers, for a run the explanation did not cover. */
   pollers?: number;
   /** A capability kind that holds `workflow.signal` and `workflow.update` back. */
@@ -326,6 +327,16 @@ export function messageRun(options: MessageStubOptions = {}): MessageStub {
           'The server did not answer in time.',
           'unknown',
         );
+      if (options.signal === 'unknown-recorded') {
+        stub.follow.push('workflow-execution-signaled', {
+          signalName: (input as { name: string }).name,
+        });
+        return refuse(
+          'UNKNOWN_OUTCOME',
+          'The server did not answer in time.',
+          'unknown',
+        );
+      }
       stub.follow.push('workflow-execution-signaled', {
         signalName: (input as { name: string }).name,
       });

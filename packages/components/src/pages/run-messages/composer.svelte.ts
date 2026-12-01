@@ -99,6 +99,12 @@ export type Result =
       name: string;
       updateId: string | undefined;
       code: string;
+      /**
+       * For a Signal, what the run's History shows after it: `looking` while the page checks, `seen`
+       * when it recorded the Signal, `not-seen` when the looks found nothing, and `unreadable` when
+       * the History could not be read. Send stays held until it is `seen` or `not-seen`.
+       */
+      recorded?: 'looking' | 'seen' | 'not-seen' | 'unreadable';
     }
   | {
       type: 'failed';
@@ -109,6 +115,7 @@ export type Result =
 /** Why the Send button is held back. */
 export type HeldBack =
   | { reason: 'closed' }
+  | { reason: 'unconfirmed' }
   | { reason: 'no-worker' }
   | { reason: 'capability'; kind: CapabilityKind };
 
@@ -175,6 +182,8 @@ export function createComposer(inputs: ComposerInputs) {
   let updateError = $state<string | undefined>();
   let validation = $state<Validation | undefined>();
   let result = $state.raw<Result | undefined>();
+  /** True from a Signal whose outcome is unknown until the History settles it; `clear` keeps it. */
+  let unsettledSignal = $state(false);
   let generation = 0;
 
   const source = $derived(inputs.source());
@@ -203,6 +212,9 @@ export function createComposer(inputs: ComposerInputs) {
   );
   const heldBack = $derived.by<HeldBack | undefined>(() => {
     if (kind !== 'query' && inputs.closed()) return { reason: 'closed' };
+    // A Signal whose outcome is unknown may already be recorded, and a second one carries a new
+    // request ID Temporal cannot match to the first, so no Signal is sent until the History says.
+    if (kind === 'signal' && unsettledSignal) return { reason: 'unconfirmed' };
     if (kind !== 'signal' && inputs.workers() === 'none')
       return { reason: 'no-worker' };
     if (kind !== 'query') {
@@ -217,7 +229,13 @@ export function createComposer(inputs: ComposerInputs) {
 
   function clear() {
     generation += 1;
-    result = undefined;
+    // An unsettled Signal's warning stays on screen until the History settles it.
+    if (!(
+      unsettledSignal &&
+      result?.type === 'unknown' &&
+      result.kind === 'signal'
+    ))
+      result = undefined;
     validation = undefined;
     fieldErrors = {};
     nameError = rawError = updateError = undefined;
@@ -297,6 +315,38 @@ export function createComposer(inputs: ComposerInputs) {
       }
     }
     update({ state: 'not-seen' });
+  }
+
+  /**
+   * Looks in the run's History for a Signal whose outcome was unknown. Seen, it was recorded; not
+   * seen in any of the looks, it was not. Either answer releases Send. A History that could not be
+   * read settles nothing, so Send stays held.
+   */
+  async function settleSignal(wanted: Wanted, baseline: number | undefined) {
+    // The warning this check settles, which a change of kind or handler keeps on screen.
+    const shown = result;
+    const settle = (recorded: 'seen' | 'not-seen' | 'unreadable') => {
+      if (recorded !== 'unreadable') unsettledSignal = false;
+      if (result === shown && result?.type === 'unknown')
+        result = { ...result, recorded };
+    };
+    if (baseline === undefined) return settle('unreadable');
+    let read = false;
+    for (const delay of [0, ...lookDelays]) {
+      if (delay > 0) await sleep(delay);
+      try {
+        const page = await inputs.transport().execute(readNewestHistory, {
+          execution: inputs.execution(),
+          pageSize: 30,
+        });
+        read = true;
+        if (findRecorded(page.entries, wanted, baseline) !== undefined)
+          return settle('seen');
+      } catch {
+        // A look that fails is a look that did not see it; the next one tries again.
+      }
+    }
+    settle(read ? 'not-seen' : 'unreadable');
   }
 
   async function lookOnce(
@@ -396,17 +446,23 @@ export function createComposer(inputs: ComposerInputs) {
         );
     } catch (error) {
       if (generation !== mine) return;
-      result =
+      if (
         error instanceof TemporalOperationError &&
         error.detail.code === 'UNKNOWN_OUTCOME'
-          ? {
-              type: 'unknown',
-              kind: 'signal',
-              name: asked,
-              updateId: undefined,
-              code: error.detail.code,
-            }
-          : { type: 'failed', kind: 'signal', error: detailOf(error) };
+      ) {
+        result = {
+          type: 'unknown',
+          kind: 'signal',
+          name: asked,
+          updateId: undefined,
+          code: error.detail.code,
+          recorded: 'looking',
+        };
+        unsettledSignal = true;
+        await settleSignal({ kind: 'signal', name: asked }, baseline);
+        return;
+      }
+      result = { type: 'failed', kind: 'signal', error: detailOf(error) };
       return;
     }
     if (generation !== mine || result?.type !== 'sent') return;
@@ -647,6 +703,8 @@ export function createComposer(inputs: ComposerInputs) {
     },
     async send() {
       if (inputs.inert === true) return;
+      // Held for an unsettled Signal: keep its warning on screen and send nothing.
+      if (kind === 'signal' && unsettledSignal) return;
       if (result?.type === 'querying' || result?.type === 'sent') {
         if (result.type === 'querying') return;
         if (result.stage === 'sending') return;

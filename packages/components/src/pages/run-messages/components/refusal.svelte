@@ -134,6 +134,22 @@
     {:else}
       It is not sent again. What the server shows next does not prove that this
       request caused it.
+      {#if result.kind === 'signal'}
+        <span data-signal-recorded={result.recorded}>
+          {#if result.recorded === 'looking'}
+            Checking the History before anything else can be sent.
+          {:else if result.recorded === 'seen'}
+            The History recorded it, so it was received. A Signal sent now is a
+            new one.
+          {:else if result.recorded === 'not-seen'}
+            The History does not show it after several looks. Sending again
+            sends a new Signal.
+          {:else if result.recorded === 'unreadable'}
+            The History could not be read. Check what Temporal shows, and reload
+            this page before sending another Signal.
+          {/if}
+        </span>
+      {/if}
       <code class="error-code">{result.code}</code>
     {/if}
   </Callout>

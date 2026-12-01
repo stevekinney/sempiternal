@@ -296,6 +296,10 @@
               label="Use a Query"
               onclick={() => composer.chooseKind('query')}
             />
+          {:else if held?.reason === 'unconfirmed'}
+            <Text variant="caption" as="span" data-held-unconfirmed>
+              Held until the History shows whether the last Signal was recorded.
+            </Text>
           {:else if held?.reason === 'no-worker'}
             <Text variant="caption" as="span">
               {kind === 'query'
