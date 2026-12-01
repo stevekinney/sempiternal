@@ -148,9 +148,10 @@ test('server start --ui hands the UI, its OIDC file and codec to the launcher, n
   );
   try {
     const native = JSON.parse(readFileSync(files.nativeRecord, 'utf8'));
-    assert.equal(native.uiPort, 0);
-    assert.equal('uiOIDCConfig' in native, false);
-    assert.equal('uiCodecEndpoint' in native, false);
+    assert.deepEqual(
+      Object.keys(native).filter((key) => /^ui/i.test(key)),
+      [],
+    );
 
     assert.equal(ready.uiUrl, `http://127.0.0.1:${uiPort}`);
     assert.equal(ready.address, '127.0.0.1:7999');

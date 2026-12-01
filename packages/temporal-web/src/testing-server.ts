@@ -32,8 +32,6 @@ export type TemporalServerOptions = {
   jwksFile?: string;
   archiveDirectory?: string;
   dynamicConfigFile?: string;
-  uiPort?: number;
-  uiOIDCConfig?: string;
   seedConnection?: Omit<ConnectionOptions, 'address'>;
   seed?: (context: TemporalServerSeedContext) => void | Promise<void>;
 };
@@ -46,7 +44,6 @@ export type TemporalServerSeedContext = {
 
 export type TemporalServer = {
   readonly address: string;
-  readonly uiUrl?: string;
   readonly codecUrl?: string;
   readonly namespaces: readonly string[];
   close(): Promise<void>;
@@ -56,12 +53,10 @@ export type TemporalServer = {
 const readySchema = z.object({
   address: z.string().regex(/^127\.0\.0\.1:[1-9][0-9]*$/),
   namespaces: z.array(z.string()),
-  uiUrl: z.string().optional(),
 });
 
 export type NativeTemporalServerConfiguration = {
   port: number;
-  uiPort: number;
   namespaces: readonly string[];
   clusterName: string;
   initialFailoverVersion: number;
@@ -72,8 +67,6 @@ export type NativeTemporalServerConfiguration = {
   archiveDirectory?: string;
   dynamicConfigFile?: string;
   dynamicConfigValues: readonly string[];
-  uiOIDCConfig?: string;
-  uiCodecEndpoint?: string;
 };
 
 function nativeExecutable(explicitPath?: string) {
@@ -107,7 +100,6 @@ export function spawnNativeTemporalServer(
 ) {
   const port = z.number().int().min(0).max(65535);
   port.parse(configuration.port);
-  port.parse(configuration.uiPort);
   const nonempty = z
     .string()
     .min(1)
@@ -127,33 +119,35 @@ export function spawnNativeTemporalServer(
     throw new Error(
       'Use either --dynamic-config-file or --dynamic-config-value.',
     );
-  if (configuration.uiOIDCConfig && !configuration.uiPort)
-    throw new Error('--ui-oidc-config requires --ui-port.');
-
   return spawnNativeProcess(configuration, executable);
 }
 
-/** Start only the bundled Web UI process, pointing it at an existing Temporal frontend. */
-export function spawnNativeTemporalUi(
-  configuration: {
-    address: string;
-    port: number;
-    oidcConfig?: string;
-    codecEndpoint?: string;
-    tls?: {
-      caFile?: string;
-      certFile?: string;
-      keyFile?: string;
-      serverName: string;
-      enableHostVerification: true;
-    };
+/**
+ * The configuration the native server receives. The Go server serves no UI, so the Temporal UI
+ * settings in a prepared configuration stay with the host that launches the UI application.
+ */
+export function nativeServerConfiguration<
+  Configuration extends {
+    uiPort?: number;
+    uiOIDCConfig?: string;
+    uiCodecEndpoint?: string;
   },
-  executable?: string,
-) {
-  return spawnNativeProcess({ standaloneUI: configuration }, executable);
+>(
+  configuration: Configuration,
+): Omit<Configuration, 'uiPort' | 'uiOIDCConfig' | 'uiCodecEndpoint'> {
+  const {
+    uiPort: _uiPort,
+    uiOIDCConfig: _uiOIDCConfig,
+    uiCodecEndpoint: _uiCodecEndpoint,
+    ...rest
+  } = configuration;
+  return rest;
 }
 
-function spawnNativeProcess(configuration: object, executable?: string) {
+function spawnNativeProcess(
+  configuration: NativeTemporalServerConfiguration,
+  executable?: string,
+) {
   const child = spawn(nativeExecutable(executable), [], {
     stdio: ['pipe', 'pipe', 'pipe'],
   });
@@ -192,7 +186,7 @@ export async function startTemporalServer(
       ...settings,
       namespaces: requestedNamespaces,
       port: options.port ?? settings.port,
-      uiPort: options.uiPort ?? settings.uiPort,
+      uiPort: settings.uiPort,
       clusterName: options.cluster?.name ?? settings.clusterName,
       initialFailoverVersion:
         options.cluster?.initialFailoverVersion ??
@@ -214,7 +208,7 @@ export async function startTemporalServer(
       dynamicConfigFile:
         options.dynamicConfigFile ?? settings.dynamicConfigFile,
       dynamicConfigValues: options.flags ?? settings.dynamicConfigValues,
-      uiOidcConfig: options.uiOIDCConfig ?? settings.uiOidcConfig,
+      uiOidcConfig: settings.uiOidcConfig,
     },
     { port: 0, namespaces: requestedNamespaces },
   );
@@ -242,7 +236,7 @@ async function startPreparedTemporalServer(
   requestedNamespaces: readonly string[],
 ): Promise<TemporalServer> {
   const child = spawnNativeTemporalServer(
-    prepared.configuration,
+    nativeServerConfiguration(prepared.configuration),
     options.serverExecutable,
   );
   child.stdin.on('error', () => undefined);
@@ -329,7 +323,6 @@ async function startPreparedTemporalServer(
       throw new Error('Temporal server exited during startup.');
     return {
       address: ready.address,
-      uiUrl: ready.uiUrl,
       codecUrl: prepared.codecUrl,
       namespaces: requestedNamespaces,
       close,

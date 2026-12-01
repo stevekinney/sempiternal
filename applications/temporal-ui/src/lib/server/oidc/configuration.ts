@@ -1,6 +1,5 @@
-// The OIDC provider settings file, read the way the Go UI server reads it (`webUIAuthentication`
-// in `cli/server-ui.go`), so a file that worked with the Go UI works here and one it refused is
-// refused: a regular file of at most 64 KiB, an `https` provider (or loopback `http`), no
+// The OIDC provider settings file, read with the rules the toolkit's earlier Go UI server used, so a
+// file that worked with it works here and one it refused is refused: a regular file of at most 64 KiB, an `https` provider (or loopback `http`), no
 // credentials or fragment in a URL, a client ID, and a callback that can only be this app's own.
 
 import { open } from 'node:fs/promises';

@@ -840,7 +840,7 @@ Acceptance:
 - The visual project passes for every real route at 390x844 and 1280x800 in light and dark.
 - `pnpm pack:local` exits 0 and `node tooling/packed-consumers.ts` installs the packed `@temporal-toolkit/components` into a clean consumer, imports `ExecutionsPage` and builds it, and the build output contains one Svelte version.
 - The whole-prototype drift audit: `node tooling/check-design-review.ts --routes all` exits 0 against a recorded `documentation/temporal-ui/evidence/m5/design-review.md` covering every design row of all 25 route ids, with no `departure` outside `packages/components/accepted-departures.json`.
-- The final report lists the `design` route as not shipped, the added list routes, the read-only detail views, and that `cli/server-ui.go` still serves the native binary run directly.
+- The final report lists the `design` route as not shipped, the added list routes, the read-only detail views, and that `cli/server-ui.go` still serves the native binary run directly. (Superseded on 2026-12-01: the native Go UI and `cli/server-ui.go` were removed, and the Temporal UI app is the only UI.)
 
 ### M5-D: Cinder pin
 

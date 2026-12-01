@@ -369,7 +369,6 @@ try {
     assert.equal((await workflow.describe()).status.name, 'RUNNING');
     const serverExecutable = await executable;
     await using embedded = await startTemporalServer({
-      configuration: { uiPort: 0 },
       serverExecutable,
       async seed({ client }) {
         await client.workflow.start('HeadlessProbe', {
@@ -378,7 +377,6 @@ try {
         });
       },
     });
-    assert.equal(embedded.uiUrl, undefined);
     await assertStandaloneUi(embedded.address, workflowId);
 
     console.log(

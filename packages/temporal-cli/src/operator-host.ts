@@ -7,6 +7,7 @@ import { launchUi, type LaunchedUi } from './ui-launcher.js';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import {
+  nativeServerConfiguration,
   prepareTemporalServer,
   resolveServerConfiguration,
   spawnNativeTemporalServer,
@@ -124,26 +125,6 @@ async function prepareEmbeddedMcp(
   };
 }
 
-/**
- * The configuration the native child receives. The Temporal UI runs as its own Node process (see
- * `ui-launcher.ts`), so the native binary is told to serve no UI of its own; the UI port, OIDC file
- * and codec endpoint go to the launcher instead.
- */
-export function nativeConfiguration<
-  Configuration extends {
-    uiPort: number;
-    uiOIDCConfig?: string;
-    uiCodecEndpoint?: string;
-  },
->(configuration: Configuration): Configuration {
-  const {
-    uiOIDCConfig: _oidc,
-    uiCodecEndpoint: _codec,
-    ...rest
-  } = configuration;
-  return { ...rest, uiPort: 0 } as Configuration;
-}
-
 export async function runOperatorHost(
   arguments_: readonly string[],
   defaults?: { database: string; namespaces: readonly string[] },
@@ -236,7 +217,7 @@ export async function runOperatorHost(
     if (stopped) return 0;
     const { configuration } = prepared;
     const child = spawnNativeTemporalServer(
-      nativeConfiguration(configuration),
+      nativeServerConfiguration(configuration),
       values['native-executable'],
     );
     stopNative = () => child.stdin.end();
