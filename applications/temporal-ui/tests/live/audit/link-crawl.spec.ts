@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type ConsoleMessage } from '@playwright/test';
 import { readLiveState } from '../../../../../tooling/temporal-ui-live-state.ts';
 import {
   collectErrors,
@@ -120,6 +120,17 @@ test('[link audit] the crawl finds a fixture for every route the seed provides',
   expect(missing, 'routes the seeded namespace never linked to').toEqual([]);
 });
 
+/**
+ * The live profile does not permit some operation families (the cluster family, under local trust),
+ * and the gateway answers a refused call with HTTP 403, which the browser logs as a console error of
+ * its own ("Failed to load resource"). That one message, for a gateway call, is the designed
+ * refusal, and each link that receives one must show the refusal on the page. Any other console
+ * error, a 4xx other than 403, and any page error still fail.
+ */
+const gatewayRefusal = (message: ConsoleMessage) =>
+  /^Failed to load resource: .* status of 403\b/.test(message.text()) &&
+  /\/temporal\/[^/]+$/.test(message.location().url);
+
 for (const key of fixtureKeys) {
   test(`[link audit] every in-app link on the ${key} fixture opens a built page with no console error`, async ({
     page,
@@ -131,10 +142,22 @@ for (const key of fixtureKeys) {
     );
     // Each link is one page load; the default 30 seconds covers a page, not a list of them.
     test.setTimeout(30_000 + links.length * 10_000);
-    const errors = collectErrors(page);
+    let refusals = 0;
+    const errors = collectErrors(page, (message) => {
+      if (!gatewayRefusal(message)) return false;
+      refusals += 1;
+      return true;
+    });
     for (const link of links) {
       checked.add(link);
+      refusals = 0;
       await expectBuiltPage(page, link, errors);
+      // A refusal is the page's designed state only when the page says so.
+      if (refusals > 0)
+        await expect(
+          page.locator('[data-capability-kind="forbidden"]').first(),
+          `${link} shows the refusal its gateway call received`,
+        ).toBeVisible();
     }
   });
 }
