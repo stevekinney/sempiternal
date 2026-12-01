@@ -18,7 +18,14 @@ test('[scratch] creates a namespace, schedule and workflow, restarts a worker, a
     namespace = await scratch.createNamespace();
     expect(await scratch.namespaceExists(namespace)).toBe(true);
     ({ scheduleId } = await scratch.createSchedule());
-    expect(await scratch.scheduleExists(scheduleId)).toBe(true);
+    // Temporal's schedule listing is visibility-backed, so a new schedule joins it a moment after
+    // the create is accepted; the live project's ceiling for an eventually consistent read.
+    await expect
+      .poll(() => scratch.scheduleExists(scheduleId), {
+        intervals: [250],
+        timeout: 15_000,
+      })
+      .toBe(true);
     const worker = await scratch.worker(scratchBundlePath);
     expect(worker.running).toBe(true);
     ({ workflowId } = await scratch.startWorkflow());
