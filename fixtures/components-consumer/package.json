@@ -1,0 +1,19 @@
+{
+  "name": "@temporal-toolkit/components-consumer-fixture",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@lostgradient/cinder": "catalog:",
+    "@temporal-toolkit/components": "workspace:*",
+    "svelte": "catalog:",
+    "temporal-svelte": "workspace:*",
+    "temporal-web": "workspace:*"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "catalog:",
+    "vite": "catalog:"
+  }
+}

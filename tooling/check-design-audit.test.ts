@@ -119,3 +119,18 @@ test('passes when every row maps to an existing test or an accepted departure', 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('routes all selects every shipped route, so an unmapped row anywhere fails', () => {
+  const root = fixture({
+    mapping: { 'demo#layout': { test: '[demo] shows the layout' } },
+  });
+  try {
+    assert.deepEqual(
+      checkDesignAudit(root, 'all'),
+      checkDesignAudit(root, 'demo'),
+    );
+    assert.match(checkDesignAudit(root, 'all').join('\n'), /extra-state/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

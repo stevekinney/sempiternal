@@ -50,7 +50,10 @@ export function loadDepartureIds(repositoryRoot: string): Set<string> {
   return new Set(file.departures.map((departure) => departure.id));
 }
 
-/** `--routes a,b` selects routes, `--routes none` selects none; the design page ships no rows. */
+/**
+ * `--routes a,b` selects routes, `--routes all` every shipped route, `--routes none` none; the
+ * design page ships no rows.
+ */
 export function selectedRoutes(
   argument: string | undefined,
   routes: ManifestRoute[],
@@ -58,6 +61,7 @@ export function selectedRoutes(
   if (argument === undefined)
     throw new Error('Pass --routes <ids>, or --routes none.');
   if (argument === 'none') return [];
+  if (argument === 'all') return routes.filter((route) => route.shipped);
   const wanted = argument.split(',').map((id) => id.trim());
   const unknown = wanted.filter(
     (id) => !routes.some((route) => route.id === id),

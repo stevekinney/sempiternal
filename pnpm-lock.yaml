@@ -442,6 +442,31 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
+  fixtures/components-consumer:
+    dependencies:
+      '@lostgradient/cinder':
+        specifier: 'catalog:'
+        version: link:../../../../../Developer/corvidae/components/cinder
+      '@temporal-toolkit/components':
+        specifier: workspace:*
+        version: link:../../packages/components
+      svelte:
+        specifier: 'catalog:'
+        version: 5.58.0
+      temporal-svelte:
+        specifier: workspace:*
+        version: link:../../packages/temporal-svelte
+      temporal-web:
+        specifier: workspace:*
+        version: link:../../packages/temporal-web
+    devDependencies:
+      '@sveltejs/vite-plugin-svelte':
+        specifier: 'catalog:'
+        version: 7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+
   fixtures/oidc:
     dependencies:
       oidc-provider:
