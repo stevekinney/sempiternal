@@ -105,3 +105,18 @@ describe('createPagedList', () => {
     expect(list.entries).toEqual(['new']);
   });
 });
+
+describe('createPagedList disposal', () => {
+  test('disposing forgets the rows read, so a new scope never shows the old one', async () => {
+    const list = createPagedList<number>({
+      operationId: 'x.list',
+      transport: () => transport,
+      readPage: async () => ({ entries: [1, 2] }),
+    });
+    await list.load();
+    expect(list.entries).toEqual([1, 2]);
+    list.dispose();
+    expect(list.entries).toEqual([]);
+    expect(list.status).toBe('idle');
+  });
+});

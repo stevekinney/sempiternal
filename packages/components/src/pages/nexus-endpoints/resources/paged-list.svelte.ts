@@ -108,9 +108,18 @@ export function createPagedList<Entry>(options: {
       return truncated;
     },
     load,
+    /**
+     * Stops reading and forgets what was read. It runs when the page's scope changes or the page
+     * goes away, so rows read for one namespace are never shown, or linked, under the next.
+     */
     dispose() {
       generation += 1;
       controller?.abort();
+      entries = [];
+      status = 'idle';
+      error = undefined;
+      pagesRead = 0;
+      truncated = false;
     },
   };
 }

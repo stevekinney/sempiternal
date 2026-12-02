@@ -409,6 +409,11 @@ test('[schedules] a command whose answer was lost says the outcome is not known 
   await expect(
     page.getByText('The outcome of this request is not known'),
   ).toBeVisible();
+  // Trigger now, Pause and Resume stay held, so the lost answer cannot be sent a second time.
+  await expect(
+    page.getByRole('button', { name: 'Trigger now' }),
+  ).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeDisabled();
   expect(operations(requests, 'schedule.patch')).toHaveLength(1);
 });
 

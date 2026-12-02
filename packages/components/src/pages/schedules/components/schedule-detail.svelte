@@ -223,6 +223,10 @@
     { type: 'done'; text: string } | { type: 'failed'; error: OperationError };
   let note = $state.raw<Note | undefined>();
   let sending = $state<PatchKind | undefined>();
+  // A command whose outcome is unknown may have run, and sending it again could run it twice, a
+  // second workflow from a trigger most of all. Nothing is sent directly again until the page is
+  // loaded again, after the schedule's recent runs have been checked.
+  let unsettled = $state(false);
   const doneText: Record<PatchKind, string> = {
     trigger:
       'Triggered. Temporal lists the run under Recent runs once it starts.',
@@ -255,6 +259,7 @@
     return () => clearInterval(timer);
   });
   async function sendDirect(kind: PatchKind) {
+    if (unsettled || sending !== undefined) return;
     sending = kind;
     note = undefined;
     const request = patchRequest(kind, target, newRequestId());
@@ -269,7 +274,9 @@
         triggered = { at: Date.now(), newest: newestRun() };
       await refresh();
     } catch (cause) {
-      note = { type: 'failed', error: operationErrorOf(cause) };
+      const error = operationErrorOf(cause);
+      if (error.code === 'UNKNOWN_OUTCOME') unsettled = true;
+      note = { type: 'failed', error };
     } finally {
       sending = undefined;
     }
@@ -515,6 +522,7 @@
             label="Trigger now"
             disabled={blocked(kindAt(0)) ||
               capabilityPending ||
+              unsettled ||
               sending !== undefined}
             onclick={() => void sendDirect('trigger')}
           />
@@ -535,6 +543,7 @@
             label={facts.paused ? 'Resume' : 'Pause'}
             disabled={blocked(kindAt(1)) ||
               capabilityPending ||
+              unsettled ||
               sending !== undefined}
             onclick={() => void sendDirect(toggle)}
           />
@@ -623,8 +632,8 @@
           title="The outcome of this request is not known"
         >
           The request was sent and the answer was lost, so this page cannot say
-          whether it ran. Check what Temporal shows now before doing anything
-          else.
+          whether it ran. Check the schedule's recent runs, then reload this
+          page. Nothing is sent from here until then.
           <code class="error-code">{note.error.code}</code>
         </Callout>
       {:else}
