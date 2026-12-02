@@ -1,5 +1,6 @@
 import type { OperationError, OperationTransport } from 'temporal-web';
 import { operationErrorOf, type PlanDriver } from './plan-driver.js';
+import { tabCommandHistory } from './tab-command-history.svelte.js';
 
 export type PlanStage =
   | 'idle'
@@ -35,6 +36,8 @@ export function createPlanResource<Plan>(options: {
   let result = $state.raw<unknown>();
   let controller: AbortController | undefined;
   let generation = 0;
+  let sequence = 0;
+  const instance = Date.now().toString(36);
 
   async function prepare() {
     controller?.abort();
@@ -79,6 +82,20 @@ export function createPlanResource<Plan>(options: {
     const mine = ++generation;
     stage = 'applying';
     error = undefined;
+    // An applied plan is a command like any other: the command journal lists it, pending first, so
+    // an apply whose outcome is unknown is still there to check.
+    const identity = options.driver().identity(reviewed);
+    const entry = {
+      id: `${instance}-plan-${++sequence}`,
+      at: now(),
+      connectionId: identity.connectionId,
+      ...(identity.namespace === undefined
+        ? {}
+        : { namespace: identity.namespace }),
+      operation: identity.operation,
+      title: `Apply ${identity.operation}`,
+    };
+    tabCommandHistory.record({ ...entry, status: 'pending' });
     try {
       const applied = await options
         .driver()
@@ -87,12 +104,24 @@ export function createPlanResource<Plan>(options: {
           reviewed,
           options.driver().digest(reviewed),
         );
+      tabCommandHistory.record({ ...entry, status: 'success' });
       if (mine !== generation) return;
       result = applied;
       stage = 'applied';
     } catch (cause) {
+      const detail = operationErrorOf(cause);
+      tabCommandHistory.record({
+        ...entry,
+        status: 'error',
+        error: {
+          code: detail.code,
+          outcome: detail.outcome ?? 'unknown',
+          retry: detail.retry ?? 'do-not-retry',
+          message: detail.message,
+        },
+      });
       if (mine !== generation) return;
-      error = operationErrorOf(cause);
+      error = detail;
       stage = error.code === 'UNKNOWN_OUTCOME' ? 'unconfirmed' : 'failed';
     }
   }

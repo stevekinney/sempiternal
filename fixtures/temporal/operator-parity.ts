@@ -396,7 +396,9 @@ export async function verifyOperatorParity(
     assert.deepEqual(
       incidentCaptureOperation.output.parse(JSON.parse(optedIn).data)
         .replayHistory,
-      { state: 'unavailable', code: 'UNSUPPORTED' },
+      // The parity host has no `historyExportMetadata`, so it does not install `history.export`
+      // at all, and the section reports the gateway's answer to an operation it does not have.
+      { state: 'unavailable', code: 'INVALID_INPUT' },
     );
 
     const distinct = await client.workflow.start('probeWorkflow', {

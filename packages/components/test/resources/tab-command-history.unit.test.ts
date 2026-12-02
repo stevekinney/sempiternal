@@ -59,3 +59,18 @@ test('stored values that are not commands are ignored', () => {
   tabCommandHistory.load();
   expect(tabCommandHistory.commands.map((entry) => entry.id)).toEqual(['ok']);
 });
+
+test('recording before the history was read keeps the stored commands', async () => {
+  const { vi } = await import('vitest');
+  vi.resetModules();
+  const fresh =
+    await import('../../src/resources/tab-command-history.svelte.js');
+  store.set(fresh.tabCommandHistoryKey, JSON.stringify([command('earlier')]));
+  fresh.tabCommandHistory.record(command('later'));
+  fresh.tabCommandHistory.load();
+  expect(fresh.tabCommandHistory.commands.map((entry) => entry.id)).toEqual([
+    'earlier',
+    'later',
+  ]);
+  expect(store.get(fresh.tabCommandHistoryKey)).toContain('earlier');
+});

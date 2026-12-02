@@ -79,6 +79,20 @@ function writeStored(commands: readonly TabCommand[]): void {
 }
 
 let commands = $state.raw<readonly TabCommand[]>([]);
+let loaded = false;
+
+/** Merges what this tab stored with what is already held. */
+function mergeStored(): void {
+  loaded = true;
+  const stored = readStored();
+  const known = new Set(commands.map((command) => command.id));
+  commands = [...stored.filter((entry) => !known.has(entry.id)), ...commands];
+}
+
+/** Reads storage before the first write, which would otherwise replace the stored history. */
+function ensureLoaded(): void {
+  if (!loaded) mergeStored();
+}
 
 /**
  * The current tab's command history. It is the page's "Kept by this app" source: a command that
@@ -91,12 +105,11 @@ export const tabCommandHistory = {
   },
   /** Reads what this tab stored, merging with anything recorded before the read. */
   load(): void {
-    const stored = readStored();
-    const known = new Set(commands.map((command) => command.id));
-    commands = [...stored.filter((entry) => !known.has(entry.id)), ...commands];
+    mergeStored();
   },
   /** Adds a command, or replaces the one with the same id as it moves from pending to its outcome. */
   record(command: TabCommand): void {
+    ensureLoaded();
     commands = [
       ...commands.filter((entry) => entry.id !== command.id),
       command,

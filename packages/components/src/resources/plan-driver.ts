@@ -29,6 +29,12 @@ export type PlanDriver<Plan> = {
   ): Promise<unknown>;
   digest(plan: Plan): string;
   expiresAt(plan: Plan): number;
+  /** What the command journal records about the command an apply runs. */
+  identity(plan: Plan): {
+    operation: string;
+    connectionId: string;
+    namespace?: string;
+  };
 };
 
 type PrepareInput = z.input<typeof operationPlanOperations.prepare.input>;
@@ -46,6 +52,18 @@ export function operationPlanDriver(
       transport.execute(operationPlanOperations.apply, { plan, confirm }),
     digest: (plan) => plan.digest,
     expiresAt: (plan) => plan.expiresAt,
+    identity: (plan) => {
+      const namespace = plan.preconditions
+        .map(({ resource }) =>
+          'namespace' in resource ? resource.namespace : undefined,
+        )
+        .find((value): value is string => typeof value === 'string');
+      return {
+        operation: plan.request.operation,
+        connectionId: plan.connectionId,
+        ...(namespace === undefined ? {} : { namespace }),
+      };
+    },
   };
 }
 
@@ -61,6 +79,14 @@ export function resetPlanDriver(input: ResetInput): PlanDriver<ResetPlan> {
       transport.execute(resetPlanOperations.apply, { plan, confirm }),
     digest: (plan) => plan.digest,
     expiresAt: (plan) => plan.expiresAt,
+    identity: (plan) => {
+      const { execution } = plan.prepared.input;
+      return {
+        operation: 'workflow.reset',
+        connectionId: execution.connectionId,
+        namespace: execution.namespace,
+      };
+    },
   };
 }
 
