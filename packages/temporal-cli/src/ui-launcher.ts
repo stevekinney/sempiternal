@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
@@ -113,7 +113,13 @@ function profileFor(connection: UiConnection) {
     'codecEndpoint',
   ] as const) {
     const value = connection[key];
-    if (value !== undefined) profile[key] = value;
+    // The app resolves a file path against the profile's directory, which is a temporary one, so a
+    // path the caller gave relative to where they ran the command is made absolute here.
+    if (value !== undefined)
+      profile[key] =
+        typeof value === 'string' && /^tls(Ca|Cert|Key)Path$/.test(key)
+          ? resolve(value)
+          : value;
   }
   return { profiles: { [launchedConnectionId]: profile } };
 }

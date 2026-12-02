@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -239,7 +239,7 @@ test('ui start passes address, namespace and TLS to the app as one profile and p
       '--port',
       String(port),
       '--tls-ca-path',
-      '/certificates/ca.pem',
+      'certificates/ca.pem',
       '--tls-cert-path',
       '/certificates/client.pem',
       '--tls-key-path',
@@ -257,7 +257,8 @@ test('ui start passes address, namespace and TLS to the app as one profile and p
       address: 'temporal.example:7233',
       namespace: 'orders',
       tls: true,
-      tlsCaPath: '/certificates/ca.pem',
+      // A relative path is the caller's, so the profile in a temporary directory holds it absolute.
+      tlsCaPath: resolve('certificates/ca.pem'),
       tlsCertPath: '/certificates/client.pem',
       tlsKeyPath: '/certificates/client.key',
       tlsServerName: 'temporal.example',

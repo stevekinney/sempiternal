@@ -15,6 +15,11 @@ export type ReadOperationOptions<
   /** Return false to hold the read, for example until a prerequisite is chosen. */
   enabled?: () => boolean;
   keepPrevious?: boolean;
+  /**
+   * What `keepPrevious` keeps a result for, beyond the scope: a read of anything else (another run,
+   * say) drops the retained result instead of showing it under the new subject.
+   */
+  keepWithin?: () => string;
   freshness?: {
     staleAfterMs?: number;
     pollEveryMs?: number;
@@ -35,18 +40,22 @@ export function createReadOperation<
 >(
   options: ReadOperationOptions<Input, Output>,
 ): ReadResource<z.output<Output>> {
-  type Scoped = { scope: string; input: z.input<Input> };
+  type Scoped = { scope: string; within?: string; input: z.input<Input> };
   // The scope travels inside the read input, because the resource restarts only when its input
   // changes: a new connection, authorization key or namespace must read as a new input.
   return createReadResource<Scoped, z.output<Output>>({
     operationId: options.operation.descriptor.id,
     readInput: () => ({
       scope: scopeKeyOf(options.transport(), options.scope()),
+      ...(options.keepWithin === undefined
+        ? {}
+        : { within: options.keepWithin() }),
       input: options.readInput(),
     }),
     key: ({ scope, input }) =>
       JSON.stringify([scope, options.operation.descriptor.id, input]),
-    scopeKey: ({ scope }) => scope,
+    scopeKey: ({ scope, within }) =>
+      within === undefined ? scope : JSON.stringify([scope, within]),
     read: ({ input }, signal) =>
       options.transport().execute(options.operation, input, { signal }),
     ...(options.enabled === undefined

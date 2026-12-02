@@ -133,6 +133,8 @@
     readInput: () => ({ execution, followRuns: follow }),
     enabled: () => closed,
     keepPrevious: true,
+    // A closed run's result is kept across a refresh of the same run, never into another run.
+    keepWithin: () => execution.runId,
   });
   $effect(() => result.activate());
   // A read the page holds back is not started by being enabled later, so the page starts it when it learns the run has closed.
