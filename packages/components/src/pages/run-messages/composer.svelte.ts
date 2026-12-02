@@ -445,7 +445,9 @@ export function createComposer(inputs: ComposerInputs) {
           `Signal ${asked}`,
         );
     } catch (error) {
-      if (generation !== mine) return;
+      // An unknown outcome is held whether or not the composer changed while the Signal was in
+      // flight: the Signal may have been recorded, so no other Signal goes out until the History
+      // says, and the warning shows even though the form it came from has moved on.
       if (
         error instanceof TemporalOperationError &&
         error.detail.code === 'UNKNOWN_OUTCOME'
@@ -462,6 +464,7 @@ export function createComposer(inputs: ComposerInputs) {
         await settleSignal({ kind: 'signal', name: asked }, baseline);
         return;
       }
+      if (generation !== mine) return;
       result = { type: 'failed', kind: 'signal', error: detailOf(error) };
       return;
     }

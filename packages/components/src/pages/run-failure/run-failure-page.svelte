@@ -155,32 +155,53 @@
         workflowId: childId,
         runId: child.runId,
       };
-      void transport()
-        .execute(readHistory, { execution: childExecution, pageSize: 500 })
-        .then(
-          (page) => {
-            // An answer for the run the page has since left is not this run's child.
-            if (parentRunId !== execution.runId) return;
-            childReadings = new Map(childReadings).set(childId, {
-              state: 'read',
-              events: page.entries,
-            });
-          },
-          (error: unknown) => {
-            if (parentRunId !== execution.runId) return;
-            childReadings = new Map(childReadings).set(childId, {
-              state: 'unreadable',
-              code:
-                error instanceof TemporalOperationError
-                  ? error.detail.code
-                  : 'INTERNAL',
-              message:
-                error instanceof TemporalOperationError
-                  ? error.detail.message
-                  : 'The request could not be completed.',
-            });
-          },
-        );
+      void (async () => {
+        // A child's History is read to its end or to twenty pages of 500, and a child read only in
+        // part is said to be unreadable rather than cited from a prefix of its events.
+        const entries: HistoryEvent[] = [];
+        let cursor: string | undefined;
+        for (let pages = 0; pages < 20; pages += 1) {
+          const page = await transport().execute(readHistory, {
+            execution: childExecution,
+            pageSize: 500,
+            ...(cursor === undefined ? {} : { cursor }),
+          });
+          entries.push(...page.entries);
+          cursor = page.cursor;
+          if (cursor === undefined) return entries;
+        }
+        throw new TemporalOperationError({
+          code: 'INTERNAL',
+          operationId: readHistory.descriptor.id,
+          message:
+            'The child run has more History than is read here, so its events are not cited.',
+          retry: 'unknown',
+          outcome: 'not-dispatched',
+        });
+      })().then(
+        (read) => {
+          // An answer for the run the page has since left is not this run's child.
+          if (parentRunId !== execution.runId) return;
+          childReadings = new Map(childReadings).set(childId, {
+            state: 'read',
+            events: read,
+          });
+        },
+        (error: unknown) => {
+          if (parentRunId !== execution.runId) return;
+          childReadings = new Map(childReadings).set(childId, {
+            state: 'unreadable',
+            code:
+              error instanceof TemporalOperationError
+                ? error.detail.code
+                : 'INTERNAL',
+            message:
+              error instanceof TemporalOperationError
+                ? error.detail.message
+                : 'The request could not be completed.',
+          });
+        },
+      );
     }
   });
   // The page is kept when the address moves to another run's Failure, so what was read for one run

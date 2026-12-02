@@ -1,5 +1,9 @@
 import { expect, test, type ConsoleMessage } from '@playwright/test';
-import { readLiveState } from '../../../../../tooling/temporal-ui-live-state.ts';
+import { openScratch } from '../../../../../fixtures/temporal/ui-scratch.ts';
+import {
+  readLiveState,
+  scratchBundlePath,
+} from '../../../../../tooling/temporal-ui-live-state.ts';
 import {
   collectErrors,
   expectBuiltPage,
@@ -62,9 +66,37 @@ const checked = new Set<string>();
 
 test.describe.configure({ mode: 'serial' });
 
+let scratch: Awaited<ReturnType<typeof openScratch>> | undefined;
+
+test.afterAll(async () => {
+  await scratch?.close();
+});
+
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(10 * 60_000);
-  const { fixture } = readLiveState();
+  const { fixture, address } = readLiveState();
+  // The seed leaves no worker polling, and the Task Queues page lists the queues the worker
+  // registry knows, so the crawl runs a worker of its own for the length of the crawl, and starts
+  // only once that page names its queue.
+  scratch = await openScratch(address, 'default');
+  await scratch.worker(scratchBundlePath);
+  const listing = await browser.newPage();
+  try {
+    const listPath = `/connections/${connection}/namespaces/default/task-queues`;
+    await expect
+      .poll(
+        async () => {
+          await visitLoaded(listing, listPath);
+          return (await inAppLinks(listing)).some((link) =>
+            link.includes(`/task-queues/${scratch!.taskQueue}/`),
+          );
+        },
+        { timeout: 120_000, intervals: [2_000] },
+      )
+      .toBe(true);
+  } finally {
+    await listing.close();
+  }
   const namespacePath = `/connections/${connection}/namespaces/${fixture.namespace}`;
   const queue = [
     '/connections',

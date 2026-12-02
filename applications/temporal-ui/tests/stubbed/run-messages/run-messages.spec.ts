@@ -689,6 +689,24 @@ test('[run-messages] a signal whose outcome is unknown is not sent again until t
   expect(stub.sent('workflow.signal')).toHaveLength(1);
 });
 
+test('[run-messages] a signal whose unknown outcome arrives after the composer changed still holds Send', async ({
+  page,
+}) => {
+  test.setTimeout(30_000);
+  const { stub } = await opened(page, {
+    manifest: 'declared',
+    signal: 'unknown-slow',
+  });
+  await page.getByLabel('Approver').fill('dana');
+  await send(page, 'Send signal').click();
+  // The answer is still a second away; the form changes first.
+  await kind(page, 'Update').click();
+  await kind(page, 'Signal').click();
+  await expect(page.locator('[data-held-unconfirmed]')).toBeVisible();
+  await expect(send(page, 'Send signal')).toBeDisabled();
+  expect(stub.sent('workflow.signal')).toHaveLength(1);
+});
+
 test('[run-messages] a signal whose outcome is unknown and that the History recorded is said to be received, and Send is released', async ({
   page,
 }) => {

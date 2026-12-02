@@ -141,7 +141,7 @@ export type MessageStubOptions = {
     | 'conflict'
     | 'unknown';
   /** `unknown-recorded` loses the answer but records the Signal in the History all the same. */
-  signal?: 'ok' | 'unknown' | 'unknown-recorded' | 'fails';
+  signal?: 'ok' | 'unknown' | 'unknown-slow' | 'unknown-recorded' | 'fails';
   /** The task queue's pollers, for a run the explanation did not cover. */
   pollers?: number;
   /** A capability kind that holds `workflow.signal` and `workflow.update` back. */
@@ -317,11 +317,14 @@ export function messageRun(options: MessageStubOptions = {}): MessageStub {
         data: { result: [jsonPayload(query.value)], observation: {} },
       };
     },
-    'workflow.signal': (input) => {
+    'workflow.signal': async (input) => {
       record('workflow.signal', input);
+      // `unknown-slow` answers unknown only after a second, so the page can be changed meanwhile.
+      if (options.signal === 'unknown-slow')
+        await new Promise((resolve) => setTimeout(resolve, 1000));
       if (options.signal === 'fails')
         return refuse('FORBIDDEN', 'This signal is not allowed.');
-      if (options.signal === 'unknown')
+      if (options.signal === 'unknown' || options.signal === 'unknown-slow')
         return refuse(
           'UNKNOWN_OUTCOME',
           'The server did not answer in time.',
