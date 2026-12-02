@@ -191,6 +191,8 @@
     if (runId !== nexusRunId) {
       nexusRunId = runId;
       nexus = new Map();
+      // The markers go with the descriptions, so coming back to a run reads its operations again.
+      requested.clear();
     }
     const work =
       explanation?.blocking.state === 'observed-pending-work'
