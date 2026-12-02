@@ -23,11 +23,26 @@ type Pending = {
 type SignedIn = {
   accessToken: string;
   idToken?: string;
+  /** When the ID token itself expires (its `exp`), which a refresh that omits it does not extend. */
+  idTokenExpiresAt?: number;
   refreshToken?: string;
   /** Milliseconds since the epoch, when the provider said. */
   expiresAt?: number;
   /** When to refresh: the margin before `expiresAt`, never sooner than half the token's lifetime. */
   refreshAt?: number;
+};
+
+/** The `exp` of a JWT, in milliseconds since the epoch, or undefined when it carries none. */
+const expiryOf = (token: string | undefined): number | undefined => {
+  if (token === undefined) return undefined;
+  try {
+    const claims = JSON.parse(
+      Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8'),
+    ) as { exp?: unknown };
+    return typeof claims.exp === 'number' ? claims.exp * 1000 : undefined;
+  } catch {
+    return undefined;
+  }
 };
 
 export class InvalidSignInState extends Error {
@@ -154,6 +169,10 @@ export function createOidcSignIn(
     sessions.set(sessionKey, {
       accessToken: tokens.access_token,
       idToken: tokens.id_token ?? previous?.idToken,
+      idTokenExpiresAt:
+        tokens.id_token === undefined
+          ? previous?.idTokenExpiresAt
+          : expiryOf(tokens.id_token),
       refreshToken: tokens.refresh_token ?? previous?.refreshToken,
       expiresAt: lifetimeMs === undefined ? undefined : now() + lifetimeMs,
       refreshAt:
@@ -264,9 +283,17 @@ export function createOidcSignIn(
         session = await refresh;
         if (session === undefined) return undefined;
       }
-      return configuration.useIdTokenAsBearer
-        ? session.idToken
-        : session.accessToken;
+      if (!configuration.useIdTokenAsBearer) return session.accessToken;
+      // A refresh that returns no new ID token does not make the old one usable again: once it has
+      // expired the person signs in again rather than the gateway forwarding a dead bearer.
+      if (
+        session.idTokenExpiresAt !== undefined &&
+        session.idTokenExpiresAt <= now()
+      ) {
+        if (sessions.get(sessionKey) === session) sessions.delete(sessionKey);
+        return undefined;
+      }
+      return session.idToken;
     },
     signOut(sessionKey) {
       if (sessionKey !== undefined) sessions.delete(sessionKey);

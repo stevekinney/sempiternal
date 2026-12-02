@@ -318,6 +318,46 @@ export function createComposer(inputs: ComposerInputs) {
   }
 
   /**
+   * Reads the History newest-first back to the event the message was sent after, following cursors
+   * within a budget of twenty pages. `complete` is false when that interval could not be covered
+   * (more History than the budget, or a page that failed), so a miss is never read as proof the
+   * message was not recorded.
+   */
+  async function lookBack(
+    wanted: Wanted,
+    baseline: number,
+  ): Promise<{
+    found: ReturnType<typeof findRecorded>;
+    complete: boolean;
+    read: boolean;
+  }> {
+    let cursor: string | undefined;
+    let read = false;
+    for (let pages = 0; pages < 20; pages += 1) {
+      let page;
+      try {
+        page = await inputs.transport().execute(readNewestHistory, {
+          execution: inputs.execution(),
+          pageSize: 30,
+          ...(cursor === undefined ? {} : { cursor }),
+        });
+      } catch {
+        return { found: undefined, complete: false, read };
+      }
+      read = true;
+      const found = findRecorded(page.entries, wanted, baseline);
+      if (found !== undefined) return { found, complete: true, read };
+      const reached = page.entries.some(
+        (event) => Number(event.eventId) <= baseline,
+      );
+      if (reached || page.cursor === undefined)
+        return { found: undefined, complete: true, read };
+      cursor = page.cursor;
+    }
+    return { found: undefined, complete: false, read };
+  }
+
+  /**
    * Looks in the run's History for a Signal whose outcome was unknown. Seen, it was recorded; not
    * seen in any of the looks, it was not. Either answer releases Send. A History that could not be
    * read settles nothing, so Send stays held.
@@ -331,22 +371,15 @@ export function createComposer(inputs: ComposerInputs) {
         result = { ...result, recorded };
     };
     if (baseline === undefined) return settle('unreadable');
-    let read = false;
+    let complete = false;
     for (const delay of [0, ...lookDelays]) {
       if (delay > 0) await sleep(delay);
-      try {
-        const page = await inputs.transport().execute(readNewestHistory, {
-          execution: inputs.execution(),
-          pageSize: 30,
-        });
-        read = true;
-        if (findRecorded(page.entries, wanted, baseline) !== undefined)
-          return settle('seen');
-      } catch {
-        // A look that fails is a look that did not see it; the next one tries again.
-      }
+      const looked = await lookBack(wanted, baseline);
+      if (looked.found !== undefined) return settle('seen');
+      complete = looked.complete;
     }
-    settle(read ? 'not-seen' : 'unreadable');
+    // Only a look that covered everything since the Signal was sent can say it was not recorded.
+    settle(complete ? 'not-seen' : 'unreadable');
   }
 
   async function lookOnce(
@@ -354,18 +387,14 @@ export function createComposer(inputs: ComposerInputs) {
     baseline: number | undefined,
   ): Promise<Extract<Result, { type: 'rejected' }>['recorded']> {
     if (baseline === undefined) return { state: 'unreadable' };
-    try {
-      const page = await inputs.transport().execute(readNewestHistory, {
-        execution: inputs.execution(),
-        pageSize: 30,
-      });
-      const found = findRecorded(page.entries, wanted, baseline);
-      return found === undefined
-        ? { state: 'none' }
-        : { state: 'found', eventId: found.eventId, eventType: found.type };
-    } catch {
-      return { state: 'unreadable' };
-    }
+    const looked = await lookBack(wanted, baseline);
+    if (looked.found !== undefined)
+      return {
+        state: 'found',
+        eventId: looked.found.eventId,
+        eventType: looked.found.type,
+      };
+    return looked.complete ? { state: 'none' } : { state: 'unreadable' };
   }
 
   async function readReceipt(
