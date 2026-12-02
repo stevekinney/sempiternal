@@ -234,6 +234,49 @@ describe('chainOf', () => {
       ]);
     });
 
+    it('cites a grandchild failure from the child History, not from an unrelated parent event', () => {
+      const grandchild = (cause: TemporalFailure): TemporalFailure => ({
+        message: 'Child Workflow execution failed',
+        info: {
+          type: 'child-workflow-execution',
+          attributes: {
+            initiatedEventId: '5',
+            workflowExecution: { workflowId: 'payer-1', runId: 'run-p' },
+            workflowType: { name: 'pay' },
+          },
+        } as never,
+        cause,
+      });
+      const chain = chainOf({
+        failure: child(grandchild(activity(application('Card declined')))),
+        // The parent has a failed child event with the same initiated Event id.
+        events: parentEvents,
+        childEvents: new Map([
+          [
+            'biller-1',
+            [
+              event('child-workflow-execution-failed', '30', {
+                initiatedEventId: '5',
+              }),
+              event('workflow-execution-failed', '31'),
+            ],
+          ],
+          ['payer-1', events],
+        ]),
+      });
+      const cited = chain.wrappers.flatMap((layer) =>
+        layer.events.map((entry) => entry.eventId),
+      );
+      expect(cited).toContain('30');
+      // The parent's Event 8 belongs to the first child's layer alone, never the grandchild's.
+      const grandchildLayer = chain.wrappers.find((layer) =>
+        layer.events.some((entry) => entry.eventId === '30'),
+      );
+      expect(
+        grandchildLayer?.events.map((entry) => entry.eventId),
+      ).not.toContain('8');
+    });
+
     it('cites nothing from a child History that could not be read, and says so', () => {
       const chain = chainOf({
         failure: child(activity(application('Card declined'))),

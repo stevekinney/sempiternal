@@ -230,7 +230,7 @@ export function chainOf(options: {
     if (kind === 'child') {
       cited = [
         ...cite(
-          events?.find(
+          scoped?.find(
             (event) =>
               event.type === 'child-workflow-execution-failed' &&
               (info.initiatedEventId === undefined ||

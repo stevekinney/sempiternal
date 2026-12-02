@@ -171,7 +171,15 @@
     new Map(),
   );
   const requested = new Set<string>();
+  // The descriptions belong to the run they were read for: a Nexus operation of another run can
+  // have the same scheduled Event id, so a run change forgets them and a late answer is dropped.
+  let nexusRunId: string | undefined;
   $effect(() => {
+    const runId = execution.runId;
+    if (runId !== nexusRunId) {
+      nexusRunId = runId;
+      nexus = new Map();
+    }
     const work =
       explanation?.blocking.state === 'observed-pending-work'
         ? explanation.blocking.work
@@ -185,10 +193,13 @@
       void transport()
         .execute(describeAttachedNexus, { execution, scheduledEventId })
         .then(
-          (described) =>
-            (nexus = new Map(nexus).set(scheduledEventId, described)),
+          (described) => {
+            if (nexusRunId !== runId) return;
+            nexus = new Map(nexus).set(scheduledEventId, described);
+          },
           (error: unknown) => {
             if (!(error instanceof TemporalOperationError)) throw error;
+            if (nexusRunId !== runId) return;
             nexus = new Map(nexus).set(scheduledEventId, 'unavailable');
           },
         );
