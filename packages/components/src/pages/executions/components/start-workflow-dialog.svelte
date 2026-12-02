@@ -126,7 +126,9 @@
     plainErrors = {};
     rawError = undefined;
     rawOpen = false;
-    failure = undefined;
+    // Closing and reopening the dialog does not settle a start whose outcome is unknown either: the
+    // hold stays until the page is read again.
+    if (!failure?.unknown) failure = undefined;
     workflowId = '';
     plainType = '';
     plainQueue = '';

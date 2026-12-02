@@ -277,4 +277,12 @@ test('[executions] a start whose outcome is unknown stays held when the workflow
   await dialog(page).getByLabel('Workflow type').selectOption('order');
   await expect(start).toBeDisabled();
   expect(calls).toHaveLength(1);
+  // Closing and reopening the dialog keeps the hold as well.
+  await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog(page)).toBeHidden();
+  await openDialog(page);
+  await expect(
+    dialog(page).getByRole('button', { name: 'Start workflow' }),
+  ).toBeDisabled();
+  expect(calls).toHaveLength(1);
 });
