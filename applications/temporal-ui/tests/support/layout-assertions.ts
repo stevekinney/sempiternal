@@ -31,8 +31,18 @@ function findProblems(options: OverlapOptions = {}): Finding[] {
 
   const root = document.documentElement;
   if (root.scrollWidth > root.clientWidth) {
+    // Name the widest elements that cross the right edge, so the report says what to fix.
+    const crossing = [...document.body.querySelectorAll('*')]
+      .map((element) => ({
+        element,
+        right: Math.round(element.getBoundingClientRect().right),
+      }))
+      .filter(({ right }) => right > root.clientWidth)
+      .sort((a, b) => b.right - a.right)
+      .slice(0, 4)
+      .map(({ element, right }) => `${describe(element)} ends at ${right}`);
     problems.push(
-      `horizontal page scroll: scrollWidth ${root.scrollWidth} exceeds clientWidth ${root.clientWidth}`,
+      `horizontal page scroll: scrollWidth ${root.scrollWidth} exceeds clientWidth ${root.clientWidth}${crossing.length > 0 ? `; past the edge: ${crossing.join('; ')}` : ''}`,
     );
   }
 
