@@ -141,6 +141,7 @@
       if (requested.has(key)) continue;
       requested.add(key);
       const childId = child.workflowId;
+      const parentRunId = execution.runId;
       if (child.runId === undefined) {
         childReadings = new Map(childReadings).set(childId, {
           state: 'unreadable',
@@ -158,12 +159,15 @@
         .execute(readHistory, { execution: childExecution, pageSize: 500 })
         .then(
           (page) => {
+            // An answer for the run the page has since left is not this run's child.
+            if (parentRunId !== execution.runId) return;
             childReadings = new Map(childReadings).set(childId, {
               state: 'read',
               events: page.entries,
             });
           },
           (error: unknown) => {
+            if (parentRunId !== execution.runId) return;
             childReadings = new Map(childReadings).set(childId, {
               state: 'unreadable',
               code:

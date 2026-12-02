@@ -161,7 +161,7 @@
 
 <div class="diagnosis" data-queue-diagnosis>
   <div class="controls">
-    <div class="field">
+    <div class="field types">
       <SegmentedControl
         id="diagnose-type"
         label="Task types"
@@ -584,6 +584,16 @@
   .field {
     min-inline-size: 0;
     max-inline-size: 100%;
+  }
+  /* The task types fall back to a Select when the strip does not fit, and Cinder keeps the strip
+     in the document as an absolutely positioned, hidden measurer as wide as its segments. On a
+     phone, with a wider font than the one the page was drawn in, that box is wider than the page
+     and would scroll it sideways, so this field holds it (4px of room keeps the focus ring). Only
+     this field clips: a button's touch area reaches past its box and must not be cut. */
+  .types {
+    position: relative;
+    overflow: clip;
+    overflow-clip-margin: 4px;
   }
   .interval {
     inline-size: 20rem;
