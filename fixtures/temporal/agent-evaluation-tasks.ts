@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readdir, readFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import proto from '@temporalio/proto';
 import {
@@ -243,6 +243,7 @@ export async function lostStartCase(
     assert.ok(!first.ok && first.receipt);
     assert.equal(first.error.code, 'UNKNOWN_OUTCOME');
     assert.equal(first.receipt.requestId, requestId);
+    const receiptFile = first.receipt.operationId + '.json';
     const persisted = z
       .object({ receipt: z.object({ requestId: z.string() }) })
       .parse(
@@ -250,7 +251,15 @@ export async function lostStartCase(
           await readFile(
             join(
               evaluationReceiptDirectory(directory),
-              first.receipt.operationId + '.json',
+              // The store keeps receipts in one directory per namespace, so the receipt is found
+              // wherever its layout puts it.
+              (
+                await readdir(evaluationReceiptDirectory(directory), {
+                  recursive: true,
+                })
+              )
+                .map(String)
+                .find((file) => basename(file) === receiptFile) ?? receiptFile,
             ),
             'utf8',
           ),
