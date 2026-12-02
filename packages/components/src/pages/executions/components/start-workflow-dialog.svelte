@@ -115,7 +115,9 @@
       taskQueue = found.taskQueues[0] ?? '';
     texts = {};
     errors = {};
-    failure = undefined;
+    // A start whose outcome is unknown may have started a workflow: choosing another type does not
+    // settle it, so its warning and the hold on Start stay.
+    if (!failure?.unknown) failure = undefined;
   }
 
   function reset() {

@@ -246,3 +246,35 @@ test('[executions] a start the server refuses stays in the dialog with its code 
   ).toHaveText('FORBIDDEN');
   await expect(page.getByText('Start request sent')).toHaveCount(0);
 });
+
+test('[executions] a start whose outcome is unknown stays held when the workflow type changes and changes back', async ({
+  page,
+}) => {
+  const calls: StartCall[] = [];
+  await open(page, {
+    ...searchPages([orders(5)]),
+    ...manifestHandler(),
+    'workflow.start': (input: unknown) => {
+      calls.push(input as StartCall);
+      return {
+        error: {
+          code: 'UNKNOWN_OUTCOME',
+          message: 'The server did not answer in time.',
+          retry: 'reconcile-first',
+          outcome: 'unknown',
+        },
+      };
+    },
+  });
+  await openDialog(page);
+  await dialog(page).getByLabel('Order ID').fill('ord-064');
+  await dialog(page).getByLabel('Customer ID').fill('cus-2291');
+  await dialog(page).getByLabel('Total in dollars').fill('412.50');
+  const start = dialog(page).getByRole('button', { name: 'Start workflow' });
+  await start.click();
+  await expect(start).toBeDisabled();
+  await dialog(page).getByLabel('Workflow type').selectOption('subscription');
+  await dialog(page).getByLabel('Workflow type').selectOption('order');
+  await expect(start).toBeDisabled();
+  expect(calls).toHaveLength(1);
+});

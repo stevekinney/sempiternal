@@ -2,7 +2,10 @@ import { expect, test, vi } from 'vitest';
 import { lastNamespaceCookieName } from '../../src/lib/server/last-namespace.js';
 import { load } from '../../src/routes/+layout.server.js';
 
-function event(params: Record<string, string>) {
+function event(
+  params: Record<string, string>,
+  origin = 'http://127.0.0.1:5173',
+) {
   const set = vi.fn();
   const cookies = { get: vi.fn(() => undefined), set };
   return {
@@ -10,7 +13,7 @@ function event(params: Record<string, string>) {
     event: {
       cookies,
       params,
-      url: new URL('http://127.0.0.1:5173/'),
+      url: new URL(`${origin}/`),
     } as unknown as Parameters<typeof load>[0],
   };
 }
@@ -25,9 +28,23 @@ test('writes the last-namespace cookie when the route carries a connection and a
     path: '/',
     httpOnly: true,
     sameSite: 'lax',
+    secure: false,
   });
   expect(lastNamespaceCookieName('a/b')).toBe(
     'temporal-ui-last-namespace.a%2Fb',
+  );
+});
+
+test('marks the last-namespace cookie Secure only over https, as the session cookie is', async () => {
+  const { set, event: input } = event(
+    { connectionId: 'local', namespace: 'orders' },
+    'https://temporal.example.com',
+  );
+  await load(input);
+  expect(set).toHaveBeenCalledWith(
+    lastNamespaceCookieName('local'),
+    'orders',
+    expect.objectContaining({ secure: true }),
   );
 });
 

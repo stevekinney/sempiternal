@@ -9,7 +9,7 @@ export const load: LayoutServerLoad = async ({ cookies, params, url }) => {
     namespace?: string;
   };
   if (connectionId !== undefined && namespace !== undefined) {
-    rememberNamespace(cookies, connectionId, namespace);
+    rememberNamespace(cookies, connectionId, namespace, url);
   }
   return {
     profiles: await listProfiles(),
