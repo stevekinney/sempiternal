@@ -94,6 +94,16 @@
   const historyIndex = $derived(history.read.result?.data);
   const events = $derived(historyIndex?.events ?? []);
   let pagesRead = 0;
+  // The page is kept when the address moves to another run, and each run gets its own twenty pages.
+  let shownRun = untrack(() => execution.runId);
+  $effect(() => {
+    const id = execution.runId;
+    untrack(() => {
+      if (id === shownRun) return;
+      shownRun = id;
+      pagesRead = 0;
+    });
+  });
   // A run is followed once: when the follow ends (the run closed, a gap, an error) the page says
   // so, and does not start another, which a closed stream would answer at once, again and again.
   let followedRun: string | undefined;

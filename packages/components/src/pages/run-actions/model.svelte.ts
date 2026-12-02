@@ -171,6 +171,16 @@ export function createActionsModel(options: {
   });
   const historyIndex = $derived(history.read.result?.data);
   let pagesRead = 0;
+  // Each run the model is kept across gets its own page budget.
+  let budgetRun = untrack(() => execution.runId);
+  $effect(() => {
+    const id = execution.runId;
+    untrack(() => {
+      if (id === budgetRun) return;
+      budgetRun = id;
+      pagesRead = 0;
+    });
+  });
   $effect(() => {
     const loaded = historyIndex;
     if (loaded === undefined) return;
