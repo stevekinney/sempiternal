@@ -166,6 +166,8 @@ export function createActionsModel(options: {
     transport,
     readExecution: () => execution,
     pageSize: 500,
+    // Every page the model reads is kept, or the start of a long run would be dropped unseen.
+    retention: historyPages * 500,
   });
   const historyIndex = $derived(history.read.result?.data);
   let pagesRead = 0;
@@ -188,6 +190,7 @@ export function createActionsModel(options: {
   const historyComplete = $derived(
     historyIndex !== undefined &&
       historyIndex.cursor === undefined &&
+      !historyIndex.truncated &&
       historyFailure === undefined,
   );
   const historySettled = $derived(

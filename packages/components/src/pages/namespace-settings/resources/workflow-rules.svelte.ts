@@ -39,6 +39,7 @@ export function createWorkflowRules(options: {
   let state = $state.raw<RulesState>({ state: 'loading' });
   let controller: AbortController | undefined;
   let generation = 0;
+  let loadedNamespace: string | undefined;
 
   async function load(): Promise<void> {
     const namespace = options.namespace();
@@ -47,6 +48,10 @@ export function createWorkflowRules(options: {
     const mineController = new AbortController();
     controller = mineController;
     const { signal } = mineController;
+    // Rules read for one namespace are never shown under another: a refresh of the same namespace
+    // keeps its rows, a different one starts again.
+    if (namespace !== loadedNamespace) state = { state: 'loading' };
+    loadedNamespace = namespace;
     if (namespace === undefined) return;
     try {
       const ids: string[] = [];
@@ -107,6 +112,8 @@ export function createWorkflowRules(options: {
     dispose() {
       generation += 1;
       controller?.abort();
+      loadedNamespace = undefined;
+      state = { state: 'loading' };
     },
   };
 }

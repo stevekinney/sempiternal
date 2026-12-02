@@ -72,6 +72,9 @@
     transport,
     readExecution: () => execution,
     pageSize: 500,
+    // Twenty pages of 500, all of them: the default keeps only the newest 2,000 events, which
+    // would drop the start of a long run without a word.
+    retention: 20 * 500,
   });
   $effect(() => untrack(() => history.activate()));
   const historyIndex = $derived(history.read.result?.data);
@@ -97,7 +100,8 @@
   );
   const historyTruncated = $derived(
     historyDone &&
-      historyIndex?.cursor !== undefined &&
+      (historyIndex?.cursor !== undefined ||
+        historyIndex?.truncated === true) &&
       paginationError === undefined,
   );
   const events = $derived<readonly HistoryEvent[]>(historyIndex?.events ?? []);
