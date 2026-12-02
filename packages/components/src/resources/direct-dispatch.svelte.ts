@@ -4,6 +4,59 @@ import type { z } from 'zod';
 import type { TemporalUiScope } from '../host/types.js';
 import { createCapabilityResource } from './capability-resource.svelte.js';
 import { createReadOperation } from './read-operation.svelte.js';
+import { tabCommandHistory } from './tab-command-history.svelte.js';
+
+let sequence = 0;
+const instance = Date.now().toString(36);
+
+/**
+ * Runs a direct command and records it in this tab's command history, pending first, so the command
+ * journal lists it, an unknown outcome included.
+ */
+export async function recordDirectCommand<Result>(
+  scope: TemporalUiScope,
+  operationId: string,
+  execute: () => Promise<Result>,
+): Promise<Result> {
+  const entry = {
+    id: `${instance}-direct-${++sequence}`,
+    at: Date.now(),
+    connectionId: scope.connectionId,
+    ...(scope.namespace === undefined ? {} : { namespace: scope.namespace }),
+    operation: operationId,
+    title: `Run ${operationId}`,
+  };
+  tabCommandHistory.record({ ...entry, status: 'pending' });
+  try {
+    const result = await execute();
+    tabCommandHistory.record({ ...entry, status: 'success' });
+    return result;
+  } catch (cause) {
+    const detail = (
+      cause as {
+        detail?: {
+          code?: string;
+          message?: string;
+          outcome?: string;
+          retry?: string;
+        };
+      }
+    ).detail;
+    tabCommandHistory.record({
+      ...entry,
+      status: 'error',
+      error: {
+        code: detail?.code ?? 'UNKNOWN_OUTCOME',
+        outcome: detail?.outcome ?? 'unknown',
+        retry: detail?.retry ?? 'do-not-retry',
+        message:
+          detail?.message ??
+          (cause instanceof Error ? cause.message : 'The command failed.'),
+      },
+    });
+    throw cause;
+  }
+}
 
 /**
  * What a plan review offers beside the reviewed path, from what `connection.capabilities` reports
@@ -44,6 +97,10 @@ export function createDirectDispatch<
       { operation: options.operation.descriptor.id, input: options.input() },
     ],
   });
+  const runRecorded = () =>
+    recordDirectCommand(options.scope(), options.operation.descriptor.id, () =>
+      options.transport().execute(options.operation, options.input()),
+    );
   return {
     /** Starts the read; call it from an effect and return the result as its cleanup. */
     activate: () => {
@@ -71,8 +128,7 @@ export function createDirectDispatch<
         ? undefined
         : {
             dispatch,
-            run: () =>
-              options.transport().execute(options.operation, options.input()),
+            run: () => runRecorded(),
           };
     },
   };

@@ -360,6 +360,30 @@ describe('PlanReview', () => {
     expect(bodyText()).not.toContain('Press again to confirm');
   });
 
+  test('applying the plan is disabled while a direct command is in flight', async () => {
+    const { calls, transport } = inMemoryTransport();
+    let release: () => void = () => {};
+    const screen = await render(PlanReviewHost, {
+      transport,
+      direct: {
+        dispatch: 'direct' as const,
+        run: () => new Promise((resolve) => (release = () => resolve({}))),
+      },
+    });
+    await applyReady(screen);
+    await screen.getByRole('button', { name: 'Run it directly' }).click();
+    await screen
+      .getByRole('button', { name: 'Press again to run it directly' })
+      .click();
+    await expect
+      .element(
+        screen.getByRole('button', { name: 'Apply plan: Delete schedule' }),
+      )
+      .toBeDisabled();
+    expect(calls.map((call) => call.id)).not.toContain('plan.apply');
+    release();
+  });
+
   test('the prepared and expiry times read as local 12-hour times without a zone', async () => {
     const { transport } = inMemoryTransport();
     const screen = await render(PlanReviewHost, { transport });

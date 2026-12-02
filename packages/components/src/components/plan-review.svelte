@@ -222,6 +222,7 @@
       .map((part, index) => ({ part, code: index % 2 === 1 }));
 
   async function runDirect() {
+    if (directState === 'sending') return;
     directState = 'sending';
     directError = undefined;
     try {
@@ -522,7 +523,12 @@
             armedHint="Sends the reviewed digest as the confirmation"
             requestKey={`apply-${copy.operation}`}
             {destructive}
-            onConfirm={() => void planning.apply()}
+            disabled={directState === 'sending'}
+            onConfirm={() => {
+              // A direct command in flight may still turn out unconfirmed, so nothing else is sent.
+              if (directState === 'sending') return;
+              void planning.apply();
+            }}
           />
         </div>
       </div>
