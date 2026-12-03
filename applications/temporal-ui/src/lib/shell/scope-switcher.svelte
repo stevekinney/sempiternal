@@ -156,7 +156,8 @@
   .kind {
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-muted);
-    white-space: nowrap;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
   }
   .label {
     max-inline-size: 100%;
@@ -185,6 +186,11 @@
   @media (max-width: 479px) {
     .scope :global(.separator) {
       margin-inline: var(--cinder-space-2);
+    }
+  }
+  @media (max-width: 22rem) {
+    .scope :global(.cinder-dropdown-trigger) {
+      padding-inline: var(--cinder-space-1);
     }
   }
 </style>

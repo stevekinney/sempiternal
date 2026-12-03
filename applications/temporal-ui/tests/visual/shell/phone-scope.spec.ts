@@ -68,5 +68,36 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await assertNoOverlap(page);
       await assertNoHorizontalScroll(page);
     });
+
+    test(`[shell] the scope fits both kinds and the namespace placeholder at 320px in ${colorScheme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 844 });
+      await installGatewayStub(page, {
+        ...namespaceListHandler(['default']),
+        'connection.capabilities': capabilityHandler('direct'),
+      });
+      await visit(page, '/connections/local/namespaces');
+      const scope = page.getByRole('navigation', { name: 'Scope' });
+      const kinds = scope.locator('.kind');
+      await expect(kinds).toHaveText(['Connection', 'Namespace']);
+      const namespace = scope.getByRole('button', { name: /^Namespace:/ });
+      await expect(namespace.locator('.label')).toHaveText('Choose one');
+      for (const trigger of await scope.getByRole('button').all()) {
+        const fits = await trigger.locator('.face').evaluate((face) => {
+          const label = face.querySelector('.label');
+          return (
+            face.scrollWidth <= face.clientWidth &&
+            label !== null &&
+            label.scrollWidth <= label.clientWidth
+          );
+        });
+        expect(
+          fits,
+          `the trigger text fits ${await trigger.getAttribute('aria-label')}`,
+        ).toBe(true);
+      }
+      await assertNoHorizontalScroll(page);
+    });
   });
 }
