@@ -190,7 +190,11 @@
   }
   @media (max-width: 22rem) {
     .scope :global(.cinder-dropdown-trigger) {
+      column-gap: var(--cinder-space-1);
       padding-inline: var(--cinder-space-1);
+    }
+    .label:not(.identifier) {
+      white-space: normal;
     }
   }
 </style>

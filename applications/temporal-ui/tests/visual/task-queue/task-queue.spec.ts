@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   billingWorkflow,
   failure,
@@ -16,6 +16,8 @@ import {
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
 import { defineVisualChecks } from '../../support/define-visual-checks.ts';
+import { assertNoHorizontalScroll } from '../../support/layout-assertions.ts';
+import { visit } from '../../support/navigation.ts';
 import { scrollPage } from '../../support/scroll.ts';
 
 // Every state of the task queue page the design draws, each measured at a phone and a desktop
@@ -91,6 +93,21 @@ defineVisualChecks({
     );
   },
 });
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`[task-queue] fleet scaling fits at 320px in ${colorScheme}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.emulateMedia({ colorScheme });
+    await plain(page);
+    await visit(page, `${base}/orders/activity`);
+    await expect(
+      page.getByRole('spinbutton', { name: 'Desired replicas' }),
+    ).toBeVisible();
+    await assertNoHorizontalScroll(page);
+  });
+}
 
 defineVisualChecks({
   routeId: 'task-queue stuck',
