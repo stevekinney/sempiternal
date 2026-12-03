@@ -320,4 +320,13 @@
       padding-inline: 8px;
     }
   }
+  @media (max-width: 22rem) {
+    .frame :global(.cinder-segmented-control-container:has(> #run-tabs)) {
+      inline-size: auto;
+    }
+    .frame :global(#run-tabs) {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
 </style>

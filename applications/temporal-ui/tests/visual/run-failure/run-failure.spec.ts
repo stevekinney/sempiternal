@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { defineRunCaptures } from '../../fixtures/run-now/captures.ts';
 import {
   failurePath,
@@ -7,6 +7,7 @@ import {
 } from '../../fixtures/run-failure/failure-stubs.ts';
 import { hold } from '../../support/hold.ts';
 import { installGatewayStub } from '../../support/gateway-stub.ts';
+import { visit } from '../../support/navigation.ts';
 
 // The states of Failure the design review reads: a failure raised in an activity, a failure that
 // cannot be retried, a failure that came up through a child workflow, a chain of every kind of
@@ -17,6 +18,22 @@ import { installGatewayStub } from '../../support/gateway-stub.ts';
 const answered = (options: FailureOptions) => async (page: Page) => {
   await installGatewayStub(page, failureRun(options).handlers);
 };
+
+test('[run-failure] all six run sections are visible at 320px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await answered({})(page);
+  await visit(page, failurePath());
+  await expect(page.locator('.cinder-spotlight')).toContainText(
+    'Card declined',
+  );
+  const sections = page.locator('#run-tabs');
+  await expect(sections.getByRole('link')).toHaveCount(6);
+  for (const link of await sections.getByRole('link').all()) {
+    await expect(link).toBeInViewport({ ratio: 1 });
+  }
+});
 
 defineRunCaptures({
   id: 'run-failure',
