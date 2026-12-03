@@ -1,0 +1,19 @@
+{
+  "rows": {
+    "namespace-settings#layout": {
+      "test": "[namespace-settings] has no layout problems"
+    },
+    "namespace-settings#a-search-attribute-whose-type-the-server-reports": {
+      "test": "[namespace-settings] a search attribute whose type the server reports as unknown shows the warning badge and the note, and a namespace with none shows neither"
+    },
+    "namespace-settings#a-change-that-needs-an-operator-grant": {
+      "test": "[namespace-settings] a change that needs an operator grant renders that state and holds every change"
+    },
+    "namespace-settings#manually-triggering-a-rule-which-the-pinned-server": {
+      "test": "[namespace-settings] manually triggering a rule is not offered, and workflow-rule.trigger is never sent"
+    },
+    "namespace-settings#an-action-held-back-by-a-capability-result": {
+      "test": "[namespace-settings] an action held back by a capability result renders its reason instead of the control working"
+    }
+  }
+}

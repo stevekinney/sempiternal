@@ -71,7 +71,7 @@ jobs:
           go-version-file: cli/go.mod
           cache-dependency-path: cli/go.sum
       - name: Build the install-test packages
-        run: pnpm --filter temporal-cli... run build
+        run: pnpm --filter temporal-cli... --filter temporal-ui... run build
       - uses: actions/setup-node@v6
         if: matrix.argument == '--host'
         with:

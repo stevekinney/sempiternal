@@ -1,6 +1,7 @@
 import { operatorToolDescription, operatorToolName } from 'temporal-mcp';
 import { Client, Connection } from '@temporalio/client';
 import {
+  applicationManifestOperation,
   artifactOperations,
   describeOperationSchemas,
   doctorOperation,
@@ -10,6 +11,7 @@ import {
   storedReceiptOperations,
   inspectWriteReceiptOperation,
   workerFleetOperations,
+  workflowOperations,
   workflowStreamOperations,
 } from 'temporal-web';
 import { payloadOperations } from 'temporal-web/codecs';
@@ -107,11 +109,12 @@ const nativeCommands: CommandEntry[] = [
   {
     path: 'ui start',
     purpose:
-      'Serve the bundled Web UI on loopback for an existing Temporal frontend.',
+      'Serve the Temporal UI on loopback for an existing Temporal frontend.',
     flags: flags(uiFlags),
-    example: 'sempiternal ui start --address 127.0.0.1:7233 --port 8233',
+    example:
+      'sempiternal ui start --address 127.0.0.1:7233 --namespace default --port 8233',
     requirement:
-      'Requires the bundled UI executable and a reachable Temporal frontend.',
+      'Requires the packaged Temporal UI (or TEMPORAL_UI_ENTRY) and a reachable Temporal frontend.',
   },
   {
     path: 'server start',
@@ -277,6 +280,7 @@ export async function operatorCatalog(): Promise<CommandEntry[]> {
     const contracts = describeOperationSchemas([
       ...operations,
       doctorOperation,
+      applicationManifestOperation,
       ...Object.values(hostOperations),
       ...Object.values(artifactOperations),
       ...Object.values(storedReceiptOperations),
@@ -286,6 +290,7 @@ export async function operatorCatalog(): Promise<CommandEntry[]> {
       ...Object.values(workflowStreamOperations),
       taskQueueTelemetryOperation,
       ...Object.values(workerFleetOperations),
+      workflowOperations.exportHistory,
     ]);
     const seen = new Set<string>();
     const commands = contracts.map((contract) => {
@@ -311,7 +316,13 @@ export async function operatorCatalog(): Promise<CommandEntry[]> {
                   ? 'Requires a trusted host-configured Task Queue telemetry adapter; no telemetry is collected by default.'
                   : descriptor.family === 'worker-fleet'
                     ? 'Requires a trusted host-configured Worker Fleet adapter.'
-                    : undefined;
+                    : descriptor.id ===
+                        applicationManifestOperation.descriptor.id
+                      ? 'Requires a trusted operator module that sets applicationManifest.'
+                      : descriptor.id ===
+                          workflowOperations.exportHistory.descriptor.id
+                        ? 'Requires a trusted operator module that supplies historyExportMetadata.'
+                        : undefined;
       return {
         path,
         purpose: operatorToolDescription(descriptor),

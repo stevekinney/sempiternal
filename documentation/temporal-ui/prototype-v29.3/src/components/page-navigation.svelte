@@ -1,0 +1,22 @@
+<script lang="ts">
+  // The navigation for the level the person is on, from navigation.ts. The side rail and the phone
+  // drawer both draw it, so the two never differ.
+  import { SideNavigation } from '@lostgradient/cinder';
+  import type { NavigationModel } from '../navigation';
+
+  let { model }: { model: NavigationModel } = $props();
+</script>
+
+<SideNavigation ariaLabel="Pages in the design">
+  {#if model.up}
+    <SideNavigation.Item href={model.up.href}>
+      {#snippet icon()}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>{/snippet}
+      {model.up.label}
+    </SideNavigation.Item>
+  {/if}
+  <SideNavigation.Group label={model.heading} collapsible={false}>
+    {#each model.items as item (item.id)}
+      <SideNavigation.Item href={item.href} active={item.active}>{item.label}</SideNavigation.Item>
+    {/each}
+  </SideNavigation.Group>
+</SideNavigation>

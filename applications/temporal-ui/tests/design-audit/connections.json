@@ -1,0 +1,31 @@
+{
+  "rows": {
+    "connections#layout": {
+      "test": "[connections] long namespace names wrap instead of overflowing the page"
+    },
+    "connections#a-doctor-check-that-fails-such-as-tls": {
+      "test": "[connections] a failing doctor check names the check and skips the checks that depend on it"
+    },
+    "connections#a-skipped-check-such-as-a-profile-with": {
+      "test": "[connections] a skipped check, such as a profile with no codec, reads as skipped and not as failed"
+    },
+    "connections#a-connection-you-can-reach-but-cannot-list": {
+      "test": "[connections] a connection you can reach but cannot list namespaces says it answered and does not allow listing them"
+    },
+    "connections#a-server-that-supports-a-feature-only-in": {
+      "test": "[connections] a server that supports a feature only in preview shows the preview result"
+    },
+    "connections#a-result-per-proposed-call-up-to-20": {
+      "test": "[connections] a result per proposed call is shown, up to 20, with the caption that nothing was sent"
+    },
+    "connections#advertises-schedules": {
+      "test": "[connections] the server advertises Schedules when System Info says so, and the caption says that is its software and not your access"
+    },
+    "connections#does-not-advertise-schedules": {
+      "test": "[connections] the server does not advertise Schedules when System Info omits it, and the host evidence still decides"
+    },
+    "connections#recent-namespaces": {
+      "test": "[connections] the namespaces under Recent namespaces come from the connection, with the remembered one first"
+    }
+  }
+}

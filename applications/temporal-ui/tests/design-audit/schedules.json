@@ -1,0 +1,28 @@
+{
+  "rows": {
+    "schedules#layout": {
+      "test": "[schedules] has no layout problems on the list and on the schedule route"
+    },
+    "schedules#an-update-rejected-because-the-conflict-token-is": {
+      "departure": "schedules-update-conflict-is-the-stale-plan-conflict"
+    },
+    "schedules#a-backfill-plan-whose-action-times-are-an": {
+      "test": "[schedules] a backfill plan names its window, overlap policy, estimated actions and first and last time"
+    },
+    "schedules#a-backfill-still-applying": {
+      "test": "[schedules] after a backfill applies the schedule says the backfill is running, with a meter"
+    },
+    "schedules#an-action-held-back-by-a-capability-result": {
+      "test": "[schedules] an action the host holds back renders its reason and stays disabled"
+    },
+    "schedules#failing-schedule": {
+      "test": "[schedules] a failing schedule says its last runs failed"
+    },
+    "schedules#schedule-next-run": {
+      "test": "[schedules] a healthy schedule says its next run once, in one format"
+    },
+    "schedules#deleted-schedule": {
+      "test": "[schedules] deleting goes through a reviewed plan, and a deleted schedule says Temporal no longer lists it"
+    }
+  }
+}

@@ -3,9 +3,11 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { createTemporalOperator, readLocalFile } from 'temporal-web/server';
 import { serverFlags } from './operator-flags.js';
+import { launchUi, type LaunchedUi } from './ui-launcher.js';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import {
+  nativeServerConfiguration,
   prepareTemporalServer,
   resolveServerConfiguration,
   spawnNativeTemporalServer,
@@ -19,10 +21,10 @@ const usage = `Usage: sempiternal server start [options]
   --namespace NAME                  Provision a namespace (repeatable, default default)
   --database PATH                   SQLite file (defaults to a temporary database)
   --persistence-config PATH         Temporal persistence YAML for existing external databases
-  --ui                              Enable the bundled Web UI with its default port
-  --ui-port PORT                    Serve the bundled Web UI on loopback (0 disables)
-  --ui-oidc-config PATH              Web UI OIDC provider settings YAML
-  --ui-codec-endpoint URL            Point the Web UI at a trusted external Codec Server
+  --ui                              Serve the Temporal UI on its default port (gRPC port + 1000)
+  --ui-port PORT                    Serve the Temporal UI on loopback (0 disables)
+  --ui-oidc-config PATH              Temporal UI OIDC provider settings YAML
+  --ui-codec-endpoint URL            Point the Temporal UI at a trusted external Codec Server
   --codec-key-file PATH             Start an accompanying Codec Server with a 32-byte AES key
   --codec-module PATH               Start an accompanying Codec Server from a trusted module
   --codec-port PORT                 Accompanying Codec Server port (default 0)
@@ -176,6 +178,8 @@ export async function runOperatorHost(
     );
   let prepared: Awaited<ReturnType<typeof prepareTemporalServer>> | undefined;
   let remoteMcp: { url: string; close(): Promise<void> } | undefined;
+  let ui: LaunchedUi | undefined;
+  let uiFailed = false;
   let stopped = false;
   let stopNative: (() => void) | undefined;
   const stop = () => {
@@ -213,7 +217,7 @@ export async function runOperatorHost(
     if (stopped) return 0;
     const { configuration } = prepared;
     const child = spawnNativeTemporalServer(
-      configuration,
+      nativeServerConfiguration(configuration),
       values['native-executable'],
     );
     stopNative = () => child.stdin.end();
@@ -235,7 +239,8 @@ export async function runOperatorHost(
       child.once('close', (code) => resolve(code ?? 1));
     });
     const { codecUrl } = prepared;
-    if (!codecUrl && !launchMcp) {
+    const uiPort = configuration.uiPort;
+    if (!codecUrl && !launchMcp && !uiPort) {
       child.stdout.pipe(process.stdout, { end: false });
       return await exited;
     }
@@ -247,10 +252,35 @@ export async function runOperatorHost(
       report = (async () => {
         const ready = readySchema.parse(JSON.parse(line));
         remoteMcp = await launchMcp?.(ready);
+        if (uiPort && !stopped)
+          ui = await launchUi({
+            port: uiPort,
+            connection: {
+              address: ready.address,
+              namespace: ready.namespaces[0],
+              codecEndpoint: configuration.uiCodecEndpoint,
+            },
+            oidcConfig: configuration.uiOIDCConfig,
+            log: (text) => process.stderr.write(text),
+          });
+        // The UI ending on its own stops the server too, rather than leaving a ready line that
+        // names a UI nothing serves.
+        void ui?.exited.then((code) => {
+          if (stopped) return;
+          uiFailed = true;
+          process.stderr.write(
+            `The Temporal UI exited with code ${code}; stopping the server.\n`,
+          );
+          stop();
+        });
         if (!stopped)
           process.stdout.write(
-            JSON.stringify({ ...ready, codecUrl, mcpUrl: remoteMcp?.url }) +
-              '\n',
+            JSON.stringify({
+              ...ready,
+              uiUrl: ui?.url,
+              codecUrl,
+              mcpUrl: remoteMcp?.url,
+            }) + '\n',
           );
       })().catch((error: unknown) => {
         reportError = error;
@@ -261,7 +291,7 @@ export async function runOperatorHost(
       const code = await exited;
       await report;
       if (reportError) throw reportError;
-      return code;
+      return uiFailed ? 1 : code;
     } finally {
       lines.close();
     }
@@ -273,6 +303,7 @@ export async function runOperatorHost(
       process.stdin.pause();
     }
     try {
+      await ui?.close();
       await remoteMcp?.close();
     } finally {
       await prepared?.close();

@@ -7,3 +7,5 @@ applications/playground/public/engine/
 .svelte-kit/
 build/
 dist/
+documentation/temporal-ui/prototype-v29.3/
+documentation/temporal-ui/prototype-v30.1/

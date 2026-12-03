@@ -20,6 +20,7 @@ import {
 import type { ConnectionContext, ResourceReference } from '../references.js';
 import {
   activityExecutionSchema,
+  identifierSchema,
   workflowExecutionSchema,
 } from '../references.js';
 import {
@@ -278,30 +279,61 @@ export const batchOperations = {
   start: rawCommand(
     {
       id: 'batch.start',
-      input: z.strictObject({
-        ...job,
-        reason: name,
-        target: z.discriminatedUnion('type', [
-          z.strictObject({
-            type: z.literal('exact'),
-            executions: z.array(workflowExecutionSchema).min(1).max(1000),
-          }),
-          z.strictObject({
-            type: z.literal('query'),
-            query: z.string().trim().min(1).max(65_536),
-          }),
-          z.strictObject({
-            type: z.literal('exact-activities'),
-            executions: z.array(activityExecutionSchema).min(1).max(1000),
-          }),
-          z.strictObject({
-            type: z.literal('activity-query'),
-            query: z.string().trim().min(1).max(65_536),
-          }),
-        ]),
-        action: z.enum(['cancel', 'terminate', 'delete']),
-        maxOperationsPerSecond: z.number().positive().max(1000),
-      }),
+      input: z
+        .strictObject({
+          ...job,
+          reason: name,
+          target: z.discriminatedUnion('type', [
+            z.strictObject({
+              type: z.literal('exact'),
+              executions: z.array(workflowExecutionSchema).min(1).max(1000),
+            }),
+            z.strictObject({
+              type: z.literal('query'),
+              query: z.string().trim().min(1).max(65_536),
+            }),
+            z.strictObject({
+              type: z.literal('exact-activities'),
+              executions: z.array(activityExecutionSchema).min(1).max(1000),
+            }),
+            z.strictObject({
+              type: z.literal('activity-query'),
+              query: z.string().trim().min(1).max(65_536),
+            }),
+          ]),
+          action: z.enum(['cancel', 'terminate', 'delete', 'signal']),
+          signal: z
+            .strictObject({
+              name: identifierSchema,
+              input: messageInputSchema.optional(),
+            })
+            .optional(),
+          maxOperationsPerSecond: z.number().positive().max(1000),
+        })
+        .superRefine((value, context) => {
+          if (value.action === 'signal' && !value.signal)
+            context.addIssue({
+              code: 'custom',
+              path: ['signal'],
+              message: 'A signal batch needs the signal name.',
+            });
+          if (value.action !== 'signal' && value.signal)
+            context.addIssue({
+              code: 'custom',
+              path: ['signal'],
+              message: 'Only a signal batch carries a signal.',
+            });
+          if (
+            value.action === 'signal' &&
+            (value.target.type === 'exact-activities' ||
+              value.target.type === 'activity-query')
+          )
+            context.addIssue({
+              code: 'custom',
+              path: ['action'],
+              message: 'A batch signals Workflows, not Standalone Activities.',
+            });
+        }),
       reference: batchReference,
     },
     [
@@ -379,6 +411,7 @@ export const namespaceOperations = {
         ...namespaceInput,
         description: z.string().max(4096),
         ownerEmail: z.email().optional(),
+        retention: durationSchema.optional(),
         ...archivalSettings,
       }),
       reference: namespaceReference,

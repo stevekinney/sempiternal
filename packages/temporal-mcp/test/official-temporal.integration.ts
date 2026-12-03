@@ -54,6 +54,7 @@ async function availablePort() {
   return address.port;
 }
 
+/** Reads a workflow through the official Temporal UI's HTTP API. */
 async function assertUiRead(base: string, workflowId: string) {
   await until(base, async () => {
     const response = await fetch(
@@ -68,11 +69,50 @@ async function assertUiRead(base: string, workflowId: string) {
   });
 }
 
-async function assertStandaloneUi(
-  address: string,
-  workflowId: string,
-  executable: string,
-) {
+/** Reads a workflow through the Temporal UI app's gateway, with the session its first page issues. */
+async function assertGatewayUiRead(base: string, workflowId: string) {
+  await until(base, async () => {
+    const page = await fetch(`${base}/connections`, {
+      signal: AbortSignal.timeout(2000),
+    });
+    const session = page.headers
+      .getSetCookie()
+      .map((entry) => entry.split(';', 1)[0] ?? '')
+      .find((entry) => entry.startsWith('temporal-ui-session='));
+    assert.ok(session);
+    const response = await fetch(`${base}/temporal/local`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(2000),
+      headers: {
+        'content-type': 'application/json',
+        origin: base,
+        cookie: session,
+      },
+      body: JSON.stringify({
+        version: 1,
+        operation: 'workflow.describe',
+        context: {
+          connectionId: 'local',
+          authorizationKey: session.slice('temporal-ui-session='.length),
+        },
+        input: {
+          selector: {
+            kind: 'workflow-chain',
+            connectionId: 'local',
+            namespace,
+            workflowId,
+          },
+        },
+      }),
+    });
+    const body = await response.text();
+    assert.equal(response.status, 200, body);
+    assert.match(body, /"ok":true/);
+    assert.match(body, new RegExp(workflowId));
+  });
+}
+
+async function assertStandaloneUi(address: string, workflowId: string) {
   const port = await availablePort();
   const child = spawn(
     process.execPath,
@@ -82,10 +122,10 @@ async function assertStandaloneUi(
       'start',
       '--address',
       address,
+      '--namespace',
+      namespace,
       '--port',
       String(port),
-      '--native-executable',
-      executable,
       '--shutdown-on-stdin-close',
     ],
     { stdio: ['pipe', 'pipe', 'inherit'] },
@@ -101,7 +141,7 @@ async function assertStandaloneUi(
     ]);
     const { uiUrl } = JSON.parse(line);
     assert.equal(uiUrl, `http://127.0.0.1:${port}`);
-    await assertUiRead(uiUrl, workflowId);
+    await assertGatewayUiRead(uiUrl, workflowId);
   } finally {
     lines.close();
     child.stdin.end();
@@ -325,11 +365,10 @@ try {
     const executable = toolkitExecutable();
     await assertUiRead(`http://${uiAddress}`, workflowId);
     await assertGateway(address, workflowId, runId);
-    await assertStandaloneUi(address, workflowId, await executable);
+    await assertStandaloneUi(address, workflowId);
     assert.equal((await workflow.describe()).status.name, 'RUNNING');
     const serverExecutable = await executable;
     await using embedded = await startTemporalServer({
-      configuration: { uiPort: 0 },
       serverExecutable,
       async seed({ client }) {
         await client.workflow.start('HeadlessProbe', {
@@ -338,8 +377,7 @@ try {
         });
       },
     });
-    assert.equal(embedded.uiUrl, undefined);
-    await assertStandaloneUi(embedded.address, workflowId, serverExecutable);
+    await assertStandaloneUi(embedded.address, workflowId);
 
     console.log(
       'Verified the official headless Temporal container, separate official and Sempiternal UIs, and scoped remote MCP.',

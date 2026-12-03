@@ -1,0 +1,28 @@
+{
+  "rows": {
+    "workflow-chain#layout": {
+      "test": "[workflow-chain] has no layout problems on the workflow chain route"
+    },
+    "workflow-chain#a-trace-that-stopped-at-its-run-limit": {
+      "test": "[workflow-chain] a trace that stopped at its run limit names maxRuns and maxEventsPerRun and says which runs were not read"
+    },
+    "workflow-chain#a-chain-that-is-still-running": {
+      "test": "[workflow-chain] a chain that is still running shows its Current run and a build that is not yet known"
+    },
+    "workflow-chain#a-chain-whose-earlier-runs-aged-out-of": {
+      "test": "[workflow-chain] a chain whose earlier runs aged out of retention says where the build changed is not known"
+    },
+    "workflow-chain#a-run-that-has-not-completed-a-workflow": {
+      "test": "[workflow-chain] a run that has not completed a workflow task says its build is not known and draws no build change"
+    },
+    "workflow-chain#a-chain-that-never-used-worker-versioning-which": {
+      "test": "[workflow-chain] a chain that never used worker versioning shows no builds at all"
+    },
+    "workflow-chain#trace-stopped-early": {
+      "test": "[workflow-chain] a trace that stopped at its run limit names maxRuns and maxEventsPerRun and says which runs were not read"
+    },
+    "workflow-chain#trace-complete": {
+      "test": "[workflow-chain] a trace read to the end of every run says it is complete"
+    }
+  }
+}

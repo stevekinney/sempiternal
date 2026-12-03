@@ -34,16 +34,6 @@ function cookieHeader(cookies: Map<string, string>) {
   return [...cookies].map(([name, value]) => `${name}=${value}`).join('; ');
 }
 
-function webTokens(cookies: Map<string, string>) {
-  let encoded = '';
-  for (let index = 0; cookies.has(`user${index}`); index++) {
-    encoded += cookies.get(`user${index}`);
-  }
-  return z
-    .object({ AccessToken: z.string(), IDToken: z.string() })
-    .parse(JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')));
-}
-
 function redirected(response: Response, path: URL) {
   assert.ok(response.status >= 300 && response.status < 400);
   const location = response.headers.get('location');
@@ -78,10 +68,10 @@ async function assertUi(
       operatorEntry,
       'ui',
       'start',
-      '--native-executable',
-      options.binary,
       '--address',
       address,
+      '--namespace',
+      namespace,
       '--port',
       String(options.uiPort),
       '--oidc-config',
@@ -111,49 +101,86 @@ async function assertUi(
       }),
     ]);
     assert.equal(new URL(JSON.parse(line).uiUrl).href, uiBase.href);
+    assert.equal((await fetch(new URL('/healthz', uiBase))).status, 200);
+
+    // A gateway read with an envelope: the Temporal UI's own protocol, not the Go UI's /api/v1.
+    const gateway = new URL('/temporal/local', uiBase);
+    const describe = (sessionKey: string, cookie: string) =>
+      fetch(gateway, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: uiBase.origin,
+          cookie,
+        },
+        body: JSON.stringify({
+          version: 1,
+          operation: 'workflow.describe',
+          context: { connectionId: 'local', authorizationKey: sessionKey },
+          input: {
+            selector: {
+              kind: 'workflow-execution',
+              connectionId: 'local',
+              namespace,
+              workflowId,
+              runId,
+            },
+          },
+        }),
+      });
+    const signedOut = (await (
+      await describe('signed-out', 'temporal-ui-session=signed-out')
+    ).json()) as { ok: boolean; error?: { code: string } };
+    assert.equal(signedOut.error?.code, 'UNAUTHENTICATED');
+
     const cookies = new Map<string, string>();
-    const webStart = new URL('/auth/sso?returnUrl=/', uiBase);
+    const webStart = new URL('/auth/sso?returnUrl=/connections', uiBase);
     const webAuthorization = await fetch(webStart, { redirect: 'manual' });
     updateCookies(cookies, webAuthorization);
+    const authorization = redirected(webAuthorization, webStart);
+    assert.ok(authorization.searchParams.get('code_challenge'));
+    assert.equal(
+      authorization.searchParams.get('code_challenge_method'),
+      'S256',
+    );
     const webResponse = await authorizationRedirect(
-      redirected(webAuthorization, webStart),
+      authorization,
       webCallback,
       cookies,
     );
+
+    // A callback whose state this browser did not start is refused and signs nobody in.
+    const forged = new URL(webResponse);
+    forged.searchParams.set('state', 'forged');
+    const refused = await fetch(forged, {
+      redirect: 'manual',
+      headers: { cookie: cookieHeader(cookies) },
+    });
+    assert.equal(refused.status, 400);
+    assert.equal(
+      refused.headers
+        .getSetCookie()
+        .some((entry) => entry.startsWith('temporal-ui-session=')),
+      false,
+    );
+
     const signedIn = await fetch(webResponse, {
       redirect: 'manual',
       headers: { cookie: cookieHeader(cookies) },
     });
-    assert.equal(redirected(signedIn, webResponse).href, uiBase.href);
+    assert.equal(signedIn.status, 200);
+    assert.match(await signedIn.text(), /url=\/connections"/);
     updateCookies(cookies, signedIn);
-    const uiWorkflow = new URL(
-      `/api/v1/namespaces/${namespace}/workflows/${workflowId}`,
-      uiBase,
-    );
-    const session = webTokens(cookies);
-    const uiRead = await fetch(uiWorkflow, {
-      headers: {
-        cookie: cookieHeader(cookies),
-        authorization: `Bearer ${session.AccessToken}`,
-        'authorization-extras': session.IDToken,
-      },
-    });
-    assert.equal(uiRead.status, 200);
-    const description = z
-      .object({
-        workflowExecutionInfo: z.object({
-          execution: z.object({ runId: z.string() }),
-        }),
-      })
-      .parse(await uiRead.json());
-    assert.equal(description.workflowExecutionInfo.execution.runId, runId);
+    const sessionKey = cookies.get('temporal-ui-session');
+    assert.ok(sessionKey);
 
-    const webRefresh = await fetch(new URL('/auth/refresh', uiBase), {
-      headers: { cookie: cookieHeader(cookies) },
-    });
-    assert.equal(webRefresh.status, 200);
-    updateCookies(cookies, webRefresh);
-    assert.ok(webTokens(cookies).AccessToken !== session.AccessToken);
+    // Temporal requires a JWT here, so this read succeeds only if the signed-in session's access
+    // token reached it as the bearer.
+    const read = (await (
+      await describe(sessionKey, cookieHeader(cookies))
+    ).json()) as { ok: boolean; data?: unknown; error?: unknown };
+    assert.ok(read.ok, JSON.stringify(read.error));
+    assert.match(JSON.stringify(read.data), new RegExp(runId));
   } finally {
     lines.close();
     child.stdin.end();

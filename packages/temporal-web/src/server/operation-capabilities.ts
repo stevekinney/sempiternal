@@ -20,6 +20,7 @@ import { savedViewOperations } from '../saved-views.js';
 import { workflowStreamOperations } from '../workflow-streams.js';
 import { workerFleetOperations } from '../worker-fleet.js';
 import { taskQueueTelemetryOperation } from '../task-queue-diagnosis.js';
+import { workflowOperations } from '../workflow.js';
 
 const hostConfiguredOperations = new Set(
   [
@@ -33,6 +34,7 @@ const hostConfiguredOperations = new Set(
     ...Object.values(workerFleetOperations),
     doctorOperation,
     taskQueueTelemetryOperation,
+    workflowOperations.exportHistory,
   ].map(({ descriptor }) => descriptor.id),
 );
 

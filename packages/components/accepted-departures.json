@@ -1,0 +1,970 @@
+{
+  "departures": [
+    {
+      "id": "design-route-not-shipped",
+      "summary": "The prototype `design` page is explanatory and has no pattern, reads or gateway behavior, so it does not ship as a route. Its principles are carried as acceptance criteria. Flagged for the user to confirm because the request said all 26 pages."
+    },
+    {
+      "id": "root-signed-out-rule",
+      "summary": "The root page is a server-side redirect with four documented rules and a signed-out rule instead of the drawn scenarios; it has no kit page."
+    },
+    {
+      "id": "list-routes-added",
+      "summary": "The five required-parameter routes (nexus-endpoints, schedules, workers, deployments, batches) each gain a sibling list route, because the prototype draws the list without giving it a URL."
+    },
+    {
+      "id": "read-only-detail-views",
+      "summary": "Read-only detail views the prototype does not draw are added: worker.describe, nexus-endpoint.describe, the standalone pages and workflow-chain as reads."
+    },
+    {
+      "id": "recent-namespaces-from-namespace-list",
+      "summary": "The prototype Recent namespaces list is replaced by namespace.list on the connection."
+    },
+    {
+      "id": "connections-recency-order-not-tracked",
+      "summary": "The Connections description no longer says most recently used first, because the host remembers a namespace per connection and no time of use."
+    },
+    {
+      "id": "connections-sections-follow-scoped-connection",
+      "summary": "The capability table and the namespace list describe the one connection the host scoped the page to, and the prototype's Example host control is not shipped, so no chooser the design does not draw is added."
+    },
+    {
+      "id": "connections-names-are-profile-names",
+      "summary": "The Servers table and the doctor triggers show the profile name, which is the connection id in every URL, because a profile has no display name. The prototype's display names (Local development server, Staging, Work) are sample data."
+    },
+    {
+      "id": "connections-copy-follows-real-data",
+      "summary": "The Capabilities description names the scoped connection and says the calls carry the shape of input their page would send, because the inputs are proposed from the connection's namespace and not examples. The Doctor description says paths are shown as the profile writes them, because the host does not resolve them against the profiles file."
+    },
+    {
+      "id": "example-controls-removed",
+      "summary": "Example controls and sample-only captions (the unfiltered-attributes caption and the Worker version, example label) are not shipped; the pages read real data."
+    },
+    {
+      "id": "nexus-endpoint-name-links-to-detail",
+      "summary": "The endpoint name in the Nexus endpoints list is a link to the read-only detail view the read-only-detail-views departure adds, so it takes Cinder's link style, in the regular-weight monospace face v28 uses for the name, instead of plain text. The detail view shows the identity, version, handler, address, timestamps and a labelled description, and sits above the list."
+    },
+    {
+      "id": "kept-by-this-app-tab-local-history",
+      "summary": "Kept by this app is read as tab-local command history."
+    },
+    {
+      "id": "namespaces-description-names-the-connection",
+      "summary": "The Namespaces description reads 'On connection <id>.' where the prototype says 'On the local development server.', because the page can be opened on any connection."
+    },
+    {
+      "id": "namespaces-sorted-by-name",
+      "summary": "Namespace rows are sorted by name, not kept in the prototype's drawn order, because the order the server returns is not guaranteed. A row being deleted sits among the others instead of last."
+    },
+    {
+      "id": "namespaces-states-not-drawn",
+      "summary": "The prototype draws neither the listing-forbidden state nor the empty list, nor the 'Not offered while the state is unknown' row for a namespace the server has not described. They use the page's existing warning band, empty state and muted text."
+    },
+    {
+      "id": "namespaces-breadcrumb-scope-is-unselected",
+      "summary": "On a connection-level route (Namespaces, Nexus endpoints, Clusters) no namespace is selected, so the breadcrumb's namespace control reads its placeholder 'Choose a namespace' (cut short on a phone) where the prototype shows the sample value 'default'. The prototype never draws an unselected scope."
+    },
+    {
+      "id": "plan-review-direct-command-is-quiet",
+      "summary": "'Run it directly' is a secondary button in the footer beside the solid danger 'Apply plan', as the prototype draws it, and arms on the first press and sends on the second, with the real three-second disarm and Escape. What the second press does ('Skips this review') is announced to assistive technology and not drawn, so the footer keeps to one line down to 22rem. Cinder's two-press InlineConfirm has no secondary variant, so the control is a Button that implements the same contract."
+    },
+    {
+      "id": "plan-review-no-direct-try-on-plan-only-host",
+      "summary": "A plan-only host's review shows the plan-only band and no 'Try the direct command' button. In the prototype that button only simulates a refusal. Here it would send the real delete, unreviewed, on the strength of a capability reading that may be stale, so the review never offers a path that could dispatch without a digest."
+    },
+    {
+      "id": "plan-review-checks-shown-only-as-proven",
+      "summary": "The apply checklist marks a check done only when the outcome proves it: all five after an apply, the digest and authorization after a changed state. An expired plan is refused before anything is sent, and an unconfirmed or other refusal does not say how far the apply got, so those show no checklist. The prototype draws the first two checks as done for an expired plan too."
+    },
+    {
+      "id": "excluded-command:namespace.register",
+      "summary": "namespace.register is not built. The control is drawn but the inputs the operation needs are not: a specification the prototype does not show.",
+      "control": "Register namespace"
+    },
+    {
+      "id": "excluded-command:nexus-endpoint.create",
+      "summary": "nexus-endpoint.create is not built. The control is drawn but the inputs the operation needs are not: a specification the prototype does not show.",
+      "control": "New endpoint"
+    },
+    {
+      "id": "excluded-command:nexus-endpoint.update",
+      "summary": "nexus-endpoint.update is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:cluster.connect",
+      "summary": "cluster.connect is not built. The control is drawn but the inputs the operation needs are not: a specification the prototype does not show.",
+      "control": "Connect cluster"
+    },
+    {
+      "id": "excluded-command:workflow.signal-with-start",
+      "summary": "workflow.signal-with-start is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:attached-activity.pause",
+      "summary": "attached-activity.pause is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:attached-activity.resume",
+      "summary": "attached-activity.resume is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:attached-activity.reset",
+      "summary": "attached-activity.reset is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:attached-activity.update-options",
+      "summary": "attached-activity.update-options is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:workflow.update-with-start",
+      "summary": "workflow.update-with-start is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:workflow.change-priority",
+      "summary": "workflow.change-priority is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:standalone-activity.pause",
+      "summary": "standalone-activity.pause is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:standalone-activity.resume",
+      "summary": "standalone-activity.resume is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:standalone-activity.update-options",
+      "summary": "standalone-activity.update-options is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:schedule.create",
+      "summary": "schedule.create is not built. The control is drawn but the inputs the operation needs are not: a specification the prototype does not show.",
+      "control": "New schedule"
+    },
+    {
+      "id": "excluded-command:schedule.update",
+      "summary": "schedule.update is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:task-queue.change-configuration",
+      "summary": "task-queue.change-configuration is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:worker.update-configuration",
+      "summary": "worker.update-configuration is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:deployment.create",
+      "summary": "deployment.create is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:deployment.create-version",
+      "summary": "deployment.create-version is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:deployment.set-current",
+      "summary": "deployment.set-current is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:deployment.set-manager",
+      "summary": "deployment.set-manager is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:deployment.update-version-metadata",
+      "summary": "deployment.update-version-metadata is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:namespace.add-search-attributes",
+      "summary": "namespace.add-search-attributes is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:workflow-rule.create",
+      "summary": "workflow-rule.create is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "excluded-command:workflow-rule.trigger",
+      "summary": "workflow-rule.trigger is not built. The prototype draws no control for this command.",
+      "control": null
+    },
+    {
+      "id": "journal-observed-entries-not-recorded",
+      "summary": "The prototype's Reset and Deployment ramp entries read Observed. This app records no observation of a command's effect, so a Reset or a ramp sent from here reads Not yet observed, and the Observed word is used only where an observation is recorded."
+    },
+    {
+      "id": "journal-receipts-unread-states-not-drawn",
+      "summary": "The prototype draws no state where the namespaces could not be listed or a namespace's receipts could not be read. The page says receipts could not be read and, with no commands from this tab, does not claim that none exist."
+    },
+    {
+      "id": "connections-unreachable-and-unlisted-states-not-drawn",
+      "summary": "The prototype draws no connection that is unreachable, that denies namespace listing, or that has no namespace to open. The Servers row says why its namespaces are not listed, the doctor and capability messages are worded once each, and Recent namespaces says so in plain text and not in a centered empty state."
+    },
+    {
+      "id": "journal-host-receipt-time-not-recorded",
+      "summary": "A Workflow start the host keeps a receipt for shows 'Time not recorded' where the prototype draws a time. The receipt store records no time, and the page does not invent one."
+    },
+    {
+      "id": "prototype-annotation-chrome-not-shipped",
+      "summary": "The prototype's annotation chrome (the Route line, the Design prototype banner, the Design notes switch and the Design navigation group) documents the design and is not part of the product, so no shipped page draws it."
+    },
+    {
+      "id": "clusters-cursor-repeat-state-not-drawn",
+      "summary": "The prototype does not draw the state where the server's cluster cursor repeats. The app keeps the first page behind a warning callout, 'The cluster list stopped partway', in the style of the page's other warnings, and offers no retry."
+    },
+    {
+      "id": "journal-start-receipt-copy-is-factual",
+      "summary": "An unconfirmed Workflow start reads that the receipt never recorded which run accepted it and that the request may or may not have reached Temporal, where the prototype says the request timed out. The host receipt does not record a timeout, so the page does not claim one."
+    },
+    {
+      "id": "namespaces-capability-checked-per-namespace",
+      "summary": "connection.capabilities takes the namespace it checks and the host authorizes each call against that one namespace, so a refusal can hold one namespace and leave the rest enabled. The page holds only the rows the host refused and writes 'Applies to:' with their names, where the prototype's single sample result holds every row. The reason carries no checked time, as the prototype draws it."
+    },
+    {
+      "id": "journal-entry-title-is-the-loudest-line",
+      "summary": "The entry title is drawn at 15px semibold above 13px body text, so the title is the loudest line of every entry. The prototype draws a 13px medium title above 14px body text."
+    },
+    {
+      "id": "journal-touch-controls-are-44px",
+      "summary": "On a touch screen the Inspect and Check controls are painted 44px tall, not the prototype's 28px face with a 44px hit region around it, so the stacked controls are real 44px targets."
+    },
+    {
+      "id": "journal-observation-copy-follows-the-read",
+      "summary": "An observation names what the read returns: the update's stage (accepted, where the prototype sample says completed) and the batch state and counts. A failure count appears only when there is one, as the prototype words it."
+    },
+    {
+      "id": "navigation-up-row-names-the-profile",
+      "summary": "Inside a namespace the way back up reads 'Connection local', with the profile name, where the prototype shows the connection's display name (Local development server). A profile has no display name (connections-names-are-profile-names), and the word Connection says which level it returns to."
+    },
+    {
+      "id": "connections-capabilities-section-last",
+      "summary": "The Connections page draws the capability section after Recent namespaces, not between Servers and the Doctor, because a host that holds actions back adds a table of a height nobody can know before the answer, and anything below it would move down by that height. Last, it moves nothing."
+    },
+    {
+      "id": "navigation-chooser-uses-the-first-profile",
+      "summary": "At /connections, before a connection is chosen, the navigation lists the connection pages of the first profile, the connection the chooser and its transport already read, and only Connections when no profile exists or the first one could not be read. The app keeps no remembered connection (only a namespace per connection), so the prototype's remembered connection is the first profile. The group reads 'Pages for local', not 'Connection local', because the page is /connections and no connection is chosen yet."
+    },
+    {
+      "id": "loading-reserves-a-typical-row-count",
+      "summary": "A list's loading placeholder reserves three rows at the height measured from loaded rows, where the prototype reserves the sample's row count: the real count is not known until the read ends. The Servers table, whose rows come from the profiles, reserves its exact count, and the capability section reserves the one disclosure line a host that allows every action answers with. A host that holds actions back, or a list of another length, changes the height below the placeholder and never above it."
+    },
+    {
+      "id": "plan-review-row-stays-after-apply",
+      "summary": "A row whose apply removes it (a Nexus endpoint or a cluster) stays in the table, marked 'No longer listed' and still the current row, until its review drawer is closed. The prototype's apply never changes the list. Without it the review would be unmounted and mounted again when the row left, and prepare a second plan for something that is gone."
+    },
+    {
+      "id": "journal-measure-is-eighty-small-characters",
+      "summary": "The journal's intro and every entry hold to 80 characters of the page's small text, about 90 of a caption's, where the prototype sets entries at 90 characters of its body text, about 110 of the same caption's."
+    },
+    {
+      "id": "empty-states-have-no-create-action",
+      "summary": "The Namespaces, Nexus endpoints and Clusters empty states draw no 'Register namespace', 'New endpoint' or 'Connect cluster' button, because none of those commands is built (excluded-command:namespace.register, excluded-command:nexus-endpoint.create, excluded-command:cluster.connect). The state says what is missing and that nothing can be added from here."
+    },
+    {
+      "id": "plan-review-opens-only-from-a-row",
+      "summary": "A review opens only from its own opener in the row (or the page's action) it belongs to. The prototype also opens one from a link and ignores an id that is not listed. The app has no review link, so an id that is not listed can never open a review, and a review is never mounted for something that does not exist."
+    },
+    {
+      "id": "plan-review-state-caveat-is-in-the-checks",
+      "summary": "The review does not print its own sentence that the state can still change before the dispatch; the apply checklist says the current state is read just before dispatch and a state that changed is refused with its own message. The Namespaces delete review leaves out the host's generic limitation line of that kind, so no review states it and the 'What this plan does not cover' section appears only where a plan has a substantive limit, as v28 shows."
+    },
+    {
+      "id": "plan-review-tables-hide-columns-when-narrow",
+      "summary": "Where a table is still a table but narrower than 1100px, with or without a review open, it hides the columns the row's whole action label has no room beside, so no row action is ever cut by the table's edge: Clusters hides Role and Replication, Namespaces hides Keeps runs, and Nexus endpoints hides Version. v28 shows them all and, closed at 1000px, cuts the Clusters and Namespaces buttons ('Review remova', 'Review delete') at the card's edge. From 640px to 899px Clusters hides Role and Replication, Namespaces hides Keeps runs, and Nexus endpoints also hides Handled by, so the task queue a Nexus endpoint routes to is not cut either. All of them show every column again from 1100px (Nexus endpoints shows Handled by from 900px). The Actions column still says 'This server' for the cluster the server is, so the role is not lost where it matters."
+    },
+    {
+      "id": "executions-archive-search-not-built",
+      "summary": "The prototype's archive results state (rows from the archive instead of Visibility) is not built: the design draws no control that starts an archive search, so archival.workflow-search is never requested."
+    },
+    {
+      "id": "executions-example-captions-read-real-data",
+      "summary": "The prototype's 'Example rows' captions for a schedule, a deployment version and unfiltered attributes are sample-only. The app keeps the sentence that is true of a real server (the runs a schedule started, the open runs still pinned to a version read from the rows' own builds) and drops the sample clause; a clause on an attribute the namespace does not report shows the typed filter's warning instead."
+    },
+    {
+      "id": "executions-workflow-id-links-the-run",
+      "summary": "The Workflow ID cell links to the run, as the Run cell does. The prototype links a continuing workflow to its chain page, but that rule needs workflow.trace (one read per row) and the chain page, which belong to milestone M2-C; Executions does not read a trace per row to decide the link, so M2-C adds the rule where the chain page exists."
+    },
+    {
+      "id": "executions-standalone-segments-from-counts",
+      "summary": "The Standalone activities and Nexus operations segments list the first page of what exists (standalone-activity.list and standalone-nexus.list) as a table with the workflow table's columns and states, and the segment label carries the count from the count operation; the shared empty state shows when none exist. When the server does not enable the feature the page says the prototype's own words, 'Standalone Nexus operations are a separately enabled server feature', as the title of an info callout, and then that nothing is listed because this server has not enabled it; the prototype's second sentence, 'On this server none exist yet', is not said, because a server that has not enabled the feature cannot know that none exist. The saved views bar, the headline count, the search box and the attribute filter describe workflows and are not drawn on those segments. The prototype shows one fixed sentence. Only the first page is read, and the pager line under the table, the same line the workflow table has, says how many exist."
+    },
+    {
+      "id": "executions-no-results-uses-the-empty-state",
+      "summary": "A query that matches no runs shows Cinder's EmptyState in the content column with the one Clear filters action, under the filter that is still on the page; the prototype keeps the table's header row above a 'Showing 0 of 0 runs' line. An empty list is framed as an empty state, never a bare table header."
+    },
+    {
+      "id": "executions-start-field-errors-name-the-label",
+      "summary": "A start argument the manifest rejects is named by its field label ('Order ID must match ^ord-[0-9]+$') and does not repeat 'Nothing was sent.' under every field; the prototype writes the argument key and the caveat under each field. The dialog sends no request while any field is rejected, and the caveat is not repeated. A field's 'Matches <pattern>' hint gives way to the error that names the same pattern, so the rule is said once per field."
+    },
+    {
+      "id": "executions-server-rejection-is-a-callout",
+      "summary": "For a query the server rejects, the prototype shows only the typed filter's own inline validation message. The app shows a danger Callout under the filter: a plain sentence first (no rows are shown, the query is still in the filter), then the server's words started with a capital, then the code as a monospace suffix, and keeps the typed query in the field so it can be corrected and sent again with Enter."
+    },
+    {
+      "id": "executions-start-sent-names-the-request",
+      "summary": "The Start request sent Callout names the workflow type, task queue and workflow ID in monospace, says whether the arguments were checked against the manifest, and links to the command journal and to the runs with that workflow ID; the prototype's sentence is a fixed sample ending 'Example: nothing was started.'"
+    },
+    {
+      "id": "executions-start-workflow-id-hint-says-where-it-comes-from",
+      "summary": "The Workflow ID hint reads 'Leave it empty and one is generated from the type' where the prototype says the server generates one, because the dialog itself builds the id from the workflow type and a short request id before it sends the start."
+    },
+    {
+      "id": "executions-select-all-is-a-row-on-phones",
+      "summary": "On a phone the stacked cards have no header row, so select-all is a checkbox row above the cards ('Select all N runs shown') instead of the header cell the prototype's wide table uses; the prototype's stacked row cannot be selected at all in its own phone capture. The selection checkbox sits at the trailing edge of the title line."
+    },
+    {
+      "id": "executions-headline-count-follows-the-read",
+      "summary": "The headline count (N of M match) and the Workflows segment count describe the list that was read. They are blank while the rows load, after a failed read, and on the standalone segments, and the Workflows segment shows the number of runs the query matched, with the namespace total in the headline, where the prototype shows fixed sample numbers. The headline line keeps its height so the count arriving moves nothing."
+    },
+    {
+      "id": "executions-filter-placeholder-is-short",
+      "summary": "The query field's placeholder reads 'Filter with a Visibility query' where the prototype writes an example query, which the field cuts mid-word. Save as view stays disabled until a query is typed and the sentence under the view menu says so; the prototype keeps it enabled."
+    },
+    {
+      "id": "attention-namespace-description-from-server",
+      "summary": "The line under the namespace name on Attention is the description the namespace itself carries (namespace.describe) and is left out when it has none, where the prototype writes 'Local development server' for the default namespace."
+    },
+    {
+      "id": "attention-ages-come-from-responses",
+      "summary": "Each row's right edge is worded from a time in its own response: the stuck queue row reads 'Oldest 14 min' (its backlog age) where the prototype reads 'Now', the Visibility row reads 'Visibility, just now' right after the count arrives where the prototype shows '2 min', and the schedule time is the start of its latest failed run in the viewer's local 12-hour time."
+    },
+    {
+      "id": "attention-task-issues-example-count-removed",
+      "summary": "The task-issues view line reads 'No window. Open runs with a task problem the server reports.' without the prototype's 'an example count of 2', because the page does not count it, and it is two sentences where the prototype runs them on with commas."
+    },
+    {
+      "id": "attention-calm-copy-has-no-example-sentence",
+      "summary": "The calm state reads 'No failed runs in the last day, no stuck task queues, and no rollouts or batches waiting on you.' without the prototype's 'Example: the captured runs all live in default.' sentence."
+    },
+    {
+      "id": "attention-source-failure-and-reading-states",
+      "summary": "Attention adds a warning Callout that names a source that could not be read, as a sentence with its code after it (so a failed read is never counted as zero), with a Read again button. The prototype draws no such state."
+    },
+    {
+      "id": "attention-enrichment-shows-first-twenty",
+      "summary": "The exact-Run details table shows up to the first 20 rows the view run describes, from the real page, where the prototype's sample shows 6, and its caption says 'the first N of M' when the page held more."
+    },
+    {
+      "id": "project-status-times-are-local",
+      "summary": "Project status shows every read time as a local 12-hour time with seconds and no zone (for example 9:45:03 PM) where the prototype prints UTC with milliseconds, to follow the house rule for times."
+    },
+    {
+      "id": "project-status-choices-from-the-namespace",
+      "summary": "The Task Queues and Exact Runs offered under What to sample come from the namespace: the queues its workers report (worker.list) and its twelve most recent runs, where the prototype lists sample queues and runs. Task Queues cannot be listed, so a queue with no workers is not offered. The first three queues and five runs are picked for the first snapshot, which is taken when the page opens."
+    },
+    {
+      "id": "project-status-found-text-from-the-diagnosis",
+      "summary": "What each Task Queue and Run found is worded from the real diagnosis and describe answers (the diagnosis summary, its poller count and backlog, the run's status, type and close time) where the prototype prints sample sentences."
+    },
+    {
+      "id": "project-status-description-drops-examples",
+      "summary": "The description reads 'Namespace default. One snapshot of the connection, the Task Queues you pick and the exact Runs you pick.' without the prototype's trailing 'Examples.', and the caption under the picks drops the sentence about the example scenario."
+    },
+    {
+      "id": "project-status-snapshot-failure-callout",
+      "summary": "When connection.status itself fails (not one of its children), a warning Callout names the code and offers Try again. The prototype only draws children failing."
+    },
+    {
+      "id": "attention-namespace-title-is-monospace",
+      "summary": "The page title on Attention, the namespace name, is set in the monospace face at the heading's own size, where the prototype sets it in the proportional face, because the interface prints every identifier in monospace."
+    },
+    {
+      "id": "attention-view-captions-said-once",
+      "summary": "The caption under the Look closer toggle reads 'Looking closer reads the first 20 rows of the view, each as its own exact Run.' and the caption under the exact-Run details table reads 'The first N of M rows of the view, each read as its own exact Run, so one can be refused without hiding the others.' once each, where the prototype's single sentence is longer and repeats what the table already shows."
+    },
+    {
+      "id": "attention-identifiers-in-rows-are-monospace",
+      "summary": "A queue, schedule, deployment build or batch name inside a row's sentence is monospace (Task queue billing, Batch terminate-stuck-approvals), where the prototype sets the whole sentence in the proportional face."
+    },
+    {
+      "id": "project-status-errors-read-sentence-first",
+      "summary": "A child that did not answer reads as a plain sentence first with its raw code after it as a small monospace suffix (The read ran out of time. DEADLINE_EXCEEDED), where the prototype puts the code first and adds a second sentence, 'Nothing is known about this queue from this snapshot', to every failed row. The Unavailable badge already says it."
+    },
+    {
+      "id": "project-status-caveats-said-once",
+      "summary": "The notice about repeated snapshots, the line under the snapshot headline, the Connection callouts and the What to sample description each say their caveat once and shorter than the prototype's text, which repeated that each read has its own time and that the page is a set of near observations. The footnote under Take a new snapshot is not drawn: the Task Queues come from the namespace's workers is said in the What to sample description, and the permission caveat is already said by each FORBIDDEN row."
+    },
+    {
+      "id": "project-status-identifiers-are-monospace",
+      "summary": "Task Queue names and workflow IDs in the What to sample choices, and the namespace in the description, are monospace, where the prototype sets them in the proportional face."
+    },
+    {
+      "id": "project-status-no-selection-lines",
+      "summary": "With nothing picked, the Task Queues and Runs sections draw one plain sentence each, left-aligned under their heading, and each names the next step: pick one below. They are not empty collections, and Cinder's EmptyState is a centred block with an icon and a button, which the owner's rule keeps off the page (see attention-calm-state-is-centred), so a sentence is used. The prototype's second sentence, that the snapshot still reports the connection and any Runs, is not shown, because the page already says the connection is reported."
+    },
+    {
+      "id": "attention-calm-state-is-centred",
+      "summary": "The calm state, 'Nothing needs you in <namespace>', is Cinder's EmptyState, as every empty list in this app is: its icon, title and sentence are centred on the content column's middle, and the 'See every execution' button sits at the right end of a 60-character row under them, so it is centred under neither the text nor the left edge. The owner's rule puts an empty state on the left edge. EmptyState has no alignment prop and fixes both, so the fix belongs in Cinder and the state is not worked around here. The prototype's calm view is centred too. Cinder change needed: an EmptyState that is start-aligned with its action under the text. It is a request for the coordinator to file in COR against Cinder; this page does not wrap or restyle the component to get there."
+    },
+    {
+      "id": "attention-view-rows-say-built-in-once",
+      "summary": "The Views rows do not each begin 'Built in, read-only' as the prototype's do. The section description says once that built-in views are read-only, a saved view's row begins 'Saved here.', and a built-in row says only its window and what it holds. When no views directory is configured the section has no description at all, because its callout says the views are not there."
+    },
+    {
+      "id": "project-status-snapshot-time-shown-once",
+      "summary": "The Task Queues and Runs tables have no 'Time of read' column and the callouts carry no time, where the prototype prints a time on every row and the plan says partial answers carry 'per-child time or error'. Each row carries its error, which is the part that differs. The reads of one snapshot all happen within a few hundred milliseconds, so the per-row times differ by milliseconds and would print an almost identical value on every row, which the owner's rule against repeating a value on every row rules out. The line under the headline says once when the snapshot started and finished, and every read happened inside that window."
+    },
+    {
+      "id": "project-status-result-is-in-what-it-found",
+      "summary": "The Task Queues and Runs tables have no Result column, where the prototype prints Observed or Unavailable on every row. An answered row says what it found, and a row that did not answer says so with an Unavailable badge before its sentence and code."
+    },
+    {
+      "id": "project-status-one-snapshot-button-after-the-picks",
+      "summary": "Project status has one button that takes a snapshot, Take a new snapshot, directly under the picks it uses, where the prototype also draws a primary Refresh snapshot in the page header that does the same thing. The two Task Queues and Exact Runs groups are stacked on one left edge and not in two side-by-side columns, a group with nothing to pick says why and what to do, and the picks' descriptions drop the counts the Task Queues and Runs sections already say."
+    },
+    {
+      "id": "project-status-choices-say-shared-status-once",
+      "summary": "A Run choice is labelled with its workflow ID alone, where the prototype adds the status to every label ('run-1, Completed'). When every offered Run has the same status the group's description says so once, and a status shows under a choice only where Runs differ."
+    },
+    {
+      "id": "project-status-doctor-verdict-in-description",
+      "summary": "The Connection section has no Healthy or Failed badge line above its table. Its description carries the verdict in a sentence said from what the checks actually reported (failed checks named first, then how many passed and how many were skipped and so did not fail), so the section's first line shares the heading's edge and gap like every other section. Before the checks have answered it says what Doctor will check. The prototype writes 'Healthy. Observed …, every check that ran passed' under a badge; this line carries no observed time, which the prototype's line does."
+    },
+    {
+      "id": "project-status-snapshot-tone-has-three-readings",
+      "summary": "The snapshot headline's status dot reads online when every read answered, warning when a read or check failed, danger when nothing answered, and neutral when only the host's doctor configuration is missing, which the page says is not a failure. The prototype draws one warning tone for all three non-answering states."
+    },
+    {
+      "id": "attention-enrichment-column-is-details",
+      "summary": "The enriched table's third column is headed 'Details' where the prototype writes 'Exact-Run details'. The longer label wraps to two lines in the stacked phone rows and again in the 1280px table; the table's caption still says the rows are exact-Run details. The Type column is monospace, as the same identifier is on Project status."
+    },
+    {
+      "id": "project-status-all-failed-says-it-once",
+      "summary": "When every row of the Task Queues or Runs table failed with the same code (two rows or more), a warning callout under the section heading says so once with the sentence and the code, and the table lists only the names that were asked about. The prototype prints the same sentence and code on every row, and the phone prints the 'What it found' label above each. A table where the rows failed differently, or where one answered, keeps a sentence and code per row."
+    },
+    {
+      "id": "project-status-snapshot-label-names-the-reason",
+      "summary": "The label beside the snapshot's number carries the reason for a tone the headline cannot give: 'Snapshot 1, a check failed' when every read answered and a doctor check failed, and 'Snapshot 1, no doctor handler' when only the doctor read needed host configuration. The prototype shows the number alone with an amber dot."
+    },
+    {
+      "id": "attention-views-description-is-one-line",
+      "summary": "The Views section description reads 'Saved Visibility queries. Open one to run it. Built-in views are read-only.' on one line at 1280px, where the prototype's sentence is longer and the first draft of this page wrapped it to an orphan."
+    },
+    {
+      "id": "workflow-chain-description-not-shipped",
+      "summary": "The page header has no description line. The prototype describes the sample account entity ('An account entity that continues as new after each batch of deposits'); a workflow id carries no description, and the Runs, newest first heading below already says what the page lists, so a line of our own would repeat it."
+    },
+    {
+      "id": "workflow-chain-build-reasons-not-derived",
+      "summary": "The runs on the rail carry no Kept its pin, Upgraded or Ramped badge and no sentence about why a run is on its build. The prototype draws them for sample runs; the reads the page makes (workflow.describe, workflow.trace, workflow.search) do not say whether a run kept a pin, upgraded or was ramped, so the shipped rail shows the build and the separator where it changed."
+    },
+    {
+      "id": "workflow-chain-sample-copy-removed",
+      "summary": "The sample-only copy is not shipped: the 'Builds are an example' caption under Runs, the Example parent and child row at the end of the relations table and the caption that explains it. The relations table lists only the edges the trace returned, with one caption saying where a successor and a parent and child relation are read from."
+    },
+    {
+      "id": "workflow-chain-states-from-the-read",
+      "summary": "The page says what each read established where the prototype draws sample runs only: a neutral callout when earlier runs aged out of retention, a line under a run whose description was not found, refused or whose workflow task has not completed, a line when the trace could not be read, and a warning when Visibility could not list the runs. The runs and the trace still draw as in the prototype."
+    },
+    {
+      "id": "workflow-chain-rail-follows-the-read",
+      "summary": "The rail's Runs value names the earlier runs' statuses when they are not all Continued as new, Events across all runs says how many runs report a count when some do not, and the Build changes and Builds rows are absent for a chain that reported no build. The prototype's sample chain always shows the same three values."
+    },
+    {
+      "id": "workflow-chain-identifiers-monospace",
+      "summary": "The workflow id in the page heading and each run's title on the rail (the word Run and its shortened id) are set in monospace, and the run id in each Established by cell is monospace too. The prototype sets them in the proportional face; the owner's rule is that every identifier the UI prints is monospace, and Cinder's Timeline takes the entry title as one string, so the word Run is monospace with its id."
+    },
+    {
+      "id": "workflow-chain-loading-heading-is-the-id",
+      "summary": "While the chain is read the heading is the workflow id, which the route already carries, where the prototype's loading state heads the page 'Workflow chain'. The placeholders below it are the prototype's: two description lines and two cards."
+    },
+    {
+      "id": "workflow-chain-not-found-state",
+      "summary": "A workflow id with no run shows an empty state on the page's left edge ('No workflow with this id', a sentence naming the namespace in monospace, and an Open Executions button beneath it; the id is the page heading, so the sentence does not repeat it). The prototype draws no such state for this route; the page would otherwise show an empty chain."
+    },
+    {
+      "id": "workflow-chain-says-each-thing-once",
+      "summary": "The runs on the rail do not repeat what is the same on every row: earlier runs carry no Continued as new badge when the rail's Runs value already says each one but the last continued as new, and no run carries a Closed by Event line, because the relations table names the Event that established each edge. A trace that could not be read says so once in its callout, not as Not inspected under every run. The runs not inspected, the runs cut off at the event limit and the runs whose History aged out are counted once, in the trace and retention callouts, and no run line repeats them; the complete callout does not repeat the limits the Trace limits select shows. The prototype repeats these on every sample run."
+    },
+    {
+      "id": "workflow-chain-relation-column-only-when-it-differs",
+      "summary": "When every edge is the same relation the relations table hides its Relation column where it is a table, and its footnote names that relation once; stacked on a phone each row keeps Successor as its title above the From run, To run and Established by labels, as the prototype draws it. The prototype's wide column reads Successor on every row. A chain that holds both a successor and a parent and child relation shows the column at every width."
+    },
+    {
+      "id": "workflow-chain-open-chain-trace-callout",
+      "summary": "While the newest run is still open the neutral trace callout reads 'The trace read every run so far' and says a later Event can add a relation, where a closed chain's reads 'The trace is complete'. The prototype lists a running chain only as a note."
+    },
+    {
+      "id": "standalone-delete-offered-only-when-closed",
+      "summary": "On a retrying activity the prototype draws Review delete enabled beside Review cancel, Review terminate and Review reset. Here Review delete is disabled while the activity is open, with a line under the header that says an open activity cannot be deleted and to cancel or terminate it first, and a closed activity disables the other three with the matching line. The host's plan refuses a delete of an open run and a cancel, terminate or reset of a closed one, and the prototype's own Nexus page already draws the closed case this way."
+    },
+    {
+      "id": "standalone-next-attempt-shown-as-a-time",
+      "summary": "The retrying focal value and the result placeholder read 'Attempt 3 of 5 starts at 9:34 PM' where the prototype counts down 'starts in 8 s'. A page that reads the activity once has no countdown it can keep true, so it names the time Temporal reports as the next attempt, in the viewer's local 12-hour time, with the date when that is not today."
+    },
+    {
+      "id": "standalone-attempts-list-last-failure-only",
+      "summary": "Attempts lists the one failed attempt Temporal still reports, and the attempt that is running, with a line under the list saying Temporal keeps the last failed attempt and not one record for each. The prototype draws attempts 1 and 2 as two rows."
+    },
+    {
+      "id": "standalone-started-names-its-day",
+      "summary": "The Started row reads 'Today at 9:31 PM' when the activity was scheduled today and 'Nov 20 at 9:31 PM' on another day, where the prototype always says Today."
+    },
+    {
+      "id": "standalone-run-id-row-added",
+      "summary": "The details rail of both standalone pages ends with a Run ID row, in code, and each plan review gains the same Run ID row after Resource, with its State row labelled State you reviewed. The prototype draws no run id and labels the state State, but a review acts on one run of an id that can be started again, and the review states which state of that run it saw, so the identity stays exact."
+    },
+    {
+      "id": "standalone-states-beyond-the-drawn-ones",
+      "summary": "The prototype draws a retrying activity and a completed Nexus operation. The other states a real activity or operation can be in (waiting for a worker, running, paused, failed, canceled, terminated, timed out; scheduled, running, backing off, blocked, failed) use the same layout with the focal value, caution and enabled actions the data names, an open Nexus operation reads Review cancel and Review terminate where the completed one reads a disabled Cancel and Terminate, and a result that failed or could not be read, or a payload that is not plain text, is a card shaped like the prototype's Not yet card."
+    },
+    {
+      "id": "standalone-nexus-handler-start-not-recorded",
+      "summary": "History lists Scheduled, a failed attempt and the close, with no 'Handler started the operation' row, because Temporal reports no time for it. A line under the list says so."
+    },
+    {
+      "id": "standalone-nexus-task-queue-not-reported",
+      "summary": "The details rail of a standalone Nexus operation has no Task queue row. The operation names its endpoint, service and operation and no task queue, and the page does not invent one."
+    },
+    {
+      "id": "standalone-nexus-endpoint-links-to-the-list",
+      "summary": "The Endpoint row links to the Nexus endpoints list, not to that endpoint's detail as the prototype does. The operation names its endpoint by name, and the detail address takes an endpoint id, so a link to the detail would be a guess."
+    },
+    {
+      "id": "standalone-gate-states-not-drawn",
+      "summary": "The prototype names, but does not draw, the state where the server does not enable standalone activities or standalone Nexus operations. Each page keeps its heading and description, and shows the host's capability reason in the band every other page uses for a refusal, so the feature is named once by the description and the reason says what to do."
+    },
+    {
+      "id": "standalone-touch-action-rows-sit-44px-apart",
+      "summary": "On a touch screen the header actions of the standalone pages that wrap onto a second row sit 20px apart (24px buttons, a 44px pitch) where the prototype wraps them 8px apart, so the 44px touch region around each button does not overlap its neighbour's. The prototype's 390 wrap puts Review delete on its own line with the same short gap."
+    },
+    {
+      "id": "standalone-loading-reserves-the-measured-page",
+      "summary": "While a standalone page is read it draws grey placeholder bars in the shape of a loaded page with a short payload: the spotlight, the attempts bar, the Input and result heading over two cards side by side (stacked on a phone), the list heading over its first row, and the details rail. The header keeps its real heading and the same action buttons, disabled, with an invisible status word under a bar and, on a Nexus page, a bar where the endpoint's name will be. The prototype draws no loading state. A payload longer or shorter than the stub's, or a list of another length, changes the page's height below the placeholder and never above it."
+    },
+    {
+      "id": "standalone-empty-list-is-an-empty-state",
+      "summary": "A standalone activity with no failed attempt, or a Nexus operation with no schedule time, shows Cinder's empty state under the Attempts or History heading, centred in the content column as every empty state in this app is (Cinder gives it no left-aligned variant, and Executions, Nexus endpoints and the journal draw it the same way), with one sentence saying what Temporal has not reported and no button, because there is nothing to do about a list of past events. Neither uses the success check or any disc. The prototype draws both lists with entries and has no empty variant."
+    },
+    {
+      "id": "standalone-identifiers-are-monospace",
+      "summary": "The activity or operation id in the page title, and the endpoint named in a Nexus page's description, are set in the monospace face. The prototype sets them in the proportional heading and body face. The owner's rule is that every identifier the page prints is monospace; an identifier that Cinder takes as a plain string (a plan step's detail line) stays proportional."
+    },
+    {
+      "id": "standalone-review-effects-name-what-temporal-does",
+      "summary": "The plan review's effect lines name what Temporal does (a running attempt learns of a cancellation at its next heartbeat and can still finish; terminate closes the activity at once without telling a running attempt), and its last step reads 'Temporal shows the activity as Canceled' where the prototype's sample reads 'Temporal shows a cancellation request on resize-image-42' and a shorter effect line. The apply button, the title ('Request cancellation of' and the id in monospace), the Resource row that says what the id is, and the sentence-first shape match the prototype."
+    },
+    {
+      "id": "standalone-nexus-closed-actions-keep-their-review-labels",
+      "summary": "On a closed standalone Nexus operation the Cancel and Terminate buttons read 'Review cancel' and 'Review terminate', disabled, where the prototype draws 'Cancel' and 'Terminate'. The labels are the same while the page loads and after it answers, so the header's buttons keep their words and widths when the data arrives."
+    },
+    {
+      "id": "standalone-plan-only-note-names-the-call-in-monospace",
+      "summary": "On a host that runs an action only from a reviewed plan, the callout's title is 'Plan-only on this host' and the call it is about is named in monospace in its body, where the prototype draws the apply button, 'Run it directly' and a monospace line instead of a callout. 'Run it directly' appears when the host also runs the action directly, which the visual specs capture as 'cancel review with a direct path'."
+    },
+    {
+      "id": "project-status-check-names-are-proportional",
+      "summary": "In the Connection checks table the check names (Connectivity, TLS, Authentication, Namespace, Codec) are set in the table's proportional text, not monospace: they are labels the page writes, not identifiers a person copies. Accepted by the cold review."
+    },
+    {
+      "id": "executions-phone-selection-checkbox-at-row-end",
+      "summary": "On a phone each stacked Executions row keeps its selection checkbox at the row's end, on the title's line, with a 16px end inset that holds the checkbox's 44px touch target inside the table's clip. The prototype puts the checkbox on its own line under the title at the row's start. Row titles start at the page heading's edge in both."
+    },
+    {
+      "id": "standalone-actions-sit-in-the-header-top-right",
+      "summary": "On the standalone activity and Nexus operation pages the actions sit at the top right of the page header, matching Start workflow and Refresh snapshot on the other pages. Accepted by the cold review."
+    },
+    {
+      "id": "namespaces-paused-run-state-is-a-run-page-state",
+      "summary": "Prototype version 29.3's route notes for Namespaces list 'A paused run, whose Pause row is Resume' as a state of the page, but the Namespaces page draws no run and no Pause row. The state is the run pages' (Now and Actions), where milestone 3 builds and tests it. Recorded as a departure so the row is not silently dropped."
+    },
+    {
+      "id": "run-now-closed-rail-offers-no-version-change",
+      "summary": "A closed run's Now rail never offers `Change the version`, and a closed run has no task queue group. Prototype v29.3 draws the link on a closed run, which Actions contradicts (a closed run's version cannot change). The owner's reviewer set this as an acceptance criterion when approving v29.3."
+    },
+    {
+      "id": "run-header-phone-trail-on-two-lines",
+      "summary": "At phone width the breadcrumb trail is the back link and the run's label on two lines, not one. Prototype v29.3 draws them on one line with no separator, so they read as one string (a reviewer finding); the owner's reviewer set the separation as an acceptance criterion."
+    },
+    {
+      "id": "run-now-follows-live-with-a-status-line",
+      "summary": "An open run says `Following new events` as a status line above its chart while the History is followed, and the page says so when a gap or a failure stops the following. Prototype v29.3 has no live connection to report, so it draws no such line."
+    },
+    {
+      "id": "run-now-reset-note-has-no-capture",
+      "summary": "The state of a run that was reset lists the new run, but prototype v29.3 draws no capture of it. The page draws a neutral note, `This run was reset`, with a link to the run that carries on from it, from `workflowExtendedInfo.resetRunId` in the description, and nothing for a run that was not reset."
+    },
+    {
+      "id": "run-now-versioning-follows-the-description",
+      "summary": "The versioning rail is derived from `workflow.describe` and shows only what it reports: a Build row when the behavior is not reported, an Override row only when there is one (with who set it when the description says), and `This run reports no worker versioning` when there is none. Prototype v29.3 draws a deployment and a pinned build for every run."
+    },
+    {
+      "id": "run-now-identifiers-follow-the-read",
+      "summary": "The headline names an Activity by the type its scheduling Event carries (monospace), and falls back to its id; the pending list, the cited events and the source line come from `workflow.explain` and the History this page read, so counts, ids and elapsed times are the run's own. Prototype v29.3 draws the sample's names."
+    },
+    {
+      "id": "timeline-marker-column-is-cinders-inset",
+      "summary": "A Timeline (the workflow chain's runs, the command journal) draws a marker column that insets the text 36-41px from the page's left edge, so rule R2 (leading edges share the heading's) does not hold inside it. Cinder owns the column and the budget for overrides is full, so the inset is an accepted departure, recorded 2026-11-26 and listed as a Cinder-side issue (cinder-issues draft 4). The rhythm guard's R2 does not measure inside a Timeline, a description list, a table or a field group for this reason; this entry is the record of that exemption."
+    },
+    {
+      "id": "run-history-kind-badges-are-neutral",
+      "summary": "The Kind badges of the History log (Workflow, Activity, Timer, Child, Message, SDK, Task) are all neutral. Prototype v29.3 gives each family its own tone (activity info, timer warning, child success, message accent), which the timeline lens needs and the log does not: in the log colour is for outcome only, carried by the Type column's badge. The owner's reviewer set this as an acceptance criterion when approving v29.3."
+    },
+    {
+      "id": "run-history-shows-every-event-by-default",
+      "summary": "The History log shows every event, workflow tasks included, drawn quiet, with a `Workflow tasks` switch that folds them away. Prototype v29.3 folds workflow tasks away by default. The placeholder draws one row for each event the run's description says it holds, up to the first page, and the loaded log has exactly those rows, so nothing moves when the events arrive; a default that hides a count the description cannot give would not hold that."
+    },
+    {
+      "id": "run-history-reads-the-events-it-is-given",
+      "summary": "Each row's summary, each identifier in it (activity names, timer ids, signal names, child workflow ids) and the times come from the events the page read, an identifier in monospace; an activity that starts or closes is named from the event that scheduled it. Prototype v29.3 draws the sample's summaries, and a worker's identity shortened by a pattern over its sample."
+    },
+    {
+      "id": "run-history-gap-and-follow-failure-are-said",
+      "summary": "A gap in the History is said once for each fact: a warning says a page of History could not be read, a break row in the log (or, in the timeline lens, the warning) names the missing event numbers, and the connection line says only whether new events are followed. A follow that fails says so with its code after it. The connection indicator says `Not following new events` (an open run with a gap), `New events are no longer followed`, `The run has closed` or `Closed after <duration>` (a closed run keeps saying it closed, gap or not). Prototype v29.3's History draws only live or closed, because it has no gap and no failing connection to draw."
+    },
+    {
+      "id": "run-history-reset-is-named-by-the-continuing-event",
+      "summary": "The prototype's reset state is drawn on History as the event panel's `Continued as` link, which the page draws from the event that records the next run (continued as new, and a retry or cron run). A reset's new run is not an event of the run that was reset, so History does not name it; the Now page does, from `resetRunId` in the description, and the run-now spec holds it."
+    },
+    {
+      "id": "run-history-unreadable-events-say-why",
+      "summary": "When the History cannot be read the page draws the capability reason the refusal names (or the failure as a sentence with its code after it) in place of the log, under the run's frame. Prototype v29.3's History draws no unreadable state, because it has no controls that a host could hold back."
+    },
+    {
+      "id": "run-failure-chain-drawn-by-the-page",
+      "summary": "The chain of layers that wrapped the root cause is an ordered list with a dot and a line drawn by the page, not Cinder's `Timeline`. Prototype v29.3 uses `Timeline` and hides the empty time cell it draws with a `:global` rule, which the override ceiling does not allow; the Timeline's marker-column inset also puts the text 36px in from the page edge. Cinder gap recorded in `cinder-changes.md` (timeline-item.svelte, line 158)."
+    },
+    {
+      "id": "run-failure-retry-line-is-its-own-line",
+      "summary": "Whether the root cause could have been retried is a line of its own under `Raised inside ...`, in the shorter words `Retryable; its retries ran out.` (or `Retryable.`, or a `Non-retryable` badge), where the prototype puts a longer sentence or the badge in the same paragraph. One line whichever it is, so the placeholder holds the loaded height at 390; the sentence is drawn only for an application failure."
+    },
+    {
+      "id": "run-failure-layer-names-workflow-only-for-a-child",
+      "summary": "A layer names its workflow only when the workflow is not this run's (a layer inside a child workflow is named in the root cause's sentence and links to the child). The prototype prints `Workflow <id>` under every layer, which says the run's own id (already in the breadcrumbs and the title) once for each layer."
+    },
+    {
+      "id": "run-failure-cited-events-are-more-links",
+      "summary": "A cited event is a `more` link (`Event #13 Activity task started` with a chevron) on a row 44px tall under a touch, with what it says about the layer beside it, where the prototype draws a plain link. `more` is the only Link form with a coarse-pointer hit area, and an inline link in a list is not a sentence. Cinder gap recorded in `cinder-changes.md` (link.css, lines 41 to 77)."
+    },
+    {
+      "id": "run-failure-reads-the-child-history",
+      "summary": "The events a layer inside a child workflow cites come from the child's own History, read once for each child the failure passed through; a child whose History cannot be read is said once, above the chain, and cites nothing. The prototype reads the child's sample run."
+    },
+    {
+      "id": "run-payloads-signal-says-its-kind-once",
+      "summary": "A signal's row says its kind once, in its title (`Signal approve`), and draws no `Signal` badge beside it, because the owner's rule is that each fact is said once per view. The prototype draws both."
+    },
+    {
+      "id": "run-payloads-too-large-follows-a-size-limit",
+      "summary": "A payload over 64 KiB is never drawn inline, whether it was recorded that way or the codec returned it: the callout names its size and links to the event that holds it. The prototype shows that state as one of the example outcomes of decoding."
+    },
+    {
+      "id": "run-payloads-encoded-covers-every-unreadable-encoding",
+      "summary": "A payload in an encoding the page has no reader for, not only an encrypted one, stays encoded until it is decoded on purpose, and its row says `Encoded` (an encrypted one says `Encrypted`). The prototype has one encrypted example."
+    },
+    {
+      "id": "run-payloads-reads-the-history",
+      "summary": "The payloads are found in the run's own History (the workflow's input and result, each activity's input and result, each signal's input), read to its end; the prototype lists them from the sample run. A host without payload operations shows decoding's reason (`not-installed`) in place of the button."
+    },
+    {
+      "id": "run-messages-registered-contract-is-the-manifest",
+      "summary": "The prototype draws `a registered contract` as a fifth source of forms beside the project manifest. The gateway declares handlers through one source, `application.describe`, with one provenance (`project-declared`), so the page cannot tell a registered contract from the manifest and draws one typed source, `Project manifest`, with the file and revision the host reports."
+    },
+    {
+      "id": "run-messages-source-follows-the-reads",
+      "summary": "The prototype's `Where the forms come from` Select is replaced by the reads: the manifest when it declares the workflow type, then the metadata a polling worker reports, then a typed name. The prototype's `updateid`, `repeat` and `source` parameters are not kept."
+    },
+    {
+      "id": "run-messages-seen-in-history-is-observed",
+      "summary": "The prototype advances its pipeline on timers. The page marks `Seen in history` only when the run's newest events (`history.reverse-page`) hold an event newer than the first read that names the signal or carries the Update's ID, and if none shows within eight seconds it drops the step and says it stopped looking."
+    },
+    {
+      "id": "run-messages-receipt-store-is-read",
+      "summary": "The prototype's example Select for what the receipt store holds is replaced by `receipt.inspect-write`, read before an Update is sent and again after it. A prepared or accepted receipt refuses the Update before anything is sent; a host that keeps none says so once."
+    },
+    {
+      "id": "run-messages-query-answer-names-no-worker",
+      "summary": "The prototype says which worker and build answered a Query. The gateway's answer carries the payloads and the server's response and does not name the poller, so the page says when it answered and that Queries leave no event."
+    },
+    {
+      "id": "run-messages-generate-id-beside-send",
+      "summary": "`Generate an ID` is a ghost button beside `Send update`, not a button inside the Update ID field as the prototype draws it, because an input with an interactive trailing control reaches 42px under a touch."
+    },
+    {
+      "id": "run-messages-handler-rows-comfortable",
+      "summary": "Handler rows are Cinder's default density, not the prototype's condensed one, because a condensed row with no description reaches 38px under a touch and the density cannot be chosen by a media query in script."
+    },
+    {
+      "id": "run-messages-placeholder-is-one-block-per-section",
+      "summary": "The placeholder is the loaded page's own markup held inert, with one skeleton over the lines above the composer and one over the composer, where the prototype draws shaped bars. It holds the loaded height; the shape follows the reads as they answer."
+    },
+    {
+      "id": "run-actions-action-rows-comfortable",
+      "summary": "The rows of the list of actions are Cinder's default density, not the prototype's condensed one, because a condensed row reaches under 44px on a touch screen and the density cannot be chosen by a media query in script. The Select the prototype draws on a phone is drawn and shown by the stylesheet, so the first paint is right."
+    },
+    {
+      "id": "run-actions-check-event-beside-field",
+      "summary": "`Check event` is a secondary button under the Event ID field, not a button inside it as the prototype draws it, because an input with an interactive trailing control reaches 42px under a touch."
+    },
+    {
+      "id": "run-actions-reset-points-say-event",
+      "summary": "A reset point reads `Event #3 Workflow task started` where the prototype reads `#3 WorkflowTaskStarted`, and the events around it read `After event #2 workflow task scheduled`, because an Event number always carries the word Event (rule R7) and the gateway names events in words."
+    },
+    {
+      "id": "run-actions-reset-consequences-follow-the-history",
+      "summary": "What the reset keeps and runs again is worked out from the History the page reads (`history.page`), where the prototype reads sample items, and `of N events` is said only once the History was read to its end. A History that fails says what runs again is not known."
+    },
+    {
+      "id": "run-actions-event-lookup-checks-the-history",
+      "summary": "The Event ID check reads the History for a missing event (and says where it ends) and for an event that is not a Workflow Task boundary, then reaches the point through the reset points the host lists, so the choice is always one the host offered."
+    },
+    {
+      "id": "run-actions-builds-come-from-the-deployment",
+      "summary": "The builds of a version change are the run's deployment's own (`deployment.describe`, drained builds left out) and the workers on each build are counted from the task queue's pollers, where the prototype lists sample builds. A run that reports no deployment can only upgrade automatically or clear its override."
+    },
+    {
+      "id": "run-actions-deployment-is-not-a-link",
+      "summary": "The deployment on the Now line is a badge, not the link to Deployments the prototype draws, because a link that stands alone in a row of badges is under 44px on a touch screen and its `more` form does not belong in a row of badges."
+    },
+    {
+      "id": "run-actions-pipeline-draws-its-own-marks",
+      "summary": "The steps of Pause, Resume and the version change are a list drawn by the page in the `Steps` status variant's size, colours and spacing, with a neutral dashed ring that does not turn for a step that will not finish, because Cinder's `Steps` draws a spinner on the first step that is not done and has no such mark. Recorded as a Cinder gap."
+    },
+    {
+      "id": "run-actions-unknown-outcome-stops-two-steps",
+      "summary": "An unknown outcome marks Accepted and the last step with the neutral unknown mark, where the prototype ends on Accepted done and a spinning last step: the answer was lost, so nothing after Dispatched is known. The callout carries the meaning and links the command journal."
+    },
+    {
+      "id": "run-actions-not-seen-yet-is-said",
+      "summary": "A command whose effect Describe did not show while the page looked (six reads in about eight seconds) ends on a neutral `Not seen yet` step, which the prototype, with its timers, never draws."
+    },
+    {
+      "id": "run-actions-action-stays-when-the-run-changes",
+      "summary": "The chosen action stays when the run changes under it, and an open review stays open, where the prototype moves to Reset and closes the review: a termination closes the run it is reviewing, and the review is what reports what the apply did."
+    },
+    {
+      "id": "run-actions-export-names-the-run",
+      "summary": "An export file is named `<workflow id>-<first eight characters of the run id>-history.json` (or `-timeline.json`) and is built from what the gateway answered, where the prototype names `<workflow id>-history.json` from sample data, so two runs of one workflow never share a file name."
+    },
+    {
+      "id": "run-actions-placeholder-is-one-block-per-section",
+      "summary": "The placeholder is the loaded page's own markup held inert, with one skeleton over the list of actions and one over the panel, where the prototype draws shaped bars. It holds the loaded height at every width; the page is drawn only once the reads that decide its shape have answered."
+    },
+    {
+      "id": "schedules-next-run-is-said-once-in-one-sentence",
+      "summary": "Schedule detail says the next run once, as one sentence in the state area (`Next run Nov 21, 02:00 UTC, then Nov 22, 02:00 UTC and Nov 23, 02:00 UTC`) from `schedule.matching-times`, where the prototype says it in the state line and again, in a shorter form, in the rail's Next three. A paused schedule says nothing in the state line and keeps `Would run if resumed` in the rail, and a failing schedule says that it is failing and then its next run, where the prototype's failing line replaces the next run."
+    },
+    {
+      "id": "schedules-list-says-failing-as-its-page-does",
+      "summary": "The Schedules list's State column says Failing for an active schedule whose newest run ended badly, the word the schedule's own header badge says, where the prototype's list says Active beside a Failed last result. A paused schedule says Paused whatever its last run did."
+    },
+    {
+      "id": "schedules-detail-badge-says-failing",
+      "summary": "A failing schedule's badge beside its title says Failing in place of Active (a failing schedule is still active, and the state line keeps the sentence that says why), where the prototype draws Active and says the failure only in the line under the title, so the one fact is not said in two places with two words."
+    },
+    {
+      "id": "schedules-paused-change-time-is-said-once",
+      "summary": "A paused schedule says when it last changed in its state line and not again in the rail, where the prototype's rail repeats the time."
+    },
+    {
+      "id": "batches-finished-meter-label-carries-the-failed-count",
+      "summary": "A finished batch's meter says how it went in its own label (No failures, or the failed count) and draws no failed-count badge beside it, where the plan says failed count badge; a running job still draws the badge, because Cinder's Meter draws a label only for a verdict (gap-meter-label)."
+    },
+    {
+      "id": "batches-stacked-progress-tracks-are-one-length",
+      "summary": "While the batch list is stacked, every row's progress meter has the same track length (14rem, never more than the row), where the prototype sizes the track by its content (a minimum of 8rem), so one row's bar was longer than the next and the bar's length could not be compared."
+    },
+    {
+      "id": "schedules-update-conflict-is-the-stale-plan-conflict",
+      "summary": "The design row for an update rejected because the conflict token is stale has no control here, because `schedule.update` and its form are not built (no designed form). The nearest built path is a plan whose reviewed schedule changed before apply: the apply is refused with CONFLICT, the page says so, sends nothing more and offers Prepare a new plan, held by the spec `a plan whose reviewed schedule changed before apply says so and sends nothing more`."
+    },
+    {
+      "id": "schedules-recent-runs-are-a-list-on-the-heading-edge",
+      "summary": "Recent runs are a list of whole-row links the kit draws, a finger tall, with the run's text on the heading's edge. The prototype uses Cinder's StackedListItem, which insets its text 16px from the heading (310 against 294 in the design review), which the stacked-row edge guard fails."
+    },
+    {
+      "id": "schedules-when-reads-the-spec-temporal-returns",
+      "summary": "The When column and the page description are read from the spec Temporal returns: an interval (`Every hour`), a cron string, a daily, hourly, monthly or quarterly calendar at its time, and `On a calendar` for any other calendar, where the prototype's short forms (`Hourly at :15`) are sample text. Last result and Next come from the listing's own recent and future actions."
+    },
+    {
+      "id": "schedules-backfill-takes-three-days-at-most",
+      "summary": "The backfill form starts on the last 24 hours and refuses a window of more than three days, because the gateway takes one to three windows of at most 24 hours; the prototype's sample window is six days. A longer window is refused in the form with its reason and nothing is prepared."
+    },
+    {
+      "id": "schedules-backfill-progress-counts-listed-runs",
+      "summary": "After a backfill applies, `Backfill running` counts the runs Temporal lists whose due time is inside the window, against the plan's estimate, and the page reads the schedule again every five seconds for ten minutes. Temporal lists only its last ten actions, so a larger backfill shows at most ten started; the prototype's count is sample state."
+    },
+    {
+      "id": "schedules-direct-commands-say-what-they-did",
+      "summary": "On a host that allows direct commands, Trigger now, Pause and Resume send `schedule.patch` at once and a line under the header says what was sent, or why it was not applied, where the prototype's buttons do nothing and say nothing. A host that requires a plan opens a review for each, with no direct path."
+    },
+    {
+      "id": "pause-resume-and-stop-carry-a-fixed-note",
+      "summary": "`schedule.patch` pause and resume need a note and `batch.stop` needs a reason, and the design draws no field for either, so each sends the words `Paused from the Temporal UI`, `Resumed from the Temporal UI` or `Stopped from the Temporal UI`, as the standalone activity's cancel and terminate do."
+    },
+    {
+      "id": "batches-selection-from-executions-is-a-query",
+      "summary": "Runs selected in Executions arrive as workflow ids, and an exact `batch.start` target needs run ids too, so the form asks the host to freeze `WorkflowId IN (...) AND ExecutionStatus = 'Running'`. A selected run that has closed is left out, because Terminate and Cancel act on open runs. The count and the `Change the selection` link are the prototype's."
+    },
+    {
+      "id": "batches-list-describes-each-job",
+      "summary": "The batch list reads `batch.describe` for each of its first 25 jobs, four at a time, for the operation and the progress the listing does not carry, and a row holds the shape of its progress while that read is out. The prototype's list is sample rows."
+    },
+    {
+      "id": "batches-rate-is-fixed",
+      "summary": "Every `batch.start` asks for 10 operations a second, because the contract requires a rate and the design draws no field for one."
+    },
+    {
+      "id": "batches-write-receipt-sits-under-the-facts",
+      "summary": "The write receipt is a collapsible under the batch's facts in one column, where the prototype's rail beside them held it, so it sits under the facts and the page has no rail. Its content is what the host's receipt store holds, from `receipt.inspect-write`, and the prototype's example control is not shipped."
+    },
+    {
+      "id": "batches-stopping-is-this-tabs-memory",
+      "summary": "A job this tab asked to stop reads Stopping, on the page and in the list, until Temporal reports it finished; a reload forgets it and the job reads as Temporal reports it. The prototype keeps the state in its sample."
+    },
+    {
+      "id": "batches-start-opener-is-left-out-of-an-empty-list",
+      "summary": "An empty batch list shows its empty state and that state's Start a batch action, and the header does not draw the same opener beside it, where the prototype hides the header's opener only in its empty example."
+    },
+    {
+      "id": "task-queue-diagnosis-is-one-wait",
+      "summary": "The diagnosis is one request that takes both samples, so the page says one wait (`Reading the queue`, or `Reading two samples N ms apart`) where the prototype shows `Reading sample 0` and then a wait; the gateway reports no phase between the samples."
+    },
+    {
+      "id": "task-queue-fleet-has-no-current-count",
+      "summary": "The gateway reads the fleet only inside `worker-fleet.prepare`, so the page cannot say `Fleet orders-workers has 6 replicas` or `Now 6` before a plan; the count field starts empty and the review's Change line carries the observed count."
+    },
+    {
+      "id": "task-queue-fleet-apply-says-what-it-returned",
+      "summary": "The fleet apply is one request, so the review shows the host's acknowledgement or the refusal with its code, and not the prototype's list of six steps, which no part of the response reports. A refusal after dispatch reads `Unknown, check the fleet` and offers no new plan."
+    },
+    {
+      "id": "task-queue-number-fields-keep-what-is-typed",
+      "summary": "The diagnosis interval and the replica count set no `min`, `max` or `step`, because Cinder's number field clamps and snaps a typed value before the page can refuse it (gap `gap-number-input-snaps-typed-value`); the range is each field's description, as in the prototype, and an out-of-range value sends nothing."
+    },
+    {
+      "id": "task-queue-inputs-are-not-in-links",
+      "summary": "The host's task queue link carries the queue and the task type only, so the diagnosis's `taskType`, `interval`, `from=explain` and `section` link parameters, and the notes strip's example controls, are not built; the diagnosis starts on the page's own task type."
+    },
+    {
+      "id": "task-queue-fleet-review-uses-cinders-drawer",
+      "summary": "The fleet review is Cinder's Drawer with its default title row and close X, where the prototype restyles the panel and header with Cinder overrides the ratchet allows no more of; it sits beside the page from 1100px as every review does."
+    },
+    {
+      "id": "workers-heartbeat-stopped-is-derived",
+      "summary": "The registry has no heartbeat-stopped status, so a running worker whose last heartbeat is older than 150 seconds reads Heartbeat stopped and sorts first, where the prototype's sample has the status."
+    },
+    {
+      "id": "workers-heartbeat-stopped-says-its-age-once",
+      "summary": "The sentence under a stopped worker's heading says why no slots, CPU or memory are reported and leaves out how long ago the heartbeat stopped, because the badge says it stopped and the Last heartbeat fact says when; the prototype restates the age in the sentence, which says the same fact three times in one view."
+    },
+    {
+      "id": "workers-list-describes-each-worker",
+      "summary": "`worker.list` carries no heartbeat, slots, CPU or memory, so the list reads `worker.describe` for each listed worker (two pages of 50 at most) and draws once every description has answered; a worker whose description is refused is listed with Not reported."
+    },
+    {
+      "id": "workers-table-drops-columns-at-tablet",
+      "summary": "From 640px to 899px of screen, and from 950px to 1099px, the workers table drops Build and CPU and memory, which a worker's own page shows, because seven columns do not fit those widths without clipping or scrolling sideways; the note under the list stops naming CPU and memory in the same ranges."
+    },
+    {
+      "id": "workers-identity-line-is-labelled-and-monospace",
+      "summary": "The Workers list, its stacked cards and the task queue's pollers draw a worker's identity as the word `Identity` and then the identity in monospace, the two on lines of their own so the identity never breaks, as the worker's own page does (prototype v30.1 `pages/workers.svelte` and `pages/task-queue.svelte`, the Worker column and the pollers' identity), where the prototype draws a muted sans span with no word for what it is and lets it break after a hyphen."
+    },
+    {
+      "id": "batches-form-and-facts-run-to-the-column-edge",
+      "summary": "The batch start form, the query, the facts and the write receipt take the column's full width, where the prototype holds them to a measure of 44rem (prototype v30.1 `pages/batches.svelte`, the `.start`, `.query`, `.mode` and `.state` rules, and `components/batch-receipt.svelte`), because the measure left the form's right edge 32px short of the table's at 768px and Stop far from its content at 1280px."
+    },
+    {
+      "id": "task-queue-figures-go-two-to-a-row",
+      "summary": "The task queue's four figures are two columns until the column is wide enough for all four (623px) and one row from there, where the prototype's `auto-fit` with a 9rem minimum (prototype v30.1 `pages/task-queue.svelte`, the `.figures` rule) leaves the fourth figure alone on a second row between 464px and 622px of column; the placeholder follows the same rule."
+    },
+    {
+      "id": "task-queue-poller-rate-limit-label-is-short",
+      "summary": "The pollers' rate is labelled `Rate limit` with the unit in the value (`100,000 per second`), where the prototype labels it `Rate limit per second` (prototype v30.1 `pages/task-queue.svelte`, the pollers' fields), because Cinder's stacked label column is 6.5rem and the long label wrapped over two lines beside unused room."
+    },
+    {
+      "id": "task-queues-list-is-built-from-the-registry",
+      "summary": "The Task queues list is built from the worker registry and `task-queue.section`, twelve queues at most, because a server cannot list its queues; the plan names no workstream for it."
+    },
+    {
+      "id": "deployment-list-no-versioning-callout",
+      "summary": "A server without Worker Versioning gets the shared capability reason (`UNSUPPORTED`) above the empty table, where the prototype draws the table alone, so the page says why it is empty as every other held-back page does."
+    },
+    {
+      "id": "deployments-ramp-held-on-plan-host",
+      "summary": "Set ramp is held with the capability reason on a plan-required host, because `deployment.set-ramping` has no plan and such a host refuses a direct call; the prototype sends the ramp directly on every host."
+    },
+    {
+      "id": "deployments-delete-openers-named-by-plan",
+      "summary": "The delete openers' accessible names are the plan's `Review deleting <build>` and `Review deleting the <name> deployment`; their visible labels stay the prototype's `Delete` and `Delete deployment`."
+    },
+    {
+      "id": "deployments-address-build-untinted",
+      "summary": "The address's own build is not tinted at rest; a row is marked only once it is chosen (its build link followed or its delete under review), where the prototype marks the address's build at rest."
+    },
+    {
+      "id": "deployments-created-raw-utc-date",
+      "summary": "A version's Created column reads the description's own `createTime` as a UTC date (`Nov 13`, with the year when it is not this one), and `Not reported` when there is none, where the prototype prints sample dates."
+    },
+    {
+      "id": "deployments-watch-list-unmarked",
+      "summary": "The Watch facts are an unmarked list on the heading's edge, where the prototype indents a bulleted list."
+    },
+    {
+      "id": "deployments-cannot-delete-callout-on-draining-page",
+      "summary": "The `cannot be deleted yet` callout is drawn on a draining version's page, because no control opens a review for a version that is not drained; the prototype draws it only for such a review opened by address."
+    },
+    {
+      "id": "fit-table-card-fields-stand-in-bands",
+      "summary": "Every stacked card's title and fields stand in bands of one height (28px under a mouse, 42px under a finger), so its fields are an even distance apart whether a field holds a link or text; the prototype's cards keep Cinder's own spacing (owner, 2026-11-30, for the Workers card and every card)."
+    },
+    {
+      "id": "namespace-settings-retention-options-from-server",
+      "summary": "The retention Select offers a day, three days, thirty days and the retention the server keeps, shortest first, where the prototype offers the first three; a shorter retention waits for the two-press confirmation."
+    },
+    {
+      "id": "namespace-settings-archival-needs-reported-address",
+      "summary": "Archival is turned on with the address the server already reports, and the Toggle is held with a note when it reports none, because the contract needs an address and the design draws no field for one."
+    },
+    {
+      "id": "namespace-settings-plan-host-holds-toggle",
+      "summary": "On a plan-required host the retention Select and archival Toggle are held with the capability reason, because `namespace.update` has no plan; the removals are reviewed on every host."
+    },
+    {
+      "id": "namespace-settings-reason-above-held-section",
+      "summary": "A held-back reason is drawn above each section it holds (retention and archival, search attributes, workflow rules), each naming its own operation, where the prototype draws one reason at the top of the page."
+    },
+    {
+      "id": "namespace-settings-removal-named-by-rule",
+      "summary": "A rule's removal opener reads `Remove` with the accessible name `Remove <rule>`, and the review's title says what it removes, where the plan names it `Review removal`."
+    },
+    {
+      "id": "namespace-settings-rule-trigger-as-predicate",
+      "summary": "A rule's When cell is its activity predicate from `workflow-rule.describe`, in monospace (`Activity starts where <predicate>`), where the prototype's sentence about a failure type is sample text the contract has no fields for."
+    },
+    {
+      "id": "domain-view-decision-fields-from-contract",
+      "summary": "The head and the lists show what the run's `decision` query answers (the version a decision is made against, whether one is reserved, and the decision once applied) and the run's own start time, where the prototype names an order's customer, amount, items, address and reason, which the contract does not carry and the kit cannot know for any workflow type."
+    },
+    {
+      "id": "domain-view-title-is-type-identifier",
+      "summary": "The title is the workflow type in monospace and the page names a run by its id, where the prototype's sample says `Orders` and `order`, friendly names a real type does not have."
+    },
+    {
+      "id": "domain-view-reason-said-whole",
+      "summary": "Recorded at M4: a waiting item's reason is said whole in its badge, as the workflow answered it, where the prototype shortens its two sample reasons (`Above $400`). From M5 the registered contract answers no reason, so none is drawn; the rule applies again if a contract ever answers one."
+    },
+    {
+      "id": "run-messages-links-to-domain-view",
+      "summary": "v30.1 draws no way into the domain view. The run page's Messages tab links to it, in the line that names where the forms come from, when the run's workflow type has a registered contract (a `decision` query and `approve` and `reject` handlers in the project manifest the page already reads); with no manifest, no contract or a failed read there is no link."
+    }
+  ]
+}

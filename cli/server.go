@@ -15,8 +15,6 @@ import (
 	"strings"
 	"time"
 
-	uiconfig "github.com/temporalio/ui-server/v2/server/config"
-
 	"go.temporal.io/server/chasm"
 	"go.temporal.io/server/chasm/lib/activity"
 	"go.temporal.io/server/chasm/lib/nexusoperation"
@@ -44,8 +42,7 @@ import (
 const localServerHost = "127.0.0.1"
 
 type localServerOptions struct {
-	StandaloneUI           *standaloneUIOptions
-	Port, UiPort           int
+	Port                   int
 	Database               string
 	PersistenceConfigFile  string
 	JwksFile               string
@@ -54,8 +51,6 @@ type localServerOptions struct {
 	InitialFailoverVersion int64
 	GlobalNamespaces       bool
 	DynamicConfigFile      string
-	UiOIDCConfig           string
-	UiCodecEndpoint        string
 	Namespaces             []string
 	DynamicConfigValues    []string
 	dynamicConfiguration   dynamicconfig.StaticClient
@@ -227,23 +222,10 @@ func serveLocalTemporal(ctx context.Context, options localServerOptions, stdout 
 	if ctx.Err() != nil {
 		return nil
 	}
-	var uiURL string
-	if options.UiPort != 0 {
-		localUI, err := startLocalUI(ctx, address, options.UiPort, options.UiOIDCConfig, options.UiCodecEndpoint, uiconfig.TLS{})
-		if err != nil {
-			if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
-				return nil
-			}
-			return err
-		}
-		defer localUI.stop()
-		uiURL = localUI.url
-	}
 	ready := struct {
 		Address    string   `json:"address"`
 		Namespaces []string `json:"namespaces"`
-		UIURL      string   `json:"uiUrl,omitempty"`
-	}{Address: address, Namespaces: options.Namespaces, UIURL: uiURL}
+	}{Address: address, Namespaces: options.Namespaces}
 	if err := json.NewEncoder(stdout).Encode(ready); err != nil {
 		return fmt.Errorf("report local Temporal address: %w", err)
 	}

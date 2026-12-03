@@ -1,0 +1,43 @@
+{
+  "rows": {
+    "run-now#layout": {
+      "test": "[run-now] has no layout problems on the run route"
+    },
+    "run-now#the-run-is-still-open-so-history-is": {
+      "test": "[run-now] an open run follows new events: a Signal recorded after the page loaded appears among the events it cites, and the page says it is following"
+    },
+    "run-now#history-has-a-gap-because-a-page-failed": {
+      "test": "[run-now] a History gap is shown, not hidden: the chart says work between the events either side may be missing"
+    },
+    "run-now#the-run-was-reset-so-the-page-names": {
+      "test": "[run-now] a run that was reset names the run that carries on from it and links to it"
+    },
+    "run-now#you-cannot-read-payloads-or-send-commands-so": {
+      "test": "[run-now] controls that cannot be used say why: a stack trace the connection may not run reads as a refusal of access"
+    },
+    "run-now#there-is-no-empty-state-a-run-always": {
+      "test": "[run-now] there is no empty state: a run always has its Started event, so something is open or recorded"
+    },
+    "run-now#versioning-rail": {
+      "test": "[run-now] the rail says the deployment, the build and whether the run is pinned, from the description, with no example label"
+    },
+    "run-now#frontier-now-marker": {
+      "test": "[run-now] the chart marks Now across an open run, and draws no marker for a closed one"
+    },
+    "run-now#task-queue-backlog-unreported": {
+      "test": "[run-now] a server that reports no queue statistics says backlog unreported, and one that fails says Unavailable with its code"
+    },
+    "run-now#blocker-unknown": {
+      "test": "[run-now] blocker unknown: nothing pending was reported, said once under the headline"
+    },
+    "run-now#blocker-explained": {
+      "test": "[run-now] an open run says what it is waiting on once, in the headline, with the activity name in monospace"
+    },
+    "run-now#headline-caveat": {
+      "test": "[run-now] partial history over the limit: the headline carries one caveat that names the limit"
+    },
+    "run-now#no-worker-polls": {
+      "test": "[run-now] no worker polls the queue: one warning under the headline with a link to diagnose the queue, and the stack trace button is disabled with its reason"
+    }
+  }
+}

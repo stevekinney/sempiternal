@@ -13,10 +13,14 @@ import {
   observedPendingWork,
   parseQueryPreset,
   referenceKey,
+  failureSchema,
+  protocolVersion,
   serializeQueryPreset,
+  successSchema,
   workflowExecutionSchema,
   workflowUpdateSchema,
 } from '../src/index.js';
+import type { OperationEnvelope } from '../src/index.js';
 import {
   inspectPayloadsOutcome,
   inspectSinglePayloadOutcome,
@@ -355,4 +359,50 @@ test('exact references and raw query presets round-trip without cursor or select
   assert.throws(() =>
     parseQueryPreset(JSON.stringify({ ...preset, cursor: 'AA==' })),
   );
+});
+
+test('the operation envelopes accept the receipt a guarded write returns and no other extra key', () => {
+  const receipt = { operationId: 'workflow.start', requestId: 'request' };
+  const success = {
+    version: protocolVersion,
+    ok: true,
+    data: { execution: { workflowId: 'run' } },
+  };
+  assert.deepEqual(
+    successSchema.parse({ ...success, receipt }).receipt,
+    receipt,
+  );
+  assert.equal(successSchema.safeParse(success).success, true);
+  assert.equal(
+    successSchema.safeParse({ ...success, extra: 1 }).success,
+    false,
+  );
+  const failure = {
+    version: protocolVersion,
+    ok: false,
+    error: {
+      code: 'UNKNOWN_OUTCOME',
+      operationId: 'workflow.start',
+      message: 'unknown',
+      outcome: 'unknown',
+      retry: 'reconcile-first',
+    },
+  };
+  assert.equal(failureSchema.safeParse({ ...failure, receipt }).success, true);
+  assert.equal(
+    failureSchema.safeParse({ ...failure, extra: 1 }).success,
+    false,
+  );
+  // The exported type carries the receipt the schemas accept, so a typed envelope can hold one.
+  const typed: OperationEnvelope<unknown> = successSchema.parse({
+    ...success,
+    receipt,
+  }) as OperationEnvelope<unknown>;
+  const typedWithReceipt: OperationEnvelope<unknown> = {
+    version: protocolVersion,
+    ok: true,
+    data: null,
+    receipt,
+  };
+  assert.deepEqual(typed.receipt, typedWithReceipt.receipt);
 });

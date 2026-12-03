@@ -1,0 +1,718 @@
+{
+  "commands": [
+    {
+      "id": "namespace.register",
+      "routes": ["namespaces"],
+      "control": "Register namespace",
+      "inputs": "missing",
+      "evidence": {
+        "file": "pages/namespaces.svelte",
+        "line": 35,
+        "needle": "label=\"Register namespace\""
+      },
+      "drawn": false
+    },
+    {
+      "id": "namespace.delete",
+      "routes": ["namespaces"],
+      "control": "Review delete",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/namespaces.svelte",
+        "line": 63,
+        "needle": "label=\"Review delete\" ariaLabel={`Review delete of"
+      },
+      "drawn": true
+    },
+    {
+      "id": "plan.prepare",
+      "routes": [
+        "namespaces",
+        "nexus-endpoints",
+        "clusters",
+        "executions",
+        "standalone-activity",
+        "standalone-nexus",
+        "schedules",
+        "deployments",
+        "batches",
+        "namespace-settings"
+      ],
+      "control": "Review delete",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/namespaces.svelte",
+        "line": 63,
+        "needle": "label=\"Review delete\" ariaLabel={`Review delete of"
+      },
+      "drawn": true
+    },
+    {
+      "id": "plan.show",
+      "routes": [
+        "namespaces",
+        "nexus-endpoints",
+        "clusters",
+        "executions",
+        "standalone-activity",
+        "standalone-nexus",
+        "schedules",
+        "deployments",
+        "batches",
+        "namespace-settings"
+      ],
+      "control": "Review delete",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/namespaces.svelte",
+        "line": 63,
+        "needle": "label=\"Review delete\" ariaLabel={`Review delete of"
+      },
+      "drawn": true
+    },
+    {
+      "id": "plan.apply",
+      "routes": [
+        "namespaces",
+        "nexus-endpoints",
+        "clusters",
+        "executions",
+        "run-actions",
+        "standalone-activity",
+        "standalone-nexus",
+        "schedules",
+        "deployments",
+        "batches",
+        "namespace-settings"
+      ],
+      "control": "Review delete",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/namespaces.svelte",
+        "line": 63,
+        "needle": "label=\"Review delete\" ariaLabel={`Review delete of"
+      },
+      "drawn": true
+    },
+    {
+      "id": "nexus-endpoint.create",
+      "routes": ["nexus-endpoints"],
+      "control": "New endpoint",
+      "inputs": "missing",
+      "evidence": {
+        "file": "pages/nexus-endpoints.svelte",
+        "line": 24,
+        "needle": "label=\"New endpoint\""
+      },
+      "drawn": false
+    },
+    {
+      "id": "nexus-endpoint.update",
+      "routes": ["nexus-endpoints"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "nexus-endpoint.delete",
+      "routes": ["nexus-endpoints"],
+      "control": "Review delete",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/nexus-endpoints.svelte",
+        "line": 60,
+        "needle": "label=\"Review delete\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "cluster.connect",
+      "routes": ["clusters"],
+      "control": "Connect cluster",
+      "inputs": "missing",
+      "evidence": {
+        "file": "pages/clusters.svelte",
+        "line": 24,
+        "needle": "label=\"Connect cluster\""
+      },
+      "drawn": false
+    },
+    {
+      "id": "cluster.remove",
+      "routes": ["clusters"],
+      "control": "Review removal",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/clusters.svelte",
+        "line": 47,
+        "needle": "label=\"Review removal\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "workflow.start",
+      "routes": ["executions"],
+      "control": "Start workflow",
+      "inputs": "drawn",
+      "evidence": {
+        "file": "components/start-workflow-dialog.svelte",
+        "line": 103,
+        "needle": "label=\"Start workflow\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "workflow.signal-with-start",
+      "routes": ["executions"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "view.save",
+      "routes": ["executions"],
+      "control": "Save as view",
+      "inputs": "drawn",
+      "evidence": {
+        "file": "components/saved-views-bar.svelte",
+        "line": 183,
+        "needle": "label=\"Save as view\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "view.delete",
+      "routes": ["executions"],
+      "control": "Delete view",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "components/saved-views-bar.svelte",
+        "line": 187,
+        "needle": "label=\"Delete view\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "batch.start",
+      "routes": ["executions", "batches"],
+      "control": "Start a batch",
+      "inputs": "drawn",
+      "evidence": {
+        "file": "pages/batches.svelte",
+        "line": 61,
+        "needle": "label=\"Start a batch\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "attached-activity.pause",
+      "routes": ["run-now"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "attached-activity.resume",
+      "routes": ["run-now"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "attached-activity.reset",
+      "routes": ["run-now"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "attached-activity.update-options",
+      "routes": ["run-now"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "workflow.signal",
+      "routes": ["run-messages", "domain-view"],
+      "control": "Send signal",
+      "inputs": "drawn",
+      "evidence": {
+        "file": "pages/run-messages.svelte",
+        "line": 91,
+        "needle": "kind === 'signal' ? 'Send signal'"
+      },
+      "drawn": true
+    },
+    {
+      "id": "workflow.update",
+      "routes": ["run-messages", "domain-view"],
+      "control": "Send update",
+      "inputs": "drawn",
+      "evidence": {
+        "file": "pages/run-messages.svelte",
+        "line": 91,
+        "needle": ": 'Send update'"
+      },
+      "drawn": true
+    },
+    {
+      "id": "workflow.update-with-start",
+      "routes": ["run-messages"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "workflow.apply-reset-plan",
+      "routes": ["run-actions"],
+      "control": "Prepare a reset plan",
+      "inputs": "drawn",
+      "evidence": {
+        "file": "pages/run-actions.svelte",
+        "line": 444,
+        "needle": "label=\"Prepare a reset plan\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "workflow.request-cancellation",
+      "routes": ["run-actions"],
+      "control": "Review cancellation",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/run-actions.svelte",
+        "line": 519,
+        "needle": "label=\"Review cancellation\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "workflow.terminate",
+      "routes": ["run-actions"],
+      "control": "Review termination",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/run-actions.svelte",
+        "line": 531,
+        "needle": "label=\"Review termination\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "workflow.reset",
+      "routes": ["run-actions"],
+      "control": "Prepare a reset plan",
+      "inputs": "drawn",
+      "evidence": {
+        "file": "pages/run-actions.svelte",
+        "line": 444,
+        "needle": "label=\"Prepare a reset plan\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "workflow.pause",
+      "routes": ["run-actions"],
+      "control": "Pause this run",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/run-actions.svelte",
+        "line": 558,
+        "needle": "verb === 'pause' ? 'Pause this run' : 'Resume this run'"
+      },
+      "drawn": true
+    },
+    {
+      "id": "workflow.resume",
+      "routes": ["run-actions"],
+      "control": "Resume this run",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/run-actions.svelte",
+        "line": 558,
+        "needle": "verb === 'pause' ? 'Pause this run' : 'Resume this run'"
+      },
+      "drawn": true
+    },
+    {
+      "id": "workflow.change-priority",
+      "routes": ["run-actions"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "workflow.change-version",
+      "routes": ["run-actions"],
+      "control": "Apply override",
+      "inputs": "drawn",
+      "evidence": {
+        "file": "pages/run-actions.svelte",
+        "line": 506,
+        "needle": "'Clear override' : 'Apply override'"
+      },
+      "drawn": true
+    },
+    {
+      "id": "workflow.delete",
+      "routes": ["run-actions"],
+      "control": "Review deletion",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/run-actions.svelte",
+        "line": 543,
+        "needle": "label=\"Review deletion\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "standalone-activity.cancel",
+      "routes": ["standalone-activity"],
+      "control": "Review cancel",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/standalone-activity.svelte",
+        "line": 21,
+        "needle": "label=\"Review cancel\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "standalone-activity.terminate",
+      "routes": ["standalone-activity"],
+      "control": "Review terminate",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/standalone-activity.svelte",
+        "line": 22,
+        "needle": "label=\"Review terminate\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "standalone-activity.pause",
+      "routes": ["standalone-activity"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "standalone-activity.resume",
+      "routes": ["standalone-activity"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "standalone-activity.reset",
+      "routes": ["standalone-activity"],
+      "control": "Review reset",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/standalone-activity.svelte",
+        "line": 23,
+        "needle": "label=\"Review reset\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "standalone-activity.update-options",
+      "routes": ["standalone-activity"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "standalone-activity.delete",
+      "routes": ["standalone-activity"],
+      "control": "Review delete",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/standalone-activity.svelte",
+        "line": 24,
+        "needle": "label=\"Review delete\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "standalone-nexus.cancel",
+      "routes": ["standalone-nexus"],
+      "control": "Cancel",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/standalone-nexus.svelte",
+        "line": 18,
+        "needle": "label=\"Cancel\" disabled"
+      },
+      "drawn": true
+    },
+    {
+      "id": "standalone-nexus.terminate",
+      "routes": ["standalone-nexus"],
+      "control": "Terminate",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/standalone-nexus.svelte",
+        "line": 19,
+        "needle": "label=\"Terminate\" disabled"
+      },
+      "drawn": true
+    },
+    {
+      "id": "standalone-nexus.delete",
+      "routes": ["standalone-nexus"],
+      "control": "Review delete",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/standalone-nexus.svelte",
+        "line": 20,
+        "needle": "label=\"Review delete\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "schedule.create",
+      "routes": ["schedules"],
+      "control": "New schedule",
+      "inputs": "missing",
+      "evidence": {
+        "file": "pages/schedules.svelte",
+        "line": 38,
+        "needle": "label=\"New schedule\""
+      },
+      "drawn": false
+    },
+    {
+      "id": "schedule.update",
+      "routes": ["schedules"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "schedule.patch",
+      "routes": ["schedules"],
+      "control": "Trigger now",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/schedules.svelte",
+        "line": 81,
+        "needle": "label=\"Trigger now\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "schedule.delete",
+      "routes": ["schedules"],
+      "control": "Review delete",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/schedules.svelte",
+        "line": 84,
+        "needle": "label=\"Review delete\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "task-queue.change-configuration",
+      "routes": ["task-queue"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "worker-fleet.prepare",
+      "routes": ["task-queue"],
+      "control": "Prepare a plan",
+      "inputs": "drawn",
+      "evidence": {
+        "file": "components/fleet-scaling.svelte",
+        "line": 112,
+        "needle": "label=\"Prepare a plan\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "worker-fleet.apply",
+      "routes": ["task-queue"],
+      "control": "Prepare a plan",
+      "inputs": "drawn",
+      "evidence": {
+        "file": "components/fleet-scaling.svelte",
+        "line": 112,
+        "needle": "label=\"Prepare a plan\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "worker.update-configuration",
+      "routes": ["workers"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "deployment.create",
+      "routes": ["deployments"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "deployment.create-version",
+      "routes": ["deployments"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "deployment.set-ramping",
+      "routes": ["deployments"],
+      "control": "Set ramp to",
+      "inputs": "drawn",
+      "evidence": {
+        "file": "pages/deployments.svelte",
+        "line": 57,
+        "needle": "label={`Set ramp to"
+      },
+      "drawn": true
+    },
+    {
+      "id": "deployment.set-current",
+      "routes": ["deployments"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "deployment.set-manager",
+      "routes": ["deployments"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "deployment.update-version-metadata",
+      "routes": ["deployments"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "deployment.delete-version",
+      "routes": ["deployments"],
+      "control": "Review delete",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/deployments.svelte",
+        "line": 85,
+        "needle": "ariaLabel={`Review delete of ${row.build}`}"
+      },
+      "drawn": true
+    },
+    {
+      "id": "deployment.delete",
+      "routes": ["deployments"],
+      "control": "Review deleting the deployment",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/deployments.svelte",
+        "line": 38,
+        "needle": "label=\"Review deleting the deployment\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "batch.stop",
+      "routes": ["batches"],
+      "control": "Review stop",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/batches.svelte",
+        "line": 91,
+        "needle": "label=\"Review stop\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "namespace.update",
+      "routes": ["namespace-settings"],
+      "control": "Retention",
+      "inputs": "drawn",
+      "evidence": {
+        "file": "pages/namespace-settings.svelte",
+        "line": 38,
+        "needle": "label=\"Retention\""
+      },
+      "drawn": true
+    },
+    {
+      "id": "namespace.add-search-attributes",
+      "routes": ["namespace-settings"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "namespace.remove-search-attributes",
+      "routes": ["namespace-settings"],
+      "control": "Review removal",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/namespace-settings.svelte",
+        "line": 64,
+        "needle": "label=\"Review removal\" ariaLabel={`Review removal of"
+      },
+      "drawn": true
+    },
+    {
+      "id": "workflow-rule.create",
+      "routes": ["namespace-settings"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    },
+    {
+      "id": "workflow-rule.delete",
+      "routes": ["namespace-settings"],
+      "control": "Review delete",
+      "inputs": "none-required",
+      "evidence": {
+        "file": "pages/namespace-settings.svelte",
+        "line": 90,
+        "needle": "label=\"Review delete\" ariaLabel={`Review delete of ${row.id}`}"
+      },
+      "drawn": true
+    },
+    {
+      "id": "workflow-rule.trigger",
+      "routes": ["namespace-settings"],
+      "control": null,
+      "inputs": "missing",
+      "evidence": null,
+      "drawn": false
+    }
+  ]
+}

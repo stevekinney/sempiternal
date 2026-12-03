@@ -1,0 +1,266 @@
+@layer app.overrides {
+  /* Every icon-only copy control that follows a value is quiet and inline: the text's own size, no
+     frame, and the icon scaled with the text. */
+  .cinder-copy-button[data-cinder-icon-only] {
+    border-color: transparent;
+    padding: 0.1em;
+    min-inline-size: 0;
+    min-block-size: 0;
+    font-size: inherit;
+    vertical-align: middle;
+    margin-inline-start: 0.2em;
+    user-select: none;
+
+    & svg {
+      inline-size: 1em;
+      block-size: 1em;
+    }
+  }
+
+  /* A payload card's count sits on the label's line, so the header is one line tall. */
+  .cinder-payload-inspector__title {
+    flex-direction: row;
+    align-items: baseline;
+    flex-wrap: wrap;
+    column-gap: var(--cinder-space-2);
+  }
+
+  /* A linked description row keeps its chevron beside a value that wraps. */
+  .cinder-description-list__row[data-cinder-linked] dd {
+    flex-wrap: nowrap;
+  }
+
+  /* A spotlight's value is status text, not a link: it takes the heading colour, and the status
+     tone stays on its dot and label. */
+  .cinder-spotlight__value {
+    color: var(--cinder-text-default);
+  }
+
+  /* A payload's one-line summary wraps instead of cutting at an ellipsis: a value that does not fit
+     the card is a value the person cannot read, and only the JSON switch would show it. */
+  .cinder-payload-inspector__inline {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* A finger needs 44px, measured where a touch lands (tests/support/touch-targets.ts), on every
+     page. Cinder draws a coarse-pointer button, checkbox and tab at 44px already; these are the
+     controls it leaves smaller, so the shell fixes them once and no page does. This is prototype
+     v29.3's own coarse-pointer set, applied app-wide. It is one rule in the budget because every
+     declaration sits inside one media query. */
+  @media (pointer: coarse) {
+    /* A segment is at least a finger wide. Cinder reaches 44px tall with a hit area drawn around the
+       option, but the control scrolls sideways, which clips that area to the painted box; the
+       payload card's switch, which never needs to scroll, lets it show. */
+    .cinder-segmented-control-option {
+      min-inline-size: 44px;
+    }
+
+    /* A page that offers its views as a row of segments above its content (the History lens) marks
+       the control `finger-segments`, and each segment is a finger tall on its own face, because the
+       control scrolls sideways and clips the hit area Cinder draws around an option (COR-2807). The
+       payload card's switch and the run's tabs have their own rules and are not marked. */
+    .cinder-segmented-control.finger-segments .cinder-segmented-control-option {
+      min-block-size: 44px;
+    }
+
+    /* The tabs of a run are links in a strip that scrolls sideways, which clips the hit area Cinder
+       draws around an option, so each tab is a finger tall itself (v29.3's own rule for segments). */
+    .cinder-segmented-control[data-cinder-variant='navigation']
+      .cinder-segmented-control-option {
+      min-block-size: 44px;
+    }
+
+    /* A breadcrumb trail clips its overflow so a long value ends in an ellipsis, which also clips
+       the height of a link's or a button's touch area. It still clips sideways. (Cinder clips a cut
+       table cell's text with a margin itself since COR-2808.) */
+    .cinder-payload-inspector__header .cinder-segmented-control,
+    .cinder-payload-inspector__header .cinder-segmented-control-container,
+    .cinder-breadcrumbs__list {
+      overflow: clip visible;
+    }
+
+    .cinder-payload-inspector__toggle {
+      min-block-size: 44px;
+    }
+
+    /* The calendar button of a date field and the steppers of a number field are 36px wide under a
+       touch with the field around them 44px high, and the hit area Cinder draws around them (a
+       pseudo-element) is clipped by the field's own frame, so a touch lands on a 36px target. A
+       minimum width makes the control itself a finger wide. Cinder gap: gap-field-addons-touch. */
+    .cinder-date-picker__trigger,
+    .cinder-number-input__stepper {
+      min-inline-size: 44px;
+    }
+
+    /* The input of a number field is 42px tall under a touch (the group's two 1px borders are
+       inside a 44px frame), so a touch on it lands on 42px. A minimum height makes the input itself
+       a finger tall, and the steppers, which stretch with the group, grow with it. The input of a
+       DatePicker is 32px tall at every pointer and draws no hit area of its own (only its calendar
+       button does), so it takes the same minimum. Cinder gap: gap-field-addons-touch. */
+    .cinder-number-input__input,
+    .cinder-date-picker__input {
+      min-block-size: 44px;
+    }
+
+    /* An icon-only copy control keeps its small face and is reached through a 44px hit area drawn
+       around it, so a line of text does not grow. Cinder draws the sideways reach (a pseudo-element
+       16px past each side); this adds the height, which a line of text above or below would
+       otherwise cut short. */
+    .cinder-copy-button[data-cinder-icon-only] {
+      position: relative;
+      z-index: 1;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset-block: -18px;
+        inset-inline: 0;
+      }
+    }
+
+    /* A link that stands alone in a table cell, a description value, a breadcrumb or an empty
+       state is a control, not a word in a sentence. Padding makes its box as tall as a finger needs
+       (the line's own height counts toward the 44px) and a minimum width keeps a short word
+       reachable. Negative margins take the padding back out of the layout, so the hit area grows
+       and the page does not: a row of a table or a list is already further apart than the reach.
+       `data-finger-link` marks a link that stands beside other controls on a line of its own (the
+       payload's Event link). */
+    .cinder-table__cell a:not(.cinder-button, .cinder-table__cell-title a),
+    .cinder-description-list__definition a:not(.cinder-button),
+    .cinder-breadcrumbs__link,
+    .cinder-empty-state-action a.cinder-link,
+    a[data-finger-link] {
+      --_touch-pad: max(0px, calc((44px - 1lh) / 2));
+      display: inline-block;
+      max-inline-size: 100%;
+      min-inline-size: 44px;
+      padding-block: var(--_touch-pad);
+      margin-block: calc(-1 * var(--_touch-pad));
+    }
+
+    /* A link in a table cell or a description value is exactly a finger tall, whatever its text is
+       set in. The padded box above is the line box plus the padding, and a line that holds an
+       identifier in the monospace face is a pixel taller than `1lh` under another font's metrics,
+       so the links of two rows 44px apart overlapped by that pixel. A flex box of
+       `min-block-size: 44px` is 44px and centres the line in it, under any font. */
+    .cinder-table__cell a:not(.cinder-button, .cinder-table__cell-title a),
+    .cinder-description-list__definition a:not(.cinder-button),
+    a[data-finger-link] {
+      display: inline-flex;
+      align-items: center;
+      box-sizing: border-box;
+      min-block-size: 44px;
+      padding-block: 0;
+    }
+
+    /* Cinder's hit area for a copy control reaches 16px past its box, and Cinder's stacked row
+       leaves 8px at its end. A cell that holds a copy control keeps the other 8px, so the table's
+       clip does not cut the hit area and count the overflow as clipped text. Only that cell gives
+       up the width, so no other field wraps differently. */
+    .cinder-table[data-cinder-stack-card]
+      .cinder-table__body
+      .cinder-table__cell:has(.cinder-copy-button) {
+      padding-inline-end: var(--cinder-space-2);
+    }
+
+    /* A stacked label sits on its value's first line of text: a value of two lines (a badge over a
+       heartbeat, a count over its meter) keeps its label on the first, not centred between the two
+       where it reads as the label of the line under it, and a finger-tall link keeps its label on
+       its words. One rule says so for every value, so no value has to mark itself. The card form
+       is the table's own container's, so the rule follows the card hook and not the width of the
+       screen (a card stands beside an open review on a wide screen too). Under a mouse no link is
+       a finger tall, and a label sits at the top of its cell, on the same first line. */
+    .cinder-table[data-cinder-stack-card]
+      .cinder-table__body
+      .cinder-table__cell[data-cinder-stack-label] {
+      align-items: baseline;
+    }
+
+    /* Fields of a stacked card, and the rows of a description list, sit about 24px apart. A link
+       between two non-links takes its padding back out of the layout as above, but where the next
+       or the previous row holds a link too, the two reaches would overlap, so those links take
+       their room and the card grows (a loading placeholder holds the taller card with `row` in the
+       state gate's table shape). A table whose fields stand in bands (`FitTable`'s `bands`) sets
+       its fields 44px apart, so two reaches meet and never overlap, and its links give back their
+       reach there too. */
+    @media (max-width: 639.98px) {
+      .cinder-table__cell:has(a):has(+ .cinder-table__cell a)
+        a:not(.cinder-button, .cinder-table__cell-title a, [data-bands] a),
+      .cinder-table__cell:has(a)
+        + .cinder-table__cell:has(a)
+        a:not(.cinder-button, .cinder-table__cell-title a, [data-bands] a) {
+        margin-block: 0;
+      }
+    }
+
+    /* Two links one above the other inside one cell have the same problem at any width. */
+    .cinder-table__cell a:not(.cinder-button):has(~ a),
+    .cinder-table__cell a:not(.cinder-button) ~ a:not(.cinder-button),
+    .cinder-table__cell :has(a):has(~ :has(a)) a:not(.cinder-button),
+    .cinder-table__cell :has(a) ~ :has(a) a:not(.cinder-button),
+    .cinder-description-list__row:has(a):has(~ .cinder-description-list__row a)
+      .cinder-description-list__definition
+      a:not(.cinder-button),
+    .cinder-description-list__row:has(a)
+      ~ .cinder-description-list__row:has(a)
+      .cinder-description-list__definition
+      a:not(.cinder-button) {
+      margin-block: 0;
+    }
+
+    /* A wide table's rows are at least a finger tall, so the hit areas of two rows never overlap
+       (a table cell treats its height as a minimum). */
+    @media (min-width: 640px) {
+      .cinder-table__body .cinder-table__cell,
+      th:has(.cinder-checkbox-row) {
+        block-size: 44px;
+      }
+
+      /* A title link is as tall as its cell: it stretches over it, as Cinder stretches it over the
+         card when the table stacks. The title's own box clips what it holds, so padding cannot do it. */
+      .cinder-table__cell:has(.cinder-table__cell-title a) {
+        position: relative;
+      }
+
+      .cinder-table__cell-title a::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+      }
+    }
+
+    /* The rule above follows the screen, and a list in a narrow column is a stacked card on a wide
+       screen (beside the sidebar from 900px, or beside an open review): there a cell is a field of
+       the card, and a fixed height cut a field of two lines short, so it painted over the field
+       under it. The card form is the table's own container's, below 640px of it, or 400px with a
+       review open (`FitTable`), so the height is released by the same query. */
+    @container cinder-table not (min-width: 640px) {
+      .cinder-table:not([data-reviewing-table])
+        .cinder-table__body
+        .cinder-table__cell {
+        block-size: auto;
+      }
+    }
+    @container cinder-table not (min-width: 400px) {
+      .cinder-table[data-reviewing-table]
+        .cinder-table__body
+        .cinder-table__cell {
+        block-size: auto;
+      }
+    }
+
+    /* A header cell has a toolbar above it that paints over the top of a hit area that reaches past
+       the cell, so a header cell that holds a checkbox is tall enough to hold the whole of it. */
+    th:has(.cinder-checkbox-row) {
+      block-size: 52px;
+    }
+
+    /* A checkbox's hit area reaches past its box, and the description under a group would paint over
+       the last one's lower edge, so the row paints above it. */
+    .cinder-checkbox-row {
+      position: relative;
+      z-index: 1;
+    }
+  }
+}

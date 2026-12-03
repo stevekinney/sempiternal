@@ -10,7 +10,7 @@ import {
   rm,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { workflowOperations } from 'temporal-web';
@@ -352,19 +352,30 @@ try {
             if (name !== 'web') {
               const receipt = uncertain.receipt;
               assert.ok(receipt);
-              const files = await readdir(join(scratch, name));
-              assert.ok(files.includes(`${receipt.operationId}.json`));
+              // The store keeps receipts in one directory per namespace, so the receipt is found
+              // wherever its layout puts it rather than at a path this test would repeat.
+              const files = (
+                await readdir(join(scratch, name), { recursive: true })
+              ).map(String);
+              const requestFile = files.find(
+                (file) => basename(file) === `${receipt.operationId}.json`,
+              );
               assert.ok(
-                !files.includes(`${receipt.operationId}.accepted.json`),
+                requestFile,
+                'The lost start keeps its request receipt',
+              );
+              assert.ok(
+                !files.some(
+                  (file) =>
+                    basename(file) === `${receipt.operationId}.accepted.json`,
+                ),
+                'A lost start has no accepted receipt',
               );
               const stored = z
                 .object({ receipt: resultSchemaForReceipt })
                 .parse(
                   JSON.parse(
-                    await readFile(
-                      join(scratch, name, `${receipt.operationId}.json`),
-                      'utf8',
-                    ),
+                    await readFile(join(scratch, name, requestFile), 'utf8'),
                   ),
                 );
               assert.deepEqual(stored.receipt, receipt);

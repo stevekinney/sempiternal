@@ -48,6 +48,7 @@ export {
 } from './doctor.js';
 export {
   configuredOperatorCodec,
+  defaultOperatorDirectory,
   readLocalFile,
   readOperatorToken,
   readOperatorTls,

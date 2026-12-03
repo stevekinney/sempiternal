@@ -1,0 +1,478 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  installGatewayStub,
+  type StubHandlers,
+} from '../../support/gateway-stub.ts';
+import { animationsFinished } from '../../support/animation.ts';
+import { assertNoOverlap } from '../../support/layout-assertions.ts';
+import { visit } from '../../support/navigation.ts';
+import { freezeTimers, thawTimers } from '../../support/two-press.ts';
+import {
+  capabilityHandler,
+  connectionNamespaces,
+  description,
+  listHandler,
+  planHandlers,
+} from '../../fixtures/namespaces/stub-data.ts';
+
+const path = '/connections/local/namespaces';
+
+async function open(page: Page, handlers: StubHandlers) {
+  const stub = await installGatewayStub(page, {
+    ...listHandler(),
+    ...capabilityHandler(),
+    ...handlers,
+  });
+  await visit(page, path);
+  return stub;
+}
+
+async function reviewAndApply(page: Page, name: string) {
+  await page.getByRole('button', { name: `Review delete of ${name}` }).click();
+  await freezeTimers(page);
+  await page
+    .getByRole('button', { name: 'Apply plan: Delete namespace' })
+    .click();
+  await page.getByRole('button', { name: /press again/i }).click();
+  await thawTimers(page);
+}
+
+test('[namespaces] lists the namespaces of the connection with state, retention and archival', async ({
+  page,
+}) => {
+  await open(page, {});
+  const table = page.getByRole('table', { name: 'Namespaces on this server' });
+  await expect(table.getByRole('link', { name: 'orders' })).toHaveAttribute(
+    'href',
+    '/connections/local/namespaces/orders',
+  );
+  await expect(table).toContainText('30 days');
+  await expect(table).toContainText('file://archive/orders');
+  await expect(table).toContainText('Order fulfillment');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Namespaces' }),
+  ).toBeVisible();
+});
+
+test('[namespaces] listing needs a connection-level grant you do not have', async ({
+  page,
+}) => {
+  await open(page, {
+    'namespace.list': () => ({
+      error: {
+        code: 'FORBIDDEN',
+        message: 'The host refused the call.',
+        retry: 'do-not-retry',
+        outcome: 'not-dispatched',
+      },
+    }),
+  });
+  await expect(
+    page.getByText('Listing needs a connection-level grant you do not have'),
+  ).toBeVisible();
+  await expect(page.getByRole('table')).toHaveCount(0);
+});
+
+test('[namespaces] a namespace being deleted shows Already deleting and no action', async ({
+  page,
+}) => {
+  await open(page, {});
+  const row = page.getByRole('row', { name: /legacy-billing/ });
+  await expect(row).toContainText('Deleting');
+  await expect(row).toContainText('Already deleting');
+  await expect(row.getByRole('button')).toHaveCount(0);
+  await expect(row.getByRole('link')).toHaveCount(0);
+  await expect(
+    page
+      .getByRole('row', { name: /^(Namespace )?lab/ })
+      .getByRole('link', { name: 'lab' }),
+  ).toBeVisible();
+});
+
+test('[namespaces] a deletion plan that expired before apply says so and is never sent', async ({
+  page,
+}) => {
+  const stub = await open(
+    page,
+    planHandlers(() => ({ data: { outcome: 'accepted', observation: {} } }), {
+      expiresInMs: 1_500,
+    }),
+  );
+  await page.getByRole('button', { name: 'Review delete of lab' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Apply plan: Delete namespace' }),
+  ).toBeVisible();
+  await page.waitForTimeout(1_700);
+  await freezeTimers(page);
+  await page
+    .getByRole('button', { name: 'Apply plan: Delete namespace' })
+    .click();
+  await page.getByRole('button', { name: /press again/i }).click();
+  await thawTimers(page);
+  await expect(
+    page.getByText('The plan expired during validation.'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Prepare a new plan and review it again.'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('complementary', {
+      name: 'The plan expired during validation.',
+    }),
+  ).toContainText('Nothing was sent to Temporal (outcome: not-dispatched).');
+  // The code is a small suffix after the sentence, never the sentence's first word.
+  await expect(
+    page
+      .getByRole('complementary', {
+        name: 'The plan expired during validation.',
+      })
+      .locator('[data-error-code="CONFLICT"]'),
+  ).toHaveText('CONFLICT');
+  await expect(
+    page.getByRole('status', { name: 'Apply progress' }),
+  ).toHaveCount(0);
+  expect(stub.requests.map((request) => request.operation)).not.toContain(
+    'plan.apply',
+  );
+});
+
+test('[namespaces] a deletion plan whose namespace changed before apply asks for a new plan', async ({
+  page,
+}) => {
+  await open(
+    page,
+    planHandlers(() => ({
+      error: {
+        code: 'CONFLICT',
+        message: 'The reviewed state changed before apply.',
+        retry: 'do-not-retry',
+        outcome: 'not-dispatched',
+      },
+    })),
+  );
+  await reviewAndApply(page, 'lab');
+  await expect(
+    page.getByText('The reviewed state changed before apply.'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Prepare a new plan to review the state as it is now.'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Prepare a new plan' }),
+  ).toBeVisible();
+  const progress = page.getByRole('status', { name: 'Apply progress' });
+  await expect(progress).toContainText('Digest matches the reviewed plan');
+  await expect(progress).toContainText('Authorization checked again');
+  await expect(progress).not.toContainText('Sent to Temporal');
+});
+
+test('[namespaces] applying a reviewed delete sends the digest as the confirmation and reads the list again', async ({
+  page,
+}) => {
+  let applied = false;
+  const stub = await installGatewayStub(page, {
+    ...listHandler(),
+    'namespace.list': () => ({
+      data: {
+        entries: applied
+          ? [
+              ...connectionNamespaces.filter(
+                (entry) => entry.namespaceInfo.name !== 'lab',
+              ),
+              description('lab', { state: 'deleted' }),
+            ]
+          : connectionNamespaces,
+        observation: {},
+      },
+    }),
+    ...capabilityHandler(),
+    ...planHandlers(() => {
+      applied = true;
+      return { data: { outcome: 'accepted', observation: {} } };
+    }),
+  });
+  await visit(page, path);
+  await reviewAndApply(page, 'lab');
+  await expect(
+    page.getByText('does not prove that this request caused it'),
+  ).toBeVisible();
+  const progress = page.getByRole('status', { name: 'Apply progress' });
+  await expect(progress).toContainText('Digest matches the reviewed plan');
+  await expect(progress).toContainText('Authorization checked again');
+  await expect(progress).toContainText('Current state compared with the plan');
+  await expect(progress).toContainText('Sent to Temporal');
+  await expect(
+    progress.locator('li[data-cinder-state="complete"]'),
+  ).toHaveCount(5);
+  const body = stub.requests.find(
+    (request) => request.operation === 'plan.apply',
+  )?.input as { confirm: string; plan: { digest: string } };
+  expect(body.confirm).toBe(body.plan.digest);
+  await expect(
+    page.getByRole('row', { name: /^(Namespace )?lab/ }),
+  ).toContainText('Already deleting');
+});
+
+test('[namespaces] an action held back by a capability result is disabled and gives the reason', async ({
+  page,
+}) => {
+  await open(
+    page,
+    capabilityHandler((namespace) =>
+      namespace === 'orders'
+        ? {
+            authorization: 'forbidden',
+            capability: undefined,
+            dispatch: undefined,
+          }
+        : {},
+    ),
+  );
+  await expect(
+    page.getByText('You are not allowed to do this here'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Review delete of orders' }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: 'Review delete of default' }),
+  ).toBeEnabled();
+  // The reason names the proposed call and no time it was checked, as the design draws it. Only
+  // orders is held, so the page says which namespace the reason is about.
+  const reason = page.locator('[data-capability-kind]').first();
+  await expect(
+    reason.locator('[data-capability-call="namespace.delete"]'),
+  ).toHaveText('namespace.delete');
+  await expect(reason).not.toContainText(/checked \d/);
+  await expect(page.getByText('Applies to: orders.')).toBeVisible();
+});
+
+test('[namespaces] a plan-only host keeps the review open and says every apply starts from a plan', async ({
+  page,
+}) => {
+  await open(
+    page,
+    capabilityHandler(() => ({ dispatch: 'review-plan-required' })),
+  );
+  await expect(
+    page.getByText('This host sends it only from a reviewed plan'),
+  ).toBeVisible();
+  await expect(page.getByText('Nothing here is held back')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Review delete of default' }),
+  ).toBeEnabled();
+});
+
+test('[namespaces] a namespace.delete the host has not installed is held back with its reason', async ({
+  page,
+}) => {
+  await open(
+    page,
+    capabilityHandler(() => ({ installation: 'unknown-operation' })),
+  );
+  await expect(
+    page.locator('[data-capability-kind="not-installed"]'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Review delete of orders' }),
+  ).toBeDisabled();
+});
+
+test('[namespaces] a failed listing says what could not be read and keeps the server message in the body', async ({
+  page,
+}) => {
+  await open(page, {
+    'namespace.list': () => ({
+      error: {
+        code: 'UNAVAILABLE',
+        message: 'Temporal is down.',
+        retry: 'safe-to-retry',
+        outcome: 'not-dispatched',
+      },
+    }),
+  });
+  await expect(page.getByText('Namespaces could not be read')).toBeVisible();
+  // A plain sentence first, with the raw code after it as a small monospace suffix.
+  await expect(page.getByText('Temporal is down.')).toBeVisible();
+  await expect(page.locator('[data-error-code="UNAVAILABLE"]')).toHaveText(
+    'UNAVAILABLE',
+  );
+  await expect(page.getByText('UNAVAILABLE. ')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Read again' })).toBeVisible();
+});
+
+test('[namespaces] each row offers a short Review delete label that names its namespace', async ({
+  page,
+}) => {
+  await open(page, {});
+  const button = page.getByRole('button', { name: 'Review delete of orders' });
+  await expect(button).toHaveText('Review delete');
+});
+
+test('[namespaces] there is no Register namespace control and namespace.register is never requested', async ({
+  page,
+}) => {
+  const stub = await open(page, {});
+  await expect(page.getByRole('table')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /register namespace/i }),
+  ).toHaveCount(0);
+  await expect(page.getByText(/register namespace/i)).toHaveCount(0);
+  expect(
+    stub.requests.filter(
+      (request) => request.operation === 'namespace.register',
+    ),
+  ).toHaveLength(0);
+});
+
+test('[namespaces] the page reads only namespace.list and connection.capabilities until a review is opened', async ({
+  page,
+}) => {
+  const stub = await open(page, {});
+  await expect(page.getByRole('table')).toBeVisible();
+  // The capability read starts once the list has rendered, so the set is read after it arrives.
+  await expect
+    .poll(() =>
+      stub.requests.some(
+        (request) => request.operation === 'connection.capabilities',
+      ),
+    )
+    .toBe(true);
+  const operations = new Set(stub.requests.map((request) => request.operation));
+  expect([...operations].sort()).toEqual([
+    'connection.capabilities',
+    'namespace.list',
+  ]);
+});
+
+test('[namespaces] has no layout problems on the connection namespaces route', async ({
+  page,
+}) => {
+  await open(page, {});
+  await expect(page.getByRole('table')).toBeVisible();
+  await assertNoOverlap(page);
+});
+
+test('[namespaces] the delete review names the namespace in its title, lists its state, and says it cannot be undone as an effect', async ({
+  page,
+}) => {
+  await open(
+    page,
+    planHandlers(() => ({ data: { outcome: 'accepted' } })),
+  );
+  await page.getByRole('button', { name: 'Review delete of lab' }).click();
+  const review = page.locator('[data-plan-review]');
+  const title = review.getByRole('heading', { level: 2 });
+  await expect(title).toHaveText('Delete namespace lab');
+  await expect(title.locator('code')).toHaveText('lab');
+  await expect(review.getByText('Registered', { exact: true })).toBeVisible();
+  // One exact target is the title: no Acts on row, and no Resource row repeating it.
+  const terms = await review.locator('dt').allTextContents();
+  expect(terms.map((term) => term.trim().replace(/\s+/g, ' '))).toEqual([
+    'State',
+    'Prepared',
+    'Digest Copy the plan digest',
+  ]);
+  // "This cannot be undone" is an effect, and what the plan does not cover is the plan's own list.
+  await expect(
+    review.locator('.list', { hasText: 'If you apply it' }),
+  ).toContainText('This cannot be undone.');
+  // A delete plan carries only the host's generic state-can-change line, which the review leaves out
+  // like the Clusters and Nexus reviews do, so there is no empty section.
+  await expect(review).not.toContainText('What this plan does not cover');
+  await expect(review).not.toContainText('Apply is not atomic');
+  await expect(review).not.toContainText('the state can still change');
+});
+
+test('[namespaces] on a phone each namespace is a labelled stacked row and a reachable action', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(
+    page,
+    planHandlers(() => ({ data: { outcome: 'accepted' } })),
+  );
+  const table = page.getByRole('table', { name: 'Namespaces on this server' });
+  await expect(table.getByRole('link', { name: 'orders' })).toBeVisible();
+  // The table stacks with a label beside each value, the way the prototype draws it.
+  const stacked = await table.evaluate((element) =>
+    element.hasAttribute('data-cinder-stacked'),
+  );
+  expect(stacked).toBe(true);
+  const labelled = await table
+    .locator('td[data-cinder-stack-label]')
+    .evaluateAll((cells) =>
+      cells.map((cell) => cell.getAttribute('data-cinder-stack-label')),
+    );
+  expect(labelled).toEqual(
+    expect.arrayContaining([
+      'State',
+      'Keeps runs',
+      'Archives to',
+      'Description',
+    ]),
+  );
+  // The row's link does not cover the action: it opens the review.
+  await page.getByRole('button', { name: 'Review delete of lab' }).click();
+  await expect(page.locator('[data-plan-review]')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Delete namespace lab' }),
+  ).toBeVisible();
+  // The review slides in, so it is measured once it has stopped moving.
+  await animationsFinished(page.locator('[data-plan-review]'));
+  await assertNoOverlap(page);
+});
+
+// The row buttons take the same shape on Namespaces, Nexus endpoints and Clusters: a labelled
+// Actions row below the other values on a phone, and a short label the Actions column never cuts.
+test('[namespaces] on a phone each row button sits in a labelled Actions row that nothing covers', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(
+    page,
+    planHandlers(() => ({ data: { outcome: 'accepted' } })),
+  );
+  const table = page.getByRole('table', { name: 'Namespaces on this server' });
+  const buttons = table.getByRole('button', { name: /^Review delete of/ });
+  await expect(buttons.first()).toBeVisible();
+  for (const button of await buttons.all()) {
+    const cell = button.locator('xpath=ancestor::td[1]');
+    await expect(cell).toHaveAttribute('data-cinder-stack-label', 'Actions');
+    await expect(cell).not.toHaveAttribute('data-cinder-controls', /.*/);
+    await button.scrollIntoViewIfNeeded();
+    const uncovered = await button.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        box.x + box.width / 2,
+        box.y + box.height / 2,
+      );
+      return hit !== null && element.contains(hit);
+    });
+    expect(uncovered).toBe(true);
+  }
+});
+
+test('[namespaces] no row button label is cut at 1280 px', async ({ page }) => {
+  await open(
+    page,
+    planHandlers(() => ({ data: { outcome: 'accepted' } })),
+  );
+  const table = page.getByRole('table', { name: 'Namespaces on this server' });
+  const buttons = table.getByRole('button', { name: /^Review delete of/ });
+  await expect(buttons.first()).toBeVisible();
+  for (const button of await buttons.all()) {
+    await expect(button).toHaveText('Review delete');
+    const cut = await button.evaluate((element) => {
+      const room = element.closest('td')?.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      return (
+        [element, ...element.querySelectorAll('*')].some(
+          (node) => node.scrollWidth > node.clientWidth + 1,
+        ) ||
+        (room !== undefined && box.right > room.right + 1)
+      );
+    });
+    expect(cut).toBe(false);
+  }
+});

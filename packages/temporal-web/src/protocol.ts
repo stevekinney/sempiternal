@@ -72,19 +72,38 @@ export const operationRequestSchema = z.strictObject({
   input: z.unknown(),
 });
 
+/**
+ * A guarded write also returns the receipt that names the request, beside the result, so a caller
+ * can reconcile an outcome it never saw. The envelope accepts the receipt and nothing else extra.
+ */
+export const startReceiptSchema = z.strictObject({
+  operationId: z.string(),
+  requestId: z.string(),
+  runId: z.string().optional(),
+});
+const envelopeReceiptSchema = startReceiptSchema;
+
 export const successSchema = z.strictObject({
   version: z.literal(protocolVersion),
   ok: z.literal(true),
   data: z.unknown(),
+  receipt: envelopeReceiptSchema.optional(),
 });
 
 export const failureSchema = z.strictObject({
   version: z.literal(protocolVersion),
   ok: z.literal(false),
   error: operationErrorSchema,
+  receipt: envelopeReceiptSchema.optional(),
 });
+/** The envelope as the schemas above accept it: a result or an error, each with the optional receipt. */
 export type OperationEnvelope<Output> =
-  | { version: typeof protocolVersion; ok: true; data: Output }
+  | {
+      version: typeof protocolVersion;
+      ok: true;
+      data: Output;
+      receipt?: z.infer<typeof envelopeReceiptSchema>;
+    }
   | z.infer<typeof failureSchema>;
 
 export class TemporalOperationError extends Error {

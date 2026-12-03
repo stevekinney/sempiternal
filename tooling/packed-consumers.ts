@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { svelteVersionsIn } from './check-single-svelte.ts';
 import { toolkitExecutable } from './temporal-server.ts';
 import toolchain from './toolchain.json' with { type: 'json' };
 
@@ -435,6 +436,96 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
     toolset,
   );
   console.log('Packed Armorer consumer verified against Temporal');
+
+  // The Temporal UI kit: packed with its README, every page under `./pages/<id>`, and installed
+  // into a clean Vite consumer that imports a page and builds with one Svelte runtime.
+  const kitDirectory = join(root, 'packages/components');
+  const kit = manifest(kitDirectory);
+  run('pnpm', ['pack', '--pack-destination', artifacts], kitDirectory);
+  const kitTarball = join(
+    artifacts,
+    `temporal-toolkit-components-${kit.version}.tgz`,
+  );
+  assert.ok(existsSync(kitTarball));
+  const kitContents = run('tar', ['-tzf', kitTarball], kitDirectory).split(
+    '\n',
+  );
+  const packedKit = JSON.parse(
+    run('tar', ['-xOzf', kitTarball, 'package/package.json'], kitDirectory),
+  ) as ReturnType<typeof manifest>;
+  assert.ok(
+    kitContents.includes('package/README.md'),
+    'kit README did not ship',
+  );
+  assert.ok(kitContents.includes('package/route-manifest.json'));
+  assert.ok(kitContents.includes('package/dist/page-layout.css'));
+  for (const specifier of Object.values({
+    ...packedKit.dependencies,
+    ...packedKit.peerDependencies,
+  }))
+    assert.ok(
+      !specifier.startsWith('workspace:') && !specifier.startsWith('catalog:'),
+      `kit ships an unresolved specifier ${specifier}`,
+    );
+  const routeManifest = JSON.parse(
+    readFileSync(join(kitDirectory, 'route-manifest.json'), 'utf8'),
+  ) as { routes: { id: string; kitPage: boolean }[] };
+  for (const { id } of routeManifest.routes.filter((route) => route.kitPage))
+    for (const file of ['index.js', 'index.d.ts'])
+      assert.ok(
+        kitContents.includes(`package/dist/pages/${id}/${file}`),
+        `kit page ${id} is missing ${file}`,
+      );
+  checkPublicApiReadme(
+    kitDirectory,
+    { ...packedKit, exports: { '.': packedKit.exports!['.']! } },
+    run('tar', ['-xOzf', kitTarball, 'package/README.md'], kitDirectory),
+  );
+  const consumer = join(temporary, 'components-consumer');
+  const consumerSource = join(root, 'fixtures/components-consumer');
+  cpSync(consumerSource, consumer, {
+    recursive: true,
+    filter: (file) =>
+      !['node_modules', 'dist'].includes(
+        file.slice(consumerSource.length + 1).split('/')[0] ?? '',
+      ),
+  });
+  const consumerManifest = manifest(consumer);
+  consumerManifest.packageManager = `pnpm@${toolchain.pnpm}`;
+  const packedFiles = new Map([
+    ...tarballs,
+    ['@temporal-toolkit/components', kitTarball],
+  ]);
+  for (const dependencies of [
+    consumerManifest.dependencies,
+    consumerManifest.devDependencies,
+  ])
+    for (const [name, specifier] of Object.entries(dependencies ?? {})) {
+      const replacement =
+        specifier === 'catalog:'
+          ? catalog[name]
+          : packedFiles.has(name)
+            ? `file:${packedFiles.get(name)}`
+            : undefined;
+      assert.ok(replacement, `No packed consumer dependency pin for ${name}`);
+      dependencies![name] = replacement;
+    }
+  writeFileSync(
+    join(consumer, 'package.json'),
+    JSON.stringify(consumerManifest, null, 2),
+  );
+  writeFileSync(
+    join(consumer, 'pnpm-workspace.yaml'),
+    `overrides:\n  temporal-web: 'file:${tarballs.get('temporal-web')}'\n  temporal-svelte: 'file:${tarballs.get('temporal-svelte')}'\n${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
+  );
+  run('pnpm', ['install'], consumer);
+  run('pnpm', ['run', 'build'], consumer);
+  assert.deepEqual(
+    [...svelteVersionsIn(join(consumer, 'dist'))],
+    [toolchain.svelte],
+    'the packed kit consumer bundles exactly one Svelte',
+  );
+  console.log('Packed Temporal UI kit consumer built with one Svelte runtime');
 } finally {
   rmSync(temporary, { recursive: true, force: true });
 }

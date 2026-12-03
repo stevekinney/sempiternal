@@ -1,0 +1,10 @@
+{
+  "rows": {
+    "nexus-endpoints#layout": {
+      "test": "[nexus-endpoints] has no layout problems at 1280x800 in light"
+    },
+    "nexus-endpoints#an-update-rejected-because-the-endpoint-version-changed": {
+      "test": "[nexus-endpoints] an update rejected because the endpoint version changed underneath you renders the changed copy"
+    }
+  }
+}

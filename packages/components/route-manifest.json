@@ -1,0 +1,1543 @@
+{
+  "prototypeVersion": "30.1",
+  "routes": [
+    {
+      "id": "design",
+      "level": "design",
+      "label": "The design",
+      "pattern": "",
+      "parameters": [],
+      "shipped": false,
+      "kitPage": false,
+      "notes": {
+        "reads": [],
+        "live": [],
+        "commands": [],
+        "states": []
+      },
+      "states": [],
+      "codedStates": [],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "root",
+      "level": "design",
+      "label": "What / does",
+      "pattern": "/",
+      "parameters": [],
+      "shipped": true,
+      "kitPage": false,
+      "notes": {
+        "reads": ["server.health", "namespace.list", "namespace.describe"],
+        "live": [],
+        "commands": [],
+        "states": [
+          "Signed out (hosted only)",
+          "One connection and one namespace",
+          "A remembered namespace that still exists and still allows you in",
+          "One connection with several namespaces, which shows its namespaces",
+          "Anything else, which shows the connection chooser"
+        ]
+      },
+      "states": [
+        "Signed out (hosted only)",
+        "One connection and one namespace",
+        "A remembered namespace that still exists and still allows you in",
+        "One connection with several namespaces, which shows its namespaces",
+        "Anything else, which shows the connection chooser"
+      ],
+      "codedStates": [],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "connections",
+      "level": "connection",
+      "menu": true,
+      "shape": "collection",
+      "label": "Connections",
+      "pattern": "/connections",
+      "parameters": [],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": [
+          "connection.doctor",
+          "server.health",
+          "server.system-info",
+          "server.cluster-info",
+          "namespace.list",
+          "connection.capabilities"
+        ],
+        "live": [],
+        "commands": [],
+        "states": [
+          "A doctor check that fails, such as TLS or authentication, named rather than reported as unreachable",
+          "A skipped check, such as a profile with no codec",
+          "A connection you can reach but cannot list namespaces on",
+          "A server that supports a feature only in preview",
+          "A result per proposed call, up to 20"
+        ]
+      },
+      "states": [
+        "A doctor check that fails, such as TLS or authentication, named rather than reported as unreachable",
+        "A skipped check, such as a profile with no codec",
+        "A connection you can reach but cannot list namespaces on",
+        "A server that supports a feature only in preview",
+        "A result per proposed call, up to 20"
+      ],
+      "codedStates": [
+        {
+          "id": "advertises-schedules",
+          "text": "The server advertises Schedules",
+          "evidence": {
+            "file": "pages/connections.svelte",
+            "needle": "'Advertises Schedules'"
+          }
+        },
+        {
+          "id": "does-not-advertise-schedules",
+          "text": "The server does not advertise Schedules",
+          "evidence": {
+            "file": "pages/connections.svelte",
+            "needle": "'Does not advertise Schedules'"
+          }
+        },
+        {
+          "id": "recent-namespaces",
+          "text": "Recent namespaces are listed under the connection chooser",
+          "evidence": {
+            "file": "pages/connections.svelte",
+            "needle": "Recent namespaces"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "namespaces",
+      "level": "connection",
+      "menu": true,
+      "shape": "collection",
+      "label": "Namespaces",
+      "pattern": "/connections/:connectionId/namespaces",
+      "parameters": ["connectionId"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": ["namespace.list", "namespace.describe"],
+        "live": [],
+        "commands": [
+          "namespace.register",
+          "namespace.delete",
+          "plan.prepare",
+          "plan.show",
+          "plan.apply"
+        ],
+        "states": [
+          "Listing needs a connection-level grant you do not have",
+          "A namespace being deleted",
+          "A deletion plan that expired, or whose namespace changed, before apply",
+          "An action held back by a capability result",
+          "A paused run, whose Pause row is Resume"
+        ]
+      },
+      "states": [
+        "Listing needs a connection-level grant you do not have",
+        "A namespace being deleted",
+        "A deletion plan that expired, or whose namespace changed, before apply",
+        "An action held back by a capability result",
+        "A paused run, whose Pause row is Resume"
+      ],
+      "codedStates": [],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "nexus-endpoints",
+      "level": "connection",
+      "menu": true,
+      "shape": "collection",
+      "label": "Nexus endpoints",
+      "pattern": "/connections/:connectionId/nexus-endpoints/:endpointId",
+      "listPattern": "/connections/:connectionId/nexus-endpoints",
+      "parameters": ["connectionId", "endpointId"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": ["nexus-endpoint.list", "nexus-endpoint.describe"],
+        "live": [],
+        "commands": [
+          "nexus-endpoint.create",
+          "nexus-endpoint.update",
+          "nexus-endpoint.delete",
+          "plan.prepare",
+          "plan.show",
+          "plan.apply"
+        ],
+        "states": [
+          "An update rejected because the endpoint version changed underneath you"
+        ]
+      },
+      "states": [
+        "An update rejected because the endpoint version changed underneath you"
+      ],
+      "codedStates": [],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "clusters",
+      "level": "connection",
+      "menu": true,
+      "shape": "collection",
+      "label": "Clusters",
+      "pattern": "/connections/:connectionId/clusters",
+      "parameters": ["connectionId"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": ["cluster.list"],
+        "live": [],
+        "commands": [
+          "cluster.connect",
+          "cluster.remove",
+          "plan.prepare",
+          "plan.show",
+          "plan.apply"
+        ],
+        "states": [
+          "A peer that is connected but not replicating",
+          "A server whose cluster cursor repeats, which the gateway reports as an invalid response"
+        ]
+      },
+      "states": [
+        "A peer that is connected but not replicating",
+        "A server whose cluster cursor repeats, which the gateway reports as an invalid response"
+      ],
+      "codedStates": [],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "command-journal",
+      "level": "connection",
+      "menu": true,
+      "shape": "collection",
+      "label": "Command journal",
+      "pattern": "/connections/:connectionId/command-journal",
+      "parameters": ["connectionId"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": [
+          "receipt.list",
+          "receipt.get",
+          "receipt.reconcile",
+          "(the app-kept journal for everything that is not a workflow start)",
+          "receipt.inspect-write"
+        ],
+        "live": [
+          "(each command not yet observed watches the resources it invalidates)"
+        ],
+        "commands": [],
+        "states": [
+          "A workflow start whose receipt is unconfirmed, because the run that accepted it was never recorded",
+          "An unknown outcome that must be reconciled before a retry",
+          "A rejected update, which leaves no event anywhere else",
+          "An observation that matches the request without proving the request caused it",
+          "A host with no receipt directory, so starts are journaled like every other command",
+          "Workflow Updates and batch starts and stops have receipts too, with local preparation or acceptance evidence"
+        ]
+      },
+      "states": [
+        "A workflow start whose receipt is unconfirmed, because the run that accepted it was never recorded",
+        "An unknown outcome that must be reconciled before a retry",
+        "A rejected update, which leaves no event anywhere else",
+        "An observation that matches the request without proving the request caused it",
+        "A host with no receipt directory, so starts are journaled like every other command",
+        "Workflow Updates and batch starts and stops have receipts too, with local preparation or acceptance evidence"
+      ],
+      "codedStates": [
+        {
+          "id": "receipts-not-configured",
+          "text": "The host has no receipt store",
+          "evidence": {
+            "file": "pages/command-journal.svelte",
+            "needle": "Receipts are not configured here"
+          }
+        },
+        {
+          "id": "reconcile-observation-not-proof",
+          "text": "A reconcile result is what Temporal shows now and does not prove this request caused it",
+          "evidence": {
+            "file": "pages/command-journal.svelte",
+            "needle": "What Temporal shows is evidence now, not proof that the command caused it"
+          }
+        }
+      ],
+      "uncitedAllowed": [
+        {
+          "file": "pages/command-journal.svelte",
+          "needle": "<Callout variant=\"neutral\" title={result.title}>",
+          "reason": "The reconcile result is the answer to the check the person pressed, titled with what Temporal shows now. Its sample titles and bodies are data, and the not-proof caveat it relies on is the page intro's coded state, said once."
+        }
+      ]
+    },
+    {
+      "id": "attention",
+      "level": "namespace",
+      "menu": true,
+      "shape": "collection",
+      "label": "Attention",
+      "pattern": "/connections/:connectionId/namespaces/:namespace",
+      "parameters": ["connectionId", "namespace"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": [
+          "workflow.count",
+          "view.run",
+          "task-queue.section",
+          "deployment.list",
+          "schedule.list",
+          "batch.list",
+          "worker.list",
+          "view.export",
+          "view.import",
+          "view.run with enrichment"
+        ],
+        "live": [],
+        "commands": [],
+        "states": [
+          "Nothing needs you, which says so plainly",
+          "A count is stale because Visibility lags, which shows a quiet age"
+        ]
+      },
+      "states": [
+        "Nothing needs you, which says so plainly",
+        "A count is stale because Visibility lags, which shows a quiet age"
+      ],
+      "codedStates": [
+        {
+          "id": "views-not-configured",
+          "text": "Saved views are not configured on this host",
+          "evidence": {
+            "file": "pages/attention.svelte",
+            "needle": "Saved views are not configured here"
+          }
+        },
+        {
+          "id": "enrichment",
+          "text": "A view can be run with exact-Run details",
+          "evidence": {
+            "file": "pages/attention.svelte",
+            "needle": "Look closer at the runs behind recent-failures"
+          }
+        },
+        {
+          "id": "visibility-lag",
+          "text": "Counts come from Visibility, which can lag the server",
+          "evidence": {
+            "file": "pages/attention.svelte",
+            "needle": "Counts come from Visibility, which can lag the server by a few seconds"
+          }
+        },
+        {
+          "id": "nothing-needs-you",
+          "text": "Nothing needs attention in the namespace",
+          "evidence": {
+            "file": "pages/attention.svelte",
+            "needle": "Nothing needs you in"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "project-status",
+      "level": "namespace",
+      "menu": true,
+      "shape": "detail",
+      "label": "Project status",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/status",
+      "parameters": ["connectionId", "namespace"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": [
+          "connection.status",
+          "connection.doctor",
+          "task-queue.diagnose",
+          "workflow.describe"
+        ],
+        "live": [],
+        "commands": [],
+        "states": [
+          "One child fails and the rest still show, each with its own time or error",
+          "The host has no doctor handler, so connection diagnostics need host configuration",
+          "Doctor answers and a check fails, which is observed, not unavailable",
+          "An empty selection is valid",
+          "Four queues and eight runs is the limit",
+          "The browser repeats snapshots; the NDJSON watch stream is the CLI’s"
+        ]
+      },
+      "states": [
+        "One child fails and the rest still show, each with its own time or error",
+        "The host has no doctor handler, so connection diagnostics need host configuration",
+        "Doctor answers and a check fails, which is observed, not unavailable",
+        "An empty selection is valid",
+        "Four queues and eight runs is the limit",
+        "The browser repeats snapshots; the NDJSON watch stream is the CLI’s"
+      ],
+      "codedStates": [
+        {
+          "id": "repeated-snapshots",
+          "text": "The browser takes repeated snapshots and does not watch",
+          "evidence": {
+            "file": "pages/project-status.svelte",
+            "needle": "The browser takes repeated snapshots"
+          }
+        },
+        {
+          "id": "snapshot-headline",
+          "text": "The snapshot headline carries its number and tone",
+          "evidence": {
+            "file": "pages/project-status.svelte",
+            "needle": "Snapshot ${snapshotNumber}"
+          }
+        },
+        {
+          "id": "doctor-not-installed",
+          "text": "The gateway has no doctor handler, which is not a failed check",
+          "evidence": {
+            "file": "pages/project-status.svelte",
+            "needle": "Connection diagnostics need host configuration"
+          }
+        },
+        {
+          "id": "doctor-failed",
+          "text": "Connection diagnostics did not answer",
+          "evidence": {
+            "file": "pages/project-status.svelte",
+            "needle": "Connection diagnostics did not answer"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "executions",
+      "level": "namespace",
+      "menu": true,
+      "shape": "collection",
+      "label": "Executions",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/executions",
+      "parameters": ["connectionId", "namespace"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": [
+          "workflow.search",
+          "workflow.count",
+          "view.list",
+          "view.get",
+          "view.run",
+          "namespace.search-attributes",
+          "application.describe",
+          "standalone-activity.list",
+          "standalone-activity.count",
+          "standalone-nexus.list",
+          "standalone-nexus.count",
+          "archival.workflow-search",
+          "view.export",
+          "view.import",
+          "view.run with enrichment"
+        ],
+        "live": [],
+        "commands": [
+          "workflow.start",
+          "workflow.signal-with-start",
+          "view.save",
+          "view.delete",
+          "batch.start",
+          "plan.prepare",
+          "plan.show",
+          "plan.apply"
+        ],
+        "states": [
+          "A query the server rejects, with its message",
+          "No results for a filter",
+          "A built-in view, which cannot be changed or deleted",
+          "A host with no views directory, so views cannot be saved",
+          "Start arguments the manifest rejects before anything is sent",
+          "The runs still pinned to a deployment version, reached from that version",
+          "Results from the archive instead of Visibility",
+          "Rows selected for a batch"
+        ]
+      },
+      "states": [
+        "A query the server rejects, with its message",
+        "No results for a filter",
+        "A built-in view, which cannot be changed or deleted",
+        "A host with no views directory, so views cannot be saved",
+        "Start arguments the manifest rejects before anything is sent",
+        "The runs still pinned to a deployment version, reached from that version",
+        "Results from the archive instead of Visibility",
+        "Rows selected for a batch"
+      ],
+      "codedStates": [
+        {
+          "id": "no-results",
+          "text": "A query that matches no runs shows the table empty state",
+          "evidence": {
+            "file": "pages/executions.svelte",
+            "needle": "caption=\"Workflow executions\""
+          }
+        },
+        {
+          "id": "pinned-to-deployment-version",
+          "text": "A query on a Worker Deployment Version lists the open runs pinned to it",
+          "evidence": {
+            "file": "pages/executions.svelte",
+            "needle": "still pinned to orders {pinnedBuild}"
+          }
+        },
+        {
+          "id": "scheduled-runs",
+          "text": "A query on a schedule id lists every run that schedule started",
+          "evidence": {
+            "file": "pages/executions.svelte",
+            "needle": "lists every run {scheduledBy} started"
+          }
+        },
+        {
+          "id": "unfiltered-attributes-caption",
+          "text": "A caption names Search Attributes the captured runs do not carry",
+          "evidence": {
+            "file": "pages/executions.svelte",
+            "needle": "The captured runs carry no {unfiltered.join(', ')}"
+          }
+        },
+        {
+          "id": "server-rejected-query",
+          "text": "A query the server rejects shows the problem beside the filter, not an empty table",
+          "evidence": {
+            "file": "components/typed-filter.svelte",
+            "needle": "error={problem}"
+          }
+        },
+        {
+          "id": "start-request-sent",
+          "text": "A start request was sent, its Run ID is not known yet, and nothing proves it caused a run",
+          "evidence": {
+            "file": "pages/executions.svelte",
+            "needle": "Start request sent"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "workflow-chain",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "Executions, or a link from a run",
+      "shape": "detail",
+      "label": "Workflow chain",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/workflows/:workflowId",
+      "parameters": ["connectionId", "namespace", "workflowId"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": [
+          "workflow.trace",
+          "workflow.result",
+          "workflow.describe",
+          "workflow.search"
+        ],
+        "live": [],
+        "commands": [],
+        "states": [
+          "A trace that stopped at its run limit, so earlier runs are not shown",
+          "A chain that is still running",
+          "A chain whose earlier runs aged out of retention, so where its build changed is unknown",
+          "A run that has not completed a workflow task yet, so its build is not known",
+          "A chain that never used worker versioning, which shows no builds at all"
+        ]
+      },
+      "states": [
+        "A trace that stopped at its run limit, so earlier runs are not shown",
+        "A chain that is still running",
+        "A chain whose earlier runs aged out of retention, so where its build changed is unknown",
+        "A run that has not completed a workflow task yet, so its build is not known",
+        "A chain that never used worker versioning, which shows no builds at all"
+      ],
+      "codedStates": [
+        {
+          "id": "trace-stopped-early",
+          "text": "The trace stopped before every run was read",
+          "evidence": {
+            "file": "pages/workflow-chain.svelte",
+            "needle": "The trace stopped early"
+          }
+        },
+        {
+          "id": "trace-complete",
+          "text": "Every run of the chain was read",
+          "evidence": {
+            "file": "pages/workflow-chain.svelte",
+            "needle": "The trace is complete"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "run-now",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "Executions, a link from a workflow, or the command journal",
+      "shape": "detail",
+      "label": "Run: what is open now",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/workflows/:workflowId/runs/:runId",
+      "parameters": ["connectionId", "namespace", "workflowId", "runId"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": [
+          "workflow.explain",
+          "workflow.result",
+          "workflow.stack-trace",
+          "workflow.describe",
+          "attached-nexus.describe"
+        ],
+        "live": ["history.follow"],
+        "commands": [
+          "attached-activity.pause",
+          "attached-activity.resume",
+          "attached-activity.reset",
+          "attached-activity.update-options"
+        ],
+        "states": [
+          "The run is still open, so History is incomplete and the page follows it live",
+          "History has a gap because a page failed to load, so the gap is shown rather than hidden",
+          "The run was reset, so the page names the new run and links to it",
+          "You cannot read payloads or send commands, so those controls say why",
+          "There is no empty state: a run always has its Started event, so something is always open or recorded"
+        ]
+      },
+      "states": [
+        "The run is still open, so History is incomplete and the page follows it live",
+        "History has a gap because a page failed to load, so the gap is shown rather than hidden",
+        "The run was reset, so the page names the new run and links to it",
+        "You cannot read payloads or send commands, so those controls say why",
+        "There is no empty state: a run always has its Started event, so something is always open or recorded"
+      ],
+      "codedStates": [
+        {
+          "id": "versioning-rail",
+          "text": "A rail shows the run Worker Deployment Version, behavior and override",
+          "evidence": {
+            "file": "pages/run-now.svelte",
+            "needle": "<Section title=\"Versioning\" level={3}>"
+          }
+        },
+        {
+          "id": "frontier-now-marker",
+          "text": "The frontier draws a now marker across open items",
+          "evidence": {
+            "file": "components/frontier.svelte",
+            "needle": "class=\"now\" />"
+          }
+        },
+        {
+          "id": "task-queue-backlog-unreported",
+          "text": "A server that reports no queue statistics says so instead of showing zero",
+          "evidence": {
+            "file": "pages/run-now.svelte",
+            "needle": "Not reported by the server"
+          }
+        },
+        {
+          "id": "blocker-unknown",
+          "text": "The observations cannot say what the run is waiting for",
+          "evidence": {
+            "file": "pages/run-now.svelte",
+            "needle": "observations cannot say what the run is waiting for"
+          }
+        },
+        {
+          "id": "blocker-explained",
+          "text": "The headline names what the run is waiting for",
+          "evidence": {
+            "file": "pages/run-now.svelte",
+            "needle": "<Spotlight value={headline} />"
+          }
+        },
+        {
+          "id": "headline-caveat",
+          "text": "The headline carries one caveat when the history is partial or unavailable, or the blocker is unknown",
+          "evidence": {
+            "file": "pages/run-now.svelte",
+            "needle": "{#snippet caveat()}{caveatText}{/snippet}"
+          }
+        },
+        {
+          "id": "no-worker-polls",
+          "text": "No worker polls the task queue, so nothing on the page will progress",
+          "evidence": {
+            "file": "pages/run-now.svelte",
+            "needle": "No worker polls"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "run-history",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "The other tabs of the same run",
+      "shape": "detail",
+      "label": "Run: history",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/workflows/:workflowId/runs/:runId/history",
+      "parameters": ["connectionId", "namespace", "workflowId", "runId"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": ["history.page", "history.reverse-page"],
+        "live": ["history.follow"],
+        "commands": [],
+        "states": [
+          "The run is still open, so History is incomplete and the page follows it live",
+          "History has a gap because a page failed to load, so the gap is shown rather than hidden",
+          "The run was reset, so the page names the new run and links to it",
+          "You cannot read payloads or send commands, so those controls say why",
+          "There is no empty state: History always holds at least the Started event"
+        ]
+      },
+      "states": [
+        "The run is still open, so History is incomplete and the page follows it live",
+        "History has a gap because a page failed to load, so the gap is shown rather than hidden",
+        "The run was reset, so the page names the new run and links to it",
+        "You cannot read payloads or send commands, so those controls say why",
+        "There is no empty state: History always holds at least the Started event"
+      ],
+      "codedStates": [],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "run-failure",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "The other tabs of the same run",
+      "shape": "detail",
+      "label": "Run: failure",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/workflows/:workflowId/runs/:runId/failure",
+      "parameters": ["connectionId", "namespace", "workflowId", "runId"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": ["workflow.result", "history.page", "workflow.describe"],
+        "live": [],
+        "commands": [],
+        "states": [
+          "A failure body the server does not record, built from the event type",
+          "A child history you are not allowed to read",
+          "A run that has not closed with a failure: the tab is not offered, and its address opens Now"
+        ]
+      },
+      "states": [
+        "A failure body the server does not record, built from the event type",
+        "A child history you are not allowed to read",
+        "A run that has not closed with a failure: the tab is not offered, and its address opens Now"
+      ],
+      "codedStates": [
+        {
+          "id": "failure-tab-not-offered",
+          "text": "A run that has not closed with a failure has no Failure tab, and its address opens Now",
+          "evidence": {
+            "file": "components/run-frame.svelte",
+            "needle": "const failureOffered = $derived(failed && closed);"
+          }
+        },
+        {
+          "id": "root-cause",
+          "text": "The root cause is the headline of a failed run",
+          "evidence": {
+            "file": "pages/run-failure.svelte",
+            "needle": "statusLabel=\"Root cause\""
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "run-messages",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "The other tabs of the same run",
+      "shape": "detail",
+      "label": "Run: messages",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/workflows/:workflowId/runs/:runId/messages",
+      "parameters": ["connectionId", "namespace", "workflowId", "runId"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": [
+          "application.describe",
+          "workflow.metadata",
+          "workflow.query",
+          "task-queue.section",
+          "receipt.inspect-write",
+          "receipt.reconcile"
+        ],
+        "live": ["workflow.poll-update", "workflow-stream.poll"],
+        "commands": [
+          "workflow.signal",
+          "workflow.update",
+          "workflow.update-with-start"
+        ],
+        "states": [
+          "Typed forms from the project manifest, a registered contract, or only the handler names Worker metadata reports",
+          "Arguments the manifest rejects before anything is sent",
+          "Metadata the Worker rejects",
+          "No registered contract, so forms take raw JSON",
+          "A rejected update, which only the command journal records",
+          "A query against a closed run, which still needs a worker to replay it",
+          "No worker polling the task queue: queries and updates held back, signals recorded but not yet handled",
+          "A closed run, which refuses signals and updates",
+          "A repeated write is refused until it is reconciled",
+          "No receipt store"
+        ]
+      },
+      "states": [
+        "Typed forms from the project manifest, a registered contract, or only the handler names Worker metadata reports",
+        "Arguments the manifest rejects before anything is sent",
+        "Metadata the Worker rejects",
+        "No registered contract, so forms take raw JSON",
+        "A rejected update, which only the command journal records",
+        "A query against a closed run, which still needs a worker to replay it",
+        "No worker polling the task queue: queries and updates held back, signals recorded but not yet handled",
+        "A closed run, which refuses signals and updates",
+        "A repeated write is refused until it is reconciled",
+        "No receipt store"
+      ],
+      "codedStates": [
+        {
+          "id": "raw-json-unchecked",
+          "text": "Raw JSON is sent exactly as written with nothing checked",
+          "evidence": {
+            "file": "pages/run-messages.svelte",
+            "needle": "Arguments are sent as raw JSON, unchecked."
+          }
+        },
+        {
+          "id": "no-application-manifest",
+          "text": "No manifest or contract names the workflow handlers",
+          "evidence": {
+            "file": "pages/run-messages.svelte",
+            "needle": "No manifest or contract names this workflow's handlers."
+          }
+        },
+        {
+          "id": "metadata-query-rejected",
+          "text": "The worker rejected the metadata query",
+          "evidence": {
+            "file": "pages/run-messages.svelte",
+            "needle": "Type the handler's name; arguments are not checked."
+          }
+        },
+        {
+          "id": "metadata-needs-worker",
+          "text": "Handler names need a polling worker",
+          "evidence": {
+            "file": "pages/run-messages.svelte",
+            "needle": "Only a worker can answer the metadata Query"
+          }
+        },
+        {
+          "id": "update-receipt-refusal",
+          "text": "A repeated Update ID is refused, naming the id and saying nothing was sent again",
+          "evidence": {
+            "file": "pages/run-messages.svelte",
+            "needle": "This Update was already sent"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "run-payloads",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "The other tabs of the same run",
+      "shape": "collection",
+      "label": "Run: payloads",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/workflows/:workflowId/runs/:runId/payloads",
+      "parameters": ["connectionId", "namespace", "workflowId", "runId"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": ["workflow.describe", "payload.decode", "payload.download"],
+        "live": [],
+        "commands": [],
+        "states": [
+          "Encrypted until you decode it",
+          "Decoding refused by the codec or by authorization",
+          "A payload too large to show inline"
+        ]
+      },
+      "states": [
+        "Encrypted until you decode it",
+        "Decoding refused by the codec or by authorization",
+        "A payload too large to show inline"
+      ],
+      "codedStates": [
+        {
+          "id": "codec-refused",
+          "text": "The codec refused to decode a payload, which is authorized separately from reading the run",
+          "evidence": {
+            "file": "pages/run-payloads.svelte",
+            "needle": "The codec refused to decode this payload"
+          }
+        },
+        {
+          "id": "payload-too-large",
+          "text": "A payload too large to show inline links to the event that holds it",
+          "evidence": {
+            "file": "pages/run-payloads.svelte",
+            "needle": "This payload is too large to show here"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "run-actions",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "The other tabs of the same run",
+      "shape": "detail",
+      "label": "Run: actions",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/workflows/:workflowId/runs/:runId/actions",
+      "parameters": ["connectionId", "namespace", "workflowId", "runId"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": [
+          "workflow.reset-points",
+          "workflow.reset-plan",
+          "plan.prepare",
+          "plan.show",
+          "history.export",
+          "history.export-diagnostic",
+          "task-queue.section"
+        ],
+        "live": [],
+        "commands": [
+          "plan.apply",
+          "workflow.apply-reset-plan",
+          "workflow.request-cancellation",
+          "workflow.terminate",
+          "workflow.reset",
+          "workflow.pause",
+          "workflow.resume",
+          "workflow.change-priority",
+          "workflow.change-version",
+          "workflow.delete"
+        ],
+        "states": [
+          "A plan that expired before you applied it",
+          "A plan rejected because the run changed after review",
+          "A host that requires review, so the direct command is not offered",
+          "An action your server does not support, shown disabled with the reason",
+          "An action you are not allowed, shown disabled with the reason",
+          "An unknown outcome, which blocks a retry until reconciled",
+          "A version move to a build whose code may not replay this history",
+          "A one-time override that has already cleared itself by the time you look",
+          "No worker on the target build, so a one-time move cannot be observed yet",
+          "No worker polling at all: cancellation recorded but not yet acted on",
+          "An action held back by a capability result",
+          "There is no empty state: Reset and Export are offered to every run, so the list is never empty"
+        ]
+      },
+      "states": [
+        "A plan that expired before you applied it",
+        "A plan rejected because the run changed after review",
+        "A host that requires review, so the direct command is not offered",
+        "An action your server does not support, shown disabled with the reason",
+        "An action you are not allowed, shown disabled with the reason",
+        "An unknown outcome, which blocks a retry until reconciled",
+        "A version move to a build whose code may not replay this history",
+        "A one-time override that has already cleared itself by the time you look",
+        "No worker on the target build, so a one-time move cannot be observed yet",
+        "No worker polling at all: cancellation recorded but not yet acted on",
+        "An action held back by a capability result",
+        "There is no empty state: Reset and Export are offered to every run, so the list is never empty"
+      ],
+      "codedStates": [
+        {
+          "id": "version-move-may-not-replay",
+          "text": "A version move may fail the next workflow task if the history does not replay",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "If the workflow code changed between builds without a patch, the next workflow task fails as nondeterministic."
+          }
+        },
+        {
+          "id": "reset-consequences",
+          "text": "A reset plan lists what is known and unknown before it is applied",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "unknown: ['Whether the Workflow changes again"
+          }
+        },
+        {
+          "id": "closed-run-version",
+          "text": "A closed run cannot change version",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "A closed run's version cannot change"
+          }
+        },
+        {
+          "id": "closed-run-cancel",
+          "text": "A closed run has nothing left to cancel",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "There is nothing left to cancel"
+          }
+        },
+        {
+          "id": "closed-run-terminate",
+          "text": "A closed run has nothing left to terminate",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "There is nothing left to terminate"
+          }
+        },
+        {
+          "id": "open-run-delete",
+          "text": "Only a closed run can be deleted",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "Temporal deletes only a closed run"
+          }
+        },
+        {
+          "id": "version-no-worker",
+          "text": "No Worker on the target build is polling, so the move waits in the queue",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "is polling`}"
+          }
+        },
+        {
+          "id": "unknown-outcome",
+          "text": "An action whose outcome is unknown says it may or may not have happened and blocks a retry until reconciled",
+          "evidence": {
+            "file": "pages/run-actions.svelte",
+            "needle": "may or may not have happened"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "standalone-activity",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "Executions",
+      "shape": "detail",
+      "label": "Standalone activity",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/activities/:activityId/runs/:runId",
+      "parameters": ["connectionId", "namespace", "activityId", "runId"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": ["standalone-activity.describe"],
+        "live": ["standalone-activity.result"],
+        "commands": [
+          "plan.prepare",
+          "plan.show",
+          "plan.apply",
+          "standalone-activity.cancel",
+          "standalone-activity.terminate",
+          "standalone-activity.pause",
+          "standalone-activity.resume",
+          "standalone-activity.reset",
+          "standalone-activity.update-options",
+          "standalone-activity.delete"
+        ],
+        "states": [
+          "The server does not enable standalone activities, so the page says so"
+        ]
+      },
+      "states": [
+        "The server does not enable standalone activities, so the page says so"
+      ],
+      "codedStates": [
+        {
+          "id": "activity-retrying",
+          "text": "An activity retrying shows the attempt and last error",
+          "evidence": {
+            "file": "pages/standalone-activity.svelte",
+            "needle": "Attempt 3 of 5 starts in 8 s"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "standalone-nexus",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "Executions, or a Nexus endpoint",
+      "shape": "detail",
+      "label": "Standalone Nexus operation",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/nexus-operations/:operationId/runs/:runId",
+      "parameters": ["connectionId", "namespace", "operationId", "runId"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": ["standalone-nexus.describe"],
+        "live": ["standalone-nexus.result"],
+        "commands": [
+          "plan.prepare",
+          "plan.show",
+          "plan.apply",
+          "standalone-nexus.cancel",
+          "standalone-nexus.terminate",
+          "standalone-nexus.delete"
+        ],
+        "states": ["Standalone Nexus is gated separately and may be disabled"]
+      },
+      "states": ["Standalone Nexus is gated separately and may be disabled"],
+      "codedStates": [
+        {
+          "id": "nexus-completed",
+          "text": "A completed standalone Nexus operation",
+          "evidence": {
+            "file": "pages/standalone-nexus.svelte",
+            "needle": "Completed in 1.4 s"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "schedules",
+      "level": "namespace",
+      "menu": true,
+      "shape": "collection",
+      "label": "Schedules",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/schedules/:scheduleId",
+      "listPattern": "/connections/:connectionId/namespaces/:namespace/schedules",
+      "parameters": ["connectionId", "namespace", "scheduleId"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": [
+          "schedule.list",
+          "schedule.count",
+          "schedule.describe",
+          "schedule.matching-times"
+        ],
+        "live": [],
+        "commands": [
+          "schedule.create",
+          "schedule.update",
+          "schedule.patch",
+          "schedule.delete",
+          "plan.prepare",
+          "plan.show",
+          "plan.apply"
+        ],
+        "states": [
+          "An update rejected because the conflict token is stale",
+          "A backfill plan whose action times are an estimate",
+          "A backfill still applying",
+          "An action held back by a capability result"
+        ]
+      },
+      "states": [
+        "An update rejected because the conflict token is stale",
+        "A backfill plan whose action times are an estimate",
+        "A backfill still applying",
+        "An action held back by a capability result"
+      ],
+      "codedStates": [
+        {
+          "id": "failing-schedule",
+          "text": "A schedule whose recent runs failed",
+          "evidence": {
+            "file": "pages/schedules.svelte",
+            "needle": "'runs'} failed."
+          }
+        },
+        {
+          "id": "schedule-next-run",
+          "text": "A healthy or paused schedule shows its next run",
+          "evidence": {
+            "file": "pages/schedules.svelte",
+            "needle": "Next run <strong>{selected.next} UTC</strong>"
+          }
+        },
+        {
+          "id": "deleted-schedule",
+          "text": "A deleted schedule says Temporal no longer lists it",
+          "evidence": {
+            "file": "pages/schedules.svelte",
+            "needle": "was deleted`}"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "task-queues",
+      "level": "namespace",
+      "menu": true,
+      "shape": "collection",
+      "label": "Task queues",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/task-queues",
+      "parameters": ["connectionId", "namespace"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": ["worker.list", "task-queue.section"],
+        "live": [],
+        "commands": [],
+        "states": [
+          "The server cannot list queues, so the list is the queues the worker registry and recent runs name",
+          "A queue with tasks and no pollers",
+          "No queues yet"
+        ]
+      },
+      "states": [
+        "The server cannot list queues, so the list is the queues the worker registry and recent runs name",
+        "A queue with tasks and no pollers",
+        "No queues yet"
+      ],
+      "codedStates": [],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "task-queue",
+      "level": "namespace",
+      "parent": "task-queues",
+      "reachedFrom": "Task queues, a worker, or a link from a run",
+      "shape": "detail",
+      "label": "Task queue",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/task-queues/:taskQueue/:taskType",
+      "parameters": ["connectionId", "namespace", "taskQueue", "taskType"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": [
+          "task-queue.section",
+          "task-queue.partitions",
+          "task-queue.diagnose",
+          "task-queue.telemetry"
+        ],
+        "live": [],
+        "commands": [
+          "task-queue.change-configuration",
+          "worker-fleet.prepare",
+          "worker-fleet.apply"
+        ],
+        "states": [
+          "Statistics the server did not report, which are not shown as zero",
+          "Queues cannot be listed, so you arrive from a run, a worker, or a deployment"
+        ]
+      },
+      "states": [
+        "Statistics the server did not report, which are not shown as zero",
+        "Queues cannot be listed, so you arrive from a run, a worker, or a deployment"
+      ],
+      "codedStates": [
+        {
+          "id": "stuck-queue",
+          "text": "Tasks are waiting and nothing is polling",
+          "evidence": {
+            "file": "pages/task-queue.svelte",
+            "needle": "Open runs on this queue make no progress until a worker polls it"
+          }
+        },
+        {
+          "id": "healthy-queue",
+          "text": "Pollers keep up with the queue",
+          "evidence": {
+            "file": "pages/task-queue.svelte",
+            "needle": "'pollers'}, last poll"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "workers",
+      "level": "namespace",
+      "menu": true,
+      "shape": "collection",
+      "label": "Workers",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/workers/:workerInstanceKey",
+      "listPattern": "/connections/:connectionId/namespaces/:namespace/workers",
+      "parameters": ["connectionId", "namespace", "workerInstanceKey"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": ["worker.list", "worker.count", "worker.describe"],
+        "live": [],
+        "commands": ["worker.update-configuration"],
+        "states": [
+          "A worker whose heartbeat stopped",
+          "A server without the worker registry"
+        ]
+      },
+      "states": [
+        "A worker whose heartbeat stopped",
+        "A server without the worker registry"
+      ],
+      "codedStates": [],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "deployment-list",
+      "level": "namespace",
+      "menu": true,
+      "shape": "collection",
+      "label": "Deployments",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/deployments",
+      "parameters": ["connectionId", "namespace"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": ["deployment.list"],
+        "live": [],
+        "commands": ["deployment.create"],
+        "states": [
+          "A server without Worker Versioning",
+          "A deployment ramping a new version",
+          "No deployments yet"
+        ]
+      },
+      "states": [
+        "A server without Worker Versioning",
+        "A deployment ramping a new version",
+        "No deployments yet"
+      ],
+      "codedStates": [],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "deployments",
+      "level": "namespace",
+      "parent": "deployment-list",
+      "reachedFrom": "Deployments, or a build link from a worker or task queue",
+      "shape": "detail",
+      "label": "Deployment",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/deployments/:deploymentName/versions/:buildId",
+      "parameters": ["connectionId", "namespace", "deploymentName", "buildId"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": [
+          "deployment.list",
+          "deployment.describe",
+          "deployment.describe-version"
+        ],
+        "live": [],
+        "commands": [
+          "plan.prepare",
+          "plan.show",
+          "plan.apply",
+          "deployment.create",
+          "deployment.create-version",
+          "deployment.set-ramping",
+          "deployment.set-current",
+          "deployment.set-manager",
+          "deployment.update-version-metadata",
+          "deployment.delete-version",
+          "deployment.delete"
+        ],
+        "states": [
+          "A write rejected because the conflict token is stale",
+          "A version still draining, which cannot be deleted yet",
+          "A deployment managed by another identity",
+          "A pinned-run count that lags because it comes from Visibility",
+          "An action held back by a capability result"
+        ]
+      },
+      "states": [
+        "A write rejected because the conflict token is stale",
+        "A version still draining, which cannot be deleted yet",
+        "A deployment managed by another identity",
+        "A pinned-run count that lags because it comes from Visibility",
+        "An action held back by a capability result"
+      ],
+      "codedStates": [
+        {
+          "id": "version-cannot-be-deleted-yet",
+          "text": "A version that still takes runs or has pinned runs cannot be deleted yet",
+          "evidence": {
+            "file": "pages/deployments.svelte",
+            "needle": "cannot be deleted yet`}"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "batches",
+      "level": "namespace",
+      "menu": true,
+      "shape": "collection",
+      "label": "Batches",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/batches/:jobId",
+      "listPattern": "/connections/:connectionId/namespaces/:namespace/batches",
+      "parameters": ["connectionId", "namespace", "jobId"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": [
+          "batch.list",
+          "batch.describe",
+          "receipt.inspect-write",
+          "receipt.reconcile"
+        ],
+        "live": [],
+        "commands": [
+          "plan.prepare",
+          "plan.show",
+          "plan.apply",
+          "batch.start",
+          "batch.stop"
+        ],
+        "states": [
+          "A query too large to freeze, which must be narrowed or reviewed live",
+          "A frozen query that selected no runs",
+          "Targets the server omits from the description",
+          "A stop that is acknowledged but not yet effective",
+          "A repeated write is refused until it is reconciled",
+          "No receipt store"
+        ]
+      },
+      "states": [
+        "A query too large to freeze, which must be narrowed or reviewed live",
+        "A frozen query that selected no runs",
+        "Targets the server omits from the description",
+        "A stop that is acknowledged but not yet effective",
+        "A repeated write is refused until it is reconciled",
+        "No receipt store"
+      ],
+      "codedStates": [
+        {
+          "id": "receipts-not-configured",
+          "text": "The host has no receipt store for batches",
+          "evidence": {
+            "file": "components/batch-receipt.svelte",
+            "needle": "This host keeps no write receipts"
+          }
+        },
+        {
+          "id": "repeated-request-refused",
+          "text": "A repeated start or stop request is refused by the receipt store",
+          "evidence": {
+            "file": "sample-operator.ts",
+            "needle": "The host refuses to send it again until you reconcile"
+          }
+        },
+        {
+          "id": "query-too-large-to-freeze",
+          "text": "A query too large to freeze cannot be prepared",
+          "evidence": {
+            "file": "pages/batches.svelte",
+            "needle": "Freezing reads up to 10 pages of results"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "namespace-settings",
+      "level": "namespace",
+      "menu": true,
+      "shape": "detail",
+      "label": "Namespace settings",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/settings",
+      "parameters": ["connectionId", "namespace"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": [
+          "namespace.describe",
+          "namespace.search-attributes",
+          "server.index-search-attributes",
+          "workflow-rule.list",
+          "workflow-rule.describe"
+        ],
+        "live": [],
+        "commands": [
+          "namespace.update",
+          "namespace.add-search-attributes",
+          "namespace.remove-search-attributes",
+          "workflow-rule.create",
+          "workflow-rule.delete",
+          "workflow-rule.trigger",
+          "plan.prepare",
+          "plan.show",
+          "plan.apply"
+        ],
+        "states": [
+          "A Search Attribute whose type the server reports as unknown",
+          "A change that needs an operator grant",
+          "Manually triggering a rule, which the pinned server rejects as unsupported",
+          "An action held back by a capability result"
+        ]
+      },
+      "states": [
+        "A Search Attribute whose type the server reports as unknown",
+        "A change that needs an operator grant",
+        "Manually triggering a rule, which the pinned server rejects as unsupported",
+        "An action held back by a capability result"
+      ],
+      "codedStates": [],
+      "uncitedAllowed": []
+    },
+    {
+      "id": "domain-view",
+      "level": "namespace",
+      "parent": "executions",
+      "reachedFrom": "A link from a run's Messages tab, when the run's workflow type has a registered contract",
+      "shape": "detail",
+      "label": "Domain view",
+      "pattern": "/connections/:connectionId/namespaces/:namespace/workflow-types/:workflowType",
+      "parameters": ["connectionId", "namespace", "workflowType"],
+      "shipped": true,
+      "kitPage": true,
+      "notes": {
+        "reads": ["workflow.search", "workflow.query"],
+        "live": ["workflow-stream.poll"],
+        "commands": ["workflow.update"],
+        "states": [
+          "A decision another person made first",
+          "A workflow type with no registered contract, which has no domain view"
+        ]
+      },
+      "states": [
+        "A decision another person made first",
+        "A workflow type with no registered contract, which has no domain view"
+      ],
+      "codedStates": [
+        {
+          "id": "head-of-queue",
+          "text": "The order at the head of the queue and its decision",
+          "evidence": {
+            "file": "pages/domain-view.svelte",
+            "needle": "statusLabel={`Waiting ${head.waiting}`}"
+          }
+        }
+      ],
+      "uncitedAllowed": []
+    }
+  ]
+}

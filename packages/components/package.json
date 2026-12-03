@@ -1,0 +1,56 @@
+{
+  "name": "@temporal-toolkit/components",
+  "version": "0.1.0",
+  "description": "Svelte 5 pages for operating Temporal OSS",
+  "type": "module",
+  "files": [
+    "dist",
+    "route-manifest.json"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "svelte": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./pages/*": {
+      "types": "./dist/pages/*/index.d.ts",
+      "svelte": "./dist/pages/*/index.js",
+      "default": "./dist/pages/*/index.js"
+    },
+    "./page-layout.css": "./dist/page-layout.css",
+    "./route-manifest.json": "./route-manifest.json"
+  },
+  "scripts": {
+    "generate": "node ../../tooling/generate-ui-registry.ts",
+    "build": "node ../../tooling/generate-ui-registry.ts && node ../../tooling/build-in-place.ts dist -- svelte-package -i src -o {output}",
+    "typecheck": "node ../../tooling/generate-ui-registry.ts && svelte-check --tsconfig ./tsconfig.json",
+    "test:unit": "node ../../tooling/generate-ui-registry.ts && vitest run"
+  },
+  "peerDependencies": {
+    "@lostgradient/cinder": "^0.31.0",
+    "svelte": "~5.58.0",
+    "temporal-svelte": "workspace:^",
+    "temporal-web": "workspace:^"
+  },
+  "devDependencies": {
+    "@lostgradient/cinder": "catalog:",
+    "@sveltejs/package": "catalog:",
+    "@sveltejs/vite-plugin-svelte": "catalog:",
+    "@types/node": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
+    "playwright": "catalog:",
+    "svelte": "catalog:",
+    "svelte-check": "catalog:",
+    "temporal-svelte": "workspace:*",
+    "temporal-web": "workspace:*",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "vitest-browser-svelte": "catalog:",
+    "zod": "catalog:"
+  }
+}

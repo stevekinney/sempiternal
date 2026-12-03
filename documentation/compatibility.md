@@ -1,6 +1,6 @@
 # Compatibility
 
-The checked-in [toolchain manifest](../tooling/toolchain.json) records fixture versions. The [CLI Go module](../cli/go.mod) pins the embedded server, Web UI, and Go API. [API coverage](api-coverage.json) records the disposition of each pinned service RPC. [Protobuf coverage](protobuf-coverage.json) records the API shape fingerprint, history variants, and fields that directly contain a Payload, Payloads, or external payload details. A nested failure or history event can reach a payload through these fields. Search Attribute values are indexed data with separate semantics.
+The checked-in [toolchain manifest](../tooling/toolchain.json) records fixture versions. The [CLI Go module](../cli/go.mod) pins the embedded server and Go API. [API coverage](api-coverage.json) records the disposition of each pinned service RPC. [Protobuf coverage](protobuf-coverage.json) records the API shape fingerprint, history variants, and fields that directly contain a Payload, Payloads, or external payload details. A nested failure or history event can reach a payload through these fields. Search Attribute values are indexed data with separate semantics.
 
 | Component | Pin | Source |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ The checked-in [toolchain manifest](../tooling/toolchain.json) records fixture v
 | Svelte | 5.58.0, consumer peer `~5.58.0` | [Svelte release](https://github.com/sveltejs/svelte/releases/tag/svelte%405.58.0), [runes](https://svelte.dev/docs/svelte/what-are-runes), [attachments](https://svelte.dev/docs/svelte/svelte-attachments) |
 | SvelteKit | 3.4.0, optional consumer peer `~3.4.0` | [Kit release](https://github.com/sveltejs/kit/releases/tag/%40sveltejs%2Fkit%403.4.0), [packaging](https://svelte.dev/docs/kit/packaging), [server-only modules](https://svelte.dev/docs/kit/server-only-modules) |
 | Temporal TypeScript SDK and protobuf package | 1.26.0 | [SDK release](https://github.com/temporalio/sdk-typescript/releases/tag/v1.26.0), [SDK protobufs](https://github.com/temporalio/sdk-core/tree/c675c32469af707e1c979a7b808c70b4a0608b82/crates/protos/protos/api_upstream/temporal/api) |
-| Go and the toolkit server | Go 1.26.10, Temporal Server 1.32.2, Web UI 2.56.1, Go API 1.63.5 | [Toolkit Go module](../cli/go.mod), [Server release](https://github.com/temporalio/temporal/releases/tag/v1.32.2) |
+| Go and the toolkit server | Go 1.26.10, Temporal Server 1.32.2, Go API 1.63.5 | [Toolkit Go module](../cli/go.mod), [Server release](https://github.com/temporalio/temporal/releases/tag/v1.32.2) |
 | Playwright and Chromium | 1.65.1 and 159.0.815.4.6 (revision 1255) | [Playwright browser manifest](https://github.com/microsoft/playwright/blob/v1.65.1/packages/playwright-core/browsers.json) |
 
 ## Self-hosted Temporal Server support

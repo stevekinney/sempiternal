@@ -1,0 +1,37 @@
+{
+  "rows": {
+    "project-status#layout": {
+      "test": "[project-status] has no layout problems on the namespace status route"
+    },
+    "project-status#one-child-fails-and-the-rest-still-show": {
+      "test": "[project-status] one child fails and the rest still show, each with its own result or error"
+    },
+    "project-status#the-host-has-no-doctor-handler-so-connection": {
+      "test": "[project-status] the host has no doctor handler, so connection diagnostics need host configuration and not a failure"
+    },
+    "project-status#doctor-answers-and-a-check-fails-which-is": {
+      "test": "[project-status] doctor answers and a check fails, which is observed, not unavailable"
+    },
+    "project-status#an-empty-selection-is-valid": {
+      "test": "[project-status] an empty selection is valid and sends a snapshot with no queues and no runs"
+    },
+    "project-status#four-queues-and-eight-runs-is-the-limit": {
+      "test": "[project-status] four queues and eight runs is the limit and the checkbox is disabled at it"
+    },
+    "project-status#the-browser-repeats-snapshots-the-ndjson-watch-stream": {
+      "test": "[project-status] the browser takes repeated snapshots and the NDJSON watch stream is the CLI’s"
+    },
+    "project-status#repeated-snapshots": {
+      "test": "[project-status] the browser takes repeated snapshots and the NDJSON watch stream is the CLI’s"
+    },
+    "project-status#snapshot-headline": {
+      "test": "[project-status] the snapshot headline carries its number and tone"
+    },
+    "project-status#doctor-not-installed": {
+      "test": "[project-status] the host has no doctor handler, so connection diagnostics need host configuration and not a failure"
+    },
+    "project-status#doctor-failed": {
+      "test": "[project-status] a doctor read that does not answer is named with its code and the rest is read separately"
+    }
+  }
+}

@@ -12,12 +12,23 @@ import { batchOperations as batch } from '../operations/administration.js';
 import { TemporalOperationError } from '../protocol.js';
 import { workflowOperations } from '../workflow.js';
 import type { TemporalConnection } from './connection.js';
+import { createPayloadEncoder } from './data-converter.js';
 import { normalizeMessage } from './protobuf.js';
 import { accepted, createRpcAdapters, cursor, token } from './rpc.js';
 import type { CallContext } from './execute.js';
 
 const { api } = proto.temporal;
 const service = api.workflowservice.v1;
+
+function rejectActivitySignal(): never {
+  throw new TemporalOperationError({
+    operationId: batch.start.descriptor.id,
+    code: 'INVALID_INPUT',
+    message: 'A batch signals Workflows, not Standalone Activities.',
+    retry: 'do-not-retry',
+    outcome: 'not-dispatched',
+  });
+}
 
 export async function authorizeBatchTargets(
   { target, action, ...input }: z.output<typeof batch.start.input>,
@@ -32,6 +43,7 @@ export async function authorizeBatchTargets(
     cancel: workflowOperations.requestCancellation,
     terminate: workflowOperations.terminate,
     delete: workflowControlOperations.delete,
+    signal: workflowOperations.signal,
   };
   if ('executions' in target) {
     for (const execution of target.executions) {
@@ -50,8 +62,18 @@ export async function authorizeBatchTargets(
       }
       const executionOperation =
         execution.kind === 'activity-execution'
-          ? activityCommands[action]
+          ? action === 'signal'
+            ? undefined
+            : activityCommands[action]
           : workflowCommands[action];
+      if (!executionOperation)
+        throw new TemporalOperationError({
+          operationId: batch.start.descriptor.id,
+          code: 'INVALID_INPUT',
+          message: 'A batch signals Workflows, not Standalone Activities.',
+          retry: 'do-not-retry',
+          outcome: 'not-dispatched',
+        });
       await context.checkAuthorization(
         executionOperation.descriptor,
         execution,
@@ -64,6 +86,7 @@ export async function authorizeBatchTargets(
 export function createBatchOperations(
   { connection, workflowService: rpc }: TemporalConnection,
   identity: string,
+  encode: ReturnType<typeof createPayloadEncoder>,
 ) {
   const { read, page, command } = createRpcAdapters(connection);
 
@@ -118,11 +141,14 @@ export function createBatchOperations(
     }),
     command(
       batch.start,
-      async ({ target, action, ...input }, context, send) => {
+      async ({ target, action, signal, ...input }, context, send) => {
         const activityBatch =
           target.type === 'exact-activities' ||
           target.type === 'activity-query';
-        await authorizeBatchTargets({ target, action, ...input }, context);
+        await authorizeBatchTargets(
+          { target, action, signal, ...input },
+          context,
+        );
         const details = { identity, reason: input.reason };
         const activityFields = {
           cancel: { cancelActivitiesOperation: details },
@@ -133,12 +159,21 @@ export function createBatchOperations(
           cancel: { cancellationOperation: { identity } },
           terminate: { terminationOperation: { identity } },
           delete: { deletionOperation: { identity } },
+          signal: {
+            signalOperation: {
+              identity,
+              signal: signal?.name,
+              input: signal?.input ? await encode(signal.input) : undefined,
+            },
+          },
         };
         const response = await send(async () => {
           const request = {
             ...input,
             ...(activityBatch
-              ? activityFields[action]
+              ? action === 'signal'
+                ? rejectActivitySignal()
+                : activityFields[action]
               : workflowFields[action]),
             ...('query' in target
               ? { visibilityQuery: target.query }

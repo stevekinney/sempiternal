@@ -1,0 +1,22 @@
+{
+  "rows": {
+    "run-payloads#layout": {
+      "test": "[run-payloads] has no layout problems on the run route"
+    },
+    "run-payloads#encrypted-until-you-decode-it": {
+      "test": "[run-payloads] an encrypted payload stays encoded until Decode with codec is pressed, and then payload.decode is sent exactly once"
+    },
+    "run-payloads#decoding-refused-by-the-codec-or-by-authorization": {
+      "test": "[run-payloads] a codec that refuses says that decoding is authorized separately from reading the run, with the code after it, and offers to try again"
+    },
+    "run-payloads#a-payload-too-large-to-show-inline": {
+      "test": "[run-payloads] a payload too large to show inline is named by its size and links to the event that holds it, whether it was recorded that way or the codec returned it"
+    },
+    "run-payloads#codec-refused": {
+      "test": "[run-payloads] a codec that refuses says that decoding is authorized separately from reading the run, with the code after it, and offers to try again"
+    },
+    "run-payloads#payload-too-large": {
+      "test": "[run-payloads] a payload too large to show inline is named by its size and links to the event that holds it, whether it was recorded that way or the codec returned it"
+    }
+  }
+}

@@ -144,18 +144,49 @@ test('native Codec Server works alone and alongside a Temporal server without OI
       combinedCodec = combined.codecUrl;
       assert.ok(combinedCodec && combinedCodec !== standalone.address);
       assert.ok(combined.uiUrl);
-      const settings = z
+      // The Temporal UI decodes on the server, so the codec it was given shows in its own
+      // doctor: the codec check runs (it is skipped when the app has no codec).
+      const page = await fetch(`${combined.uiUrl}/connections`);
+      assert.equal(page.status, 200);
+      const session = page.headers
+        .getSetCookie()
+        .map((entry) => entry.split(';', 1)[0] ?? '')
+        .find((entry) => entry.startsWith('temporal-ui-session='));
+      assert.ok(session);
+      const doctor = z
         .object({
-          Auth: z.object({ Enabled: z.boolean() }),
-          Codec: z.object({
-            Endpoint: z.string(),
-            PassAccessToken: z.boolean(),
+          ok: z.literal(true),
+          data: z.object({
+            checks: z.object({
+              auth: z.object({ status: z.string() }),
+              codec: z.object({ status: z.string() }),
+            }),
           }),
         })
-        .parse(await (await fetch(`${combined.uiUrl}/api/v1/settings`)).json());
-      assert.equal(settings.Auth.Enabled, false);
-      assert.equal(settings.Codec.Endpoint, combinedCodec);
-      assert.equal(settings.Codec.PassAccessToken, false);
+        .parse(
+          await (
+            await fetch(`${combined.uiUrl}/temporal/local`, {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/json',
+                origin: combined.uiUrl,
+                cookie: session,
+              },
+              body: JSON.stringify({
+                version: 1,
+                operation: 'connection.doctor',
+                context: {
+                  connectionId: 'local',
+                  authorizationKey: session.slice(
+                    'temporal-ui-session='.length,
+                  ),
+                },
+                input: { namespace: 'default' },
+              }),
+            })
+          ).json(),
+        );
+      assert.equal(doctor.data.checks.codec.status, 'pass');
       const uiPreflight = await fetch(`${combinedCodec}/decode`, {
         method: 'OPTIONS',
         headers: { origin: combined.uiUrl },

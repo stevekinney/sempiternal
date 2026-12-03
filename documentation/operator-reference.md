@@ -16,6 +16,7 @@ Every shared command offers these common flags. The last column lists additional
 | --- | --- | --- | --- | --- |
 | `advanced search-attributes` | `temporal_advanced_search_attributes` | read | See schema | `--input`, `--request-file` |
 | `advanced system-info` | `temporal_advanced_system_info` | read | See schema | `--input`, `--request-file` |
+| `application describe` | `temporal_application_describe` | read | `namespace` | `--input`, `--request-file` |
 | `archival workflow-search` | `temporal_archival_workflow_search` | read | `namespace` | `--input`, `--request-file` |
 | `artifact append` | `temporal_artifact_append` | command | `namespace`, `artifactId`, `offset`, `data` | `--input`, `--request-file`, `--artifacts-directory` |
 | `artifact begin` | `temporal_artifact_begin` | command | `namespace`, `kind`, `sizeBytes`, `sha256` | `--input`, `--request-file`, `--artifacts-directory` |
@@ -218,4 +219,4 @@ Every shared command offers these common flags. The last column lists additional
 | `schema get` | Print one built-in input and output schema by operation ID. | — |
 | `schema list` | List the built-in operation schemas offline. | — |
 | `server start` | Start an embedded OSS Temporal server on loopback and report its address. | `--mcp-port`, `--mcp-token-file`, `--mcp-temporal-token-file`, `--native-executable`, `--codec-key-file`, `--codec-module`, `--codec-port`, `--ui`, `--ui-port`, `--ui-codec-endpoint`, `--ui-oidc-config`, `--shutdown-on-stdin-close`, `--port`, `--namespace`, `--database`, `--persistence-config`, `--jwks-file`, `--archive-directory`, `--cluster-name`, `--initial-failover-version`, `--global-namespaces`, `--dynamic-config-file`, `--dynamic-config-value` |
-| `ui start` | Serve the bundled Web UI on loopback for an existing Temporal frontend. | `--address`, `--port`, `--oidc-config`, `--codec-endpoint`, `--tls`, `--tls-ca-path`, `--tls-cert-path`, `--tls-key-path`, `--tls-server-name`, `--native-executable`, `--shutdown-on-stdin-close` |
+| `ui start` | Serve the Temporal UI on loopback for an existing Temporal frontend. | `--address`, `--namespace`, `--port`, `--oidc-config`, `--codec-endpoint`, `--tls`, `--tls-ca-path`, `--tls-cert-path`, `--tls-key-path`, `--tls-server-name`, `--shutdown-on-stdin-close` |

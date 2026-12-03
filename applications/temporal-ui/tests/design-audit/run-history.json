@@ -1,0 +1,22 @@
+{
+  "rows": {
+    "run-history#layout": {
+      "test": "[run-history] has no layout problems on the run route"
+    },
+    "run-history#the-run-is-still-open-so-history-is": {
+      "test": "[run-history] an open run follows new events: a Signal recorded after the page loaded appears in the log, and the page says it is following"
+    },
+    "run-history#history-has-a-gap-because-a-page-failed": {
+      "test": "[run-history] a History gap is shown, not hidden, and each fact of it is said once: the callout says a page could not be read, a break in the log names the missing events, and the connection line says only that nothing new is followed"
+    },
+    "run-history#the-run-was-reset-so-the-page-names": {
+      "test": "[run-history] a run that continued as new names the run that carries on from it and links to it"
+    },
+    "run-history#you-cannot-read-payloads-or-send-commands-so": {
+      "test": "[run-history] events that cannot be read say why: a refusal of access draws the reason it names and no empty log"
+    },
+    "run-history#there-is-no-empty-state-history-always-holds": {
+      "test": "[run-history] there is no empty state: History always holds at least the Started event, so the log has a row to read"
+    }
+  }
+}

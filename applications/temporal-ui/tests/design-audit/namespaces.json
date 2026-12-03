@@ -1,0 +1,22 @@
+{
+  "rows": {
+    "namespaces#layout": {
+      "test": "[namespaces] has no layout problems on the connection namespaces route"
+    },
+    "namespaces#listing-needs-a-connection-level-grant-you-do": {
+      "test": "[namespaces] listing needs a connection-level grant you do not have"
+    },
+    "namespaces#a-namespace-being-deleted": {
+      "test": "[namespaces] a namespace being deleted shows Already deleting and no action"
+    },
+    "namespaces#a-deletion-plan-that-expired-or-whose-namespace": {
+      "test": "[namespaces] a deletion plan that expired before apply says so and is never sent"
+    },
+    "namespaces#an-action-held-back-by-a-capability-result": {
+      "test": "[namespaces] an action held back by a capability result is disabled and gives the reason"
+    },
+    "namespaces#a-paused-run-whose-pause-row-is-resume": {
+      "departure": "namespaces-paused-run-state-is-a-run-page-state"
+    }
+  }
+}

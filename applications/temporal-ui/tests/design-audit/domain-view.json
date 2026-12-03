@@ -1,0 +1,16 @@
+{
+  "rows": {
+    "domain-view#layout": {
+      "test": "[domain-view] has no layout problems"
+    },
+    "domain-view#a-decision-another-person-made-first": {
+      "test": "[domain-view] a decision another person made first is found before anything is sent and says so"
+    },
+    "domain-view#a-workflow-type-with-no-registered-contract-which": {
+      "test": "[domain-view] a workflow type with no registered contract has no domain view and links to its runs in Executions"
+    },
+    "domain-view#head-of-queue": {
+      "test": "[domain-view] the head of the queue shows the item that has waited longest and its decision"
+    }
+  }
+}

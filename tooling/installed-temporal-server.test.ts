@@ -120,10 +120,25 @@ async function waitForRefused(address: string) {
   });
 }
 
+async function freeLoopbackPort(): Promise<number> {
+  const server = net.createServer();
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address() as net.AddressInfo;
+  server.close();
+  await once(server, 'close');
+  return port;
+}
+
 async function waitForReady(
   child: ReturnType<typeof spawn>,
   diagnostics: string[],
-): Promise<{ address: string; namespaces: string[]; mcpUrl?: string }> {
+): Promise<{
+  address: string;
+  namespaces: string[];
+  mcpUrl?: string;
+  uiUrl?: string;
+}> {
   const output = createInterface({ input: child.stdout! });
   try {
     return await new Promise((resolve, reject) => {
@@ -137,6 +152,7 @@ async function waitForReady(
             address?: string;
             namespaces?: string[];
             mcpUrl?: string;
+            uiUrl?: string;
           };
           if (ready.address && ready.namespaces) {
             cleanup();
@@ -144,6 +160,7 @@ async function waitForReady(
               address: ready.address,
               namespaces: ready.namespaces,
               mcpUrl: ready.mcpUrl,
+              uiUrl: ready.uiUrl,
             });
           }
         } catch {
@@ -409,6 +426,7 @@ database: installed.sqlite
   const token = randomBytes(32).toString('hex');
   const tokenFile = join(project, 'mcp-token');
   writeFileSync(tokenFile, token, { mode: 0o600, flag: 'wx' });
+  const uiPort = await freeLoopbackPort();
   const child = spawn(
     temporalCli,
     [
@@ -416,6 +434,8 @@ database: installed.sqlite
       'start',
       '--port',
       '0',
+      '--ui-port',
+      String(uiPort),
       '--shutdown-on-stdin-close',
       '--mcp-port',
       '0',
@@ -436,6 +456,10 @@ database: installed.sqlite
     .on('data', (chunk: string) => diagnostics.push(chunk));
   try {
     const ready = await waitForReady(child, diagnostics);
+    // The packaged Temporal UI, launched by the CLI as its own process.
+    assert.equal(ready.uiUrl, `http://127.0.0.1:${uiPort}`);
+    assert.equal((await fetch(`${ready.uiUrl}/connections`)).status, 200);
+    assert.equal((await fetch(`${ready.uiUrl}/healthz`)).status, 200);
     assert.ok(ready.mcpUrl);
     assert.equal((await fetch(ready.mcpUrl)).status, 401);
     const { Client: McpClient } = requireFromProject(
