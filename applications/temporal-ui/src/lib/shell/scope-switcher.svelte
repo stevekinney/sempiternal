@@ -158,6 +158,7 @@
     color: var(--cinder-text-muted);
     max-inline-size: 100%;
     overflow-wrap: anywhere;
+    white-space: normal;
   }
   .label {
     max-inline-size: 100%;
@@ -194,6 +195,26 @@
       padding-inline: var(--cinder-space-1);
     }
     .label:not(.identifier) {
+      white-space: normal;
+    }
+  }
+  @container temporal-shell (width <= 18em) or ((width > 400px) and (width <= 28em)) {
+    .scope {
+      display: grid;
+      gap: var(--cinder-space-1);
+    }
+    .scope.with-namespace :global(#scope-connection) {
+      max-inline-size: 100%;
+    }
+    .scope :global(.separator) {
+      display: none;
+    }
+    .scope :global(.cinder-dropdown-trigger) {
+      column-gap: var(--cinder-space-1);
+      padding-inline: 0;
+    }
+    .label:not(.identifier) {
+      overflow-wrap: anywhere;
       white-space: normal;
     }
   }

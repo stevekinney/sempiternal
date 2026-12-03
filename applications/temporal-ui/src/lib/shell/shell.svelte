@@ -151,6 +151,7 @@
 
 <style>
   .shell {
+    container: temporal-shell / inline-size;
     max-inline-size: 1320px;
     margin-inline: auto;
     padding: var(--cinder-space-4) var(--cinder-space-4) var(--cinder-space-8);
@@ -208,6 +209,16 @@
       background: var(--cinder-surface-canvas);
       padding-block-start: var(--cinder-space-2);
       margin-block-start: calc(var(--cinder-space-2) * -1);
+    }
+  }
+  /* Enlarged text needs room for the scope controls while Pages stays within reach. */
+  @container temporal-shell (width <= 18em) or ((width > 400px) and (width <= 28em)) {
+    .top {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .brand {
+      grid-column: 1 / -1;
     }
   }
   /* The menu button is in the page only to be shown where the pages are in the menu: on a phone,
