@@ -81,15 +81,17 @@ test.beforeAll(async ({ browser }) => {
   scratch = await openScratch(address, 'default');
   await scratch.worker(scratchBundlePath);
   const listing = await browser.newPage();
+  let queueLink: string | undefined;
   try {
     const listPath = `/connections/${connection}/namespaces/default/task-queues`;
     await expect
       .poll(
         async () => {
           await visitLoaded(listing, listPath);
-          return (await inAppLinks(listing)).some((link) =>
+          queueLink = (await inAppLinks(listing)).find((link) =>
             link.includes(`/task-queues/${scratch!.taskQueue}/`),
           );
+          return queueLink !== undefined;
         },
         { timeout: 120_000, intervals: [2_000] },
       )
@@ -98,7 +100,10 @@ test.beforeAll(async ({ browser }) => {
     await listing.close();
   }
   const namespacePath = `/connections/${connection}/namespaces/${fixture.namespace}`;
+  // The list is read again by the crawl below, and a loaded runner can answer that read before the
+  // row arrives, so the address the poll already found goes straight onto the crawl's queue.
   const queue = [
+    queueLink!,
     '/connections',
     `/connections/${connection}/namespaces`,
     `/connections/${connection}/nexus-endpoints`,
