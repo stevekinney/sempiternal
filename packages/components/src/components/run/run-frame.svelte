@@ -227,6 +227,7 @@
     labelVisible={false}
     variant="navigation"
     density="toolbar"
+    spacing="compact"
   >
     {#each tabs as item (item.tab)}
       {@const href = hrefOf(item.tab)}
@@ -314,17 +315,9 @@
       color: var(--cinder-text-muted);
     }
   }
-  /* Six short tabs fit one row on a phone once their side padding is a little tighter. */
-  @media (max-width: 479px) {
-    :global(#run-tabs .cinder-segmented-control-option) {
-      padding-inline: 8px;
-    }
-  }
+  /* At 320px even compact spacing cannot fit six links in one row. Keep each link visible. */
   @media (max-width: 22rem) {
-    .frame :global(.cinder-segmented-control-container:has(> #run-tabs)) {
-      inline-size: auto;
-    }
-    .frame :global(#run-tabs) {
+    .frame :global(#run-tabs.cinder-segmented-control) {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
