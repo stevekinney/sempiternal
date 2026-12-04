@@ -923,8 +923,21 @@ test.describe('a long Workflow ID under a finger', () => {
     expect(drawn.right).toBeLessThanOrEqual(checkbox.x);
   });
 
+  test('[executions] a phone card keeps the end of an ID that needs more than two lines', async ({
+    page,
+  }) => {
+    const workflowId = `${'reconciliation-'.repeat(8)}unique-000003`;
+    await page.setViewportSize({ width: 375, height: 812 });
+    await open(page, only(workflowId));
+    const fits = await titleLink(page, workflowId).evaluate((node) => {
+      const title = node.closest('.cinder-table__cell-title');
+      return title !== null && title.scrollHeight <= title.clientHeight + 1;
+    });
+    expect(fits).toBe(true);
+  });
+
   for (const width of [768, 1280]) {
-    test(`[executions] a table under a finger at ${width}px ends a long Workflow ID with an ellipsis and keeps its link a finger tall`, async ({
+    test(`[executions] a table under a finger at ${width}px shows the distinguishing Workflow ID suffix and keeps its link a finger tall`, async ({
       page,
     }) => {
       // Longer than the Workflow ID column can be at either width.
@@ -934,8 +947,10 @@ test.describe('a long Workflow ID under a finger', () => {
       const drawn = await titleLink(page, workflowId).evaluate((node) => {
         const text = node.closest('.cinder-table__cell-text');
         const cell = node.closest('th');
-        if (text === null || cell === null)
-          throw new Error('The link is not in a title cell');
+        const head = node.querySelector('.workflow-id-head');
+        const tail = node.querySelector('.workflow-id-tail');
+        if (text === null || cell === null || head === null || tail === null)
+          throw new Error('The link needs a prefix and suffix in a title cell');
         cell.scrollIntoView({ block: 'center', behavior: 'instant' });
         const line = text.getBoundingClientRect();
         const around = cell.getBoundingClientRect();
@@ -943,8 +958,10 @@ test.describe('a long Workflow ID under a finger', () => {
         const y = around.top + around.height / 2;
         return {
           display: getComputedStyle(node).display,
-          cut: text.scrollWidth > text.clientWidth,
-          ending: getComputedStyle(text).textOverflow,
+          cut: head.scrollWidth > head.clientWidth,
+          ending: getComputedStyle(head).textOverflow,
+          suffix: tail.textContent?.slice(-6),
+          suffixFits: tail.getBoundingClientRect().right <= line.right + 1,
           // A finger's 44px, from the middle of the cell up and down.
           reached: [-21.5, 0, 21.5].map(
             (offset) =>
@@ -956,6 +973,8 @@ test.describe('a long Workflow ID under a finger', () => {
         display: 'inline',
         cut: true,
         ending: 'ellipsis',
+        suffix: '000003',
+        suffixFits: true,
         reached: [true, true, true],
       });
     });

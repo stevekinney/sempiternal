@@ -87,8 +87,8 @@
 </script>
 
 <div class="shell" data-review={reviewPanel.open ? '' : undefined}>
-  <a class="skip" href="#main">Skip to content</a>
   <header class="top" bind:this={header}>
+    <a class="skip" href="#main">Skip to content</a>
     <div class="brand">
       <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
         <circle
@@ -189,12 +189,12 @@
       --review-width: 384px;
     }
   }
-  /* The first Tab stop on every page leads past the scope switcher and the page rail to the page.
-     It is out of sight until it has focus, then it stands at the shell's top-left, above the phone
-     header that it would otherwise sit under. Following it focuses `main`, which takes focus only
-     from a script or a link (`tabindex="-1"`). */
+  /* Keep the first keyboard stop inside the sticky header so it is visible at any scroll
+     position. The in-page link moves focus to main. */
   .skip {
     position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: var(--cinder-space-2);
     inline-size: 1px;
     block-size: 1px;
     overflow: hidden;
@@ -206,13 +206,14 @@
     block-size: auto;
     overflow: visible;
     clip-path: none;
-    z-index: 11;
+    z-index: 1;
     padding: var(--cinder-space-2) var(--cinder-space-3);
     background: var(--cinder-surface-canvas);
   }
   /* One row of app chrome. Every item centres on the row, so the brand, the scope control and the
      menu button share one centre line at every pointer. */
   .top {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--cinder-space-4);
