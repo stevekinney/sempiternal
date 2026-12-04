@@ -119,6 +119,13 @@
       }
     }
 
+    /* The chevron of a linked two-column fact stretches across its row. When the term and value
+       share a line, the default row can be shorter than the chevron's required touch target. */
+    .cinder-description-list[data-cinder-variant='two-column']
+      .cinder-description-list__row[data-cinder-linked] {
+      min-block-size: 44px;
+    }
+
     /* A link that stands alone in a table cell, a description value, a breadcrumb or an empty
        state is a control, not a word in a sentence. Padding makes its box as tall as a finger needs
        (the line's own height counts toward the 44px) and a minimum width keeps a short word

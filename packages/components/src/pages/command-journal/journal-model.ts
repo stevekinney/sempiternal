@@ -337,11 +337,6 @@ type ReconcileResult = {
   };
 };
 
-const count = (value: string): string => {
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) ? parsed.toLocaleString('en-US') : value;
-};
-
 /**
  * What a batch read shows: the counts with thousands separators, a failure count only when there
  * is one, and, for a stop that finds the batch already completed, that the stop may have had
@@ -351,10 +346,10 @@ function batchSentence(
   batch: NonNullable<ReconcileResult['batch']>,
   stopped: boolean,
 ): string {
-  const failed = Number(batch.failureOperationCount);
-  // Temporal's complete count is the runs that succeeded, so a failed run is handled too.
-  const handled = Number(batch.completeOperationCount) + failed;
-  const counts = `${Number.isSafeInteger(handled) ? handled.toLocaleString('en-US') : count(batch.completeOperationCount)} of ${count(batch.totalOperationCount)} handled${failed > 0 ? `, ${count(batch.failureOperationCount)} failed` : ''}`;
+  const failed = BigInt(batch.failureOperationCount);
+  const handled = BigInt(batch.completeOperationCount) + failed;
+  const total = BigInt(batch.totalOperationCount);
+  const counts = `${handled.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} handled${failed > 0n ? `, ${failed.toLocaleString('en-US')} failed` : ''}`;
   const sentence = `Batch ${batch.jobId} is ${batch.state}: ${counts}.`;
   return stopped && batch.state === 'completed'
     ? `${sentence} It had already finished before the stop was journaled, so the stop may have had nothing to do.`

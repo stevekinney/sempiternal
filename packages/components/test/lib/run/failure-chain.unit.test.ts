@@ -4,7 +4,7 @@ import {
   activityOf,
   chainOf,
   leadingMessageOf,
-  raisedInNexusHandler,
+  hasNexusFailure,
   retryabilityOf,
   stackLinesOf,
 } from '../../../src/lib/run/failure-chain.js';
@@ -165,16 +165,16 @@ describe('chainOf', () => {
     expect(activityOf(chain.root, chain.wrappers)).toBe('chargeCard');
   });
 
-  it('names a Nexus handler as where a failure was raised', () => {
+  it('recognizes a Nexus failure layer', () => {
     const nexus = (cause: TemporalFailure): TemporalFailure => ({
       message: 'handler failed',
       cause,
       info: { type: 'nexus-handler', attributes: {} } as never,
     });
     const chain = chainOf({ failure: nexus(application('boom')), events });
-    expect(raisedInNexusHandler(chain.wrappers)).toBe(true);
+    expect(hasNexusFailure(chain.wrappers)).toBe(true);
     const plain = chainOf({ failure: application('boom'), events });
-    expect(raisedInNexusHandler(plain.wrappers)).toBe(false);
+    expect(hasNexusFailure(plain.wrappers)).toBe(false);
   });
 
   it('counts the lines of a stack trace', () => {

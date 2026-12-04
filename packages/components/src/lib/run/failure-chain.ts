@@ -355,11 +355,9 @@ export const activityOf = (
 ): string | undefined =>
   [root, ...wrappers].find((layer) => layer.kind === 'activity')?.type;
 
-/** Whether the failure was raised in a Nexus handler: a Nexus layer wraps it, with no activity between. */
-export const raisedInNexusHandler = (
-  wrappers: readonly FailureLayer[],
-): boolean =>
-  wrappers.some(
+/** Whether a Nexus operation or handler failure appears in the chain. */
+export const hasNexusFailure = (layers: readonly FailureLayer[]): boolean =>
+  layers.some(
     (layer) =>
       layer.label === layerLabels['nexus-handler'] ||
       layer.label === layerLabels['nexus-operation-execution'],
