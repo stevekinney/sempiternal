@@ -46,8 +46,8 @@ test('[connections] the capability section answers for the seeded connection wit
   const disclosures = page.getByRole('button', {
     name: /^\d+ actions?( is| are|:)/,
   });
-  const counts = await disclosures.evaluateAll((nodes) =>
-    nodes.map((node) => Number(/^\d+/.exec(node.textContent ?? '')?.[0])),
+  const counts = (await disclosures.allTextContents()).map((text) =>
+    Number(/^\d+/.exec(text.trimStart())?.[0]),
   );
   expect(counts.reduce((sum, count) => sum + count, 0)).toBe(15);
 });
