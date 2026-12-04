@@ -253,6 +253,8 @@ The number of bridges is held, not only listed: `cinder-overrides.budget.json` c
 
 ### packages/components/src/components/run/run-frame.svelte
 
+- `.run-crumbs .cinder-breadcrumbs__list > li:is(:nth-last-child(3), :last-child)`: Preserve the Executions and Run labels in the run breadcrumb when the namespace and workflow ID compete for space (COR-2795).
+
 - `.run-crumbs[data-cinder-phone-below]`: On a phone the trail's back link and the current page sit on lines of their own, with the current page in the body weight (COR-2795)
 - `.run-crumbs[data-cinder-phone-below] .cinder-breadcrumbs__current`: On a phone the trail's back link and the current page sit on lines of their own, with the current page in the body weight (COR-2795)
 
@@ -297,6 +299,8 @@ The number of bridges is held, not only listed: `cinder-overrides.budget.json` c
 - `.cinder-combobox__content:has([id$='-attribute-listbox']) .cinder-combobox__load-error`: A failed attribute list is a message and a button with no options under it, so the rule Cinder draws under the message has nothing to part it from (COR-2805)
 
 ### packages/components/src/pages/executions/executions-page.svelte
+
+- `.results .cinder-table__cell-title:has(.workflow-id-wrapped)`: Let workflow IDs show their distinguishing suffix by wrapping the full title inside stacked execution cards (COR-2790).
 
 - `.page .cinder-table[data-cinder-stack-card] .cinder-table__body .cinder-table__cell[data-cinder-stack-title]::before`: A stacked card's Workflow ID title says its kind (COR-2790)
 - `.page .cinder-table[data-cinder-stack-card] .cinder-table__cell--selection`: A stacked row's selection checkbox sits on the title's line at the trailing edge, and its 44px touch target gets the room the table's clip would cut (COR-2790)

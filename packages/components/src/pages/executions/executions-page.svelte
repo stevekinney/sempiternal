@@ -290,15 +290,11 @@
       };
     }),
   );
-  // The table always fits its column, so no Workflow ID, however long, pushes the other columns out
-  // of view. The short columns are as wide as their values; the Workflow ID takes what they leave.
-  // In the table it ends a long id on one line with an ellipsis, the whole of it in the cell's
-  // tooltip. Stacked cards wrap it over two lines instead, because the end of an id is often what
-  // tells one run from another. The table's own width says which form is drawn, not the screen's:
-  // the rows stack in a narrow column on a wide screen too.
+  // Use the results column's width, so the table and its bulk-selection control switch together.
   const stackWidth = 640;
   let resultsWidth = $state<number>();
   const tableForm = $derived((resultsWidth ?? 0) >= stackWidth);
+  const workflowIdTailLength = 12;
   // Stacked cards have no header row, so select-all is a line of the More menu while they are drawn.
   const columns = $derived<DataTableColumn[]>([
     {
@@ -798,7 +794,30 @@
                 details: ReturnType<typeof describeDetail>;
               }}
               {@const href = runHref(row)}
-              {#if context.column.key === 'workflowId' || context.column.key === 'run'}
+              {#if context.column.key === 'workflowId'}
+                {@const workflowId = row.workflowId}
+                {#snippet idText()}
+                  {#if tableForm}
+                    {@const characters = Array.from(workflowId)}
+                    <span class="workflow-id-line">
+                      <span class="workflow-id-head">
+                        {characters.slice(0, -workflowIdTailLength).join('')}
+                      </span><span class="workflow-id-tail">
+                        {characters.slice(-workflowIdTailLength).join('')}
+                      </span>
+                    </span>
+                  {:else}
+                    <span class="workflow-id-wrapped">{workflowId}</span>
+                  {/if}
+                {/snippet}
+                {#if href}
+                  <Link {href} aria-label={workflowId} title={workflowId}>
+                    {@render idText()}
+                  </Link>
+                {:else}
+                  {@render idText()}
+                {/if}
+              {:else if context.column.key === 'run'}
                 {#if href}<Link {href}>
                     {String(context.value)}
                   </Link>{:else}{String(context.value)}{/if}
@@ -973,6 +992,28 @@
   code {
     font-family: var(--cinder-font-mono);
     overflow-wrap: anywhere;
+  }
+  /* Keep distinguishing suffixes visible in the one-line table. Cards have room to wrap. */
+  .workflow-id-line {
+    display: flex;
+    min-inline-size: 0;
+  }
+  .workflow-id-head {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .workflow-id-tail {
+    flex: none;
+    white-space: nowrap;
+  }
+  .workflow-id-wrapped {
+    overflow-wrap: anywhere;
+  }
+  .results :global(.cinder-table__cell-title):has(.workflow-id-wrapped) {
+    display: block;
+    overflow: visible;
   }
   /* Each follow-up link sits on its own line when the notice is narrow, so two links never share
      a wrapped line and cross each other's boxes. */

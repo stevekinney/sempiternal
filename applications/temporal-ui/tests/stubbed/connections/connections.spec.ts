@@ -403,12 +403,36 @@ test('[connections] an unknown connection returns 404 without remembering the na
     '/connections/unknown-profile/namespaces/orders',
   );
   expect(response?.status()).toBe(404);
+  const content = page.getByRole('main');
+  await expect(
+    content.getByRole('heading', { name: 'Page not found' }),
+  ).toBeVisible();
+  await expect(
+    content.getByRole('link', { name: 'Back to Connections' }),
+  ).toHaveAttribute('href', '/connections');
   await expect(
     page.getByText('No connection named "unknown-profile"'),
   ).toBeVisible();
   expect((await context.cookies()).map(({ name }) => name)).not.toContain(
     'temporal-ui-last-namespace.unknown-profile',
   );
+});
+
+test('[connections] an overlong unknown connection fits the phone error page', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 812 });
+  const connectionId = 'unknown'.repeat(32);
+  const response = await visit(page, `/connections/${connectionId}/namespaces`);
+  expect(response?.status()).toBe(404);
+  await expect(
+    page.getByText(`No connection named "${connectionId}"`),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
 });
 
 test('[connections] the namespaces under Recent namespaces come from the connection, with the remembered one first', async ({

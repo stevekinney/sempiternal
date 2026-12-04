@@ -301,6 +301,14 @@
     font-family: var(--cinder-font-mono);
     font-size: 0.94em;
   }
+  /* Preserve the short Executions and Run labels. Only the long identifier crumbs give up width. */
+  :global(
+    .run-crumbs
+      .cinder-breadcrumbs__list
+      > li:is(:nth-last-child(3), :last-child)
+  ) {
+    flex-shrink: 0;
+  }
   /* A breadcrumb's touch area reaches past its line toward the title under it, so the trail is
      painted over the title and the finger lands on the link. */
   :global(.run-crumbs) {
