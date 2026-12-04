@@ -183,9 +183,12 @@ describe('a failing streak', () => {
     expect(failedStreak([run(false), run(true)])).toBe(0);
     expect(failedStreak([])).toBe(0);
   });
-  test('looks past the newest runs that are still open', () => {
-    const open = { ...run(false), result: 'Running' };
-    expect(failedStreak([open, run(true), run(true), run(false)])).toBe(2);
-    expect(failedStreak([open, run(false), run(true)])).toBe(0);
+  test('looks past running and paused runs even when their starts overlap closed runs', () => {
+    const running = { ...run(false), result: 'Running' };
+    const paused = { ...run(false), result: 'Paused' };
+    expect(
+      failedStreak([paused, run(true), running, run(true), run(false)]),
+    ).toBe(2);
+    expect(failedStreak([running, run(false), run(true)])).toBe(0);
   });
 });

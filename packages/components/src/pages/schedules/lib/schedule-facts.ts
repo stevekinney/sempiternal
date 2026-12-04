@@ -154,17 +154,15 @@ export function describedRuns(description: ScheduleDescription): ScheduleRun[] {
   );
 }
 
-/** The runs with the newest ones still open dropped: an open run has not ended well or badly yet. */
-const settled = (runs: readonly ScheduleRun[]) => {
-  let index = 0;
-  while (runs[index]?.result === 'Running') index += 1;
-  return runs.slice(index);
-};
+// Overlapping runs can still be open between finished ones. Unknown outcomes stay in the list
+// because they break the evidence for a streak.
+const withoutOpenRuns = (runs: readonly ScheduleRun[]) =>
+  runs.filter((run) => run.result !== 'Running' && run.result !== 'Paused');
 
 /** How many of the newest finished runs, in a row, ended badly. */
 export function failedStreak(runs: readonly ScheduleRun[]): number {
   let count = 0;
-  for (const run of settled(runs)) {
+  for (const run of withoutOpenRuns(runs)) {
     if (!run.failed) break;
     count += 1;
   }
@@ -299,7 +297,7 @@ export function listedFacts(entry: ScheduleSummary): ListedSchedule {
     scheduleId: entry.scheduleId,
     state: entry.paused
       ? 'Paused'
-      : settled(runs)[0]?.failed === true
+      : withoutOpenRuns(runs)[0]?.failed === true
         ? 'Failing'
         : 'Active',
     when: whenText(
