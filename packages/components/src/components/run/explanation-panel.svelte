@@ -12,6 +12,7 @@
     Link,
     Section,
     Text,
+    VisuallyHidden,
   } from '@lostgradient/cinder';
   import type { HistoryEvent, WorkflowExecution } from 'temporal-web';
   import { getTemporalUiHost } from '../../host/context.js';
@@ -153,7 +154,10 @@
         or Nexus operation. The code may be waiting on a Signal, an Update or a
         condition.
         {#if resolveLink(host().links, 'run-messages', target)}
-          <Link href={resolveLink(host().links, 'run-messages', target) ?? ''}>
+          <Link
+            href={resolveLink(host().links, 'run-messages', target) ?? ''}
+            underline="always"
+          >
             Ask the run
           </Link>
         {/if}
@@ -164,6 +168,7 @@
         nothing is pending.
         {#if resolveLink(host().links, 'run-actions', target)}
           <Link
+            underline="always"
             href={withQuery(
               resolveLink(host().links, 'run-actions', target) ?? '',
               { action: 'pause' },
@@ -199,7 +204,9 @@
               {#snippet lead()}<span class="event-number stacked">
                   <span class="kind">Event</span><code>#{event.eventId}</code>
                 </span>{/snippet}
-              {#snippet title()}{eventLabel(event.type)}{/snippet}
+              {#snippet title()}{eventLabel(event.type)}<VisuallyHidden>
+                  , event {event.eventId}
+                </VisuallyHidden>{/snippet}
               {#snippet subtitle()}{eventSeconds(event) === undefined
                   ? ''
                   : `+${elapsed(eventSeconds(event) ?? 0)}`}{/snippet}

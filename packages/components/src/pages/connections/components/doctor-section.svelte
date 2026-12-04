@@ -131,7 +131,7 @@
       <Text variant="caption">
         To read this connection together with the queues and runs you care
         about, open
-        {#if statusHref}<Link href={statusHref}>
+        {#if statusHref}<Link href={statusHref} underline="always">
             project status
           </Link>{:else}project status{/if}.
       </Text>
@@ -163,12 +163,14 @@
                 />
               </Callout>
             {:else}
+              <!-- A passing or skipped check has no code, so a failed check's code is a suffix of
+                   its sentence rather than a column that reads None on every other row. -->
               <StateGate
                 state={report === undefined ? 'loading' : 'loaded'}
                 noun="the five checks"
                 shape={{
                   kind: 'table',
-                  labels: ['Check', 'Result', 'What it found', 'Code'],
+                  labels: ['Check', 'Result', 'What it found'],
                   rows: 5,
                   row: [51, 130],
                 }}
@@ -194,12 +196,6 @@
                         custom: true,
                         sizing: 'fill',
                       },
-                      {
-                        key: 'code',
-                        label: 'Code',
-                        custom: true,
-                        sizing: 'content',
-                      },
                     ]}
                     rows={doctorChecks.map((check) => ({
                       id: `${profile.id}-${check.key}`,
@@ -209,16 +205,17 @@
                       code: report.checks[check.key].code ?? '',
                     }))}
                   >
-                    {#snippet cell({ key, value })}
+                    {#snippet cell({ row, key, value })}
                       {#if key === 'status'}
                         <StatusBadge
                           word={word(value as Status)}
                           tone={tone(value as Status)}
                         />
-                      {:else if key === 'code'}
-                        {#if value}<code class="wrap">
-                            {String(value)}
-                          </code>{:else}<span class="muted">None</span>{/if}
+                      {:else if row.code}
+                        <ErrorMessage
+                          message={String(value)}
+                          code={String(row.code)}
+                        />
                       {:else}
                         <span class="wrap">{String(value)}</span>
                       {/if}
@@ -287,13 +284,9 @@
   .wrap {
     overflow-wrap: anywhere;
   }
+  /* A file path sits on its own line, under its caption, at every width. */
   .file {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--cinder-space-1) var(--cinder-space-3);
-    align-items: baseline;
-  }
-  .muted {
-    color: var(--cinder-text-muted);
+    display: grid;
+    gap: var(--cinder-space-1);
   }
 </style>

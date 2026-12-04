@@ -263,6 +263,7 @@
   ariaLabelledby="review-title"
   placement={sheet.current ? 'bottom' : 'right'}
   modal={sheet.current}
+  surface="default"
   size={medium.current ? 'sm' : 'md'}
   class="plan-review"
   data-plan-review=""

@@ -5,6 +5,7 @@
 
 import type { HistoryEvent } from 'temporal-web';
 import { eventLabel } from './explanation.js';
+import { leadingMessageOf } from './failure-chain.js';
 
 /** The kinds an event is grouped under. Workflow tasks bracket every piece of work and are quiet. */
 export type EventFamily =
@@ -89,18 +90,23 @@ export function shortenIdentity(identity: string): string {
   return identity.replace(/^(.*?)-[0-9a-f]{20,}([0-9a-f]{4})$/, '$1-…$2');
 }
 
-/** How a duration reads in a summary: `30 s`, `2 min`. */
+/** How a duration reads in a summary: `50 ms`, `30 s`, `2 min`, from the wire's seconds and nanos. */
 function durationText(value: unknown): string | undefined {
-  const seconds = Number(record(value)?.seconds);
+  const duration = record(value);
+  if (duration === undefined) return undefined;
+  const seconds =
+    Number(duration.seconds ?? 0) + Number(duration.nanos ?? 0) / 1e9;
   if (!Number.isFinite(seconds)) return undefined;
-  if (seconds < 60) return `${seconds} s`;
+  if (seconds < 1) return `${Math.round(seconds * 1000)} ms`;
+  if (seconds < 60) return `${Number(seconds.toFixed(1))} s`;
   if (seconds < 3600) return `${Math.round(seconds / 60)} min`;
   return `${Math.round(seconds / 3600)} h`;
 }
 
 /**
  * The words that say what an event is about, with each identifier marked so the row sets it in
- * monospace. An event that closes an activity or a timer names it from the event that opened it.
+ * monospace. An event that closes an activity, a timer, a Nexus operation or an update names it from
+ * the event that opened it. A failure says its own message, not the wrapper Temporal puts around it.
  */
 export function summaryOf(
   event: HistoryEvent,
@@ -118,7 +124,7 @@ export function summaryOf(
     const id = attributes[key];
     return id === undefined ? undefined : byId.get(String(id));
   };
-  const failure = () => text(record(attributes.failure)?.message);
+  const failure = () => leadingMessageOf(attributes.failure);
   const type = event.type;
   switch (type) {
     case 'workflow-execution-started':
@@ -132,15 +138,20 @@ export function summaryOf(
     case 'activity-task-failed':
     case 'activity-task-timed-out':
     case 'child-workflow-execution-failed':
+    case 'nexus-operation-failed':
+    case 'nexus-operation-timed-out':
     case 'workflow-task-failed': {
-      const scheduled =
-        type === 'activity-task-failed' || type === 'activity-task-timed-out'
-          ? opener('scheduledEventId')
-          : undefined;
+      const scheduled = opener('scheduledEventId');
       const name =
-        scheduled === undefined
-          ? undefined
-          : nameOf(attributesOf(scheduled).activityType);
+        type === 'child-workflow-execution-failed'
+          ? text(record(attributes.workflowExecution)?.workflowId)
+          : scheduled === undefined
+            ? undefined
+            : type.startsWith('nexus-operation-')
+              ? text(attributesOf(scheduled).operation)
+              : type.startsWith('activity-task-')
+                ? nameOf(attributesOf(scheduled).activityType)
+                : undefined;
       code(name);
       if (name !== undefined && failure() !== undefined) words(': ');
       words(failure());
@@ -159,7 +170,7 @@ export function summaryOf(
       break;
     case 'workflow-task-started':
     case 'workflow-task-completed':
-      words(
+      code(
         text(attributes.identity) === undefined
           ? undefined
           : shortenIdentity(String(attributes.identity)),
@@ -204,12 +215,31 @@ export function summaryOf(
       if (type.startsWith('child-workflow-execution-'))
         code(text(child?.workflowId));
       else if (type.startsWith('nexus-operation-'))
-        code(text(attributes.operation) ?? text(attributes.endpoint));
-      else if (type.startsWith('workflow-execution-update-'))
         code(
-          text(attributes.protocolInstanceId) ??
-            text(record(attributes.request)?.id),
+          text(attributes.operation) ??
+            text(attributesOf(opener('scheduledEventId') ?? event).operation) ??
+            text(attributes.endpoint),
         );
+      else if (type.startsWith('workflow-execution-update-')) {
+        // An update is named by its handler; a completed one, from the event that accepted it.
+        const request =
+          record(attributes.acceptedRequest) ??
+          record(attributes.rejectedRequest) ??
+          record(attributes.request) ??
+          record(
+            attributesOf(opener('acceptedEventId') ?? event).acceptedRequest,
+          );
+        const name =
+          text(record(request?.input)?.name) ??
+          text(attributes.protocolInstanceId) ??
+          text(record(attributes.meta)?.updateId) ??
+          text(record(request?.meta)?.updateId);
+        code(name);
+        if (type === 'workflow-execution-update-rejected') {
+          if (name !== undefined && failure() !== undefined) words(': ');
+          words(failure());
+        }
+      }
     }
   }
   return parts;

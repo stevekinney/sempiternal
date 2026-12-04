@@ -231,6 +231,6 @@ test('[connections] Recent namespaces never claims it is empty while it loads, a
   await expect(recent.getByRole('link', { name: 'default' })).toBeVisible();
   capabilities.release();
   await expect(
-    page.getByRole('table', { name: 'Actions that are not plainly available' }),
+    page.getByRole('button', { name: /^2 actions: Not authorized\./ }),
   ).toBeVisible();
 });

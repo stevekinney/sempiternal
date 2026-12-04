@@ -36,6 +36,7 @@
   import { createReadOperation } from '../../../resources/read-operation.svelte.js';
   import {
     describedBatch,
+    handledCount,
     handledText,
     verdictOf,
   } from '../lib/batch-facts.js';
@@ -135,7 +136,7 @@
               {
                 term: 'Not yet handled',
                 definition: String(
-                  Math.max(0, progress.total - progress.completed),
+                  Math.max(0, progress.total - handledCount(progress)),
                 ),
               },
             ]),
@@ -181,7 +182,9 @@
       term: 'Runs',
       definition:
         facts.target.type === 'query'
-          ? 'Whatever the query matches while it runs'
+          ? running
+            ? 'Whatever the query matches while it runs'
+            : 'Whatever the query matched while it ran'
           : facts.target.type === 'exact'
             ? `${facts.target.executions.length.toLocaleString('en-US')} ${facts.target.executions.length === 1 ? 'run' : 'runs'}, frozen at start`
             : 'Not reported by Temporal',
@@ -388,7 +391,7 @@
         <Meter
           value={facts.progress.total === 0
             ? 0
-            : (facts.progress.completed / facts.progress.total) * 100}
+            : (handledCount(facts.progress) / facts.progress.total) * 100}
           {verdict}
           ariaLabel={`${jobId} progress`}
         />
@@ -408,7 +411,7 @@
 
       <div class="detail">
         <div class="content">
-          <DescriptionList stack {items} />
+          <DescriptionList variant="two-column" {items} />
           <div class="receipt" data-write-receipt>
             <Collapsible variant="flat" trigger="Write receipt">
               <BatchReceipt
@@ -492,28 +495,39 @@
   .hold-state {
     min-block-size: 66px;
   }
-  /* The facts of a job that selects by a query, five rows (the query wraps to a second line on a
-     phone), and the receipt row under them. A job with no query has one row fewer. */
+  /* The facts of a job that selects by a query. The list puts each label beside its value from a
+     28rem column up and stacks the two below it, so the held room follows the column's width, not
+     the screen's: the heights are the loaded list's, measured from 360 to 1280px. */
   .hold-details {
     display: grid;
-    gap: var(--cinder-space-4);
+    gap: var(--cinder-space-3);
     align-content: start;
-    min-block-size: 292.5px;
+    min-block-size: 177.5px;
   }
-  /* The query wraps by the width of the column, not the screen's (the shell's sidebar takes 310px
-     from the column at 900px and wider): to a second line under 640px and to a third under 340px,
-     as the loaded rows measure at every width from 360 to 1300px. */
   .holder {
     container: batch-hold / inline-size;
   }
-  @container batch-hold (max-width: 639.98px) {
-    .hold-details {
-      min-block-size: 312px;
+  @container batch-hold (min-width: 28rem) {
+    .hold-term {
+      grid-template-columns: 8rem 1fr;
+      align-items: center;
     }
   }
-  @container batch-hold (max-width: 339.98px) {
+  /* Under 640px the query wraps to a second line. */
+  @container batch-hold (max-width: 639.98px) {
     .hold-details {
-      min-block-size: 331px;
+      min-block-size: 197px;
+    }
+  }
+  @container batch-hold (max-width: 27.99rem) {
+    .hold-details {
+      gap: var(--cinder-space-4);
+      min-block-size: 288.5px;
+    }
+  }
+  @container batch-hold (max-width: 319.98px) {
+    .hold-details {
+      min-block-size: 307.5px;
     }
   }
   .hold-receipt {

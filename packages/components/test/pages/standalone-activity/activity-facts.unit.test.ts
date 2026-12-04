@@ -295,6 +295,27 @@ describe('[standalone-activity] attempts and policy', () => {
       'Attempt 3 started',
       'Attempt 2 failed: boom',
     ]);
+    expect(entries.map((entry) => [entry.id, entry.attempt])).toEqual([
+      ['started', 3],
+      ['failed', 2],
+    ]);
     expect(attemptEntries(describe_({}))).toEqual([]);
+  });
+
+  test('a completed activity numbers its kept failure as the attempt before the one that succeeded', () => {
+    const entries = attemptEntries(
+      describe_(
+        {
+          status: 'completed',
+          attempt: 2,
+          observation: { lastAttemptCompleteTime: stamp(local(21, 33)) },
+        },
+        { lastFailure: { message: 'boom', info: { type: 'unspecified' } } },
+      ),
+    );
+    expect(entries.map((entry) => entry.title)).toEqual([
+      'Attempt 1 failed: boom',
+    ]);
+    expect(entries.map((entry) => entry.attempt)).toEqual([1]);
   });
 });

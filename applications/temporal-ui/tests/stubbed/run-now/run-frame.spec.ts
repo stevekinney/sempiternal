@@ -329,7 +329,7 @@ test('[run-frame] the tabs are one row at every width, with no sideways scroll',
 }) => {
   for (const scenario of [scenarios.open, scenarios.failed]) {
     await openRun(page, scenario);
-    for (const width of [390, 768, 1280]) {
+    for (const width of [375, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       const rows = await tabs(page)
         .getByRole('link')
@@ -436,6 +436,67 @@ test('[run-frame] at phone width the back link and the run label are on separate
   // The label starts below the bottom of the link, so the two boxes share no line.
   expect(second.y).toBeGreaterThanOrEqual(first.y + first.height - 2);
   await assertNoOverlap(page);
+  // Stacked, the trail draws no separator on a line of its own between the two.
+  const lines = await page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .evaluate((element: HTMLElement) =>
+      element.innerText.split('\n').map((line: string) => line.trim()),
+    );
+  expect(lines).not.toContain('/');
+});
+
+test('[run-frame] at phone width a long workflow id wraps inside the back link, and the page never scrolls sideways', async ({
+  page,
+}) => {
+  const longId = `invoice-reconciliation/2026-12/tenant-${'northwind-'.repeat(12)}000000000042`;
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openRun(page, scenarios.open, { path: runPath(runId, longId) });
+  const back = page.getByRole('link', { name: `Back to Workflow ${longId}` });
+  await expect(back).toBeVisible();
+  const box = await back.boundingBox();
+  expect(box).not.toBeNull();
+  if (box === null) return;
+  expect(box.x + box.width).toBeLessThanOrEqual(375);
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
+});
+
+test('[run-frame] a long workflow type wraps where its words meet, and its text and accessible name are unchanged', async ({
+  page,
+}) => {
+  const workflowType = 'deferredActivityWorkflowWithLongName';
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openRun(page, { ...scenarios.open, workflowType });
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(title).toHaveAccessibleName(`Workflow type ${workflowType}`);
+  await expect(title.locator('code')).toHaveText(workflowType);
+  // Every line of the type starts at a word: a capital, never a letter cut from the word before.
+  const starts = await title.locator('code').evaluate((code) => {
+    const range = document.createRange();
+    const text = code.textContent ?? '';
+    const tops = new Map<number, number>();
+    let offset = 0;
+    for (const node of code.childNodes) {
+      if (node.nodeType !== Node.TEXT_NODE) continue;
+      const value = node.textContent ?? '';
+      for (let index = 0; index < value.length; index += 1) {
+        range.setStart(node, index);
+        range.setEnd(node, index + 1);
+        const top = Math.round(range.getBoundingClientRect().top);
+        if (!tops.has(top)) tops.set(top, offset + index);
+      }
+      offset += value.length;
+    }
+    return [...tops.values()].map((index) => text[index]);
+  });
+  expect(starts.length).toBeGreaterThan(1);
+  for (const start of starts) expect(start).toMatch(/[A-Za-z]/);
+  for (const start of starts.slice(1)) expect(start).toMatch(/[A-Z]/);
 });
 
 test('[run-frame] while the run is being read the frame is already there: its title is a placeholder and its breadcrumbs and tabs are real', async ({

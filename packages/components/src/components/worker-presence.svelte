@@ -41,7 +41,7 @@
       <Text as="span">
         {presence.recentPollers}
         {presence.recentPollers === 1 ? 'worker polls' : 'workers poll'}
-        {#if taskQueueHref}<Link href={taskQueueHref}>
+        {#if taskQueueHref}<Link href={taskQueueHref} underline="always">
             <code>{presence.taskQueue}</code>
           </Link>{:else}<code>{presence.taskQueue}</code>{/if}, reported {localTime(
           presence.observedAt,
@@ -66,7 +66,7 @@
         presence.observedAt,
       )}. That is an observation, not a guarantee, and a run pinned to a build
       also needs a worker on that build.
-      {#if taskQueueHref}<Link href={taskQueueHref}>
+      {#if taskQueueHref}<Link href={taskQueueHref} underline="always">
           See the task queue
         </Link>{/if}
     </Callout>

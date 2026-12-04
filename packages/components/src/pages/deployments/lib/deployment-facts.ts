@@ -129,9 +129,12 @@ export function focusOf(
   return fallback === undefined ? undefined : { row: fallback, named: false };
 }
 
-/** The rollout's six steps, in order. Promote is drawn and not offered here. */
-export const rolloutSteps = (build: string) => [
-  { id: 'create', label: 'Create version', description: `${build} registered` },
+/**
+ * The rollout's six steps, in order. Promote is drawn and not offered here. Create's description
+ * names the build, which the page draws in monospace, so the page supplies it.
+ */
+export const rolloutSteps = <Registered>(registered: Registered) => [
+  { id: 'create', label: 'Create version', description: registered },
   { id: 'ramp', label: 'Ramp', description: 'Send a share of new runs to it' },
   {
     id: 'watch',

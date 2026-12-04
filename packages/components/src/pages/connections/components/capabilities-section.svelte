@@ -1,6 +1,5 @@
 <script lang="ts">
   import {
-    Badge,
     Callout,
     Collapsible,
     Section,
@@ -12,7 +11,11 @@
   import FitTable from '../../../components/fit-table.svelte';
   import Footnote from '../../../components/footnote.svelte';
   import StateGate from '../../../components/state-gate.svelte';
-  import { capabilityCopy, capabilityKind } from '../../../lib/capability.js';
+  import {
+    capabilityCopy,
+    capabilityKind,
+    type CapabilityKind,
+  } from '../../../lib/capability.js';
   import { localTime } from '../../../lib/time.js';
   import { createCapabilityResource } from '../../../resources/capability-resource.svelte.js';
   import { advertisedFeature, proposedActions } from '../operations.js';
@@ -45,23 +48,26 @@
           action: action.label,
           where: action.pageLabel,
           kind,
-          result: capabilityCopy[kind].label,
-          why: capabilityCopy[kind].title,
           support: entry.serverSupport,
           feature: advertisedFeature(action.operation),
         },
       ];
     }),
   );
-  // Only what differs from the rest is a row. The actions that are plainly available are counted
-  // once and listed under a disclosure, so the table is information and not a screenful of copies
-  // of one answer.
-  const availableRows = $derived(
-    allRows.filter((row) => row.kind === 'available'),
-  );
-  const exceptionRows = $derived(
-    allRows.filter((row) => row.kind !== 'available'),
-  );
+  // An answer is said once. The actions that share one are counted under a single disclosure that
+  // says it, so the section is information and not a screenful of copies of one answer. The
+  // plainly available are last, as the usual case.
+  const groups = $derived.by(() => {
+    const byKind = new Map<CapabilityKind, typeof allRows>();
+    for (const row of allRows)
+      byKind.set(row.kind, [...(byKind.get(row.kind) ?? []), row]);
+    return [...byKind.entries()]
+      .map(([kind, rows]) => ({ kind, rows, copy: capabilityCopy[kind] }))
+      .sort(
+        (a, b) =>
+          Number(a.kind === 'available') - Number(b.kind === 'available'),
+      );
+  });
   const advertisedVersion = $derived(
     report?.checks.find((check) => check.serverSupport !== undefined)
       ?.serverSupport?.serverVersion,
@@ -79,15 +85,6 @@
       ...(no.size > 0 ? [`does not advertise ${[...no].join(' and ')}`] : []),
     ].join(' and ');
   });
-  const variantOf = (kind: string) =>
-    kind === 'available' || kind === 'preview'
-      ? 'success'
-      : kind === 'forbidden' ||
-          kind === 'unauthenticated' ||
-          kind === 'runtime-forbidden'
-        ? 'warning'
-        : 'neutral';
-
   const gateState = $derived(
     report === undefined
       ? 'loading'
@@ -118,7 +115,7 @@
       shape={{
         kind: 'blocks',
         // The usual answer is every action plainly available: one disclosure line. That is the
-        // shape reserved; a host that holds some actions back adds rows of its own below it.
+        // shape reserved; a host that holds some actions back adds a disclosure per answer.
         blocks: [{ height: [36, 36], lines: 1 }],
       }}
       empty={{
@@ -127,55 +124,17 @@
         kind: 'blocked',
       }}
     >
-      {#if exceptionRows.length > 0}
-        <FitTable
-          caption="Actions that are not plainly available"
-          columns={[
-            {
-              key: 'action',
-              label: 'Action',
-              rowHeader: true,
-              sizing: 'content',
-            },
-            {
-              key: 'where',
-              label: 'Where it is used',
-              custom: true,
-              sizing: 'fill',
-            },
-            {
-              key: 'result',
-              label: 'Result',
-              custom: true,
-              sizing: 'content',
-            },
-            {
-              key: 'why',
-              label: 'What it means',
-              custom: true,
-              sizing: 'fill',
-            },
-          ]}
-          rows={exceptionRows}
-        >
-          {#snippet cell({ row, key, value })}
-            {#if key === 'result'}
-              <Badge size="sm" variant={variantOf(String(row.kind))}>
-                {String(value)}
-              </Badge>
-            {:else}
-              <span class="wrap">{String(value)}</span>
-            {/if}
-          {/snippet}
-        </FitTable>
-      {/if}
-      {#if availableRows.length > 0}
+      {#each groups as { kind, rows, copy } (kind)}
         <Collapsible
           variant="flat"
-          trigger={`${availableRows.length} ${availableRows.length === 1 ? 'action is' : 'actions are'} available`}
+          trigger={kind === 'available'
+            ? `${rows.length} ${rows.length === 1 ? 'action is' : 'actions are'} available`
+            : `${rows.length} ${rows.length === 1 ? 'action' : 'actions'}: ${copy.label}. ${copy.title}.`}
         >
           <FitTable
-            caption="Available actions"
+            caption={kind === 'available'
+              ? 'Available actions'
+              : `Actions: ${copy.label}`}
             columns={[
               {
                 key: 'action',
@@ -185,10 +144,10 @@
               },
               { key: 'where', label: 'Where it is used', sizing: 'fill' },
             ]}
-            rows={availableRows}
+            {rows}
           />
         </Collapsible>
-      {/if}
+      {/each}
     </StateGate>
     {#if report !== undefined}
       <Footnote>
@@ -224,8 +183,5 @@
     .reserve {
       block-size: 3lh;
     }
-  }
-  .wrap {
-    overflow-wrap: anywhere;
   }
 </style>

@@ -34,6 +34,7 @@
     activityOf,
     chainOf,
     placeholderChain,
+    hasNexusFailure,
     retryabilityOf,
     type FailureLayer,
     type LayerEvent,
@@ -359,11 +360,13 @@
           {:else}
             <div class="said">
               <Text as="p">
-                Raised inside {#if activityName !== undefined}activity <code>
+                {#if activityName !== undefined}Raised inside activity <code>
                     {activityName}
-                  </code>{:else}the workflow code{/if}{#if childId(root) !== undefined},
+                  </code>{:else if hasNexusFailure([root, ...wrappers])}Raised
+                  during a Nexus operation{:else}Raised inside the workflow code{/if}{#if childId(root) !== undefined},
                   in
                   {#if childHref(root) !== undefined}<Link
+                      underline="always"
                       href={childHref(root)}
                     >
                       <code>{childId(root)}</code>

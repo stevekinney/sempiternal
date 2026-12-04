@@ -295,6 +295,7 @@
       title={drawerTitle}
       placement={sheet.current ? 'bottom' : 'right'}
       modal={sheet.current}
+      surface="default"
       size={medium.current ? 'sm' : 'md'}
       data-fleet-review=""
     >

@@ -197,24 +197,29 @@
             {/each}
           </Dropdown.Group>
         {/if}
-        <Dropdown.Separator />
-        <Dropdown.Item
-          inset
-          disabled={!query.trim()}
-          disabledReason="Add a filter or type a query first"
-          onclick={() => (saving = true)}
+        <!-- Space, not a rule, sets the actions apart from the views above them. -->
+        <Dropdown.Group
+          label="View actions"
+          style="padding-block-start: var(--cinder-space-2)"
         >
-          Save current query as view…
-        </Dropdown.Item>
-        {#if active !== undefined && !activeBuiltIn}
           <Dropdown.Item
             inset
-            variant="danger"
-            onclick={() => (confirmDelete = true)}
+            disabled={!query.trim()}
+            disabledReason="Add a filter or type a query first"
+            onclick={() => (saving = true)}
           >
-            Delete view…
+            Save current query as view…
           </Dropdown.Item>
-        {/if}
+          {#if active !== undefined && !activeBuiltIn}
+            <Dropdown.Item
+              inset
+              variant="danger"
+              onclick={() => (confirmDelete = true)}
+            >
+              Delete view…
+            </Dropdown.Item>
+          {/if}
+        </Dropdown.Group>
       {/if}
     </Dropdown.Menu>
   </Dropdown>
@@ -251,7 +256,6 @@
         >
           Select all runs shown
         </Dropdown.Item>
-        <Dropdown.Separator />
       {/if}
       <Dropdown.Item
         itemRole="menuitemcheckbox"
@@ -262,7 +266,6 @@
       >
         Add exact-Run details
       </Dropdown.Item>
-      <Dropdown.Separator />
       <Dropdown.Item
         inset
         disabled={!listing}

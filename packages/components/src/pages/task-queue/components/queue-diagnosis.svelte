@@ -175,7 +175,7 @@
         <Segment value="nexus">Nexus</Segment>
       </SegmentedControl>
     </div>
-    <div class="field">
+    <div class="field sampling">
       <SegmentedControl
         id="diagnose-sampling"
         label="Observations"
@@ -198,7 +198,7 @@
         />
       </div>
     {/if}
-    <div class="field">
+    <div class="field action">
       <Button
         variant="secondary"
         size="md"
@@ -594,6 +594,18 @@
     position: relative;
     overflow: clip;
     overflow-clip-margin: 4px;
+  }
+  /* Cinder picks the strip, the Select or the stacked radios by measuring the control against its
+     parent, so each control's field has a definite basis and grows: its width then never depends
+     on which form the control is currently in. The action takes its own row. */
+  .types {
+    flex: 1 1 24rem;
+  }
+  .sampling {
+    flex: 1 1 14rem;
+  }
+  .action {
+    flex-basis: 100%;
   }
   .interval {
     inline-size: 20rem;

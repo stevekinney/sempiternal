@@ -45,6 +45,10 @@
     .nowrap {
       white-space: nowrap;
     }
+    /* <wbr> is a break opportunity that nowrap does not suppress, so a nowrap value drops them. */
+    .nowrap wbr {
+      display: none;
+    }
   }
   /* The value's last part and the icon never split across lines. */
   .tail {

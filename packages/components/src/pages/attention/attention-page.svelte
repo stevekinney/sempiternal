@@ -333,7 +333,7 @@
       {#if rows.length > 0}
         <GroupedList header="Needs you">
           {#each rows as row (row.kind)}
-            <GroupedListItem href={hrefOf(row.target)} titleLines={2}>
+            <GroupedListItem href={hrefOf(row.target)}>
               {#snippet title()}<StatusText segments={row.title} />{/snippet}
               {#snippet subtitle()}
                 <StatusDot

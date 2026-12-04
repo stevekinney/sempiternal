@@ -131,11 +131,12 @@ export function statisticsFacts(
     : poll?.count === 0
       ? 'Stuck'
       : 'Backlog';
+  const tasks = statistics.approximateBacklogCount === '1' ? 'task' : 'tasks';
   const headline =
     status === 'Stuck'
-      ? `${backlog} tasks waiting, no pollers`
+      ? `${backlog} ${tasks} waiting, no pollers`
       : status === 'Backlog'
-        ? `${backlog} ${statistics.approximateBacklogCount === '1' ? 'task' : 'tasks'} waiting`
+        ? `${backlog} ${tasks} waiting`
         : poll === undefined
           ? 'No backlog'
           : `${poll.count} ${poll.count === 1 ? 'poller' : 'pollers'}${polled === undefined ? '' : `, ${polled}`}`;
@@ -143,9 +144,9 @@ export function statisticsFacts(
     status,
     headline,
     backlog,
-    oldest:
-      ageText(statistics.approximateBacklogAge) ??
-      (waiting ? absent : 'None waiting'),
+    oldest: waiting
+      ? (ageText(statistics.approximateBacklogAge) ?? absent)
+      : 'None waiting',
     added: rateText(statistics.tasksAddRate),
     dispatched: rateText(statistics.tasksDispatchRate),
     pollers: waiting ? pollers : undefined,

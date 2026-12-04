@@ -217,6 +217,7 @@
         ]}
         rows={shownRows}
         reviewId={reviewing?.id ?? null}
+        scrollToLinked={false}
         {...selected === undefined ? {} : { linkedId: selected }}
       >
         {#snippet cell({ row, key, value })}

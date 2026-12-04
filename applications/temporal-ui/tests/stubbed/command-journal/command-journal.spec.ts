@@ -129,7 +129,7 @@ test('[command-journal] a reconcile result is what Temporal shows now and does n
   await expect(
     entry.getByText('Temporal shows the batch running'),
   ).toBeVisible();
-  await expect(entry).toContainText('40 of 60 handled, 1 failed');
+  await expect(entry).toContainText('41 of 60 handled, 1 failed');
   // The caveat is said once, in the page intro, and not under every result.
   await expect(
     page.getByText('not proof that the command caused it'),

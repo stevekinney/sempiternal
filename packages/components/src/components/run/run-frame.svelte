@@ -148,6 +148,11 @@
         : 'Run'
       : `Workflow type ${heading}`,
   );
+  // A long type wraps where its words meet (a capital after a lower-case letter or digit, or after
+  // `.`, `_`, `-`, `/` or `:`), never mid-word with a letter left alone on the next line.
+  const headingParts = $derived(
+    heading?.split(/(?<=[a-z0-9])(?=[A-Z])|(?<=[._\-/:])/) ?? [],
+  );
 </script>
 
 <div class="frame" data-run-frame data-run-state={state?.phase}>
@@ -163,7 +168,8 @@
           <span class="visually-hidden">Workflow type </span><code
             class="identifier"
           >
-            {heading}
+            {#each headingParts as part, index}{#if index > 0}<wbr
+                />{/if}{part}{/each}
           </code>
         {:else if reading.initialError === undefined}
           <span class="visually-hidden">Workflow type </span>
@@ -209,7 +215,11 @@
         </span>
       {/snippet}
       {#snippet breadcrumbs()}
-        <Breadcrumbs class="run-crumbs" items={crumbs} />
+        <!-- The separator is the frame's own element, so the phone form can leave out the one
+             between the back link and the run's label, which sit on lines of their own. -->
+        <Breadcrumbs class="run-crumbs" items={crumbs}>
+          {#snippet separator()}<span class="crumb-separator">/</span>{/snippet}
+        </Breadcrumbs>
         <!-- The kind of the identifier sits above the title, outside it: Cinder places the inline
              status level with the title's first line, so the status lands level with the type and
              no Cinder class is restyled. The heading says the kind in words for a screen reader,
@@ -301,7 +311,9 @@
      from the first paint, so the title never moves when the app runs). They sit on lines of their
      own here, so the two never read as one run-on string, and the run's label is the trail's last
      step, not a second title: at heading weight it competed with the title under it, so it reads in
-     the body weight and the muted colour. COR-2795 covers a stacked form in Cinder. */
+     the body weight and the muted colour. COR-2795 covers a stacked form in Cinder. Stacked, the
+     separator between the two would stand alone on a line, so it is left out. A long workflow id
+     wraps inside the back link rather than widening the page. */
   @media (max-width: 639px) {
     :global(.run-crumbs[data-cinder-phone-below]) {
       flex-direction: column;
@@ -313,11 +325,18 @@
       font-weight: 400;
       color: var(--cinder-text-muted);
     }
+    :global(.run-crumbs .cinder-breadcrumbs__back-label) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .crumb-separator {
+      display: none;
+    }
   }
-  /* Six short tabs fit one row on a phone once their side padding is a little tighter. */
+  /* Six short tabs fit one row on a 375px phone once their side padding is a little tighter. */
   @media (max-width: 479px) {
     :global(#run-tabs .cinder-segmented-control-option) {
-      padding-inline: 8px;
+      padding-inline: 6px;
     }
   }
 </style>

@@ -232,6 +232,7 @@ export function createRunningBatches(options: Options) {
             );
             return batchFinding(entry, {
               complete: detail.completeOperationCount,
+              failed: detail.failureOperationCount,
               total: detail.totalOperationCount,
             });
           } catch {

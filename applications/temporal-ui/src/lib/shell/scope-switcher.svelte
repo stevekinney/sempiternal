@@ -57,7 +57,11 @@
     >
       <span class="face">
         <span class="kind">Connection</span>
-        <span class="label" class:identifier={connectionId !== undefined}>
+        <span
+          class="label"
+          class:identifier={connectionId !== undefined}
+          title={connectionId}
+        >
           {connectionId ?? 'Choose one'}
         </span>
       </span>
@@ -72,7 +76,7 @@
             onclick={() =>
               profile.id !== connectionId && onChooseConnection(profile.id)}
           >
-            {profile.id}
+            <span class="identifier">{profile.id}</span>
           </Dropdown.Item>
         {:else}
           <Dropdown.Item
@@ -81,7 +85,7 @@
             disabled
             disabledReason={profile.error}
           >
-            {profile.id}
+            <span class="identifier">{profile.id}</span>
           </Dropdown.Item>
         {/if}
       {/each}
@@ -97,7 +101,11 @@
       >
         <span class="face">
           <span class="kind">Namespace</span>
-          <span class="label" class:identifier={namespace !== undefined}>
+          <span
+            class="label"
+            class:identifier={namespace !== undefined}
+            title={namespace}
+          >
             {namespace ?? 'Choose one'}
           </span>
         </span>
@@ -110,7 +118,7 @@
             checked={name === namespace}
             onclick={() => name !== namespace && onChooseNamespace(name)}
           >
-            {name}
+            <span class="identifier">{name}</span>
           </Dropdown.Item>
         {/each}
         {#if status !== undefined}
@@ -122,8 +130,12 @@
 </nav>
 
 <style>
+  /* The scope takes the header's free room, so the connection's half below is half of that room
+     and a name is cut only when the header is full, not when the scope is merely as wide as its
+     own content. */
   .scope {
     display: flex;
+    flex: 1 1 auto;
     align-items: center;
     gap: 0;
     min-inline-size: 0;

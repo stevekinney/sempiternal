@@ -264,6 +264,7 @@
           rowHeader: true,
           custom: true,
           sizing: 'fill',
+          selfBanded: true,
         },
         { key: 'state', label: 'Status', custom: true, sizing: 'fill' },
         { key: 'build', label: 'Build', custom: true, tablet: 'wide' },
@@ -308,11 +309,13 @@
         {:else if key === 'build'}
           {#if worker.build === undefined}<span class="muted">
               Not reported
-            </span>{:else if worker.buildHref}<Link href={worker.buildHref}>
-              <Badge size="sm" monospace>{worker.build}</Badge>
-            </Link>{:else}<Badge size="sm" monospace>
-              {worker.build}
-            </Badge>{/if}
+            </span>{:else}<span class="build">
+              {#if worker.buildHref}<Link href={worker.buildHref}>
+                  <Badge size="sm" monospace truncate>{worker.build}</Badge>
+                </Link>{:else}<Badge size="sm" monospace truncate>
+                  {worker.build}
+                </Badge>{/if}
+            </span>{/if}
         {:else if key === 'queue'}
           {#if worker.queueHref}<Link href={worker.queueHref}>
               <code>{worker.taskQueue}</code>
@@ -389,11 +392,23 @@
     color: var(--cinder-text-muted);
     font-size: 0.9em;
   }
+  /* A build is a release number or an SDK's build id, which runs to 80 characters and more and would
+     set the column's width and push the columns after it off the table. Its badge ends in an
+     ellipsis at 6rem, with the whole build in its tooltip and on the worker's own page; a badge's own
+     `max-inline-size: 100%` caps nothing in a column that sizes to its content, so the cap is here. */
+  .build {
+    display: inline-block;
+    max-inline-size: 6rem;
+  }
   /* A stacked card says a meter's row apart from the row under it: the bar closes one row and the next
      row's label and value start a row's pitch below it, as two single lines do. */
   @container cinder-table not (min-width: 640px) {
     .slot {
       padding-block-end: var(--cinder-space-2);
+    }
+    /* A card's value has the room of a line, so the build runs to its end before its ellipsis. */
+    .build {
+      max-inline-size: 100%;
     }
     /* A card's value has the room of a line, so a worker's state and its heartbeat share one line.
        The card says the age alone (`3 min` beside `Heartbeat stopped`): `Last heartbeat` and `ago`

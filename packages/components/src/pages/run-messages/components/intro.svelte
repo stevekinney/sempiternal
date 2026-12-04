@@ -59,6 +59,13 @@
       </ErrorMessage>
     </Callout>
   {/if}
+  {#if source.kind === 'none' && source.failure !== undefined}
+    <Callout variant="warning" title="The worker's handlers could not be read">
+      <ErrorMessage message={source.failure.message} code={source.failure.code}>
+        Type the handler's name below.
+      </ErrorMessage>
+    </Callout>
+  {/if}
   <div class="source" data-form-source={source.kind}>
     {#if source.kind === 'manifest'}
       <Badge size="sm" variant="accent">Project manifest</Badge>
@@ -93,12 +100,6 @@
       <Text variant="caption" as="span">
         No manifest or contract names this workflow's handlers. Arguments are
         sent as raw JSON, unchecked.
-        {#if source.failure !== undefined}
-          <ErrorMessage
-            message={source.failure.message}
-            code={source.failure.code}
-          />
-        {/if}
       </Text>
     {/if}
   </div>

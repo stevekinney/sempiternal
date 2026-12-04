@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   activityOf,
   chainOf,
+  leadingMessageOf,
+  hasNexusFailure,
   retryabilityOf,
   stackLinesOf,
 } from '../../../src/lib/run/failure-chain.js';
@@ -163,6 +165,18 @@ describe('chainOf', () => {
     expect(activityOf(chain.root, chain.wrappers)).toBe('chargeCard');
   });
 
+  it('recognizes a Nexus failure layer', () => {
+    const nexus = (cause: TemporalFailure): TemporalFailure => ({
+      message: 'handler failed',
+      cause,
+      info: { type: 'nexus-handler', attributes: {} } as never,
+    });
+    const chain = chainOf({ failure: nexus(application('boom')), events });
+    expect(hasNexusFailure(chain.wrappers)).toBe(true);
+    const plain = chainOf({ failure: application('boom'), events });
+    expect(hasNexusFailure(plain.wrappers)).toBe(false);
+  });
+
   it('counts the lines of a stack trace', () => {
     const chain = chainOf({
       failure: application('boom', {}, 'a\nb\nc'),
@@ -294,5 +308,84 @@ describe('chainOf', () => {
         '9',
       ]);
     });
+  });
+});
+
+describe('leadingMessageOf', () => {
+  const chainOfMessages = (...messages: string[]) =>
+    messages.reduceRight<{ message: string; cause?: unknown } | undefined>(
+      (cause, message) => ({ message, ...(cause && { cause }) }),
+      undefined,
+    );
+
+  it.each([
+    [
+      'keeps what the application said around the failure it caught',
+      [
+        'Payment for order-901 was rejected',
+        'Activity task failed',
+        'Do not honor',
+      ],
+      'Payment for order-901 was rejected',
+    ],
+    [
+      'passes over the wrappers around a cause',
+      [
+        'Child Workflow execution failed',
+        'Activity task failed',
+        'Ledger closed',
+      ],
+      'Ledger closed',
+    ],
+    [
+      'passes over the Nexus wrapper to what the handler said',
+      [
+        'nexus operation completed unsuccessfully',
+        'Fixture terminal handler error',
+        'Invalid fixture value',
+      ],
+      'Fixture terminal handler error',
+    ],
+    [
+      'passes over a layer with no message',
+      ['Activity task failed', '', 'Card declined'],
+      'Card declined',
+    ],
+    [
+      'says the innermost wrapper when there is nothing but wrappers',
+      ['Child Workflow execution failed', 'Activity task failed', ''],
+      'Activity task failed',
+    ],
+  ])('%s', (_, messages, expected) => {
+    expect(leadingMessageOf(chainOfMessages(...messages))).toBe(expected);
+  });
+
+  it('is undefined without a failure or a message', () => {
+    expect(
+      leadingMessageOf(
+        chainOfMessages(
+          'Activity task timed out',
+          'activity StartToClose timeout',
+        ),
+      ),
+    ).toBe('activity StartToClose timeout');
+    expect(
+      leadingMessageOf(chainOfMessages('Child Workflow execution terminated')),
+    ).toBe('Child Workflow execution terminated');
+    expect(leadingMessageOf(undefined)).toBeUndefined();
+    expect(leadingMessageOf({ message: '' })).toBeUndefined();
+  });
+
+  it('leaves the Nexus wrapper off its layer in the chain too', () => {
+    const chain = chainOf({
+      failure: {
+        message: 'nexus operation completed unsuccessfully',
+        info: { type: 'nexus-operation-execution', attributes: {} } as never,
+        cause: application('boom'),
+      },
+      events,
+    });
+    expect(chain.wrappers[0]?.message).toBeUndefined();
+    expect(chain.root.message).toBe('boom');
   });
 });

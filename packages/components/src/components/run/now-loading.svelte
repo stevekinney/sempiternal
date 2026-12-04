@@ -202,10 +202,10 @@
   }
   .result {
     gap: var(--cinder-space-4);
-    block-size: 245.6px;
+    block-size: 218.2px;
   }
   [data-now-loading='closed-failed'] .result {
-    block-size: 386.6px;
+    block-size: 377.2px;
   }
   .kv {
     display: flex;
@@ -249,8 +249,11 @@
     .stack {
       block-size: 180.9px;
     }
+    [data-now-loading='closed'] .result {
+      block-size: 297.8px;
+    }
     [data-now-loading='closed-failed'] .result {
-      block-size: 406.2px;
+      block-size: 421.6px;
     }
   }
   @media (max-width: 480px) {

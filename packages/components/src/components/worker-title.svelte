@@ -13,19 +13,29 @@
     href,
     identity,
     label = 'Worker',
+    keyIsIdentity = false,
   }: {
     workerKey: string;
     href?: string;
     identity?: string;
     /** The title column's header, said beside the key in a card. */
     label?: string;
+    /**
+     * The title is the worker's identity, not its key (a poller no listed worker matches), so it
+     * stays on one line in a card as the identity under a key does.
+     */
+    keyIsIdentity?: boolean;
   } = $props();
 </script>
 
 <span class="title">
   <!-- The table's header names the column; in a card this repeats it where the eye reads it. -->
   <span class="label kind" aria-hidden="true">{label}</span>
-  <span class="key">
+  <span
+    class="key"
+    class:plain={!href}
+    data-key-identity={keyIsIdentity ? '' : undefined}
+  >
     {#if href}<Link {href}><code>{workerKey}</code></Link>{:else}<code>
         {workerKey}
       </code>{/if}
@@ -96,6 +106,13 @@
     .title code {
       font-size: 0.9em;
     }
+    /* A worker's key is one string with no spaces, longer than a phone's card has room for, so in a
+       card it breaks where the line ends instead of running past the card's edge. The table keeps it
+       on one line. An identity never breaks, under a key or in its place. */
+    .key:not([data-key-identity]) code {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
     .identity code {
       color: var(--cinder-text-muted);
     }
@@ -103,6 +120,19 @@
       display: flex;
       align-items: center;
       min-block-size: var(--fit-field-band, auto);
+    }
+    /* A key can wrap, so its label stands beside its first line, not between its lines: both start
+       at the top of the row, with the room a one-line value has above it in its band. */
+    .label.kind,
+    .key {
+      align-self: start;
+      align-items: flex-start;
+      padding-block: calc((var(--fit-field-band, 1lh) - 1lh) / 2);
+    }
+    /* A key with no link is a bare `code` in a smaller face. As a flex item it would take a shorter
+       line of its own and sit above its label's baseline; in a block it sits on the row's line. */
+    .key.plain {
+      display: block;
     }
   }
 </style>

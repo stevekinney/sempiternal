@@ -466,7 +466,7 @@
         {#if resetRun !== undefined}
           <Callout variant="neutral" title="This run was reset">
             {#if resetHref !== undefined}
-              <Link href={resetHref}>
+              <Link href={resetHref} underline="always">
                 Run <code>{shortRun(resetRun)}</code>
               </Link> carries on from it.
             {:else}
@@ -499,7 +499,9 @@
               No worker polls <code>{open.queue}</code>, so nothing here will
               progress.
               {#if taskQueueHref !== undefined}
-                <Link href={taskQueueHref}>Diagnose this queue</Link>
+                <Link href={taskQueueHref} underline="always">
+                  Diagnose this queue
+                </Link>
               {/if}
             </Callout>
           {/if}

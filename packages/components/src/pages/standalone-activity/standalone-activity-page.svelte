@@ -252,6 +252,10 @@
     const scheduled = scheduledAt(observation);
     const policy = retryPolicySentence(observation);
     return [
+      {
+        term: 'Activity ID',
+        definition: { type: 'code' as const, value: activityId },
+      },
       ...(type === undefined
         ? []
         : [
@@ -433,9 +437,16 @@
           shape={{ kind: 'blocks', blocks: [] }}
           empty={{
             kind: 'first-use',
-            title: 'No failed attempt yet',
-            description:
-              'Temporal has not recorded a failed attempt for this activity.',
+            ...(phase !== undefined && isClosed(phase)
+              ? {
+                  title: 'No failed attempts',
+                  description: 'This activity closed without a failed attempt.',
+                }
+              : {
+                  title: 'No failed attempt yet',
+                  description:
+                    'Temporal has not recorded a failed attempt for this activity.',
+                }),
           }}
         >
           <div class="list-and-note">
@@ -452,10 +463,12 @@
                 }))}
               />
             </div>
-            <Footnote>
-              Temporal keeps the last failed attempt, not one record for each,
-              so earlier attempts are not listed.
-            </Footnote>
+            {#if attempts.some((entry) => entry.id === 'failed' && entry.attempt > 1)}
+              <Footnote>
+                Temporal keeps the last failed attempt, not one record for each,
+                so earlier attempts are not listed.
+              </Footnote>
+            {/if}
           </div>
         </StateGate>
       </Section>
@@ -492,7 +505,7 @@
         noun="the activity details"
         shape={{
           kind: 'blocks',
-          blocks: [{ height: [391, 352], lines: 6 }],
+          blocks: [{ height: [450, 411], lines: 6 }],
         }}
       />
     </aside>

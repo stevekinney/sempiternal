@@ -21,7 +21,6 @@
     DataTableRow,
   } from '@lostgradient/cinder';
   import { tick, untrack, type Snippet } from 'svelte';
-  import { MediaQuery } from 'svelte/reactivity';
   import {
     createWorkflowSearchResource,
     getTemporalTransport,
@@ -291,23 +290,38 @@
       };
     }),
   );
-  // A phone gets stacked cards; a wide screen keeps the plain table, whose columns size to their
-  // content. Cinder's fit table shares the width evenly, which would wrap a long Workflow ID.
-  const phone = new MediaQuery('max-width: 699px');
+  // The table always fits its column, so no Workflow ID, however long, pushes the other columns out
+  // of view. The short columns are as wide as their values; the Workflow ID takes what they leave.
+  // In the table it ends a long id on one line with an ellipsis, the whole of it in the cell's
+  // tooltip. Stacked cards wrap it over two lines instead, because the end of an id is often what
+  // tells one run from another. The table's own width says which form is drawn, not the screen's:
+  // the rows stack in a narrow column on a wide screen too.
+  const stackWidth = 640;
+  let resultsWidth = $state<number>();
+  const tableForm = $derived((resultsWidth ?? 0) >= stackWidth);
   // Stacked cards have no header row, so select-all is a line of the More menu while they are drawn.
-  const cards = new MediaQuery('max-width: 639px');
   const columns = $derived<DataTableColumn[]>([
     {
       key: 'workflowId',
       label: 'Workflow ID',
       rowHeader: true,
       monospace: true,
+      sizing: 'fill',
+      truncate: tableForm,
     },
-    { key: 'run', label: 'Run', monospace: true },
-    { key: 'type', label: 'Type', monospace: true },
-    { key: 'status', label: 'Status' },
-    { key: 'duration', label: 'Duration', align: 'end' },
-    ...(enriching ? [{ key: 'details', label: 'Exact-Run details' }] : []),
+    { key: 'run', label: 'Run', monospace: true, sizing: 'content' },
+    { key: 'type', label: 'Type', monospace: true, sizing: 'content' },
+    { key: 'status', label: 'Status', sizing: 'content' },
+    { key: 'duration', label: 'Duration', align: 'end', sizing: 'content' },
+    ...(enriching
+      ? [
+          {
+            key: 'details',
+            label: 'Exact-Run details',
+            sizing: 'content' as const,
+          },
+        ]
+      : []),
   ]);
   const detailCounts = $derived(countDetails(rows.map((row) => row.details)));
   const gateState = $derived<'loading' | 'empty' | 'loaded'>(
@@ -578,7 +592,9 @@
             onremoved={() => chooseView(undefined)}
             disabled={segment !== 'workflows'}
             onnotice={(notice) => (viewNotice = notice)}
-            selectAll={cards.current && rows.length > 0
+            selectAll={resultsWidth !== undefined &&
+            !tableForm &&
+            rows.length > 0
               ? {
                   checked: selected.length === rows.length,
                   onchange: (next) =>
@@ -614,10 +630,12 @@
       )}
       {#if journalHref || findHref}
         <span class="follow-ups">
-          {#if journalHref}<Link href={journalHref}>
+          {#if journalHref}<Link href={journalHref} underline="always">
               See it in the command journal
             </Link>{/if}
-          {#if findHref}<Link href={findHref}>Find it by Workflow ID</Link>{/if}
+          {#if findHref}<Link href={findHref} underline="always">
+              Find it by Workflow ID
+            </Link>{/if}
         </span>
       {/if}
     </Callout>
@@ -674,7 +692,7 @@
     {#if scheduledBy !== undefined}
       <Text variant="caption">
         This query lists every run the schedule
-        {#if scheduleHref}<Link href={scheduleHref}>
+        {#if scheduleHref}<Link href={scheduleHref} underline="always">
             <code>{scheduledBy}</code>
           </Link>{:else}<code>{scheduledBy}</code>{/if}
         started.
@@ -737,7 +755,7 @@
           selectable: true,
           // The cards select all from the More menu, so there is no select-all line above them.
           selectAllRow: false,
-          widths: ['22%', '19%', '15%', '22%', '18%'],
+          widths: ['46%', '10%', '18%', '12%', '10%'],
           align: ['start', 'start', 'start', 'start', 'end'],
           footer: true,
         }}
@@ -764,7 +782,7 @@
               },
             }}
       >
-        <div class="results">
+        <div class="results" bind:clientWidth={resultsWidth}>
           <DataTable
             caption="Workflow executions"
             {columns}
@@ -772,8 +790,8 @@
             selectable="multiple"
             bind:selectedRowIds={selected}
             rowSelectionLabel={(row) => `Select ${String(row.workflowId)}`}
-            fit={phone.current}
-            stackBelow="640px"
+            fit
+            stackBelow={`${stackWidth}px`}
           >
             {#snippet cell(context: DataTableCellContext)}
               {@const row = context.row as unknown as ExecutionRow & {

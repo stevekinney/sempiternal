@@ -850,7 +850,8 @@
           description="Matches any selected"
         >
           {#each options as option (option.value)}
-            <div class="option">
+            <!-- A type name is an identifier, monospace as in the table; a status is a word. -->
+            <div class="option" class:identifier={attribute === 'WorkflowType'}>
               <Checkbox
                 id={`choice-${option.value}`}
                 label={option.label}

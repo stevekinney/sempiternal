@@ -28,6 +28,7 @@
   import { scopeKeyOf } from '../../../resources/scope-key.js';
   import {
     describedBatch,
+    handledCount,
     handledText,
     stateWord,
     verdictOf,
@@ -205,7 +206,7 @@
       <Meter
         value={row.facts.progress.total === 0
           ? 0
-          : (row.facts.progress.completed / row.facts.progress.total) * 100}
+          : (handledCount(row.facts.progress) / row.facts.progress.total) * 100}
         {verdict}
         ariaLabel={`${row.jobId} progress`}
       />
@@ -281,7 +282,8 @@
     }}
     empty={{
       title: 'No batches yet',
-      description: 'A bulk change to many runs appears here while it runs.',
+      description:
+        'A bulk change to many runs is listed here while it runs and after it finishes.',
       icon: emptyIcon as Snippet,
       actions: [{ label: 'Start a batch', onclick: () => (starting = true) }],
     }}

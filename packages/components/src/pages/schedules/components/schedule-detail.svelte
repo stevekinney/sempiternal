@@ -648,7 +648,9 @@
     <div data-schedule-deleted>
       <Callout variant="neutral" title={`${scheduleId} was deleted`}>
         Temporal no longer lists it. Runs it already started keep going.
-        {#if listHref}<Link href={listHref}>Back to schedules</Link>{/if}
+        {#if listHref}<Link href={listHref} underline="always">
+            Back to schedules
+          </Link>{/if}
       </Callout>
     </div>
   {/if}
@@ -694,6 +696,17 @@
         title: 'No schedule by this name',
         description: 'Temporal does not list it.',
         kind: 'not-found',
+        ...(listHref === undefined
+          ? {}
+          : {
+              actions: [
+                {
+                  label: 'See all schedules',
+                  href: listHref,
+                  variant: 'secondary' as const,
+                },
+              ],
+            }),
       }}
     >
       {#if facts !== undefined}

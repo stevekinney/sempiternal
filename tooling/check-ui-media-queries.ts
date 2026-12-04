@@ -41,11 +41,6 @@ export const allowedUses: Record<string, AllowedUse> = {
     reason:
       'a review is opened by a person, so it never renders on the server; its drawer is a bottom sheet or a side panel by the width at that moment',
   },
-  'packages/components/src/pages/executions/executions-page.svelte': {
-    kind: 'after-hydration',
-    reason:
-      'the stacked cards and their select-all row draw rows the page read through the gateway; the server renders only the loading shape, which is CSS',
-  },
   'packages/components/src/pages/run-history/run-history-page.svelte': {
     kind: 'after-hydration',
     reason:

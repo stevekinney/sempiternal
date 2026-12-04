@@ -431,10 +431,12 @@
               {/if}
             {/snippet}
             {#snippet subtitle()}
-              <code>
-                {(row.at / 1000).toFixed(3)} s
-              </code>{#if row.summary.length > 0},
-                {@render summaryParts(row.summary)}{/if}
+              <span class="summary-line">
+                <code>
+                  {(row.at / 1000).toFixed(3)} s
+                </code>{#if row.summary.length > 0},
+                  {@render summaryParts(row.summary)}{/if}
+              </span>
             {/snippet}
           </GroupedListItem>
         {/if}
@@ -677,6 +679,11 @@
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-snug);
+  }
+  /* The phone subtitle clamps to one line at word boundaries, so a long first token would drop to the
+     hidden second line and leave only an ellipsis; break-all fills the line and cuts the token instead. */
+  .summary-line {
+    word-break: break-all;
   }
   code {
     font-family: var(--cinder-font-mono);

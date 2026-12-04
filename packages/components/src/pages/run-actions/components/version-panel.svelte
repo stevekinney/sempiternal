@@ -27,6 +27,8 @@
   const preview = $derived(model.preview);
   const needsBuild = $derived(type === 'pinned' || type === 'one-time');
   const noOverride = $derived(versioning?.override.type === 'none');
+  const noDeploymentReason =
+    'This run reports no deployment, so there is no build to name';
   const builds = $derived(model.builds);
   const target = $derived(preview?.next);
   const steps = $derived(
@@ -106,14 +108,18 @@
       <ChoiceGrid.Item
         value="one-time"
         disabled={versioning.deployment === undefined}
-        description="Run the next workflow task on a build, then follow its own behavior again"
+        description={versioning.deployment === undefined
+          ? noDeploymentReason
+          : 'Run the next workflow task on a build, then follow its own behavior again'}
       >
         Move once to a build
       </ChoiceGrid.Item>
       <ChoiceGrid.Item
         value="pinned"
         disabled={versioning.deployment === undefined}
-        description="Stay on one build until it closes, whatever the deployment routes"
+        description={versioning.deployment === undefined
+          ? noDeploymentReason
+          : 'Stay on one build until it closes, whatever the deployment routes'}
       >
         Pin to a build
       </ChoiceGrid.Item>

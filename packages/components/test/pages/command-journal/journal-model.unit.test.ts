@@ -357,7 +357,16 @@ describe('reconciliation copy', () => {
       batchReceipt('batch.start'),
     );
     expect(running.body.join('')).toBe(
-      'Batch signal-reprice is running: 40 of 60 handled, 1 failed.',
+      'Batch signal-reprice is running: 41 of 60 handled, 1 failed.',
+    );
+  });
+  test('batch counts stay exact above the safe integer range', () => {
+    const view = describeReconciliation(
+      batchAnswer('running', '9007199254740992', '9007199254740995', '1'),
+      batchReceipt('batch.start'),
+    );
+    expect(view.body.join('')).toBe(
+      'Batch signal-reprice is running: 9,007,199,254,740,993 of 9,007,199,254,740,995 handled, 1 failed.',
     );
   });
   test('a stop that finds the batch already completed says the stop may have had nothing to do', () => {

@@ -300,15 +300,7 @@
             <Text variant="caption" as="span" data-held-unconfirmed>
               Held until the History shows whether the last Signal was recorded.
             </Text>
-          {:else if held?.reason === 'no-worker'}
-            <Text variant="caption" as="span">
-              {kind === 'query'
-                ? closed
-                  ? 'A worker has to replay a closed run to answer a Query.'
-                  : 'A worker has to run the workflow to answer a Query.'
-                : 'A worker has to run the workflow to accept an Update.'}
-            </Text>
-          {:else if kind === 'query' && closed}
+          {:else if kind === 'query' && closed && workers !== 'none'}
             <Text variant="caption" as="span">
               A closed run answers a Query by replaying its history on a worker.
             </Text>

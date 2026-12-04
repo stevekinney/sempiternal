@@ -106,7 +106,7 @@ defineStandaloneVisualChecks({
         ),
       ready: async (page) => {
         await expect(page.locator('[data-state-gate="empty"]')).toContainText(
-          'No failed attempt yet',
+          'No failed attempts',
         );
       },
     },

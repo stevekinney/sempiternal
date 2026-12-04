@@ -158,10 +158,21 @@
     <FitTable
       caption="Worker deployments"
       columns={[
-        { key: 'name', label: 'Deployment', rowHeader: true, monospace: true },
-        { key: 'current', label: 'Current version', custom: true },
-        { key: 'ramping', label: 'Ramping', custom: true },
-        { key: 'draining', label: 'Draining', custom: true },
+        {
+          key: 'name',
+          label: 'Deployment',
+          rowHeader: true,
+          monospace: true,
+          sizing: 'fill',
+        },
+        {
+          key: 'current',
+          label: 'Current version',
+          custom: true,
+          sizing: 'content',
+        },
+        { key: 'ramping', label: 'Ramping', custom: true, sizing: 'content' },
+        { key: 'draining', label: 'Draining', custom: true, sizing: 'content' },
       ]}
       {rows}
     >

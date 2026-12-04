@@ -33,7 +33,11 @@
     selectedState="current"
     onclick={() => model.choose(item.id)}
   >
-    {#snippet title()}{item.title}{/snippet}
+    {#snippet title()}<span
+        class:unavailable={!item.available || item.held !== null}
+      >
+        {item.title}
+      </span>{/snippet}
     {#snippet description()}{describe(item)}{/snippet}
   </SelectableRow>
 {/snippet}
@@ -77,6 +81,10 @@
   /* Text that is not on a surface sits on the page's own edge. */
   .heading {
     margin-block-start: var(--cinder-space-3);
+  }
+  /* A row this run or connection rules out reads as muted; it stays clickable for the reason. */
+  .unavailable {
+    color: var(--cinder-text-muted);
   }
   .select {
     display: none;

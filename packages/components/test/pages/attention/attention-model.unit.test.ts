@@ -207,6 +207,12 @@ describe('findings', () => {
       total: 60,
     });
     expect(
+      batchFinding(
+        { jobId: 'a' },
+        { complete: '40', failed: '5', total: '60' },
+      ),
+    ).toMatchObject({ done: 45, total: 60 });
+    expect(
       batchFinding({ jobId: 'a' }, { complete: 'x', total: '60' }),
     ).toEqual({ jobId: 'a' });
   });

@@ -135,9 +135,9 @@ test('[run-messages] a host that declares nothing and cannot ask the worker says
   await expect(source(page)).toContainText(
     "No manifest or contract names this workflow's handlers. Arguments are sent as raw JSON, unchecked.",
   );
-  await expect(source(page).locator('[data-error-code]')).toHaveText(
-    'UNAVAILABLE',
-  );
+  await expect(
+    page.locator('[data-shape-block="intro"] [data-error-code]'),
+  ).toHaveText('UNAVAILABLE');
   await page.getByLabel('Handler name').fill('nudge');
   await page.getByLabel('Arguments as a JSON array').fill('["now"]');
   await send(page, 'Send signal').click();
@@ -399,9 +399,6 @@ test('[run-messages] a closed run with no worker holds the query back too, becau
     'replaying its history on a worker',
   );
   await expect(send(page, 'Run query')).toBeDisabled();
-  await expect(
-    page.getByText('A worker has to replay a closed run to answer a Query.'),
-  ).toBeVisible();
 });
 
 test('[run-messages] with no worker polling, queries and updates are held back with the worker notice, and signals are still recorded', async ({
@@ -416,9 +413,6 @@ test('[run-messages] with no worker polling, queries and updates are held back w
   );
   await kind(page, 'Query').click();
   await expect(send(page, 'Run query')).toBeDisabled();
-  await expect(
-    page.getByText('A worker has to run the workflow to answer a Query.'),
-  ).toBeVisible();
   await kind(page, 'Update').click();
   await expect(send(page, 'Send update')).toBeDisabled();
   await kind(page, 'Signal').click();

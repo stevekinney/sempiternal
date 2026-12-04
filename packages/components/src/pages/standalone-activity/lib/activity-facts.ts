@@ -380,6 +380,8 @@ export const taskQueueName = (observation: Record_): string | undefined =>
 export type AttemptEntry = {
   id: string;
   at: number;
+  /** The attempt number this entry is about. */
+  attempt: number;
   title: string;
   tone: 'error' | 'info' | 'success';
 };
@@ -398,10 +400,14 @@ export function attemptEntries(
   const failedAt = wireTimestamp(observation.lastAttemptCompleteTime);
   const failure = description.lastFailure;
   if (failure !== undefined && failedAt !== undefined) {
-    const failed = isOpen(phase) ? info.attempt - 1 : info.attempt;
+    // The kept failure is the last attempt's own only when that attempt failed; while the activity
+    // is open or once it completed, the current attempt is not the one that failed.
+    const failed =
+      isOpen(phase) || phase === 'completed' ? info.attempt - 1 : info.attempt;
     entries.push({
       id: 'failed',
       at: failedAt,
+      attempt: Math.max(1, failed),
       title: `Attempt ${Math.max(1, failed)} failed${failure.message ? `: ${failure.message}` : ''}`,
       tone: 'error',
     });
@@ -416,6 +422,7 @@ export function attemptEntries(
     entries.push({
       id: 'started',
       at: startedAt,
+      attempt: info.attempt,
       title: `Attempt ${info.attempt} started`,
       tone: 'info',
     });

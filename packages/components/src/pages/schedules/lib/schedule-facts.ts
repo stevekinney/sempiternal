@@ -154,10 +154,15 @@ export function describedRuns(description: ScheduleDescription): ScheduleRun[] {
   );
 }
 
-/** How many of the newest runs, in a row, ended badly. */
+// Overlapping runs can still be open between finished ones. Unknown outcomes stay in the list
+// because they break the evidence for a streak.
+const withoutOpenRuns = (runs: readonly ScheduleRun[]) =>
+  runs.filter((run) => run.result !== 'Running' && run.result !== 'Paused');
+
+/** How many of the newest finished runs, in a row, ended badly. */
 export function failedStreak(runs: readonly ScheduleRun[]): number {
   let count = 0;
-  for (const run of runs) {
+  for (const run of withoutOpenRuns(runs)) {
     if (!run.failed) break;
     count += 1;
   }
@@ -292,7 +297,7 @@ export function listedFacts(entry: ScheduleSummary): ListedSchedule {
     scheduleId: entry.scheduleId,
     state: entry.paused
       ? 'Paused'
-      : runs[0]?.failed === true
+      : withoutOpenRuns(runs)[0]?.failed === true
         ? 'Failing'
         : 'Active',
     when: whenText(

@@ -75,9 +75,9 @@ test('[standalone-activity] an activity with no failed attempt shows an empty li
   await visit(page, path);
   const attempts = page.getByRole('region', { name: 'Attempts' });
   const empty = attempts.locator('[data-state-gate="empty"]');
-  await expect(empty).toContainText('No failed attempt yet');
+  await expect(empty).toContainText('No failed attempts');
   await expect(empty).toContainText(
-    'Temporal has not recorded a failed attempt for this activity.',
+    'This activity closed without a failed attempt.',
   );
   await expect(attempts.getByRole('list', { name: 'Attempts' })).toHaveCount(0);
 });

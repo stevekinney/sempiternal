@@ -113,6 +113,127 @@ describe('summaryOf', () => {
       'cooldown for 30 s',
     );
   });
+  it('says the cause of a failure, not the wrapper around it', () => {
+    const scheduled = event('activity-task-scheduled', '5', {
+      activityType: { name: 'chargeCard' },
+    });
+    const failed = event('workflow-execution-failed', '9', {
+      failure: {
+        message: 'Activity task failed',
+        cause: { message: 'Card declined for order-2003' },
+      },
+    });
+    expect(summaryText(summaryOf(failed, indexOf(scheduled, failed)))).toBe(
+      'Card declined for order-2003',
+    );
+  });
+  it('keeps the message the application gave the failure it raised around a cause', () => {
+    const failed = event('workflow-execution-failed', '10', {
+      failure: {
+        message: 'Payment for order-901 was rejected',
+        cause: {
+          message: 'Activity task failed',
+          cause: { message: 'Do not honor' },
+        },
+      },
+    });
+    expect(summaryText(summaryOf(failed, indexOf(failed)))).toBe(
+      'Payment for order-901 was rejected',
+    );
+  });
+  it('names a failed child by its workflow ID', () => {
+    const failed = event('child-workflow-execution-failed', '14', {
+      workflowExecution: { workflowId: 'invoice-9', runId: 'c-1' },
+      failure: {
+        message: 'Child Workflow execution failed',
+        cause: {
+          message: 'Activity task failed',
+          cause: { message: 'Ledger closed' },
+        },
+      },
+    });
+    const parts = summaryOf(failed, indexOf(failed));
+    expect(parts[0]).toEqual({ text: 'invoice-9', code: true });
+    expect(summaryText(parts)).toBe('invoice-9: Ledger closed');
+  });
+  it('names a Nexus operation that closes from the event that scheduled it', () => {
+    const scheduled = event('nexus-operation-scheduled', '5', {
+      endpoint: 'payments',
+      operation: 'fail',
+    });
+    const failed = event('nexus-operation-failed', '6', {
+      scheduledEventId: '5',
+      failure: {
+        message: 'nexus operation completed unsuccessfully',
+        cause: { message: 'Handler refused the charge' },
+      },
+    });
+    const parts = summaryOf(failed, indexOf(scheduled, failed));
+    expect(parts[0]).toEqual({ text: 'fail', code: true });
+    expect(summaryText(parts)).toBe('fail: Handler refused the charge');
+    const timedOut = event('nexus-operation-timed-out', '7', {
+      scheduledEventId: '5',
+      failure: { message: 'operation timed out' },
+    });
+    expect(summaryText(summaryOf(timedOut, indexOf(scheduled, timedOut)))).toBe(
+      'fail: operation timed out',
+    );
+    const completed = event('nexus-operation-completed', '8', {
+      scheduledEventId: '5',
+    });
+    expect(summaryOf(completed, indexOf(scheduled, completed))).toEqual([
+      { text: 'fail', code: true },
+    ]);
+  });
+  it('names an update by its handler, and a completed one from the event that accepted it', () => {
+    const accepted = event('workflow-execution-update-accepted', '9', {
+      protocolInstanceId: '65caa8e7-0000-4000-8000-000000000001',
+      acceptedRequest: {
+        meta: { updateId: '65caa8e7-0000-4000-8000-000000000001' },
+        input: { name: 'addNote' },
+      },
+    });
+    const completed = event('workflow-execution-update-completed', '10', {
+      meta: { updateId: '65caa8e7-0000-4000-8000-000000000001' },
+      acceptedEventId: '9',
+    });
+    const index = indexOf(accepted, completed);
+    expect(summaryOf(accepted, index)).toEqual([
+      { text: 'addNote', code: true },
+    ]);
+    expect(summaryOf(completed, index)).toEqual([
+      { text: 'addNote', code: true },
+    ]);
+    const rejected = event('workflow-execution-update-rejected', '11', {
+      rejectedRequest: { input: { name: 'addNote' } },
+      failure: { message: 'Note is empty' },
+    });
+    expect(summaryText(summaryOf(rejected, indexOf(rejected)))).toBe(
+      'addNote: Note is empty',
+    );
+  });
+  it('names the worker of a workflow task as an identifier', () => {
+    const started = event('workflow-task-started', '3', {
+      identity: 'worker@lab-0123456789abcdef01234567890a1b2c',
+    });
+    expect(summaryOf(started, indexOf(started))).toEqual([
+      { text: 'worker@lab-…1b2c', code: true },
+    ]);
+  });
+  it('says a timer shorter than a second in milliseconds', () => {
+    const timer = event('timer-started', '5', {
+      timerId: '1',
+      startToFireTimeout: { seconds: '0', nanos: 50_000_000 },
+    });
+    expect(summaryText(summaryOf(timer, indexOf(timer)))).toBe('1 for 50 ms');
+    const nanosOnly = event('timer-started', '6', {
+      timerId: '2',
+      startToFireTimeout: { nanos: 50_000_000 },
+    });
+    expect(summaryText(summaryOf(nanosOnly, indexOf(nanosOnly)))).toBe(
+      '2 for 50 ms',
+    );
+  });
   it('is empty for an event with nothing to add', () => {
     const scheduled = event('workflow-task-scheduled', '2');
     expect(summaryOf(scheduled, indexOf(scheduled))).toEqual([]);

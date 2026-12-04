@@ -302,7 +302,7 @@
         {selection.length === 1 ? 'run' : 'runs'}
       </strong>
       selected in Executions.
-      {#if executionsBase}<Link href={executionsBase}>
+      {#if executionsBase}<Link href={executionsBase} underline="always">
           Change the selection
         </Link>{/if}
     </Text>
@@ -368,7 +368,8 @@
       <Text variant="h4" as="h3">How to read the query</Text>
       <ChoiceGrid
         variant="card"
-        columns={2}
+        columns="responsive"
+        minColumnWidth="max(18rem, 34%)"
         ariaLabel="Query mode"
         bind:value={mode}
       >
@@ -487,6 +488,7 @@
                 <Text variant="caption" as="p">
                   and {runs.length - 5} more.
                   {#if executionsHref(prepared?.query ?? '')}<Link
+                      underline="always"
                       href={executionsHref(prepared?.query ?? '') ?? ''}
                     >
                       Open them in Executions

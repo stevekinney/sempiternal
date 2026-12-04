@@ -72,6 +72,8 @@ function itemsAt(
  *   first profile, the one the page and its reads already use, but only when that profile can be
  *   read. With no profile, or a first profile that failed to load, the only row is Connections,
  *   because no other page has a connection to open.
+ * - Under a connection no profile names: the only row is Connections. The page is not found, and
+ *   none of that connection's pages could read anything.
  */
 export function buildNavigation(
   scope: ShellScope,
@@ -80,6 +82,11 @@ export function buildNavigation(
   const current =
     scope.routeId === undefined ? undefined : byId.get(scope.routeId);
   const connectionId = scope.connectionId;
+  if (
+    connectionId !== undefined &&
+    !profiles.some((profile) => profile.id === connectionId)
+  )
+    return connectionsOnly(current);
   if (
     connectionId !== undefined &&
     scope.namespace !== undefined &&
@@ -104,16 +111,21 @@ export function buildNavigation(
   const chosen =
     connectionId ??
     (first !== undefined && first.error === undefined ? first.id : undefined);
-  if (chosen === undefined) {
-    return {
-      heading: 'Connections',
-      items: itemsAt('connection', {}, current).filter(
-        (item) => item.id === 'connections',
-      ),
-    };
-  }
+  if (chosen === undefined) return connectionsOnly(current);
   return {
     heading: connectionId === undefined ? `Pages for ${chosen}` : 'Connection',
     items: itemsAt('connection', { connectionId: chosen }, current),
+  };
+}
+
+/** The navigation when no connection can be opened: the one row is Connections. */
+function connectionsOnly(
+  current: RouteRegistryEntry | undefined,
+): NavigationModel {
+  return {
+    heading: 'Connections',
+    items: itemsAt('connection', {}, current).filter(
+      (item) => item.id === 'connections',
+    ),
   };
 }

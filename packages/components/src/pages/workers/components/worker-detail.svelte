@@ -229,6 +229,10 @@
       title: 'No worker by this key',
       description: 'The registry does not list it.',
       kind: 'not-found',
+      actions:
+        listHref === undefined
+          ? undefined
+          : [{ label: 'See all workers', href: listHref }],
     }}
   >
     {#if row !== undefined}

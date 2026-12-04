@@ -112,9 +112,9 @@ async function surfaces(page: Page) {
       return colour;
     };
     return {
-      // A non-modal panel is Cinder's inset surface and a modal sheet is its raised surface.
+      // A non-modal panel is Cinder's default surface and a modal sheet is its raised surface.
       raised: read('--cinder-surface-raised'),
-      inset: read('--cinder-surface-inset'),
+      surface: read('--cinder-surface'),
       selected: read('--cinder-selected-background'),
       transparent: 'rgba(0, 0, 0, 0)',
     };
@@ -159,7 +159,7 @@ for (const target of pages) {
       return found;
     });
     const modal = (await review.getAttribute('data-cinder-modal')) === 'true';
-    const normal = modal ? colours.raised : colours.inset;
+    const normal = modal ? colours.raised : colours.surface;
     for (const colour of chain) {
       expect([colours.transparent, normal]).toContain(colour);
       expect(colour).not.toBe(colours.selected);

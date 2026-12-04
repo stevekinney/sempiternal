@@ -17,7 +17,7 @@ const explanation = (
     observedAt: 1,
   }),
 ) => ({ blocking, history: historyValue }) as WorkflowExplanation;
-const pending = (...work: { kind: string; id?: string }[]) =>
+const pending = (...work: { kind: string; id?: string; attempt?: number }[]) =>
   ({
     state: 'observed-pending-work',
     work: work.map((item) => ({
@@ -64,6 +64,36 @@ describe('the headline', () => {
     expect(headlineOf(blocking, name, 'polling')).toEqual({
       kind: 'deciding',
     });
+  });
+
+  it('says a failing workflow task is being retried, even behind a timer', () => {
+    const lone = headlineOf(
+      explanation(pending({ kind: 'workflow-task', attempt: 17 })),
+      name,
+      'polling',
+    );
+    expect(lone).toEqual({ kind: 'task-retrying', attempt: 17 });
+    expect(headlineText(lone)).toBe(
+      'Workflow task is being retried, attempt 17',
+    );
+    expect(
+      headlineOf(
+        explanation(
+          pending(
+            { kind: 'timer', id: 't' },
+            { kind: 'workflow-task', attempt: 3 },
+          ),
+        ),
+        name,
+      ),
+    ).toEqual({ kind: 'task-retrying', attempt: 3 });
+    expect(
+      headlineOf(
+        explanation(pending({ kind: 'workflow-task', attempt: 3 })),
+        name,
+        'none',
+      ),
+    ).toEqual({ kind: 'no-worker' });
   });
 
   it('says a paused run is paused, and an unknown blocker is unknown', () => {

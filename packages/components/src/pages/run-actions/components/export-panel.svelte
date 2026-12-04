@@ -48,11 +48,13 @@
         {:else if exporting?.kind === item.kind && exporting.state === 'working'}
           <InlineLoading status="active" description="Reading the history" />
         {:else}
-          <Button
-            variant="secondary"
-            label={item.label}
-            onclick={() => void model.exportNow(item.kind)}
-          />
+          <div>
+            <Button
+              variant="secondary"
+              label={item.label}
+              onclick={() => void model.exportNow(item.kind)}
+            />
+          </div>
         {/if}
         {#if exporting?.kind === item.kind && exporting.state === 'done'}
           <Text variant="caption" as="p">
@@ -82,7 +84,6 @@
     display: grid;
     gap: var(--cinder-space-2);
     align-content: start;
-    justify-items: start;
   }
   code {
     font-family: var(--cinder-font-mono);

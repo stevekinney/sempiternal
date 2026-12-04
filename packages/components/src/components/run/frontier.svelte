@@ -157,13 +157,26 @@
       : 0,
   );
   const height = $derived(top + laneCount * (laneHeight + 6) + markRow + 22);
+  /**
+   * The longest label that fits a bar. A timer's id is often a bare number, so its label says it is
+   * a timer, and when colour says the outcome a bar that did not complete says so in words too.
+   */
   const fitted = (item: Bar, room: number) => {
-    const text =
+    const base = item.kind === 'timer' ? `Timer ${item.name}` : item.name;
+    const text = [
+      colorBy === 'outcome' &&
+      (item.outcome === 'failed' ||
+        item.outcome === 'timed-out' ||
+        item.outcome === 'canceled')
+        ? `${base}, ${outcomeText[item.outcome].toLowerCase()}`
+        : '',
       item.attempt && item.attempt > 1
-        ? `${item.name}, attempt ${item.attempt}`
-        : item.name;
-    if (text.length * 6.6 <= room) return text;
-    if (item.name.length * 6.6 <= room) return item.name;
+        ? `${base}, attempt ${item.attempt}`
+        : '',
+      base,
+      item.name,
+    ].find((candidate) => candidate && candidate.length * 6.6 <= room);
+    if (text) return text;
     // A bar too short for its name shows the start of it; the line under the chart has the whole name.
     const fit = Math.floor(room / 6.6) - 1;
     return fit >= 4 ? `${item.name.slice(0, fit)}…` : '';
@@ -213,15 +226,22 @@
   const ticks = $derived.by(() => {
     const span = end - start;
     const raw = span / Math.max(2, Math.floor(width / 110));
-    const magnitude = 10 ** Math.floor(Math.log10(raw));
+    // Steps of whole seconds, minutes and hours, so every gridline's label is exact.
+    const steps = [
+      1, 2, 5, 10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 10e3, 15e3, 30e3, 60e3,
+      120e3, 300e3, 600e3, 900e3, 1800e3, 3600e3, 7200e3, 10800e3, 21600e3,
+      43200e3, 86400e3,
+    ];
     const step =
-      [1, 2, 5, 10].map((n) => n * magnitude).find((n) => n >= raw) ?? raw;
+      steps.find((n) => n >= raw) ?? Math.ceil(raw / 86400e3) * 86400e3;
     const list: number[] = [];
     for (let t = Math.ceil(start / step) * step; t <= end + 1e-6; t += step)
       list.push(t);
     return list;
   });
-  const tick = (milliseconds: number) => `+${elapsed(milliseconds)}`;
+  // A whole minute or hour reads `+15 min` or `+2 h`, without a trailing zero.
+  const tick = (milliseconds: number) =>
+    `+${elapsed(milliseconds)}`.replace(/ 0 (s|min)$/, '');
 
   const outcomeText: Record<RunItem['outcome'], string> = {
     open: 'Still open',
@@ -300,12 +320,16 @@
             role="button"
             tabindex="0"
             aria-pressed={chosenKey === item.key}
-            aria-label={`${item.kind} ${item.name}, ${tick(item.from)} to ${item.outcome === 'open' ? 'now' : tick(item.to)}`}
+            aria-label={`${item.kind} ${item.name}, ${outcomeText[item.outcome].toLowerCase()}, ${tick(item.from)} to ${item.outcome === 'open' ? 'now' : tick(item.to)}`}
             onclick={() => choose(item.key)}
             onkeydown={(event) =>
               (event.key === 'Enter' || event.key === ' ') &&
               (event.preventDefault(), choose(item.key))}
           >
+            <!-- A bar too short for its label still names itself and its outcome under a pointer. -->
+            <title>
+              {`${kindText[item.kind]} ${item.name}${item.attempt && item.attempt > 1 ? `, attempt ${item.attempt}` : ''}, ${outcomeText[item.outcome].toLowerCase()}`}
+            </title>
             {#if coarse}
               <rect
                 x={hit.left}

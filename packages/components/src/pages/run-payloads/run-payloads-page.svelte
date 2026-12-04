@@ -288,8 +288,13 @@
 
 {#snippet rowTitle(item: RecordedPayload)}{@render title(item)}{/snippet}
 
+<!-- An event that holds several payloads (a call with two arguments) says which one the row is. -->
 {#snippet rowEvent(item: RecordedPayload)}
-  Event <code>#{item.eventId}</code>
+  Event <code>#{item.eventId}</code>{#if item.count > 1}, {item.field ===
+    'input'
+      ? 'argument'
+      : 'value'}
+    {item.index + 1} of {item.count}{/if}
 {/snippet}
 
 {#snippet detail(item: RecordedPayload, titled: boolean)}

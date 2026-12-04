@@ -48,7 +48,10 @@ export function stateWord(state: BatchSummary['state']): BatchState {
   }
 }
 
-/** Temporal's batch operation types, by number, by the order its enum lists them. */
+/**
+ * Temporal's batch operation types, by number, as its enum numbers them. A current server sends the
+ * renamed values (10 and up, such as `TERMINATE_WORKFLOW` for 13), which read as the older words.
+ */
 const operationByCode: Readonly<Record<number, string>> = {
   1: 'Terminate',
   2: 'Cancel',
@@ -59,6 +62,15 @@ const operationByCode: Readonly<Record<number, string>> = {
   7: 'Unpause activities',
   8: 'Update activity options',
   9: 'Reset activities',
+  10: 'Terminate activities',
+  11: 'Cancel activities',
+  12: 'Delete activities',
+  13: 'Terminate',
+  14: 'Cancel',
+  15: 'Signal',
+  16: 'Delete',
+  17: 'Reset',
+  18: 'Update options',
 };
 
 /** The operation a job runs, as a word, or `undefined` when Temporal named none. */
@@ -67,8 +79,13 @@ export function operationOf(observation: unknown): string | undefined {
   const { operationType } = observation;
   if (typeof operationType === 'number') return operationByCode[operationType];
   if (typeof operationType === 'string') {
+    if (
+      operationType === 'BATCH_OPERATION_TYPE_UPDATE_WORKFLOW_EXECUTION_OPTIONS'
+    )
+      return 'Update options';
     const word = operationType
       .replace(/^BATCH_OPERATION_TYPE_/, '')
+      .replace(/_WORKFLOW$/, '')
       .toLowerCase()
       .replace(/_/g, ' ');
     return word === '' || word === 'unspecified'
@@ -136,15 +153,24 @@ export function describedBatch(
   };
 }
 
+/**
+ * How many runs the job has handled: Temporal's complete count is the runs that succeeded, so a run
+ * that failed was handled too and is counted with them.
+ */
+export const handledCount = (progress: Progress) =>
+  progress.completed + progress.failed;
+
 export const handledText = (progress: Progress) =>
-  `${progress.completed.toLocaleString('en-US')} of ${progress.total.toLocaleString('en-US')}`;
+  `${handledCount(progress).toLocaleString('en-US')} of ${progress.total.toLocaleString('en-US')}`;
 
 /**
  * The meter's verdict for a finished job: red when it finished with failures, green when clean. Its
- * words say how it went and never that it finished, which the state badge already says.
+ * words say how it went and never that it finished, which the state badge already says. A job that
+ * failed with no failed runs counted has none, so the Failed badge is not contradicted.
  */
 export function verdictOf(state: string, failed: number) {
   if (state !== 'Completed' && state !== 'Failed') return undefined;
+  if (state === 'Failed' && failed === 0) return undefined;
   return failed > 0
     ? { level: 'high' as const, label: `${failed} failed` }
     : { level: 'optimum' as const, label: 'No failures' };
