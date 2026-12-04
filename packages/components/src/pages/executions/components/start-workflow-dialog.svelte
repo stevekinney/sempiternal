@@ -452,7 +452,7 @@
           {#if failure.unknown}
             This start is not sent again. What the server shows next does not
             prove that this request caused it.
-            {#if journalHref}<Link href={journalHref}>
+            {#if journalHref}<Link href={journalHref} underline="always">
                 Check the command journal
               </Link>{/if}
           {:else}

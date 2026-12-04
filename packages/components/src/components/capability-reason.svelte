@@ -82,10 +82,14 @@
       {#if kind === 'host-configuration'}<span class="enables">
           {hostEnables(operation)}
         </span>{/if}
-      <code class="error-code" data-capability-call={operation}>
-        {operation}
-      </code>{#if observedAt}
-        <span class="error-code">checked {localTime(observedAt, false)}</span>
+      <span class="error-code operation">
+        Operation
+        <code class="error-code" data-capability-call={operation}>
+          {operation}
+        </code>
+      </span>{#if observedAt}{' '}<span class="error-code">
+          checked {localTime(observedAt, false)}
+        </span>
       {/if}
       {#if appliesTo !== undefined && appliesTo.length > 0}
         <p class="applies">Applies to: {appliesTo.join(', ')}.</p>
@@ -129,5 +133,10 @@
   .error-code {
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-muted);
+  }
+  /* The word and the id it names wrap as one, and an id longer than the line still breaks. */
+  .operation {
+    display: inline-block;
+    overflow-wrap: anywhere;
   }
 </style>

@@ -93,6 +93,18 @@ describe('what a batch says about itself', () => {
     expect(operationOf({ operationType: 'BATCH_OPERATION_TYPE_SIGNAL' })).toBe(
       'Signal',
     );
+    // A current server sends the renamed values, which read as the same words.
+    expect(operationOf({ operationType: 13 })).toBe('Terminate');
+    expect(operationOf({ operationType: 15 })).toBe('Signal');
+    expect(operationOf({ operationType: 10 })).toBe('Terminate activities');
+    expect(
+      operationOf({ operationType: 'BATCH_OPERATION_TYPE_TERMINATE_WORKFLOW' }),
+    ).toBe('Terminate');
+    expect(
+      operationOf({
+        operationType: 'BATCH_OPERATION_TYPE_UPDATE_WORKFLOW_EXECUTION_OPTIONS',
+      }),
+    ).toBe('Update options');
     expect(
       operationOf({ operationType: 'BATCH_OPERATION_TYPE_UNSPECIFIED' }),
     ).toBeUndefined();
@@ -119,6 +131,13 @@ describe('what a batch says about itself', () => {
       level: 'high',
       label: '3 failed',
     });
+    // A job that failed with no failed runs counted has no verdict, so it never reads "No failures"
+    // beside its Failed badge.
+    expect(verdictOf('Failed', 0)).toBeUndefined();
+    expect(verdictOf('Failed', 2)).toEqual({
+      level: 'high',
+      label: '2 failed',
+    });
     expect(verdictOf('Running', 1)).toBeUndefined();
     expect(verdictOf('Stopping', 1)).toBeUndefined();
   });
@@ -144,7 +163,7 @@ describe('what a batch says about itself', () => {
     });
     expect(facts.state).toBe('Running');
     expect(facts.operation).toBe('Terminate');
-    expect(handledText(facts.progress)).toBe('40 of 60');
+    expect(handledText(facts.progress)).toBe('41 of 60');
     expect(facts.progress.failed).toBe(1);
     expect(facts.startedBy).toBe('oncall@host-3');
     expect(facts.reason).toBe('Stuck');

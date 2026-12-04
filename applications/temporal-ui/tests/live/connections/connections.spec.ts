@@ -41,21 +41,13 @@ test('[connections] the capability section answers for the seeded connection wit
   await expect(
     page.getByText(/^15 of at most 20 proposed calls checked at/),
   ).toBeVisible();
-  // Every call is either a row of the exceptions table or counted under the disclosure of the
-  // plainly available ones, so the two add up to the fifteen that were proposed.
-  const exceptions = page.getByRole('table', {
-    name: 'Actions that are not plainly available',
+  // Every call is counted under one disclosure per answer, so the counts add up to the fifteen
+  // that were proposed.
+  const disclosures = page.getByRole('button', {
+    name: /^\d+ actions?( is| are|:)/,
   });
-  const disclosure = page.getByRole('button', {
-    name: /^\d+ actions? (is|are) available$/,
-  });
-  const held =
-    (await exceptions.count()) === 0
-      ? 0
-      : (await exceptions.getByRole('row').count()) - 1;
-  const available =
-    (await disclosure.count()) === 0
-      ? 0
-      : Number(/^\d+/.exec(await disclosure.innerText())?.[0]);
-  expect(held + available).toBe(15);
+  const counts = await disclosures.evaluateAll((nodes) =>
+    nodes.map((node) => Number(/^\d+/.exec(node.textContent ?? '')?.[0])),
+  );
+  expect(counts.reduce((sum, count) => sum + count, 0)).toBe(15);
 });

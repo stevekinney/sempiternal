@@ -51,6 +51,11 @@
      * label at 1000px either.
      */
     tablet?: boolean | 'wide';
+    /**
+     * The `cell` snippet stands this row header's lines in bands of their own (`WorkerTitle` does),
+     * so a stacked card adds no band room around the title: it would be added twice.
+     */
+    selfBanded?: boolean;
   };
   const optionalOf = (column: Column) =>
     column.optional === 'narrow' ? 'narrow' : column.optional ? '' : undefined;
@@ -61,6 +66,7 @@
     onLinkClick,
     cell,
     linkedId,
+    scrollToLinked = true,
     reviewId,
     bands = true,
   }: {
@@ -71,8 +77,13 @@
     cell?: Snippet<
       [{ row: Record<string, unknown>; key: string; value: unknown }]
     >;
-    /** The row a link named: it is marked and scrolled into view when the page opens. */
+    /** The row a link named: it is marked and, unless `scrollToLinked` is off, scrolled into view. */
     linkedId?: string;
+    /**
+     * `false` marks the linked row without scrolling to it, for a page that draws the row's detail
+     * above the table: scrolling to the row would take the page past what the link asked for.
+     */
+    scrollToLinked?: boolean;
     /** The row whose plan is under review. Only that row is marked, as Table's current row; the review opens beside the list. */
     reviewId?: string | null;
     /**
@@ -87,7 +98,7 @@
 
   let root = $state<HTMLElement>();
   $effect(() => {
-    if (linkedId === undefined) return;
+    if (linkedId === undefined || !scrollToLinked) return;
     const frame = requestAnimationFrame(() =>
       root
         ?.querySelector('tr[data-linked]')
@@ -162,7 +173,10 @@
                   ? ''
                   : undefined}
             >
-              {#if bands && column.rowHeader}<span class="title-band">
+              {#if bands && column.rowHeader}<span
+                  class="title-band"
+                  data-self-banded={column.selfBanded ? '' : undefined}
+                >
                   {@render value(row, column)}
                 </span>{:else if bands && !column.controls}<span class="field">
                   <span class="field-value">{@render value(row, column)}</span>
@@ -218,13 +232,18 @@
       display: block;
       min-inline-size: 0;
     }
-    /* The title is a field too: its value centred in a band, so it stands as far above the next
-       field as any field does, whatever stands beside it in the card's first row. */
+    /* The title is a field too: its first line centred in a band, with the same room under a
+       wrapped one, so it stands as far above the next field as any field does, whatever stands
+       beside it in the card's first row. */
     .fit[data-bands]:not([data-reviewing]) .title-band {
       display: flex;
-      align-items: center;
-      min-block-size: var(--fit-field-band);
+      align-items: flex-start;
+      padding-block: calc((var(--fit-field-band) - 1lh) / 2);
       min-inline-size: 0;
+    }
+    /* A title that bands its own lines takes no room of its own around them. */
+    .fit[data-bands]:not([data-reviewing]) .title-band[data-self-banded] {
+      padding-block: 0;
     }
   }
   @container cinder-table not (min-width: 400px) {
@@ -240,9 +259,12 @@
     }
     .fit[data-bands] .title-band {
       display: flex;
-      align-items: center;
-      min-block-size: var(--fit-field-band);
+      align-items: flex-start;
+      padding-block: calc((var(--fit-field-band) - 1lh) / 2);
       min-inline-size: 0;
+    }
+    .fit[data-bands] .title-band[data-self-banded] {
+      padding-block: 0;
     }
   }
 
@@ -266,9 +288,11 @@
       float: inline-start;
       inline-size: var(--_cinder-table-stack-label-size, 6.5rem);
       margin-inline-end: var(--cinder-space-3);
-      /* In a banded card the label's line is the band, so it sits on the centre line its value
-         is centred on. */
+      /* In a banded card the label's line is the band, so it stands beside its value's first line,
+         wrapped or not. The pixel puts its smaller sans text on the baseline of the monospace value;
+         without bands there is no band and no pixel. */
       line-height: var(--fit-field-band, inherit);
+      padding-block-start: min(1px, var(--fit-field-band, 0px));
       color: var(--cinder-text-muted);
       font-family: var(--cinder-font-sans);
       font-size: var(--cinder-text-sm);
@@ -286,9 +310,11 @@
       float: inline-start;
       inline-size: var(--_cinder-table-stack-label-size, 6.5rem);
       margin-inline-end: var(--cinder-space-3);
-      /* In a banded card the label's line is the band, so it sits on the centre line its value
-         is centred on. */
+      /* In a banded card the label's line is the band, so it stands beside its value's first line,
+         wrapped or not. The pixel puts its smaller sans text on the baseline of the monospace value;
+         without bands there is no band and no pixel. */
       line-height: var(--fit-field-band, inherit);
+      padding-block-start: min(1px, var(--fit-field-band, 0px));
       color: var(--cinder-text-muted);
       font-family: var(--cinder-font-sans);
       font-size: var(--cinder-text-sm);
@@ -391,10 +417,13 @@
     font-size: 0.95em;
     overflow-wrap: anywhere;
   }
-  /* While a review is open an identifier stays whole where the table is a table. */
+  /* While a review is open an identifier stays whole where the table is a table, except in a `fill`
+     column: that column takes the width the others leave, so a long name held on one line would
+     widen the table past its box and push its last columns out of sight beside the review. */
   .fit
     :global(
-      .cinder-table[data-reviewing-table]:not([data-cinder-stack-card]) .value
+      .cinder-table[data-reviewing-table]:not([data-cinder-stack-card])
+        .value:not([data-cinder-sizing='fill'] .value)
     ) {
     white-space: nowrap;
   }

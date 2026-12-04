@@ -66,7 +66,8 @@ export const withFailures: StubBatch = {
   id: 'terminate-orphans',
   operationType: 1,
   total: 20,
-  completed: 20,
+  // Temporal's complete count is the runs that succeeded: 17 succeeded and 3 failed, 20 handled.
+  completed: 17,
   failed: 3,
   state: 'completed',
   startedAt: '2026-11-19T10:00:00Z',

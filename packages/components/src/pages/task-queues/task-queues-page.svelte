@@ -2,7 +2,7 @@
   // The queues the worker registry names, one row for each queue and task type, stuck first. A
   // server cannot list every queue, so the page says so once under the heading; a queue no worker
   // has polled is reached by its address, from a run, or from a worker.
-  import { PageHeader, Text } from '@lostgradient/cinder';
+  import { Link, PageHeader, Text, VisuallyHidden } from '@lostgradient/cinder';
   import { untrack, type Snippet } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
   import FitTable from '../../components/fit-table.svelte';
@@ -105,7 +105,13 @@
     <FitTable
       caption="Task queues"
       columns={[
-        { key: 'name', label: 'Task queue', rowHeader: true, monospace: true },
+        {
+          key: 'name',
+          label: 'Task queue',
+          rowHeader: true,
+          custom: true,
+          identifier: true,
+        },
         { key: 'type', label: 'Type' },
         { key: 'status', label: 'Status', custom: true },
         { key: 'backlog', label: 'Backlog', custom: true },
@@ -115,7 +121,13 @@
       {rows}
     >
       {#snippet cell({ row, key, value })}
-        {#if key === 'status'}<StatusBadge
+        {#if key === 'name'}{#if row.nameHref}<Link href={String(row.nameHref)}>
+              <code>{String(value)}</code><VisuallyHidden>
+                ({String(row.type)})
+              </VisuallyHidden>
+            </Link>{:else}<code>
+              {String(value)}
+            </code>{/if}{:else if key === 'status'}<StatusBadge
             word={String(value)}
             tone={tone[row.status as keyof typeof tone]}
           />{:else if String(value) === 'Not reported'}<span class="muted">
@@ -144,6 +156,11 @@
 {/snippet}
 
 <style>
+  code {
+    font-family: var(--cinder-font-mono);
+    font-size: 0.95em;
+    overflow-wrap: anywhere;
+  }
   .muted {
     color: var(--cinder-text-muted);
   }

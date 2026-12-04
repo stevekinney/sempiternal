@@ -21,6 +21,7 @@
   import type { WorkflowExecution } from 'temporal-web';
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
+  import { leadingMessageOf } from '../../lib/run/failure-chain.js';
   import { shortRun, withQuery } from '../../lib/run/identifiers.js';
   import { elapsed } from '../../lib/run/run-derivations.js';
   import {
@@ -91,7 +92,12 @@
   const facts = $derived.by(() => {
     if (result === undefined) return [];
     const own = ownRun;
-    const items: { term: string; definition: unknown; href?: string }[] = [];
+    const items: {
+      term: string;
+      definition: unknown;
+      href?: string;
+      note?: string;
+    }[] = [];
     const closing = runLink('run-history', own);
     items.push({
       term: 'Closing event',
@@ -117,6 +123,7 @@
       items.push({
         term: 'Retry state',
         definition: { type: 'code', value: result.retryState },
+        note: retryStateText[result.retryState] ?? retryStateText.unknown,
       });
     if ('nextExecution' in result && result.nextExecution !== undefined) {
       const next = runLink('run-now', result.nextExecution);
@@ -128,9 +135,10 @@
     }
     return items;
   });
-  // A failed run says why first: its message is the callout under the headline, not a row.
+  // A failed run says why first: its message is the callout under the headline, not a row. It is
+  // the same message the History row of a failure says.
   const failureMessage = $derived(
-    result?.status === 'failed' ? result.failure?.message : undefined,
+    result?.status === 'failed' ? leadingMessageOf(result.failure) : undefined,
   );
   const failureHref = $derived(runLink('run-failure', ownRun));
   const nextHref = $derived(
@@ -188,7 +196,7 @@
             : ''}.
         {/if}
         {#if failureHref !== undefined}
-          <Link href={failureHref}>See the failure</Link>
+          <Link href={failureHref} underline="always">See the failure</Link>
         {/if}
       </Callout>
     {/if}
@@ -201,8 +209,11 @@
         />
       </div>
     {/if}
+    <!-- The list's rows bring their own block padding, so the card adds none: the inset is here. -->
     <Card edge="border" padding="none">
-      <DescriptionList items={facts as never} />
+      <div class="facts">
+        <DescriptionList variant="two-column" items={facts as never} />
+      </div>
     </Card>
 
     {#if description.status === 'continued-as-new' || result.status === 'continued-as-new' || followed !== undefined}
@@ -216,7 +227,10 @@
           {#if follow && followed !== undefined}
             <Callout variant="neutral" title="Followed the chain to its end">
               It stopped at
-              {#if stoppedHref !== undefined}<Link href={stoppedHref}>
+              {#if stoppedHref !== undefined}<Link
+                  href={stoppedHref}
+                  underline="always"
+                >
                   run <code>{shortRun(followed.runId)}</code>
                 </Link>{:else}run <code>{shortRun(followed.runId)}</code>{/if},
               which ended <StatusBadge word={label} />. That run's result is the
@@ -272,6 +286,9 @@
   .result {
     display: grid;
     gap: var(--cinder-space-5);
+  }
+  .facts {
+    padding: var(--cinder-space-2) var(--cinder-space-5);
   }
   .chain {
     display: grid;

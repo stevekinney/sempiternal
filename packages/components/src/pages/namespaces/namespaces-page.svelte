@@ -111,7 +111,9 @@
       label: 'Namespace',
       rowHeader: true,
       monospace: true,
-      sizing: 'content' as const,
+      // A namespace name can be as long as a sentence, so it wraps and shares the spare width with
+      // Description instead of taking half the table, as the Nexus endpoints name does.
+      sizing: 'fill' as const,
     },
     {
       key: 'state',
@@ -184,10 +186,17 @@
   }
 </script>
 
+<!-- The connection is an identifier, so it is set in monospace. A list that could not be read has
+     nothing to open, so the second sentence is said only over a list. -->
+{#snippet description()}
+  On connection <code class="name">{connectionId}</code>.
+  {#if !listing.initialError}Open one to see what needs you there.{/if}
+{/snippet}
+
 <PageHeader
   headingLevel={1}
   title="Namespaces"
-  description={`On connection ${connectionId}. Open one to see what needs you there.`}
+  description={description as Snippet}
 />
 
 {#if shownReasons.length > 0}
@@ -386,5 +395,8 @@
   }
   .muted {
     color: var(--cinder-text-muted);
+  }
+  .name {
+    font-family: var(--cinder-font-mono);
   }
 </style>

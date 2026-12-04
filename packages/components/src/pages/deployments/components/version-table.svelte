@@ -22,6 +22,7 @@
     chosen,
     reviewing,
     held,
+    watching,
     onchoose,
     onreview,
   }: {
@@ -37,6 +38,8 @@
     reviewing: string | null;
     /** True when the host holds back deleting a version. */
     held: boolean;
+    /** True when the page draws its Watch section, which prints pinned counts of its own. */
+    watching: boolean;
     onchoose: (build: string) => void;
     onreview: (build: string) => void;
   } = $props();
@@ -127,8 +130,8 @@
     {/snippet}
   </FitTable>
   <Text variant="caption" as="p" data-visibility-lag>
-    Only a drained version can be deleted. Pinned counts come from Visibility
-    and can lag the server by a few seconds.
+    Only a drained version can be deleted.{#if watching || rows.some((row) => row.statusName === 'draining')}{' '}Pinned
+      counts come from Visibility and can lag the server by a few seconds.{/if}
   </Text>
 </div>
 

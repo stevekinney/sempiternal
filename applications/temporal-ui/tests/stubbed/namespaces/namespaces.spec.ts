@@ -454,10 +454,20 @@ test('[namespaces] on a phone each row button sits in a labelled Actions row tha
 });
 
 test('[namespaces] no row button label is cut at 1280 px', async ({ page }) => {
-  await open(
-    page,
-    planHandlers(() => ({ data: { outcome: 'accepted' } })),
-  );
+  // A name as long as a sentence wraps beside Description instead of pushing the button out.
+  await open(page, {
+    ...listHandler([
+      ...connectionNamespaces,
+      description(
+        'billing-reconciliation-emea-production-long-namespace-name-0001',
+        {
+          description:
+            'Billing reconciliation for the EMEA region. Owned by the finance platform team.',
+        },
+      ),
+    ]),
+    ...planHandlers(() => ({ data: { outcome: 'accepted' } })),
+  });
   const table = page.getByRole('table', { name: 'Namespaces on this server' });
   const buttons = table.getByRole('button', { name: /^Review delete of/ });
   await expect(buttons.first()).toBeVisible();
@@ -474,5 +484,37 @@ test('[namespaces] no row button label is cut at 1280 px', async ({ page }) => {
       );
     });
     expect(cut).toBe(false);
+  }
+});
+
+test('[namespaces] under review a long name wraps, so the table keeps its columns beside the drawer', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, {
+    ...listHandler([
+      ...connectionNamespaces,
+      description(
+        'billing-reconciliation-emea-production-long-namespace-name-0001',
+      ),
+    ]),
+    ...planHandlers(() => ({ data: { outcome: 'accepted' } })),
+  });
+  await page.getByRole('button', { name: 'Review delete of lab' }).click();
+  await expect(page.locator('[data-plan-review]')).toBeVisible();
+  await animationsFinished(page.locator('[data-plan-review]'));
+  const table = page.locator('table[data-reviewing-table]');
+  for (const width of [1280, 1000]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(table).not.toHaveAttribute('data-cinder-stacked', /.*/);
+    await expect
+      .poll(() =>
+        table.evaluate(
+          (element) =>
+            element.scrollWidth -
+            (element.closest('.cinder-table-scroll')?.clientWidth ?? 0),
+        ),
+      )
+      .toBeLessThanOrEqual(0);
   }
 });

@@ -201,7 +201,7 @@
           {#if row.state === 'Paused'}<span class="muted">
               Not while paused
             </span>
-          {:else if typeof row.nextAt === 'number'}{utcStamp(row.nextAt)}
+          {:else if typeof row.nextAt === 'number'}{utcStamp(row.nextAt, false)}
           {:else}<span class="muted">Not reported</span>{/if}
         {/if}
       {/snippet}

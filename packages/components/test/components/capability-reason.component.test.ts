@@ -64,12 +64,18 @@ test('a call turned off for the connection says so in one sentence with the call
     '[data-capability-kind="disabled"] .cinder-callout',
   ) as HTMLElement;
   expect(callout.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-    'Turned off for this connection Whoever runs the host or the server decides whether it is enabled. This page cannot change it. workflow.pause',
+    'Turned off for this connection Whoever runs the host or the server decides whether it is enabled. This page cannot change it. Operation workflow.pause',
   );
   const call = document.querySelector(
     '[data-capability-call="workflow.pause"]',
   ) as HTMLElement;
   expect(getComputedStyle(call).fontFamily).toContain('mono');
+  // The word and the id wrap as one unit, and the id is set at the word's size.
+  const suffix = call.parentElement as HTMLElement;
+  expect(getComputedStyle(suffix).display).toBe('inline-block');
+  expect(getComputedStyle(call).fontSize).toBe(
+    getComputedStyle(suffix).fontSize,
+  );
   await expect
     .element(screen.getByText('Turned off for this connection'))
     .toBeVisible();
@@ -85,6 +91,20 @@ test('a consequence follows the sentence inside the same notice and before the c
     '[data-capability-kind="disabled"] .cinder-callout',
   ) as HTMLElement;
   expect(callout.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-    'Turned off for this connection Whoever runs the host or the server decides whether it is enabled. This page cannot change it. The run stays paused. workflow.resume',
+    'Turned off for this connection Whoever runs the host or the server decides whether it is enabled. This page cannot change it. The run stays paused. Operation workflow.resume',
+  );
+});
+
+test('the time a result was checked stands apart from the call before it', async () => {
+  await render(CapabilityReason, {
+    kind: 'disabled',
+    operation: 'workflow.pause',
+    observedAt: Date.parse('2026-11-25T12:00:00Z'),
+  });
+  const callout = document.querySelector(
+    '[data-capability-kind="disabled"] .cinder-callout',
+  ) as HTMLElement;
+  expect(callout.textContent?.replace(/\s+/g, ' ').trim()).toContain(
+    'Operation workflow.pause checked ',
   );
 });

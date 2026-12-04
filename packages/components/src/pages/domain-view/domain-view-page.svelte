@@ -369,16 +369,22 @@
     {workflowType}
   </code>{/snippet}
 
+{#snippet itemsDescription()}{filter === 'decided'
+    ? 'Items already decided'
+    : 'Items waiting for a decision'}. Workflow type
+  <code>{workflowType}</code>.{/snippet}
+
+<!-- A type with no domain view has no items, so the header does not promise any. -->
 <PageHeader
   headingLevel={1}
   title={identifier as Snippet}
   titleText={workflowType}
->
-  {#snippet description()}{filter === 'decided'
-      ? 'Items already decided'
-      : 'Items waiting for a decision'}. Workflow type
-    <code>{workflowType}</code>.{/snippet}
-</PageHeader>
+  description={unregistered ||
+  namespace === undefined ||
+  manifestFailure !== undefined
+    ? undefined
+    : (itemsDescription as Snippet)}
+/>
 
 {#if namespace === undefined}
   <Text variant="caption" as="p" role="status">
@@ -396,7 +402,7 @@
       <Text as="p">
         Its message contract is not registered, so there is nothing to decide
         here.
-        {#if executionsHref}<Link href={executionsHref}>
+        {#if executionsHref}<Link href={executionsHref} underline="always">
             See its runs in Executions
           </Link>{/if}
       </Text>
@@ -505,7 +511,7 @@
         {:else}
           <Text as="p" data-nothing-waiting>
             Nothing is waiting on you.
-            {#if executionsHref}<Link href={executionsHref}>
+            {#if executionsHref}<Link href={executionsHref} underline="always">
                 See all runs
               </Link>{/if}
           </Text>
@@ -580,7 +586,7 @@
       {:else}
         <Text as="p" data-nothing-decided>
           Nothing has been decided yet.
-          {#if executionsHref}<Link href={executionsHref}>
+          {#if executionsHref}<Link href={executionsHref} underline="always">
               See all runs
             </Link>{/if}
         </Text>

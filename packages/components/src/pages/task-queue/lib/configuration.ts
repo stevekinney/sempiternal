@@ -74,14 +74,25 @@ function routingItems(
       ...(version === undefined ? {} : { href: version }),
     });
   }
-  if (current.type !== 'unversioned')
-    items.push({
-      term: 'Ramp',
-      definition:
-        ramp.type === 'inactive'
-          ? { type: 'empty', label: 'None' }
-          : `${targetWords(ramp.target)} at ${rateText(ramp.percentage)}%`,
-    });
+  if (current.type !== 'unversioned') {
+    if (ramp.type === 'inactive')
+      items.push({
+        term: 'Ramp',
+        definition: { type: 'empty', label: 'None' },
+      });
+    else {
+      const href =
+        ramp.target.type === 'version'
+          ? input.versionHref(ramp.target.deployment, ramp.target.buildId)
+          : undefined;
+      items.push({
+        term: 'Ramp',
+        definition: { type: 'code', value: targetWords(ramp.target) },
+        note: `at ${rateText(ramp.percentage)}%`,
+        ...(href === undefined ? {} : { href }),
+      });
+    }
+  }
   return items;
 }
 

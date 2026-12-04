@@ -520,7 +520,7 @@
     },
     {
       "id": "standalone-run-id-row-added",
-      "summary": "The details rail of both standalone pages ends with a Run ID row, in code, and each plan review gains the same Run ID row after Resource, with its State row labelled State you reviewed. The prototype draws no run id and labels the state State, but a review acts on one run of an id that can be started again, and the review states which state of that run it saw, so the identity stays exact."
+      "summary": "The details rail of both standalone pages ends with a Run ID row, in code, and the activity rail also begins with an Activity ID row because the title clamps the id on a phone, and each plan review gains the same Run ID row after Resource, with its State row labelled State you reviewed. The prototype draws no run id and labels the state State, but a review acts on one run of an id that can be started again, and the review states which state of that run it saw, so the identity stays exact."
     },
     {
       "id": "standalone-states-beyond-the-drawn-ones",

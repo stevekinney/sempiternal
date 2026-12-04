@@ -61,6 +61,22 @@ describe('the statistics of a queue', () => {
     expect(facts.pollers).toBe('0');
   });
 
+  test('a single waiting task reads as singular', () => {
+    const facts = statisticsFacts(
+      reported('1', 5),
+      { count: 0, lastPollAt: undefined },
+      now,
+    );
+    expect(facts.headline).toBe('1 task waiting, no pollers');
+  });
+
+  test('an empty queue says none waiting even when the server reports a zero age', () => {
+    const polled = { count: 2, lastPollAt: now - 1000 };
+    expect(statisticsFacts(reported('0', 0), polled, now).oldest).toBe(
+      'None waiting',
+    );
+  });
+
   test('a backlog with pollers is a backlog, and no backlog says who polls', () => {
     const polled = { count: 2, lastPollAt: now - 1000 };
     expect(statisticsFacts(reported('1240', 38), polled, now).status).toBe(

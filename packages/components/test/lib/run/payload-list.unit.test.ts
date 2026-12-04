@@ -125,6 +125,9 @@ describe('recordedPayloadsOf', () => {
       '9-0',
     ]);
   });
+  it('says how many payloads the event holds, so two arguments of one event read apart', () => {
+    expect(found.map((item) => item.count)).toEqual([2, 2, 1, 1, 1, 1]);
+  });
   it('names the size of each payload as recorded', () => {
     expect(found[1]?.bytes).toBe('ciphertext-bytes'.length);
   });

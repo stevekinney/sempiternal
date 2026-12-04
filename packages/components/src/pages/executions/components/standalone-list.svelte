@@ -113,21 +113,26 @@
     }));
   });
 
+  // Cinder's fit table shares the width evenly unless its columns are sized, which cut every long
+  // ID to the same two-line prefix. The short columns take their content's width and the ID the
+  // rest, so the IDs read whole.
   const columns = $derived<DataTableColumn[]>([
     {
       key: 'identifier',
       label: kind === 'activities' ? 'Activity ID' : 'Operation ID',
       rowHeader: true,
       monospace: true,
+      sizing: 'fill',
     },
-    { key: 'run', label: 'Run', monospace: true },
+    { key: 'run', label: 'Run', monospace: true, sizing: 'content' },
     {
       key: 'type',
       label: kind === 'activities' ? 'Type' : 'Service and operation',
       monospace: true,
+      sizing: 'content',
     },
-    { key: 'status', label: 'Status' },
-    { key: 'duration', label: 'Duration', align: 'end' },
+    { key: 'status', label: 'Status', sizing: 'content' },
+    { key: 'duration', label: 'Duration', align: 'end', sizing: 'content' },
   ]);
   const state = $derived<'loading' | 'empty' | 'loaded'>(
     read.result === undefined

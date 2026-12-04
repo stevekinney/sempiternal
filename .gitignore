@@ -13,3 +13,4 @@ packages/temporal-cli/ui/
 .vitest/
 applications/temporal-ui/.scratch/
 .build-in-place-*/
+.loupe/

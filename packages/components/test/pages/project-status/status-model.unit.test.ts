@@ -121,10 +121,45 @@ describe('project status model', () => {
     });
   });
 
+  test('the queue summary is worded from the rows: one shared sentence once, differing ones by task type, and an empty queue has no age', () => {
+    const row = (taskType: 'workflow' | 'activity', summary: string) => ({
+      queue: { taskType },
+      findings: [{ summary }],
+      samples: [
+        {
+          statistics: {
+            state: 'reported' as const,
+            data: {
+              approximateBacklogCount: '0',
+              approximateBacklogAge: { seconds: '0', nanos: 0 },
+            },
+          },
+          pollers: { state: 'unreported' as const },
+        },
+      ],
+    });
+    const same = queueFindings({
+      summary: 'workflow: Fine. activity: Fine.',
+      rows: [row('workflow', 'Fine.'), row('activity', 'Fine.')],
+    });
+    expect(same.summary).toBe('Fine.');
+    expect(same.backlog).toBe('0 waiting');
+    expect(
+      queueFindings({
+        summary: 'x',
+        rows: [row('workflow', 'Fine.'), row('activity', 'No pollers.')],
+      }).summary,
+    ).toBe('Workflow: Fine. Activity: No pollers.');
+  });
+
   test('a run that has not closed says nothing, because its status badge says it is open', () => {
     expect(closedText(undefined)).toBeUndefined();
-    expect(closedText({ seconds: '1795600060', nanos: 0 })).toMatch(
+    const closeTime = { seconds: '1795600060', nanos: 0 };
+    expect(closedText(closeTime, 1795600060 * 1000)).toMatch(
       /^closed \d{1,2}:\d{2}:\d{2} [AP]M$/,
+    );
+    expect(closedText(closeTime, 1795600060 * 1000 + 3 * 86_400_000)).toMatch(
+      /^closed [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}:\d{2} [AP]M$/,
     );
   });
 

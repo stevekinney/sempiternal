@@ -144,6 +144,13 @@ describe('a listed schedule', () => {
     expect(listedFacts(entry(true, [2, 3])).state).toBe('Paused');
   });
 
+  test('a run still open does not hide the failures behind it, and does not count as one', () => {
+    // The later the entry, the newer the run: the last status here is the newest.
+    expect(listedFacts(entry(false, [3, 1])).state).toBe('Failing');
+    expect(listedFacts(entry(false, [2, 1])).state).toBe('Active');
+    expect(listedFacts(entry(false, [3, 1])).lastResult).toBe('Running');
+  });
+
   test('a paused schedule has no next run, whatever it lists', () => {
     const facts = listedFacts(entry(true, [2], '2026-11-21T02:00:00Z'));
     expect(facts.state).toBe('Paused');
@@ -175,5 +182,10 @@ describe('a failing streak', () => {
     expect(failedStreak([run(true), run(true), run(false), run(true)])).toBe(2);
     expect(failedStreak([run(false), run(true)])).toBe(0);
     expect(failedStreak([])).toBe(0);
+  });
+  test('looks past the newest runs that are still open', () => {
+    const open = { ...run(false), result: 'Running' };
+    expect(failedStreak([open, run(true), run(true), run(false)])).toBe(2);
+    expect(failedStreak([open, run(false), run(true)])).toBe(0);
   });
 });

@@ -357,7 +357,7 @@ describe('reconciliation copy', () => {
       batchReceipt('batch.start'),
     );
     expect(running.body.join('')).toBe(
-      'Batch signal-reprice is running: 40 of 60 handled, 1 failed.',
+      'Batch signal-reprice is running: 41 of 60 handled, 1 failed.',
     );
   });
   test('a stop that finds the batch already completed says the stop may have had nothing to do', () => {

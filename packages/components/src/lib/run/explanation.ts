@@ -53,6 +53,8 @@ export type Headline =
   | { kind: 'deciding' }
   /** A Workflow Task is pending and no worker polls the queue, so nothing is deciding anything. */
   | { kind: 'no-worker' }
+  /** A Workflow Task has failed and is being retried, so the worker is not simply deciding. */
+  | { kind: 'task-retrying'; attempt: number }
   | {
       kind: 'waiting';
       /** What the first pending item is, such as `activity`, and its name when there is one. */
@@ -73,6 +75,11 @@ export function headlineOf(
   if (blocking.state !== 'observed-pending-work') return { kind: 'unknown' };
   const first = blocking.work[0];
   if (first === undefined) return { kind: 'unknown' };
+  const retried = blocking.work.find(
+    (item) => item.kind === 'workflow-task' && (item.attempt ?? 1) > 1,
+  );
+  if (retried !== undefined && workers !== 'none')
+    return { kind: 'task-retrying', attempt: retried.attempt ?? 1 };
   if (first.kind === 'workflow-task')
     return workers === 'none' ? { kind: 'no-worker' } : { kind: 'deciding' };
   return {
@@ -92,6 +99,8 @@ export function headlineText(headline: Headline): string {
       return 'The worker is deciding what to do next';
     case 'no-worker':
       return 'Waiting for a worker';
+    case 'task-retrying':
+      return `Workflow task is being retried, attempt ${headline.attempt}`;
     case 'unknown':
       return 'The observations leave the blocker unknown';
     case 'waiting':

@@ -396,7 +396,7 @@
         <div class="settings">
           <div class="setting">
             <SettingRow
-              id="retention-setting"
+              id="retention"
               label="Retention"
               description="How long closed runs are kept before they are deleted or archived."
             >
@@ -407,8 +407,6 @@
                     disabled={updateHeld || retentionSending}
                     value={retentionShown}
                     onValueChange={chooseRetention}
-                    label="Retention"
-                    labelVisible={false}
                     options={retentionOptions(description)}
                   />
                   {#if retentionSaved}<StatusBadge
@@ -525,7 +523,6 @@
                     key: 'type',
                     label: 'Type',
                     custom: true,
-                    sizing: 'content',
                   },
                   {
                     key: 'actions',
@@ -582,29 +579,31 @@
               variant="flat"
               trigger={`System attributes (${systemRows.length})`}
             >
-              <Text variant="caption" as="p" data-built-in>
-                Built in. The server defines these, so none can be removed.
-              </Text>
-              <FitTable
-                caption="System search attributes"
-                columns={[
-                  {
-                    key: 'name',
-                    label: 'Name',
-                    rowHeader: true,
-                    monospace: true,
-                    sizing: 'content',
-                  },
-                  { key: 'type', label: 'Type', custom: true },
-                ]}
-                rows={systemRows}
-              >
-                {#snippet cell({ value })}
-                  <Badge size="sm" monospace variant="neutral">
-                    {String(value)}
-                  </Badge>
-                {/snippet}
-              </FitTable>
+              <div class="built-in">
+                <Text variant="caption" as="p" data-built-in>
+                  Built in. The server defines these, so none can be removed.
+                </Text>
+                <FitTable
+                  caption="System search attributes"
+                  columns={[
+                    {
+                      key: 'name',
+                      label: 'Name',
+                      rowHeader: true,
+                      monospace: true,
+                      sizing: 'content',
+                    },
+                    { key: 'type', label: 'Type', custom: true },
+                  ]}
+                  rows={systemRows}
+                >
+                  {#snippet cell({ value })}
+                    <Badge size="sm" monospace variant="neutral">
+                      {String(value)}
+                    </Badge>
+                  {/snippet}
+                </FitTable>
+              </div>
             </Collapsible>
           </div>
         {/if}
@@ -767,6 +766,12 @@
      gap under it, as the blocks of `.stack` do, and never flush against the callout's edge. */
   .held {
     margin-block-end: var(--cinder-space-5);
+  }
+  /* Inside the flat disclosure the caption and its table are siblings the `.stack` gap does not
+     reach, so they get the step the shared footnote keeps between a table and its caption. */
+  .built-in {
+    display: grid;
+    gap: var(--cinder-space-3);
   }
   .muted {
     color: var(--cinder-text-muted);

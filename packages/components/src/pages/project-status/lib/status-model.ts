@@ -2,6 +2,7 @@
 // Pure, so each rule has a unit test.
 
 import { localTime } from '../../../lib/time.js';
+import { taskTypeWord } from '../../task-queue/lib/queue-facts.js';
 
 /** The most Task Queues and exact Runs one snapshot may sample, as `connection.status` allows. */
 export const maxStatusQueues = 4;
@@ -179,6 +180,8 @@ type Reported<Data> =
 export function queueFindings(diagnosis: {
   summary: string;
   rows: readonly {
+    queue?: { taskType: 'workflow' | 'activity' | 'nexus' };
+    findings?: readonly { summary: string }[];
     samples: readonly {
       statistics: Reported<Statistics>;
       pollers: Reported<{ count: number }>;
@@ -199,14 +202,35 @@ export function queueFindings(diagnosis: {
     age === undefined
       ? undefined
       : Number(age.seconds) * 1000 + age.nanos / 1_000_000;
+  // The gateway joins one hedged sentence per task type behind raw keys; worded from the rows, the
+  // same sentence is said once and a differing one is named by its task type.
+  const sentences = diagnosis.rows.flatMap((row) => {
+    const sentence = row.findings?.[0]?.summary;
+    return sentence === undefined
+      ? []
+      : [{ sentence, taskType: row.queue?.taskType }];
+  });
+  const summary =
+    sentences.length === 0
+      ? diagnosis.summary
+      : sentences.every((entry) => entry.sentence === sentences[0]?.sentence)
+        ? (sentences[0]?.sentence ?? diagnosis.summary)
+        : sentences
+            .map(({ sentence, taskType }) =>
+              taskType === undefined
+                ? sentence
+                : `${taskTypeWord[taskType]}: ${sentence}`,
+            )
+            .join(' ');
   return {
-    summary: diagnosis.summary,
+    summary,
     pollers,
     backlog:
       statistics === undefined
         ? undefined
         : `${Number(statistics.approximateBacklogCount).toLocaleString('en-US')} waiting${
-            ageMilliseconds === undefined
+            ageMilliseconds === undefined ||
+            statistics.approximateBacklogCount === '0'
               ? ''
               : `, oldest ${spanText(ageMilliseconds)}`
           }`,
@@ -214,14 +238,22 @@ export function queueFindings(diagnosis: {
 }
 
 /**
- * `closed 1:14:46 AM`, from a run's own close time. A run with none is open, which its status
- * badge already says, so there is no sentence for it.
+ * `closed 1:14:46 AM`, or `closed Nov 24, 1:14:46 AM` when it closed on an earlier day, from a
+ * run's own close time. A run with none is open, which its status badge already says, so there
+ * is no sentence for it.
  */
 export function closedText(
   closeTime: { seconds: string; nanos: number } | undefined,
+  now = Date.now(),
 ): string | undefined {
   if (closeTime === undefined) return undefined;
-  return `closed ${localTime(Number(closeTime.seconds) * 1000 + closeTime.nanos / 1_000_000, true)}`;
+  const at = Number(closeTime.seconds) * 1000 + closeTime.nanos / 1_000_000;
+  const date = new Date(at);
+  const sameDay = date.toDateString() === new Date(now).toDateString();
+  const day = sameDay
+    ? ''
+    : `${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, `;
+  return `closed ${day}${localTime(at, true)}`;
 }
 
 export const checkLabels: Readonly<Record<string, string>> = {

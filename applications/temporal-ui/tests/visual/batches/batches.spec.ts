@@ -46,7 +46,7 @@ defineVisualChecks({
     await expect(
       page.getByRole('table', { name: 'Batches', exact: true }),
     ).toBeVisible();
-    await expect(page.getByText('40 of 60 handled')).toBeVisible();
+    await expect(page.getByText('41 of 60 handled')).toBeVisible();
     await expect(page.getByText('3 failed')).toBeVisible();
   },
 });

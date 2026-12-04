@@ -248,6 +248,7 @@
       <Callout variant="neutral" title={check.view.title}>
         <StatusText segments={check.view.body} />{#if href && link}{' '}<Link
             {href}
+            underline="always"
           >
             {link.label}
           </Link>{/if}

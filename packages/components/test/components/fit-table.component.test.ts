@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import FitTable from '../../src/components/fit-table.svelte';
@@ -190,4 +190,113 @@ test('a table with no review keeps every column', async () => {
   });
   for (const cell of screen.container.querySelectorAll('th, td'))
     expect(getComputedStyle(cell).display).not.toBe('none');
+});
+
+const longName =
+  'billing-reconciliation-emea-production-long-namespace-name-0001';
+
+test('while a review is open a long identifier wraps in a fill column and stays whole elsewhere', async () => {
+  const screen = await render(FitTable, {
+    caption: 'Namespaces',
+    columns: [
+      {
+        key: 'name',
+        label: 'Name',
+        rowHeader: true,
+        monospace: true,
+        sizing: 'fill',
+      },
+      { key: 'queue', label: 'Queue', monospace: true },
+    ],
+    rows: [{ id: 'one', name: longName, queue: 'orders' }],
+    reviewId: 'one',
+  });
+  // Wider than the 400px a table under review stacks at, narrower than the name on one line.
+  const wrapper = screen.container.querySelector('.fit') as HTMLElement;
+  wrapper.style.inlineSize = '480px';
+  const value = (cell: string) =>
+    screen.container.querySelector(`tbody ${cell} .value`) as HTMLElement;
+  await expect
+    .poll(() => getComputedStyle(value('th')).whiteSpace)
+    .toBe('normal');
+  expect(getComputedStyle(value('td')).whiteSpace).toBe('nowrap');
+  const table = screen.container.querySelector('table') as HTMLElement;
+  const box = table.closest('.cinder-table-scroll') as HTMLElement;
+  expect(table.hasAttribute('data-cinder-stacked')).toBe(false);
+  await expect
+    .poll(() => table.scrollWidth)
+    .toBeLessThanOrEqual(box.clientWidth);
+});
+
+const frames = () =>
+  new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve)),
+  );
+
+test('a linked row is scrolled to unless the page turns that off, and is marked either way', async () => {
+  const scroll = vi
+    .spyOn(Element.prototype, 'scrollIntoView')
+    .mockImplementation(() => {});
+  const properties = {
+    caption: 'Endpoints',
+    columns: [{ key: 'name', label: 'Name', rowHeader: true }],
+    rows: [{ id: 'one', name: 'payments' }],
+    linkedId: 'one',
+  };
+  const still = await render(FitTable, {
+    ...properties,
+    scrollToLinked: false,
+  });
+  await frames();
+  expect(scroll).not.toHaveBeenCalled();
+  expect(still.container.querySelector('tr[data-linked]')).not.toBeNull();
+  await render(FitTable, properties);
+  await expect.poll(() => scroll.mock.calls.length).toBeGreaterThan(0);
+  scroll.mockRestore();
+});
+
+async function stackedTitle(
+  options: { selfBanded?: boolean; bands?: boolean } = {},
+) {
+  const screen = await render(FitTable, {
+    caption: 'Schedules',
+    columns: [
+      {
+        key: 'name',
+        label: 'Schedule',
+        rowHeader: true,
+        monospace: true,
+        selfBanded: options.selfBanded ?? false,
+      },
+      { key: 'state', label: 'State' },
+    ],
+    rows: [{ id: 'one', name: 'nightly', state: 'Running' }],
+    bands: options.bands ?? true,
+  });
+  const wrapper = screen.container.querySelector('.fit') as HTMLElement;
+  wrapper.style.inlineSize = '343px';
+  await expect
+    .poll(() => screen.container.querySelector('th[data-cinder-stack-title]'))
+    .not.toBeNull();
+  return screen.container.querySelector(
+    'tbody th[data-cinder-stack-title]',
+  ) as HTMLElement;
+}
+
+test("a stacked card's title label stands in the title's band, a pixel down to meet its baseline", async () => {
+  const label = getComputedStyle(await stackedTitle(), '::before');
+  expect(label.lineHeight).toBe('28px');
+  expect(label.paddingTop).toBe('1px');
+});
+
+test("without bands a stacked card's title label takes no pixel of its own", async () => {
+  const title = await stackedTitle({ bands: false });
+  expect(getComputedStyle(title, '::before').paddingTop).toBe('0px');
+});
+
+test('a stacked title takes room around it, except one that bands its own lines', async () => {
+  const room = (title: HTMLElement) =>
+    getComputedStyle(title.querySelector('.title-band') as Element).paddingTop;
+  expect(parseFloat(room(await stackedTitle()))).toBeGreaterThan(0);
+  expect(room(await stackedTitle({ selfBanded: true }))).toBe('0px');
 });

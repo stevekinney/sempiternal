@@ -327,15 +327,24 @@
     link('deployments', { deploymentName, buildId: build });
 
   const serverRamp = $derived(focus?.row.share ?? 0);
+  // The server sends a version's queues in no fixed order, so they are listed by name and then by
+  // task type, and two reads of one build say them the same way.
+  const taskTypeOrder = { workflow: 0, activity: 1, nexus: 2 } as const;
   const queueEntries = $derived(
-    (versionInfo?.taskQueues ?? []).map((queue) => ({
-      name: queue.name,
-      type: taskTypeOf(queue.taskType),
-      backlog:
-        queue.report.state === 'reported'
-          ? Number(queue.report.statistics.approximateBacklogCount)
-          : undefined,
-    })),
+    (versionInfo?.taskQueues ?? [])
+      .map((queue) => ({
+        name: queue.name,
+        type: taskTypeOf(queue.taskType),
+        backlog:
+          queue.report.state === 'reported'
+            ? Number(queue.report.statistics.approximateBacklogCount)
+            : undefined,
+      }))
+      .sort(
+        (a, b) =>
+          a.name.localeCompare(b.name, 'en-US') ||
+          taskTypeOrder[a.type] - taskTypeOrder[b.type],
+      ),
   );
   const queueNames = $derived([
     ...new Set(queueEntries.map((entry) => entry.name)),
@@ -400,7 +409,9 @@
     <div data-deployment-deleted>
       <Callout variant="neutral" title={`${deploymentName} was deleted`}>
         Temporal no longer lists it.
-        {#if listHref}<Link href={listHref}>Back to deployments</Link>{/if}
+        {#if listHref}<Link href={listHref} underline="always">
+            Back to deployments
+          </Link>{/if}
       </Callout>
     </div>
   {/if}
@@ -450,6 +461,7 @@
                   ? ' and '
                   : ', '}{:else}{' '}{/if}{#if queueHref(name)}<Link
                   href={queueHref(name)}
+                  underline="always"
                 >
                   <code>{name}</code>
                 </Link>{:else}<code>{name}</code>{/if}{/each}
@@ -459,12 +471,14 @@
 
         {#if focus !== undefined && !focus.named}
           <div data-build-not-in-deployment>
+            <!-- A callout's title is a string, so the build it could not find is named in the body,
+                 in monospace. -->
             <Callout
               variant="neutral"
-              title={`Build ${buildId} is not in this deployment`}
+              title="This build is not in this deployment"
             >
-              Temporal does not list it here, so the page shows
-              <code>{focus.row.build}</code> instead.
+              Temporal does not list <code>{buildId}</code> here, so the page
+              shows <code>{focus.row.build}</code> instead.
             </Callout>
           </div>
         {/if}
@@ -489,7 +503,7 @@
                 none remain.
               {/if}
               {#if pinnedHref(focus.row.build)}
-                <Link href={pinnedHref(focus.row.build)}>
+                <Link href={pinnedHref(focus.row.build)} underline="always">
                   See the pinned runs
                 </Link>
               {/if}
@@ -498,9 +512,12 @@
         {/if}
 
         {#if focus !== undefined}
+          {@const build = focus.row.build}
+          <!-- A step's description takes a snippet, so the build it names is monospace. -->
+          {#snippet registered()}<code>{build}</code> registered{/snippet}
           <Section title="Rollout" level={2}>
             <Steps
-              steps={rolloutSteps(focus.row.build)}
+              steps={rolloutSteps(registered)}
               currentStep={stepPosition(statusName)}
               variant="stepper"
               label={`Rollout of ${focus.row.build}`}
@@ -508,8 +525,9 @@
           </Section>
 
           {#if ramping}
+            <!-- The page's subtitle names the build in monospace, so the heading does not repeat it. -->
             <Section
-              title={`Watch ${focus.row.build}`}
+              title="Watch"
               level={2}
               description="What the runs pinned to this build are doing, from Visibility."
             >
@@ -521,12 +539,14 @@
                     line.status as 'Running' | 'Failed',
                   )}
                   <li>
-                    {#if href}<Link {href}>
+                    {#if href}<Link {href} underline="always">
                         {said.label}
                       </Link>{:else}{said.label}{/if}
                     pinned to it{said.note}
                   </li>
                 {/each}
+                <!-- The task type is part of the link, so the workflow and activity queues of one
+                     name are two links with two names. -->
                 {#each queueEntries as entry (`${entry.name}:${entry.type}`)}
                   <li>
                     {#if entry.backlog === undefined}Backlog not reported on
@@ -534,11 +554,12 @@
                     {/if}
                     {#if queueHref(entry.name, entry.type)}<Link
                         href={queueHref(entry.name, entry.type)}
+                        underline="always"
                       >
-                        <code>{entry.name}</code>
-                      </Link>{:else}<code>{entry.name}</code>{/if}, {taskTypeWord[
-                      entry.type
-                    ]}
+                        <code>{entry.name}</code>, {taskTypeWord[entry.type]}
+                      </Link>{:else}<code>{entry.name}</code>, {taskTypeWord[
+                        entry.type
+                      ]}{/if}
                   </li>
                 {/each}
               </ul>
@@ -584,6 +605,7 @@
               {chosen}
               reviewing={reviewing?.kind === 'version' ? reviewing.build : null}
               held={versionHeld}
+              watching={ramping}
               onchoose={(build) => (chosen = build)}
               onreview={(build) =>
                 (reviewing = {

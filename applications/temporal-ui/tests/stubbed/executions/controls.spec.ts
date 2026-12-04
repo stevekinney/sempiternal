@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   baseHandlers,
   countHandler,
+  entry,
   orders,
   path,
   payload,
@@ -794,6 +795,17 @@ test.describe('without JavaScript', () => {
 });
 
 test.describe('at every width', () => {
+  // One row carries an id and a type as long as a scheduled run's, so the table is measured with the
+  // data a real namespace holds and not only with short stub ids.
+  const longRow = entry({
+    workflowId:
+      'every-minute-heartbeat-workflow-2026-12-03T19:19:00Z-in-the-billing-reconciliation-region',
+    run: 25,
+    type: 'workflowTypeThatDoesNotExist',
+    status: 'failed',
+    startedSecondsAgo: 4_000,
+    tookSeconds: 1,
+  });
   for (const width of [320, 390, 768, 1280, 1920]) {
     for (const colorScheme of ['light', 'dark'] as const) {
       test(`[executions] nothing scrolls sideways at ${width}px in ${colorScheme}`, async ({
@@ -804,7 +816,7 @@ test.describe('at every width', () => {
         await installGatewayStub(
           page,
           baseHandlers({
-            ...searchPages([orders(25)]),
+            ...searchPages([[...orders(24), longRow]]),
             ...countHandler(() => 50),
           }),
         );
@@ -817,6 +829,13 @@ test.describe('at every width', () => {
               document.documentElement.clientWidth,
           );
         expect(await overflow()).toBeLessThanOrEqual(0);
+        // The table's own scroll box does not scroll sideways either, so no column is out of view.
+        const sideways = await table(page).evaluate((node) => {
+          const scroller = node.closest('.cinder-table-scroll');
+          if (scroller === null) throw new Error('The table has no scroll box');
+          return scroller.scrollWidth - scroller.clientWidth;
+        });
+        expect(sideways).toBeLessThanOrEqual(0);
         // With the Add filter popover open the page is still as wide as it was.
         const row = rowOfChips(page);
         const add = row.getByRole('button', {
@@ -837,5 +856,108 @@ test.describe('at every width', () => {
         expect(await overflow()).toBeLessThanOrEqual(0);
       });
     }
+  }
+});
+
+test('[executions] uses the More menu for bulk selection when the table stacks beside the rail', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 800 });
+  await open(page, searchPages([orders(3)]));
+  await expect(rowCount(page)).toHaveCount(3);
+  const selectAllRows = table(page).getByRole('checkbox', {
+    name: 'Select all rows',
+  });
+  const more = page.getByRole('button', { name: 'More' });
+  await expect(selectAllRows).toBeHidden();
+  await more.click();
+  const selectAllRuns = page.getByRole('menuitemcheckbox', {
+    name: 'Select all runs shown',
+  });
+  await selectAllRuns.click();
+  await expect(selectAllRuns).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(selectAllRows).toBeChecked();
+  await more.click();
+  await expect(selectAllRuns).toHaveCount(0);
+});
+
+// Under a finger a link that stands alone is a 44px box, which neither wraps nor ends in an
+// ellipsis, so a long id was cut mid-letter under the checkbox. The title link is not such a box.
+test.describe('a long Workflow ID under a finger', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  const only = (workflowId: string) =>
+    searchPages([[entry({ workflowId, run: 1 })]]);
+  const titleLink = (page: Page, workflowId: string) =>
+    table(page).getByRole('rowheader').getByRole('link', { name: workflowId });
+
+  test('[executions] a phone card wraps a long Workflow ID over two lines, clear of its checkbox', async ({
+    page,
+  }) => {
+    // Longer than one line of a card and shorter than two, with what tells it apart at its end.
+    const workflowId = 'expense-approval-pending-region-eu-west-000003';
+    await page.setViewportSize({ width: 375, height: 812 });
+    await open(page, only(workflowId));
+    const drawn = await titleLink(page, workflowId).evaluate((node) => {
+      const title = node.closest('.cinder-table__cell-title');
+      if (title === null) throw new Error('The link has no title box');
+      const drawnLines = [...node.getClientRects()];
+      return {
+        display: getComputedStyle(node).display,
+        lines: new Set(drawnLines.map((line) => Math.round(line.top))).size,
+        hiddenBelow: title.scrollHeight - title.clientHeight,
+        hiddenBeside: title.scrollWidth - title.clientWidth,
+        right: Math.max(...drawnLines.map((line) => line.right)),
+      };
+    });
+    expect(drawn.display).toBe('inline');
+    expect(drawn.lines).toBe(2);
+    expect(drawn.hiddenBelow).toBeLessThanOrEqual(1);
+    expect(drawn.hiddenBeside).toBeLessThanOrEqual(0);
+    const checkbox = await box(
+      table(page).getByRole('checkbox', { name: `Select ${workflowId}` }),
+    );
+    expect(drawn.right).toBeLessThanOrEqual(checkbox.x);
+  });
+
+  for (const width of [768, 1280]) {
+    test(`[executions] a table under a finger at ${width}px ends a long Workflow ID with an ellipsis and keeps its link a finger tall`, async ({
+      page,
+    }) => {
+      // Longer than the Workflow ID column can be at either width.
+      const workflowId = `${'every-minute-heartbeat-workflow-in-the-billing-region-'.repeat(4)}000003`;
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, only(workflowId));
+      const drawn = await titleLink(page, workflowId).evaluate((node) => {
+        const text = node.closest('.cinder-table__cell-text');
+        const cell = node.closest('th');
+        if (text === null || cell === null)
+          throw new Error('The link is not in a title cell');
+        cell.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const line = text.getBoundingClientRect();
+        const around = cell.getBoundingClientRect();
+        const x = line.left + line.width / 2;
+        const y = around.top + around.height / 2;
+        return {
+          display: getComputedStyle(node).display,
+          cut: text.scrollWidth > text.clientWidth,
+          ending: getComputedStyle(text).textOverflow,
+          // A finger's 44px, from the middle of the cell up and down.
+          reached: [-21.5, 0, 21.5].map(
+            (offset) =>
+              document.elementFromPoint(x, y + offset)?.closest('a') === node,
+          ),
+        };
+      });
+      expect(drawn).toEqual({
+        display: 'inline',
+        cut: true,
+        ending: 'ellipsis',
+        reached: [true, true, true],
+      });
+    });
   }
 });

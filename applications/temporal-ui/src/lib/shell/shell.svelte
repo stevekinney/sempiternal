@@ -26,6 +26,14 @@
 
   const scope = $derived(scopeOf(pathname));
   const model = $derived(buildNavigation(scope, profiles));
+  // A connection id that no profile names is a page that is not found, not a connection: the
+  // switcher reads 'Choose one' and starts no namespace read on it, as the navigation offers only
+  // Connections there.
+  const knownConnectionId = $derived(
+    profiles.some((profile) => profile.id === scope.connectionId)
+      ? scope.connectionId
+      : undefined,
+  );
   // The layout is decided by the stylesheet, never by these: the structure below is rendered once
   // and `@media` rules show the page rail, the menu button and the drawer's room, so the server's
   // first paint is right at every width. The two queries only close the drawer when the window
@@ -79,6 +87,7 @@
 </script>
 
 <div class="shell" data-review={reviewPanel.open ? '' : undefined}>
+  <a class="skip" href="#main">Skip to content</a>
   <header class="top" bind:this={header}>
     <div class="brand">
       <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
@@ -96,12 +105,12 @@
     </div>
     <ScopeSwitcher
       {profiles}
-      connectionId={scope.connectionId}
+      connectionId={knownConnectionId}
       namespace={scope.namespace}
       onChooseConnection={(id) => navigate(connectionTarget(id))}
       onChooseNamespace={(name) =>
-        scope.connectionId !== undefined &&
-        navigate(namespaceTarget(pathname, scope.connectionId, name))}
+        knownConnectionId !== undefined &&
+        navigate(namespaceTarget(pathname, knownConnectionId, name))}
     />
     <span bind:this={menuAnchor} class="menu-anchor">
       <Button
@@ -145,7 +154,9 @@
       </div>
     </Drawer>
     <div class="rail"><Navigation {model} /></div>
-    <main id="main" class="page-layout">{@render children()}</main>
+    <main id="main" class="page-layout" tabindex="-1">
+      {@render children()}
+    </main>
   </div>
 </div>
 
@@ -178,6 +189,27 @@
       --review-width: 384px;
     }
   }
+  /* The first Tab stop on every page leads past the scope switcher and the page rail to the page.
+     It is out of sight until it has focus, then it stands at the shell's top-left, above the phone
+     header that it would otherwise sit under. Following it focuses `main`, which takes focus only
+     from a script or a link (`tabindex="-1"`). */
+  .skip {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .skip:focus-visible {
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
+    z-index: 11;
+    padding: var(--cinder-space-2) var(--cinder-space-3);
+    background: var(--cinder-surface-canvas);
+  }
   /* One row of app chrome. Every item centres on the row, so the brand, the scope control and the
      menu button share one centre line at every pointer. */
   .top {
@@ -193,7 +225,9 @@
       var(--cinder-border-muted);
   }
   /* On a phone the header stays in view for the whole page, and the page scrolls to a control below
-     it: the room the header takes, and a small step more, is kept as scroll padding. */
+     it: the room the header takes, and a small step more, is kept as scroll padding. It stands above
+     every lifted control in the page (Cinder and the kit lift theirs by 4 at most, and later in the
+     document a tie paints on top) and below Cinder's overlays, which start at 1000. */
   @media (max-width: 899px) {
     :global(html) {
       scroll-padding-block-start: calc(
@@ -204,7 +238,7 @@
       gap: var(--cinder-space-2);
       position: sticky;
       top: 0;
-      z-index: 1;
+      z-index: 10;
       background: var(--cinder-surface-canvas);
       padding-block-start: var(--cinder-space-2);
       margin-block-start: calc(var(--cinder-space-2) * -1);

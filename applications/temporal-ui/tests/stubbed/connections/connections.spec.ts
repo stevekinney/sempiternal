@@ -16,8 +16,9 @@ import {
 
 // The stub profile names two connections, `local` and `staging`. The page is scoped to the first.
 const healthy: ConnectionStub = { namespaces: ['default'] };
-const exceptionsTable = (page: Page) =>
-  page.getByRole('table', { name: 'Actions that are not plainly available' });
+// An answer shared by several actions is one disclosure that says it once.
+const heldBackDisclosures = (page: Page) =>
+  page.getByRole('button', { name: /^\d+ actions?: / });
 const availableDisclosure = (page: Page) =>
   page.getByRole('button', { name: /actions? (is|are) available$/ });
 const profileRow = (page: Page, name: string) =>
@@ -28,25 +29,19 @@ const profileRow = (page: Page, name: string) =>
     .first();
 
 /**
- * The thirteen kinds cycle over fifteen calls, so `available` and `preview` appear twice. Twelve
- * kinds are rows of the exceptions table, thirteen rows with `preview` twice and the header; the
- * two plainly available calls are counted under the disclosure.
+ * The thirteen kinds cycle over fifteen calls, so `available` and `preview` appear twice. Each of
+ * the twelve held-back kinds is one disclosure that states its answer once, with the count of
+ * actions it covers; the two plainly available calls are counted under their own.
  */
 async function expectEveryKind(page: Page) {
-  const table = exceptionsTable(page);
-  await expect(table.getByRole('row')).toHaveCount(14);
+  await expect(heldBackDisclosures(page)).toHaveCount(12);
   await expect(availableDisclosure(page)).toHaveText('2 actions are available');
   for (const kind of allCapabilityKinds) {
     if (kind === 'available') continue;
     const { label, title } = kindCopy[kind];
-    // A stacked row prints each column's name before its value, so a cell's name is not its value
-    // alone: match the value's own text, which reads the same in the table and in the stack.
+    const count = kind === 'preview' ? '2 actions' : '1 action';
     await expect(
-      table.getByText(label, { exact: true }).first(),
-      kind,
-    ).toBeVisible();
-    await expect(
-      table.getByText(title, { exact: true }).first(),
+      page.getByRole('button', { name: `${count}: ${label}. ${title}.` }),
       kind,
     ).toBeVisible();
   }
@@ -239,11 +234,16 @@ test('[connections] a server that supports a feature only in preview shows the p
     staging: healthy,
   });
   await visit(page, '/connections');
-  const row = exceptionsTable(page)
-    .getByRole('row')
-    .filter({ hasText: 'Set a deployment’s ramp' });
-  await expect(row).toContainText('Available, preview');
-  await expect(row).toContainText('This host reports it as a preview');
+  const disclosure = page.getByRole('button', {
+    name: '1 action: Available, preview. This host reports it as a preview.',
+  });
+  await disclosure.click();
+  await expect(
+    page
+      .getByRole('table', { name: 'Actions: Available, preview' })
+      .getByRole('row')
+      .filter({ hasText: 'Set a deployment’s ramp' }),
+  ).toBeVisible();
 });
 
 test('[connections] a result per proposed call is shown, up to 20, with the caption that nothing was sent', async ({
@@ -254,12 +254,11 @@ test('[connections] a result per proposed call is shown, up to 20, with the capt
     staging: healthy,
   });
   await visit(page, '/connections');
-  // Every call is plainly available, so none is a row of the exceptions table: they are counted
-  // once, under a disclosure that lists them.
+  // Every call is plainly available, so they are counted once, under a disclosure that lists them.
   await expect(availableDisclosure(page)).toHaveText(
     '15 actions are available',
   );
-  await expect(exceptionsTable(page)).toHaveCount(0);
+  await expect(heldBackDisclosures(page)).toHaveCount(0);
   await availableDisclosure(page).click();
   const available = page.getByRole('table', { name: 'Available actions' });
   await expect(available.getByRole('row')).toHaveCount(16);
@@ -395,6 +394,23 @@ test('[connections] a server that is down is asked one question and not six', as
   ]);
 });
 
+test('[connections] an unknown connection returns 404 without remembering the namespace', async ({
+  context,
+  page,
+}) => {
+  const response = await visit(
+    page,
+    '/connections/unknown-profile/namespaces/orders',
+  );
+  expect(response?.status()).toBe(404);
+  await expect(
+    page.getByText('No connection named "unknown-profile"'),
+  ).toBeVisible();
+  expect((await context.cookies()).map(({ name }) => name)).not.toContain(
+    'temporal-ui-last-namespace.unknown-profile',
+  );
+});
+
 test('[connections] the namespaces under Recent namespaces come from the connection, with the remembered one first', async ({
   page,
   context,
@@ -429,6 +445,12 @@ test('[connections] the namespaces under Recent namespaces come from the connect
   // A namespace link lands on that namespace's Attention page.
   await links.nth(1).click();
   await expect(page).toHaveURL('/connections/local/namespaces/alpha');
+  expect(await context.cookies()).toContainEqual(
+    expect.objectContaining({
+      name: 'temporal-ui-last-namespace.local',
+      value: 'alpha',
+    }),
+  );
   // The calm Attention page, which the stub answers, offers the way on to every execution.
   await expect(
     page.getByRole('link', { name: 'See every execution' }),
@@ -583,11 +605,12 @@ test.describe('[connections] a phone with a touch screen', () => {
     await visit(page, '/connections');
     for (const [heading, table] of [
       ['Servers', 'Servers'],
-      [
-        'What this connection can do here',
-        'Actions that are not plainly available',
-      ],
+      ['What this connection can do here', 'Actions: Not authorized'],
     ] as const) {
+      if (heading !== 'Servers')
+        await page
+          .getByRole('button', { name: /^1 action: Not authorized\./ })
+          .click();
       const box = await page
         .getByRole('heading', { level: 2, name: heading })
         .boundingBox();

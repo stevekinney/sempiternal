@@ -181,8 +181,23 @@ test('with no profile, or a first profile that cannot be read, the only row is C
   expect(buildNavigation(scopeOf('/connections'), []).items[0]?.href).toBe(
     '/connections',
   );
-  // A connection in the URL is chosen whatever the profiles say.
-  expect(labels('/connections/local/namespaces', [])).toEqual(connectionPages);
+  // A connection in the URL is chosen only when a profile names it.
+  expect(labels('/connections/local/namespaces', [])).toEqual(['Connections']);
+});
+
+test('under a connection no profile names, the only row is Connections', () => {
+  for (const path of [
+    '/connections/nope/namespaces',
+    '/connections/nope/namespaces/default/executions',
+  ]) {
+    const model = buildNavigation(scopeOf(path), [local]);
+    expect(model.heading, path).toBe('Connections');
+    expect(model.up, path).toBeUndefined();
+    expect(
+      model.items.map((item) => item.href),
+      path,
+    ).toEqual(['/connections']);
+  }
 });
 
 test('a path the registry does not know falls back to the connection pages', () => {

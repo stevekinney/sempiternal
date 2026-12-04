@@ -30,6 +30,8 @@
 
   const host = getTemporalUiHost();
   const namespace = $derived(host().scope.namespace ?? '');
+  // A worker key is far wider than an identity, so a table headed by one has less room for a build.
+  const unkeyed = $derived(rows.every((row) => row.workerKey === undefined));
   const workerHref = (workerInstanceKey: string) =>
     resolveLink(host().links, 'workers', {
       connectionId: host().scope.connectionId,
@@ -56,6 +58,7 @@
         No pollers in the last 5 minutes.{#if lastWorker !== undefined}{' '}The
           last known worker was
           {#if workerHref(lastWorker.key)}<Link
+              underline="always"
               href={workerHref(lastWorker.key) ?? ''}
             >
               <code>{lastWorker.key}</code>
@@ -73,10 +76,12 @@
             label: 'Worker',
             rowHeader: true,
             custom: true,
+            sizing: 'fill',
+            selfBanded: true,
           },
           { key: 'build', label: 'Build', custom: true },
-          { key: 'lastPoll', label: 'Last poll' },
-          { key: 'rate', label: 'Rate limit' },
+          { key: 'lastPoll', label: 'Last poll', sizing: 'content' },
+          { key: 'rate', label: 'Rate limit', sizing: 'content' },
         ]}
         rows={rows.map((row) => ({
           ...row,
@@ -92,17 +97,22 @@
                 ? undefined
                 : String(row.workerHref)}
               identity={row.identity ? String(row.identity) : undefined}
+              keyIsIdentity={row.workerKey === undefined}
             />
           {:else if row.build}
             {@const href = versionHref(
               String(row.build),
               row.deployment as string | undefined,
             )}
-            {#if href}<Link {href}>
-                <Badge size="sm" monospace>{String(row.build)}</Badge>
-              </Link>{:else}<Badge size="sm" monospace>
-                {String(row.build)}
-              </Badge>{/if}
+            <span class="build" class:unkeyed>
+              {#if href}<Link {href}>
+                  <Badge size="sm" monospace truncate>
+                    {String(row.build)}
+                  </Badge>
+                </Link>{:else}<Badge size="sm" monospace truncate>
+                  {String(row.build)}
+                </Badge>{/if}
+            </span>
           {:else}
             <span class="muted">Not reported</span>
           {/if}
@@ -119,6 +129,30 @@
   }
   .lead {
     margin: 0;
+  }
+  /* A build is a release number or an SDK's build id, which runs to 80 characters and more. Its badge
+     ends in an ellipsis, with the whole build in its tooltip, so the worker beside it is not cut; a
+     badge's own `max-inline-size: 100%` caps nothing in a column that sizes to its content. The cap
+     is 6rem in a narrow table. From 684px of table it is 9rem, or 12rem where no worker key heads a
+     row: a key at 9rem fits the 686px of table a 1280px screen gives, and 12rem does not. In a card
+     the value has the room of a line, so the build runs to its end before its ellipsis. */
+  .build {
+    display: inline-block;
+    max-inline-size: 6rem;
+  }
+  @container cinder-table (min-width: 684px) {
+    .build {
+      max-inline-size: 9rem;
+    }
+    .build.unkeyed {
+      max-inline-size: 12rem;
+    }
+  }
+  @container cinder-table not (min-width: 640px) {
+    .build,
+    .build.unkeyed {
+      max-inline-size: 100%;
+    }
   }
   code {
     font-family: var(--cinder-font-mono);

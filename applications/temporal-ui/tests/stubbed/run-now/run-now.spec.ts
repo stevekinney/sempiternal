@@ -868,6 +868,37 @@ test('[run-now] a failed run leads with why it failed: the message and the faili
   await expect(page.locator('[data-failure-callout]')).toHaveCount(0);
 });
 
+test('[run-now] the facts of a closed run take one inset from their card, and a label sits on the line of its value, not between the value and its note', async ({
+  page,
+}) => {
+  // Wide enough that a label and its value share a line: on a phone the list stacks them.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openRun(page, scenarios.failed);
+  const result = page.locator('[data-closed-result]');
+  const list = result.locator('.cinder-description-list');
+  const box = async (locator: Locator) =>
+    (await locator.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  const card = await box(
+    result.locator('.cinder-card', {
+      has: page.locator('.cinder-description-list'),
+    }),
+  );
+  const firstTerm = await box(list.locator('dt').first());
+  const side = firstTerm.x - card.x;
+  expect(side).toBeGreaterThanOrEqual(16);
+  // The card's own padding on top of the rows' would put more above the first label than beside it.
+  // A few pixels of slack, because the rows align on the baseline.
+  expect(firstTerm.y - card.y).toBeLessThanOrEqual(side + 4);
+  const retry = list.locator('.cinder-description-list__row', {
+    hasText: 'Retry state',
+  });
+  const term = await box(retry.locator('dt'));
+  const value = await box(retry.locator('code'));
+  expect(
+    Math.abs(term.y + term.height / 2 - (value.y + value.height / 2)),
+  ).toBeLessThanOrEqual(4);
+});
+
 test('[run-now] a run that continued as new offers its successor as the main action, and the follow toggle sits in a container with its explanation', async ({
   page,
 }) => {

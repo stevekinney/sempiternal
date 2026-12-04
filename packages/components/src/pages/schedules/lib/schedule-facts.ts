@@ -154,10 +154,17 @@ export function describedRuns(description: ScheduleDescription): ScheduleRun[] {
   );
 }
 
-/** How many of the newest runs, in a row, ended badly. */
+/** The runs with the newest ones still open dropped: an open run has not ended well or badly yet. */
+const settled = (runs: readonly ScheduleRun[]) => {
+  let index = 0;
+  while (runs[index]?.result === 'Running') index += 1;
+  return runs.slice(index);
+};
+
+/** How many of the newest finished runs, in a row, ended badly. */
 export function failedStreak(runs: readonly ScheduleRun[]): number {
   let count = 0;
-  for (const run of runs) {
+  for (const run of settled(runs)) {
     if (!run.failed) break;
     count += 1;
   }
@@ -292,7 +299,7 @@ export function listedFacts(entry: ScheduleSummary): ListedSchedule {
     scheduleId: entry.scheduleId,
     state: entry.paused
       ? 'Paused'
-      : runs[0]?.failed === true
+      : settled(runs)[0]?.failed === true
         ? 'Failing'
         : 'Active',
     when: whenText(

@@ -197,7 +197,7 @@ test('[deployments] the title is the deploymentName in the address, in monospace
   ).toHaveAttribute('href', list);
   // The task queues come from the version read, each linking to its page.
   await expect(page.locator('[data-deployment-queues]')).toContainText(
-    'Its workers poll the orders and lab task queues.',
+    'Its workers poll the lab and orders task queues.',
   );
 });
 
@@ -648,6 +648,52 @@ test('[deployments] the ramping version shows what its pinned runs are doing fro
   await expect(page.locator('[data-watch]')).not.toContainText('0 running');
 });
 
+test('[deployments] the watched task queues are listed by name and then task type, whatever order the server sends', async ({
+  page,
+}) => {
+  await open(
+    page,
+    {
+      ...deploymentHandlers(world()),
+      'deployment.describe-version': () => {
+        const data = versionData(orders, ramping);
+        return {
+          data: { ...data, taskQueues: [...data.taskQueues].reverse() },
+        };
+      },
+    },
+    detail('orders', ramping.build),
+  );
+  await expect(
+    page.locator('[data-watch] li', { hasText: 'tasks waiting on' }),
+  ).toContainText(['lab, Workflow', 'orders, Workflow', 'orders, Activity']);
+  await expect(page.locator('[data-deployment-queues]')).toContainText(
+    'Its workers poll the lab and orders task queues.',
+  );
+});
+
+test('[deployments] the lag is said beside the Watch counts when no build is draining, and not where no pinned count is shown', async ({
+  page,
+}) => {
+  const quiet: StubDeployment = {
+    ...orders,
+    versions: [ramping, current, drained],
+  };
+  await open(
+    page,
+    deploymentHandlers([quiet]),
+    detail('orders', ramping.build),
+  );
+  await expect(page.locator('[data-watch]')).toBeVisible();
+  await expect(page.locator('[data-visibility-lag]')).toHaveText(
+    'Only a drained version can be deleted. Pinned counts come from Visibility and can lag the server by a few seconds.',
+  );
+  await visit(page, detail('orders', drained.build));
+  await expect(page.locator('[data-visibility-lag]')).toHaveText(
+    'Only a drained version can be deleted.',
+  );
+});
+
 test('[deployments] a pinned count comes from Visibility, which can lag the server, and the table says so', async ({
   page,
 }) => {
@@ -741,9 +787,12 @@ test('[deployments] a build the deployment does not list says so and shows the r
   page,
 }) => {
   await open(page, deploymentHandlers(world()), detail('orders', 'missing'));
+  const note = page.locator('[data-build-not-in-deployment]');
   await expect(
-    page.getByText('Build missing is not in this deployment'),
+    note.getByText('This build is not in this deployment'),
   ).toBeVisible();
+  // The build it could not find is named in the body, in monospace.
+  await expect(note.locator('code').first()).toHaveText('missing');
   await expect(
     page.getByRole('slider', { name: 'Share of new runs' }),
   ).toBeVisible();

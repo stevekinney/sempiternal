@@ -96,7 +96,11 @@
     </ChoiceGrid>
   {:else if model.points.error === undefined}
     <Text variant="caption" as="p">
-      No reset point on the first page of this history.
+      {model.points.hasMore
+        ? 'No reset point on the first page of this history.'
+        : model.closed
+          ? 'This run has no reset point: no workflow task started before it closed.'
+          : 'This run has no reset point: no workflow task has started yet.'}
     </Text>
   {/if}
   {#if model.points.error !== undefined}
@@ -121,26 +125,30 @@
       />
     </div>
   {/if}
-  <form
-    class="lookup"
-    onsubmit={(event) => {
-      event.preventDefault();
-      void model.checkEvent();
-    }}
-  >
-    <div class="field">
-      <FormField
-        id="reset-event"
-        label="Or check an Event ID"
-        error={lookupResult && !lookupResult.ok ? lookupResult.text : undefined}
-      >
-        <Input id="reset-event" bind:value={model.lookup} placeholder="5" />
-      </FormField>
-    </div>
-    <Button type="submit" variant="secondary" label="Check event" />
-  </form>
-  {#if lookupResult?.ok}
-    <Text variant="caption" as="p">{lookupResult.text}</Text>
+  {#if points.length > 0 || model.points.hasMore}
+    <form
+      class="lookup"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void model.checkEvent();
+      }}
+    >
+      <div class="field">
+        <FormField
+          id="reset-event"
+          label="Or check an Event ID"
+          error={lookupResult && !lookupResult.ok
+            ? lookupResult.text
+            : undefined}
+        >
+          <Input id="reset-event" bind:value={model.lookup} placeholder="5" />
+        </FormField>
+      </div>
+      <Button type="submit" variant="secondary" label="Check event" />
+    </form>
+    {#if lookupResult?.ok}
+      <Text variant="caption" as="p">{lookupResult.text}</Text>
+    {/if}
   {/if}
 </div>
 

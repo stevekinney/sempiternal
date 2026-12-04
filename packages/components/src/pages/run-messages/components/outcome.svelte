@@ -201,7 +201,7 @@
         The History does not show it yet. The page stopped looking after a few
         seconds.
         {#if historyHref !== undefined}
-          <Link href={historyHref}>Look in the History</Link>
+          <Link href={historyHref} underline="always">Look in the History</Link>
         {/if}
       </Text>
     {:else if unavailable}

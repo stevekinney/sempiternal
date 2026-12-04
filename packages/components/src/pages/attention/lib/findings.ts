@@ -160,12 +160,15 @@ export function rampFinding(entry: {
   };
 }
 
-/** The progress of a running batch, from `batch.describe`'s operation counts. */
+/** The progress of a running batch, from `batch.describe`'s operation counts. Handled operations are completed plus failed. */
 export function batchFinding(
   summary: { jobId: string; startedAt?: PreciseTime },
-  progress?: { complete: string; total: string },
+  progress?: { complete: string; failed?: string; total: string },
 ): BatchFinding {
-  const done = progress === undefined ? undefined : Number(progress.complete);
+  const done =
+    progress === undefined
+      ? undefined
+      : Number(progress.complete) + Number(progress.failed ?? 0);
   const total = progress === undefined ? undefined : Number(progress.total);
   return {
     jobId: summary.jobId,

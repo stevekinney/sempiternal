@@ -150,7 +150,7 @@
     {#snippet extra()}
       {#if kind === 'delete' && openRuns > 0 && openRunsHref !== undefined}
         <Text variant="caption" as="p">
-          <Link href={openRunsHref}>
+          <Link href={openRunsHref} underline="always">
             See the {openRuns} open {openRuns === 1 ? 'run' : 'runs'}
           </Link> before you delete it.
         </Text>

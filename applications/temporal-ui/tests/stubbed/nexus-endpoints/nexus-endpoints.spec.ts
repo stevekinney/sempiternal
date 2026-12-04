@@ -121,6 +121,15 @@ test('[nexus-endpoints] the detail route reads nexus-endpoint.describe with the 
   await expect(page.locator('tr[data-linked]')).toContainText('payments');
 });
 
+test('[nexus-endpoints] on a phone the detail route opens at its top, not scrolled to the linked row', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await open(page, endpointHandlers(), `${list}/${workerEndpoint.id}`);
+  await expect(page.locator('tr[data-linked]')).toContainText('payments');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test('[nexus-endpoints] an identifier with a slash, a percent sign, a space and a non-ASCII character round-trips through the route', async ({
   page,
 }) => {

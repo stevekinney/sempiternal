@@ -125,8 +125,17 @@
        reachable. Negative margins take the padding back out of the layout, so the hit area grows
        and the page does not: a row of a table or a list is already further apart than the reach.
        `data-finger-link` marks a link that stands beside other controls on a line of its own (the
-       payload's Event link). */
-    .cinder-table__cell a:not(.cinder-button, .cinder-table__cell-title a),
+       payload's Event link). A row's title link is not one, whether it is clamped or its column is
+       cut to one line (`truncate`): it stays inline, so the box around it can end it with an
+       ellipsis and a stacked card stays as tight as under a mouse, and it is reached through the
+       hit area stretched over its cell or its card. The `:where` keeps the exemption from raising
+       the rule over the ones below it. */
+    .cinder-table__cell
+      a:not(
+        .cinder-button,
+        .cinder-table__cell-title a,
+        :where([data-cinder-stack-title][data-cinder-truncate] a)
+      ),
     .cinder-description-list__definition a:not(.cinder-button),
     .cinder-breadcrumbs__link,
     .cinder-empty-state-action a.cinder-link,
@@ -144,7 +153,12 @@
        identifier in the monospace face is a pixel taller than `1lh` under another font's metrics,
        so the links of two rows 44px apart overlapped by that pixel. A flex box of
        `min-block-size: 44px` is 44px and centres the line in it, under any font. */
-    .cinder-table__cell a:not(.cinder-button, .cinder-table__cell-title a),
+    .cinder-table__cell
+      a:not(
+        .cinder-button,
+        .cinder-table__cell-title a,
+        :where([data-cinder-stack-title][data-cinder-truncate] a)
+      ),
     .cinder-description-list__definition a:not(.cinder-button),
     a[data-finger-link] {
       display: inline-flex;
@@ -186,10 +200,20 @@
        reach there too. */
     @media (max-width: 639.98px) {
       .cinder-table__cell:has(a):has(+ .cinder-table__cell a)
-        a:not(.cinder-button, .cinder-table__cell-title a, [data-bands] a),
+        a:not(
+          .cinder-button,
+          .cinder-table__cell-title a,
+          [data-bands] a,
+          :where([data-cinder-stack-title][data-cinder-truncate] a)
+        ),
       .cinder-table__cell:has(a)
         + .cinder-table__cell:has(a)
-        a:not(.cinder-button, .cinder-table__cell-title a, [data-bands] a) {
+        a:not(
+          .cinder-button,
+          .cinder-table__cell-title a,
+          [data-bands] a,
+          :where([data-cinder-stack-title][data-cinder-truncate] a)
+        ) {
         margin-block: 0;
       }
     }
@@ -218,12 +242,18 @@
       }
 
       /* A title link is as tall as its cell: it stretches over it, as Cinder stretches it over the
-         card when the table stacks. The title's own box clips what it holds, so padding cannot do it. */
-      .cinder-table__cell:has(.cinder-table__cell-title a) {
+         card when the table stacks. The title's own box clips what it holds, so padding cannot do it.
+         A title cut to one line is the same. */
+      .cinder-table__cell:has(.cinder-table__cell-title a),
+      .cinder-table__cell[data-cinder-stack-title][data-cinder-truncate]:has(
+          a
+        ) {
         position: relative;
       }
 
-      .cinder-table__cell-title a::after {
+      .cinder-table__cell-title a::after,
+      .cinder-table__cell[data-cinder-stack-title][data-cinder-truncate]
+        a::after {
         content: '';
         position: absolute;
         inset: 0;

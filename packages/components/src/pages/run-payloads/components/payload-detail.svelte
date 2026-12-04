@@ -81,8 +81,12 @@
       It is <code>
         {sizeText(attempt?.state === 'decoded' ? attempt.bytes : payload.bytes)}
       </code>.
-      {#if eventHref !== undefined}The <Link href={eventHref}>event</Link> holds it.{:else}The
-        event holds it.{/if}
+      {#if eventHref !== undefined}The <Link
+          href={eventHref}
+          underline="always"
+        >
+          event
+        </Link> holds it.{:else}The event holds it.{/if}
     </Callout>
   {:else}
     <Callout
@@ -110,6 +114,12 @@
         <Link href={eventHref} data-finger-link>
           <span>Event <code>#{payload.eventId}</code></span>
         </Link>
+      {/if}
+      {#if payload.count > 1}
+        <span class="stored-label">
+          {payload.field === 'input' ? 'Argument' : 'Value'}
+          {payload.index + 1} of {payload.count}
+        </span>
       {/if}
     </div>
   </header>

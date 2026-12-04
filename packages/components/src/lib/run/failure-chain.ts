@@ -44,7 +44,7 @@ const kindOfInfo = (type: string): LayerKind =>
 
 /** Temporal's own wrapper messages say nothing the layer's kind does not, so they are not repeated. */
 const generic =
-  /^(Activity task failed|Child Workflow execution failed|Workflow execution failed)$/i;
+  /^(Activity task failed|Child Workflow execution failed|Workflow execution failed|nexus operation completed unsuccessfully)$/i;
 
 /** An event that records a layer, and what it says about that layer. */
 export type LayerEvent = { eventId: string; type: string; note: string };
@@ -101,8 +101,35 @@ const record = (value: unknown): Record_ | undefined =>
     : undefined;
 const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined;
+/** Wrapper texts the SDK writes for other outcomes. Only the single leading message skips these; the
+ *  Failure tab keeps them, because there each one is the only word for how that layer ended. */
+const otherWrapper =
+  /^(Activity task timed out|Activity cancelled|Child Workflow execution (timed out|cancelled|terminated))$/i;
+const wraps = (message: string) =>
+  generic.test(message) || otherWrapper.test(message);
 const attributesOf = (event: HistoryEvent): Record_ =>
   record(event.attributes) ?? {};
+
+/**
+ * The one message that stands for a failure where there is room for only one, as in the closed run's
+ * callout and a History row: the outermost one that is not a wrapper's, so what the application said
+ * of its own failure is kept, and the innermost one when every message is a wrapper's. It takes the
+ * failure as `workflow.result` returns it or as a History event records it.
+ */
+export function leadingMessageOf(failure: unknown): string | undefined {
+  let innermost: string | undefined;
+  for (
+    let layer = record(failure);
+    layer !== undefined;
+    layer = record(layer.cause)
+  ) {
+    const message = text(layer.message);
+    if (message === undefined) continue;
+    if (!wraps(message)) return message;
+    innermost = message;
+  }
+  return innermost;
+}
 
 const infoAttributes = (failure: TemporalFailure): Record_ =>
   'attributes' in failure.info ? (record(failure.info.attributes) ?? {}) : {};
@@ -327,6 +354,16 @@ export const activityOf = (
   wrappers: readonly FailureLayer[],
 ): string | undefined =>
   [root, ...wrappers].find((layer) => layer.kind === 'activity')?.type;
+
+/** Whether the failure was raised in a Nexus handler: a Nexus layer wraps it, with no activity between. */
+export const raisedInNexusHandler = (
+  wrappers: readonly FailureLayer[],
+): boolean =>
+  wrappers.some(
+    (layer) =>
+      layer.label === layerLabels['nexus-handler'] ||
+      layer.label === layerLabels['nexus-operation-execution'],
+  );
 
 /**
  * The common shape of a failure, which the page draws (held, with a placeholder over it) while the

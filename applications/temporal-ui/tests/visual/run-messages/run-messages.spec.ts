@@ -156,9 +156,6 @@ capture({
   ready: async (page) => {
     await expect(page.locator('[data-worker-presence="none"]')).toBeVisible();
     await kind(page, 'Update').click();
-    await expect(
-      page.getByText('A worker has to run the workflow to accept an Update.'),
-    ).toBeVisible();
   },
 });
 

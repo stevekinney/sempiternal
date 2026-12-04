@@ -76,7 +76,7 @@ test('[batches] lists the batches that batch.list returns, each linking to its o
   await expect(table.getByText('Cancel', { exact: true })).toBeVisible();
   expect(operations(requests, 'batch.list')).toHaveLength(1);
   // How far each job has got comes from describing each one.
-  await expect(table.getByText('40 of 60 handled')).toBeVisible();
+  await expect(table.getByText('41 of 60 handled')).toBeVisible();
   expect(
     operations(requests, 'batch.describe').map((call) => call.input),
   ).toEqual(
@@ -218,7 +218,7 @@ test('[batches] the batch page reads batch.describe and shows its progress, fail
     batchHandlers(),
     detail('terminate-stuck-approvals'),
   );
-  await expect(page.getByText('40 of 60 handled')).toBeVisible();
+  await expect(page.getByText('41 of 60 handled')).toBeVisible();
   await expect(page.getByText('1 failed')).toBeVisible();
   await expect(
     page.getByText('Temporal reports how many runs failed, not which.'),
@@ -712,7 +712,7 @@ test('[batches] a stop that Temporal accepted but has not applied reads Stopping
     .click();
   const review = page.locator('[data-plan-review]');
   await expect(review).toContainText('Stop batch');
-  await expect(review).toContainText('40 of 60, 1 failed');
+  await expect(review).toContainText('41 of 60, 1 failed');
   await expect(review).toContainText('Not yet handled');
   expect(operations(requests, 'plan.prepare')[0]?.input).toEqual({
     request: {
@@ -863,7 +863,7 @@ test('[batches] a repeated write is refused until it is reconciled, with working
     .getByRole('button', { name: 'Check what Temporal shows' })
     .click();
   await expect(receipt).toContainText(
-    'Temporal shows batch terminate-stuck-approvals running, 40 of 60 handled and 1 failed.',
+    'Temporal shows batch terminate-stuck-approvals running, 41 of 60 handled and 1 failed.',
   );
   await expect(receipt).toContainText(
     'This does not prove that this request caused it.',
@@ -1049,7 +1049,7 @@ test('[batches] has no layout problems on the list and on the batch route', asyn
   page,
 }) => {
   await open(page, batchHandlers());
-  await expect(page.getByText('40 of 60 handled')).toBeVisible();
+  await expect(page.getByText('41 of 60 handled')).toBeVisible();
   await assertNoOverlap(page);
   await visit(page, detail('terminate-stuck-approvals'));
   await expect(page.locator('[data-batch-progress]')).toBeVisible();

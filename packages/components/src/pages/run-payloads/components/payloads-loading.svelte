@@ -26,6 +26,7 @@
     eventType: 'activity-task-scheduled',
     field: 'input',
     index: 0,
+    count: 1,
     prefix: 'Input to',
     subject: 'Subject',
     kind: 'Input',

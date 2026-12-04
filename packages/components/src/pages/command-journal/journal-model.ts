@@ -352,7 +352,9 @@ function batchSentence(
   stopped: boolean,
 ): string {
   const failed = Number(batch.failureOperationCount);
-  const counts = `${count(batch.completeOperationCount)} of ${count(batch.totalOperationCount)} handled${failed > 0 ? `, ${count(batch.failureOperationCount)} failed` : ''}`;
+  // Temporal's complete count is the runs that succeeded, so a failed run is handled too.
+  const handled = Number(batch.completeOperationCount) + failed;
+  const counts = `${Number.isSafeInteger(handled) ? handled.toLocaleString('en-US') : count(batch.completeOperationCount)} of ${count(batch.totalOperationCount)} handled${failed > 0 ? `, ${count(batch.failureOperationCount)} failed` : ''}`;
   const sentence = `Batch ${batch.jobId} is ${batch.state}: ${counts}.`;
   return stopped && batch.state === 'completed'
     ? `${sentence} It had already finished before the stop was journaled, so the stop may have had nothing to do.`

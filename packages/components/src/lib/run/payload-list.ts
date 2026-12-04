@@ -32,6 +32,11 @@ export type RecordedPayload = {
   eventType: string;
   field: PayloadField;
   index: number;
+  /**
+   * How many payloads the event's field holds, so two arguments of one call can be told apart:
+   * `index` is this one's place among them.
+   */
+  count: number;
   /** `Input to`, `Result of`, `Workflow input`, `Workflow result` or `Signal`. */
   prefix: string;
   /** The activity or signal name, set in monospace after the prefix. */
@@ -141,7 +146,8 @@ export function recordedPayloadsOf(
     value: unknown,
     label: { prefix: string; subject: string; kind: PayloadKind },
   ) => {
-    payloadsOf(value).forEach((payload, index) => {
+    const list = payloadsOf(value);
+    list.forEach((payload, index) => {
       const reading = readingOf(payload);
       if (reading === undefined) return;
       found.push({
@@ -150,6 +156,8 @@ export function recordedPayloadsOf(
         eventType: event.type,
         field,
         index,
+        // The whole list, not the payloads that are drawn, so the position matches `index`.
+        count: list.length,
         ...label,
         signal: label.kind === 'Signal',
         payload,
