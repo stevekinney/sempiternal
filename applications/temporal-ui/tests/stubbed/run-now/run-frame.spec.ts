@@ -324,13 +324,17 @@ test('[run-frame] the Failure tab is offered only to a run that closed with a fa
   await expect(page.locator('[data-run-failure]')).toBeVisible();
 });
 
-test('[run-frame] the tabs are one row at every width, with no sideways scroll', async ({
+test('[run-frame] all tabs remain visible at 320px and fit one row at wider widths', async ({
   page,
 }) => {
   for (const scenario of [scenarios.open, scenarios.failed]) {
     await openRun(page, scenario);
-    for (const width of [375, 390, 768, 1280]) {
+    for (const width of [320, 375, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
+      const links = tabs(page).getByRole('link');
+      for (const link of await links.all()) {
+        await expect(link).toBeInViewport({ ratio: 1 });
+      }
       const rows = await tabs(page)
         .getByRole('link')
         .evaluateAll((links) =>
@@ -341,8 +345,8 @@ test('[run-frame] the tabs are one row at every width, with no sideways scroll',
         );
       expect(
         new Set(rows.map((row) => row.top)).size,
-        `${width}px: one row`,
-      ).toBe(1);
+        `${width}px: number of tab rows`,
+      ).toBe(width === 320 ? 2 : 1);
       expect(
         Math.max(...rows.map((row) => row.right)),
         `${width}px: inside the screen`,

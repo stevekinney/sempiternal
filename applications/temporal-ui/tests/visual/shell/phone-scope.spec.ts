@@ -68,5 +68,47 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await assertNoOverlap(page);
       await assertNoHorizontalScroll(page);
     });
+
+    for (const { width, fontSize } of [
+      { width: 320, fontSize: '100%' },
+      { width: 320, fontSize: '200%' },
+      { width: 768, fontSize: '200%' },
+    ]) {
+      test(`[shell] the scope labels fit at ${width}px and ${fontSize} text in ${colorScheme}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await installGatewayStub(page, {
+          ...namespaceListHandler(['default']),
+          'connection.capabilities': capabilityHandler('direct'),
+        });
+        await visit(page, '/connections/local/namespaces');
+        await page.evaluate((size) => {
+          document.documentElement.style.fontSize = size;
+        }, fontSize);
+        const scope = page.getByRole('navigation', { name: 'Scope' });
+        await expect(scope.locator('.kind')).toHaveText([
+          'Connection',
+          'Namespace',
+        ]);
+        const namespace = scope.getByRole('button', { name: /^Namespace:/ });
+        await expect(namespace.locator('.label')).toHaveText('Choose one');
+        for (const trigger of await scope.getByRole('button').all()) {
+          const fits = await trigger.locator('.face').evaluate((face) => {
+            const label = face.querySelector('.label');
+            return (
+              face.scrollWidth <= face.clientWidth &&
+              label !== null &&
+              label.scrollWidth <= label.clientWidth
+            );
+          });
+          expect(
+            fits,
+            `the trigger text fits ${await trigger.getAttribute('aria-label')}`,
+          ).toBe(true);
+        }
+        await assertNoHorizontalScroll(page);
+      });
+    }
   });
 }
