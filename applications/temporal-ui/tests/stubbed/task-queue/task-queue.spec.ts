@@ -487,9 +487,13 @@ const prepare = (page: Page) =>
 test('[task-queue] fleet scaling fits at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await open(page, 'orders/activity');
-  await expect(
+  for (const control of [
     page.getByRole('spinbutton', { name: 'Desired replicas' }),
-  ).toBeVisible();
+    prepare(page),
+  ]) {
+    await control.scrollIntoViewIfNeeded();
+    await expect(control).toBeInViewport({ ratio: 1 });
+  }
   await assertNoHorizontalScroll(page);
 });
 
