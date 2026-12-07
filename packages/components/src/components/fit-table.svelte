@@ -285,9 +285,13 @@
           .cinder-table__cell[data-cinder-stack-title][data-identifier]::before
       ) {
       content: attr(data-cinder-stack-label);
-      float: inline-start;
-      inline-size: var(--_cinder-table-stack-label-size, 6.5rem);
-      margin-inline-end: var(--cinder-space-3);
+      display: block;
+      float: var(--fit-title-label-float, inline-start);
+      inline-size: var(
+        --fit-title-label-width,
+        var(--_cinder-table-stack-label-size, 6.5rem)
+      );
+      margin-inline-end: var(--fit-title-label-gap, var(--cinder-space-3));
       /* In a banded card the label's line is the band, so it stands beside its value's first line,
          wrapped or not. The pixel puts its smaller sans text on the baseline of the monospace value;
          without bands there is no band and no pixel. */
@@ -307,9 +311,13 @@
           .cinder-table__cell[data-cinder-stack-title][data-identifier]::before
       ) {
       content: attr(data-cinder-stack-label);
-      float: inline-start;
-      inline-size: var(--_cinder-table-stack-label-size, 6.5rem);
-      margin-inline-end: var(--cinder-space-3);
+      display: block;
+      float: var(--fit-title-label-float, inline-start);
+      inline-size: var(
+        --fit-title-label-width,
+        var(--_cinder-table-stack-label-size, 6.5rem)
+      );
+      margin-inline-end: var(--fit-title-label-gap, var(--cinder-space-3));
       /* In a banded card the label's line is the band, so it stands beside its value's first line,
          wrapped or not. The pixel puts its smaller sans text on the baseline of the monospace value;
          without bands there is no band and no pixel. */
@@ -319,6 +327,17 @@
       font-family: var(--cinder-font-sans);
       font-size: var(--cinder-text-sm);
       font-weight: var(--cinder-font-normal);
+    }
+  }
+
+  /* At enlarged text sizes the identifier and its label can exceed the whole cell's measure.
+     Put the two complete text runs on separate lines in that narrow measure. */
+  @container cinder-table (width < 9rem) {
+    .fit
+      :global(.cinder-table__cell[data-cinder-stack-title][data-identifier]) {
+      --fit-title-label-float: none;
+      --fit-title-label-width: auto;
+      --fit-title-label-gap: 0px;
     }
   }
 

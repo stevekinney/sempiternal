@@ -54,6 +54,89 @@ test('[namespaces] lists the namespaces of the connection with state, retention 
   ).toBeVisible();
 });
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`[namespaces] enlarged text fits the title and default namespace in ${colorScheme}`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 820 });
+    await page.emulateMedia({ colorScheme });
+    await open(page, {});
+    const title = page.getByRole('heading', {
+      level: 1,
+      name: 'Namespaces',
+      exact: true,
+    });
+    const table = page.getByRole('table', {
+      name: 'Namespaces on this server',
+    });
+    const namespace = table.getByRole('link', { name: 'default', exact: true });
+    await expect(title).toBeVisible();
+    await expect(namespace).toBeVisible();
+    const labelFloat = () =>
+      namespace.evaluate((link) => {
+        const cell = link.closest('th, td');
+        if (!cell) throw new Error('Expected the namespace cell.');
+        return getComputedStyle(cell, '::before').cssFloat;
+      });
+    expect(['inline-start', 'left']).toContain(await labelFloat());
+
+    await page.setViewportSize({ width: 320, height: 820 });
+    await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+    await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const screenshot = testInfo.outputPath('namespaces-enlarged.png');
+    await page.screenshot({ path: screenshot, fullPage: true });
+    await testInfo.attach('Namespaces at 320 px and 200% text', {
+      path: screenshot,
+      contentType: 'image/png',
+    });
+
+    const lineCount = (element: typeof title) =>
+      element.evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return new Set([...range.getClientRects()].map((line) => line.top))
+          .size;
+      });
+    expect(await lineCount(title)).toBe(1);
+    expect(await labelFloat()).toBe('none');
+    const namespaceField = await namespace.evaluate((link) => {
+      const cell = link.closest('th, td');
+      const value = link.querySelector('code');
+      if (!cell || !value)
+        throw new Error('Expected the namespace cell and its identifier.');
+      const labelStyle = getComputedStyle(cell, '::before');
+      const valueStyle = getComputedStyle(value);
+      const context = document.createElement('canvas').getContext('2d');
+      if (!context) throw new Error('Expected canvas text metrics.');
+      const textWidth = (style: CSSStyleDeclaration, text: string) => {
+        context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        return context.measureText(text).width;
+      };
+      return {
+        width: cell.getBoundingClientRect().width,
+        label: labelStyle.content,
+        labelWidth: labelStyle.width,
+        labelTextWidth: textWidth(labelStyle, 'Namespace'),
+        labelGap: labelStyle.marginInlineEnd,
+        valueTextWidth: textWidth(valueStyle, 'default'),
+      };
+    });
+    expect(namespaceField.label).toBe('"Namespace"');
+    expect(Number.parseFloat(namespaceField.labelWidth)).toBeGreaterThanOrEqual(
+      namespaceField.labelTextWidth,
+    );
+    expect(await lineCount(namespace), JSON.stringify(namespaceField)).toBe(1);
+    await expect(namespace).toHaveAttribute(
+      'href',
+      /\/namespaces\/default(?:\/|$)/,
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(320);
+  });
+}
+
 test('[namespaces] listing needs a connection-level grant you do not have', async ({
   page,
 }) => {
