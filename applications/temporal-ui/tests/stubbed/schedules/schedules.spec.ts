@@ -163,7 +163,9 @@ test('[schedules] a refused list renders the not-authorized reason, and a list t
   await expect(
     page.getByText('The schedule list stopped partway'),
   ).toBeVisible();
-  await expect(page.getByText('nightly-reconcile')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'nightly-reconcile', exact: true }),
+  ).toBeVisible();
 });
 
 test('[schedules] a healthy schedule says its next run once, in one format', async ({

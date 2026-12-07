@@ -119,8 +119,10 @@ test('[run-payloads] the placeholder draws more rows for a longer run and fewer 
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  const counts: number[] = [];
-  for (const activities of [2, 8]) {
+  for (const [activities, expectedRows] of [
+    [2, 6],
+    [8, 18],
+  ] as const) {
     const release = hold();
     const stub = payloadRun({ activities });
     const answer = stub.handlers['history.page'];
@@ -134,11 +136,12 @@ test('[run-payloads] the placeholder draws more rows for a longer run and fewer 
     });
     await visit(page, payloadsPath());
     await expect(page.locator('[data-payloads-loading]')).toBeVisible();
-    counts.push(await rowsDrawn(page));
-    release.release();
+    try {
+      await expect.poll(() => rowsDrawn(page)).toBe(expectedRows);
+    } finally {
+      release.release();
+    }
     await expect(page.locator('[data-run-payloads]')).toBeVisible();
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   }
-  expect(counts[1]).toBeGreaterThan(counts[0] ?? 0);
-  expect(counts).toEqual([6, 18]);
 });
