@@ -54,6 +54,162 @@ test('[namespaces] lists the namespaces of the connection with state, retention 
   ).toBeVisible();
 });
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`[namespaces] enlarged text fits the title and default namespace in ${colorScheme}`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 820 });
+    await page.emulateMedia({ colorScheme });
+    await open(page, {});
+    const title = page.getByRole('heading', {
+      level: 1,
+      name: 'Namespaces',
+      exact: true,
+    });
+    const table = page.getByRole('table', {
+      name: 'Namespaces on this server',
+    });
+    const namespace = table.getByRole('link', { name: 'default', exact: true });
+    await expect(title).toBeVisible();
+    await expect(namespace).toBeVisible();
+    const labelFloat = () =>
+      namespace.evaluate((link) => {
+        const cell = link.closest('th, td');
+        if (!cell) throw new Error('Expected the namespace cell.');
+        return getComputedStyle(cell, '::before').cssFloat;
+      });
+    expect(['inline-start', 'left']).toContain(await labelFloat());
+
+    await page.setViewportSize({ width: 320, height: 820 });
+    await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+    await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const screenshot = testInfo.outputPath('namespaces-enlarged.png');
+    await page.screenshot({ path: screenshot, fullPage: true });
+    await testInfo.attach('Namespaces at 320 px and 200% text', {
+      path: screenshot,
+      contentType: 'image/png',
+    });
+
+    const lineCount = (element: typeof title) =>
+      element.evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return new Set([...range.getClientRects()].map((line) => line.top))
+          .size;
+      });
+    expect(await lineCount(title)).toBe(1);
+    expect(await labelFloat()).toBe('none');
+    const namespaceField = await namespace.evaluate((link) => {
+      const cell = link.closest('th, td');
+      const value = link.querySelector('code');
+      if (!cell || !value)
+        throw new Error('Expected the namespace cell and its identifier.');
+      const labelStyle = getComputedStyle(cell, '::before');
+      const valueStyle = getComputedStyle(value);
+      const context = document.createElement('canvas').getContext('2d');
+      if (!context) throw new Error('Expected canvas text metrics.');
+      const textWidth = (style: CSSStyleDeclaration, text: string) => {
+        context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        return context.measureText(text).width;
+      };
+      return {
+        width: cell.getBoundingClientRect().width,
+        label: labelStyle.content,
+        labelWidth: labelStyle.width,
+        labelTextWidth: textWidth(labelStyle, 'Namespace'),
+        labelGap: labelStyle.marginInlineEnd,
+        valueTextWidth: textWidth(valueStyle, 'default'),
+      };
+    });
+    expect(namespaceField.label).toBe('"Namespace"');
+    expect(Number.parseFloat(namespaceField.labelWidth)).toBeGreaterThanOrEqual(
+      namespaceField.labelTextWidth,
+    );
+    expect(await lineCount(namespace), JSON.stringify(namespaceField)).toBe(1);
+
+    const defaultRow = table.getByRole('row').filter({
+      has: page.getByRole('link', { name: 'default', exact: true }),
+    });
+    const status = defaultRow.getByText('Registered', { exact: true });
+    const action = defaultRow.getByRole('button', {
+      name: 'Review delete of default',
+    });
+    for (const control of [status, action]) {
+      await expect(control).toBeVisible();
+      const position = await control.evaluate((element) => {
+        const cell = element.closest('td');
+        if (!cell) throw new Error('Expected a table field.');
+        const field = cell.getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        return {
+          fits: box.left >= field.left - 1 && box.right <= field.right + 1,
+          textFits: element.scrollWidth <= element.clientWidth + 1,
+          fieldWidth: field.width,
+          controlRight: box.right - field.left,
+        };
+      });
+      expect(position, JSON.stringify(position)).toMatchObject({
+        fits: true,
+        textFits: true,
+      });
+    }
+    const description = defaultRow.getByText('Created by the local server', {
+      exact: true,
+    });
+    expect(await lineCount(description)).toBeLessThanOrEqual(3);
+    expect(
+      await table.evaluate((element) => {
+        const scroller = element.closest('.cinder-table-scroll');
+        if (!scroller) throw new Error('Expected the table scroll container.');
+        return scroller.scrollWidth - scroller.clientWidth;
+      }),
+    ).toBeLessThanOrEqual(1);
+
+    await expect(namespace).toHaveAttribute(
+      'href',
+      /\/namespaces\/default(?:\/|$)/,
+    );
+    const header = page.locator('header.top');
+    const scopeLabels = await header
+      .getByRole('navigation', { name: 'Scope' })
+      .locator('button .kind, button .label')
+      .evaluateAll((labels) =>
+        labels.map((label) => {
+          const button = label.closest('button');
+          if (!button) throw new Error('Expected a scope button.');
+          const box = button.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          const textFits =
+            label.scrollWidth <= label.clientWidth + 1 &&
+            [...range.getClientRects()].every(
+              (rect) =>
+                rect.left >= box.left - 1 && rect.right <= box.right + 1,
+            );
+          return { text: label.textContent?.trim(), textFits };
+        }),
+      );
+    expect(scopeLabels).toEqual([
+      { text: 'Connection', textFits: true },
+      { text: 'local', textFits: true },
+      { text: 'Namespace', textFits: true },
+      { text: 'Choose one', textFits: true },
+    ]);
+    await assertNoOverlap(page, { within: 'header.top' });
+
+    const namespacePicker = header.getByRole('button', {
+      name: 'Namespace: none chosen',
+    });
+    await namespacePicker.press('Enter');
+    await expect(
+      page.getByRole('menuitemradio', { name: 'default', exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(namespacePicker).toBeFocused();
+  });
+}
+
 test('[namespaces] listing needs a connection-level grant you do not have', async ({
   page,
 }) => {

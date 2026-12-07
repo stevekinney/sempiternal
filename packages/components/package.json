@@ -31,7 +31,7 @@
     "test:unit": "node ../../tooling/generate-ui-registry.ts && vitest run"
   },
   "peerDependencies": {
-    "@lostgradient/cinder": "^0.31.0",
+    "@lostgradient/cinder": "^0.32.2",
     "svelte": "~5.58.0",
     "temporal-svelte": "workspace:^",
     "temporal-web": "workspace:^"

@@ -210,8 +210,8 @@ The number of bridges is held, not only listed: `cinder-overrides.budget.json` c
 - `.fit .cinder-table:not([data-cinder-stack-card]) .cinder-table__row[data-reviewing]:hover`: The row under review takes a stronger tint than Cinder's current row where the table is a table; a stacked row keeps Cinder's own tint (COR-2788)
 
 - `.fit .cinder-table td .cinder-button`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (COR-2789)
-- `.fit .cinder-table th[scope='row']`: An identifier in a row header is regular weight, as in the prototype (COR-2798)
-- `.fit .cinder-table th[scope='row'] a`: An identifier in a row header is regular weight, as in the prototype (COR-2798)
+- `.fit .cinder-table :is(th[scope='row'], th[scope='row'] a)`: An identifier in a row header is regular weight, as in the prototype (COR-2798)
+- `.fit .cinder-table__cell:is([data-cinder-stack-title][data-identifier], td[data-cinder-stack-label]:not([data-cinder-controls]))`: At enlarged text sizes, a narrow stacked card gives its field labels and values separate lines so badges and action labels fit (COR-3026).
 - `.fit .cinder-table-scroll:has(> .cinder-table:not([data-reviewing-table]))`: A stacked list has no surface, so its first row's own top padding is dropped to sit where a wide table's first line does; the table is stacked by its own container's width, which Cinder's CSS also decides in the server's HTML (COR-2790)
 - `.fit .cinder-table-scroll:has(> .cinder-table[data-reviewing-table])`: A stacked list has no surface, so its first row's own top padding is dropped to sit where a wide table's first line does; the table is stacked by its own container's width, which Cinder's CSS also decides in the server's HTML (COR-2790)
 - `.fit .cinder-table:not([data-cinder-stack-card]) [data-tablet]`: A table that is a table lays its columns out by their content (Cinder's fit Table splits the width equally), drops optional columns beside a review, and keeps a row's action label whole (COR-2789)
