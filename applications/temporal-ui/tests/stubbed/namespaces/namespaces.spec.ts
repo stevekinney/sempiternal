@@ -170,9 +170,43 @@ for (const colorScheme of ['light', 'dark'] as const) {
       'href',
       /\/namespaces\/default(?:\/|$)/,
     );
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(320);
+    const header = page.locator('header.top');
+    const scopeLabels = await header
+      .getByRole('navigation', { name: 'Scope' })
+      .locator('button .kind, button .label')
+      .evaluateAll((labels) =>
+        labels.map((label) => {
+          const button = label.closest('button');
+          if (!button) throw new Error('Expected a scope button.');
+          const box = button.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          const textFits =
+            label.scrollWidth <= label.clientWidth + 1 &&
+            [...range.getClientRects()].every(
+              (rect) =>
+                rect.left >= box.left - 1 && rect.right <= box.right + 1,
+            );
+          return { text: label.textContent?.trim(), textFits };
+        }),
+      );
+    expect(scopeLabels).toEqual([
+      { text: 'Connection', textFits: true },
+      { text: 'local', textFits: true },
+      { text: 'Namespace', textFits: true },
+      { text: 'Choose one', textFits: true },
+    ]);
+    await assertNoOverlap(page, { within: 'header.top' });
+
+    const namespacePicker = header.getByRole('button', {
+      name: 'Namespace: none chosen',
+    });
+    await namespacePicker.press('Enter');
+    await expect(
+      page.getByRole('menuitemradio', { name: 'default', exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(namespacePicker).toBeFocused();
   });
 }
 

@@ -51,20 +51,19 @@
   let menuAnchor = $state<HTMLElement | null>(null);
   let header = $state<HTMLElement | null>(null);
 
-  // On a phone the header is pinned to the top, so a control the page scrolls to (a focused field,
-  // a link to a section, a control scrolled into view) must stop below it and not under it. The
-  // document keeps room for the header's own height as scroll padding, read from the header so it
-  // follows its wrapping.
+  // The document reserves scroll padding for the sticky header, measured from its current height.
   $effect(() => {
-    if (header === null) return;
+    const element = header;
+    if (element === null) return;
     const root = document.documentElement;
-    const observer = new ResizeObserver(() =>
-      root.style.setProperty(
-        '--shell-header-height',
-        `${header?.getBoundingClientRect().height ?? 0}px`,
-      ),
-    );
-    observer.observe(header);
+    const observer = new ResizeObserver(() => {
+      const height =
+        getComputedStyle(element).position === 'sticky'
+          ? element.getBoundingClientRect().height
+          : 0;
+      root.style.setProperty('--shell-header-height', `${height}px`);
+    });
+    observer.observe(element);
     return () => {
       observer.disconnect();
       root.style.removeProperty('--shell-header-height');
@@ -162,6 +161,7 @@
 
 <style>
   .shell {
+    container: app-shell / inline-size;
     max-inline-size: 1320px;
     margin-inline: auto;
     padding: var(--cinder-space-4) var(--cinder-space-4) var(--cinder-space-8);
@@ -281,6 +281,31 @@
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+  }
+  /* When the header has less room in text units, the scope gets a full row. The taller header
+     scrolls with the page so enlarged controls leave room for the content. */
+  @container app-shell (inline-size < 20rem) {
+    .top {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: var(--cinder-space-1);
+      position: relative;
+      reading-flow: grid-rows;
+    }
+    .brand {
+      grid-area: 1 / 1;
+    }
+    .wordmark {
+      position: static;
+      inline-size: auto;
+      block-size: auto;
+      overflow: visible;
+      clip-path: none;
+      font-size: var(--cinder-text-sm);
+    }
+    .menu-anchor {
+      grid-area: 1 / 2;
     }
   }
   .body {

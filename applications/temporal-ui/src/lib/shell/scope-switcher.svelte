@@ -199,4 +199,33 @@
       margin-inline: var(--cinder-space-2);
     }
   }
+  @container app-shell (inline-size < 20rem) {
+    .scope {
+      grid-area: 2 / 1 / auto / -1;
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--cinder-space-1);
+    }
+    .scope.with-namespace :global(#scope-connection) {
+      max-inline-size: 100%;
+    }
+    .scope :global(.cinder-dropdown-trigger) {
+      inline-size: 100%;
+      justify-content: space-between;
+    }
+    .scope :global(.separator) {
+      display: none;
+    }
+    .face {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--cinder-space-1) var(--cinder-space-2);
+    }
+    .kind,
+    .label:not(.identifier) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
 </style>
