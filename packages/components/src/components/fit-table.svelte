@@ -330,14 +330,23 @@
     }
   }
 
-  /* At enlarged text sizes the identifier and its label can exceed the whole cell's measure.
-     Put the two complete text runs on separate lines in that narrow measure. */
+  /* When enlarged text makes the stacked card too narrow for two columns, give each label and
+     value the full field width. A status badge or action retains enough room for its text. */
   @container cinder-table (width < 9rem) {
     .fit
-      :global(.cinder-table__cell[data-cinder-stack-title][data-identifier]) {
+      :global(
+        .cinder-table__cell:is(
+          [data-cinder-stack-title][data-identifier],
+          td[data-cinder-stack-label]:not([data-cinder-controls])
+        )
+      ) {
+      --_cinder-table-stack-label-size: auto;
       --fit-title-label-float: none;
       --fit-title-label-width: auto;
       --fit-title-label-gap: 0px;
+      flex-direction: column;
+      align-items: flex-start;
+      row-gap: var(--cinder-space-1);
     }
   }
 
@@ -404,8 +413,7 @@
   }
   /* An identifier in a row header is regular weight, as in the prototype: the monospace face already
      sets it apart, and a bold one would make three tables read as three treatments. */
-  .fit :global(.cinder-table th[scope='row']),
-  .fit :global(.cinder-table th[scope='row'] a) {
+  .fit :global(.cinder-table :is(th[scope='row'], th[scope='row'] a)) {
     font-weight: 400;
   }
   /* A stacked list has no surface, so its first row's own top padding (12px) is only a gap: it put

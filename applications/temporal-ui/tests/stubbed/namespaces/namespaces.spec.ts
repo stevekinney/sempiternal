@@ -127,6 +127,45 @@ for (const colorScheme of ['light', 'dark'] as const) {
       namespaceField.labelTextWidth,
     );
     expect(await lineCount(namespace), JSON.stringify(namespaceField)).toBe(1);
+
+    const defaultRow = table.getByRole('row').filter({
+      has: page.getByRole('link', { name: 'default', exact: true }),
+    });
+    const status = defaultRow.getByText('Registered', { exact: true });
+    const action = defaultRow.getByRole('button', {
+      name: 'Review delete of default',
+    });
+    for (const control of [status, action]) {
+      await expect(control).toBeVisible();
+      const position = await control.evaluate((element) => {
+        const cell = element.closest('td');
+        if (!cell) throw new Error('Expected a table field.');
+        const field = cell.getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        return {
+          fits: box.left >= field.left - 1 && box.right <= field.right + 1,
+          textFits: element.scrollWidth <= element.clientWidth + 1,
+          fieldWidth: field.width,
+          controlRight: box.right - field.left,
+        };
+      });
+      expect(position, JSON.stringify(position)).toMatchObject({
+        fits: true,
+        textFits: true,
+      });
+    }
+    const description = defaultRow.getByText('Created by the local server', {
+      exact: true,
+    });
+    expect(await lineCount(description)).toBeLessThanOrEqual(3);
+    expect(
+      await table.evaluate((element) => {
+        const scroller = element.closest('.cinder-table-scroll');
+        if (!scroller) throw new Error('Expected the table scroll container.');
+        return scroller.scrollWidth - scroller.clientWidth;
+      }),
+    ).toBeLessThanOrEqual(1);
+
     await expect(namespace).toHaveAttribute(
       'href',
       /\/namespaces\/default(?:\/|$)/,
