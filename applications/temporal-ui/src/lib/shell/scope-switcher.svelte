@@ -199,7 +199,7 @@
       margin-inline: var(--cinder-space-2);
     }
   }
-  @container app-shell (inline-size < 20rem) {
+  @container app-shell (inline-size < 22.25rem) {
     .scope {
       grid-area: 2 / 1 / auto / -1;
       flex-direction: column;
@@ -223,7 +223,7 @@
       gap: var(--cinder-space-1) var(--cinder-space-2);
     }
     .kind,
-    .label:not(.identifier) {
+    .label {
       white-space: normal;
       overflow-wrap: anywhere;
     }

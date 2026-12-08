@@ -444,6 +444,7 @@
 <style>
   .fleet {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--cinder-space-4);
     justify-items: start;
   }
@@ -458,6 +459,7 @@
   }
   .prepare {
     display: flex;
+    max-inline-size: 100%;
     flex-wrap: wrap;
     gap: var(--cinder-space-3) var(--cinder-space-4);
     align-items: center;

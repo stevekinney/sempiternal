@@ -70,6 +70,7 @@
     {:else}
       <FitTable
         caption={`Pollers on ${taskQueue}, ${taskType}`}
+        bands={false}
         columns={[
           {
             key: 'header',

@@ -79,13 +79,21 @@
   let phase = $state<'idle' | 'reading'>('idle');
   let report = $state.raw<QueueDiagnosis | undefined>();
   let failure = $state.raw<OperationError | undefined>();
-  let reading = $state.raw<{ interval: number } | undefined>();
+  let reading = $state.raw<
+    { interval: number; sampling: Sampling; selection: Selection } | undefined
+  >();
   let controller: AbortController | undefined;
   $effect(() => () => controller?.abort());
 
   const problem = $derived(intervalProblem(sampling, interval));
   const chosenInterval = $derived(
     sampling === 'snapshot' ? 0 : (interval ?? 0),
+  );
+  const settingsChanged = $derived(
+    reading !== undefined &&
+      (reading.selection !== selection ||
+        reading.sampling !== sampling ||
+        reading.interval !== chosenInterval),
   );
 
   async function run() {
@@ -95,7 +103,7 @@
     const mine = new AbortController();
     controller = mine;
     const asked = chosenInterval;
-    reading = { interval: asked };
+    reading = { interval: asked, sampling, selection };
     phase = 'reading';
     failure = undefined;
     report = undefined;
@@ -191,7 +199,9 @@
           id="diagnose-interval"
           label="Time between samples"
           adornment="ms"
-          description="From 100 to 10,000."
+          description={problem === undefined
+            ? 'From 100 to 10,000.'
+            : undefined}
           value={interval}
           onValueChange={(next) => (interval = next)}
           error={problem}
@@ -202,9 +212,9 @@
       <Button
         variant="secondary"
         size="md"
-        label="Diagnose this queue"
+        label="Run diagnosis"
         onclick={() => void run()}
-        disabled={phase !== 'idle'}
+        disabled={phase !== 'idle' || problem !== undefined}
       />
     </div>
   </div>
@@ -235,6 +245,11 @@
         Temporal may cache approximate statistics{#if anySame}, so a pair that
           does not change cannot show the backlog is steady{/if}.{/if}
     </Text>
+    {#if settingsChanged}
+      <Text variant="caption" as="p" role="status">
+        This report uses the previous settings. Run diagnosis to update it.
+      </Text>
+    {/if}
 
     {#each report.rows as row (row.queue.taskType)}
       {@const denied = deniedCode(row)}
@@ -246,7 +261,7 @@
           level={3}
           description={rowDescription(row, pageTaskType)}
         >
-          <div class="row">
+          <div class="report-row">
             {#if denied !== undefined}
               <Callout
                 variant="warning"
@@ -288,7 +303,7 @@
 
               <Collapsible
                 variant="flat"
-                trigger={`The observations behind these findings, ${row.queue.taskType}`}
+                trigger={`${taskTypeWord[row.queue.taskType]} observations`}
               >
                 <div class="row">
                   <FitTable
@@ -360,7 +375,9 @@
                   {/if}
 
                   <div class="block">
-                    <Text variant="h4" as="h4">Telemetry</Text>
+                    <Text variant="h4" as="h4">
+                      {taskTypeWord[row.queue.taskType]} telemetry in this report
+                    </Text>
                     {#if row.telemetry}
                       <TelemetryResult
                         outcome={outcomeOf(row.telemetry)}
@@ -571,12 +588,11 @@
     gap: var(--cinder-space-4);
     padding-block-end: var(--cinder-space-1);
   }
-  /* The task types, the observations, the interval and the action share one row that wraps, and the
-     action sits level with the bottom of the fields. */
+  /* Keep the fields together and align the action with them when the row has room. */
   .controls {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--cinder-space-5);
+    gap: var(--cinder-space-5) var(--cinder-space-4);
     align-items: end;
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -598,17 +614,12 @@
       overflow-clip-margin: var(--cinder-space-2);
     }
   }
-  /* Cinder picks the strip, the Select or the stacked radios by measuring the control against its
-     parent, so each control's field has a definite basis and grows: its width then never depends
-     on which form the control is currently in. The action takes its own row. */
+  /* Give Cinder enough room for the segments while allowing the fields to shrink on phones. */
   .types {
-    flex: 1 1 24rem;
+    flex: 0 1 24rem;
   }
   .sampling {
-    flex: 1 1 14rem;
-  }
-  .action {
-    flex-basis: 100%;
+    flex: 0 1 14rem;
   }
   .interval {
     inline-size: 20rem;
@@ -616,6 +627,7 @@
   }
   .block,
   .follow,
+  .report-row,
   .row,
   .evidence {
     display: grid;
@@ -624,6 +636,10 @@
   }
   .row {
     gap: var(--cinder-space-5);
+  }
+  .report-row {
+    gap: var(--cinder-space-2);
+    padding-block-end: var(--cinder-space-2);
   }
   .findings {
     list-style: none;
@@ -636,11 +652,13 @@
     gap: var(--cinder-space-1);
     padding-block: var(--cinder-space-3);
     border-block-start: 1px solid var(--cinder-border-faint);
-    justify-items: start;
   }
   .findings li:first-child {
     border-block-start: 0;
     padding-block-start: 0;
+  }
+  .findings li:last-child {
+    padding-block-end: 0;
   }
   .finding {
     margin: 0;

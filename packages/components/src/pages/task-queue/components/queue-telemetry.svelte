@@ -137,9 +137,7 @@
     {:else if stage === 'done' && asked !== undefined}
       <TelemetryResult {outcome} queue={taskQueue} {taskType} period={asked} />
     {:else}
-      <Text variant="caption" as="p">
-        A read. The window is at most 60 seconds.
-      </Text>
+      <Text variant="caption" as="p">The window is at most 60 seconds.</Text>
     {/if}
   {/if}
 </div>

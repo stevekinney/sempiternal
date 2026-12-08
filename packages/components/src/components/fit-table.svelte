@@ -113,14 +113,18 @@
       row,
       key: column.key,
       value: row[column.key],
-    })}{:else if row[`${column.key}Href`]}<Link
-      href={String(row[`${column.key}Href`])}
-      onclick={() => onLinkClick?.(row, column.key)}
-    >
-      {#if column.monospace}<code class="value">
-          {String(row[column.key] ?? '')}
-        </code>{:else}{String(row[column.key] ?? '')}{/if}
-    </Link>{:else if column.monospace}<code class="value">
+    })}{:else if row[`${column.key}Href`]}
+    <span class="cell-link" class:row-header-link={column.rowHeader}>
+      <Link
+        href={String(row[`${column.key}Href`])}
+        onclick={() => onLinkClick?.(row, column.key)}
+      >
+        {#if column.monospace}<code class="value">
+            {String(row[column.key] ?? '')}
+          </code>{:else}{String(row[column.key] ?? '')}{/if}
+      </Link>
+    </span>
+  {:else if column.monospace}<code class="value">
       {String(row[column.key] ?? '')}
     </code>{:else}{String(row[column.key] ?? '')}{/if}
 {/snippet}
@@ -218,8 +222,17 @@
      400px beside an open review. */
   .field,
   .field-value,
-  .title-band {
+  .title-band,
+  .cell-link {
     display: contents;
+  }
+  /* The table caps its row titles with a clipping box. Leave room around links within it. */
+  @container cinder-table (min-width: 640px) {
+    .row-header-link {
+      display: inline-block;
+      max-inline-size: 100%;
+      padding: var(--cinder-ring-width);
+    }
   }
   @container cinder-table not (min-width: 640px) {
     .fit[data-bands]:not([data-reviewing]) .field {
