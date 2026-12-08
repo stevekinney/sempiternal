@@ -21,8 +21,8 @@
     "test:unit": "tsx --test 'test/*.unit.test.ts'"
   },
   "dependencies": {
-    "@hono/node-server": "1.19.19",
-    "@modelcontextprotocol/sdk": "1.27.1",
+    "@hono/node-server": "2.1.6",
+    "@modelcontextprotocol/sdk": "1.32.0",
     "@temporalio/client": "catalog:",
     "jose": "6.2.17",
     "temporal-web": "workspace:*",
