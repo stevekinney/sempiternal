@@ -43,30 +43,44 @@ for (const { name, path } of archives) {
   );
   assert.equal(manifest.name, name, `Package name in ${path}`);
   assert.equal(manifest.version, version, `Package version in ${path}`);
-  execFileSync('npm', ['publish', path, ...publishOptions, '--dry-run', '--json']);
   console.log(`Verified tarball ${name}@${version}`);
 }
 
-const published = (
-  await Promise.all(
-    packages.map(async (name) => {
-      const response = await fetch(`${registry}/${name}/${version}`, {
-        signal: AbortSignal.timeout(15_000),
-      });
-      assert.ok(
-        response.ok || response.status === 404,
-        `Registry returned HTTP ${response.status} for ${name}@${version}.`,
-      );
-      await response.body?.cancel();
-      return response.ok ? `${name}@${version}` : undefined;
-    }),
-  )
-).filter((name) => name !== undefined);
+const published = new Set(
+  (
+    await Promise.all(
+      packages.map(async (name) => {
+        const response = await fetch(`${registry}/${name}/${version}`, {
+          signal: AbortSignal.timeout(15_000),
+        });
+        assert.ok(
+          response.ok || response.status === 404,
+          `Registry returned HTTP ${response.status} for ${name}@${version}.`,
+        );
+        await response.body?.cancel();
+        return response.ok ? name : undefined;
+      }),
+    )
+  ).filter((name) => name !== undefined),
+);
 
-if (published.length) {
-  const message = `Versions already on npm: ${published.join(', ')}.`;
+if (published.size) {
+  const occupied = [...published].map((name) => `${name}@${version}`);
+  const message = `Versions already on npm: ${occupied.join(', ')}.`;
   if (values.publish) throw new Error(message);
   console.warn(message);
+}
+
+for (const { name, path } of archives) {
+  // Newer npm versions reject an occupied version even in dry-run mode.
+  if (published.has(name)) continue;
+  execFileSync(
+    'npm',
+    ['publish', path, ...publishOptions, '--dry-run', '--json'],
+    {
+      stdio: ['ignore', 'ignore', 'inherit'],
+    },
+  );
 }
 
 if (values.publish) {
