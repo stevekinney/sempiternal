@@ -5,7 +5,12 @@
         "id": "codex",
         "logins": ["chatgpt-codex-connector", "chatgpt-codex-connector[bot]"],
         "marker": "<!-- codex-review-state:v1",
-        "receipt": { "path": ["code_review"], "status": "status", "revision": "commit_sha", "completed": "completed" }
+        "receipt": {
+          "path": ["code_review"],
+          "status": "status",
+          "revision": "commit_sha",
+          "completed": "completed"
+        }
       }
     ]
   }
