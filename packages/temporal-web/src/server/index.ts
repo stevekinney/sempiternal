@@ -89,3 +89,7 @@ export {
   type SemanticCaptureResult,
   type SemanticEvent,
 } from './semantic-producer.js';
+export {
+  createNativeSemanticTransport,
+  type SemanticTransportLoss,
+} from './semantic-transport.js';

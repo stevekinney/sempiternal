@@ -6,6 +6,7 @@ import { Client, Connection, WorkflowNotFoundError } from '@temporalio/client';
 import type { PayloadCodec } from '@temporalio/common';
 import {
   createNativeSemanticProducer,
+  createNativeSemanticTransport,
   nativeSemanticActivityIdentity,
   type SemanticEvent,
 } from 'temporal-web/server';
@@ -33,6 +34,30 @@ test(
     const activityAttempts: number[] = [];
     const applicationRuns: string[] = [];
     const captured: SemanticEvent[] = [];
+    const collector = new Map<string, SemanticEvent>();
+    const requests: string[] = [];
+    const transport = createNativeSemanticTransport({
+      endpoint: 'https://fixture.invalid/ingest',
+      token: 'fixture-token',
+      retryDelayMs: 0,
+      onLoss() {},
+      async fetch(_url, request) {
+        const body = String(request?.body);
+        requests.push(body);
+        const { events } = JSON.parse(body) as { events: SemanticEvent[] };
+        const acknowledgements = events.map((event) => {
+          const duplicate = collector.has(event.eventId);
+          collector.set(event.eventId, event);
+          return {
+            eventId: event.eventId,
+            status: duplicate ? 'duplicate' : 'accepted',
+          };
+        });
+        if (requests.length === 1)
+          throw new Error('response lost after commit');
+        return Response.json({ version: 1, acknowledgements });
+      },
+    });
     const workflowRuns: string[] = [];
     const replayFlags: boolean[] = [];
     let outages = 0;
@@ -112,7 +137,7 @@ test(
         assert.ok(execution);
         applicationRuns.push(execution.reference.runId);
         captured.push(event);
-        return true;
+        return transport.accept(event);
       },
     });
     async function report(value: number): Promise<number> {
@@ -234,6 +259,14 @@ test(
           name: 'report',
           outcome: 'succeeded',
         });
+        assert.deepEqual(await transport.flush(), {
+          delivered: 1,
+          dropped: 0,
+          remaining: 0,
+        });
+        assert.equal(collector.size, 1);
+        assert.equal(requests.length, 2);
+        assert.equal(requests[0], requests[1]);
         assert.equal(outages, 1);
         assert.deepEqual(workflowRuns, [healthyRunId, outageRunId]);
         assert.deepEqual(replayFlags, [false, false]);
@@ -250,6 +283,12 @@ test(
         assert.deepEqual(activityAttempts, [1, 1]);
         assert.deepEqual(applicationRuns, [healthyRunId]);
         assert.equal(captured.length, 1);
+        assert.deepEqual(await transport.flush(), {
+          delivered: 0,
+          dropped: 0,
+          remaining: 0,
+        });
+        assert.equal(requests.length, 2);
         assert.ok(
           decodedPayloads > alreadyDecoded,
           'replay decodes recorded payloads',
