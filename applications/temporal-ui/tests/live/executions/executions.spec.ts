@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { Client, Connection } from '@temporalio/client';
 import { readLiveState } from '../../../../../tooling/temporal-ui-live-state.ts';
 import { reload, visit } from '../../support/navigation.ts';
@@ -69,6 +69,51 @@ test('[executions] a query typed in the box goes into the address and survives a
     page.getByRole('button', { name: /^Edit filter Workflow ID/ }).first(),
   ).toBeVisible();
   await expect(rows(page)).toHaveCount(1);
+});
+
+test('[executions] a keyboard operator can diagnose the exact seeded run in History', async ({
+  page,
+}) => {
+  const { path, probe } = seeded();
+  await visit(page, path);
+
+  async function tabTo(target: Locator) {
+    await expect(target).toBeVisible();
+    for (let step = 0; step < 60; step++) {
+      if (
+        await target.evaluate((element) => element === document.activeElement)
+      )
+        break;
+      await page.keyboard.press('Tab');
+    }
+    await expect(target).toBeFocused();
+    expect(
+      await target.evaluate((element) => element.matches(':focus-visible')),
+    ).toBe(true);
+  }
+
+  const query = page.getByRole('textbox', { name: 'Visibility query' });
+  await tabTo(query);
+  await page.keyboard.insertText(`WorkflowId = '${probe.workflowId}'`);
+  await page.keyboard.press('Enter');
+  await expect(rows(page)).toHaveCount(1);
+  await tabTo(
+    rows(page).getByRole('link', { name: probe.workflowId, exact: true }),
+  );
+  await page.keyboard.press('Enter');
+  const hasExactRun = (url: URL) =>
+    url.pathname.split('/').includes(probe.runId);
+  await expect(page).toHaveURL(hasExactRun);
+  await expect(page.locator('[data-run-header]')).toContainText('Completed');
+
+  await tabTo(page.getByRole('link', { name: 'History', exact: true }));
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(
+    (url) => hasExactRun(url) && url.pathname.endsWith('/history'),
+  );
+  await expect(page.locator('[data-run-history]')).toContainText(
+    'Workflow execution completed',
+  );
 });
 
 test('[executions] starting a seeded workflow type from the dialog lists it by its workflow id', async ({
