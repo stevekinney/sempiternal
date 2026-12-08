@@ -278,6 +278,7 @@ for (const width of [375, 1280]) {
 }
 
 test('[namespaces] the phone review actions follow their visual order when tabbing', async ({
+  browserName,
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
@@ -292,7 +293,8 @@ test('[namespaces] the phone review actions follow their visual order when tabbi
   const apply = page.getByRole('button', {
     name: 'Apply plan: Delete namespace',
   });
-  await direct.press('Tab');
+  // WebKit's default keyboard settings use Option-Tab to include buttons.
+  await direct.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   await expect(apply).toBeFocused();
   const directBox = await direct.boundingBox();
   const applyBox = await apply.boundingBox();
