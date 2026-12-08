@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { once } from 'node:events';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -552,6 +559,94 @@ database: installed.sqlite
     rmSync(tokenFile);
   }
 });
+
+test(
+  'packed CLI leaves a busy port with its owner and cleans up on SIGTERM',
+  { timeout: 60_000 },
+  async () => {
+    assertNoGoOverride();
+    const scratch = mkdtempSync(join(project, 'installed-lifecycle-'));
+    const environment = {
+      ...process.env,
+      TMPDIR: scratch,
+      TEMP: scratch,
+      TMP: scratch,
+    };
+    const namespace = 'installed-lifecycle';
+    const child = spawn(
+      temporalCli,
+      ['server', 'start', '--port', '0', '--namespace', namespace],
+      {
+        cwd: project,
+        env: environment,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+    const closed = once(child, 'close');
+    void closed.catch(() => {});
+    const diagnostics: string[] = [];
+    child.stderr
+      .setEncoding('utf8')
+      .on('data', (chunk: string) => diagnostics.push(chunk));
+    try {
+      const ready = await waitForReady(child, diagnostics);
+      assert.deepEqual(ready.namespaces, [namespace]);
+      const directories = readdirSync(scratch);
+      const databases = directories.filter((entry) =>
+        entry.startsWith('temporal-local-'),
+      );
+      assert.equal(databases.length, 1);
+      assert.ok(existsSync(join(scratch, databases[0]!, 'temporal.sqlite')));
+
+      const { client, connection } = await clientAt(ready.address, namespace);
+      try {
+        const owned = await client.workflow.start('InstalledLifecycleProbe', {
+          workflowId: 'still-owned',
+          taskQueue: 'installed-lifecycle',
+        });
+        const port = ready.address.split(':').at(-1)!;
+        await assert.rejects(
+          promisify(execFile)(
+            temporalCli,
+            ['server', 'start', '--port', port],
+            {
+              cwd: project,
+              env: environment,
+              timeout: 10_000,
+            },
+          ),
+          (
+            error: Error & { code?: number; stdout?: string; stderr?: string },
+          ) => {
+            assert.equal(error.code, 1);
+            assert.equal(error.stdout, '');
+            assert.match(
+              error.stderr ?? '',
+              /reserve frontend port:.*address already in use/i,
+            );
+            return true;
+          },
+        );
+        assert.equal((await owned.describe()).status.name, 'RUNNING');
+        assert.deepEqual(readdirSync(scratch), directories);
+      } finally {
+        await connection.close();
+      }
+      assert.ok(child.kill('SIGTERM'));
+      assert.deepEqual(await closed, [0, null], diagnostics.join(''));
+      await waitForRefused(ready.address);
+      assert.deepEqual(readdirSync(scratch), []);
+    } finally {
+      if (child.exitCode === null && child.signalCode === null)
+        child.kill('SIGTERM');
+      try {
+        await closed;
+      } finally {
+        rmSync(scratch, { recursive: true, force: true });
+      }
+    }
+  },
+);
 
 test('installed temporal-web testing server seeds exact state and disposes cleanly', async () => {
   assertNoGoOverride();
