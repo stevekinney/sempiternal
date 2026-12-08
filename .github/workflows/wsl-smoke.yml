@@ -72,6 +72,10 @@ jobs:
           printf 'Kernel: %s\n' "$kernel"
           [[ "$kernel" == *microsoft-standard-WSL2* ]] || { echo 'Expected a WSL 2 kernel.' >&2; exit 1; }
 
+          # The pinned upstream Node binary links against libatomic on Linux x64.
+          apt-get update
+          apt-get install --yes --no-install-recommends libatomic1
+
           directory="$(mktemp -d)"
           trap 'rm -rf "$directory"' EXIT
           mkdir -p "$directory/node" "$directory/packages/temporal-web" "$directory/tooling"
