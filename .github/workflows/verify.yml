@@ -30,6 +30,7 @@ jobs:
           pnpm test:postgresql
       - run: pnpm test:parity
       - run: pnpm test:compatibility
+      - run: pnpm test:sdk-extension
       - name: Verify Temporal operator evaluation and report
         shell: bash
         run: |
