@@ -36,17 +36,14 @@ const archives = packages.map((name) => ({
 
 const publishOptions = ['--ignore-scripts', '--registry', registry];
 for (const { name, path } of archives) {
-  const result = JSON.parse(
-    execFileSync(
-      'npm',
-      ['publish', path, ...publishOptions, '--dry-run', '--json'],
-      {
-        encoding: 'utf8',
-      },
-    ),
+  const manifest = JSON.parse(
+    execFileSync('tar', ['-xOzf', path, 'package/package.json'], {
+      encoding: 'utf8',
+    }),
   );
-  assert.equal(result.name, name);
-  assert.equal(result.version, version);
+  assert.equal(manifest.name, name, `Package name in ${path}`);
+  assert.equal(manifest.version, version, `Package version in ${path}`);
+  execFileSync('npm', ['publish', path, ...publishOptions, '--dry-run', '--json']);
   console.log(`Verified tarball ${name}@${version}`);
 }
 
