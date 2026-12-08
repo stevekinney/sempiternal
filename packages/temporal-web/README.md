@@ -412,6 +412,12 @@ Use the executor with `createHttpHandler` and supply your host's authentication 
 
 For `doctor`, bind the diagnostic callback to the authorized connection's configuration. Its public input supplies the namespace, and the host supplies credentials and network destinations. For host management, configure named presets and grant access using the operation's authorization action. Treat replay inputs, executable paths, and credential locations as host configuration. Use a separate controller or authorization callback when different users own different presets.
 
+### Native Activity observations
+
+Use `createNativeSemanticProducer` in a Node Worker or Activity host. Capture is disabled by default. Pass `capture: 'metadata'` and a synchronous `accept` callback to opt in. Supply registered operation names and opaque identifiers, and keep application inputs, outputs, and secrets out of those fields.
+
+Call `nativeSemanticActivityIdentity` with the configured connection ID and the SDK Activity context to correlate the Workflow execution, operation, and attempt. Activities without a Workflow execution return no identity. Call `observe` with a `NativeSemanticObservation` to report model, tool, approval, or artifact metadata. The callback receives a validated `SemanticEvent`. Check the `SemanticCaptureResult` for disabled capture, invalid metadata, or a dropped event.
+
 ### Optional capacity adapters
 
 `TaskQueueTelemetry` receives the exact queue, task type, time window, and call context. Return a source and observation time within that window, plus any measured values for schedule-to-start latency, slots, CPU, memory, Activity execution, and downstream latency. Ratios run from 0 to 1 and latencies use milliseconds. Return `undefined` when the source has no observation. Optional `limits` let the report compare measurements with your own targets. Read authorization applies independently to the telemetry operation.
