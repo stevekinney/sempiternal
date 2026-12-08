@@ -71,7 +71,9 @@ export function writeBrowserTestProfile(path: string): string {
 }
 
 export function liveTemporalAddress(): string {
-  return testAddress(readProfiles(liveProfilePath).profiles.live.address);
+  const live = readProfiles(liveProfilePath).profiles.live;
+  if (!live) throw new Error('The test profile file has no live profile.');
+  return testAddress(live.address);
 }
 
 export function liveTemporalPort(): number {

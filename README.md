@@ -53,7 +53,7 @@ Use `--scenario approval` in standard to verify registered application messages 
 
 ### Concurrent worktrees
 
-Run the setup commands from each checkout so builds, fixtures and test data stay with that checkout. To run `pnpm verify` or `pnpm test:browser` at the same time, give each checkout a different browser port offset.
+Run the setup commands from each checkout so builds, fixtures and test data stay with that checkout. To run `pnpm verify` or `pnpm test:browser` at the same time, give each checkout a browser port offset with no overlapping ports.
 
 ```sh
 # In the first worktree
