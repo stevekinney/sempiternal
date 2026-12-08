@@ -68,15 +68,19 @@ export function orderedFindings(row: DiagnosisRow): DiagnosisFinding[] {
     .map(({ finding }) => finding);
 }
 
-/** `3 to act on, 1 for context`. */
+/** `3 findings to investigate, 1 informational finding`. */
 export function findingCounts(row: DiagnosisRow): string {
   const found = row.findings.map((finding) => findingTone[finding.code]);
   const attention = found.filter((tone) => tone !== 'neutral').length;
   const context = found.length - attention;
   return (
     [
-      attention > 0 ? `${attention} to act on` : '',
-      context > 0 ? `${context} for context` : '',
+      attention > 0
+        ? `${attention} ${attention === 1 ? 'finding' : 'findings'} to investigate`
+        : '',
+      context > 0
+        ? `${context} informational ${context === 1 ? 'finding' : 'findings'}`
+        : '',
     ]
       .filter(Boolean)
       .join(', ') || 'No findings'

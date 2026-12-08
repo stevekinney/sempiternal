@@ -55,6 +55,9 @@
   .kind {
     display: none;
   }
+  .key:not(.plain) {
+    padding: var(--cinder-ring-width);
+  }
   .identity {
     display: grid;
     justify-items: start;
@@ -106,9 +109,7 @@
     .title code {
       font-size: 0.9em;
     }
-    /* A worker's key is one string with no spaces, longer than a phone's card has room for, so in a
-       card it breaks where the line ends instead of running past the card's edge. The table keeps it
-       on one line. An identity never breaks, under a key or in its place. */
+    /* A worker key can be longer than the value column. The table keeps it on one line. */
     .key:not([data-key-identity]) code {
       white-space: normal;
       overflow-wrap: anywhere;
@@ -129,10 +130,27 @@
       align-items: flex-start;
       padding-block: calc((var(--fit-field-band, 1lh) - 1lh) / 2);
     }
+    .key:not(.plain) {
+      padding-block: max(
+        var(--cinder-ring-width),
+        calc((var(--fit-field-band, 1lh) - 1lh) / 2)
+      );
+      padding-inline: 0;
+    }
     /* A key with no link is a bare `code` in a smaller face. As a flex item it would take a shorter
        line of its own and sit above its label's baseline; in a block it sits on the row's line. */
     .key.plain {
       display: block;
+    }
+  }
+  @container cinder-table (width < 16rem) {
+    /* Give identifiers the full row when there is little room at enlarged text sizes. */
+    .title {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .title code {
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
   }
 </style>

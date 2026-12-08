@@ -285,7 +285,7 @@
   }
   /* When the header has less room in text units, the scope gets a full row. The taller header
      scrolls with the page so enlarged controls leave room for the content. */
-  @container app-shell (inline-size < 20rem) {
+  @container app-shell (inline-size < 22.25rem) {
     .top {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;

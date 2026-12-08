@@ -2,7 +2,7 @@
   // The queue at a glance: one headline from what the server reported, then the backlog, the age of
   // the oldest task, the rates and the pollers. Anything the server did not report says so, in
   // words, and is never drawn as zero.
-  import { Spotlight, Text } from '@lostgradient/cinder';
+  import { Link, Spotlight, Text } from '@lostgradient/cinder';
   import {
     absent,
     statusTone,
@@ -39,7 +39,12 @@
       </div>
     {/each}
   </dl>
-  <Text variant="caption" as="p">Approximate, as the server reports it.</Text>
+  <div class="summary-footer">
+    <Text variant="caption" as="p">Approximate, as the server reports it.</Text>
+    <Link href="#queue-diagnosis" underline="always" touchTarget>
+      Diagnose capacity
+    </Link>
+  </div>
 </div>
 
 <style>
@@ -55,6 +60,12 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--cinder-space-4);
+  }
+  .summary-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cinder-space-2) var(--cinder-space-4);
   }
   @container queue-figures (min-width: 623px) {
     .figures {

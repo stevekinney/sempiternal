@@ -13,9 +13,9 @@ export type Metrics = Extract<
 
 export const longestWindowSeconds = 60;
 export const windowOptions = [
-  { value: '10', label: 'Last 10 seconds' },
-  { value: '30', label: 'Last 30 seconds' },
-  { value: '60', label: 'Last 60 seconds, the longest' },
+  { value: '10', label: '10 seconds' },
+  { value: '30', label: '30 seconds' },
+  { value: '60', label: '60 seconds' },
 ] as const;
 
 /** The window ending at `to`, never longer than 60 seconds, whatever was asked for. */

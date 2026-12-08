@@ -84,7 +84,7 @@ test('[task-queue] a live queue shows the pollers of the worker that polls it, a
     // `temporal-ui-live-setup.ts`), so the ceiling covers that and one poll interval.
     await expect.poll(pollers, { timeout: 15_000, intervals: [500] }).toBe(0);
     await reload(page);
-    await page.getByRole('button', { name: 'Diagnose this queue' }).click();
+    await page.getByRole('button', { name: 'Run diagnosis' }).click();
     // The diagnosis reads the queue's pollers and its worker registry, which answers once the
     // server has dropped the stopped poller; the same ceiling as the poll above.
     await expect(

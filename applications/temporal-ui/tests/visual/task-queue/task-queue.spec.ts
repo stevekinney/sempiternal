@@ -60,7 +60,7 @@ const diagnose = async (page: Page, two = false) => {
       .fill('1000');
     await page.keyboard.press('Tab');
   }
-  await page.getByRole('button', { name: 'Diagnose this queue' }).click();
+  await page.getByRole('button', { name: 'Run diagnosis' }).click();
   await expect(page.locator('[data-diagnosis-row]').first()).toBeVisible();
   await scrollPage(page, 'top');
 };
@@ -150,7 +150,7 @@ defineVisualChecks({
   path: `${base}/orders/workflow`,
   fixture: withHandlers({ queues, scenario: 'failed' }),
   ready: async (page) => {
-    await page.getByRole('button', { name: 'Diagnose this queue' }).click();
+    await page.getByRole('button', { name: 'Run diagnosis' }).click();
     await expect(page.getByText('The diagnosis did not finish')).toBeVisible();
     await scrollPage(page, 'top');
   },

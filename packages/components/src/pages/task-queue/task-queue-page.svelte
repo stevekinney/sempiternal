@@ -401,7 +401,12 @@
         onretry={() => void pollers.refresh().catch(() => undefined)}
       />
 
-      <Section title="Diagnose capacity" level={2}>
+      <Section
+        id="queue-diagnosis"
+        title="Diagnose capacity"
+        level={2}
+        tabindex={-1}
+      >
         {#if type !== undefined}
           <QueueDiagnosis {taskQueue} pageTaskType={type} />
         {/if}
@@ -515,9 +520,7 @@
      1101px, so a column as narrow as a phone's sits on a 1200px screen. The column is the container,
      and each block's height changes at the width where the loaded block's content wraps: the four
      figures need 623px, the pollers table stacks below 640px (Cinder's own width for it), and the
-     telemetry's controls and the diagnosis's fields wrap at the widths below. Measured once, in a
-     mouse and a touch pointer, before the controls shared a row with their buttons again; the two
-     sections' heights are checked by looking at the loaded page against the placeholder. */
+     telemetry's controls and the diagnosis's fields wrap at the widths below. */
   .hold-content {
     container: queue-content / inline-size;
   }
@@ -529,10 +532,10 @@
     block-size: 36px;
   }
   .hold-pollers {
-    block-size: 338px;
+    block-size: 296px;
   }
   .hold-section-0 {
-    block-size: 215px;
+    block-size: 223px;
   }
   .hold-section-1 {
     block-size: 271px;
@@ -556,12 +559,17 @@
   }
   @container queue-content (min-width: 375px) {
     .hold-section-0 {
-      block-size: 221px;
+      block-size: 227px;
     }
   }
   @container queue-content (min-width: 383px) {
     .hold-section-2 {
       block-size: 197px;
+    }
+  }
+  @container queue-content (min-width: 417px) {
+    .hold-section-0 {
+      block-size: 175px;
     }
   }
   @container queue-content (min-width: 463px) {
@@ -574,43 +582,48 @@
       block-size: 185px;
     }
   }
-  @container queue-content (min-width: 613px) {
-    .hold-section-0 {
-      block-size: 142px;
-    }
-  }
   @container queue-content (min-width: 623px) {
     .hold-stats {
       block-size: 146px;
     }
   }
+  @container queue-content (min-width: 624px) {
+    .hold-section-0 {
+      block-size: 146px;
+    }
+  }
+  @container queue-content (width < 640px) {
+    .hold-poller .hold-term {
+      grid-template-columns: 6.5rem minmax(0, 1fr);
+      align-items: center;
+    }
+  }
   @container queue-content (min-width: 640px) {
     .hold-pollers {
-      block-size: 181px;
+      block-size: 212px;
     }
     .hold-poller {
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: var(--cinder-space-4);
     }
   }
+  @container queue-content (min-width: 817px) {
+    .hold-section-0 {
+      block-size: 94px;
+    }
+  }
   /* Under a touch the controls of each section are a finger tall, and a stacked poller's links with them. */
   @media (pointer: coarse) {
-    .hold-pollers {
-      block-size: 387px;
-    }
-    .hold-section-0 {
-      block-size: 227px;
+    @container queue-content (width < 640px) {
+      .hold-pollers {
+        block-size: 344px;
+      }
     }
     .hold-section-1 {
       block-size: 303px;
     }
     .hold-section-2 {
       block-size: 231px;
-    }
-    @container queue-content (min-width: 375px) {
-      .hold-section-0 {
-        block-size: 221px;
-      }
     }
     @container queue-content (min-width: 383px) {
       .hold-section-2 {
@@ -625,27 +638,6 @@
     @container queue-content (min-width: 527px) {
       .hold-section-1 {
         block-size: 201px;
-      }
-    }
-    @container queue-content (min-width: 607px) {
-      .hold-pollers {
-        block-size: 443px;
-      }
-    }
-    /* From 900px of screen a stacked poller is as tall as it is from 607px of column, whatever the column. */
-    @media (min-width: 900px) {
-      .hold-pollers {
-        block-size: 443px;
-      }
-    }
-    @container queue-content (min-width: 613px) {
-      .hold-section-0 {
-        block-size: 142px;
-      }
-    }
-    @container queue-content (min-width: 640px) {
-      .hold-pollers {
-        block-size: 181px;
       }
     }
   }
