@@ -418,6 +418,12 @@ Use `createNativeSemanticProducer` in a Node Worker or Activity host. Capture is
 
 Call `nativeSemanticActivityIdentity` with the configured connection ID and the SDK Activity context to correlate the Workflow execution, operation, and attempt. Activities without a Workflow execution return no identity. Call `observe` with a `NativeSemanticObservation` to report model, tool, approval, or artifact metadata. The callback receives a validated `SemanticEvent`. Check the `SemanticCaptureResult` for disabled capture, invalid metadata, or a dropped event.
 
+### Export native observations
+
+Create a Worker-side `createNativeSemanticTransport` with an HTTPS endpoint and a bearer credential issued for the producer. Pass its synchronous `accept` callback to the producer, then call `flush` from the Worker host to send one bounded batch. Keep the exporter and its credentials outside Workflow code. The receiver should acknowledge events only after durable acceptance.
+
+Monitor the transport's `SemanticTransportLoss` notifications for invalid or oversize observations, a full queue, a rejected batch, or exhausted retries. The queue lives in Worker memory. The transport retries the same request body and event IDs if the acknowledgement is lost.
+
 ### Optional capacity adapters
 
 `TaskQueueTelemetry` receives the exact queue, task type, time window, and call context. Return a source and observation time within that window, plus any measured values for schedule-to-start latency, slots, CPU, memory, Activity execution, and downstream latency. Ratios run from 0 to 1 and latencies use milliseconds. Return `undefined` when the source has no observation. Optional `limits` let the report compare measurements with your own targets. Read authorization applies independently to the telemetry operation.
