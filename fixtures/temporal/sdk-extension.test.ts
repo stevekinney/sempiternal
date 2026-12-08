@@ -5,6 +5,11 @@ import { activityInfo } from '@temporalio/activity';
 import { Client, Connection, WorkflowNotFoundError } from '@temporalio/client';
 import type { PayloadCodec } from '@temporalio/common';
 import {
+  createNativeSemanticProducer,
+  nativeSemanticActivityIdentity,
+  type SemanticEvent,
+} from 'temporal-web/server';
+import {
   NativeConnection,
   Worker,
   type WorkerPlugin,
@@ -27,6 +32,7 @@ test(
     const starts: string[] = [];
     const activityAttempts: number[] = [];
     const applicationRuns: string[] = [];
+    const captured: SemanticEvent[] = [];
     const workflowRuns: string[] = [];
     const replayFlags: boolean[] = [];
     let outages = 0;
@@ -98,19 +104,34 @@ test(
         return next(worker);
       },
     };
-    function exportObservation(runId: string) {
-      if (!exporterAvailable) throw new Error('destination unavailable');
-      applicationRuns.push(runId);
-    }
+    const producer = createNativeSemanticProducer({
+      capture: 'metadata',
+      accept(event) {
+        if (!exporterAvailable) throw new Error('destination unavailable');
+        const execution = event.identity.execution;
+        assert.ok(execution);
+        applicationRuns.push(execution.reference.runId);
+        captured.push(event);
+        return true;
+      },
+    });
     async function report(value: number): Promise<number> {
-      const execution = activityInfo().workflowExecution;
-      assert.ok(execution, 'the fixture activity belongs to a Workflow run');
-      const { runId } = execution;
-      try {
-        exportObservation(runId);
-      } catch {
-        outages++;
-      }
+      const identity = nativeSemanticActivityIdentity(
+        'fixture',
+        activityInfo(),
+      );
+      assert.ok(identity?.operation);
+      const observation = {
+        kind: 'tool',
+        identity,
+        observationId: identity.operation.id,
+        observation: {
+          name: 'report',
+          outcome: 'succeeded',
+          arguments: [value],
+        },
+      } as const;
+      if (producer.observe(observation) === 'dropped') outages++;
       return value * 2;
     }
 
@@ -208,6 +229,11 @@ test(
         ]);
         assert.deepEqual(activityAttempts, [1, 1]);
         assert.deepEqual(applicationRuns, [healthyRunId]);
+        assert.equal(captured.length, 1);
+        assert.deepEqual(captured[0]?.observation, {
+          name: 'report',
+          outcome: 'succeeded',
+        });
         assert.equal(outages, 1);
         assert.deepEqual(workflowRuns, [healthyRunId, outageRunId]);
         assert.deepEqual(replayFlags, [false, false]);
@@ -223,6 +249,7 @@ test(
         assert.deepEqual(workflowRuns, [healthyRunId, outageRunId]);
         assert.deepEqual(activityAttempts, [1, 1]);
         assert.deepEqual(applicationRuns, [healthyRunId]);
+        assert.equal(captured.length, 1);
         assert.ok(
           decodedPayloads > alreadyDecoded,
           'replay decodes recorded payloads',
