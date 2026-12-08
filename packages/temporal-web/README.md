@@ -2,7 +2,7 @@
 
 `temporal-web` lets an application expose a scoped subset of self-hosted Temporal to browser clients. The core defines operation schemas and normalization. Your server owns the official SDK client, authorization, and the operations it installs. Use Node for the server entry point. The browser can use the root, HTTP, and codec entry points.
 
-Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. Install `temporal-cli` for the `sempiternal` command or `temporal-mcp` for the standalone STDIO server. The integration fixtures use Node 26.13.1, the Temporal TypeScript SDK 1.26.0, and Temporal Server 1.32.2. [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
+Install the local archive with `pnpm add ./temporal-web-0.1.0.tgz`. Install `temporal-cli` for the `sempiternal` command or `temporal-mcp` for the standalone STDIO server. The integration fixtures use Node 26.13.1, the Temporal TypeScript SDK 1.26.0, and Temporal Server 1.32.3. [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
 
 ## `temporal-web`
 
@@ -411,6 +411,18 @@ Configure a server preset on the trusted Node host with `createLocalOperatorHost
 Use the executor with `createHttpHandler` and supply your host's authentication and authorization policy. Mount `createMcpHttpHandler` from `temporal-mcp` at `/mcp` to expose the same authorized operations to remote MCP clients. [MCP gateway setup](../temporal-mcp/README.md#streamable-http) The same registry backs the installed `sempiternal` command and STDIO MCP. Use `sempiternal --help` for options and `sempiternal schema` for the operation catalog. A trusted `--module` default export receives `{ client, namespace, scope, identity }` and returns `TemporalOperatorOptions` or a promise for those options. See the [operator command examples](../../cli/README.md#shared-operator-commands).
 
 For `doctor`, bind the diagnostic callback to the authorized connection's configuration. Its public input supplies the namespace, and the host supplies credentials and network destinations. For host management, configure named presets and grant access using the operation's authorization action. Treat replay inputs, executable paths, and credential locations as host configuration. Use a separate controller or authorization callback when different users own different presets.
+
+### Native Activity observations
+
+Use `createNativeSemanticProducer` in a Node Worker or Activity host. Capture is disabled by default. Pass `capture: 'metadata'` and a synchronous `accept` callback to opt in. Supply registered operation names and opaque identifiers, and keep application inputs, outputs, and secrets out of those fields.
+
+Call `nativeSemanticActivityIdentity` with the configured connection ID and the SDK Activity context to correlate the Workflow execution, operation, and attempt. Activities without a Workflow execution return no identity. Call `observe` with a `NativeSemanticObservation` to report model, tool, approval, or artifact metadata. The callback receives a validated `SemanticEvent`. Check the `SemanticCaptureResult` for disabled capture, invalid metadata, or a dropped event.
+
+### Export native observations
+
+Create a Worker-side `createNativeSemanticTransport` with an HTTPS endpoint and a bearer credential issued for the producer. Pass its synchronous `accept` callback to the producer, then call `flush` from the Worker host to send one bounded batch. Keep the exporter and its credentials outside Workflow code. The receiver should acknowledge events only after durable acceptance.
+
+Monitor the transport's `SemanticTransportLoss` notifications for invalid or oversize observations, a full queue, a rejected batch, or exhausted retries. The queue lives in Worker memory. The transport retries the same request body and event IDs if the acknowledgement is lost.
 
 ### Optional capacity adapters
 

@@ -5,12 +5,13 @@
   "scripts": {
     "seed": "tsx fixture.ts seed",
     "verify": "tsx fixture.ts verify",
-    "test:unit": "tsx --test agent-evaluation-runner.test.ts",
+    "test:unit": "tsx --test agent-evaluation-runner.test.ts benchmark/runner.test.ts",
     "test:saved": "tsx --test saved-fixture.test.ts",
     "test:temporal": "tsx fixture.ts test",
     "test:oidc": "tsx oidc-authentication.ts",
     "test:service-auth": "tsx service-authentication.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "benchmark": "tsx benchmark/main.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.1.6",

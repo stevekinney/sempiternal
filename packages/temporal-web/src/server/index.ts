@@ -82,3 +82,14 @@ export {
 
 export type { TaskQueueTelemetry } from './task-queue-diagnosis.js';
 export type { WorkerFleetAdapter } from './worker-fleet.js';
+export {
+  createNativeSemanticProducer,
+  nativeSemanticActivityIdentity,
+  type NativeSemanticObservation,
+  type SemanticCaptureResult,
+  type SemanticEvent,
+} from './semantic-producer.js';
+export {
+  createNativeSemanticTransport,
+  type SemanticTransportLoss,
+} from './semantic-transport.js';

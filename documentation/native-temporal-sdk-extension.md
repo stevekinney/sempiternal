@@ -19,3 +19,75 @@ The [test](../fixtures/temporal/sdk-extension.test.ts) starts a real Temporal se
 The experiment treats observations as best effort and counts simulated export failures without changing Workflow results. It uses no network exporter inside Workflow code. Durable acknowledgement, buffering, deduplication and privacy policy belong to the event and transport contracts.
 
 The proposed initial composition is an explicit wrapper for application semantics with optional client and Activity interceptors for lifecycle context. Whether to expose an experimental SDK plugin as a public convenience API is an owner choice. Keep data capture and export opt-in.
+
+## Configure a Worker-side producer
+
+Add the `temporal-web` version that includes native semantic instrumentation to your Worker project. Use the same `@temporalio/activity` version as the rest of your Temporal TypeScript SDK dependencies. Import the Node entry point, `temporal-web/server`, from the Worker process. Start with the executable example in [the SDK fixture](../fixtures/temporal/sdk-extension.test.ts). It starts a local Temporal server and uses a test collector to verify a lost acknowledgement and offline replay.
+
+Construct the exporter during Worker setup with the authorized HTTPS ingest endpoint and a bearer credential. Connect the producer to the exporter's synchronous `accept` callback. Call `flush` from the Worker host's scheduler so the Activity can return without waiting for a network response. Each call drains at most one batch.
+
+```ts
+import { activityInfo } from '@temporalio/activity';
+import {
+  createNativeSemanticProducer,
+  createNativeSemanticTransport,
+  nativeSemanticActivityIdentity,
+} from 'temporal-web/server';
+
+export function makeActivities(ingest?: { endpoint: string; token: string }) {
+  const transport = ingest
+    ? createNativeSemanticTransport({
+        ...ingest,
+        onLoss(reason, count) {
+          console.warn('Semantic telemetry dropped', { reason, count });
+        },
+      })
+    : undefined;
+  const producer = transport
+    ? createNativeSemanticProducer({
+        capture: 'metadata',
+        accept: transport.accept,
+      })
+    : createNativeSemanticProducer();
+
+  return {
+    activities: {
+      async report(value: number) {
+        const result = value * 2;
+        if (transport) {
+          const identity = nativeSemanticActivityIdentity(
+            'primary',
+            activityInfo(),
+          );
+          if (identity?.attempt) {
+            producer.observe({
+              kind: 'tool',
+              identity,
+              observationId: identity.attempt.id,
+              observation: { name: 'report', outcome: 'succeeded' },
+            });
+          }
+        }
+        return result;
+      },
+    },
+    flush: () => transport?.flush(),
+  };
+}
+```
+
+Omit the ingest configuration to keep capture disabled. The producer uses registered names and opaque identifiers supplied by the application. The wrapper passes only approved metadata to the producer. The transport keeps queued events in Worker memory, with room for at most 128 events and 512 KiB of serialized event data. Each request carries at most 64 events and 256 KiB. Use a v1 ingest receiver that acknowledges a batch only after durable acceptance.
+
+## Measure capture overhead
+
+Run `pnpm bench:semantic-capture` using the pinned Node version. The benchmark warms each path and rotates the sample order. It measures one sample application operation with capture absent, disabled, and enabled with an in-memory receiver. Results report a median and an interquartile range in nanoseconds per operation. The measurement covers local capture and validation ahead of network delivery.
+
+One macOS ARM64 run on Node `26.13.1` used seven samples of 20,000 operations per path.
+
+| Path                                        | Median  | Middle 50%   |
+| ------------------------------------------- | ------- | ------------ |
+| Application operation without capture       | 0.69 µs | 0.60–0.92 µs |
+| Application operation with capture disabled | 0.84 µs | 0.59–1.32 µs |
+| Application operation with metadata capture | 7.86 µs | 6.39–8.35 µs |
+
+A repeat on the same platform and Node version measured 0.55 µs without capture (0.51–0.72 µs), 0.55 µs with capture disabled (0.50–0.73 µs), and 4.99 µs with metadata capture (4.95–5.11 µs). The disabled and uninstrumented ranges overlapped in both runs. Enabled capture added 4.4–7.2 µs to the median across the two runs. Use the same benchmark on your Worker host to measure its local capture cost.
