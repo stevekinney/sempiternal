@@ -230,7 +230,7 @@ describe('PlanReview', () => {
     );
   });
 
-  test('the actions share one line, and stack with the primary on top only below 22rem', async () => {
+  test('the actions share one line and stack in reading order below 22rem', async () => {
     const { transport } = inMemoryTransport();
     const direct = { dispatch: 'direct' as const, run: async () => ({}) };
     for (const width of [1280, 390]) {
@@ -260,7 +260,7 @@ describe('PlanReview', () => {
       .getByRole('button', { name: 'Run it directly' })
       .element()
       .getBoundingClientRect();
-    expect(apply.bottom).toBeLessThanOrEqual(directRect.top);
+    expect(directRect.bottom).toBeLessThanOrEqual(apply.top);
   });
 
   test('the review is a drawer: a non-modal panel at 900px and wider, a modal sheet below', async () => {
