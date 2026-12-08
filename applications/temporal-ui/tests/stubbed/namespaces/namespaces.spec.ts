@@ -277,6 +277,28 @@ for (const width of [375, 1280]) {
   });
 }
 
+test('[namespaces] the phone review actions follow their visual order when tabbing', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await open(
+    page,
+    planHandlers(() => ({ data: { outcome: 'accepted', observation: {} } })),
+  );
+  await page
+    .getByRole('button', { name: 'Review delete of lab' })
+    .press('Enter');
+  const direct = page.getByRole('button', { name: 'Run it directly' });
+  const apply = page.getByRole('button', {
+    name: 'Apply plan: Delete namespace',
+  });
+  await direct.press('Tab');
+  await expect(apply).toBeFocused();
+  const directBox = await direct.boundingBox();
+  const applyBox = await apply.boundingBox();
+  expect(directBox?.y ?? Infinity).toBeLessThan(applyBox?.y ?? -Infinity);
+});
+
 test('[namespaces] a deletion plan that expired before apply says so and is never sent', async ({
   page,
 }) => {

@@ -709,7 +709,8 @@
   }
   @media (max-width: 22rem) {
     .actions {
-      flex-direction: column-reverse;
+      /* Stack in reading order so Tab follows the same path as the eye. */
+      flex-direction: column;
       align-items: stretch;
     }
   }
