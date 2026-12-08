@@ -49,6 +49,19 @@ async function openDialog(page: Page) {
   await expect(dialog(page)).toBeVisible();
 }
 
+test('[executions] Escape returns focus to the start workflow button', async ({
+  page,
+}) => {
+  await open(page, { ...searchPages([orders(5)]), ...manifestHandler() });
+  const opener = page.getByRole('button', { name: 'Start workflow' });
+  await opener.press('Enter');
+  await expect(dialog(page)).toBeVisible();
+  await expect(dialog(page).getByLabel('Workflow type')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toBeHidden();
+  await expect(opener).toBeFocused();
+});
+
 test('[executions] the start form is typed from application.describe: types, queues and one field per argument', async ({
   page,
 }) => {

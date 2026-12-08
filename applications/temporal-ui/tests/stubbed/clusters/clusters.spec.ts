@@ -264,7 +264,7 @@ test('[clusters] a refused list renders the not-authorized reason', async ({
     }),
   });
   await expect(
-    page.getByText('You are not allowed to do this here'),
+    page.getByText('Your account cannot run this action'),
   ).toBeVisible();
 });
 

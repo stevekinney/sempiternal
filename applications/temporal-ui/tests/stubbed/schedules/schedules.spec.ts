@@ -144,7 +144,7 @@ test('[schedules] a refused list renders the not-authorized reason, and a list t
     }),
   });
   await expect(
-    page.getByText('You are not allowed to do this here'),
+    page.getByText('Your account cannot run this action'),
   ).toBeVisible();
   await open(page, {
     ...scheduleHandlers(),
@@ -910,7 +910,7 @@ test('[schedules] an action the host holds back renders its reason and stays dis
     detail('nightly-reconcile'),
   );
   await expect(
-    page.getByText('You are not allowed to do this here'),
+    page.getByText('Your account cannot run this action'),
   ).toBeVisible();
   for (const name of ['Trigger now', 'Pause', 'Backfill'])
     await expect(page.getByRole('button', { name })).toBeDisabled();
@@ -984,7 +984,7 @@ test('[schedules] a schedule Temporal does not list says so, and a refused read 
     detail('nightly-reconcile'),
   );
   await expect(
-    page.getByText('You are not allowed to do this here'),
+    page.getByText('Your account cannot run this action'),
   ).toBeVisible();
 });
 

@@ -126,9 +126,6 @@
     if (autoPrepare) void planning.prepare();
     return () => planning.dispose();
   });
-  $effect(() => {
-    if (!open) onclose?.(planning.stage === 'applied');
-  });
   // A sheet covers the page and leaves no room to keep; a panel beside the list does.
   $effect(() => (sheet.current ? undefined : holdReviewPanel()));
 
@@ -259,6 +256,7 @@
 
 <Drawer
   bind:open
+  onExitComplete={() => onclose?.(planning.stage === 'applied')}
   title={`${copy.title} ${copy.resource}`.trim()}
   ariaLabelledby="review-title"
   placement={sheet.current ? 'bottom' : 'right'}

@@ -153,7 +153,7 @@ describe('[clusters] list', () => {
     });
     const view = await screen;
     await expect
-      .element(view.getByText('You are not allowed to do this here'))
+      .element(view.getByText('Your account cannot run this action'))
       .toBeVisible();
   });
 

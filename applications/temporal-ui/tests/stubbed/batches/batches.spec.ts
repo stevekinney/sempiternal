@@ -190,7 +190,7 @@ test('[batches] a refused list renders the not-authorized reason, and a list tha
     }),
   });
   await expect(
-    page.getByText('You are not allowed to do this here'),
+    page.getByText('Your account cannot run this action'),
   ).toBeVisible();
   await open(page, {
     ...batchHandlers(),
@@ -955,7 +955,7 @@ test('[batches] a host that refuses starting a batch holds the opener back and s
     'connection.capabilities': capabilities({ authorization: 'forbidden' }),
   });
   await expect(
-    page.getByText('You are not allowed to do this here'),
+    page.getByText('Your account cannot run this action'),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Start a batch' }),

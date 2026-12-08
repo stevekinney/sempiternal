@@ -124,7 +124,7 @@ const bands: { state: string; handlers: StubHandlers; text: string }[] = [
         },
       }),
     },
-    text: 'You are not allowed to do this here',
+    text: 'Your account cannot run this action',
   },
   {
     state: 'partway',

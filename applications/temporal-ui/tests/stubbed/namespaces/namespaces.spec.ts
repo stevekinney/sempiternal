@@ -245,6 +245,38 @@ test('[namespaces] a namespace being deleted shows Already deleting and no actio
   ).toBeVisible();
 });
 
+for (const width of [375, 1280]) {
+  test(`[namespaces] closing a review restores the keyboard opener at ${width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await open(
+      page,
+      planHandlers(() => ({ data: { outcome: 'accepted', observation: {} } })),
+    );
+    const opener = page.getByRole('button', { name: 'Review delete of lab' });
+    await opener.press('Enter');
+    const close = page.getByRole('button', { name: 'Close review' });
+    await expect(close).toBeVisible();
+    await close.focus();
+    await page.keyboard.press('Escape');
+    await expect(close).toBeHidden();
+    await expect(opener).toBeFocused();
+    await expect
+      .poll(() =>
+        opener.evaluate((button) => {
+          const { x, y, width, height, bottom } =
+            button.getBoundingClientRect();
+          const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+          return (
+            button.contains(hit) && Math.round(bottom) <= window.innerHeight
+          );
+        }),
+      )
+      .toBe(true);
+  });
+}
+
 test('[namespaces] a deletion plan that expired before apply says so and is never sent', async ({
   page,
 }) => {
@@ -385,7 +417,7 @@ test('[namespaces] an action held back by a capability result is disabled and gi
     ),
   );
   await expect(
-    page.getByText('You are not allowed to do this here'),
+    page.getByText('Your account cannot run this action'),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Review delete of orders' }),
@@ -399,6 +431,9 @@ test('[namespaces] an action held back by a capability result is disabled and gi
   await expect(
     reason.locator('[data-capability-call="namespace.delete"]'),
   ).toHaveText('namespace.delete');
+  await expect(reason).toContainText(
+    'Ask the connection administrator for access to this action.',
+  );
   await expect(reason).not.toContainText(/checked \d/);
   await expect(page.getByText('Applies to: orders.')).toBeVisible();
 });
@@ -411,7 +446,7 @@ test('[namespaces] a plan-only host keeps the review open and says every apply s
     capabilityHandler(() => ({ dispatch: 'review-plan-required' })),
   );
   await expect(
-    page.getByText('This host sends it only from a reviewed plan'),
+    page.getByText('Run this action from a reviewed plan'),
   ).toBeVisible();
   await expect(page.getByText('Nothing here is held back')).toHaveCount(0);
   await expect(

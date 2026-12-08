@@ -223,7 +223,7 @@ describe('namespaces page', () => {
     const screen = await render(NamespacesHost, { transport });
     await expect
       .poll(() => bodyText())
-      .toContain('You are not allowed to do this here');
+      .toContain('Your account cannot run this action');
     const held = screen
       .getByRole('button', { name: 'Review delete of orders' })
       .element() as HTMLButtonElement;
@@ -241,7 +241,7 @@ describe('namespaces page', () => {
     const screen = await render(NamespacesHost, { transport });
     await expect
       .poll(() => bodyText())
-      .toContain('This host sends it only from a reviewed plan');
+      .toContain('Run this action from a reviewed plan');
     expect(bodyText()).not.toContain('Nothing here is held back');
     const button = screen
       .getByRole('button', { name: 'Review delete of default' })

@@ -12,7 +12,7 @@ test('[clusters] the live profile does not permit cluster operations, so the pag
     page.getByRole('heading', { level: 1, name: 'Clusters' }),
   ).toBeVisible();
   await expect(
-    page.getByText('You are not allowed to do this here'),
+    page.getByText('Your account cannot run this action'),
   ).toBeVisible();
   await expect(page.getByRole('table')).toHaveCount(0);
   await expect(
