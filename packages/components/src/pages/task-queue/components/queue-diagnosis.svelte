@@ -588,12 +588,15 @@
   /* The task types fall back to a Select when the strip does not fit, and Cinder keeps the strip
      in the document as an absolutely positioned, hidden measurer as wide as its segments. On a
      phone, with a wider font than the one the page was drawn in, that box is wider than the page
-     and would scroll it sideways, so this field holds it (4px of room keeps the focus ring). Only
-     this field clips: a button's touch area reaches past its box and must not be cut. */
+     and would scroll it sideways. Clip the measurer and leave room for the focus ring and the
+     Select's extended touch target. */
   .types {
     position: relative;
     overflow: clip;
     overflow-clip-margin: 4px;
+    @media (any-pointer: coarse) {
+      overflow-clip-margin: var(--cinder-space-2);
+    }
   }
   /* Cinder picks the strip, the Select or the stacked radios by measuring the control against its
      parent, so each control's field has a definite basis and grows: its width then never depends
