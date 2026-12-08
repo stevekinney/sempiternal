@@ -145,7 +145,7 @@ defineStandaloneVisualChecks({
       },
     },
     {
-      // A host that also runs the action directly: Apply the plan, or Run it directly, as drawn.
+      // A host that allows either applying the plan or running the action without it.
       name: 'cancel review with a direct path',
       fixture: (page) =>
         install(page, {
@@ -159,7 +159,9 @@ defineStandaloneVisualChecks({
       ready: async (page) => {
         await page.getByRole('button', { name: 'Review cancel' }).click();
         await expect(
-          page.getByRole('button', { name: 'Run it directly' }),
+          page.getByRole('button', {
+            name: 'Request cancellation without plan',
+          }),
         ).toBeVisible();
         await expect(
           page.getByRole('button', {

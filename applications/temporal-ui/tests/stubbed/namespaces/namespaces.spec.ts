@@ -289,7 +289,9 @@ test('[namespaces] the phone review actions follow their visual order when tabbi
   await page
     .getByRole('button', { name: 'Review delete of lab' })
     .press('Enter');
-  const direct = page.getByRole('button', { name: 'Run it directly' });
+  const direct = page.getByRole('button', {
+    name: 'Delete namespace without plan',
+  });
   const apply = page.getByRole('button', {
     name: 'Apply plan: Delete namespace',
   });

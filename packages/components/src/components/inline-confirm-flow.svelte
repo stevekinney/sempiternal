@@ -63,19 +63,29 @@
 
 {#if quiet}
   <span class="quiet">
-    <Button
-      variant="secondary"
-      size="sm"
-      {disabled}
-      label={armed ? armedLabel : label}
-      onclick={press}
-      onkeydown={(event: KeyboardEvent) => {
-        if (event.key === 'Escape' && armed) {
-          event.stopPropagation();
-          disarm();
-        }
-      }}
-    />
+    <span class="measure" inert aria-hidden="true">
+      <Button
+        variant="secondary"
+        size="sm"
+        label={armed ? label : armedLabel}
+      />
+    </span>
+    <span class="action">
+      <Button
+        variant="secondary"
+        size="sm"
+        fullWidth
+        {disabled}
+        label={armed ? armedLabel : label}
+        onclick={press}
+        onkeydown={(event: KeyboardEvent) => {
+          if (event.key === 'Escape' && armed) {
+            event.stopPropagation();
+            disarm();
+          }
+        }}
+      />
+    </span>
     {#if armed}<span class="visually-hidden" role="status">
         {armedHint}
       </span>{/if}
@@ -94,11 +104,20 @@
 {/if}
 
 <style>
-  /* The wrapper holds the button's size in an action row, so the row never shrinks its label. */
+  /* Reserve space for both labels so arming the action cannot move it to another row. */
   .quiet {
-    display: inline-flex;
+    display: inline-grid;
     flex: none;
+    max-inline-size: 100%;
     align-items: center;
+  }
+  .action,
+  .measure {
+    grid-area: 1 / 1;
+    min-inline-size: 0;
+  }
+  .measure {
+    visibility: hidden;
   }
   .visually-hidden {
     position: absolute;

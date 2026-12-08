@@ -288,11 +288,13 @@ test('[nexus-endpoints] the review offers the direct command where the host allo
   });
   await page.getByRole('button', { name: 'Review delete of payments' }).click();
   await expect(
-    page.getByRole('button', { name: 'Run it directly' }),
+    page.getByRole('button', { name: 'Delete endpoint without plan' }),
   ).toBeVisible();
   await freezeTimers(page);
-  await page.getByRole('button', { name: 'Run it directly' }).click();
-  await page.getByRole('button', { name: /press again/i }).click();
+  await page
+    .getByRole('button', { name: 'Delete endpoint without plan' })
+    .click();
+  await page.getByRole('button', { name: 'Confirm without plan' }).click();
   await thawTimers(page);
   await expect(page.getByText('Sent without a review')).toBeVisible();
   expect(operations(requests, 'nexus-endpoint.delete')[0]?.input).toEqual({
@@ -315,9 +317,9 @@ test('[nexus-endpoints] a plan-only host offers no direct command and says so', 
   await expect(
     page.locator('.cinder-callout code', { hasText: 'nexus-endpoint.delete' }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Run it directly' }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /without plan$/ })).toHaveCount(
+    0,
+  );
 });
 
 test('[nexus-endpoints] an update rejected because the endpoint version changed underneath you renders the changed copy', async ({
