@@ -21,7 +21,14 @@ Open PowerShell as administrator and run `wsl --install -d Ubuntu` if you need a
 
 Prepare the tarballs on a build host with Node, pnpm, and Go. Run `pnpm pack:local`, then run `pnpm pack:server --platform linux --architecture x64` for x64 or use `--architecture arm64` for arm64. In Ubuntu, `node -p process.arch` prints the architecture to match. Copy the `temporal-web`, `temporal-mcp`, `temporal-cli`, and matching `temporal-server-linux-*` tarballs into an `artifacts/` directory in a checkout at the same revision. [Build and install the server packages](../cli/README.md#start-a-local-server)
 
-Run the smoke test in Ubuntu using the repository's pinned Linux Node version and its npm. The runner creates fresh install directories and uses the prebuilt packages.
+Run the smoke test in Ubuntu using the repository's pinned Linux Node version and its npm. On a fresh Ubuntu 24.04 WSL distribution, install [`libatomic1`](https://packages.ubuntu.com/noble/libatomic1) before running the upstream Linux x64 Node binary.
+
+```sh
+sudo apt-get update
+sudo apt-get install --yes --no-install-recommends libatomic1
+```
+
+The runner creates fresh install directories and uses the prebuilt packages.
 
 ```sh
 uname -r
