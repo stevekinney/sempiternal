@@ -13,6 +13,14 @@
 
 The [RPC inventory](api-coverage.json) classifies 135 pinned service methods. It marks 82 as public, 24 as server-only, 14 as deprecated, 12 as Worker protocol, one as test-internal, and two as deferred managed-compute operations. The [protobuf inventory](protobuf-coverage.json) tracks 60 History event variants and 91 payload fields separately. The operation reference and compatibility matrix describe the tested operator surface.
 
+### Standalone operator walkthrough
+
+1. [Install the standalone CLI](../cli/README.md#start-a-local-server) and run `sempiternal server start --ui-port 8233`. Open `http://127.0.0.1:8233/connections` and select the local connection and namespace. To use an existing self-hosted server, configure a [named profile](../cli/README.md#connection-profiles-and-doctor) and use that same connection and namespace on each surface.
+2. Start a sample Workflow from your application, then open its History in the bundled UI. Use the Workflow ID and Run ID shown there with `sempiternal workflow describe --workflow-id "$workflow_id" --run-id "$run_id" --output json`. This keeps the command on the same Run even if the Workflow continues as new.
+3. For a named profile, use `sempiternal mcp configuration --profile NAME` to configure a STDIO client and `sempiternal mcp check --profile NAME` to verify it can reach Temporal. Call `temporal_workflow_describe` with the exact execution selector from the [operator reference](operator-reference.md). Compare the returned Run ID and status with the Web and CLI results.
+
+The [installed-server suite](../tooling/installed-temporal-server.test.ts) runs a disposable Workflow through the packaged CLI, Web UI, SDK Worker, and MCP, then signals the exact Run and verifies its result. The [parity fixture](../fixtures/temporal/parity.ts) checks shared operation behavior across HTTP, CLI, and STDIO MCP. The [Connections browser tests](../applications/temporal-ui/tests/stubbed/connections/connections.spec.ts) cover keyboard access, status wording, and touch layouts. The [agent evaluation](../fixtures/temporal/agent-evaluation.ts) runs ten deterministic operator scenarios against the bundled server. For server versions and features gated by configuration, see the [compatibility matrix](compatibility.md).
+
 ### Pre-UI operator contracts
 
 | Area | Implemented scope |
