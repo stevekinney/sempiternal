@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { kitPreviewUrl } from '../../../tooling/browser-test-ports.ts';
 
 test('Kit live queries seed once, fold ordered windows, and resume from the accepted offset', async ({
   page,
 }) => {
-  const base = 'http://127.0.0.1:4174';
+  const base = kitPreviewUrl;
   const remoteRequests: string[] = [];
   page.on('request', (request) => {
     if (request.url().includes('/_app/remote/'))
@@ -76,7 +77,7 @@ test('Kit live queries preserve a cursor on gaps and retire observations after s
   page,
   context,
 }) => {
-  const base = 'http://127.0.0.1:4174';
+  const base = kitPreviewUrl;
   await page.goto(`${base}/remote`);
   const rows = page.getByLabel('Live entries').getByRole('listitem');
   const status = page.getByLabel('Live status');

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { liveTemporalAddress } from '../../../../../tooling/temporal-ui-live-state.ts';
 import { visit } from '../../support/navigation.ts';
 
 // The live profile names one connection, `live`, at the seeded server's address.
@@ -12,7 +13,7 @@ test('[connections] the seeded profile row shows a Healthy badge, its address an
     .filter({ hasText: 'live' })
     .first();
   await expect(row).toContainText('Healthy');
-  await expect(row).toContainText('127.0.0.1:17233');
+  await expect(row).toContainText(liveTemporalAddress());
   // The namespaces are a count that links to the connection's Namespaces page.
   const link = row.getByRole('link', { name: /^\d+ namespaces?$/ });
   await expect(link).toHaveAttribute('href', '/connections/live/namespaces');

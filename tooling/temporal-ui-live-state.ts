@@ -2,9 +2,10 @@
 // profile points, which ports the UI test servers use, and the small state file the setup leaves
 // for specs and teardown.
 
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { browserTestPort } from './browser-test-ports.ts';
 
 export const root = join(import.meta.dirname, '..');
 export const liveProfilePath = join(
@@ -23,8 +24,8 @@ export const scratchBundlePath = join(stateDirectory, 'scratch-workflows.json');
 export const serverLogPath = join(stateDirectory, 'live-server.log');
 
 /** The ports the UI Playwright configuration serves the built application on. */
-export const stubApplicationPort = 4175;
-export const liveApplicationPort = 4176;
+export const stubApplicationPort = browserTestPort(4175);
+export const liveApplicationPort = browserTestPort(4176);
 
 export type LiveState = {
   /** The live Temporal server's process id, so teardown can stop it. */
@@ -42,16 +43,39 @@ export type LiveState = {
   manifest: string;
 };
 
-/** The dedicated Temporal gRPC port, read from the live profile. */
+type TestProfiles = {
+  profiles: Record<string, { address: string; namespace: string }>;
+};
+
+function readProfiles(path: string): TestProfiles {
+  return JSON.parse(readFileSync(path, 'utf8')) as TestProfiles;
+}
+
+function testAddress(address: string): string {
+  const match = /^127[.]0[.]0[.]1:([0-9]+)$/.exec(address);
+  if (!match)
+    throw new Error(`The test profile has no usable address: ${address}`);
+  return `127.0.0.1:${browserTestPort(Number(match[1]))}`;
+}
+
+/** Materialize the test-only connection configuration for this run's ports. */
+export function writeBrowserTestProfile(path: string): string {
+  const profile = readProfiles(path);
+  for (const entry of Object.values(profile.profiles)) {
+    entry.address = testAddress(entry.address);
+  }
+  mkdirSync(stateDirectory, { recursive: true });
+  const output = join(stateDirectory, basename(path));
+  writeFileSync(output, JSON.stringify(profile));
+  return output;
+}
+
+export function liveTemporalAddress(): string {
+  return testAddress(readProfiles(liveProfilePath).profiles.live.address);
+}
+
 export function liveTemporalPort(): number {
-  const profile = JSON.parse(readFileSync(liveProfilePath, 'utf8')) as {
-    profiles: Record<string, { address: string }>;
-  };
-  const address = Object.values(profile.profiles)[0]?.address ?? '';
-  const port = Number(address.split(':').at(-1));
-  if (!Number.isInteger(port) || port < 1)
-    throw new Error(`The live profile has no usable address: ${address}`);
-  return port;
+  return Number(liveTemporalAddress().split(':')[1]);
 }
 
 export function readLiveState(): LiveState {

@@ -21,7 +21,7 @@ export async function assertLivePrerequisites(
   const port = liveTemporalPort();
   if (await portAccepts(port)) {
     throw new Error(
-      `The live project needs port ${port} for its dedicated Temporal server (the address in tooling/temporal-ui-live-profile.json), but something is already listening on it. Stop that process and run again.`,
+      `The live project needs port ${port} for its dedicated Temporal server, but something is already listening on it. Choose a different SEMPITERNAL_TEST_PORT_OFFSET or stop the process and run again.`,
     );
   }
 }
