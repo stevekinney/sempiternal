@@ -28,6 +28,7 @@
     "test:official-temporal": "pnpm --filter temporal-cli... --filter temporal-ui... run build && pnpm --filter temporal-mcp exec tsx test/official-temporal.integration.ts",
     "test:sdk-extension": "pnpm --filter temporal-cli... run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx --test sdk-extension.test.ts",
     "test:semantic-lifecycle": "pnpm --filter temporal-cli... run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx --test semantic-lifecycle.test.ts",
+    "bench:semantic-capture": "pnpm --filter temporal-web run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx semantic-overhead.ts",
     "test:postgresql": "pnpm --filter temporal-cli... run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx postgresql-persistence.ts",
     "test:service-auth": "pnpm --filter temporal-cli... run build && pnpm --filter @temporal-toolkit/temporal-fixture run test:service-auth",
     "pack:local": "pnpm run build && pnpm --dir packages/temporal-web pack --pack-destination \"$PWD/artifacts\" && pnpm --dir packages/temporal-mcp pack --pack-destination \"$PWD/artifacts\" && pnpm --dir packages/temporal-cli pack --pack-destination \"$PWD/artifacts\" && pnpm --dir packages/temporal-svelte pack --pack-destination \"$PWD/artifacts\" && pnpm --dir packages/temporal-toolset pack --pack-destination \"$PWD/artifacts\" && pnpm --dir packages/components pack --pack-destination \"$PWD/artifacts\"",
