@@ -354,6 +354,14 @@
   const quoted = (value: string) =>
     `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 
+  const allShownSelected = $derived(
+    rows.length > 0 && rows.every((row) => selected.includes(row.id)),
+  );
+
+  function selectShown() {
+    selected = rows.map((row) => row.id);
+  }
+
   const selectedIds = $derived([
     ...new Set(
       rows
@@ -592,9 +600,11 @@
             !tableForm &&
             rows.length > 0
               ? {
-                  checked: selected.length === rows.length,
-                  onchange: (next) =>
-                    (selected = next ? rows.map((row) => row.id) : []),
+                  checked: allShownSelected,
+                  onchange: (next) => {
+                    if (next) selectShown();
+                    else selected = [];
+                  },
                 }
               : undefined}
           />
@@ -915,6 +925,17 @@
           size="sm"
           label={`Start a batch on ${selectedIds.length}`}
           disabled
+        />
+      {/if}
+      {#if !tableForm}
+        <Button
+          variant="ghost"
+          size="sm"
+          label="Select all shown"
+          aria-disabled={allShownSelected}
+          onclick={() => {
+            if (!allShownSelected) selectShown();
+          }}
         />
       {/if}
       <Button

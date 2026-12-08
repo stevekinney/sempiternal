@@ -464,7 +464,7 @@ test.describe('on a wide screen', () => {
       },
     ];
     for (const { name, opener, panel } of openers) {
-      await opener.click();
+      await opener.press('Enter');
       await expect(panel, `${name} opens`).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(panel, `${name} closes on one press`).toBeHidden();
@@ -882,6 +882,31 @@ test('[executions] uses the More menu for bulk selection when the table stacks b
   await expect(selectAllRows).toBeChecked();
   await more.click();
   await expect(selectAllRuns).toHaveCount(0);
+});
+
+test('[executions] the phone selection bar can select every run shown', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await open(page, searchPages([orders(3)]));
+  const checkboxes = table(page).getByRole('checkbox');
+  await expect(checkboxes).toHaveCount(3);
+
+  await checkboxes.first().press('Space');
+  const bar = page.getByRole('group', { name: 'Selected runs' });
+  await expect(bar).toContainText('1 selected');
+  const selectAll = bar.getByRole('button', { name: 'Select all shown' });
+  await expect(selectAll).toBeInViewport({ ratio: 1 });
+  await selectAll.press('Enter');
+  await expect(bar).toContainText('3 selected');
+  await expect(selectAll).toBeFocused();
+  await expect(selectAll).toBeDisabled();
+  await expect(
+    table(page).getByRole('checkbox', { checked: true }),
+  ).toHaveCount(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
 });
 
 // Under a finger a link that stands alone is a 44px box, which neither wraps nor ends in an

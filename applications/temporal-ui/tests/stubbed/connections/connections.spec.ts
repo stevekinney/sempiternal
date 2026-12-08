@@ -59,7 +59,7 @@ const kindCopy: Record<CapabilityKind, { label: string; title: string }> = {
   },
   'plan-required': {
     label: 'Plan required',
-    title: 'This host sends it only from a reviewed plan',
+    title: 'Run this action from a reviewed plan',
   },
   'not-installed': {
     label: 'Not installed',
@@ -71,11 +71,11 @@ const kindCopy: Record<CapabilityKind, { label: string; title: string }> = {
   },
   unauthenticated: {
     label: 'Not signed in',
-    title: 'The host does not know who is asking',
+    title: 'Sign in to this connection',
   },
   forbidden: {
     label: 'Not authorized',
-    title: 'You are not allowed to do this here',
+    title: 'Your account cannot run this action',
   },
   'authorization-unknown': {
     label: 'Access not known',
@@ -99,7 +99,7 @@ const kindCopy: Record<CapabilityKind, { label: string; title: string }> = {
   },
   'runtime-forbidden': {
     label: 'Refused by the runtime',
-    title: 'The runtime refuses this caller',
+    title: 'The connected server denied access',
   },
 };
 
@@ -416,6 +416,27 @@ test('[connections] an unknown connection returns 404 without remembering the na
   expect((await context.cookies()).map(({ name }) => name)).not.toContain(
     'temporal-ui-last-namespace.unknown-profile',
   );
+});
+
+test('[connections] the keyboard recovery link returns to the server list', async ({
+  browserName,
+  page,
+}) => {
+  await installConnectionsStub(page, { local: healthy, staging: healthy });
+  await visit(page, '/connections/unknown-profile/namespaces/orders');
+  const content = page.getByRole('main');
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await expect(
+    page.getByRole('link', { name: 'Skip to content' }),
+  ).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(content).toBeFocused();
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  const recovery = content.getByRole('link', { name: 'Back to Connections' });
+  await expect(recovery).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(content.getByRole('table', { name: 'Servers' })).toBeVisible();
+  await expect(page).toHaveURL(/\/connections$/);
 });
 
 test('[connections] an overlong unknown connection fits the phone error page', async ({

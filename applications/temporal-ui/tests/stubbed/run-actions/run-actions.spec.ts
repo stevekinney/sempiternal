@@ -361,7 +361,7 @@ test('[run-actions] a host that requires review removes the direct command and s
   // Pause is a direct command, so a plan-only host holds it back with the reason.
   await visit(page, actionsPath('?action=pause'));
   await expect(panel(page)).toContainText(
-    'This host sends it only from a reviewed plan',
+    'Run this action from a reviewed plan',
   );
   await expect(button(page, 'Pause this run')).toHaveCount(0);
 });
@@ -558,7 +558,7 @@ test('[run-actions] an action the caller is not allowed is shown disabled with i
     'You are not allowed',
   );
   await expect(panel(page)).toContainText(
-    'You are not allowed to do this here',
+    'Your account cannot run this action',
   );
   await expect(
     panel(page).getByRole('button', { name: /^Review/ }),

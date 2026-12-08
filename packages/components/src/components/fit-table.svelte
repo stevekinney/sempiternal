@@ -161,7 +161,14 @@
     </Table.Header>
     <Table.Body>
       {#each rows as row, index (String(row.id ?? index))}
-        {#snippet cells()}
+        {@const reviewing = !!reviewId && String(row.id) === reviewId}
+        {@const linked =
+          !reviewing && linkedId !== undefined && String(row.id) === linkedId}
+        <Table.Row
+          current={reviewing || linked}
+          data-reviewing={reviewing ? '' : undefined}
+          data-linked={linked ? '' : undefined}
+        >
           {#each columns as column (column.key)}
             <Table.Cell
               as={column.rowHeader ? 'th' : 'td'}
@@ -187,16 +194,7 @@
                 </span>{:else}{@render value(row, column)}{/if}
             </Table.Cell>
           {/each}
-        {/snippet}
-        {#if reviewId && String(row.id) === reviewId}
-          <Table.Row current data-reviewing="">{@render cells()}</Table.Row>
-        {:else if linkedId !== undefined && String(row.id) === linkedId}
-          <Table.Row current data-linked="">
-            {@render cells()}
-          </Table.Row>
-        {:else}
-          <Table.Row>{@render cells()}</Table.Row>
-        {/if}
+        </Table.Row>
       {/each}
     </Table.Body>
   </Table>

@@ -30,31 +30,26 @@
   } = $props();
 </script>
 
-{#if active}
-  <!-- A pressed button in the opener's own place and size, so the row keeps its baseline and
-       spacing. It does nothing: the review is already open. -->
-  <span class="current">
-    <Button
-      variant="secondary"
-      {size}
-      label={activeLabel}
-      aria-pressed="true"
-      aria-current="true"
-      onclick={() => {}}
-    />
-  </span>
-{:else}
+<!-- Keep the same button mounted so the drawer can return focus to its opener. -->
+<span class={{ current: active }}>
   <Button
-    {variant}
+    variant={active ? 'secondary' : variant}
     {size}
-    {label}
-    aria-label={ariaLabel}
-    {disabled}
-    {onclick}
+    label={active ? activeLabel : label}
+    aria-label={active ? undefined : ariaLabel}
+    aria-pressed={active ? 'true' : undefined}
+    aria-current={active ? 'true' : undefined}
+    disabled={!active && disabled}
+    onclick={() => {
+      if (!active) onclick();
+    }}
   />
-{/if}
+</span>
 
 <style>
+  span:not(.current) {
+    display: contents;
+  }
   .current {
     display: inline-flex;
   }
