@@ -1,6 +1,6 @@
 {
   "name": "temporal-server-linux-x64",
-  "version": "0.1.0",
+  "version": "0.2.2-rc.1",
   "description": "Native Temporal server for Linux x64",
   "os": [
     "linux"

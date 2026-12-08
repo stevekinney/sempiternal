@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -30,31 +31,49 @@ const packages = [
 ];
 
 function runRelease(
-  options: { publish?: boolean; wrongPackage?: boolean } = {},
+  options: {
+    publish?: boolean;
+    wrongPackage?: boolean;
+    version?: string;
+    allAvailable?: boolean;
+  } = {},
 ) {
   const directory = mkdtempSync(join(tmpdir(), 'release-npm-test-'));
   const manifest = join(directory, 'package', 'package.json');
   const registry = join(directory, 'registry.mjs');
   const log = join(directory, 'npm.log');
+  const releaseVersion = options.version ?? version;
   try {
     mkdirSync(join(directory, 'package'));
+    const web = join(directory, 'packages', 'temporal-web');
+    const tooling = join(directory, 'tooling');
+    mkdirSync(web, { recursive: true });
+    mkdirSync(tooling);
+    writeFileSync(
+      join(web, 'package.json'),
+      JSON.stringify({ version: releaseVersion }),
+    );
+    const release = join(tooling, 'release-npm.ts');
+    copyFileSync(script, release);
     for (const name of packages) {
       writeFileSync(
         manifest,
         JSON.stringify({
           name: options.wrongPackage && name === packages[0] ? 'wrong' : name,
-          version,
+          version: releaseVersion,
         }),
       );
-      execFileSync('tar', ['-czf', `${name}-${version}.tgz`, 'package'], {
-        cwd: directory,
-      });
+      execFileSync(
+        'tar',
+        ['-czf', `${name}-${releaseVersion}.tgz`, 'package'],
+        { cwd: directory },
+      );
     }
     writeFileSync(
       registry,
       `
       globalThis.fetch = async (url) => new Response(null, {
-        status: new URL(url).pathname.startsWith('/temporal-mcp/') ? 200 : 404,
+        status: !${Boolean(options.allAvailable)} && new URL(url).pathname.startsWith('/temporal-mcp/') ? 200 : 404,
       });
     `,
     );
@@ -65,7 +84,6 @@ function runRelease(
       import { appendFileSync } from 'node:fs';
       const args = process.argv.slice(2);
       appendFileSync(process.env.SEMPITERNAL_TEST_NPM_LOG, JSON.stringify(args) + '\\n');
-      if (!args.includes('--dry-run')) process.exit(2);
       console.log(JSON.stringify({ newerNpmUsesPackageKeys: {} }));
     `,
       { mode: 0o700 },
@@ -75,7 +93,7 @@ function runRelease(
       [
         '--import',
         registry,
-        script,
+        release,
         '--artifacts-directory',
         directory,
         ...(options.publish ? ['--publish'] : []),
@@ -124,4 +142,23 @@ test('a mislabeled tarball fails before invoking npm', () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Package name in .*temporal-server-linux-x64-/);
   assert.deepEqual(result.calls, []);
+});
+
+test('a prerelease uses next for verification and publishing', () => {
+  const result = runRelease({
+    version: '0.2.2-rc.1',
+    allAvailable: true,
+    publish: true,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.calls.length, 14);
+  for (const args of result.calls) {
+    const tag = args.indexOf('--tag');
+    assert.notEqual(tag, -1);
+    assert.equal(args[tag + 1], 'next');
+  }
+  assert.ok(
+    result.calls.slice(0, 7).every((args) => args.includes('--dry-run')),
+  );
+  assert.ok(result.calls.slice(7).every((args) => !args.includes('--dry-run')));
 });

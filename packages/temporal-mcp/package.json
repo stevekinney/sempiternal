@@ -1,6 +1,6 @@
 {
   "name": "temporal-mcp",
-  "version": "0.1.0",
+  "version": "0.2.2-rc.1",
   "description": "Model Context Protocol server for Temporal OSS",
   "type": "module",
   "bin": {

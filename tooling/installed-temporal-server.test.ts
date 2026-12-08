@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { once } from 'node:events';
 import {
+  accessSync,
+  constants,
   existsSync,
   mkdtempSync,
   readdirSync,
@@ -410,10 +412,9 @@ test('packed CLI, SDK Worker, and MCP complete an exact Workflow Run', async () 
   assert.ok(existsSync(temporalCli), `missing installed CLI: ${temporalCli}`);
   assert.ok(!existsSync(join(binDirectory, 'temporal')));
   const nativePackage = `temporal-server-${process.platform}-${process.arch}`;
-  assert.ok(
-    existsSync(
-      requireFromProject.resolve(`${nativePackage}/bin/temporal-server`),
-    ),
+  accessSync(
+    requireFromProject.resolve(`${nativePackage}/bin/temporal-server`),
+    constants.X_OK,
   );
   const notices = requireFromProject.resolve(
     `${nativePackage}/THIRD_PARTY_NOTICES.txt`,

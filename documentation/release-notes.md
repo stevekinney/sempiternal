@@ -50,4 +50,12 @@ Open **npm release** in GitHub Actions and select **Run workflow**. Leave `publi
 
 Verification checks each archive manifest and reports versions that already exist. It runs `npm publish --dry-run` for available versions. Registry writes require a separate dispatch from the default branch with `publish` enabled. That job checks the whole release set for version conflicts before publishing server packages first, followed by Web, MCP, and CLI.
 
-Before enabling writes, choose a new shared version. `temporal-mcp@0.1.0` already exists, so the current version can be used for verification only. Bootstrap any unpublished package through an authorized npm account, then configure a trusted publisher on each package for `stevekinney/sempiternal` and `npm-release.yml`. An initial bootstrap publishes those specific versions, so use a fresh version for the next automated release. A dry run checks the package and registry versions. A live publish is required to verify trusted authentication. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
+Prereleases use the `next` dist-tag in both verification and publishing. Install a published candidate by exact version for a reproducible check, or use `temporal-cli@next` for the current candidate.
+
+Before enabling writes, choose a new shared version. `temporal-mcp@0.1.0` already exists, so the current version can be used for verification only. Bootstrap any unpublished package through an authorized npm account, then configure a trusted publisher on each package for the public source repository and `npm-release.yml`. An initial bootstrap publishes those specific versions, so use a fresh version for the next automated release. A dry run checks the package and registry versions. A live publish is required to verify trusted authentication. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
+
+## Recovering a release
+
+If publishing stops partway through, inspect the exact version and dist-tags of all seven packages. Use a fresh shared version for the replacement run. Repeat the matching-platform installs and the real Workflow smoke test before moving the release tag.
+
+For a bad prerelease, point `next` back to the last verified candidate for each package. Remove `next` from an affected package if it has no previous candidate. Users can pin the last verified CLI, MCP, or Web version by installing with `--save-exact`. Leave already-published versions available to pinned installs and deprecate affected versions with a message identifying the replacement. Use private vulnerability reporting for dependency incidents. [Security policy](../SECURITY.md)

@@ -1,6 +1,6 @@
 {
   "name": "temporal-web",
-  "version": "0.1.0",
+  "version": "0.2.2-rc.1",
   "description": "Typed, scoped web integration for Temporal OSS",
   "type": "module",
   "files": [
