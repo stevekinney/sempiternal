@@ -51,6 +51,22 @@ Use `--scenario nexus` in standard or preview to verify endpoint changes and Wor
 
 Use `--scenario approval` in standard to verify registered application messages and an Update that survives Worker replacement.
 
+### Concurrent worktrees
+
+Run the setup commands from each checkout so builds, fixtures and test data stay with that checkout. To run `pnpm verify` or `pnpm test:browser` at the same time, give each checkout a browser port offset with no overlapping ports.
+
+```sh
+# In the first worktree
+pnpm verify
+
+# In the second worktree
+SEMPITERNAL_TEST_PORT_OFFSET=100 pnpm verify
+```
+
+The offset applies to the browser fixtures, both Temporal UI previews, and the live UI test's gRPC endpoint. Playwright and its teardown inherit the same offset. Each checkout has its own `.toolkit` data and test artifacts. Reuse the offset when running the post-test port check on its own, for example `SEMPITERNAL_TEST_PORT_OFFSET=100 node tooling/check-ui-ports-released.ts`.
+
+The interactive development server uses separate flags. To run two instances pick distinct gRPC and UI ports, for example `pnpm dev:temporal --port 7333 --ui-port 8333` in the second checkout. For an isolated Workflow and Worker environment, use the [worktree development commands](cli/README.md#run-a-worktree-development-environment). They allocate the server port and derive the namespace from the checkout path.
+
 ### Saved fixtures
 
 ```sh

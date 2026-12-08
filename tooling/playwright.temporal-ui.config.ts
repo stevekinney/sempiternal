@@ -5,6 +5,7 @@ import {
   liveProfilePath,
   stubApplicationPort,
   stubProfilePath,
+  writeBrowserTestProfile,
 } from './temporal-ui-live-state.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -15,7 +16,7 @@ const preview = (port: number, profiles: string, dataDirectory: string) => ({
   // A stale server on the port would serve a stale build, so a reused server is an error.
   reuseExistingServer: false,
   env: {
-    TEMPORAL_UI_PROFILES_FILE: profiles,
+    TEMPORAL_UI_PROFILES_FILE: writeBrowserTestProfile(profiles),
     TEMPORAL_UI_DATA_DIRECTORY: dataDirectory,
     // Serves the harness-only host pages under /harness.
     TEMPORAL_UI_HARNESS: '1',

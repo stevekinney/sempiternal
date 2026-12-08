@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { kitPreviewUrl } from '../../../tooling/browser-test-ports.ts';
 
 test('Kit hydrates a browser-only codec from raw SSR data and leases one request across both consumers', async ({
   page,
 }) => {
-  const base = 'http://127.0.0.1:4174';
+  const base = kitPreviewUrl;
   const original = Buffer.from('fixture ciphertext').toString('base64');
   const release = Promise.withResolvers<void>();
   const calls: {
