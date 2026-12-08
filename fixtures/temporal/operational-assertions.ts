@@ -28,6 +28,7 @@ import { verifyWorkerLifecycle } from './worker-lifecycle-assertions.ts';
 import { verifyBatchOperations } from './batch-assertions.ts';
 import { verifyScheduleOperations } from './schedule-assertions.ts';
 import { operationErrorMatches, until } from './environment.ts';
+import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
 
 async function verifyNamespaceAdministration(
   transport: OperationTransport,
@@ -362,7 +363,7 @@ export async function verifyOperationalDomains(options: {
       namespaceOperations.systemInformation,
       {},
     );
-    assert.equal(count.serverVersion, '1.32.2');
+    assert.equal(count.serverVersion, toolchain.temporalServer);
     const cluster = await transport.execute(
       namespaceOperations.clusterInformation,
       {},
