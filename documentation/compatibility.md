@@ -19,6 +19,8 @@ Temporal Server 1.31.5 is the minimum supported self-hosted release. The package
 
 The minimum applies to the shared operations exercised in parity. Use the feature prerequisites below for operation-specific flags and preview features. For example, batches of exact Workflow Runs work with both releases. Batches of standalone Activities use the newer typed execution field and require a server with that capability enabled.
 
+The [native Temporal adapter guide](native-temporal-adapter.md) maps application execution and command identity to supported Temporal operations and live fixtures.
+
 ## Feature prerequisites
 
 SDK definitions describe the wire surface. Runtime availability depends on the server release, cluster configuration, namespace configuration, and principal. An inventory disposition records the intended exposure. Passing implementation coverage is tracked separately.
