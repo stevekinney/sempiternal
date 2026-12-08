@@ -13,6 +13,7 @@ test('all ten workload schedules keep every planned offer and cohort', () => {
     expected,
   );
   const burst = planOffers('burst', false);
+  assert.deepEqual(phaseBoundaries(burst), [0, 30_000, 40_000, 69_800]);
   assert.equal(burst.find((offer) => offer.cohort === 'burst')?.atMs, 30_000);
   assert.equal(
     burst.findLast((offer) => offer.cohort === 'burst')?.atMs,
