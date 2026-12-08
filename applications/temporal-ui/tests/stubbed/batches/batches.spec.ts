@@ -942,9 +942,9 @@ test('[batches] on a plan-required host nothing is said about the plan, and no r
   await expect(
     page.getByRole('button', { name: 'Apply plan: Start batch' }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Run it directly' }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /without plan$/ })).toHaveCount(
+    0,
+  );
 });
 
 test('[batches] a host that refuses starting a batch holds the opener back and says why', async ({

@@ -430,11 +430,11 @@ test('[standalone-activity] a host that allows it also offers the direct path, w
   });
   await page.getByRole('button', { name: 'Review cancel' }).click();
   await freezeTimers(page);
-  await page.getByRole('button', { name: 'Run it directly' }).click();
-  expect(sent(requests, 'standalone-activity.cancel')).toHaveLength(0);
   await page
-    .getByRole('button', { name: /press again to run it directly/i })
+    .getByRole('button', { name: 'Request cancellation without plan' })
     .click();
+  expect(sent(requests, 'standalone-activity.cancel')).toHaveLength(0);
+  await page.getByRole('button', { name: 'Confirm without plan' }).click();
   await thawTimers(page);
   await expect(page.getByText('Sent without a review')).toBeVisible();
   const direct = sent(requests, 'standalone-activity.cancel');
@@ -469,9 +469,9 @@ test('[standalone-activity] a plan-only host removes the direct path and says so
       .first()
       .evaluate((element) => getComputedStyle(element).fontFamily),
   ).toMatch(/monospace|Mono|Menlo/);
-  await expect(
-    page.getByRole('button', { name: 'Run it directly' }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /without plan$/ })).toHaveCount(
+    0,
+  );
   await expect(
     page.getByRole('button', { name: 'Apply plan: Terminate' }),
   ).toBeVisible();

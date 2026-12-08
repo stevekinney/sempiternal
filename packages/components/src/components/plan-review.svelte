@@ -507,9 +507,9 @@
         {#if showDirect}
           <InlineConfirmFlow
             quiet
-            label="Run it directly"
-            armedLabel="Press again to run it directly"
-            armedHint="Skips this review"
+            label={`${copy.action} without plan`}
+            armedLabel="Confirm without plan"
+            armedHint={`${copy.action} without applying the reviewed plan`}
             requestKey={`direct-${copy.operation}`}
             disabled={directState === 'sending'}
             onConfirm={() => void runDirect()}
@@ -543,8 +543,7 @@
 
 <style>
   /* The review is a drawer on the normal surface: the list beside it is whole, and only its row is
-     marked. The panel below 1280px is a little wider than Cinder's small one so the two footer
-     buttons share a line. */
+     marked. The panel below 1280px gives the footer actions more room than Cinder's small size. */
   :global(
     .plan-review
       .cinder-drawer__panel[data-cinder-placement='right'][data-cinder-size='sm']
@@ -686,15 +685,14 @@
     gap: var(--cinder-space-2) var(--cinder-space-5);
     align-items: baseline;
   }
-  /* One action row on one line: the direct command first, the solid danger apply at the trailing
-     edge. Each action sits in an element that holds its size (the direct one's own wrapper is in
-     inline-confirm-flow.svelte), so the row never shrinks a button. */
+  /* Keep the direct command first and the solid apply button at the trailing edge. Wrap the pair
+     when the labels need more room. */
   .primary {
     flex: none;
   }
   .actions {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: var(--cinder-space-3);
     align-items: center;
     justify-content: flex-end;

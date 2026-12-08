@@ -197,7 +197,7 @@ describe('PlanReview', () => {
     expect(bodyText()).not.toContain('Sent to Temporal');
   });
 
-  test('the review has one filled primary: Apply plan trails, the direct command is quiet', async () => {
+  test('the review emphasizes Apply plan and keeps the direct command secondary', async () => {
     await page.viewport(1280, 800);
     const { transport } = inMemoryTransport();
     const screen = await render(PlanReviewHost, {
@@ -209,7 +209,7 @@ describe('PlanReview', () => {
       .getByRole('button', { name: 'Apply plan: Delete schedule' })
       .element() as HTMLElement;
     const directButton = screen
-      .getByRole('button', { name: 'Run it directly' })
+      .getByRole('button', { name: 'Delete schedule without plan' })
       .element() as HTMLElement;
     // Apply is the one filled button: the destructive two-press face, a solid danger button. The
     // direct command is a secondary button, so it can never out-weigh it.
@@ -221,46 +221,42 @@ describe('PlanReview', () => {
         '[data-plan-review] .button-variant-primary, [data-plan-review] .button-variant-danger, [data-plan-review] .button-variant-soft-danger',
       ),
     ).toHaveLength(1);
-    expect(apply.getBoundingClientRect().left).toBeGreaterThan(
-      directButton.getBoundingClientRect().left,
-    );
-    expect(apply.getBoundingClientRect().top).toBeCloseTo(
-      directButton.getBoundingClientRect().top,
-      -1,
-    );
   });
 
-  test('the actions share one line and stack in reading order below 22rem', async () => {
+  test('both actions fit the footer in reading order', async () => {
     const { transport } = inMemoryTransport();
     const direct = { dispatch: 'direct' as const, run: async () => ({}) };
-    for (const width of [1280, 390]) {
+    for (const width of [1280, 390, 320]) {
       await page.viewport(width, 844);
       const screen = await render(PlanReviewHost, { transport, direct });
       await applyReady(screen);
-      const apply = screen
+      const applyButton = screen
         .getByRole('button', { name: 'Apply plan: Delete schedule' })
-        .element()
-        .getBoundingClientRect();
-      const directRect = screen
-        .getByRole('button', { name: 'Run it directly' })
-        .element()
-        .getBoundingClientRect();
-      expect(apply.top, `${width}px`).toBeCloseTo(directRect.top, -1);
-      expect(apply.left, `${width}px`).toBeGreaterThan(directRect.left);
+        .element();
+      const directButton = screen
+        .getByRole('button', { name: 'Delete schedule without plan' })
+        .element();
+      // A side drawer enters from outside the viewport. Wait for both actions to arrive.
+      for (const button of [applyButton, directButton]) {
+        await expect
+          .poll(() => button.getBoundingClientRect().right, {
+            message: `${width}px`,
+          })
+          .toBeLessThanOrEqual(width);
+        expect(
+          button.getBoundingClientRect().left,
+          `${width}px`,
+        ).toBeGreaterThanOrEqual(0);
+      }
+      const apply = applyButton.getBoundingClientRect();
+      const directRect = directButton.getBoundingClientRect();
+      if (width === 320 || directRect.bottom <= apply.top) {
+        expect(directRect.bottom, `${width}px`).toBeLessThanOrEqual(apply.top);
+      } else {
+        expect(directRect.right, `${width}px`).toBeLessThanOrEqual(apply.left);
+      }
       await screen.unmount();
     }
-    await page.viewport(336, 844);
-    const screen = await render(PlanReviewHost, { transport, direct });
-    await applyReady(screen);
-    const apply = screen
-      .getByRole('button', { name: 'Apply plan: Delete schedule' })
-      .element()
-      .getBoundingClientRect();
-    const directRect = screen
-      .getByRole('button', { name: 'Run it directly' })
-      .element()
-      .getBoundingClientRect();
-    expect(directRect.bottom).toBeLessThanOrEqual(apply.top);
   });
 
   test('the review is a drawer: a non-modal panel at 900px and wider, a modal sheet below', async () => {
@@ -336,28 +332,37 @@ describe('PlanReview', () => {
       expect(getComputedStyle(item).fontWeight).toBe('400');
   });
 
-  test('the armed labels say what the second press does', async () => {
+  test('the direct confirmation keeps its route and button width clear', async () => {
     const { transport } = inMemoryTransport();
+    let directCalls = 0;
     const screen = await render(PlanReviewHost, {
       transport,
-      direct: { dispatch: 'direct' as const, run: async () => ({}) },
+      direct: {
+        dispatch: 'direct' as const,
+        run: async () => {
+          directCalls += 1;
+          return {};
+        },
+      },
     });
     await applyReady(screen);
-    await screen.getByRole('button', { name: 'Run it directly' }).click();
-    await expect
-      .element(
-        screen.getByRole('button', {
-          name: 'Press again to run it directly',
-        }),
-      )
-      .toBeVisible();
+    const direct = screen.getByRole('button', {
+      name: 'Delete schedule without plan',
+    });
+    const width = direct.element().getBoundingClientRect().width;
+    await direct.click();
+    const confirm = screen.getByRole('button', {
+      name: 'Confirm without plan',
+    });
+    await expect.element(confirm).toBeVisible();
+    expect(confirm.element().getBoundingClientRect().width).toBe(width);
+    expect(directCalls).toBe(0);
     await screen
       .getByRole('button', { name: 'Apply plan: Delete schedule' })
       .click();
     await expect
       .element(screen.getByRole('button', { name: 'Press again to apply' }))
       .toBeVisible();
-    expect(bodyText()).not.toContain('Press again to confirm');
   });
 
   test('applying the plan is disabled while a direct command is in flight', async () => {
@@ -371,10 +376,10 @@ describe('PlanReview', () => {
       },
     });
     await applyReady(screen);
-    await screen.getByRole('button', { name: 'Run it directly' }).click();
     await screen
-      .getByRole('button', { name: 'Press again to run it directly' })
+      .getByRole('button', { name: 'Delete schedule without plan' })
       .click();
+    await screen.getByRole('button', { name: 'Confirm without plan' }).click();
     await expect
       .element(
         screen.getByRole('button', { name: 'Apply plan: Delete schedule' }),
@@ -407,10 +412,14 @@ describe('PlanReview', () => {
     };
     const screen = await render(PlanReviewHost, { transport, direct });
     await expect
-      .element(screen.getByRole('button', { name: 'Run it directly' }))
+      .element(
+        screen.getByRole('button', { name: 'Delete schedule without plan' }),
+      )
       .toBeVisible();
-    await screen.getByRole('button', { name: 'Run it directly' }).click();
-    await screen.getByRole('button', { name: /press again/i }).click();
+    await screen
+      .getByRole('button', { name: 'Delete schedule without plan' })
+      .click();
+    await screen.getByRole('button', { name: 'Confirm without plan' }).click();
     await expect.poll(() => bodyText()).toContain('Direct call refused');
     expect(bodyText()).toContain(
       'Nothing was sent to Temporal (outcome: not-dispatched).',
@@ -465,8 +474,10 @@ describe('PlanReview', () => {
     };
     const screen = await render(PlanReviewHost, { transport, direct });
     await applyReady(screen);
-    await screen.getByRole('button', { name: 'Run it directly' }).click();
-    await screen.getByRole('button', { name: /press again/i }).click();
+    await screen
+      .getByRole('button', { name: 'Delete schedule without plan' })
+      .click();
+    await screen.getByRole('button', { name: 'Confirm without plan' }).click();
     await expect
       .poll(() => bodyText())
       .toContain('The outcome of this request is not known');
@@ -496,8 +507,10 @@ describe('PlanReview', () => {
     const direct = { dispatch: 'direct' as const, run: async () => ({}) };
     const screen = await render(PlanReviewHost, { transport, direct });
     await applyReady(screen);
-    await screen.getByRole('button', { name: 'Run it directly' }).click();
-    await screen.getByRole('button', { name: /press again/i }).click();
+    await screen
+      .getByRole('button', { name: 'Delete schedule without plan' })
+      .click();
+    await screen.getByRole('button', { name: 'Confirm without plan' }).click();
     await expect.poll(() => bodyText()).toContain('Sent without a review');
     expect(
       page.getByRole('button', { name: /Apply plan/ }).elements(),
@@ -515,8 +528,10 @@ describe('PlanReview', () => {
     };
     const screen = await render(PlanReviewHost, { transport, direct });
     await applyReady(screen);
-    await screen.getByRole('button', { name: 'Run it directly' }).click();
-    await screen.getByRole('button', { name: /press again/i }).click();
+    await screen
+      .getByRole('button', { name: 'Delete schedule without plan' })
+      .click();
+    await screen.getByRole('button', { name: 'Confirm without plan' }).click();
     await expect
       .poll(() => bodyText())
       .toContain('Nothing was sent to Temporal (outcome: not-dispatched).');
@@ -524,7 +539,9 @@ describe('PlanReview', () => {
       document.querySelector('[data-error-code="UNAVAILABLE"]'),
     ).not.toBeNull();
     await expect
-      .element(screen.getByRole('button', { name: 'Run it directly' }))
+      .element(
+        screen.getByRole('button', { name: 'Delete schedule without plan' }),
+      )
       .toBeVisible();
   });
 
