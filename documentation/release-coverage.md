@@ -29,6 +29,10 @@ The [RPC inventory](api-coverage.json) classifies 135 pinned service methods. It
 
 Reconciliation currently updates existing resources. Schedules and namespaces provide observation rechecks, while native Nexus and deployment conflict tokens protect their updates. Cancellation and termination receipt forms use caller-retained Temporal identities and read the state available from Temporal. The [CLI migration map](cli-migration.json) records the remaining flag and presentation differences.
 
+## Publication checks
+
+Use the [release verification checklist](../tooling/release-verification.md) to review the candidate archives, dependency evidence, publisher identity, and signing before publication.
+
 ## Product-update coverage
 
 This ledger maps the pinned [product checklist](https://gist.github.com/stevekinney/c9984532cc2c4b7a469445ee7cb4ca1f/ba2f4993ca22416b2d67df2fd31a8fc660ebe767) to the packages. The checklist informs scope. The released Server, SDK, API definitions, and fixture results establish compatibility. Each implemented row points to its adapter or contract and to the executable fixture that establishes the claimed behavior.
