@@ -6,6 +6,16 @@ The VPC has neither an internet nor a NAT gateway. Interface endpoints provide p
 
 ## Account bootstrap
 
+### Disposable development policy for review
+
+`rehearsal-policy.yaml` defines the execution role for the Ohio rehearsal with the `sempiternal` profile. Its inline policy is sized for a role rather than a customer-managed policy. It limits writes by the reserved dev names or the `ReferenceCell=sempiternal-reference-dev` tag and lists the needed regional read actions explicitly. It can provision and remove one disposable dev stack. Staging, production, and any comparison stack use separately scoped identities.
+
+Review the execution role before deployment. Use `t3.micro` and the same pinned AMI in both templates. The role can create the AWS-managed Auto Scaling service-linked role if absent. That account-wide service role may outlive the dev stack. The AWS-managed RDS service-linked role already exists in the rehearsal account. The execution role can initiate RDS-managed secret creation, while operators use separate authorization to read a database credential for the TLS check. The rehearsal policy grants no access to secret values.
+
+After approval, create the rehearsal role from `rehearsal-policy.yaml` as a separate IAM stack, then use `deployment-role.yaml` with `Environment=dev`, `UseDevRehearsalRole=true`, and the approved operator role ARN. Leave `ExecutionPolicyArn` at its default for this route. Use the output role ARN for the reviewed dev change set below. Keep the role until CloudFormation has deleted the disposable stack.
+
+### Managed execution policies
+
 Use account credentials for the selected environment. The environment operator and the CloudFormation service role have distinct identities. An account administrator supplies a reviewed, same-account managed policy for the CloudFormation role. Scope it to this environment and the resource types in `environment.yaml`. It needs to create and maintain the VPC and its private network resources, the EC2 launch template and Auto Scaling group, the host role and instance profile, and RDS with its managed secret. Include the corresponding read and rollback permissions. Restrict IAM creation to host roles with the `AmazonSSMManagedInstanceCore` boundary, restrict instance profile delegation to those host roles, and constrain any service-linked role creation to the actual services. Grant permission to manage the RDS credential through RDS without granting operator or host access to the secret value. Review the policy with the account's IAM controls before deploying it.
 
 `deployment-role.yaml` creates the environment service role with that policy as its permissions boundary and its only permission grant. It also creates an assumable operator role scoped to the canonical environment stack and the environment service role. The routine staging and production operator roles lack stack delete and protection-management permissions.
@@ -40,7 +50,7 @@ test "$(aws sts get-caller-identity --region "$region" --query Account --output 
   aws cloudformation deploy --region "$region" --stack-name "$stack" \
   --template-file tooling/reference-cell/environment.yaml \
   --role-arn "$execution_role_arn" \
-  --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
+  --capabilities CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND \
   --parameter-overrides "Environment=$environment" "ComputeInstanceType=$host_type" \
   "HostImageId=$ami_id" "DatabaseInstanceClass=$db_type" "PostgreSQLVersion=$pg_version" \
   --tags "Environment=$environment" Project=sempiternal-reference-cell \

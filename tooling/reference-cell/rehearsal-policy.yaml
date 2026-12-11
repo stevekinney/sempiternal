@@ -1,0 +1,312 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Review candidate for the disposable Ohio development reference cell execution role.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    ref: [{ at: README.md, has: review scope and rehearsal prerequisites }]
+Parameters:
+  HostImageId:
+    Type: AWS::EC2::Image::Id
+    Description: The same pinned x86-64 AMI used to create the development stack.
+Resources:
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Scope provisioning and teardown by ownership tags or known development names.
+        must:
+          [
+            Use for the Ohio disposable development stack only,
+            Attach only the inline rehearsal policy,
+          ]
+    Properties:
+      Path: /sempiternal/
+      RoleName: reference-cell-dev-execution
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudformation.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReferenceCellRehearsal
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              # Regional discovery calls without a resource-level authorization target.
+              - Effect: Allow
+                Action:
+                  - ec2:DescribeAccountAttributes
+                  - ec2:DescribeAvailabilityZones
+                  - ec2:DescribeImages
+                  - ec2:DescribeInstances
+                  - ec2:DescribeInternetGateways
+                  - ec2:DescribeLaunchTemplates
+                  - ec2:DescribeLaunchTemplateVersions
+                  - ec2:DescribeNetworkAcls
+                  - ec2:DescribeRouteTables
+                  - ec2:DescribeSecurityGroups
+                  - ec2:DescribeSecurityGroupRules
+                  - ec2:DescribeSubnets
+                  - ec2:DescribeVpcEncryptionControls
+                  - ec2:DescribeVpcEndpoints
+                  - ec2:DescribeVpcs
+                  - autoscaling:DescribeAutoScalingGroups
+                  - autoscaling:DescribeTags
+                  - rds:DescribeEngineDefaultParameters
+                  - rds:DescribeEvents
+                Resource: '*'
+                Condition:
+                  StringEquals: { 'aws:RequestedRegion': us-east-2 }
+
+              # Parent VPC authorization is evaluated separately from child creation.
+              - Effect: Allow
+                Action: [ec2:CreateVpc, ec2:CreateLaunchTemplate]
+                Resource: !Sub 'arn:aws:ec2:us-east-2:${AWS::AccountId}:*'
+                Condition:
+                  StringEquals:
+                    {
+                      'aws:RequestTag/ReferenceCell': sempiternal-reference-dev,
+                    }
+              - Effect: Allow
+                Action:
+                  [
+                    ec2:CreateSubnet,
+                    ec2:CreateRouteTable,
+                    ec2:CreateSecurityGroup,
+                  ]
+                Resource:
+                  - !Sub 'arn:aws:ec2:us-east-2:${AWS::AccountId}:subnet/*'
+                  - !Sub 'arn:aws:ec2:us-east-2:${AWS::AccountId}:route-table/*'
+                  - !Sub 'arn:aws:ec2:us-east-2:${AWS::AccountId}:security-group/*'
+                Condition:
+                  StringEquals:
+                    {
+                      'aws:RequestTag/ReferenceCell': sempiternal-reference-dev,
+                    }
+              - Effect: Allow
+                Action: ec2:CreateVpcEndpoint
+                Resource: !Sub 'arn:aws:ec2:us-east-2:${AWS::AccountId}:vpc-endpoint/*'
+                Condition:
+                  StringEquals:
+                    aws:RequestTag/ReferenceCell: sempiternal-reference-dev
+                    ec2:VpceServiceName:
+                      [
+                        com.amazonaws.us-east-2.ssm,
+                        com.amazonaws.us-east-2.ssmmessages,
+                        com.amazonaws.us-east-2.secretsmanager,
+                      ]
+
+              # The source VPC, endpoint subnets and security groups must already be owned.
+              - Effect: Allow
+                Action:
+                  - ec2:CreateSubnet
+                  - ec2:CreateRouteTable
+                  - ec2:CreateSecurityGroup
+                  - ec2:CreateVpcEndpoint
+                  - ec2:AssociateRouteTable
+                  - ec2:ReplaceRouteTableAssociation
+                  - ec2:DisassociateRouteTable
+                  - ec2:DescribeVpcAttribute
+                  - ec2:ModifyVpcAttribute
+                  - ec2:ModifySubnetAttribute
+                  - ec2:AuthorizeSecurityGroupIngress
+                  - ec2:AuthorizeSecurityGroupEgress
+                  - ec2:RevokeSecurityGroupEgress
+                  - ec2:DeleteVpcEndpoints
+                  - ec2:DeleteSecurityGroup
+                  - ec2:DeleteRouteTable
+                  - ec2:DeleteSubnet
+                  - ec2:DeleteVpc
+                  - ec2:DeleteLaunchTemplate
+                Resource: !Sub 'arn:aws:ec2:us-east-2:${AWS::AccountId}:*'
+                Condition:
+                  StringEquals:
+                    {
+                      'aws:ResourceTag/ReferenceCell': sempiternal-reference-dev,
+                    }
+
+              # EC2 calls this authorization as part of tag-on-create.
+              - Effect: Allow
+                Action: ec2:CreateTags
+                Resource: !Sub 'arn:aws:ec2:us-east-2:${AWS::AccountId}:*'
+                Condition:
+                  StringEquals:
+                    aws:RequestTag/ReferenceCell: sempiternal-reference-dev
+                    ec2:CreateAction:
+                      [
+                        CreateVpc,
+                        CreateSubnet,
+                        CreateRouteTable,
+                        CreateSecurityGroup,
+                        CreateVpcEndpoint,
+                        CreateLaunchTemplate,
+                        RunInstances,
+                      ]
+
+              # Auto Scaling validates the specified launch template using RunInstances dry run.
+              - Effect: Allow
+                Action: autoscaling:CreateAutoScalingGroup
+                Resource: !Sub 'arn:aws:autoscaling:us-east-2:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/sempiternal-reference-dev-hosts'
+                Condition:
+                  Bool: { 'autoscaling:LaunchTemplateVersionSpecified': true }
+                  NumericEquals:
+                    { 'autoscaling:MinSize': 1, 'autoscaling:MaxSize': 1 }
+              - Effect: Allow
+                Action:
+                  [
+                    autoscaling:UpdateAutoScalingGroup,
+                    autoscaling:DeleteAutoScalingGroup,
+                  ]
+                Resource: !Sub 'arn:aws:autoscaling:us-east-2:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/sempiternal-reference-dev-hosts'
+                Condition:
+                  NumericLessThanEqualsIfExists:
+                    { 'autoscaling:MinSize': 1, 'autoscaling:MaxSize': 1 }
+              - Effect: Allow
+                Action: ec2:RunInstances
+                Resource:
+                  - !Sub 'arn:aws:ec2:us-east-2:${AWS::AccountId}:launch-template/*'
+                  - !Sub 'arn:aws:ec2:us-east-2:${AWS::AccountId}:subnet/*'
+                  - !Sub 'arn:aws:ec2:us-east-2:${AWS::AccountId}:security-group/*'
+                Condition:
+                  StringEquals:
+                    {
+                      'aws:ResourceTag/ReferenceCell': sempiternal-reference-dev,
+                    }
+              - Effect: Allow
+                Action: ec2:RunInstances
+                Resource: !Sub 'arn:aws:ec2:us-east-2::image/${HostImageId}'
+                Condition:
+                  Bool: { 'ec2:IsLaunchTemplateResource': true }
+              - Effect: Allow
+                Action: ec2:RunInstances
+                Resource: !Sub 'arn:aws:ec2:us-east-2:${AWS::AccountId}:instance/*'
+                Condition:
+                  StringEquals:
+                    ec2:InstanceType: t3.micro
+                    ec2:MetadataHttpTokens: required
+                    aws:RequestTag/ReferenceCell: sempiternal-reference-dev
+                  ArnEquals:
+                    ec2:InstanceProfile: !Sub 'arn:aws:iam::${AWS::AccountId}:instance-profile/sempiternal/reference-cell-dev-host'
+              - Effect: Allow
+                Action: ec2:RunInstances
+                Resource: !Sub 'arn:aws:ec2:us-east-2:${AWS::AccountId}:volume/*'
+                Condition:
+                  Bool: { 'ec2:Encrypted': true }
+                  StringEquals:
+                    {
+                      'aws:RequestTag/ReferenceCell': sempiternal-reference-dev,
+                    }
+                  NumericLessThanEquals: { 'ec2:VolumeSize': 16 }
+              - Effect: Allow
+                Action: ec2:RunInstances
+                Resource: !Sub 'arn:aws:ec2:us-east-2:${AWS::AccountId}:network-interface/*'
+                Condition:
+                  Bool: { 'ec2:AssociatePublicIpAddress': false }
+                  ArnLike:
+                    {
+                      'ec2:LaunchTemplate': !Sub 'arn:aws:ec2:us-east-2:${AWS::AccountId}:launch-template/*',
+                    }
+
+              # Only the named host role and its profile, with the SSM boundary applied on create.
+              - Effect: Allow
+                Action: iam:CreateRole
+                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/sempiternal/reference-cell-dev-host'
+                Condition:
+                  ArnEquals:
+                    iam:PermissionsBoundary: arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+              - Effect: Allow
+                Action: [iam:AttachRolePolicy, iam:DetachRolePolicy]
+                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/sempiternal/reference-cell-dev-host'
+                Condition:
+                  ArnEquals:
+                    {
+                      'iam:PolicyARN': 'arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore',
+                    }
+              - Effect: Allow
+                Action:
+                  [
+                    iam:GetRole,
+                    iam:ListAttachedRolePolicies,
+                    iam:ListRolePolicies,
+                    iam:TagRole,
+                    iam:UntagRole,
+                    iam:DeleteRole,
+                  ]
+                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/sempiternal/reference-cell-dev-host'
+              - Effect: Allow
+                Action:
+                  [
+                    iam:CreateInstanceProfile,
+                    iam:GetInstanceProfile,
+                    iam:AddRoleToInstanceProfile,
+                    iam:RemoveRoleFromInstanceProfile,
+                    iam:DeleteInstanceProfile,
+                  ]
+                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:instance-profile/sempiternal/reference-cell-dev-host'
+              - Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/sempiternal/reference-cell-dev-host'
+                Condition:
+                  StringEquals: { 'iam:PassedToService': ec2.amazonaws.com }
+              - Effect: Allow
+                Action: iam:CreateServiceLinkedRole
+                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/aws-service-role/autoscaling.amazonaws.com/AWSServiceRoleForAutoScaling'
+                Condition:
+                  StringEquals:
+                    { 'iam:AWSServiceName': autoscaling.amazonaws.com }
+
+              # All three RDS resource types use the one reserved development name.
+              - Effect: Allow
+                Action: rds:CreateDBInstance
+                Resource: !Sub 'arn:aws:rds:us-east-2:${AWS::AccountId}:*:sempiternal-reference-dev'
+                Condition:
+                  Bool:
+                    {
+                      'rds:ManageMasterUserPassword': true,
+                      'rds:PubliclyAccessible': false,
+                    }
+              - Effect: Allow
+                Action:
+                  - rds:DescribeDBInstances
+                  - rds:DeleteDBInstance
+                  - rds:CreateDBParameterGroup
+                  - rds:DescribeDBParameterGroups
+                  - rds:DescribeDBParameters
+                  - rds:ModifyDBParameterGroup
+                  - rds:DeleteDBParameterGroup
+                  - rds:CreateDBSubnetGroup
+                  - rds:DescribeDBSubnetGroups
+                  - rds:DeleteDBSubnetGroup
+                  - rds:AddTagsToResource
+                  - rds:ListTagsForResource
+                Resource: !Sub 'arn:aws:rds:us-east-2:${AWS::AccountId}:*:sempiternal-reference-dev'
+              - Effect: Allow
+                Action:
+                  [secretsmanager:CreateSecret, secretsmanager:TagResource]
+                Resource: !Sub 'arn:aws:secretsmanager:us-east-2:${AWS::AccountId}:secret:rds!db-*'
+                Condition:
+                  Bool: { 'aws:ViaAWSService': true }
+              - Effect: Allow
+                Action: kms:DescribeKey
+                Resource: !Sub 'arn:aws:kms:us-east-2:${AWS::AccountId}:key/*'
+                Condition:
+                  ForAnyValue:StringEquals:
+                    {
+                      'kms:ResourceAliases':
+                        [alias/aws/rds, alias/aws/secretsmanager],
+                    }
+              - Effect: Allow
+                Action: kms:CreateGrant
+                Resource: !Sub 'arn:aws:kms:us-east-2:${AWS::AccountId}:key/*'
+                Condition:
+                  Bool: { 'kms:GrantIsForAWSResource': true }
+                  StringEquals:
+                    { 'kms:ViaService': rds.us-east-2.amazonaws.com }
+                  ForAnyValue:StringEquals:
+                    { 'kms:ResourceAliases': alias/aws/rds }
+Outputs:
+  ExecutionRoleArn:
+    Description: Service role with the reviewed inline rehearsal permissions.
+    Value: !GetAtt ExecutionRole.Arn

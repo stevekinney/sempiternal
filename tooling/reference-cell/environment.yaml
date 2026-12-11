@@ -61,11 +61,14 @@ Resources:
       CidrBlock: !FindInMap [Environments, !Ref Environment, Network]
       EnableDnsHostnames: true
       EnableDnsSupport: true
-      Tags: [{ Key: Name, Value: !Ref 'AWS::StackName' }]
+      Tags:
+        - { Key: Name, Value: !Ref 'AWS::StackName' }
+        - { Key: ReferenceCell, Value: !Ref 'AWS::StackName' }
   PrivateRoutes:
     Type: AWS::EC2::RouteTable
     Properties:
       VpcId: !Ref Network
+      Tags: [{ Key: ReferenceCell, Value: !Ref 'AWS::StackName' }]
   ComputeA:
     Type: AWS::EC2::Subnet
     Properties:
@@ -73,7 +76,9 @@ Resources:
       AvailabilityZone: !Select [0, !GetAZs '']
       CidrBlock: !FindInMap [Environments, !Ref Environment, ComputeA]
       MapPublicIpOnLaunch: false
-      Tags: [{ Key: Name, Value: !Sub '${AWS::StackName}-computea' }]
+      Tags:
+        - { Key: Name, Value: !Sub '${AWS::StackName}-computea' }
+        - { Key: ReferenceCell, Value: !Ref 'AWS::StackName' }
   ComputeARoutes:
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties:
@@ -86,7 +91,9 @@ Resources:
       AvailabilityZone: !Select [1, !GetAZs '']
       CidrBlock: !FindInMap [Environments, !Ref Environment, ComputeB]
       MapPublicIpOnLaunch: false
-      Tags: [{ Key: Name, Value: !Sub '${AWS::StackName}-computeb' }]
+      Tags:
+        - { Key: Name, Value: !Sub '${AWS::StackName}-computeb' }
+        - { Key: ReferenceCell, Value: !Ref 'AWS::StackName' }
   ComputeBRoutes:
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties:
@@ -99,7 +106,9 @@ Resources:
       AvailabilityZone: !Select [0, !GetAZs '']
       CidrBlock: !FindInMap [Environments, !Ref Environment, DataA]
       MapPublicIpOnLaunch: false
-      Tags: [{ Key: Name, Value: !Sub '${AWS::StackName}-dataa' }]
+      Tags:
+        - { Key: Name, Value: !Sub '${AWS::StackName}-dataa' }
+        - { Key: ReferenceCell, Value: !Ref 'AWS::StackName' }
   DataARoutes:
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties:
@@ -112,7 +121,9 @@ Resources:
       AvailabilityZone: !Select [1, !GetAZs '']
       CidrBlock: !FindInMap [Environments, !Ref Environment, DataB]
       MapPublicIpOnLaunch: false
-      Tags: [{ Key: Name, Value: !Sub '${AWS::StackName}-datab' }]
+      Tags:
+        - { Key: Name, Value: !Sub '${AWS::StackName}-datab' }
+        - { Key: ReferenceCell, Value: !Ref 'AWS::StackName' }
   DataBRoutes:
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties:
@@ -130,6 +141,7 @@ Resources:
     Properties:
       VpcId: !Ref Network
       GroupDescription: Private host egress
+      Tags: [{ Key: ReferenceCell, Value: !Ref 'AWS::StackName' }]
       # A loopback rule suppresses EC2's implicit allow-all egress. Real rules follow.
       SecurityGroupEgress: [{ IpProtocol: '-1', CidrIp: '127.0.0.1/32' }]
   EndpointSecurity:
@@ -137,6 +149,7 @@ Resources:
     Properties:
       VpcId: !Ref Network
       GroupDescription: AWS HTTPS endpoints for private hosts
+      Tags: [{ Key: ReferenceCell, Value: !Ref 'AWS::StackName' }]
       SecurityGroupIngress:
         - IpProtocol: tcp
           FromPort: 443
@@ -148,6 +161,7 @@ Resources:
     Properties:
       VpcId: !Ref Network
       GroupDescription: PostgreSQL from reference cell hosts
+      Tags: [{ Key: ReferenceCell, Value: !Ref 'AWS::StackName' }]
       SecurityGroupIngress:
         - IpProtocol: tcp
           FromPort: 5432
@@ -179,6 +193,7 @@ Resources:
       PrivateDnsEnabled: true
       SubnetIds: [!Ref ComputeA, !Ref ComputeB]
       SecurityGroupIds: [!Ref EndpointSecurity]
+      Tags: [{ Key: ReferenceCell, Value: !Ref 'AWS::StackName' }]
   SessionMessagesEndpoint:
     Type: AWS::EC2::VPCEndpoint
     Properties:
@@ -188,6 +203,7 @@ Resources:
       PrivateDnsEnabled: true
       SubnetIds: [!Ref ComputeA, !Ref ComputeB]
       SecurityGroupIds: [!Ref EndpointSecurity]
+      Tags: [{ Key: ReferenceCell, Value: !Ref 'AWS::StackName' }]
   SecretsManagerEndpoint:
     Type: AWS::EC2::VPCEndpoint
     Properties:
@@ -197,6 +213,7 @@ Resources:
       PrivateDnsEnabled: true
       SubnetIds: [!Ref ComputeA, !Ref ComputeB]
       SecurityGroupIds: [!Ref EndpointSecurity]
+      Tags: [{ Key: ReferenceCell, Value: !Ref 'AWS::StackName' }]
   HostRole:
     Type: AWS::IAM::Role
     Metadata:
@@ -204,6 +221,8 @@ Resources:
         why: Give operators access via Session Manager without assigning database administration to the host.
         must: [The instance profile cannot read the RDS master secret]
     Properties:
+      Path: /sempiternal/
+      RoleName: !Sub reference-cell-${Environment}-host
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -216,11 +235,21 @@ Resources:
   HostProfile:
     Type: AWS::IAM::InstanceProfile
     Properties:
+      Path: /sempiternal/
+      InstanceProfileName: !Sub reference-cell-${Environment}-host
       Roles: [!Ref HostRole]
   HostTemplate:
     Type: AWS::EC2::LaunchTemplate
     Properties:
+      TagSpecifications:
+        - ResourceType: launch-template
+          Tags: [{ Key: ReferenceCell, Value: !Ref 'AWS::StackName' }]
       LaunchTemplateData:
+        TagSpecifications:
+          - ResourceType: instance
+            Tags: [{ Key: ReferenceCell, Value: !Ref 'AWS::StackName' }]
+          - ResourceType: volume
+            Tags: [{ Key: ReferenceCell, Value: !Ref 'AWS::StackName' }]
         ImageId: !Ref HostImageId
         InstanceType: !Ref ComputeInstanceType
         IamInstanceProfile: { Arn: !GetAtt HostProfile.Arn }
@@ -247,6 +276,7 @@ Resources:
             The initial host count carries no capacity or service availability commitment,
           ]
     Properties:
+      AutoScalingGroupName: !Sub '${AWS::StackName}-hosts'
       MinSize: '1'
       MaxSize: '1'
       VPCZoneIdentifier: [!Ref ComputeA, !Ref ComputeB]
@@ -263,11 +293,13 @@ Resources:
   DatabaseSubnets:
     Type: AWS::RDS::DBSubnetGroup
     Properties:
+      DBSubnetGroupName: !Ref 'AWS::StackName'
       DBSubnetGroupDescription: Private database subnets in separate availability zones
       SubnetIds: [!Ref DataA, !Ref DataB]
   DatabaseParameters:
     Type: AWS::RDS::DBParameterGroup
     Properties:
+      DBParameterGroupName: !Ref 'AWS::StackName'
       Description: Require TLS for PostgreSQL
       Family: postgres17
       Parameters:
@@ -286,6 +318,7 @@ Resources:
             Protect staging and production from deletion,
           ]
     Properties:
+      DBInstanceIdentifier: !Ref 'AWS::StackName'
       Engine: postgres
       EngineVersion: !Ref PostgreSQLVersion
       DBInstanceClass: !Ref DatabaseInstanceClass

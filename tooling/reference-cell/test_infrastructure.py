@@ -111,8 +111,10 @@ class EnvironmentTests(unittest.TestCase):
     def test_deployment_role_scopes_stack_and_pass_role_to_one_environment(self):
         roles = template("deployment-role.yaml")["Resources"]
         execution = roles["ExecutionRole"]["Properties"]
-        self.assertEqual(execution["PermissionsBoundary"], {"Ref": "ExecutionPolicyArn"})
-        self.assertEqual(execution["ManagedPolicyArns"], [{"Ref": "ExecutionPolicyArn"}])
+        self.assertEqual(execution["PermissionsBoundary"],
+                         {"If": ["HasManagedPolicy", {"Ref": "ExecutionPolicyArn"}, {"Ref": "AWS::NoValue"}]})
+        self.assertEqual(execution["ManagedPolicyArns"],
+                         {"If": ["HasManagedPolicy", [{"Ref": "ExecutionPolicyArn"}], {"Ref": "AWS::NoValue"}]})
         operator = roles["DeploymentRole"]["Properties"]
         trust, = operator["AssumeRolePolicyDocument"]["Statement"]
         self.assertEqual(trust["Principal"]["AWS"], {"Ref": "OperatorRoleArn"})
@@ -122,11 +124,40 @@ class EnvironmentTests(unittest.TestCase):
                         "${AWS::AccountId}:stack/sempiternal-reference-${Environment}/*"}
         self.assertEqual(statements[0]["Resource"], stack)
         self.assertEqual(statements[1]["Resource"], stack)
-        self.assertEqual(statements[3]["Resource"], {"GetAtt": "ExecutionRole.Arn"})
+        execution_arn = {
+            "If": [
+                "CreateExecutionRole",
+                {"GetAtt": "ExecutionRole.Arn"},
+                {"Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/sempiternal/reference-cell-dev-execution"},
+            ],
+        }
+        self.assertEqual(statements[0]["Condition"]["ArnEquals"]["cloudformation:RoleArn"], execution_arn)
+        self.assertEqual(statements[3]["Resource"], execution_arn)
         deletion = statements[4]["If"]
         self.assertEqual(deletion[0], "IsDevelopment")
         self.assertEqual(deletion[1]["Action"], "cloudformation:DeleteStack")
         self.assertEqual(deletion[1]["Resource"], stack)
+
+    def test_rehearsal_role_owns_only_the_dev_resources_defined_by_the_stack(self):
+        role = template("rehearsal-policy.yaml")["Resources"]["ExecutionRole"]["Properties"]
+        self.assertEqual(role["RoleName"], "reference-cell-dev-execution")
+        self.assertEqual(role["Path"], "/sempiternal/")
+        inline, = role["Policies"]
+        statements = inline["PolicyDocument"]["Statement"]
+        actions = {action for statement in statements
+                   for action in ([statement["Action"]] if isinstance(statement["Action"], str)
+                                  else statement["Action"])}
+        self.assertFalse(any("*" in action for action in actions))
+        self.assertTrue({"iam:PassRole", "rds:CreateDBInstance", "rds:DeleteDBInstance"} <= actions)
+        self.assertFalse({"secretsmanager:GetSecretValue", "iam:PutRolePolicy", "iam:PutRolePermissionsBoundary",
+                          "ec2:CreateInternetGateway", "ec2:CreateRoute"} & actions)
+        db = self.resources["Database"]["Properties"]
+        self.assertEqual(db["DBInstanceIdentifier"], {"Ref": "AWS::StackName"})
+        for name in ("Network", "ComputeA", "ComputeB", "DataA", "DataB", "PrivateRoutes",
+                     "HostSecurity", "EndpointSecurity", "DatabaseSecurity", "SystemsManagerEndpoint",
+                     "SessionMessagesEndpoint", "SecretsManagerEndpoint"):
+            self.assertIn({"Key": "ReferenceCell", "Value": {"Ref": "AWS::StackName"}},
+                          self.resources[name]["Properties"]["Tags"])
 
 
 class DriftTests(unittest.TestCase):
