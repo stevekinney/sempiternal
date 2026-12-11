@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 /** The root manifest's name, which says a directory is a checkout of this repository. */
-export const manifestName = 'sempiternal';
+export const manifestName = 'sempiternal-workspace';
 /** The install a checkout needs before anything else runs in it. */
 export const installCommand = ['pnpm', 'install', '--frozen-lockfile'] as const;
 

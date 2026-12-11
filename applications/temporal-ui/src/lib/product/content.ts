@@ -215,6 +215,18 @@ export const changelog: readonly ChangelogEntry[] = [
     ],
   },
   {
+    version: '0.2.2',
+    published: '2026-12-11',
+    prerelease: false,
+    changes: [
+      'The first stable Sempiternal release. The release workflow published `sempiternal-cli`, `sempiternal-mcp`, `sempiternal-web`, and the four Temporal Server platform packages under the `latest` dist-tag, with npm provenance.',
+      'The CLI, STDIO MCP server, web gateway, and this UI share the same Temporal operations.',
+      'Reset, destructive, and bulk actions are reviewed as plans before they are applied, and `plan apply` checks current state again.',
+      `Works with self-hosted Temporal Server ${compatibility.minimumServer} or newer, within the tested feature matrix. The bundled development server runs ${compatibility.bundledServer} on macOS and Linux, on x64 and ARM64.`,
+      'Every package is licensed under MIT.',
+    ],
+  },
+  {
     version: '0.2.2-rc.1',
     published: '2026-12-11',
     prerelease: true,
