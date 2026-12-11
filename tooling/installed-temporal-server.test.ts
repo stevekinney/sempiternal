@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import {
   accessSync,
   constants,
+  copyFileSync,
   existsSync,
   mkdtempSync,
   readdirSync,
@@ -406,6 +407,34 @@ exports.acceptanceWorkflow = async () => {
     await native.close();
   }
 }
+
+test('packed CLI runs the documented native quickstart', async () => {
+  const sample = mkdtempSync(join(project, 'native-quickstart-'));
+  try {
+    for (const file of ['run.ts', 'workflow.ts']) {
+      copyFileSync(
+        new URL(
+          `../documentation/examples/native-quickstart/${file}`,
+          import.meta.url,
+        ),
+        join(sample, file),
+      );
+    }
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [join(sample, 'run.ts')],
+      { cwd: sample, timeout: 90_000 },
+    );
+    assert.match(
+      stdout,
+      /Read-only operator can describe the Run; approval denied\./,
+    );
+    assert.match(stdout, /Approval recovered after Worker replacement\./);
+    assert.match(stdout, /One metadata observation matched the exact Run\./);
+  } finally {
+    rmSync(sample, { recursive: true, force: true });
+  }
+});
 
 test('packed CLI, SDK Worker, and MCP complete an exact Workflow Run', async () => {
   assertNoGoOverride();
