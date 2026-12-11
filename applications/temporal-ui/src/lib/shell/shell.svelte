@@ -5,6 +5,8 @@
   import { reviewPanel } from '@temporal-toolkit/components';
   import '@temporal-toolkit/components/page-layout.css';
   import type { ConnectionProfile } from '#lib/server/profiles.js';
+  import { isProductPath } from '../product/content.js';
+  import ProductNavigation from '../product/product-navigation.svelte';
   import Navigation from './navigation.svelte';
   import { buildNavigation, phoneNavigationLabel } from './navigation-model.js';
   import ScopeSwitcher from './scope-switcher.svelte';
@@ -157,6 +159,12 @@
       {@render children()}
     </main>
   </div>
+  <!-- The product pages draw these links above their content; every other page has them here. -->
+  {#if !isProductPath(pathname)}
+    <footer>
+      <ProductNavigation {pathname} placement="footer" />
+    </footer>
+  {/if}
 </div>
 
 <style>

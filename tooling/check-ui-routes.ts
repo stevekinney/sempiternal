@@ -14,8 +14,15 @@ type ManifestRoute = {
   kitPage: boolean;
 };
 
-/** Directories under `src/routes` that hold pages for the application itself, not for a manifest route. */
-export const applicationOnlyDirectories = ['[...unbuilt]', 'harness'];
+/**
+ * Directories under `src/routes` that hold pages for the application itself, not for a manifest
+ * route. `product` holds the product information pages, which read no Temporal data.
+ */
+export const applicationOnlyDirectories = [
+  '[...unbuilt]',
+  'harness',
+  'product',
+];
 
 const bracket = (pattern: string) => pattern.replace(/:([A-Za-z]+)/g, '[$1]');
 
