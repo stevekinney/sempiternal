@@ -78,7 +78,7 @@ describe('positioning', () => {
       'Use Sempiternal’s open-source tools to inspect and operate supported Temporal workflows from the UI, CLI, or MCP.',
     );
     expect(audience).toBe(
-      'For TypeScript application teams that already run their own Temporal deployment and need to diagnose agent or workflow runs.',
+      'For TypeScript application teams that already run their own Temporal deployment and struggle to diagnose agent or workflow runs.',
     );
   });
 });
@@ -120,11 +120,17 @@ describe('available capabilities and the roadmap', () => {
     }
   });
 
-  test('no available capability describes a hosted service', () => {
-    for (const capability of available)
+  test('no capability, available or on the roadmap, is framed as a hosted or paid service', () => {
+    for (const capability of capabilities)
       expect(`${capability.title} ${capability.summary}`).not.toMatch(
-        /(?<!self-)hosted|managed service|subscription/i,
+        /(?<!self-)hosted|managed service|subscription|paid|price/i,
       );
+    expect(
+      readFileSync(
+        join(application, 'src/routes/product/+page.svelte'),
+        'utf8',
+      ),
+    ).not.toMatch(/(?<!self-)hosted/i);
   });
 });
 

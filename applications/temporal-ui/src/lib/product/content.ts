@@ -3,10 +3,11 @@
 // roadmap is presented as available, the compatibility claim matches the compatibility document,
 // and the pricing states only the owner-approved basis.
 //
-// Owner approval (SEM-27, 2026-12-11): the audience and the open-source promise as drafted, open
-// source only with no paid offer, install steps in place of a signup, and the Sempiternal name for
-// use in this application. Before you change the promise, the audience or the pricing basis, the
-// owner must approve the change and it must be recorded on the issue.
+// Owner approval (SEM-27, 2026-12-11): the audience and the open-source promise as drafted; open
+// source only, with no paid offer; roadmap items listed without a hosted or paid framing, a date or
+// a price; install steps in place of a signup; and the Sempiternal name for use in this application.
+// Before you change the promise, the audience, the roadmap framing or the pricing basis, the owner
+// must approve the change and it must be recorded on the issue.
 
 /** Where the repository's documents are read from on GitHub. */
 export const repositoryUrl = 'https://github.com/stevekinney/sempiternal';
@@ -48,7 +49,7 @@ export const promise =
 
 /** The first audience, as the owner approved it. */
 export const audience =
-  'For TypeScript application teams that already run their own Temporal deployment and need to diagnose agent or workflow runs.';
+  'For TypeScript application teams that already run their own Temporal deployment and struggle to diagnose agent or workflow runs.';
 
 /** The self-hosted Temporal Server releases the tools are tested against. Checked against `documentation/compatibility.md`. */
 export const compatibility = {
@@ -161,9 +162,9 @@ export const capabilities: readonly Capability[] = [
   },
   {
     id: 'connect-existing-deployment',
-    title: 'Connect an existing deployment to a hosted service',
+    title: 'Revocable connections to an existing deployment',
     summary:
-      'Connect your own Temporal deployment to a Sempiternal service instead of running the tools yourself.',
+      'A tested network and credential path for an existing Temporal deployment, with reconnection and revocation.',
     status: 'roadmap',
   },
   {
@@ -175,9 +176,9 @@ export const capabilities: readonly Capability[] = [
   },
   {
     id: 'durable-decisions',
-    title: 'Confirm a human decision against the exact action',
+    title: 'Approve human decisions in this UI',
     summary:
-      'A hosted record of who approved which action, confirmed against the exact action it applied to.',
+      'Review a pending human decision in this UI, see who may approve it, and confirm the outcome against the exact action. Today the native quickstart shows the pattern in code.',
     status: 'roadmap',
   },
 ];

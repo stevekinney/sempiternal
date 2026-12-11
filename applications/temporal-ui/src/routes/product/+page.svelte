@@ -41,7 +41,7 @@
 <Section
   title="On the roadmap"
   level={2}
-  description="Proposed capabilities for a hosted service. None is available, and none has a date or a price."
+  description="Proposed capabilities. None is available, and none has a date or a price."
 >
   <CapabilityList capabilities={roadmap} />
 </Section>
