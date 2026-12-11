@@ -2,6 +2,8 @@
 
 The CLI, STDIO MCP server, web gateway, Svelte resources, and TypeScript library share the same Temporal operations. The local development path uses the packaged Temporal Server and the TypeScript SDK. Ordinary local work and all ten evaluations run with no OIDC setup, model provider, or Temporal Cloud account.
 
+Sempiternal `0.2.2` is the first stable release. The release workflow published all seven packages under the `latest` dist-tag with npm provenance.
+
 - Discover commands offline through per-command help and shell completions. The generated reference lists CLI and MCP names, and the migration map records supported replacements and gaps. [Operator reference](operator-reference.md)
 - Check capability evidence for proposed calls and watch selected queues and Runs with bounded NDJSON samples. [Status and capability commands](../cli/README.md#read-and-watch-project-status)
 - Move saved views between project namespaces and enrich selected Visibility rows with exact-Run details. Inspect durable Update and batch receipts before reconciling with Temporal. [Release coverage](release-coverage.md#pre-ui-operator-contracts)

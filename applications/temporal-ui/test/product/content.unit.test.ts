@@ -185,7 +185,7 @@ describe('pricing explanation', () => {
 describe('changelog', () => {
   // The pages name only a version that is published on npm. The CLI package can be ahead of it,
   // with a release prepared but not yet published, by at most the step from a prerelease to its
-  // release: `0.2.2-rc.1` is published while the package says `0.2.2`.
+  // release: while `0.2.2` was prepared, the pages named the published `0.2.2-rc.1`.
   test('leads with the published release of the version the CLI package holds', () => {
     const cli = JSON.parse(read('packages/cli/package.json')) as {
       version: string;
@@ -194,6 +194,8 @@ describe('changelog', () => {
       release.version.split('-')[0],
     );
     expect(changelog[0]?.version).toBe(release.version);
+    // A stable release is installed from `latest`, a prerelease from `next`.
+    expect(release.distTag).toBe(changelog[0]?.prerelease ? 'next' : 'latest');
   });
 
   test('entries are newest first, dated, and marked as prereleases when they are', () => {
@@ -208,7 +210,7 @@ describe('changelog', () => {
 
   test('the release notes describe the same release', () => {
     expect(read('documentation/release-notes.md')).toContain(
-      `The first Sempiternal-branded release, \`${release.version}\`, was published manually.`,
+      `Sempiternal \`${release.version}\` is the first stable release. The release workflow published all seven packages under the \`${release.distTag}\` dist-tag with npm provenance.`,
     );
   });
 });

@@ -73,13 +73,13 @@ test('the get-started page gives install steps with the exact version and no sig
   ).not.toBeNull();
 });
 
-test('the changelog leads with the published prerelease', async () => {
+test('the changelog leads with the published release and marks only the prerelease', async () => {
   const { container } = await render(ChangelogPage);
   expect(heading(container)).toBe('Changelog');
   expect(container.querySelector('h2')?.textContent?.trim()).toBe(
     release.version,
   );
-  expect(container.textContent).toContain('Prerelease');
+  expect(container.textContent?.match(/Prerelease/g)).toHaveLength(1);
   expect(container.querySelector('time')?.getAttribute('datetime')).toMatch(
     /^\d{4}-\d{2}-\d{2}$/,
   );
