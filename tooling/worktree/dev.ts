@@ -14,7 +14,8 @@
 // `start` adds `tooling/worktree/serve.ts <service>` to the `sempiternal-dev` group, labelled from
 // the service and the checkout's canonical path. It reuses a task that is already live, refuses
 // while a server it did not start is recorded for this checkout, and with `--wait` returns once
-// every started server answers or its task ends. It never chooses a port: the supervisor binds the
+// every started server answers or its task ends. A reused task that is paused or stashed is an
+// error, with or without `--wait`: nothing answers until it is resumed. It never chooses a port: the supervisor binds the
 // checkout's own ports (`tooling/worktree/ports.ts`) and records the address, which `status` reads.
 //
 // `status` gives each service one state: `stopped`, `queued`, `paused`, `stashed`, `starting`
@@ -563,9 +564,13 @@ export async function runDev(
       }
       case 'start': {
         const status = await devStart(world, cwd, services, wait);
+        // A paused or stashed task was reused, not started: nothing will answer until it resumes.
+        for (const service of status.services)
+          if (service.state === 'paused' || service.state === 'stashed')
+            service.reason = `task ${service.taskId} is ${service.state}; resume it with pueue start ${service.taskId}`;
         return report(
           status,
-          none(status, 'failed', 'unavailable') &&
+          none(status, 'failed', 'unavailable', 'paused', 'stashed') &&
             (!wait || none(status, 'starting', 'queued')),
         );
       }

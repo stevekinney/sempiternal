@@ -358,6 +358,29 @@ test('a queued task is ended without a signal to a supervisor it never had', asy
   );
 });
 
+test('start does not report success for a reused task that is paused or stashed', async () => {
+  for (const status of ['Paused', 'Stashed'] as const)
+    for (const flags of [[], ['--wait']]) {
+      const { root, world, daemon } = fixture();
+      daemon.seed({
+        label: label('playground', root),
+        path: root,
+        group: devGroup,
+        command: 'x',
+        status,
+      });
+      const result = await runDev(
+        ['start', 'playground', '--json', ...flags],
+        world,
+        root,
+      );
+      assert.equal(result.code, 1);
+      assert.match(result.output, /resume it with pueue start 0/);
+      // The task is reused, not duplicated.
+      assert.equal(daemon.tasks.length, 1);
+    }
+});
+
 test('stop refuses when the server still answers after its task ended', async () => {
   const { root, world, serve } = fixture();
   await devStart(world, root, ['temporal']);
