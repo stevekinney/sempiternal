@@ -21,7 +21,7 @@ const { values } = parseArgs({
 });
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { version } = JSON.parse(
-  readFileSync(join(root, 'packages/sempiternal-web/package.json'), 'utf8'),
+  readFileSync(join(root, 'packages/web/package.json'), 'utf8'),
 ) as { version: string };
 const architecture = process.arch;
 if (architecture !== 'arm64' && architecture !== 'x64')
@@ -82,13 +82,9 @@ function mcpOnlyManifest(webPath: string, mcpPath: string, nativePath: string) {
 
 if (prebuiltDirectory === undefined) {
   mkdirSync(artifacts, { recursive: true });
-  for (const name of [
-    'sempiternal-web',
-    'sempiternal-cli',
-    'sempiternal-mcp',
-  ]) {
+  for (const directory of ['web', 'cli', 'mcp']) {
     execFileSync('pnpm', ['pack', '--pack-destination', artifacts], {
-      cwd: join(root, 'packages', name),
+      cwd: join(root, 'packages', directory),
       stdio: 'inherit',
     });
   }

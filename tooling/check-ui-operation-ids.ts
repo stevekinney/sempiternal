@@ -13,12 +13,12 @@ const root = join(import.meta.dirname, '..');
 /** The ids of every operation the catalog and the application manifest define. */
 export async function loadOperationIds(): Promise<Set<string>> {
   const catalog =
-    (await import('../packages/sempiternal-cli/dist/operator-catalog.js')) as {
+    (await import('../packages/cli/dist/operator-catalog.js')) as {
       operatorCatalog(): Promise<
         { contract?: { descriptor: { id: string } } }[]
       >;
     };
-  const web = (await import('../packages/sempiternal-web/dist/index.js')) as {
+  const web = (await import('../packages/web/dist/index.js')) as {
     applicationManifestOperation: { descriptor: { id: string } };
   };
   const ids = new Set<string>();

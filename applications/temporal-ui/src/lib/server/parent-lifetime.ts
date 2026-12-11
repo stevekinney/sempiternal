@@ -1,4 +1,4 @@
-// When the CLI launches the app (`packages/sempiternal-cli/src/ui-launcher.ts`) it sets
+// When the CLI launches the app (`packages/cli/src/ui-launcher.ts`) it sets
 // `TEMPORAL_UI_STDIN_LIFETIME=1` and holds the write end of the app's stdin. The pipe closes when
 // the CLI exits for any reason, including a kill that runs no handler, and the app then shuts down
 // the same way adapter-node does on SIGTERM, so it never outlives the command that started it.

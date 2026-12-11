@@ -18,10 +18,7 @@ const { packageManager } = JSON.parse(
   readFileSync(join(workspace, 'package.json'), 'utf8'),
 ) as { packageManager: string };
 const packageVersion = JSON.parse(
-  readFileSync(
-    join(workspace, 'packages/sempiternal-web/package.json'),
-    'utf8',
-  ),
+  readFileSync(join(workspace, 'packages/web/package.json'), 'utf8'),
 ).version as string;
 
 const platformNames = ['darwin', 'linux'] as const;

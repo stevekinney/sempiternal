@@ -1,4 +1,4 @@
-// Copies the built Temporal UI (`applications/temporal-ui/build`) into `packages/sempiternal-cli/ui`,
+// Copies the built Temporal UI (`applications/temporal-ui/build`) into `packages/cli/ui`,
 // where the CLI's launcher finds it in an installed package. Runs as the CLI's `prepack`, so a
 // tarball can never ship without the UI or with a stale copy. With `--remove` (the `postpack`), it
 // deletes the copy again, so a packed copy never shadows a newer monorepo build for the launcher.
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
 const build = fileURLToPath(new URL('applications/temporal-ui/build/', root));
-const target = fileURLToPath(new URL('packages/sempiternal-cli/ui/', root));
+const target = fileURLToPath(new URL('packages/cli/ui/', root));
 
 if (process.argv.includes('--remove')) {
   rmSync(target, { recursive: true, force: true });

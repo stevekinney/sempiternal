@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const script = fileURLToPath(new URL('./release-npm.ts', import.meta.url));
 const { version } = JSON.parse(
   readFileSync(
-    new URL('../packages/sempiternal-web/package.json', import.meta.url),
+    new URL('../packages/web/package.json', import.meta.url),
     'utf8',
   ),
 ) as { version: string };
@@ -45,7 +45,7 @@ function runRelease(
   const releaseVersion = options.version ?? version;
   try {
     mkdirSync(join(directory, 'package'));
-    const web = join(directory, 'packages', 'sempiternal-web');
+    const web = join(directory, 'packages', 'web');
     const tooling = join(directory, 'tooling');
     mkdirSync(web, { recursive: true });
     mkdirSync(tooling);

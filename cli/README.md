@@ -1,6 +1,6 @@
 # Temporal CLI and MCP
 
-Install `sempiternal-cli` for the `sempiternal` CLI, including `sempiternal mcp`. Install [`sempiternal-mcp`](../packages/sempiternal-mcp/README.md) to run the same STDIO server independently with the same connection profiles. It uses the same TypeScript operation schemas and handlers as the `sempiternal-web` gateway. Local `server start` also needs the embedded Temporal executable.
+Install `sempiternal-cli` for the `sempiternal` CLI, including `sempiternal mcp`. Install [`sempiternal-mcp`](../packages/mcp/README.md) to run the same STDIO server independently with the same connection profiles. It uses the same TypeScript operation schemas and handlers as the `sempiternal-web` gateway. Local `server start` also needs the embedded Temporal executable.
 
 ## Shared operator commands
 
@@ -10,11 +10,11 @@ sempiternal workflow count --input '{"criteria":{"namespace":"default","query":"
 sempiternal mcp --address 127.0.0.1:7233 --namespace default
 ```
 
-From a source checkout, run `pnpm --filter sempiternal-cli... run build` and use `node packages/sempiternal-cli/dist/operator-cli.js` with the same arguments.
+From a source checkout, run `pnpm --filter sempiternal-cli... run build` and use `node packages/cli/dist/operator-cli.js` with the same arguments.
 
 `schema` lists every installed operation with input and output JSON Schemas and works without a Temporal connection. Use the operation ID, such as `workflow.start`, or pass its two parts as separate words. Supply arguments with `--input` or `--request-file` (use `-` for stdin). The CLI writes a JSON operation envelope to stdout and exits with status 1 for failures. Read `data` when `ok` is true and `error` when it is false. Workflow starts also report a `receipt` once the request ID has been recorded. MCP tool discovery exposes the executable input and result schemas. Tool names prefix the operation ID with `temporal_` and replace periods and hyphens with underscores.
 
-Both commands default to the `local` context and `default` namespace. Supply `--cluster` to authorize connection-scoped actions such as namespace listing or Nexus endpoint administration. Namespace-scoped calls still have to match `--namespace`. For authenticated servers, use `--bearer-token-file` and `--tls`. The token is read on each invocation. The trusted `--module` option can configure a Data Converter, resolve protected payloads, or register Workflow Streams. See the [gateway server exports](../packages/sempiternal-web/README.md#sempiternal-webserver).
+Both commands default to the `local` context and `default` namespace. Supply `--cluster` to authorize connection-scoped actions such as namespace listing or Nexus endpoint administration. Namespace-scoped calls still have to match `--namespace`. For authenticated servers, use `--bearer-token-file` and `--tls`. The token is read on each invocation. The trusted `--module` option can configure a Data Converter, resolve protected payloads, or register Workflow Streams. See the [gateway server exports](../packages/web/README.md#sempiternal-webserver).
 
 ## Discover commands offline
 
@@ -229,7 +229,7 @@ export default {
 };
 ```
 
-The worktree's private control socket directs shutdown to its owner. The owner stops its Worker and server before acknowledging `down`. Hosts can opt in to `host.dev.up`, `host.dev.status`, and `host.dev.down` using preconfigured presets. [Development host API](../packages/sempiternal-web/README.md#sempiternal-webserver)
+The worktree's private control socket directs shutdown to its owner. The owner stops its Worker and server before acknowledging `down`. Hosts can opt in to `host.dev.up`, `host.dev.status`, and `host.dev.down` using preconfigured presets. [Development host API](../packages/web/README.md#sempiternal-webserver)
 
 ## Run the Web UI separately
 
@@ -256,7 +256,7 @@ sempiternal server start --mcp-port 8084 --mcp-token-file ./mcp-token
 
 The startup JSON includes `mcpUrl`, such as `http://127.0.0.1:8084/mcp`. Configure your MCP client for Streamable HTTP with `Authorization: Bearer <token>`. Use `embedded-temporal` as the connection ID in operation references. Port `0` selects an available port. The listener stays on loopback and closes with the server. For a remote client, publish the route through your HTTPS reverse proxy or mount the handler in your Web gateway.
 
-The token grants the embedded MCP listener access to built-in operator tools for the server's configured namespaces and to connection-scoped tools. Host-only tools require a separately opted-in operator host. If you enabled server JWT authentication with `--jwks-file`, supply a separate Temporal JWT via `--mcp-temporal-token-file PATH`. The MCP token remains the listener credential. [Mount the endpoint in a gateway](../packages/sempiternal-mcp/README.md#streamable-http)
+The token grants the embedded MCP listener access to built-in operator tools for the server's configured namespaces and to connection-scoped tools. Host-only tools require a separately opted-in operator host. If you enabled server JWT authentication with `--jwks-file`, supply a separate Temporal JWT via `--mcp-temporal-token-file PATH`. The MCP token remains the listener credential. [Mount the endpoint in a gateway](../packages/mcp/README.md#streamable-http)
 
 ## Host-managed commands
 
@@ -288,7 +288,7 @@ sempiternal mcp --profile development --cluster --module ./operator.mjs
 sempiternal host codec status --cluster --module ./operator.mjs --input '{"preset":"development"}'
 ```
 
-MCP exposes the installed operations under names such as `temporal_host_codec_start`. Web and Svelte invoke the same contracts with an authorized Fetch transport. [Host API](../packages/sempiternal-web/README.md#sempiternal-webserver)
+MCP exposes the installed operations under names such as `temporal_host_codec_start`. Web and Svelte invoke the same contracts with an authorized Fetch transport. [Host API](../packages/web/README.md#sempiternal-webserver)
 
 ## Run Workflow commands
 
@@ -401,7 +401,7 @@ The file also accepts `port`, `namespaces` (a list), `ui`, `uiPort`, `uiOidcConf
 
 For standalone YAML, set `persistenceConfig` in the project file, set `TOOLKIT_TEMPORAL_PERSISTENCE_CONFIG`, or pass `--persistence-config PATH`. Set `database` for a SQLite file. A selected file path takes precedence over inline `persistence`. Pass `--database PATH` to select SQLite for one invocation even when the project configures external persistence. Relative paths resolve from the working directory. With no persistence settings, the installed CLI uses temporary SQLite and `pnpm dev:temporal` uses repository-owned SQLite.
 
-Pass the same project file or configuration object to the Node test harness with `startTemporalServer({ configuration })`. See the [test harness examples](../packages/sempiternal-web/README.md#sempiternal-webtestingserver).
+Pass the same project file or configuration object to the Node test harness with `startTemporalServer({ configuration })`. See the [test harness examples](../packages/web/README.md#sempiternal-webtestingserver).
 
 Run `pnpm test:postgresql` to verify schema checks, namespace registration, Workflow History, and Visibility across CLI and library restarts. The test starts a disposable loopback PostgreSQL cluster using the standard tools reported by `pg_config --bindir`.
 
@@ -423,7 +423,7 @@ sempiternal server start --ui-port 8233 --codec-key-file .toolkit/codec.key --co
 
 Both modes bind the codec to loopback and support `--shutdown-on-stdin-close`. Use port `0` to allocate a port and read the endpoint from the JSON readiness line. The combined command reports `codecUrl` and allows the Temporal UI origin automatically. The UI decodes payloads on its server through that codec. Use `server start --ui-port 8233 --ui-codec-endpoint URL` to connect the Temporal UI to a separately hosted codec.
 
-For an existing SDK Payload Codec, run `sempiternal codec start --module ./codec.mjs` or pass `--codec-module ./codec.mjs` to `server start` or `pnpm dev:temporal`. The module must default-export the [Codec Server options](../packages/sempiternal-web/README.md#host-a-codec-server), for example `export default { codec: applicationPayloadCodec }`. Use a module you trust.
+For an existing SDK Payload Codec, run `sempiternal codec start --module ./codec.mjs` or pass `--codec-module ./codec.mjs` to `server start` or `pnpm dev:temporal`. The module must default-export the [Codec Server options](../packages/web/README.md#host-a-codec-server), for example `export default { codec: applicationPayloadCodec }`. Use a module you trust.
 
 The built-in codec uses the `binary/toolkit-aes-gcm` format. Reuse the same key to read its payloads. The Codec Server serves `POST /encode` and `POST /decode` for inline Temporal payloads. Configure your SDK's `DataConverter` to use the matching codec, or supply already encoded wire payloads to the CLI. The Workflow commands accept raw application values by default. You can run Temporal and the Web UI with neither a codec nor OIDC.
 
@@ -458,7 +458,7 @@ pnpm test:agent-evaluation --task compareReplayBundles
 
 For custom test scenarios, `--driver PATH` loads a caller-supplied local TypeScript or JavaScript module. Its default export is `{ name, model?, run }`. The asynchronous `run({ task, tools, call, signal })` receives the seeded task and the MCP tool schemas scoped to it. Forward calls as `await call(tool.name, arguments)` and return a structured result matching `task.resultSchema`.
 
-The report includes each criterion, tool call counts and outcomes, input and output byte counts, and elapsed time. The suite exits with status 1 when any criterion fails. To capture the report as JSON after building, run `pnpm --silent --filter @temporal-toolkit/temporal-fixture exec tsx agent-evaluation.ts` directly with the same options. Use the [library recipes](../packages/sempiternal-web/README.md#execute-operator-recipes) with a transport you already have.
+The report includes each criterion, tool call counts and outcomes, input and output byte counts, and elapsed time. The suite exits with status 1 when any criterion fails. To capture the report as JSON after building, run `pnpm --silent --filter @temporal-toolkit/temporal-fixture exec tsx agent-evaluation.ts` directly with the same options. Use the [library recipes](../packages/web/README.md#execute-operator-recipes) with a transport you already have.
 
 ## Freeze and replay a corpus in CI
 
