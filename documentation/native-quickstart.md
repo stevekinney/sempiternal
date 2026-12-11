@@ -2,29 +2,21 @@
 
 Install Sempiternal into a clean npm project. Run a TypeScript Workflow on a disposable local Temporal Server, inspect its exact Run, capture one Activity observation, and recover a pending approval after replacing the Worker. The walkthrough needs no cloud infrastructure, model service, or billing account.
 
-## Install from the release candidate
+## Install from npm
 
-Use Node `26.13.1` on macOS or Linux, x64 or ARM64. The example installs Temporal TypeScript SDK `1.26.0`. Download **npm-javascript** and **npm-OS-ARCH** for your platform from the [0.2.2-rc.1 release-candidate run](https://github.com/stevekinney/sempiternal/actions/runs/48842120257). Extract the four matching tarballs to the same directory. For WSL, use the Linux archives from inside WSL. [WSL setup](release-notes.md#windows-development-with-wsl-2)
+Use Node `26.13.1` on macOS or Linux, x64 or ARM64. The example installs Sempiternal `0.2.2` and Temporal TypeScript SDK `1.26.0`. npm installs the native server package for your platform. For WSL, run the commands inside your Linux distribution. [WSL setup](release-notes.md#windows-development-with-wsl-2)
 
-Run these commands in a shell with the Sempiternal checkout open. Replace the archive path with the directory containing the extracted tarballs.
+Run these commands in a shell with the Sempiternal checkout open.
 
 ```sh
-archives=/absolute/path/to/extracted-archives
 source_dir="$PWD/documentation/examples/native-quickstart"
-version=0.2.2-rc.1
-platform=$(node -p 'process.platform')
-arch=$(node -p 'process.arch')
-native="temporal-server-$platform-$arch"
-
 demo=$(mktemp -d)
 cp "$source_dir/run.ts" "$source_dir/workflow.ts" "$demo/"
 cd "$demo"
 npm init -y
-npm pkg set type=module "overrides.$native=file:$archives/$native-$version.tgz"
+npm pkg set type=module
 npm install --ignore-scripts \
-  "$archives/sempiternal-cli-$version.tgz" \
-  "$archives/sempiternal-mcp-$version.tgz" \
-  "$archives/sempiternal-web-$version.tgz" \
+  sempiternal-cli@0.2.2 sempiternal-mcp@0.2.2 sempiternal-web@0.2.2 \
   @temporalio/activity@1.26.0 @temporalio/client@1.26.0 \
   @temporalio/worker@1.26.0 @temporalio/workflow@1.26.0
 ./node_modules/.bin/sempiternal help workflow describe
