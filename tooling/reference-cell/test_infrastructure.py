@@ -2,6 +2,7 @@ import ipaddress
 import json
 import os
 from pathlib import Path
+import runpy
 import subprocess
 import tempfile
 import unittest
@@ -174,6 +175,102 @@ esac
         self.assertEqual(clean.returncode, 0)
         self.assertEqual(failed.returncode, 1)
         self.assertIn("DETECTION_FAILED", failed.stderr)
+
+
+class LiveInventoryTests(unittest.TestCase):
+    def setUp(self):
+        self.account = "123456789012"
+        self.stack_id = "arn:aws:cloudformation:us-east-2:123456789012:stack/sempiternal-reference-staging/stack"
+        self.resources = {
+            name: name.lower() for name in (
+                "Network", "ComputeA", "ComputeB", "DataA", "DataB", "Hosts", "HostSecurity",
+                "Database", "DatabaseSecurity", "DatabaseParameters", "PrivateRoutes",
+            )
+        }
+        self.routes = {
+            "VpcId": "network", "Routes": [{"GatewayId": "local"}],
+            "Associations": [{"SubnetId": name} for name in ("computea", "computeb", "dataa", "datab")],
+        }
+        self.instance = {
+            "InstanceId": "i-01", "State": {"Name": "running"}, "SubnetId": "computea", "VpcId": "network",
+            "NetworkInterfaces": [{}], "SecurityGroups": [{"GroupId": "hostsecurity"}],
+            "MetadataOptions": {"HttpTokens": "required"}, "RootDeviceName": "/dev/xvda",
+            "BlockDeviceMappings": [{"DeviceName": "/dev/xvda", "Ebs": {"VolumeId": "vol-01"}}],
+        }
+        self.database = {
+            "DBInstanceStatus": "available", "Engine": "postgres", "MultiAZ": True, "StorageEncrypted": True,
+            "PubliclyAccessible": False, "DeletionProtection": True,
+            "DBSubnetGroup": {"Subnets": [
+                {"SubnetIdentifier": "dataa", "SubnetAvailabilityZone": {"Name": "a"}},
+                {"SubnetIdentifier": "datab", "SubnetAvailabilityZone": {"Name": "b"}},
+            ]},
+            "VpcSecurityGroups": [{"VpcSecurityGroupId": "databasesecurity"}],
+            "MasterUserSecret": {"SecretStatus": "active"},
+            "DBParameterGroups": [{"DBParameterGroupName": "databaseparameters", "ParameterApplyStatus": "in-sync"}],
+            "Endpoint": {"Address": "private-database.example"},
+        }
+        self.responses = {
+            ("sts", "get-caller-identity"): {"Account": self.account},
+            ("cloudformation", "describe-stacks", "--stack-name", "sempiternal-reference-staging"): {"Stacks": [{
+                "StackName": "sempiternal-reference-staging", "StackId": self.stack_id,
+                "StackStatus": "CREATE_COMPLETE", "EnableTerminationProtection": True,
+                "Parameters": [{"ParameterKey": "Environment", "ParameterValue": "staging"}],
+            }]},
+            ("cloudformation", "list-stack-resources", "--stack-name", self.stack_id): {
+                "StackResourceSummaries": [{"LogicalResourceId": name, "PhysicalResourceId": physical}
+                                           for name, physical in self.resources.items()],
+            },
+            ("ec2", "describe-route-tables", "--route-table-ids", "privateroutes"): {"RouteTables": [self.routes]},
+            ("autoscaling", "describe-auto-scaling-groups", "--auto-scaling-group-names", "hosts"): {
+                "AutoScalingGroups": [{"Instances": [{"InstanceId": "i-01", "LifecycleState": "InService"}]}],
+            },
+            ("ec2", "describe-instances", "--instance-ids", "i-01"): {
+                "Reservations": [{"Instances": [self.instance]}],
+            },
+            ("ec2", "describe-volumes", "--volume-ids", "vol-01"): {"Volumes": [{"Encrypted": True}]},
+            ("ssm", "describe-instance-information", "--filters", "Key=InstanceIds,Values=i-01"): {
+                "InstanceInformationList": [{"PingStatus": "Online"}],
+            },
+            ("rds", "describe-db-instances", "--db-instance-identifier", "database"): {
+                "DBInstances": [self.database],
+            },
+            ("rds", "describe-db-parameters", "--db-parameter-group-name", "databaseparameters"): {
+                "Parameters": [{"ParameterName": "rds.force_ssl", "ParameterValue": "1"}],
+            },
+        }
+        verifier = runpy.run_path(str(ROOT / "verify-environment.py"))
+        self.capture = verifier["cell_snapshot"]
+        self.verify = verifier["verify_cell"]
+
+    def call(self, *arguments):
+        return self.responses[arguments]
+
+    def test_uses_exact_aws_stack_and_physical_resources(self):
+        snapshot = self.capture(self.call, "staging", self.account)
+        result = self.verify(self.call, snapshot)
+        self.assertEqual(result["stackId"], self.stack_id)
+        self.assertEqual(result["resources"], self.resources)
+        self.assertEqual(result["instanceId"], "i-01")
+        self.assertEqual(result["databaseAddress"], "private-database.example")
+
+    def test_refuses_an_unexpected_account(self):
+        with self.assertRaisesRegex(ValueError, "credential account differs"):
+            self.capture(self.call, "staging", "000000000000")
+
+    def test_refuses_a_route_to_another_network(self):
+        self.routes["Routes"].append({"GatewayId": "igw-01"})
+        with self.assertRaisesRegex(ValueError, "route outside"):
+            self.verify(self.call, self.capture(self.call, "staging", self.account))
+
+    def test_detects_an_external_address_on_a_host_interface(self):
+        self.instance["NetworkInterfaces"] = [{"Association": {"PublicIp": "192.0.2.1"}}]
+        with self.assertRaisesRegex(ValueError, "public IPv4 address"):
+            self.verify(self.call, self.capture(self.call, "staging", self.account))
+
+    def test_refuses_pending_application_of_the_tls_parameter_group(self):
+        self.database["DBParameterGroups"][0]["ParameterApplyStatus"] = "pending-reboot"
+        with self.assertRaisesRegex(ValueError, "has not been applied"):
+            self.verify(self.call, self.capture(self.call, "staging", self.account))
 
 
 if __name__ == "__main__":

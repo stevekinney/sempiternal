@@ -49,7 +49,17 @@ test "$(aws sts get-caller-identity --region "$region" --query Account --output 
 
 Review the changes against the intended account and stack. Execute the reviewed change set and wait for stack completion. For staging and production, an administrator enables stack termination protection and installs `tooling/reference-cell/protect-state.json` before handing over the environment. RDS deletion protection is also enabled there. Replacement or removal uses CloudFormation's snapshot policy, subject to the stack policy. Recovery-copy retention and independent restore access are part of [SEM-49](https://linear.app/lost-gradient/issue/SEM-49).
 
-For the development rehearsal, capture the other environment's stack ID, resource IDs, and drift status immediately before provision and after removal. On dev, verify the EC2 host registers with SSM, has no public IP, requires IMDSv2, and has an encrypted root volume. Verify RDS has private subnets in two AZs, is Multi-AZ and encrypted, and has an active RDS-managed secret.
+For the development rehearsal, use an AWS read profile authorized to inspect the selected stacks and their EC2, RDS, Auto Scaling and SSM state. Capture the comparison environment's stack and resource IDs before provisioning dev and after removing it. Run `verify` when dev is up to check private routing, EC2 and SSM, database state, and the AWS configuration that enforces PostgreSQL TLS. The command reads the RDS secret status without retrieving the credential. Compare the two snapshots and record the comparison environment's drift result at both boundaries.
+
+```bash
+# Before creating the disposable dev stack
+python3 tooling/reference-cell/verify-environment.py snapshot staging "$staging_account" > staging-before.json
+# After dev reaches CREATE_COMPLETE
+python3 tooling/reference-cell/verify-environment.py verify dev "$dev_account" > dev-live.json
+# After removing dev
+python3 tooling/reference-cell/verify-environment.py snapshot staging "$staging_account" > staging-after.json
+diff -u staging-before.json staging-after.json
+```
 
 Use an authorized SSM operator to forward a local port through the private host. The local PostgreSQL client uses the AWS RDS CA bundle and the actual RDS DNS name for certificate verification. Use a separately authorized database credential and omit its value from the rehearsal record.
 
