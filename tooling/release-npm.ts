@@ -13,7 +13,7 @@ const { values } = parseArgs({
 const registry = 'https://registry.npmjs.org';
 const { version } = JSON.parse(
   readFileSync(
-    new URL('../packages/sempiternal-web/package.json', import.meta.url),
+    new URL('../packages/web/package.json', import.meta.url),
     'utf8',
   ),
 );

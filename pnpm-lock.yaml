@@ -358,7 +358,7 @@ importers:
         version: 1.26.0(long@5.3.2)(protobufjs@8.8.1)
       sempiternal-web:
         specifier: workspace:*
-        version: link:../../packages/sempiternal-web
+        version: link:../../packages/web
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -427,7 +427,7 @@ importers:
     dependencies:
       sempiternal-web:
         specifier: workspace:*
-        version: link:../../packages/sempiternal-web
+        version: link:../../packages/web
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -452,7 +452,7 @@ importers:
         version: link:../../packages/components
       sempiternal-web:
         specifier: workspace:*
-        version: link:../../packages/sempiternal-web
+        version: link:../../packages/web
       svelte:
         specifier: 'catalog:'
         version: 5.58.0
@@ -477,7 +477,7 @@ importers:
         version: 6.9.0
       sempiternal-web:
         specifier: workspace:*
-        version: link:../../packages/sempiternal-web
+        version: link:../../packages/web
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -496,7 +496,7 @@ importers:
     dependencies:
       sempiternal-web:
         specifier: workspace:*
-        version: link:../../packages/sempiternal-web
+        version: link:../../packages/web
       svelte:
         specifier: 'catalog:'
         version: 5.58.0
@@ -530,7 +530,7 @@ importers:
         version: 3.4.0(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
       sempiternal-web:
         specifier: workspace:*
-        version: link:../../packages/sempiternal-web
+        version: link:../../packages/web
       svelte:
         specifier: 'catalog:'
         version: 5.58.0
@@ -609,14 +609,42 @@ importers:
         version: 8.8.1
       sempiternal-mcp:
         specifier: workspace:*
-        version: link:../../packages/sempiternal-mcp
+        version: link:../../packages/mcp
       sempiternal-web:
         specifier: workspace:*
-        version: link:../../packages/sempiternal-web
+        version: link:../../packages/web
       zod:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/cli:
+    dependencies:
+      '@temporalio/client':
+        specifier: 'catalog:'
+        version: 1.26.0(long@5.3.2)(protobufjs@8.8.1)
+      sempiternal-mcp:
+        specifier: workspace:*
+        version: link:../mcp
+      sempiternal-web:
+        specifier: workspace:*
+        version: link:../web
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@temporalio/worker':
+        specifier: 'catalog:'
+        version: 1.26.0(esbuild@0.28.2)(lightningcss@1.33.0)(long@5.3.2)(postcss@8.5.33)(protobufjs@8.8.1)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -649,7 +677,7 @@ importers:
         version: 1.65.1
       sempiternal-web:
         specifier: workspace:*
-        version: link:../sempiternal-web
+        version: link:../web
       svelte:
         specifier: 'catalog:'
         version: 5.58.0
@@ -675,35 +703,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
 
-  packages/sempiternal-cli:
-    dependencies:
-      '@temporalio/client':
-        specifier: 'catalog:'
-        version: 1.26.0(long@5.3.2)(protobufjs@8.8.1)
-      sempiternal-mcp:
-        specifier: workspace:*
-        version: link:../sempiternal-mcp
-      sempiternal-web:
-        specifier: workspace:*
-        version: link:../sempiternal-web
-      zod:
-        specifier: 'catalog:'
-        version: 4.6.7
-    devDependencies:
-      '@temporalio/worker':
-        specifier: 'catalog:'
-        version: 1.26.0(esbuild@0.28.2)(lightningcss@1.33.0)(long@5.3.2)(postcss@8.5.33)(protobufjs@8.8.1)
-      '@types/node':
-        specifier: 'catalog:'
-        version: 26.6.6
-      tsx:
-        specifier: 'catalog:'
-        version: 4.23.15
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-
-  packages/sempiternal-mcp:
+  packages/mcp:
     dependencies:
       '@hono/node-server':
         specifier: 2.1.6
@@ -719,7 +719,7 @@ importers:
         version: 6.2.17
       sempiternal-web:
         specifier: workspace:*
-        version: link:../sempiternal-web
+        version: link:../web
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -737,7 +737,51 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
-  packages/sempiternal-web:
+  packages/temporal-svelte:
+    dependencies:
+      sempiternal-web:
+        specifier: workspace:*
+        version: link:../web
+    devDependencies:
+      '@sveltejs/kit':
+        specifier: 'catalog:'
+        version: 3.4.0(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
+      '@sveltejs/package':
+        specifier: 'catalog:'
+        version: 3.0.3(svelte@5.58.0)(typescript@6.0.3)
+      svelte:
+        specifier: 'catalog:'
+        version: 5.58.0
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/temporal-toolset:
+    dependencies:
+      sempiternal-web:
+        specifier: workspace:*
+        version: link:../web
+    devDependencies:
+      '@openai/agents':
+        specifier: 0.15.0
+        version: 0.15.0(supports-color@8.1.1)(ws@8.23.0)(zod@4.6.7)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      armorer:
+        specifier: 2.5.0
+        version: 2.5.0(@modelcontextprotocol/core@2.4.0)(@openai/agents@0.15.0(supports-color@8.1.1)(ws@8.23.0)(zod@4.6.7))(@opentelemetry/api@1.10.0)(zod@4.6.7)
+      sempiternal-mcp:
+        specifier: workspace:*
+        version: link:../mcp
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages/web:
     dependencies:
       '@lostgradient/environmentalist':
         specifier: 0.1.0
@@ -798,50 +842,6 @@ importers:
       temporal-server-linux-x64:
         specifier: workspace:*
         version: link:../../distribution/temporal-server-linux-x64
-
-  packages/temporal-svelte:
-    dependencies:
-      sempiternal-web:
-        specifier: workspace:*
-        version: link:../sempiternal-web
-    devDependencies:
-      '@sveltejs/kit':
-        specifier: 'catalog:'
-        version: 3.4.0(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.58.0)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(svelte@5.58.0)(typescript@6.0.3)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
-      '@sveltejs/package':
-        specifier: 'catalog:'
-        version: 3.0.3(svelte@5.58.0)(typescript@6.0.3)
-      svelte:
-        specifier: 'catalog:'
-        version: 5.58.0
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-
-  packages/temporal-toolset:
-    dependencies:
-      sempiternal-web:
-        specifier: workspace:*
-        version: link:../sempiternal-web
-    devDependencies:
-      '@openai/agents':
-        specifier: 0.15.0
-        version: 0.15.0(supports-color@8.1.1)(ws@8.23.0)(zod@4.6.7)
-      '@types/node':
-        specifier: 'catalog:'
-        version: 26.6.6
-      armorer:
-        specifier: 2.5.0
-        version: 2.5.0(@modelcontextprotocol/core@2.4.0)(@openai/agents@0.15.0(supports-color@8.1.1)(ws@8.23.0)(zod@4.6.7))(@opentelemetry/api@1.10.0)(zod@4.6.7)
-      sempiternal-mcp:
-        specifier: workspace:*
-        version: link:../sempiternal-mcp
-      tsx:
-        specifier: 'catalog:'
-        version: 4.23.15
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
 
 packages:
 

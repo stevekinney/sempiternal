@@ -133,11 +133,11 @@ See the [Kit integration guide](documentation/integration.md#resource-ownership)
 
 | I want to… | Start here |
 | --- | --- |
-| Install the CLI, choose a profile, or run a local server | [CLI package](packages/sempiternal-cli/README.md) and [operator guide](cli/README.md) |
+| Install the CLI, choose a profile, or run a local server | [CLI package](packages/cli/README.md) and [operator guide](cli/README.md) |
 | Look up a command, CLI flag, or MCP tool name | [Generated operator reference](documentation/operator-reference.md) |
-| Connect an MCP client over STDIO or deploy an HTTPS MCP resource | [MCP package](packages/sempiternal-mcp/README.md) |
+| Connect an MCP client over STDIO or deploy an HTTPS MCP resource | [MCP package](packages/mcp/README.md) |
 | Give an agent Temporal tools in-process | [Armorer toolset package](packages/temporal-toolset/README.md) |
-| Build a browser client, own a Node gateway, or seed a test server | [Web package API](packages/sempiternal-web/README.md) |
+| Build a browser client, own a Node gateway, or seed a test server | [Web package API](packages/web/README.md) |
 | Add finite reads, exact-run state, or live queries to a Svelte or Kit app | [Svelte package API](packages/temporal-svelte/README.md) |
 | Connect a separately hosted UI and MCP gateway to authenticated Temporal | [Remote deployment and verification](documentation/integration.md#remote-deployment) |
 | Run Temporal and a Worker in a browser tab | [Browser playground](applications/playground/README.md) |

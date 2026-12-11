@@ -23,7 +23,7 @@ jobs:
         run: |
           pnpm --filter sempiternal-cli... --filter temporal-ui... run build
           mkdir -p artifacts
-          for package in sempiternal-cli sempiternal-mcp sempiternal-web; do
+          for package in cli mcp web; do
             pnpm --dir "packages/$package" pack --pack-destination "$PWD/artifacts"
           done
           pnpm pack:server --platform linux --architecture x64
@@ -78,10 +78,10 @@ jobs:
 
           directory="$(mktemp -d)"
           trap 'rm -rf "$directory"' EXIT
-          mkdir -p "$directory/node" "$directory/packages/sempiternal-web" "$directory/tooling"
+          mkdir -p "$directory/node" "$directory/packages/web" "$directory/tooling"
           version="$(tr -d '\r\n' < .node-version)"
           tar -xzf "artifacts/node-v${version}-linux-x64.tar.gz" --strip-components=1 -C "$directory/node"
-          cp packages/sempiternal-web/package.json "$directory/packages/sempiternal-web/"
+          cp packages/web/package.json "$directory/packages/web/"
           cp tooling/{test-installed-temporal-server.ts,installed-temporal-server.test.ts,toolchain.json} "$directory/tooling/"
           archives="$PWD/artifacts"
           cd "$directory"

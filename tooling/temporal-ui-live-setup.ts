@@ -57,8 +57,8 @@ test('starts and seeds the live Temporal server', async () => {
   // first). Seeding does not rebuild, because a rebuild rewrites `dist` while the stubbed and visual
   // projects, which run in parallel, are importing it.
   for (const built of [
-    'packages/sempiternal-web/dist/index.js',
-    'packages/sempiternal-cli/dist/operator-host.js',
+    'packages/web/dist/index.js',
+    'packages/cli/dist/operator-host.js',
   ]) {
     expect(
       existsSync(join(root, built)),

@@ -163,7 +163,7 @@ if (attributeFields.size)
   );
 
 const historyDefinitions = new URL(
-  '../packages/sempiternal-web/src/history-event-definitions.ts',
+  '../packages/web/src/history-event-definitions.ts',
   import.meta.url,
 );
 const generatedHistoryDefinitions = [
@@ -193,10 +193,7 @@ const failure = root.lookupType('temporal.api.failure.v1.Failure');
 const failureInfo = failure.oneofs.failureInfo;
 if (!failureInfo) throw new Error('Missing Failure info variants');
 writeGenerated(
-  new URL(
-    '../packages/sempiternal-web/src/failure-definitions.ts',
-    import.meta.url,
-  ),
+  new URL('../packages/web/src/failure-definitions.ts', import.meta.url),
   [
     '// Generated from the pinned SDK by tooling/inventory.ts.',
     "import { z } from 'zod';",

@@ -25,10 +25,10 @@ jobs:
       - name: Pack the JavaScript packages
         shell: bash
         run: |
-          TEMPORAL_UI_RELEASE_VERSION="$(node -p "require('./packages/sempiternal-cli/package.json').version")" \
+          TEMPORAL_UI_RELEASE_VERSION="$(node -p "require('./packages/cli/package.json').version")" \
             pnpm --filter sempiternal-cli... --filter temporal-ui... run build
           mkdir -p artifacts
-          for package in sempiternal-cli sempiternal-mcp sempiternal-web; do
+          for package in cli mcp web; do
             pnpm --dir "packages/$package" pack --pack-destination "$PWD/artifacts"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

@@ -38,7 +38,7 @@ Run Temporal Server, the standalone Web UI, and the MCP gateway as separate proc
 | MCP client to the HTTPS gateway | Mount the MCP resource and its OAuth metadata endpoint. Validate access tokens for that resource and grant exact operation and namespace scopes. |
 | MCP gateway to Temporal | Give the gateway its own Temporal service credential and TLS configuration. Set a separate client certificate and key when required. The gateway validates the MCP token locally and uses its Temporal credential upstream. |
 
-Use `sempiternal ui start` for the bundled UI and `createMcpGateway` for the hosted MCP resource. Keep private keys and service credentials on the hosts that use them. Wire the gateway's audit callback into your audit sink and close the gateway with the host. [Standalone UI configuration](../cli/README.md#run-the-web-ui-separately) · [MCP gateway mounting and scope grants](../packages/sempiternal-mcp/README.md#deploy-the-mcp-gateway)
+Use `sempiternal ui start` for the bundled UI and `createMcpGateway` for the hosted MCP resource. Keep private keys and service credentials on the hosts that use them. Wire the gateway's audit callback into your audit sink and close the gateway with the host. [Standalone UI configuration](../cli/README.md#run-the-web-ui-separately) · [MCP gateway mounting and scope grants](../packages/mcp/README.md#deploy-the-mcp-gateway)
 
 | Check | What it exercises |
 | --- | --- |

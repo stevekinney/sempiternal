@@ -135,18 +135,18 @@ function checkPublicApiReadme(
   }
 }
 
-const packageNames = [
-  'sempiternal-web',
-  'sempiternal-mcp',
-  'sempiternal-cli',
+const packageDirectories = [
+  'web',
+  'mcp',
+  'cli',
   'temporal-svelte',
   'temporal-toolset',
 ];
 const tarballs = new Map<string, string>();
 mkdirSync(artifacts, { recursive: true });
-for (const name of packageNames) {
-  const directory = join(root, 'packages', name);
-  const { version } = manifest(directory);
+for (const directoryName of packageDirectories) {
+  const directory = join(root, 'packages', directoryName);
+  const { name, version } = manifest(directory);
   run('pnpm', ['pack', '--pack-destination', artifacts], directory);
   const file = join(artifacts, `${name}-${version}.tgz`);
   assert.ok(existsSync(file));
@@ -184,11 +184,11 @@ for (const name of packageNames) {
     assert.ok(contents.includes('package/dist/operator-cli.js'));
     assert.equal(
       packed.dependencies?.['sempiternal-web'],
-      manifest(join(root, 'packages', 'sempiternal-web')).version,
+      manifest(join(root, 'packages', 'web')).version,
     );
     assert.equal(
       packed.dependencies?.['sempiternal-mcp'],
-      manifest(join(root, 'packages', 'sempiternal-mcp')).version,
+      manifest(join(root, 'packages', 'mcp')).version,
     );
     assert.equal(packed.dependencies?.['@modelcontextprotocol/sdk'], undefined);
     for (const entry of [
@@ -204,7 +204,7 @@ for (const name of packageNames) {
     assert.ok(contents.includes('package/dist/cli.js'));
     assert.equal(
       packed.dependencies?.['sempiternal-web'],
-      manifest(join(root, 'packages', 'sempiternal-web')).version,
+      manifest(join(root, 'packages', 'web')).version,
     );
     assert.equal(packed.dependencies?.['sempiternal-cli'], undefined);
   }
@@ -216,15 +216,14 @@ for (const name of packageNames) {
   }
   if (name === 'temporal-toolset') {
     assert.deepEqual(packed.dependencies, {
-      'sempiternal-web': manifest(join(root, 'packages', 'sempiternal-web'))
-        .version,
+      'sempiternal-web': manifest(join(root, 'packages', 'web')).version,
     });
     assert.equal(packed.peerDependencies?.armorer, '^2.5.0');
   }
   if (name === 'temporal-svelte') {
     assert.equal(
       packed.dependencies?.['sempiternal-web'],
-      manifest(join(root, 'packages', 'sempiternal-web')).version,
+      manifest(join(root, 'packages', 'web')).version,
     );
     assert.equal(
       packed.peerDependenciesMeta?.['@sveltejs/kit']?.optional,
