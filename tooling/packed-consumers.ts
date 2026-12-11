@@ -179,7 +179,7 @@ for (const directoryName of packageDirectories) {
       );
     }
   }
-  if (name === 'sempiternal-cli') {
+  if (name === 'sempiternal') {
     assert.deepEqual(packed.bin, { sempiternal: './dist/operator-cli.js' });
     assert.ok(contents.includes('package/dist/operator-cli.js'));
     assert.equal(
@@ -206,7 +206,7 @@ for (const directoryName of packageDirectories) {
       packed.dependencies?.['sempiternal-web'],
       manifest(join(root, 'packages', 'web')).version,
     );
-    assert.equal(packed.dependencies?.['sempiternal-cli'], undefined);
+    assert.equal(packed.dependencies?.['sempiternal'], undefined);
   }
   if (name === 'sempiternal-web') {
     assert.equal(packed.bin, undefined);

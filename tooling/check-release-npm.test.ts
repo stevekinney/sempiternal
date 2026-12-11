@@ -27,12 +27,13 @@ const packages = [
   'temporal-server-darwin-arm64',
   'sempiternal-web',
   'sempiternal-mcp',
-  'sempiternal-cli',
+  'sempiternal',
 ];
 
 function runRelease(
   options: {
     publish?: boolean;
+    bootstrapCli?: boolean;
     wrongPackage?: boolean;
     version?: string;
     allAvailable?: boolean;
@@ -97,6 +98,7 @@ function runRelease(
         '--artifacts-directory',
         directory,
         ...(options.publish ? ['--publish'] : []),
+        ...(options.bootstrapCli ? ['--bootstrap-cli'] : []),
       ],
       {
         env: {
@@ -163,4 +165,21 @@ test('a prerelease uses next for verification and publishing', () => {
     result.calls.slice(0, 7).every((args) => args.includes('--dry-run')),
   );
   assert.ok(result.calls.slice(7).every((args) => !args.includes('--dry-run')));
+});
+
+test('the CLI bootstrap verifies all seven archives and publishes only dependencies', () => {
+  const result = runRelease({
+    allAvailable: true,
+    publish: true,
+    bootstrapCli: true,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.calls.length, 13);
+  assert.ok(
+    result.calls.slice(0, 7).every((args) => args.includes('--dry-run')),
+  );
+  assert.deepEqual(
+    result.calls.slice(7).map((args) => args[1]?.split('/').at(-1)),
+    packages.slice(0, -1).map((name) => `${name}-${version}.tgz`),
+  );
 });

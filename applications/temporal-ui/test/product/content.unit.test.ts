@@ -183,19 +183,15 @@ describe('pricing explanation', () => {
 });
 
 describe('changelog', () => {
-  // The pages name only a version that is published on npm. The CLI package can be ahead of it,
-  // with a release prepared but not yet published, by at most the step from a prerelease to its
-  // release: while `0.2.2` was prepared, the pages named the published `0.2.2-rc.1`.
-  test('leads with the published release of the version the CLI package holds', () => {
+  test('leads with the stable release from the CLI manifest', () => {
     const cli = JSON.parse(read('packages/cli/package.json')) as {
+      name: string;
       version: string;
     };
-    expect([cli.version, cli.version.split('-')[0]]).toContain(
-      release.version.split('-')[0],
-    );
+    expect(cli.name).toBe('sempiternal');
+    expect(cli.version).toBe(release.version);
+    expect(release.distTag).toBe('latest');
     expect(changelog[0]?.version).toBe(release.version);
-    // A stable release is installed from `latest`, a prerelease from `next`.
-    expect(release.distTag).toBe(changelog[0]?.prerelease ? 'next' : 'latest');
   });
 
   test('entries are newest first, dated, and marked as prereleases when they are', () => {
@@ -210,7 +206,7 @@ describe('changelog', () => {
 
   test('the release notes describe the same release', () => {
     expect(read('documentation/release-notes.md')).toContain(
-      `Sempiternal \`${release.version}\` is the first stable release. The release workflow published all seven packages under the \`${release.distTag}\` dist-tag with npm provenance.`,
+      `npm install -g sempiternal@${release.version}`,
     );
   });
 });
@@ -221,7 +217,7 @@ describe('signup: the install steps', () => {
       step.command?.startsWith('npm install'),
     );
     expect(install?.command).toBe(
-      `npm install sempiternal-cli@${release.version} "temporal-server-$(node -p process.platform)-$(node -p process.arch)@${release.version}"`,
+      `npm install sempiternal@${release.version} "temporal-server-$(node -p process.platform)-$(node -p process.arch)@${release.version}"`,
     );
   });
 
