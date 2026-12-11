@@ -214,6 +214,23 @@ export async function verifyApproval(options: {
       'approved',
     );
     assert.equal(await workflow.result(), 'approved');
+    // Temporal deduplicates by Update ID alone. A resend to the closed Run
+    // returns the stored outcome even though its decision differs.
+    const resent = await transport.execute(operations.update, {
+      ...update,
+      execution: accepted.execution,
+      arguments: application(
+        messages.decide.input.parse([{ version: 1, decision: 'rejected' }]),
+      ),
+    });
+    assert.equal(resent.updateId, accepted.updateId);
+    assert.ok(
+      resent.stage === 'completed' && resent.outcome.type === 'success',
+    );
+    assert.equal(
+      messages.decide.output.parse(value(resent.outcome.payloads)),
+      'approved',
+    );
     const history = await workflow.fetchHistory();
     const event = proto.temporal.api.enums.v1.EventType;
     const acceptedEvents = history.events?.filter(
@@ -287,17 +304,41 @@ export async function verifyApproval(options: {
       (update) => update.stage === 'completed',
     );
     assertFailedUpdate(failed, 'DecisionWithdrawn');
-    assert.equal(
-      await client.workflow
-        .getHandle(withdrawn.workflowId, withdrawn.runId)
-        .result(),
-      'withdrawn',
+    const withdrawnWorkflow = client.workflow.getHandle(
+      withdrawn.workflowId,
+      withdrawn.runId,
     );
+    assert.equal(await withdrawnWorkflow.result(), 'withdrawn');
+    const withdrawnHistory = await withdrawnWorkflow.fetchHistory();
+    assert.equal(
+      withdrawnHistory.events?.find(
+        (item) =>
+          item.eventType ===
+          event.EVENT_TYPE_WORKFLOW_EXECUTION_UPDATE_COMPLETED,
+      )?.workflowExecutionUpdateCompletedEventAttributes?.outcome?.failure
+        ?.applicationFailureInfo?.type,
+      'DecisionWithdrawn',
+    );
+    // Replay both closed histories against the same bundle: the decision,
+    // its Worker restart, and the withdrawn handler failure stay deterministic.
+    const replayed = [];
+    for (const [workflowId, recorded] of [
+      [accepted.execution.workflowId, history],
+      [withdrawn.workflowId, withdrawnHistory],
+    ] as const) {
+      await Worker.runReplayHistory(
+        { workflowBundle, replayName: `${prefix}-approval-replay` },
+        recorded,
+        workflowId,
+      );
+      replayed.push(workflowId);
+    }
     return {
       execution: accepted.execution,
       updateId: completed.updateId,
       expired,
       withdrawn,
+      replayed,
       protocolVersion: approvalContract.protocolVersion,
       workerRestarted: true,
     };
