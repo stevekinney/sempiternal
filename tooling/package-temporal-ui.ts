@@ -16,7 +16,7 @@ if (process.argv.includes('--remove')) {
 }
 if (!existsSync(`${build}index.js`))
   throw new Error(
-    `The Temporal UI is not built: ${build}index.js is missing. Run \`pnpm --filter temporal-ui run build\` before packing sempiternal-cli.`,
+    `The Temporal UI is not built: ${build}index.js is missing. Run \`pnpm --filter temporal-ui run build\` before packing sempiternal.`,
   );
 rmSync(target, { recursive: true, force: true });
 cpSync(build, target, { recursive: true });

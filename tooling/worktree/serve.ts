@@ -159,7 +159,7 @@ export function servicePlan(
       return {
         steps: [
           {
-            command: ['pnpm', '--filter', 'sempiternal-cli...', 'run', 'build'],
+            command: ['pnpm', '--filter', 'sempiternal...', 'run', 'build'],
             cwd: root,
           },
         ],

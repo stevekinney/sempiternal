@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 const { values } = parseArgs({
   options: {
     publish: { type: 'boolean' },
+    'bootstrap-cli': { type: 'boolean' },
     'artifacts-directory': { type: 'string', default: 'artifacts' },
   },
 });
@@ -27,7 +28,7 @@ const packages = [
   'temporal-server-darwin-arm64',
   'sempiternal-web',
   'sempiternal-mcp',
-  'sempiternal-cli',
+  'sempiternal',
 ];
 const archives = packages.map((name) => ({
   name,
@@ -85,7 +86,10 @@ for (const { name, path } of archives) {
 }
 
 if (values.publish) {
-  for (const { path } of archives) {
+  const release = values['bootstrap-cli']
+    ? archives.filter(({ name }) => name !== 'sempiternal')
+    : archives;
+  for (const { path } of release) {
     execFileSync('npm', ['publish', path, ...publishOptions], {
       stdio: 'inherit',
     });

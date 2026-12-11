@@ -21,7 +21,7 @@ jobs:
       - name: Pack the CLI and embedded Linux server
         shell: bash
         run: |
-          pnpm --filter sempiternal-cli... --filter temporal-ui... run build
+          pnpm --filter sempiternal... --filter temporal-ui... run build
           mkdir -p artifacts
           for package in cli mcp web; do
             pnpm --dir "packages/$package" pack --pack-destination "$PWD/artifacts"

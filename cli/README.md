@@ -1,6 +1,6 @@
 # Temporal CLI and MCP
 
-Install `sempiternal-cli` for the `sempiternal` CLI, including `sempiternal mcp`. Install [`sempiternal-mcp`](../packages/mcp/README.md) to run the same STDIO server independently with the same connection profiles. It uses the same TypeScript operation schemas and handlers as the `sempiternal-web` gateway. Local `server start` also needs the embedded Temporal executable.
+Starting with the next release, the `sempiternal` npm package provides the CLI, including `sempiternal mcp`. The previous package remains available as `sempiternal-cli@0.2.2`. Install [`sempiternal-mcp`](../packages/mcp/README.md) to run the same STDIO server independently with the same connection profiles. It uses the same TypeScript operation schemas and handlers as the `sempiternal-web` gateway. Local `server start` also needs the embedded Temporal executable.
 
 ## Shared operator commands
 
@@ -10,7 +10,7 @@ sempiternal workflow count --input '{"criteria":{"namespace":"default","query":"
 sempiternal mcp --address 127.0.0.1:7233 --namespace default
 ```
 
-From a source checkout, run `pnpm --filter sempiternal-cli... run build` and use `node packages/cli/dist/operator-cli.js` with the same arguments.
+From a source checkout, run `pnpm --filter sempiternal... run build` and use `node packages/cli/dist/operator-cli.js` with the same arguments.
 
 `schema` lists every installed operation with input and output JSON Schemas and works without a Temporal connection. Use the operation ID, such as `workflow.start`, or pass its two parts as separate words. Supply arguments with `--input` or `--request-file` (use `-` for stdin). The CLI writes a JSON operation envelope to stdout and exits with status 1 for failures. Read `data` when `ok` is true and `error` when it is false. Workflow starts also report a `receipt` once the request ID has been recorded. MCP tool discovery exposes the executable input and result schemas. Tool names prefix the operation ID with `temporal_` and replace periods and hyphens with underscores.
 
@@ -335,7 +335,10 @@ On Windows, use a Linux distribution under WSL 2 and install the matching Linux 
 On macOS or Linux with an arm64 or x64 CPU, `sempiternal` resolves the matching native npm dependency automatically. Install the release tarballs in your project, substituting the package for your operating system and CPU:
 
 ```sh
-npm install ./sempiternal-cli-0.1.0.tgz ./sempiternal-mcp-0.1.0.tgz ./sempiternal-web-0.1.0.tgz ./temporal-server-linux-arm64-0.1.0.tgz
+version=0.2.2
+native="temporal-server-$(node -p process.platform)-$(node -p process.arch)"
+npm install "./sempiternal-$version.tgz" "./sempiternal-mcp-$version.tgz" \
+  "./sempiternal-web-$version.tgz" "./$native-$version.tgz"
 npx sempiternal server start
 ```
 

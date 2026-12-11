@@ -67,6 +67,6 @@ The sample does not settle these. Each one changes what a portable approval comm
 ## Run the witness
 
 ```sh
-pnpm --filter sempiternal-cli... run build
+pnpm --filter sempiternal... run build
 pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal --profile standard --scenario approval
 ```

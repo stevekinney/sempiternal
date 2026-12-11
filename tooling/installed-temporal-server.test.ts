@@ -681,12 +681,9 @@ test(
 test('installed sempiternal-web testing server seeds exact state and disposes cleanly', async () => {
   assertNoGoOverride();
   assert.equal(existsSync(temporalCli), false);
-  assert.throws(
-    () => requireFromProject.resolve('sempiternal-cli/package.json'),
-    {
-      code: 'MODULE_NOT_FOUND',
-    },
-  );
+  assert.throws(() => requireFromProject.resolve('sempiternal/package.json'), {
+    code: 'MODULE_NOT_FOUND',
+  });
   assert.throws(
     () =>
       requireFromProject.resolve('@modelcontextprotocol/sdk/client/index.js'),
@@ -751,12 +748,9 @@ test('standalone MCP describes a seeded Workflow Run over STDIO with a named pro
   assertNoGoOverride();
   assert.equal(existsSync(temporalCli), false);
   assert.ok(existsSync(temporalMcp), `missing installed MCP: ${temporalMcp}`);
-  assert.throws(
-    () => requireFromProject.resolve('sempiternal-cli/package.json'),
-    {
-      code: 'MODULE_NOT_FOUND',
-    },
-  );
+  assert.throws(() => requireFromProject.resolve('sempiternal/package.json'), {
+    code: 'MODULE_NOT_FOUND',
+  });
   assert.throws(() => requireFromProject.resolve('@temporalio/worker'), {
     code: 'MODULE_NOT_FOUND',
   });

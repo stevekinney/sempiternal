@@ -276,7 +276,7 @@ Acceptance:
 
 - `grep -c "application.describe" documentation/operator-reference.md` prints a number of at least 1.
 - `pnpm reference:generate` exits 0 and `pnpm reference:check` exits 0.
-- The catalog contract test (`packages/cli/test/operator-discovery.contract.test.ts`) gains an assertion that `application.describe` is listed, and `pnpm --filter sempiternal-cli run test:contracts` exits 0.
+- The catalog contract test (`packages/cli/test/operator-discovery.contract.test.ts`) gains an assertion that `application.describe` is listed, and `pnpm --filter sempiternal run test:contracts` exits 0.
 
 ### M0-B: App scaffold, Cinder link, shell and switchers
 
