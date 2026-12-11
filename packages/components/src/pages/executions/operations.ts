@@ -7,7 +7,7 @@ import {
   nexusOperations,
   savedViewOperations,
   workflowOperations,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type { z } from 'zod';
 
 export const searchWorkflows = workflowOperations.search;

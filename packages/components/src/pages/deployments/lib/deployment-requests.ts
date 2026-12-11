@@ -1,6 +1,6 @@
 // The exact request of each change a deployment page makes. The ramp is a direct call; the two
 // deletes are the `plan.prepare` requests a review is made from.
-import type { OperationPlan } from 'temporal-web';
+import type { OperationPlan } from 'sempiternal-web';
 import type { SetRampInput } from '../operations.js';
 
 /** The one ramp step the Slider moves by. */

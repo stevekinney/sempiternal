@@ -4,7 +4,7 @@
   // each connection, because the gateway answers for one connection at a time and cannot list them.
   import { PageHeader } from '@lostgradient/cinder';
   import { SvelteMap } from 'svelte/reactivity';
-  import type { OperationTransport } from 'temporal-web';
+  import type { OperationTransport } from 'sempiternal-web';
   import { getTemporalUiHost } from '../../host/index.js';
   import CapabilitiesSection from './components/capabilities-section.svelte';
   import DoctorSection from './components/doctor-section.svelte';

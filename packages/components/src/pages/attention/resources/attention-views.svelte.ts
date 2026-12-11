@@ -3,7 +3,7 @@ import {
   operationCapabilitiesOperation,
   savedViewOperations,
   type OperationTransport,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type { TemporalUiScope } from '../../../host/types.js';
 import { scopeKeyOf } from '../../../resources/scope-key.js';
 import { builtInViewNames } from '../lib/attention-model.js';

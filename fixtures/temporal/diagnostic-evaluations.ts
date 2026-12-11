@@ -9,8 +9,8 @@ import {
   workflowExecutionSchema,
   workflowExplainOperation,
   workflowOperations,
-} from 'temporal-web';
-import type { WorkflowExecution } from 'temporal-web';
+} from 'sempiternal-web';
+import type { WorkflowExecution } from 'sempiternal-web';
 import { connectEvaluationClient } from './agent-evaluation-client.ts';
 import type {
   Criterion,

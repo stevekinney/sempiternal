@@ -1,12 +1,12 @@
 import {
   reconcileReceiptOperation,
   TemporalOperationError,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type {
   OperationError,
   OperationTransport,
   RecoveryReceipt,
-} from 'temporal-web';
+} from 'sempiternal-web';
 
 export type Reconciliation =
   | { state: 'reconciled'; result: Awaited<ReturnType<typeof reconcile>> }

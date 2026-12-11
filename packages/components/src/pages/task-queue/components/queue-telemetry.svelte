@@ -5,7 +5,7 @@
   import { Button, InlineLoading, Select, Text } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
-  import { TemporalOperationError } from 'temporal-web';
+  import { TemporalOperationError } from 'sempiternal-web';
   import { getTemporalUiHost } from '../../../host/context.js';
   import type { QueueTaskType } from '../lib/queue-facts.js';
   import {

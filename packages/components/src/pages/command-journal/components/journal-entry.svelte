@@ -6,7 +6,7 @@
   import {
     inspectWriteReceiptOperation,
     reconcileReceiptOperation,
-  } from 'temporal-web';
+  } from 'sempiternal-web';
   import { getTemporalTransport } from 'temporal-svelte';
   import {
     Badge,

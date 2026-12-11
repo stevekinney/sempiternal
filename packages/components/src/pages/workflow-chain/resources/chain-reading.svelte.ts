@@ -3,7 +3,7 @@ import {
   TemporalOperationError,
   type OperationError,
   type OperationTransport,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type { TemporalUiScope } from '../../../host/types.js';
 import { scopeKeyOf } from '../../../resources/scope-key.js';
 import type { DescriptionResult } from '../lib/chain-model.js';

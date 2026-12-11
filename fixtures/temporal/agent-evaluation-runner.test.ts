@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { protocolVersion } from 'temporal-web';
+import { protocolVersion } from 'sempiternal-web';
 import { runAgentEvaluationCase } from './agent-evaluation-runner.ts';
 import {
   provesStartFromDescribe,

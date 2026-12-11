@@ -1,7 +1,7 @@
 // What the deployments list says about one deployment, from its listing and, where the page read
 // it, its description. The listing names the routing; which versions are draining is in the
 // description only.
-import type { OperationError } from 'temporal-web';
+import type { OperationError } from 'sempiternal-web';
 import type {
   DeploymentDescription,
   DeploymentSummary,

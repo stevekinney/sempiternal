@@ -4,7 +4,7 @@ import {
   TemporalOperationError,
   type OperationError,
   type OperationTransport,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type { TemporalUiScope } from '../../../host/types.js';
 import { createGatedRead } from './gated-read.svelte.js';
 import { runView, type ViewRunPage } from '../operations.js';

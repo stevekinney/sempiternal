@@ -2,9 +2,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { join } from 'node:path';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { z } from 'zod';
-import { protocolVersion, TemporalOperationError } from 'temporal-web';
-import { failureSchema, successSchema } from 'temporal-web';
-import type { OperationTransport } from 'temporal-web';
+import { protocolVersion, TemporalOperationError } from 'sempiternal-web';
+import { failureSchema, successSchema } from 'sempiternal-web';
+import type { OperationTransport } from 'sempiternal-web';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
 
 const envelope = z.union([

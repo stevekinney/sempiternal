@@ -4,7 +4,7 @@
   // reads settled on.
   import { untrack } from 'svelte';
   import type { CapabilityKind } from '../../../lib/capability.js';
-  import type { WorkerPresence, WorkflowExecution } from 'temporal-web';
+  import type { WorkerPresence, WorkflowExecution } from 'sempiternal-web';
   import { getTemporalUiHost } from '../../../host/context.js';
   import type { createCommandOperation } from '../../../resources/command-operation.svelte.js';
   import { getTemporalTransport } from 'temporal-svelte';

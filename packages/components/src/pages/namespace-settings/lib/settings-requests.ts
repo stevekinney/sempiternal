@@ -1,5 +1,5 @@
 // The exact `plan.prepare` request of each removal the settings page reviews.
-import type { OperationPlan } from 'temporal-web';
+import type { OperationPlan } from 'sempiternal-web';
 
 export const removeAttributeRequest = (
   namespace: string,

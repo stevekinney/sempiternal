@@ -4,7 +4,7 @@ import {
   failureSchema,
   successSchema,
   verifyOperationPlan,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import { z } from 'zod';
 import { startTemporalServer, until } from './environment.ts';
 

@@ -9,8 +9,8 @@ import {
   wireRecordSchema,
   workflowExecutionSchema,
   workflowOperations,
-} from 'temporal-web';
-import type { OperationInput, WorkflowExecution } from 'temporal-web';
+} from 'sempiternal-web';
+import type { OperationInput, WorkflowExecution } from 'sempiternal-web';
 import { operationErrorMatches, until } from './environment.ts';
 import { fixtureTransport } from './workflow-assertions.ts';
 

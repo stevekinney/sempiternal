@@ -18,7 +18,7 @@
     TemporalOperationError,
     type OperationError,
     type WorkflowExecution,
-  } from 'temporal-web';
+  } from 'sempiternal-web';
   import { textOfPayloads } from '../../lib/run/payload-text.js';
   import {
     readStackTrace,

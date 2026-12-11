@@ -25,7 +25,7 @@
     createWorkflowSearchResource,
     getTemporalTransport,
   } from 'temporal-svelte';
-  import type { OperationError } from 'temporal-web';
+  import type { OperationError } from 'sempiternal-web';
   import ErrorMessage from '../../components/error-message.svelte';
   import Footnote from '../../components/footnote.svelte';
   import ReadFailure from '../../components/read-failure.svelte';

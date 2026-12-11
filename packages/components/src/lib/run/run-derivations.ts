@@ -3,7 +3,7 @@
 // events the page has read, so the chart and the pending list agree and the derivations can be
 // tested without a page. Times are milliseconds from the start of the run.
 
-import type { HistoryEvent } from 'temporal-web';
+import type { HistoryEvent } from 'sempiternal-web';
 
 export type ItemKind = 'activity' | 'timer' | 'child';
 /** How an item ended. `stopped` is an item still open when its run closed. */

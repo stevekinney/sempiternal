@@ -3,7 +3,7 @@ import {
   workerOperations,
   workflowOperations,
   type OperationTransport,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type { TemporalUiScope } from '../../../host/types.js';
 import { createReadOperation } from '../../../resources/read-operation.svelte.js';
 

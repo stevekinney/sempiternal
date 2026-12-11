@@ -3,7 +3,7 @@ import {
   namespaceOperations,
   protocolVersion,
   successSchema,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type { PageServerLoad } from './$types';
 import { appGateway } from '#lib/server/app-gateway.js';
 import { lastNamespaceCookieName } from '#lib/server/last-namespace.js';

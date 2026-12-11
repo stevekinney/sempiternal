@@ -2,8 +2,8 @@ import {
   applicationManifestOperation,
   TemporalOperationError,
   workflowOperations,
-} from 'temporal-web';
-import type { OperationTransport, WorkflowExecution } from 'temporal-web';
+} from 'sempiternal-web';
+import type { OperationTransport, WorkflowExecution } from 'sempiternal-web';
 import { createReadResource } from 'temporal-svelte';
 
 export async function readApplicationManifestScenario(

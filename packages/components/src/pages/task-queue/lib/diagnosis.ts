@@ -1,7 +1,7 @@
 // `task-queue.diagnose` as a page reads it: bounded observations of one queue, explained as findings
 // that each cite a sample and an evidence section. A finding says what Temporal reported and does
 // not prove why. A value Temporal did not report is never drawn as zero.
-import type { OperationError } from 'temporal-web';
+import type { OperationError } from 'sempiternal-web';
 import type {
   DiagnosisFinding,
   DiagnosisInput,

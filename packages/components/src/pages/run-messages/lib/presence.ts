@@ -2,7 +2,7 @@
 // already says (it reads the queue's pollers); a run it did not explain (a closed run, or one whose
 // explanation failed) is asked through `task-queue.section`. Either way it is an observation, not a
 // guarantee, and a queue the description does not name leaves the answer unknown.
-import type { WorkerPresence } from 'temporal-web';
+import type { WorkerPresence } from 'sempiternal-web';
 import type { WorkflowDescription } from '../../../lib/run/operations.js';
 import type { ExplainReading } from '../../../lib/run/run-state.js';
 

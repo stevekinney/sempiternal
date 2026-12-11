@@ -7,7 +7,7 @@ Svelte 5 pages for operating Temporal OSS. The kit ships whole pages (executions
 A host application provides four things before it mounts a page:
 
 - Svelte 5 and the peer dependencies listed below.
-- A transport, installed with `setTemporalTransport` from `temporal-svelte`. Pages read and send commands through it. The `temporal-web/http` entry provides `createHttpTransport`, which is what the reference application uses.
+- A transport, installed with `setTemporalTransport` from `temporal-svelte`. Pages read and send commands through it. The `sempiternal-web/http` entry provides `createHttpTransport`, which is what the reference application uses.
 - A host, installed with `setTemporalUiHost`. It supplies the scope the page runs in, a link builder for each page, navigation, and the URL's search parameters.
 - Cinder loaded once, with `import '@lostgradient/cinder'`, plus whatever stylesheet your application uses for Cinder's tokens.
 
@@ -18,7 +18,7 @@ A page never takes its scope as a prop. It reads the connection and namespace fr
 - `svelte`: `~5.58.0`
 - `@lostgradient/cinder`
 - `temporal-svelte`
-- `temporal-web`
+- `sempiternal-web`
 
 The Cinder version will be pinned to a published release.
 
@@ -34,7 +34,7 @@ Set the transport and the host once, in a layout that wraps every page. Both are
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { setTemporalTransport } from 'temporal-svelte';
-  import { createHttpTransport } from 'temporal-web/http';
+  import { createHttpTransport } from 'sempiternal-web/http';
   import {
     setTemporalUiHost,
     type TemporalUiHost,

@@ -1,5 +1,5 @@
 import { createReadResource, type ReadResource } from 'temporal-svelte';
-import { namespaceOperations, type OperationTransport } from 'temporal-web';
+import { namespaceOperations, type OperationTransport } from 'sempiternal-web';
 
 type NamespacePage = { names: string[] };
 

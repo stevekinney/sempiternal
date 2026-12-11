@@ -3,12 +3,12 @@ import {
   operationCapabilitiesOperation,
   storedReceiptOperations,
   TemporalOperationError,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type {
   OperationError,
   OperationTransport,
   StoredStartReceipt,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import {
   capabilityKind,
   type CapabilityEntry,

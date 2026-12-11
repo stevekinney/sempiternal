@@ -5,8 +5,8 @@ import {
   referenceKey,
   type WireValue,
   type WorkflowExecution,
-} from 'temporal-web';
-import { interpretPayload } from 'temporal-web/codecs';
+} from 'sempiternal-web';
+import { interpretPayload } from 'sempiternal-web/codecs';
 import type { z } from 'zod';
 import { shortRun } from '../../../lib/run/identifiers.js';
 import type { searchWorkflows } from '../operations.js';

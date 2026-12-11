@@ -33,7 +33,7 @@
     HistoryEvent,
     HistoryGap,
     WorkflowExecution,
-  } from 'temporal-web';
+  } from 'sempiternal-web';
   import Frontier from '../../components/run/frontier.svelte';
   import { getRunContext } from '../../components/run/run-reading.svelte.js';
   import ErrorMessage from '../../components/error-message.svelte';

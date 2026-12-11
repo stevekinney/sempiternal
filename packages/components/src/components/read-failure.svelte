@@ -5,7 +5,7 @@
   // not a caution), and a way to read again under the message, which is safe for a read. A thing
   // that is not there is not read again, because a second read cannot find it.
   import { Button, Callout } from '@lostgradient/cinder';
-  import type { OperationError } from 'temporal-web';
+  import type { OperationError } from 'sempiternal-web';
   import type { CapabilityKind } from '../lib/capability.js';
   import CapabilityReason from './capability-reason.svelte';
   import ErrorMessage from './error-message.svelte';

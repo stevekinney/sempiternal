@@ -11,7 +11,7 @@
     DescriptionList,
     PayloadInspector,
   } from '@lostgradient/cinder';
-  import type { HistoryEvent } from 'temporal-web';
+  import type { HistoryEvent } from 'sempiternal-web';
   import { holdReviewPanel } from '../../../lib/review-panel.svelte.js';
   import { elapsed } from '../../../lib/run/run-derivations.js';
   import {

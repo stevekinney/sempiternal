@@ -1,14 +1,14 @@
-import { defineApplicationManifest, defineOperation } from 'temporal-web';
+import { defineApplicationManifest, defineOperation } from 'sempiternal-web';
 import { readFile, writeFile } from 'node:fs/promises';
 import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { installOperation } from 'temporal-web/server';
+import { installOperation } from 'sempiternal-web/server';
 import type {
   TemporalOperatorOptions,
   TrustedOperatorExtension,
-} from 'temporal-web/server';
-import { TemporalOperationError } from 'temporal-web';
+} from 'sempiternal-web/server';
+import { TemporalOperationError } from 'sempiternal-web';
 import { z } from 'zod';
 import { approvalContract } from './approval-contract.ts';
 

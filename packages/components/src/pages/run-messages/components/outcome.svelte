@@ -10,7 +10,7 @@
     Text,
     type StepItem,
   } from '@lostgradient/cinder';
-  import type { WorkflowExecution } from 'temporal-web';
+  import type { WorkflowExecution } from 'sempiternal-web';
   import ErrorMessage from '../../../components/error-message.svelte';
   import { localTime } from '../../../lib/time.js';
   import { withQuery } from '../../../lib/run/identifiers.js';

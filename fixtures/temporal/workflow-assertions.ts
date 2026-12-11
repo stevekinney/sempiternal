@@ -3,17 +3,20 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Client } from '@temporalio/client';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
-import type { Capability, ReplayMetadata } from 'temporal-web';
-import { createHttpTransport } from 'temporal-web/http';
+import type { Capability, ReplayMetadata } from 'sempiternal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
 import {
   bytesToBase64,
   incidentCaptureOperation,
   historyCorpusCaptureOperation,
   workflowOperations,
   workerOperations,
-} from 'temporal-web';
-import type { OperationTransport } from 'temporal-web';
-import { createHttpHandler, createTemporalOperator } from 'temporal-web/server';
+} from 'sempiternal-web';
+import type { OperationTransport } from 'sempiternal-web';
+import {
+  createHttpHandler,
+  createTemporalOperator,
+} from 'sempiternal-web/server';
 import { operationErrorMatches, until } from './environment.ts';
 import { verifyReplayRunner } from './replay-assertions.ts';
 

@@ -1,5 +1,5 @@
-import { TemporalOperationError } from 'temporal-web';
-import type { OperationError, OperationTransport } from 'temporal-web';
+import { TemporalOperationError } from 'sempiternal-web';
+import type { OperationError, OperationTransport } from 'sempiternal-web';
 import { operationResult, type OperationResult } from '../operations.js';
 
 export type CompletedResult = Extract<OperationResult, { state: 'completed' }>;

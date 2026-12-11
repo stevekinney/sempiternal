@@ -1,7 +1,7 @@
 // `task-queue.telemetry`: what a metrics source the host installs says about one exact queue and
 // task type over a window of at most 60 seconds. It is not part of Temporal, and a measure the
 // source did not give is never drawn as zero.
-import type { OperationError } from 'temporal-web';
+import type { OperationError } from 'sempiternal-web';
 import type { TelemetryObservation } from '../operations.js';
 import { clock, rateText } from './queue-facts.js';
 import { codeText } from './diagnosis.js';

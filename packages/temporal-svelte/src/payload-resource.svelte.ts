@@ -1,12 +1,12 @@
-import { referenceKey } from 'temporal-web';
-import type { ConnectionContext } from 'temporal-web';
-import { projectPayload } from 'temporal-web/codecs';
+import { referenceKey } from 'sempiternal-web';
+import type { ConnectionContext } from 'sempiternal-web';
+import { projectPayload } from 'sempiternal-web/codecs';
 import type {
   Interpreter,
   PayloadDecoder,
   PayloadProjection,
   PayloadSource,
-} from 'temporal-web/codecs';
+} from 'sempiternal-web/codecs';
 import { createReadResource } from './read-resource.svelte.js';
 import type { ResourceResult } from './read-resource.svelte.js';
 

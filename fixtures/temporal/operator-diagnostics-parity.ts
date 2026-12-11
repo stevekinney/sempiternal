@@ -12,9 +12,9 @@ import {
   workflowMetadataOperation,
   workflowStackTraceOperation,
   workflowTraceOperation,
-} from 'temporal-web';
-import type { Operation, WorkflowExecution } from 'temporal-web';
-import type { OperationExecutor, RequestContext } from 'temporal-web/server';
+} from 'sempiternal-web';
+import type { Operation, WorkflowExecution } from 'sempiternal-web';
+import type { OperationExecutor, RequestContext } from 'sempiternal-web/server';
 import { z } from 'zod';
 import { parityExtensionOperation } from './application-manifest-fixture.ts';
 import type { createSvelteParity } from './svelte-operator-parity.ts';

@@ -6,13 +6,13 @@ import {
   referenceKey,
   TemporalOperationError,
   workflowOperations,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type {
   HistoryIndex,
   OperationError,
   OperationTransport,
   WorkflowExecution,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import {
   createReadController,
   isAuthorizationFailure,

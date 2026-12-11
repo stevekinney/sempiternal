@@ -3,7 +3,7 @@
 // asks for the same modest one; `batch.stop` needs a reason, and the stop review draws none, so
 // it says where the request came from.
 
-import type { OperationPlan } from 'temporal-web';
+import type { OperationPlan } from 'sempiternal-web';
 
 export const operationsPerSecond = 10;
 export const stopReason = 'Stopped from the Temporal UI';

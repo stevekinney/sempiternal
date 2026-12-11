@@ -13,7 +13,7 @@ import {
   viewTitle,
   windowText,
 } from '../../../src/pages/executions/lib/view-model.js';
-import { sealSavedViewBundle } from 'temporal-web';
+import { sealSavedViewBundle } from 'sempiternal-web';
 
 describe('view titles', () => {
   it('reads a view name as a title and leaves the name itself for the tooltip', () => {

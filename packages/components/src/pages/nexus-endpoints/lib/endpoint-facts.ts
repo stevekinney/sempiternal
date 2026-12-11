@@ -1,4 +1,4 @@
-import type { WirePayload } from 'temporal-web';
+import type { WirePayload } from 'sempiternal-web';
 
 /** The encodings whose data is plain text; anything else is left encoded. */
 const textEncodings = new Set([

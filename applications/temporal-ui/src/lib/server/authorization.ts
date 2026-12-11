@@ -6,8 +6,11 @@
 // refuses the cluster operations unless the profile permits them. A host that wants
 // stricter rules passes its own function where `createGatewayHandler` takes `authorization`.
 
-import { historyCompareOperation } from 'temporal-web';
-import type { AuthorizationCheck, RequestContext } from 'temporal-web/server';
+import { historyCompareOperation } from 'sempiternal-web';
+import type {
+  AuthorizationCheck,
+  RequestContext,
+} from 'sempiternal-web/server';
 
 /**
  * The one principal of local trust. The gateway puts it on every request and the receipt store is

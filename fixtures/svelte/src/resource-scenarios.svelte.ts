@@ -5,7 +5,7 @@ import {
   createHistoryResource,
   createWorkflowSearchResource,
 } from 'temporal-svelte';
-import { TemporalOperationError } from 'temporal-web';
+import { TemporalOperationError } from 'sempiternal-web';
 import { artifactTransferScenario } from './artifact-transfer-scenario.js';
 import { sharedOperatorContracts } from './operator-scenario.js';
 import { workflowResultScenario } from './workflow-result-scenario.js';
@@ -14,8 +14,8 @@ import type {
   HistoryPage,
   OperationError,
   WorkflowExecution,
-} from 'temporal-web';
-import { createFakeTransport } from 'temporal-web/testing';
+} from 'sempiternal-web';
+import { createFakeTransport } from 'sempiternal-web/testing';
 import { loadMoreWhenVisible } from 'temporal-svelte/attachments';
 
 const execution: WorkflowExecution = {

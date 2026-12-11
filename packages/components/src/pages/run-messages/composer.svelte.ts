@@ -10,7 +10,7 @@ import {
   type OperationTransport,
   type RecoveryReceipt,
   type WorkflowExecution,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type { CapabilityKind } from '../../lib/capability.js';
 import type { createCommandOperation } from '../../resources/command-operation.svelte.js';
 import {

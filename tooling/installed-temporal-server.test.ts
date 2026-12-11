@@ -23,7 +23,7 @@ import { promisify } from 'node:util';
 const project = process.cwd();
 const binDirectory = join(project, 'node_modules', '.bin');
 const temporalCli = join(binDirectory, 'sempiternal');
-const temporalMcp = join(binDirectory, 'temporal-mcp');
+const temporalMcp = join(binDirectory, 'sempiternal-mcp');
 const requireFromProject = createRequire(join(project, 'package.json'));
 
 type TemporalClient = {
@@ -649,19 +649,22 @@ test(
   },
 );
 
-test('installed temporal-web testing server seeds exact state and disposes cleanly', async () => {
+test('installed sempiternal-web testing server seeds exact state and disposes cleanly', async () => {
   assertNoGoOverride();
   assert.equal(existsSync(temporalCli), false);
-  assert.throws(() => requireFromProject.resolve('temporal-cli/package.json'), {
-    code: 'MODULE_NOT_FOUND',
-  });
+  assert.throws(
+    () => requireFromProject.resolve('sempiternal-cli/package.json'),
+    {
+      code: 'MODULE_NOT_FOUND',
+    },
+  );
   assert.throws(
     () =>
       requireFromProject.resolve('@modelcontextprotocol/sdk/client/index.js'),
     { code: 'MODULE_NOT_FOUND' },
   );
   const testingServer = (await import(
-    pathToFileURL(requireFromProject.resolve('temporal-web/testing/server'))
+    pathToFileURL(requireFromProject.resolve('sempiternal-web/testing/server'))
       .href
   )) as InstalledTestingServer;
   let seeded:
@@ -719,9 +722,12 @@ test('standalone MCP describes a seeded Workflow Run over STDIO with a named pro
   assertNoGoOverride();
   assert.equal(existsSync(temporalCli), false);
   assert.ok(existsSync(temporalMcp), `missing installed MCP: ${temporalMcp}`);
-  assert.throws(() => requireFromProject.resolve('temporal-cli/package.json'), {
-    code: 'MODULE_NOT_FOUND',
-  });
+  assert.throws(
+    () => requireFromProject.resolve('sempiternal-cli/package.json'),
+    {
+      code: 'MODULE_NOT_FOUND',
+    },
+  );
   assert.throws(() => requireFromProject.resolve('@temporalio/worker'), {
     code: 'MODULE_NOT_FOUND',
   });
@@ -738,7 +744,7 @@ test('standalone MCP describes a seeded Workflow Run over STDIO with a named pro
     '@modelcontextprotocol/sdk/client/stdio.js',
   ) as { StdioClientTransport: InstalledStdioClientTransport };
   const testingServer = (await import(
-    pathToFileURL(requireFromProject.resolve('temporal-web/testing/server'))
+    pathToFileURL(requireFromProject.resolve('sempiternal-web/testing/server'))
       .href
   )) as InstalledTestingServer;
   const profilesFile = join(

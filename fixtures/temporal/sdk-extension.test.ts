@@ -9,7 +9,7 @@ import {
   createNativeSemanticTransport,
   nativeSemanticActivityIdentity,
   type SemanticEvent,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import {
   NativeConnection,
   Worker,

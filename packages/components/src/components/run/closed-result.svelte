@@ -18,7 +18,7 @@
     Toggle,
   } from '@lostgradient/cinder';
   import type { ReadResource } from 'temporal-svelte';
-  import type { WorkflowExecution } from 'temporal-web';
+  import type { WorkflowExecution } from 'sempiternal-web';
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
   import { leadingMessageOf } from '../../lib/run/failure-chain.js';

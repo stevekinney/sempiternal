@@ -29,8 +29,8 @@
     "long": "catalog:",
     "nexus-rpc": "catalog:",
     "protobufjs": "catalog:",
-    "temporal-mcp": "workspace:*",
-    "temporal-web": "workspace:*",
+    "sempiternal-mcp": "workspace:*",
+    "sempiternal-web": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

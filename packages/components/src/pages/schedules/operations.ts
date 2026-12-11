@@ -4,7 +4,7 @@ import {
   scheduleOperations,
   type OperationInput,
   type OperationOutput,
-} from 'temporal-web';
+} from 'sempiternal-web';
 
 export const listSchedules = scheduleOperations.list;
 export const describeSchedule = scheduleOperations.describe;

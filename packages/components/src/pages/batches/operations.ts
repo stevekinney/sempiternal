@@ -5,7 +5,7 @@ import {
   reconcileReceiptOperation,
   type OperationInput,
   type OperationOutput,
-} from 'temporal-web';
+} from 'sempiternal-web';
 
 export const listBatches = batchOperations.list;
 export const describeBatch = batchOperations.describe;

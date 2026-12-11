@@ -1,5 +1,5 @@
 import { createReadResource, type ReadResource } from 'temporal-svelte';
-import type { OperationTransport } from 'temporal-web';
+import type { OperationTransport } from 'sempiternal-web';
 import {
   capabilityCopy,
   type CapabilityKind,

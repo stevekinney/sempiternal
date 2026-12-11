@@ -1,9 +1,9 @@
 // Several scripts read the built output of the workspace packages instead of their source: the
-// operation-id check and the reference generator import `packages/temporal-cli/dist` and
-// `packages/temporal-web/dist`, the single-runtime check builds the application against the
+// operation-id check and the reference generator import `packages/sempiternal-cli/dist` and
+// `packages/sempiternal-web/dist`, the single-runtime check builds the application against the
 // components and `temporal-svelte` output, and the tooling tests import the same files. A clean
 // checkout has no `dist` folder, so `pnpm check:ui`, `pnpm reference:check` or `pnpm test:unit` run
-// first on a cold tree failed with ERR_MODULE_NOT_FOUND for `packages/temporal-web/dist/index.js`.
+// first on a cold tree failed with ERR_MODULE_NOT_FOUND for `packages/sempiternal-web/dist/index.js`.
 // This script makes sure those outputs exist and runs the root `build` (which prepares Cinder
 // first) when one is missing. It never rebuilds a present output: rebuilding costs minutes, and
 // the package builds swap a new `dist` into place (see `build-in-place.ts`) rather than needing
@@ -19,10 +19,10 @@ const root = join(import.meta.dirname, '..');
 
 /** The build outputs the tooling scripts and tests import, relative to the repository root. */
 export const requiredBuildOutputs = [
-  'packages/temporal-web/dist/index.js',
-  'packages/temporal-web/dist/testing-server.js',
-  'packages/temporal-cli/dist/operator-catalog.js',
-  'packages/temporal-cli/dist/operator-host.js',
+  'packages/sempiternal-web/dist/index.js',
+  'packages/sempiternal-web/dist/testing-server.js',
+  'packages/sempiternal-cli/dist/operator-catalog.js',
+  'packages/sempiternal-cli/dist/operator-host.js',
   // `check-single-svelte.ts` builds the application, which imports both packages' built output.
   'packages/temporal-svelte/dist/index.js',
   'packages/components/dist/index.js',

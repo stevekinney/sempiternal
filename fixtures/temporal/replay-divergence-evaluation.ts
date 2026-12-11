@@ -11,8 +11,8 @@ import {
   replayReportSchema,
   verifyReplayCorpus,
   workflowExecutionSchema,
-} from 'temporal-web';
-import type { ReplayReport } from 'temporal-web';
+} from 'sempiternal-web';
+import type { ReplayReport } from 'sempiternal-web';
 import { z } from 'zod';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
 import { connectEvaluationClient } from './agent-evaluation-client.ts';
@@ -104,8 +104,8 @@ export async function replayDivergenceCase(
     writeFile(
       module,
       `import { readFile } from 'node:fs/promises';
-import { createLocalOperatorHost } from ${JSON.stringify(import.meta.resolve('temporal-web/server'))};
-import { replayCorpus } from ${JSON.stringify(import.meta.resolve('temporal-web/server/replay'))};
+import { createLocalOperatorHost } from ${JSON.stringify(import.meta.resolve('sempiternal-web/server'))};
+import { replayCorpus } from ${JSON.stringify(import.meta.resolve('sempiternal-web/server/replay'))};
 const corpusPath = ${JSON.stringify(corpusPath)};
 const bundles = ${JSON.stringify(bundles)};
 export default ({ identity }) => ({

@@ -2,7 +2,7 @@
   // The reviewed delete of a deployment or of one of its builds: `plan.prepare`, `plan.show`, a
   // two-press confirmation and `plan.apply`. There is no direct path: a delete starts from a plan
   // whatever the host allows, so a plan-required host changes nothing here.
-  import type { OperationPlan } from 'temporal-web';
+  import type { OperationPlan } from 'sempiternal-web';
   import PlanReview from '../../../components/plan-review.svelte';
   import {
     describeOperationPlan,

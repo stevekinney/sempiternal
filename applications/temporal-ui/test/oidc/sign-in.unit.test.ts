@@ -5,7 +5,7 @@
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import type { OperationExecutor } from 'temporal-web/server';
+import type { OperationExecutor } from 'sempiternal-web/server';
 import {
   authorizationRedirect,
   startOidcFixture,

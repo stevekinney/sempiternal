@@ -1,9 +1,9 @@
-import { workflowOperations } from 'temporal-web';
+import { workflowOperations } from 'sempiternal-web';
 import {
   createOperationExecutor,
   installOperation,
   type OperationExecutor,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import {
   createConnectionRegistry,
   type GatewayConnection,

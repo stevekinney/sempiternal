@@ -3,7 +3,7 @@
 // that it is listening. The check is injectable so a test can hold it in either state.
 
 import { randomUUID } from 'node:crypto';
-import { namespaceOperations } from 'temporal-web';
+import { namespaceOperations } from 'sempiternal-web';
 import type { ConnectionRegistry } from './connections.js';
 import { localTrustPrincipal } from './authorization.js';
 

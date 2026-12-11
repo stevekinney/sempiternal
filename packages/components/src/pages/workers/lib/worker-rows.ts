@@ -2,7 +2,7 @@
 // it, its description. The listing names the worker and its build; the heartbeat, with the slots
 // and the host's CPU and memory, is in the description only. A fact the registry did not give is
 // `Not reported` and never zero.
-import type { OperationError } from 'temporal-web';
+import type { OperationError } from 'sempiternal-web';
 import {
   hostOf,
   preciseMilliseconds,

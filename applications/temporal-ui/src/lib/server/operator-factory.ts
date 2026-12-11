@@ -14,7 +14,7 @@ import {
   historyCompareOperation,
   projectStatusOperation,
   protocolVersion,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import {
   configuredOperatorCodec,
   createRemotePayloadCodec,
@@ -27,7 +27,7 @@ import {
   type OperationExecutor,
   type OperatorConnectionConfiguration,
   type RequestContext,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import { localTrustPrincipal } from './authorization.js';
 import { callBearer } from './oidc/call-bearer.js';
 import type { ConnectionFactory, GatewayConnection } from './connections.js';

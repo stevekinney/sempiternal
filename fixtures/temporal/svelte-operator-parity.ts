@@ -4,14 +4,14 @@ import {
   failureSchema,
   operationRequestSchema,
   TemporalOperationError,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type {
   ConnectionContext,
   Operation,
   TaskQueueDiagnosis,
   TaskQueueDiagnosisInput,
-} from 'temporal-web';
-import { createHttpTransport } from 'temporal-web/http';
+} from 'sempiternal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
 import type { z } from 'zod';
 import type { TaskQueueDiagnosisTimelineEntry } from '../../packages/temporal-svelte/dist/index.js';
 

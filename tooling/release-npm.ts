@@ -13,7 +13,7 @@ const { values } = parseArgs({
 const registry = 'https://registry.npmjs.org';
 const { version } = JSON.parse(
   readFileSync(
-    new URL('../packages/temporal-web/package.json', import.meta.url),
+    new URL('../packages/sempiternal-web/package.json', import.meta.url),
     'utf8',
   ),
 );
@@ -25,9 +25,9 @@ const packages = [
   'temporal-server-linux-arm64',
   'temporal-server-darwin-x64',
   'temporal-server-darwin-arm64',
-  'temporal-web',
-  'temporal-mcp',
-  'temporal-cli',
+  'sempiternal-web',
+  'sempiternal-mcp',
+  'sempiternal-cli',
 ];
 const archives = packages.map((name) => ({
   name,

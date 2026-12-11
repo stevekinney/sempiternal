@@ -1,5 +1,5 @@
-import { approximateMilliseconds } from 'temporal-web';
-import type { namespaceOperations } from 'temporal-web';
+import { approximateMilliseconds } from 'sempiternal-web';
+import type { namespaceOperations } from 'sempiternal-web';
 import type { z } from 'zod';
 
 type Description = z.output<

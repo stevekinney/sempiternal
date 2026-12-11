@@ -3,7 +3,7 @@
 // read, so the log, the timeline and the drawer agree and a test can state each rule without a page.
 // Times are milliseconds from the start of the run.
 
-import type { HistoryEvent } from 'temporal-web';
+import type { HistoryEvent } from 'sempiternal-web';
 import { eventLabel } from './explanation.js';
 import { leadingMessageOf } from './failure-chain.js';
 

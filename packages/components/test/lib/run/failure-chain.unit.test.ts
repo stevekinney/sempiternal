@@ -1,4 +1,4 @@
-import type { HistoryEvent, TemporalFailure } from 'temporal-web';
+import type { HistoryEvent, TemporalFailure } from 'sempiternal-web';
 import { describe, expect, it } from 'vitest';
 import {
   activityOf,

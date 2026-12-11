@@ -20,8 +20,8 @@ The browser talks to its Web UI host. The host validates the browser session, or
 ## Reusable verification
 
 - [Session](../applications/temporal-ui/test/server/session.unit.test.ts), [gateway](../applications/temporal-ui/test/server/gateway.unit.test.ts) and [profile credential handling](../applications/temporal-ui/test/connections/profile-details.unit.test.ts).
-- [Web operator HTTP contract](../packages/temporal-web/test/http.contract.test.ts), [remote MCP policy and limits](../packages/temporal-mcp/test/mcp-http.unit.test.ts) and [remote OIDC/mTLS fixture](../fixtures/temporal/remote-oidc.ts).
-- [Service authentication](../fixtures/temporal/service-authentication.ts), [codec contract](../packages/temporal-web/test/codec.contract.test.ts), [external payload fixture](../fixtures/temporal/external-storage-assertions.ts) and [artifact transfer contract](../packages/temporal-web/test/artifact-transfer.contract.test.ts).
+- [Web operator HTTP contract](../packages/sempiternal-web/test/http.contract.test.ts), [remote MCP policy and limits](../packages/sempiternal-mcp/test/mcp-http.unit.test.ts) and [remote OIDC/mTLS fixture](../fixtures/temporal/remote-oidc.ts).
+- [Service authentication](../fixtures/temporal/service-authentication.ts), [codec contract](../packages/sempiternal-web/test/codec.contract.test.ts), [external payload fixture](../fixtures/temporal/external-storage-assertions.ts) and [artifact transfer contract](../packages/sempiternal-web/test/artifact-transfer.contract.test.ts).
 - [Reference operator evaluation](../fixtures/temporal/agent-evaluation.ts) and [reviewable operation contracts](release-coverage.md#pre-ui-operator-contracts).
 
 The pilot can use the standalone paths with the customer's scoped credentials. Hosted support and managed network access still need owner-approved policy and deployment evidence. Retention and customer statements belong to the separate privacy and data lifecycle review.

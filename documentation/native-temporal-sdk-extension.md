@@ -22,7 +22,7 @@ The proposed initial composition is an explicit wrapper for application semantic
 
 ## Configure a Worker-side producer
 
-Add the `temporal-web` version that includes native semantic instrumentation to your Worker project. Use the same `@temporalio/activity` version as the rest of your Temporal TypeScript SDK dependencies. Import the Node entry point, `temporal-web/server`, from the Worker process. Start with the executable example in [the SDK fixture](../fixtures/temporal/sdk-extension.test.ts). It starts a local Temporal server and uses a test collector to verify a lost acknowledgement and offline replay.
+Add the `sempiternal-web` version that includes native semantic instrumentation to your Worker project. Use the same `@temporalio/activity` version as the rest of your Temporal TypeScript SDK dependencies. Import the Node entry point, `sempiternal-web/server`, from the Worker process. Start with the executable example in [the SDK fixture](../fixtures/temporal/sdk-extension.test.ts). It starts a local Temporal server and uses a test collector to verify a lost acknowledgement and offline replay.
 
 Construct the exporter during Worker setup with the authorized HTTPS ingest endpoint and a bearer credential. Connect the producer to the exporter's synchronous `accept` callback. Call `flush` from the Worker host's scheduler so the Activity can return without waiting for a network response. Each call drains at most one batch.
 
@@ -32,7 +32,7 @@ import {
   createNativeSemanticProducer,
   createNativeSemanticTransport,
   nativeSemanticActivityIdentity,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 
 export function makeActivities(ingest?: { endpoint: string; token: string }) {
   const transport = ingest

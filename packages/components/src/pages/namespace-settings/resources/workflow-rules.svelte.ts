@@ -1,5 +1,5 @@
-import { TemporalOperationError } from 'temporal-web';
-import type { OperationError, OperationTransport } from 'temporal-web';
+import { TemporalOperationError } from 'sempiternal-web';
+import type { OperationError, OperationTransport } from 'sempiternal-web';
 import { ruleRow, unreadRule, type RuleRow } from '../lib/settings-facts.js';
 import { describeRule, listRules } from '../operations.js';
 

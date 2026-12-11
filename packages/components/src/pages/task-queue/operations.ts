@@ -7,7 +7,7 @@ import {
   workerOperations,
   type OperationInput,
   type OperationOutput,
-} from 'temporal-web';
+} from 'sempiternal-web';
 
 export const readSection = workerOperations.queueSection;
 export const readPartitions = workerOperations.partitions;

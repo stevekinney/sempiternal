@@ -1,6 +1,6 @@
 # Native Temporal adapter guide
 
-Use the official Temporal TypeScript SDK 1.26.0 and the shared operations from `temporal-web`. The initial self-hosted server floor is 1.31.5. The embedded reference server is 1.32.2. The floor applies to the operations exercised by the compatibility suite. Consult the [feature prerequisites](compatibility.md#feature-prerequisites) before enabling an operation that depends on server flags, namespace settings, or Worker support.
+Use the official Temporal TypeScript SDK 1.26.0 and the shared operations from `sempiternal-web`. The initial self-hosted server floor is 1.31.5. The embedded reference server is 1.32.2. The floor applies to the operations exercised by the compatibility suite. Consult the [feature prerequisites](compatibility.md#feature-prerequisites) before enabling an operation that depends on server flags, namespace settings, or Worker support.
 
 The application owns its Workflow code, Workers, Task Queue, and message schemas. The adapter supplies Temporal identity, workflow commands, and evidence about execution. Application concepts such as agent sessions, approvals and model calls need an explicit application contract.
 
@@ -26,7 +26,7 @@ Operation metadata and request/response formats are defined in the [public API g
 The application fixture registers the decision Update and queries in [approval-contract.ts](../fixtures/temporal/approval-contract.ts). Its [verifyApproval](../fixtures/temporal/approval-assertions.ts) scenario starts a real Workflow, targets the known Run, submits the same durable decision identity again, and distinguishes conflict, handler failure, worker replacement and successful completion. Run it with the pinned repository toolchain.
 
 ```sh
-pnpm --filter temporal-cli... run build
+pnpm --filter sempiternal-cli... run build
 pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal --profile standard --scenario approval
 ```
 

@@ -4,9 +4,9 @@ import {
   reconcileReceiptOperation,
   inspectWriteReceiptOperation,
   storedReceiptOperations,
-} from 'temporal-web';
-import type { WorkflowExecution } from 'temporal-web';
-import type { OperationExecutor, RequestContext } from 'temporal-web/server';
+} from 'sempiternal-web';
+import type { WorkflowExecution } from 'sempiternal-web';
+import type { OperationExecutor, RequestContext } from 'sempiternal-web/server';
 import { z } from 'zod';
 import type { createSvelteParity } from './svelte-operator-parity.ts';
 

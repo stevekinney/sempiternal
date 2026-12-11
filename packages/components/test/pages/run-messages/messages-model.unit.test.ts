@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HistoryEvent, WirePayload } from 'temporal-web';
+import type { HistoryEvent, WirePayload } from 'sempiternal-web';
 import { answerOf } from '../../../src/pages/run-messages/lib/answer.js';
 import {
   handlersOfDeclaration,

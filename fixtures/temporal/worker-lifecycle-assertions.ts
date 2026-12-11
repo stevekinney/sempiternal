@@ -11,8 +11,8 @@ import {
   deploymentOperations,
   operationPlanOperations,
   workerOperations,
-} from 'temporal-web';
-import type { OperationTransport, TaskQueueReference } from 'temporal-web';
+} from 'sempiternal-web';
+import type { OperationTransport, TaskQueueReference } from 'sempiternal-web';
 import { operationErrorMatches, until } from './environment.ts';
 
 export async function verifyWorkerLifecycle(options: {

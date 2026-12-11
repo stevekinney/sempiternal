@@ -1,4 +1,4 @@
-import type { OperationCapability } from 'temporal-web';
+import type { OperationCapability } from 'sempiternal-web';
 
 export type CapabilityEntry = OperationCapability;
 

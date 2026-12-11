@@ -3,7 +3,7 @@
 // through `answerEnvelope`, so a stub that drifts from an operation's output schema throws.
 
 import type { Page, Route } from '@playwright/test';
-import type { DoctorOutput, OperationCapability } from 'temporal-web';
+import type { DoctorOutput, OperationCapability } from 'sempiternal-web';
 import {
   answerEnvelope,
   collectOperations,

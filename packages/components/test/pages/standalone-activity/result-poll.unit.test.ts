@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { TemporalOperationError, type OperationTransport } from 'temporal-web';
+import {
+  TemporalOperationError,
+  type OperationTransport,
+} from 'sempiternal-web';
 import { createResultPoll } from '../../../src/pages/standalone-activity/resources/result-poll.svelte.js';
 
 const runId = '0b1c5f3e-8a52-4c1e-9d7a-5f4a1b7c2e90';

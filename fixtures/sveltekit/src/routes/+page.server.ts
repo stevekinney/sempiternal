@@ -3,7 +3,7 @@ import { error } from '@sveltejs/kit';
 import { toTemporalActionResult } from 'temporal-svelte/kit/server';
 import { readVisibilityCriteria } from 'temporal-svelte/kit';
 import { workflowSearchKey } from 'temporal-svelte';
-import { workflowOperations } from 'temporal-web';
+import { workflowOperations } from 'sempiternal-web';
 import { executor, fixtureSession } from '#lib/fixture.server.js';
 
 export const load: PageServerLoad = async ({ cookies, depends, url }) => {

@@ -13,14 +13,14 @@ import {
   wireRecordSchema,
   workflowControlOperations,
   workflowOperations,
-} from 'temporal-web';
-import type { OperationTransport } from 'temporal-web';
-import { createHttpTransport } from 'temporal-web/http';
+} from 'sempiternal-web';
+import type { OperationTransport } from 'sempiternal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
 import {
   connectTemporal,
   createHttpHandler,
   createTemporalOperator,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import { verifyNexus } from './nexus-assertions.ts';
 import { verifyWorkflowRules } from './workflow-rule-assertions.ts';
 import { verifyTaskQueueFairness } from './fairness-assertions.ts';

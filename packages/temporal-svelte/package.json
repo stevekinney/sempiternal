@@ -45,7 +45,7 @@
     }
   },
   "dependencies": {
-    "temporal-web": "workspace:*"
+    "sempiternal-web": "workspace:*"
   },
   "devDependencies": {
     "@sveltejs/kit": "catalog:",

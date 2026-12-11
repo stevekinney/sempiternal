@@ -1,7 +1,7 @@
 // The routing, limits and partitions of one queue and task type: the facts beside the statistics,
 // as the `task-queue.section` routing and configuration sections and `task-queue.partitions` say them.
 import type { DescriptionListItem } from '@lostgradient/cinder';
-import type { OperationOutput, TaskQueueSection } from 'temporal-web';
+import type { OperationOutput, TaskQueueSection } from 'sempiternal-web';
 import type { readPartitions } from '../operations.js';
 import { rateText, type QueueTaskType } from './queue-facts.js';
 

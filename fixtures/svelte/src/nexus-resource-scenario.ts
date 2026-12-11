@@ -7,8 +7,8 @@ import type {
   ConnectionContext,
   TemporalOperationError,
   WorkflowExecution,
-} from 'temporal-web';
-import { createFakeTransport } from 'temporal-web/testing';
+} from 'sempiternal-web';
+import { createFakeTransport } from 'sempiternal-web/testing';
 
 export async function nexusIdentitiesAndScope(
   execution: WorkflowExecution,

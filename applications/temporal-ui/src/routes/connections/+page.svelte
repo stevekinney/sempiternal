@@ -1,6 +1,6 @@
 <script lang="ts">
   import { connectionsPage as ConnectionsPage } from '@temporal-toolkit/components';
-  import { createHttpTransport } from 'temporal-web/http';
+  import { createHttpTransport } from 'sempiternal-web/http';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();

@@ -6,9 +6,9 @@ import {
   nexusOperations,
   reconciliationOperations,
   scheduleOperations,
-} from 'temporal-web';
-import type { ReconciliationDesired } from 'temporal-web';
-import type { OperationExecutor, RequestContext } from 'temporal-web/server';
+} from 'sempiternal-web';
+import type { ReconciliationDesired } from 'sempiternal-web';
+import type { OperationExecutor, RequestContext } from 'sempiternal-web/server';
 import { z } from 'zod';
 import type { createSvelteParity } from './svelte-operator-parity.ts';
 

@@ -34,7 +34,7 @@
     "@lostgradient/cinder": "^0.32.2",
     "svelte": "~5.58.0",
     "temporal-svelte": "workspace:^",
-    "temporal-web": "workspace:^"
+    "sempiternal-web": "workspace:^"
   },
   "devDependencies": {
     "@lostgradient/cinder": "catalog:",
@@ -46,7 +46,7 @@
     "svelte": "catalog:",
     "svelte-check": "catalog:",
     "temporal-svelte": "workspace:*",
-    "temporal-web": "workspace:*",
+    "sempiternal-web": "workspace:*",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",

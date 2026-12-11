@@ -12,7 +12,7 @@
     Text,
   } from '@lostgradient/cinder';
   import { getTemporalTransport } from 'temporal-svelte';
-  import { namespaceOperations } from 'temporal-web';
+  import { namespaceOperations } from 'sempiternal-web';
   import Address from '../../components/address.svelte';
   import FitTable from '../../components/fit-table.svelte';
   import CapabilityReason from '../../components/capability-reason.svelte';

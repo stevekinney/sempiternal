@@ -1,6 +1,6 @@
 import type { ReadResource } from 'temporal-svelte';
-import { operationCapabilitiesOperation } from 'temporal-web';
-import type { OperationTransport } from 'temporal-web';
+import { operationCapabilitiesOperation } from 'sempiternal-web';
+import type { OperationTransport } from 'sempiternal-web';
 import {
   capabilityKind,
   type CapabilityEntry,

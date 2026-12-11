@@ -17,8 +17,8 @@
     Text,
   } from '@lostgradient/cinder';
   import { getTemporalTransport } from 'temporal-svelte';
-  import { TemporalOperationError } from 'temporal-web';
-  import type { OperationError } from 'temporal-web';
+  import { TemporalOperationError } from 'sempiternal-web';
+  import type { OperationError } from 'sempiternal-web';
   import ErrorMessage from '../../../components/error-message.svelte';
   import FitTable from '../../../components/fit-table.svelte';
   import { getTemporalUiHost } from '../../../host/context.js';

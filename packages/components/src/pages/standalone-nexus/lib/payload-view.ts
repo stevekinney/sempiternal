@@ -1,4 +1,4 @@
-import type { WirePayload } from 'temporal-web';
+import type { WirePayload } from 'sempiternal-web';
 
 /** The encodings whose bytes are plain text. Anything else is left encoded and named. */
 const plainEncodings = new Set(['json/plain', 'text/plain', 'plain/text']);

@@ -14,17 +14,17 @@ import {
   referenceKey,
   TemporalOperationError,
   workflowOperations,
-} from 'temporal-web';
-import type { WorkflowExecution } from 'temporal-web';
-import { interpretPayload, payloadOperations } from 'temporal-web/codecs';
-import { createHttpTransport } from 'temporal-web/http';
+} from 'sempiternal-web';
+import type { WorkflowExecution } from 'sempiternal-web';
+import { interpretPayload, payloadOperations } from 'sempiternal-web/codecs';
+import { createHttpTransport } from 'sempiternal-web/http';
 import {
   createHttpHandler,
   createOperationExecutor,
   createPayloadOperations,
   createWorkflowOperations,
   normalizeMessage,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import { z } from 'zod';
 import { operationErrorMatches, until } from './environment.ts';
 import type { probeWorkflow } from './workflows.ts';

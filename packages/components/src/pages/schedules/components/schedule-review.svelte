@@ -4,7 +4,7 @@
   // `schedule.delete`. The review sits beside the page from 1100px, so there is no scrim at 1280.
   // Only the delete takes the danger face: the others start or change something.
   import { Link, Text } from '@lostgradient/cinder';
-  import type { OperationPlan } from 'temporal-web';
+  import type { OperationPlan } from 'sempiternal-web';
   import PlanReview from '../../../components/plan-review.svelte';
   import {
     describeOperationPlan,

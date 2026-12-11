@@ -11,13 +11,13 @@ import {
   savedViewOperations,
   workflowOperations,
   workflowExplainOperation,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type {
   ConnectionContext,
   OperationOutput,
   WorkflowExecution,
-} from 'temporal-web';
-import { createHttpTransport } from 'temporal-web/http';
+} from 'sempiternal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
 import { createCommandTracker, createReadResource } from 'temporal-svelte';
 
 export async function sharedOperatorContracts(

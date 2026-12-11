@@ -3,13 +3,13 @@ import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import type { Client } from '@temporalio/client';
 import { createAdaptorServer } from '@hono/node-server';
-import { createHttpTransport } from 'temporal-web/http';
-import { artifactOperations, incidentCaptureOperation } from 'temporal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
+import { artifactOperations, incidentCaptureOperation } from 'sempiternal-web';
 import {
   createHttpHandler,
   createTemporalOperator,
   type RequestContext,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import { seededBytes, type OfferContext } from './runner.ts';
 
 export async function makeArtifactTrial(

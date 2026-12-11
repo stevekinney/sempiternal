@@ -10,8 +10,8 @@ import { getRequestListener } from '@hono/node-server';
 import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { Connection, type ConnectionOptions } from '@temporalio/client';
-import { createMcpGateway, type McpHttpAuditEvent } from 'temporal-mcp';
-import { successSchema, workflowOperations } from 'temporal-web';
+import { createMcpGateway, type McpHttpAuditEvent } from 'sempiternal-mcp';
+import { successSchema, workflowOperations } from 'sempiternal-web';
 import { z } from 'zod';
 import {
   authorizationRedirect,

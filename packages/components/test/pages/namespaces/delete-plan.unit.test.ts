@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { OperationPlan } from 'temporal-web';
+import type { OperationPlan } from 'sempiternal-web';
 import {
   deletePlanCopy,
   describeDeletePlan,

@@ -6,9 +6,9 @@ import {
   referenceKey,
   wireRecordSchema,
   workflowOperations,
-} from 'temporal-web';
-import type { WireRecord } from 'temporal-web';
-import { interpretPayload } from 'temporal-web/codecs';
+} from 'sempiternal-web';
+import type { WireRecord } from 'sempiternal-web';
+import { interpretPayload } from 'sempiternal-web/codecs';
 import { operationErrorMatches, until } from './environment.ts';
 import { fixtureTransport } from './workflow-assertions.ts';
 

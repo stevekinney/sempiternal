@@ -11,9 +11,9 @@ import {
   verifyResetPlan,
   workflowOperations,
   reconcileReceiptOperation,
-} from 'temporal-web';
-import type { WorkflowExecution } from 'temporal-web';
-import type { OperationExecutor, RequestContext } from 'temporal-web/server';
+} from 'sempiternal-web';
+import type { WorkflowExecution } from 'sempiternal-web';
+import type { OperationExecutor, RequestContext } from 'sempiternal-web/server';
 import { z } from 'zod';
 import { until } from './environment.ts';
 import type { createSvelteParity } from './svelte-operator-parity.ts';

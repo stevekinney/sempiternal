@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
-import { workflowOperations } from 'temporal-web';
+import { workflowOperations } from 'sempiternal-web';
 import { z } from 'zod';
 import { until, withTemporalFixture } from './environment.ts';
 import {

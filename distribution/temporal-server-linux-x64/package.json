@@ -1,7 +1,13 @@
 {
   "name": "temporal-server-linux-x64",
   "version": "0.2.2-rc.1",
-  "description": "Native Temporal server for Linux x64",
+  "description": "Sempiternal-packaged upstream Temporal server for Linux x64",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stevekinney/sempiternal.git",
+    "directory": "distribution/temporal-server-linux-x64"
+  },
   "os": [
     "linux"
   ],

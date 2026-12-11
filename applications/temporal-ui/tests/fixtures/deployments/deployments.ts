@@ -4,7 +4,7 @@
 // version's creation time). The numbers are examples. Every time is read against `now`, which a
 // spec fixes with `page.clock.setFixedTime`.
 
-import type { OperationOutput, deploymentOperations } from 'temporal-web';
+import type { OperationOutput, deploymentOperations } from 'sempiternal-web';
 import type { StubAnswer, StubHandlers } from '../../support/gateway-stub.ts';
 
 export const connectionId = 'local';

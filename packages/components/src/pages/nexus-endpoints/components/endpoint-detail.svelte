@@ -11,7 +11,7 @@
   } from '@lostgradient/cinder';
   import type { Snippet } from 'svelte';
   import { Link } from '@lostgradient/cinder';
-  import { approximateMilliseconds } from 'temporal-web';
+  import { approximateMilliseconds } from 'sempiternal-web';
   import Address from '../../../components/address.svelte';
   import { getTemporalUiHost } from '../../../host/context.js';
   import { describeDescription } from '../lib/endpoint-facts.js';
