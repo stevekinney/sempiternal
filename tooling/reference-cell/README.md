@@ -1,0 +1,87 @@
+# AWS Ohio reference cell foundation
+
+[SEM-30](https://linear.app/lost-gradient/issue/SEM-30) provisions an isolated VPC for each of development, staging, and production in `us-east-2`. An Auto Scaling group maintains one private Amazon Linux 2023 EC2 host across two availability zones. RDS PostgreSQL Multi-AZ uses separate private data subnets. PostgreSQL requires TLS and RDS keeps its administrator credential in Secrets Manager. The EC2 instance role is limited to Systems Manager. It has no database administrator secret access.
+
+The VPC has neither an internet nor a NAT gateway. Interface endpoints provide private Systems Manager and Secrets Manager access. The service deployment in [SEM-48](https://linear.app/lost-gradient/issue/SEM-48) owns the Temporal Server installation, distribution path, runtime credentials, schemas, and frontend. The baseline host and database classes carry no capacity commitment. [SEM-59](https://linear.app/lost-gradient/issue/SEM-59) qualifies capacity separately.
+
+## Account bootstrap
+
+Use account credentials for the selected environment. The environment operator and the CloudFormation service role have distinct identities. An account administrator supplies a reviewed, same-account managed policy for the CloudFormation role. Scope it to this environment and the resource types in `environment.yaml`. It needs to create and maintain the VPC and its private network resources, the EC2 launch template and Auto Scaling group, the host role and instance profile, and RDS with its managed secret. Include the corresponding read and rollback permissions. Restrict IAM creation to host roles with the `AmazonSSMManagedInstanceCore` boundary, restrict instance profile delegation to those host roles, and constrain any service-linked role creation to the actual services. Grant permission to manage the RDS credential through RDS without granting operator or host access to the secret value. Review the policy with the account's IAM controls before deploying it.
+
+`deployment-role.yaml` creates the environment service role with that policy as its permissions boundary and its only permission grant. It also creates an assumable operator role scoped to the canonical environment stack and the environment service role. The routine staging and production operator roles lack stack delete and protection-management permissions.
+
+Run from the repository root with AWS CLI v2. Set these values for the target account and AWS profile. Use a trusted operator IAM role ARN, rather than an STS session ARN.
+
+```bash
+region=us-east-2
+environment=dev
+expected_account=YOUR_ACCOUNT_ID
+operator_role_arn=YOUR_OPERATOR_IAM_ROLE_ARN
+execution_policy_arn=YOUR_ENVIRONMENT_EXECUTION_POLICY_ARN
+
+test "$(aws sts get-caller-identity --region "$region" --query Account --output text)" = "$expected_account"
+aws cloudformation deploy --region "$region" \
+  --stack-name "sempiternal-reference-$environment-identities" \
+  --template-file tooling/reference-cell/deployment-role.yaml \
+  --capabilities CAPABILITY_NAMED_IAM \
+  --parameter-overrides "Environment=$environment" "OperatorRoleArn=$operator_role_arn" \
+  "ExecutionPolicyArn=$execution_policy_arn"
+```
+
+Use the bootstrap stack outputs to configure the deployment profile and the service role ARN. Check for CIDR conflicts before connecting the VPC to another network.
+
+## Provision and verify
+
+With the environment deployment profile selected, pin the AMI ID and the PostgreSQL 17 minor offered for the chosen Multi-AZ database class in Ohio. The AMI must be an x86-64 Amazon Linux 2023 image with SSM Agent and an `/dev/xvda` root device. Set `host_type`, `ami_id`, `db_type`, `pg_version`, and `execution_role_arn` before running these commands.
+
+```bash
+stack="sempiternal-reference-$environment"
+test "$(aws sts get-caller-identity --region "$region" --query Account --output text)" = "$expected_account"
+aws cloudformation deploy --region "$region" --stack-name "$stack" \
+  --template-file tooling/reference-cell/environment.yaml \
+  --role-arn "$execution_role_arn" \
+  --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
+  --parameter-overrides "Environment=$environment" "ComputeInstanceType=$host_type" \
+  "HostImageId=$ami_id" "DatabaseInstanceClass=$db_type" "PostgreSQLVersion=$pg_version" \
+  --tags "Environment=$environment" Project=sempiternal-reference-cell \
+  --no-execute-changeset
+```
+
+Review the changes against the intended account and stack. Execute the reviewed change set and wait for stack completion. For staging and production, an administrator enables stack termination protection and installs `tooling/reference-cell/protect-state.json` before handing over the environment. RDS deletion protection is also enabled there. Replacement or removal uses CloudFormation's snapshot policy, subject to the stack policy. Recovery-copy retention and independent restore access are part of [SEM-49](https://linear.app/lost-gradient/issue/SEM-49).
+
+For the development rehearsal, capture the other environment's stack ID, resource IDs, and drift status immediately before provision and after removal. On dev, verify the EC2 host registers with SSM, has no public IP, requires IMDSv2, and has an encrypted root volume. Verify RDS has private subnets in two AZs, is Multi-AZ and encrypted, and has an active RDS-managed secret.
+
+Use an authorized SSM operator to forward a local port through the private host. The local PostgreSQL client uses the AWS RDS CA bundle and the actual RDS DNS name for certificate verification. Use a separately authorized database credential and omit its value from the rehearsal record.
+
+```bash
+aws ssm start-session --region "$region" --target "$instance_id" \
+  --document-name AWS-StartPortForwardingSessionToRemoteHost \
+  --parameters "host=$database_dns,portNumber=5432,localPortNumber=15432"
+```
+
+In a separate terminal, verify the first connection succeeds and PostgreSQL rejects the second.
+
+```bash
+export PGHOST="$database_dns" PGHOSTADDR=127.0.0.1 PGPORT=15432
+PGSSLMODE=verify-full PGSSLROOTCERT="$rds_ca_bundle" psql -X -c 'SELECT 1'
+PGSSLMODE=disable psql -X -c 'SELECT 1'
+```
+
+Run drift detection as the environment deployment role. It returns nonzero on drift, detection failure, timeout, or an account mismatch. Review resource statuses for any coverage gaps. CloudFormation drift detection covers only supported resources and explicitly configured properties.
+
+```bash
+bash tooling/reference-cell/check-drift.sh "$environment" "$expected_account"
+```
+
+For the clean development destroy test, target the exact verified dev stack ID using the dev role, wait for stack deletion, and confirm all its resources are absent and the comparison stack IDs and resources are unchanged. Never reuse a development database that contains data needed for later work. A protected environment requires a separately reviewed state migration or decommissioning change.
+
+## Local checks
+
+```bash
+uvx --from cfn-lint==1.51.0 cfn-lint -r us-east-2 \
+  -t tooling/reference-cell/environment.yaml tooling/reference-cell/deployment-role.yaml
+uv run --with pyyaml==6.0.2 python tooling/reference-cell/test_infrastructure.py
+pnpm lint
+pnpm typecheck
+pnpm inventory:check
+```

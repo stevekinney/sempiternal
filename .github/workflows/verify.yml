@@ -47,6 +47,16 @@ jobs:
         run: pnpm test:service-auth
       - run: pnpm test:oidc
       - run: pnpm test:codec
+  reference-cell:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install cfn-lint==1.51.0 PyYAML==6.0.2
+      - run: cfn-lint -r us-east-2 -t tooling/reference-cell/*.yaml
+      - run: python tooling/reference-cell/test_infrastructure.py
   installed-server:
     strategy:
       fail-fast: false

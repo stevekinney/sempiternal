@@ -1,0 +1,111 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Environment-specific CloudFormation operator access for the reference cell.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    ref: [{ at: README.md, has: IAM bootstrap and stack protection }]
+Parameters:
+  Environment:
+    Type: String
+    AllowedValues: [dev, staging, production]
+  OperatorRoleArn:
+    Type: String
+    AllowedPattern: 'arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9_+=,.@/-]+'
+    Description: Approved IAM principal allowed to assume this environment's deployment role.
+  ExecutionPolicyArn:
+    Type: String
+    AllowedPattern: 'arn:aws:iam::[0-9]{12}:policy/[A-Za-z0-9_+=,.@/-]+'
+    Description: Reviewed same-account policy for the CloudFormation service role and its permissions boundary.
+Conditions:
+  IsDevelopment: !Equals [!Ref Environment, dev]
+Resources:
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Limit CloudFormation to the resources authorized by the environment administrator.
+        must:
+          [
+            Use the same reviewed policy as the role's maximum permission boundary,
+          ]
+    Properties:
+      Path: /sempiternal/
+      RoleName: !Sub 'reference-cell-${Environment}-execution'
+      PermissionsBoundary: !Ref ExecutionPolicyArn
+      ManagedPolicyArns: [!Ref ExecutionPolicyArn]
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudformation.amazonaws.com }
+            Action: sts:AssumeRole
+  DeploymentRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Separate the person starting a change from the service identity applying it.
+        must:
+          [
+            One target stack,
+            One delegated execution role,
+            No routine staging or production deletion,
+          ]
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { AWS: !Ref OperatorRoleArn }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReferenceCellStack
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: PrepareChanges
+                Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource: !Sub 'arn:${AWS::Partition}:cloudformation:us-east-2:${AWS::AccountId}:stack/sempiternal-reference-${Environment}/*'
+                Condition:
+                  ArnEquals:
+                    cloudformation:RoleArn: !GetAtt ExecutionRole.Arn
+              - Sid: InspectAndApplyChanges
+                Effect: Allow
+                Action:
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:ListStackResources
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DetectStackDrift
+                  - cloudformation:DescribeStackResourceDrifts
+                Resource: !Sub 'arn:${AWS::Partition}:cloudformation:us-east-2:${AWS::AccountId}:stack/sempiternal-reference-${Environment}/*'
+              - Sid: PollDriftJob
+                Effect: Allow
+                Action: cloudformation:DescribeStackDriftDetectionStatus
+                Resource: '*'
+                Condition:
+                  StringEquals: { 'aws:RequestedRegion': us-east-2 }
+              - Sid: DelegateToCloudFormation
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt ExecutionRole.Arn
+                Condition:
+                  StringEquals:
+                    { 'iam:PassedToService': cloudformation.amazonaws.com }
+              - !If
+                - IsDevelopment
+                - Sid: RemoveDevelopmentStack
+                  Effect: Allow
+                  Action: cloudformation:DeleteStack
+                  Resource: !Sub 'arn:${AWS::Partition}:cloudformation:us-east-2:${AWS::AccountId}:stack/sempiternal-reference-${Environment}/*'
+                - !Ref 'AWS::NoValue'
+Outputs:
+  DeploymentRoleArn:
+    Description: IAM role to assume for scoped change set and drift operations.
+    Value: !GetAtt DeploymentRole.Arn
+  ExecutionRoleArn:
+    Description: Service role to pass to CloudFormation when planning this environment.
+    Value: !GetAtt ExecutionRole.Arn

@@ -1,0 +1,327 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::LanguageExtensions
+Description: One isolated reference cell foundation for private EC2 and RDS PostgreSQL.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    ref:
+      [{ at: README.md, has: environment ownership and operating procedures }]
+Parameters:
+  Environment:
+    Type: String
+    AllowedValues: [dev, staging, production]
+  ComputeInstanceType:
+    Type: String
+    AllowedPattern: '[a-z0-9]+\.[a-z0-9]+'
+  HostImageId:
+    Type: AWS::EC2::Image::Id
+    Description: Pinned x86-64 Amazon Linux 2023 AMI ID with an installed SSM Agent.
+  DatabaseInstanceClass:
+    Type: String
+    AllowedPattern: 'db\.[a-z0-9]+\.[a-z0-9]+'
+  PostgreSQLVersion:
+    Type: String
+    AllowedPattern: '17\.[0-9]+'
+  DatabaseStorageGiB:
+    Type: Number
+    MinValue: 20
+    Default: 20
+Mappings:
+  Environments:
+    dev:
+      Network: '10.240.0.0/20'
+      ComputeA: '10.240.0.0/24'
+      ComputeB: '10.240.1.0/24'
+      DataA: '10.240.2.0/24'
+      DataB: '10.240.3.0/24'
+    staging:
+      Network: '10.240.16.0/20'
+      ComputeA: '10.240.16.0/24'
+      ComputeB: '10.240.17.0/24'
+      DataA: '10.240.18.0/24'
+      DataB: '10.240.19.0/24'
+    production:
+      Network: '10.240.32.0/20'
+      ComputeA: '10.240.32.0/24'
+      ComputeB: '10.240.33.0/24'
+      DataA: '10.240.34.0/24'
+      DataB: '10.240.35.0/24'
+Conditions:
+  IsDevelopment: !Equals [!Ref Environment, dev]
+  ProtectDatabase: !Not [!Condition IsDevelopment]
+Resources:
+  Network:
+    Type: AWS::EC2::VPC
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Each stack owns the complete routing boundary for its environment.
+        must: [No Internet or NAT gateway, No cross-environment route]
+    Properties:
+      CidrBlock: !FindInMap [Environments, !Ref Environment, Network]
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+      Tags: [{ Key: Name, Value: !Ref 'AWS::StackName' }]
+  PrivateRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Network
+  ComputeA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      AvailabilityZone: !Select [0, !GetAZs '']
+      CidrBlock: !FindInMap [Environments, !Ref Environment, ComputeA]
+      MapPublicIpOnLaunch: false
+      Tags: [{ Key: Name, Value: !Sub '${AWS::StackName}-computea' }]
+  ComputeARoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref ComputeA
+      RouteTableId: !Ref PrivateRoutes
+  ComputeB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      AvailabilityZone: !Select [1, !GetAZs '']
+      CidrBlock: !FindInMap [Environments, !Ref Environment, ComputeB]
+      MapPublicIpOnLaunch: false
+      Tags: [{ Key: Name, Value: !Sub '${AWS::StackName}-computeb' }]
+  ComputeBRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref ComputeB
+      RouteTableId: !Ref PrivateRoutes
+  DataA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      AvailabilityZone: !Select [0, !GetAZs '']
+      CidrBlock: !FindInMap [Environments, !Ref Environment, DataA]
+      MapPublicIpOnLaunch: false
+      Tags: [{ Key: Name, Value: !Sub '${AWS::StackName}-dataa' }]
+  DataARoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref DataA
+      RouteTableId: !Ref PrivateRoutes
+  DataB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      AvailabilityZone: !Select [1, !GetAZs '']
+      CidrBlock: !FindInMap [Environments, !Ref Environment, DataB]
+      MapPublicIpOnLaunch: false
+      Tags: [{ Key: Name, Value: !Sub '${AWS::StackName}-datab' }]
+  DataBRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref DataB
+      RouteTableId: !Ref PrivateRoutes
+  HostSecurity:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Permit the host to reach only its database and private service endpoints.
+        must:
+          [
+            No inbound listener or SSH access until a consumer defines a scoped ingress contract,
+          ]
+    Properties:
+      VpcId: !Ref Network
+      GroupDescription: Private host egress
+      # A loopback rule suppresses EC2's implicit allow-all egress. Real rules follow.
+      SecurityGroupEgress: [{ IpProtocol: '-1', CidrIp: '127.0.0.1/32' }]
+  EndpointSecurity:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: !Ref Network
+      GroupDescription: AWS HTTPS endpoints for private hosts
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          SourceSecurityGroupId: !Ref HostSecurity
+      SecurityGroupEgress: [{ IpProtocol: '-1', CidrIp: '127.0.0.1/32' }]
+  DatabaseSecurity:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: !Ref Network
+      GroupDescription: PostgreSQL from reference cell hosts
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref HostSecurity
+      SecurityGroupEgress: [{ IpProtocol: '-1', CidrIp: '127.0.0.1/32' }]
+  HostToEndpoints:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref HostSecurity
+      DestinationSecurityGroupId: !Ref EndpointSecurity
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+  HostToPostgreSQL:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref HostSecurity
+      DestinationSecurityGroupId: !Ref DatabaseSecurity
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+  SystemsManagerEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Network
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.ssm'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref ComputeA, !Ref ComputeB]
+      SecurityGroupIds: [!Ref EndpointSecurity]
+  SessionMessagesEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Network
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.ssmmessages'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref ComputeA, !Ref ComputeB]
+      SecurityGroupIds: [!Ref EndpointSecurity]
+  SecretsManagerEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Network
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.secretsmanager'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref ComputeA, !Ref ComputeB]
+      SecurityGroupIds: [!Ref EndpointSecurity]
+  HostRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Give operators access via Session Manager without assigning database administration to the host.
+        must: [The instance profile cannot read the RDS master secret]
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      PermissionsBoundary: !Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore'
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore'
+  HostProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref HostRole]
+  HostTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        ImageId: !Ref HostImageId
+        InstanceType: !Ref ComputeInstanceType
+        IamInstanceProfile: { Arn: !GetAtt HostProfile.Arn }
+        MetadataOptions:
+          HttpEndpoint: enabled
+          HttpTokens: required
+          HttpPutResponseHopLimit: 1
+        NetworkInterfaces:
+          - DeviceIndex: 0
+            AssociatePublicIpAddress: false
+            Groups: [!Ref HostSecurity]
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs: { Encrypted: true, VolumeType: gp3, DeleteOnTermination: true }
+  Hosts:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    DependsOn:
+      [SystemsManagerEndpoint, SessionMessagesEndpoint, HostToEndpoints]
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Maintain a replaceable host for infrastructure smoke checks and the service deployment handoff.
+        must:
+          [
+            The initial host count carries no capacity or service availability commitment,
+          ]
+    Properties:
+      MinSize: '1'
+      MaxSize: '1'
+      VPCZoneIdentifier: [!Ref ComputeA, !Ref ComputeB]
+      LaunchTemplate:
+        LaunchTemplateId: !Ref HostTemplate
+        Version: !GetAtt HostTemplate.LatestVersionNumber
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-host'
+          PropagateAtLaunch: true
+        - Key: Environment
+          Value: !Ref Environment
+          PropagateAtLaunch: true
+  DatabaseSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Private database subnets in separate availability zones
+      SubnetIds: [!Ref DataA, !Ref DataB]
+  DatabaseParameters:
+    Type: AWS::RDS::DBParameterGroup
+    Properties:
+      Description: Require TLS for PostgreSQL
+      Family: postgres17
+      Parameters:
+        rds.force_ssl: '1'
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: !If [IsDevelopment, Delete, Snapshot]
+    UpdateReplacePolicy: !If [IsDevelopment, Delete, Snapshot]
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Use managed PostgreSQL with a private primary and standby and keep the administration credential in Secrets Manager.
+        must:
+          [
+            Certificate-verified TLS for clients,
+            No public endpoint,
+            Protect staging and production from deletion,
+          ]
+    Properties:
+      Engine: postgres
+      EngineVersion: !Ref PostgreSQLVersion
+      DBInstanceClass: !Ref DatabaseInstanceClass
+      AllocatedStorage: !Ref DatabaseStorageGiB
+      StorageType: gp3
+      StorageEncrypted: true
+      MultiAZ: true
+      PubliclyAccessible: false
+      MasterUsername: celladmin
+      ManageMasterUserPassword: true
+      DBSubnetGroupName: !Ref DatabaseSubnets
+      DBParameterGroupName: !Ref DatabaseParameters
+      VPCSecurityGroups: [!Ref DatabaseSecurity]
+      DeleteAutomatedBackups: !If [IsDevelopment, true, false]
+      DeletionProtection: !If [ProtectDatabase, true, false]
+      AutoMinorVersionUpgrade: false
+      CopyTagsToSnapshot: true
+Outputs:
+  VpcId:
+    Description: Environment VPC ID.
+    Value: !Ref Network
+  ComputeSubnetA:
+    Description: Private compute subnet in the first availability zone.
+    Value: !Ref ComputeA
+  ComputeSubnetB:
+    Description: Private compute subnet in the second availability zone.
+    Value: !Ref ComputeB
+  HostSecurityGroup:
+    Description: Security group authorized to reach this environment's database.
+    Value: !Ref HostSecurity
+  HostGroup:
+    Description: Auto Scaling group for the private EC2 host.
+    Value: !Ref Hosts
+  DatabaseAddress:
+    Description: Private PostgreSQL DNS name for certificate verification.
+    Value: !GetAtt Database.Endpoint.Address
+  DatabaseMasterSecretArn:
+    Description: Secrets Manager identifier for the database administrator credential.
+    Value: !GetAtt Database.MasterUserSecret.SecretArn
