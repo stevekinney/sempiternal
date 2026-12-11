@@ -52,7 +52,15 @@ Verification checks each archive manifest and reports versions that already exis
 
 Prereleases use the `next` dist-tag in both verification and publishing. Install a published candidate by exact version for a reproducible check, or use `sempiternal-cli@next` for the current candidate.
 
-The first Sempiternal-branded release uses `0.2.2-rc.1`. The earlier `temporal-mcp` package remains available at its existing versions. Publish the first release through an authorized npm account, then configure each package to trust `stevekinney/sempiternal` and the `npm-release.yml` workflow for future versions. A dry run checks the package and registry versions. A live publish verifies trusted authentication. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
+The first Sempiternal-branded release, `0.2.2-rc.1`, was published manually. The earlier `temporal-mcp` package remains available at its existing versions.
+
+### Activate trusted publishing
+
+Prepare a fresh shared version and pass the release dry run before creating the npm trusted publishers. A new connection expires unless that package successfully publishes through the trusted workflow within 48 hours. A dry run does not validate the connection. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/#trusted-publisher-configuration-expiry)
+
+Configure `sempiternal-cli`, `sempiternal-mcp`, `sempiternal-web`, `temporal-server-darwin-arm64`, `temporal-server-darwin-x64`, `temporal-server-linux-arm64`, and `temporal-server-linux-x64` in npm. For each package, select GitHub Actions, set the owner to `stevekinney`, the repository to `sempiternal`, and the workflow filename to `npm-release.yml`. Leave the environment blank and enable **Allow npm publish** for direct release. npm may require a maintainer’s two-factor authentication when saving the connection.
+
+Run **npm release** on the default branch with `publish` enabled. The publish job uses GitHub’s OIDC identity and needs no npm token. Verify the published versions and tags on the public registry, then confirm each package’s trusted publisher is validated in npm settings.
 
 ## Recovering a release
 
