@@ -139,6 +139,13 @@ class EnvironmentTests(unittest.TestCase):
                         "${AWS::AccountId}:stack/sempiternal-reference-${Environment}/*"}
         self.assertEqual(statements[0]["Resource"], stack)
         self.assertEqual(statements[1]["Resource"], stack)
+        self.assertIn("cloudformation:DetectStackResourceDrift", statements[1]["Action"])
+        self.assertEqual(statements[2]["Action"], [
+            "cloudformation:DescribeStackDriftDetectionStatus",
+            "cloudformation:BatchDescribeTypeConfigurations",
+        ])
+        self.assertEqual(statements[2]["Resource"], "*")
+        self.assertEqual(statements[2]["Condition"], {"StringEquals": {"aws:RequestedRegion": "us-east-2"}})
         execution_arn = {
             "If": [
                 "CreateExecutionRole",

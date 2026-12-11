@@ -108,11 +108,14 @@ Resources:
                   - cloudformation:DeleteChangeSet
                   - cloudformation:ExecuteChangeSet
                   - cloudformation:DetectStackDrift
+                  - cloudformation:DetectStackResourceDrift
                   - cloudformation:DescribeStackResourceDrifts
                 Resource: !Sub 'arn:${AWS::Partition}:cloudformation:us-east-2:${AWS::AccountId}:stack/sempiternal-reference-${Environment}/*'
-              - Sid: PollDriftJob
+              - Sid: ReadRegionalDriftMetadata
                 Effect: Allow
-                Action: cloudformation:DescribeStackDriftDetectionStatus
+                Action:
+                  - cloudformation:DescribeStackDriftDetectionStatus
+                  - cloudformation:BatchDescribeTypeConfigurations
                 Resource: '*'
                 Condition:
                   StringEquals: { 'aws:RequestedRegion': us-east-2 }
