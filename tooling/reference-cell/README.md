@@ -12,7 +12,7 @@ The VPC has neither an internet nor a NAT gateway. Interface endpoints provide p
 
 Review the execution role before deployment. Use `t3.micro` and the same pinned AMI in both templates. The role can create the AWS-managed Auto Scaling service-linked role if absent. That account-wide service role may outlive the dev stack. The AWS-managed RDS service-linked role already exists in the rehearsal account. The execution role can initiate RDS-managed secret creation, while operators use separate authorization to read a database credential for the TLS check. The rehearsal policy grants no access to secret values.
 
-After approval, create the rehearsal role from `rehearsal-policy.yaml` as a separate IAM stack, then use `deployment-role.yaml` with `Environment=dev`, `UseDevRehearsalRole=true`, and the approved operator role ARN. Leave `ExecutionPolicyArn` at its default for this route. Use the output role ARN for the reviewed dev change set below. Keep the role until CloudFormation has deleted the disposable stack.
+After approval, create the rehearsal role from `rehearsal-policy.yaml` as a separate IAM stack, then use `deployment-role.yaml` with `Environment=dev`, `UseDevRehearsalRole=true`, and the approved operator role ARN. Leave `ExecutionPolicyArn` at its default for this route. Use the output role ARN and a rendered dev template for the reviewed change set below. The renderer resolves the database deletion and protection settings to their dev values without invoking `AWS::LanguageExtensions`. Keep the role until CloudFormation has deleted the disposable stack.
 
 ### Managed execution policies
 
@@ -46,9 +46,14 @@ With the environment deployment profile selected, pin the AMI ID and the Postgre
 
 ```bash
 stack="sempiternal-reference-$environment"
+template=tooling/reference-cell/environment.yaml
+if [[ "$environment" == dev ]]; then
+  template="$(mktemp -t reference-cell-dev.XXXXXX)"
+  python3 tooling/reference-cell/render-dev-template.py > "$template" || exit
+fi
 test "$(aws sts get-caller-identity --region "$region" --query Account --output text)" = "$expected_account" &&
   aws cloudformation deploy --region "$region" --stack-name "$stack" \
-  --template-file tooling/reference-cell/environment.yaml \
+  --template-file "$template" \
   --role-arn "$execution_role_arn" \
   --capabilities CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND \
   --parameter-overrides "Environment=$environment" "ComputeInstanceType=$host_type" \
