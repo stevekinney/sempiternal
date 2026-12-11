@@ -19,7 +19,7 @@ From a source checkout, `pnpm test:installed-server` packs the CLI and the Linux
 
 Open PowerShell as administrator and run `wsl --install -d Ubuntu` if you need a distribution. Restart Windows if prompted. Run `wsl --list --verbose` and confirm the distribution shows version `2`. Use Ubuntu's shell for Node, npm, and `sempiternal`. Keep the checkout and development data under your Linux home directory. [Install WSL](https://learn.microsoft.com/windows/wsl/install) · [Working across file systems](https://learn.microsoft.com/windows/wsl/filesystems)
 
-Prepare the tarballs on a build host with Node, pnpm, and Go. Run `pnpm pack:local`, then run `pnpm pack:server --platform linux --architecture x64` for x64 or use `--architecture arm64` for arm64. In Ubuntu, `node -p process.arch` prints the architecture to match. Copy the `sempiternal-web`, `sempiternal-mcp`, `sempiternal-cli`, and matching `temporal-server-linux-*` tarballs into an `artifacts/` directory in a checkout at the same revision. [Build and install the server packages](../cli/README.md#start-a-local-server)
+Prepare the tarballs on a build host with Node, pnpm, and Go. Run `pnpm pack:local`, then run `pnpm pack:server --platform linux --architecture x64` for x64 or use `--architecture arm64` for arm64. In Ubuntu, `node -p process.arch` prints the architecture to match. Copy the `sempiternal-web`, `sempiternal-mcp`, `sempiternal`, and matching `temporal-server-linux-*` tarballs into an `artifacts/` directory in a checkout at the same revision. [Build and install the server packages](../cli/README.md#start-a-local-server)
 
 Run the smoke test in Ubuntu using the repository's pinned Linux Node version and its npm. On a fresh Ubuntu 24.04 WSL distribution, install [`libatomic1`](https://packages.ubuntu.com/noble/libatomic1) before running the upstream Linux x64 Node binary.
 
@@ -50,15 +50,21 @@ Open **npm release** in GitHub Actions and select **Run workflow**. Leave `publi
 
 Verification checks each archive manifest and reports versions that already exist. It runs `npm publish --dry-run` for available versions. Registry writes require a separate dispatch from the default branch with `publish` enabled. That job checks the whole release set for version conflicts before publishing server packages first, followed by Web, MCP, and CLI.
 
-Prereleases use the `next` dist-tag in both verification and publishing. Install a published candidate by exact version for a reproducible check, or use `sempiternal-cli@next` for the current candidate.
+Prereleases use the `next` dist-tag in both verification and publishing. Install a published candidate by exact version for a reproducible check, or use `sempiternal@next` for the current candidate.
 
-The first Sempiternal-branded release, `0.2.2-rc.1`, was published manually. The earlier `temporal-mcp` package remains available at its existing versions.
+The first Sempiternal-branded release, `0.2.2-rc.1`, was published manually. The CLI moves to the `sempiternal` package after `0.2.2`. Existing installs can keep using `sempiternal-cli@0.2.2`. The earlier `temporal-mcp` package also remains available at its existing versions.
+
+### First release of the `sempiternal` CLI package
+
+For the first release under the new name, run **npm release** on the default branch with `publish` and `bootstrap_cli` enabled. The workflow verifies all seven archives and publishes the six dependencies through trusted publishing. Wait until their exact release versions are installable from npm. Download the verified `sempiternal` tarball from that run’s `npm-javascript` artifact. An npm maintainer then publishes that archive with the same release tag, `latest` for stable versions or `next` for prereleases.
+
+Configure the trusted publisher for `sempiternal` when its following release is ready. Keep `bootstrap_cli` off for subsequent releases so the workflow publishes all seven packages through OIDC.
 
 ### Activate trusted publishing
 
 Prepare a fresh shared version and pass the release dry run before creating the npm trusted publishers. A new connection expires unless that package successfully publishes through the trusted workflow within 48 hours. A dry run does not validate the connection. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/#trusted-publisher-configuration-expiry)
 
-Configure `sempiternal-cli`, `sempiternal-mcp`, `sempiternal-web`, `temporal-server-darwin-arm64`, `temporal-server-darwin-x64`, `temporal-server-linux-arm64`, and `temporal-server-linux-x64` in npm. For each package, select GitHub Actions, set the owner to `stevekinney`, the repository to `sempiternal`, and the workflow filename to `npm-release.yml`. Leave the environment blank and enable **Allow npm publish** for direct release. npm may require a maintainer’s two-factor authentication when saving the connection.
+Configure `sempiternal`, `sempiternal-mcp`, `sempiternal-web`, `temporal-server-darwin-arm64`, `temporal-server-darwin-x64`, `temporal-server-linux-arm64`, and `temporal-server-linux-x64` in npm. For each package, select GitHub Actions, set the owner to `stevekinney`, the repository to `sempiternal`, and the workflow filename to `npm-release.yml`. Leave the environment blank and enable **Allow npm publish** for direct release. npm may require a maintainer’s two-factor authentication when saving the connection.
 
 Run **npm release** on the default branch with `publish` enabled. The publish job uses GitHub’s OIDC identity and needs no npm token. Verify the published versions and tags on the public registry, then confirm each package’s trusted publisher is validated in npm settings.
 

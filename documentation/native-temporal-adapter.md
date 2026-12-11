@@ -26,7 +26,7 @@ Operation metadata and request/response formats are defined in the [public API g
 The application fixture registers the decision Update and queries in [approval-contract.ts](../fixtures/temporal/approval-contract.ts). Its [verifyApproval](../fixtures/temporal/approval-assertions.ts) scenario starts a real Workflow, targets the known Run, submits the same durable decision identity again, and distinguishes conflict, handler failure, worker replacement and successful completion. It then replays the completed and withdrawn histories. The [native approval contract](native-approval-contract.md) records each guarantee and the semantics it leaves open. Run it with the pinned repository toolchain.
 
 ```sh
-pnpm --filter sempiternal-cli... run build
+pnpm --filter sempiternal... run build
 pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal --profile standard --scenario approval
 ```
 

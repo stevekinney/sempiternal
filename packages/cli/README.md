@@ -1,6 +1,6 @@
 # Temporal CLI
 
-Install `sempiternal-cli` for the `sempiternal` command and its STDIO MCP server. Use it alongside the official Temporal CLI, which owns the `temporal` command. Both adapters use the operation and authorization contracts from `sempiternal-web`. The `sempiternal mcp` subcommand uses the same server available as the independently installable [`sempiternal-mcp`](../mcp/README.md) executable.
+This package provides the `sempiternal` command and its STDIO MCP server. The last release under the previous package name remains available as `sempiternal-cli@0.2.2`. Use it alongside the official Temporal CLI, which owns the `temporal` command. Both adapters use the operation and authorization contracts from `sempiternal-web`. The `sempiternal mcp` subcommand uses the same server available as the independently installable [`sempiternal-mcp`](../mcp/README.md) executable.
 
 Update scripts to invoke `sempiternal` and regenerate saved MCP launch configurations with `sempiternal mcp configuration`.
 

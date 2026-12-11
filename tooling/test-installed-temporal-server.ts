@@ -34,7 +34,7 @@ const artifacts =
     ? join(root, 'artifacts')
     : resolve(prebuiltDirectory);
 const webArchive = join(artifacts, `sempiternal-web-${version}.tgz`);
-const cliArchive = join(artifacts, `sempiternal-cli-${version}.tgz`);
+const cliArchive = join(artifacts, `sempiternal-${version}.tgz`);
 const mcpArchive = join(artifacts, `sempiternal-mcp-${version}.tgz`);
 const nativeArchive = join(artifacts, `${nativePackage}-${version}.tgz`);
 const testFile = join(root, 'tooling/installed-temporal-server.test.ts');
@@ -49,7 +49,7 @@ function installationManifest(
     private: true,
     dependencies: {
       '@temporalio/worker': toolchain.temporalSdk,
-      'sempiternal-cli': `file:${packages.temporalCli}`,
+      sempiternal: `file:${packages.temporalCli}`,
       'sempiternal-mcp': `file:${packages.temporalMcp}`,
       'sempiternal-web': `file:${packages.temporalWeb}`,
     },
@@ -203,7 +203,7 @@ if (values.host) {
       '--mount',
       `type=bind,source=${webArchive},target=/sempiternal-web.tgz,readonly`,
       '--mount',
-      `type=bind,source=${cliArchive},target=/sempiternal-cli.tgz,readonly`,
+      `type=bind,source=${cliArchive},target=/sempiternal.tgz,readonly`,
       '--mount',
       `type=bind,source=${mcpArchive},target=/sempiternal-mcp.tgz,readonly`,
       '--mount',
@@ -237,7 +237,7 @@ if (values.host) {
       'test-installed-temporal-server',
       webOnlyManifest('/sempiternal-web.tgz', '/native.tgz'),
       installationManifest('/native.tgz', {
-        temporalCli: '/sempiternal-cli.tgz',
+        temporalCli: '/sempiternal.tgz',
         temporalMcp: '/sempiternal-mcp.tgz',
         temporalWeb: '/sempiternal-web.tgz',
       }),

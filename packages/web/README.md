@@ -2,7 +2,7 @@
 
 `sempiternal-web` lets an application expose a scoped subset of self-hosted Temporal to browser clients. The core defines operation schemas and normalization. Your server owns the official SDK client, authorization, and the operations it installs. Use Node for the server entry point. The browser can use the root, HTTP, and codec entry points.
 
-Install the local archive with `pnpm add ./sempiternal-web-0.1.0.tgz`. Install `sempiternal-cli` for the `sempiternal` command or `sempiternal-mcp` for the standalone STDIO server. The integration fixtures use Node 26.13.1, the Temporal TypeScript SDK 1.26.0, and Temporal Server 1.32.3. [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
+Install the local archive with `pnpm add ./sempiternal-web-0.1.0.tgz`. Install `sempiternal` for the `sempiternal` command or `sempiternal-mcp` for the standalone STDIO server. The integration fixtures use Node 26.13.1, the Temporal TypeScript SDK 1.26.0, and Temporal Server 1.32.3. [Temporal TypeScript SDK](https://docs.temporal.io/develop/typescript)
 
 ## `sempiternal-web`
 
