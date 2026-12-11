@@ -366,6 +366,38 @@ scopes: [openid, profile, offline_access]
 
 Supply `clientSecret` in that private file if the provider requires it. Sign-in uses an authorization-code grant with PKCE. The tokens stay in the UI process and never reach the browser. The UI sends the issuer's access token to Temporal as the bearer of each call, or the ID token with `useIdTokenAsBearer: true`, and refreshes it before it expires. Restarting the UI signs everyone out. To validate signed JWTs on the Temporal API itself, also supply `--jwks-file PATH` with that issuer's public JWKS. For ordinary local development, launch `server start` with the default configuration and connect without credential options.
 
+## Back up and restore a local SQLite server
+
+This procedure covers a standalone server started with an explicit `--database` path. It uses the `sqlite3` command and a clean shutdown. Before stopping the server, record the namespace, Workflow ID, Run ID, and task queue of a running Workflow you can safely exercise. Record the server version and any startup overrides you need to reproduce.
+
+Stop the Worker polling that task queue, then send SIGINT or SIGTERM to the server and wait for it to exit. From the directory containing `orders.sqlite`, create a SQLite backup in a new directory. The SQLite backup command reads committed changes from the database and its write-ahead log. Keep the original database and any sidecar files together.
+
+```sh
+recovery_dir=$(mktemp -d ./orders-recovery.XXXXXX)
+sqlite3 -bail 'file:./orders.sqlite?mode=rw' ".backup '$recovery_dir/checkpoint.sqlite'"
+sqlite3 -bail "$recovery_dir/checkpoint.sqlite" 'PRAGMA journal_mode=DELETE; PRAGMA integrity_check;'
+```
+
+Proceed only if both commands succeed and the second prints `delete` and `ok`. Switching the checkpoint to `delete` journal mode makes it a self-contained file. Keep a protected copy of `checkpoint.sqlite` on separate storage if the backup needs to survive disk loss. Save any required server configuration, archive files, and payload codec keys separately.
+
+Start the same server version with the original namespace and settings, using a fresh copy of the verified backup. This example uses a separate database path and requests an available port.
+
+```sh
+cp "$recovery_dir/checkpoint.sqlite" "$recovery_dir/restored.sqlite"
+sempiternal server start --port 0 --namespace orders --database "$recovery_dir/restored.sqlite"
+```
+
+Use the `address` from the server's readiness line to describe the original Run. Set `address`, `workflow_id`, and `run_id` to the observed values before running this command.
+
+```sh
+sempiternal workflow describe --address "$address" --namespace orders \
+  --workflow-id "$workflow_id" --run-id "$run_id" --output json
+```
+
+Confirm the Run ID and status match the checkpoint. Start the original Worker code against the restored address, namespace, and task queue. Provide the input the Workflow was waiting for, such as a Signal, and verify the expected progress or result on the same Run ID. Use a Workflow and Worker that are safe to run in isolation. A restored checkpoint can omit later Workflow History, while external effects of Activities after that checkpoint can still exist. Reconcile those effects before reconnecting a Worker that writes to external systems.
+
+The [saved-fixture test](../fixtures/temporal/saved-fixture.test.ts) verifies that a running Workflow's History survives the backup and that a Worker can resume and complete the same Run.
+
 ## Use an external persistence store
 
 ```sh

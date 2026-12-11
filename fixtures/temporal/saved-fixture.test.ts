@@ -1,8 +1,17 @@
 import assert from 'node:assert/strict';
-import { rm, writeFile } from 'node:fs/promises';
+import { copyFile, rm, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
 import { join } from 'node:path';
+import { backup, DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { startTemporalServer, withTemporalFixture } from './environment.ts';
+import { fileURLToPath } from 'node:url';
+import { TestWorkflowEnvironment } from '@temporalio/testing';
+import { bundleWorkflowCode, Worker } from '@temporalio/worker';
+import {
+  probeDefinition,
+  startTemporalServer,
+  withTemporalFixture,
+} from './environment.ts';
 import {
   createFixtureManifest,
   expectedProbe,
@@ -11,6 +20,7 @@ import {
   verifySavedManifest,
   writeManifest,
 } from './manifest.ts';
+import type { probeWorkflow } from './workflows.ts';
 
 test('reopens an owned database and checks saved History and Visibility expectations', async () => {
   const directory = await persistentFixturePath();
@@ -59,6 +69,124 @@ test('reopens an owned database and checks saved History and Visibility expectat
       verifySavedManifest(path),
       /Probe first History event ID/,
     );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('restores a SQLite backup and completes the original Workflow Run', async () => {
+  const directory = await persistentFixturePath();
+  const database = join(directory, 'temporal.sqlite');
+  const snapshot = join(directory, 'checkpoint.sqlite');
+  const restoredDatabase = join(directory, 'restored.sqlite');
+  const namespace = 'sqlite-recovery';
+  const taskQueue = 'sqlite-recovery';
+  const workflowId = 'restore-probe';
+
+  try {
+    const workflowBundle = await bundleWorkflowCode({
+      workflowsPath: fileURLToPath(new URL('./workflows.ts', import.meta.url)),
+    });
+    const checkpoint = await (async () => {
+      await using server = await startTemporalServer([namespace], { database });
+      const environment =
+        await TestWorkflowEnvironment.createFromExistingServer({
+          address: server.address,
+          namespace,
+        });
+      try {
+        const worker = await Worker.create({
+          connection: environment.nativeConnection,
+          namespace,
+          taskQueue,
+          workflowBundle,
+        });
+        return await worker.runUntil(async () => {
+          const handle = await environment.client.workflow.start<
+            typeof probeWorkflow
+          >(probeDefinition.workflowType, {
+            workflowId,
+            taskQueue,
+            args: [probeDefinition.initialValue],
+          });
+          const ready = await environment.connection.withDeadline(
+            Date.now() + 10_000,
+            () => handle.query<string>('probeState'),
+          );
+          assert.equal(ready, probeDefinition.initialValue);
+          const history = await handle.fetchHistory();
+          assert.ok(
+            history.events?.some(
+              (event) => event.workflowTaskCompletedEventAttributes,
+            ),
+          );
+          return { runId: handle.firstExecutionRunId, history };
+        });
+      } finally {
+        await environment.teardown();
+      }
+    })();
+
+    {
+      using source = new DatabaseSync(database, { readOnly: true });
+      await backup(source, snapshot);
+    }
+    {
+      using saved = new DatabaseSync(snapshot);
+      assert.equal(
+        saved.prepare('PRAGMA journal_mode=DELETE').get()?.journal_mode,
+        'delete',
+      );
+      assert.deepEqual(
+        saved
+          .prepare('PRAGMA integrity_check')
+          .all()
+          .map((row) => row.integrity_check),
+        ['ok'],
+      );
+    }
+    await copyFile(snapshot, restoredDatabase, constants.COPYFILE_EXCL);
+
+    await using server = await startTemporalServer([namespace], {
+      database: restoredDatabase,
+    });
+    const environment = await TestWorkflowEnvironment.createFromExistingServer({
+      address: server.address,
+      namespace,
+    });
+    try {
+      const handle = environment.client.workflow.getHandle(
+        workflowId,
+        checkpoint.runId,
+      );
+      const beforeResume = await handle.describe();
+      assert.equal(beforeResume.runId, checkpoint.runId);
+      assert.equal(beforeResume.status.name, 'RUNNING');
+      assert.deepEqual(await handle.fetchHistory(), checkpoint.history);
+
+      const worker = await Worker.create({
+        connection: environment.nativeConnection,
+        namespace,
+        taskQueue,
+        workflowBundle,
+      });
+      await worker.runUntil(async () => {
+        await handle.signal(
+          probeDefinition.completionSignal,
+          probeDefinition.completionValue,
+        );
+        const result = await environment.connection.withDeadline(
+          Date.now() + 10_000,
+          () => handle.result(),
+        );
+        assert.equal(result, probeDefinition.completionValue);
+      });
+      const afterResume = await handle.describe();
+      assert.equal(afterResume.runId, checkpoint.runId);
+      assert.equal(afterResume.status.name, 'COMPLETED');
+    } finally {
+      await environment.teardown();
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
