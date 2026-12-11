@@ -61,8 +61,8 @@ export const compatibility = {
 
 /** The release the install steps use. Checked against `packages/cli/package.json` and the changelog. */
 export const release = {
-  version: '0.2.2-rc.1',
-  distTag: 'next',
+  version: '0.2.3',
+  distTag: 'latest',
 } as const;
 
 export const capabilities: readonly Capability[] = [
@@ -198,13 +198,22 @@ export type ChangelogEntry = {
   version: string;
   /** The day the version was published to npm, as YYYY-MM-DD. */
   published: string;
-  /** Whether the version is a prerelease, published under a dist-tag other than `latest`. */
+  /** Whether the version is the stable release under a dist-tag other than `latest`. */
   prerelease: boolean;
   changes: readonly string[];
 };
 
 /** Newest first. Each entry summarizes the release notes for its version. */
 export const changelog: readonly ChangelogEntry[] = [
+  {
+    version: release.version,
+    published: '2026-12-11',
+    prerelease: false,
+    changes: [
+      'Install the CLI from the `sempiternal` npm package. The command remains `sempiternal` and includes the browser UI and `sempiternal mcp`.',
+      '`sempiternal-mcp` and `sempiternal-web` keep their package names. Existing installs can keep using `sempiternal-cli@0.2.2`.',
+    ],
+  },
   {
     version: '0.2.2-rc.1',
     published: '2026-12-11',
@@ -227,9 +236,9 @@ export const installSteps: readonly InstallStep[] = [
     body: `macOS or Linux on x64 or ARM64, with Node ${compatibility.node}, the version the release is tested with. On Windows, use a WSL 2 distribution.`,
   },
   {
-    title: 'Install the prerelease',
-    body: `Install the exact version, so the CLI and the server package for your platform match. \`${release.version}\` is a prerelease, published under the \`${release.distTag}\` dist-tag.`,
-    command: `npm install sempiternal-cli@${release.version} "temporal-server-$(node -p process.platform)-$(node -p process.arch)@${release.version}"`,
+    title: 'Install Sempiternal',
+    body: `Install the exact version, so the CLI and the server package for your platform match. \`${release.version}\` is the stable release under the \`${release.distTag}\` dist-tag.`,
+    command: `npm install sempiternal@${release.version} "temporal-server-$(node -p process.platform)-$(node -p process.arch)@${release.version}"`,
   },
   {
     title: 'Start a local server with this UI',
