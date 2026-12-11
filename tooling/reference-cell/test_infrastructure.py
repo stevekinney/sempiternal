@@ -174,6 +174,29 @@ class EnvironmentTests(unittest.TestCase):
             self.assertIn({"Key": "ReferenceCell", "Value": {"Ref": "AWS::StackName"}},
                           self.resources[name]["Properties"]["Tags"])
 
+    def test_rehearsal_role_allows_cloudformation_to_create_empty_and_scale_to_one(self):
+        role = template("rehearsal-policy.yaml")["Resources"]["ExecutionRole"]["Properties"]
+        policy, = role["Policies"]
+        statements = policy["PolicyDocument"]["Statement"]
+        create, = [statement for statement in statements
+                   if statement["Action"] == "autoscaling:CreateAutoScalingGroup"]
+        tag, = [statement for statement in statements
+                if statement["Action"] == "autoscaling:CreateOrUpdateTags"]
+        update, = [statement for statement in statements
+                   if isinstance(statement["Action"], list)
+                   and "autoscaling:UpdateAutoScalingGroup" in statement["Action"]]
+        group = {"Sub": "arn:aws:autoscaling:us-east-2:${AWS::AccountId}:"
+                        "autoScalingGroup:*:autoScalingGroupName/sempiternal-reference-dev-hosts"}
+        self.assertEqual([create["Resource"], tag["Resource"], update["Resource"]], [group] * 3)
+        self.assertEqual(create["Condition"], {
+            "Bool": {"autoscaling:LaunchTemplateVersionSpecified": True},
+            "NumericEquals": {"autoscaling:MinSize": 0, "autoscaling:MaxSize": 0},
+        })
+        self.assertEqual(tag["Condition"], {"StringEquals": {"aws:RequestTag/Environment": "dev"}})
+        self.assertEqual(update["Condition"], {
+            "NumericLessThanEqualsIfExists": {"autoscaling:MinSize": 1, "autoscaling:MaxSize": 1},
+        })
+
 
 class DriftTests(unittest.TestCase):
     def run_drift(self, account="123456789012", state="IN_SYNC", detection="DETECTION_COMPLETE"):

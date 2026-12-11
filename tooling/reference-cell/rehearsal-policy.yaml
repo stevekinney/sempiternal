@@ -152,7 +152,12 @@ Resources:
                 Condition:
                   Bool: { 'autoscaling:LaunchTemplateVersionSpecified': true }
                   NumericEquals:
-                    { 'autoscaling:MinSize': 1, 'autoscaling:MaxSize': 1 }
+                    { 'autoscaling:MinSize': 0, 'autoscaling:MaxSize': 0 }
+              - Effect: Allow
+                Action: autoscaling:CreateOrUpdateTags
+                Resource: !Sub 'arn:aws:autoscaling:us-east-2:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/sempiternal-reference-dev-hosts'
+                Condition:
+                  StringEquals: { 'aws:RequestTag/Environment': dev }
               - Effect: Allow
                 Action:
                   [
