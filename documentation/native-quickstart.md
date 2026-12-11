@@ -1,0 +1,70 @@
+# Native Temporal OSS quickstart
+
+Install Sempiternal into a clean npm project. Run a TypeScript Workflow on a disposable local Temporal Server, inspect its exact Run, capture one Activity observation, and recover a pending approval after replacing the Worker. The walkthrough needs no cloud infrastructure, model service, or billing account.
+
+## Install from the release candidate
+
+Use Node `26.13.1` on macOS or Linux, x64 or ARM64. The example installs Temporal TypeScript SDK `1.26.0`. Download **npm-javascript** and **npm-OS-ARCH** for your platform from the [0.2.2-rc.1 release-candidate run](https://github.com/stevekinney/sempiternal/actions/runs/48842120257). Extract the four matching tarballs to the same directory. For WSL, use the Linux archives from inside WSL. [WSL setup](release-notes.md#windows-development-with-wsl-2)
+
+Run these commands in a shell with the Sempiternal checkout open. Replace the archive path with the directory containing the extracted tarballs.
+
+```sh
+archives=/absolute/path/to/extracted-archives
+source_dir="$PWD/documentation/examples/native-quickstart"
+version=0.2.2-rc.1
+platform=$(node -p 'process.platform')
+arch=$(node -p 'process.arch')
+native="temporal-server-$platform-$arch"
+
+demo=$(mktemp -d)
+cp "$source_dir/run.ts" "$source_dir/workflow.ts" "$demo/"
+cd "$demo"
+npm init -y
+npm pkg set type=module "overrides.$native=file:$archives/$native-$version.tgz"
+npm install --ignore-scripts \
+  "$archives/sempiternal-cli-$version.tgz" \
+  "$archives/sempiternal-mcp-$version.tgz" \
+  "$archives/sempiternal-web-$version.tgz" \
+  @temporalio/activity@1.26.0 @temporalio/client@1.26.0 \
+  @temporalio/worker@1.26.0 @temporalio/workflow@1.26.0
+./node_modules/.bin/sempiternal help workflow describe
+node run.ts
+```
+
+The example starts Temporal on an available loopback port and shuts it down on exit. The output confirms that the read-only grant can describe the Run and cannot submit the approval, records an accepted approval receipt, confirms recovery after Worker replacement, and correlates one metadata observation with the exact Run. The initial Worker accepts the Update while a demo Signal holds it pending. After Worker shutdown, the example takes a fresh operator context, polls the same Update, sends the Signal, and verifies the terminal decision and History through the SDK.
+
+## Connect the operator tools to an existing cluster
+
+Use an approved non-production namespace and the cluster's supported credentials. Use a named profile outside the repository. Replace the sample address, namespace, and path. The credential path below is relative to the profiles file.
+
+```json
+{
+  "profiles": {
+    "oss-demo": {
+      "address": "temporal.example.com:7233",
+      "namespace": "sandbox",
+      "tls": true,
+      "bearerTokenFile": "credentials/sandbox.jwt"
+    }
+  }
+}
+```
+
+From the same isolated npm project, check connectivity and describe a known exact Run:
+
+```sh
+cli=./node_modules/.bin/sempiternal
+"$cli" doctor --profiles-file /absolute/path/to/profiles.json --profile oss-demo
+"$cli" workflow describe --profiles-file /absolute/path/to/profiles.json \
+  --profile oss-demo --workflow-id WORKFLOW_ID --run-id RUN_ID
+```
+
+Use a credential with read access to that namespace. A successful doctor check is connection evidence. A successful Describe verifies access for that read. The profile selects the endpoint and namespace; the server or an authenticated gateway enforces permissions. For mTLS or OIDC, use the corresponding [profile settings](../cli/README.md#connection-profiles-and-doctor). Use separate grants for writes and keep upstream credentials on the host that uses them. The included `run.ts` always starts its own disposable server and uses an in-process authorization policy for the permission example.
+
+## Adapt instrumentation and recovery to your Workflow
+
+The [sample Activity](examples/native-quickstart/run.ts) opts into metadata capture and uses `activityInfo()` to correlate the event with its Run. The sample receiver holds observations in memory. For an actual Worker, keep the exporter in the Worker host and enable it only with an authorized receiver. [Worker instrumentation and transport](native-temporal-sdk-extension.md#configure-a-worker-side-producer)
+
+Treat an accepted approval as pending. Persist the connection, namespace, Workflow ID, Run ID, and Update ID before dispatch. After a disconnect or timeout, poll the **same Run and Update ID**. Read the completed outcome and verify application state before reporting success. The sample's `releaseApproval` Signal belongs to its own Workflow. Use the Update and recovery contract registered by your application. [Native command and recovery guide](native-temporal-adapter.md#execution-and-command-identity)
+
+This example uses the native Temporal TypeScript SDK. For a Corvidae integration, use the examples once its adapter and command contracts are verified for the target version. [Integration scope](integration.md)

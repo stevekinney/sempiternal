@@ -210,6 +210,8 @@ if (values.host) {
       `type=bind,source=${nativeArchive},target=/native.tgz,readonly`,
       '--mount',
       `type=bind,source=${testFile},target=/acceptance.test.ts,readonly`,
+      '--mount',
+      `type=bind,source=${join(root, 'documentation/examples/native-quickstart')},target=/documentation/examples/native-quickstart,readonly`,
       '--workdir',
       '/clean',
       'node:26.13.1-bookworm-slim',
