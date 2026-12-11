@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { browserTestPort } from '../../../tooling/browser-test-ports.ts';
 
 async function expectCompleted(page: Page) {
   await expect(page.getByRole('status')).toHaveText(
@@ -91,7 +92,7 @@ test('loads compressed assets from a host that serves unchanged files', async ({
     const name = new URL(request.url()).pathname.split('/').at(-1);
     if (name === 'temporal.br' || name === 'temporal.gz') downloaded.push(name);
   });
-  await page.goto('http://127.0.0.1:4177/');
+  await page.goto(`http://127.0.0.1:${browserTestPort(4177)}/`);
   const supportsBrotli = await page.evaluate(() => {
     try {
       new DecompressionStream('brotli' as CompressionFormat);

@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
+import { browserTestPort } from '../../../tooling/browser-test-ports.ts';
 
 const root = new URL('../dist/', import.meta.url);
 const types: Record<string, string> = {
@@ -41,4 +42,4 @@ createServer(async (request, response) => {
   response.on('close', () => contents.destroy());
   contents.on('error', (error) => response.destroy(error));
   contents.pipe(response);
-}).listen(4177, '127.0.0.1');
+}).listen(browserTestPort(4177), '127.0.0.1');

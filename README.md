@@ -53,19 +53,17 @@ Use `--scenario approval` in standard to verify registered application messages 
 
 ### Concurrent worktrees
 
-Run the setup commands from each checkout so builds, fixtures and test data stay with that checkout. To run `pnpm verify` or `pnpm test:browser` at the same time, give each checkout a browser port offset with no overlapping ports.
+Run the setup commands from each checkout so builds, fixtures and test data stay with that checkout. Each checkout has its own ports: the main checkout keeps the documented ones, and a linked Git worktree derives an offset from its own path, so `pnpm verify` and `pnpm test:browser` can run in two worktrees at the same time with no setup.
+
+Two separate clones are both main checkouts, so give one of them an offset:
 
 ```sh
-# In the first worktree
-pnpm verify
-
-# In the second worktree
 SEMPITERNAL_TEST_PORT_OFFSET=100 pnpm verify
 ```
 
-The offset applies to the browser fixtures, both Temporal UI previews, and the live UI test's gRPC endpoint. Playwright and its teardown inherit the same offset. Each checkout has its own `.toolkit` data and test artifacts. Reuse the offset when running the post-test port check on its own, for example `SEMPITERNAL_TEST_PORT_OFFSET=100 node tooling/check-ui-ports-released.ts`.
+The offset applies to the browser fixtures, both Temporal UI previews, and the live UI test's gRPC endpoint. Playwright and its teardown inherit the same offset. Each checkout has its own `.toolkit` data and test artifacts.
 
-The interactive development server uses separate flags. To run two instances pick distinct gRPC and UI ports, for example `pnpm dev:temporal --port 7333 --ui-port 8333` in the second checkout. For an isolated Workflow and Worker environment, use the [worktree development commands](cli/README.md#run-a-worktree-development-environment). They allocate the server port and derive the namespace from the checkout path.
+To run the development servers of several checkouts at once, start them with `node tooling/worktree/dev.ts start`, which gives each checkout its own Temporal and Vite ports and reports them with `status --json`. The [worktree lifecycle](documentation/worktree-lifecycle.md) covers creating worktrees, the port table and the server commands. For an isolated Workflow and Worker environment, use the [worktree development commands](cli/README.md#run-a-worktree-development-environment). They allocate the server port and derive the namespace from the checkout path.
 
 ### Saved fixtures
 

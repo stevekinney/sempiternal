@@ -1,0 +1,14 @@
+# Worktrunk project hooks for this repository. Approving them is the owner's decision, made once
+# per machine with `wt config approvals add` and again whenever a command below changes: Worktrunk
+# refuses unapproved hooks when it has no terminal to ask on. Automation never passes `--yes`; it
+# runs `wt` with `--no-hooks` and calls the same scripts itself. See
+# documentation/worktree-lifecycle.md.
+
+# Blocking: the checkout is installed when `wt switch --create` returns. It starts no server.
+[pre-start]
+bootstrap = "node tooling/worktree/bootstrap.ts"
+
+# Stop the development servers this checkout's Pueue tasks run before the folder goes away. A
+# server started by hand refuses the removal instead of being ended.
+[pre-remove]
+stop-dev-servers = "node tooling/worktree/dev.ts stop"

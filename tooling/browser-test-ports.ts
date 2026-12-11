@@ -1,10 +1,8 @@
-const offset = Number(process.env.SEMPITERNAL_TEST_PORT_OFFSET ?? 0);
+import { join } from 'node:path';
+import { checkoutPortOffset } from './worktree/ports.ts';
 
-if (!Number.isSafeInteger(offset) || offset < 0 || offset > 48_300) {
-  throw new Error(
-    'SEMPITERNAL_TEST_PORT_OFFSET must be an integer between 0 and 48300.',
-  );
-}
+// 0 in the main checkout and in CI; a linked worktree derives its own (tooling/worktree/ports.ts).
+const offset = checkoutPortOffset(join(import.meta.dirname, '..'));
 
 export function browserTestPort(defaultPort: number): number {
   return defaultPort + offset;

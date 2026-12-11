@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { checkoutPortOffset } from './worktree/ports.ts';
+
+const defaults = [4173, 4174, 4175, 4176, 17233];
 
 function readTestPorts(offset?: string) {
   const environment = { ...process.env };
@@ -29,10 +32,23 @@ function readTestPorts(offset?: string) {
   );
 }
 
-test('browser test endpoints retain their defaults without a worktree offset', () => {
+test('browser test endpoints retain their defaults at offset 0', () => {
+  const result = readTestPorts('0');
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), defaults);
+});
+
+test('with no offset named, the checkout uses its own: 0 unless it is a linked worktree', () => {
   const result = readTestPorts();
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout), [4173, 4174, 4175, 4176, 17233]);
+  const offset = checkoutPortOffset(
+    fileURLToPath(new URL('../', import.meta.url)),
+    {},
+  );
+  assert.deepEqual(
+    JSON.parse(result.stdout),
+    defaults.map((port) => port + offset),
+  );
 });
 
 test('both browser harnesses and the live server use the same worktree offset', () => {
