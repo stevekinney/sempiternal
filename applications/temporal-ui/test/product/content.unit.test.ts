@@ -183,11 +183,16 @@ describe('pricing explanation', () => {
 });
 
 describe('changelog', () => {
-  test('leads with the version the CLI package publishes', () => {
+  // The pages name only a version that is published on npm. The CLI package can be ahead of it,
+  // with a release prepared but not yet published, by at most the step from a prerelease to its
+  // release: `0.2.2-rc.1` is published while the package says `0.2.2`.
+  test('leads with the published release of the version the CLI package holds', () => {
     const cli = JSON.parse(read('packages/cli/package.json')) as {
       version: string;
     };
-    expect(release.version).toBe(cli.version);
+    expect([cli.version, cli.version.split('-')[0]]).toContain(
+      release.version.split('-')[0],
+    );
     expect(changelog[0]?.version).toBe(release.version);
   });
 
@@ -203,7 +208,7 @@ describe('changelog', () => {
 
   test('the release notes describe the same release', () => {
     expect(read('documentation/release-notes.md')).toContain(
-      `The first Sempiternal-branded release uses \`${release.version}\`.`,
+      `The first Sempiternal-branded release, \`${release.version}\`, was published manually.`,
     );
   });
 });
