@@ -1,6 +1,6 @@
 {
   "name": "temporal-server-darwin-x64",
-  "version": "0.1.0",
+  "version": "0.2.2-rc.1",
   "description": "Native Temporal server for macOS x64",
   "os": [
     "darwin"

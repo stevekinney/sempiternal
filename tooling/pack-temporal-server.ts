@@ -14,6 +14,9 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const workspace = fileURLToPath(new URL('../', import.meta.url));
+const { packageManager } = JSON.parse(
+  readFileSync(join(workspace, 'package.json'), 'utf8'),
+) as { packageManager: string };
 const packageVersion = JSON.parse(
   readFileSync(join(workspace, 'packages/temporal-web/package.json'), 'utf8'),
 ).version as string;
@@ -161,6 +164,11 @@ function main() {
   try {
     const stagedPackage = join(staging, name);
     cpSync(source, stagedPackage, { recursive: true });
+    // Packing runs outside the workspace, where pnpm would otherwise use the global version.
+    writeFileSync(
+      join(stagedPackage, 'package.json'),
+      JSON.stringify({ ...manifest, packageManager }, null, 2) + '\n',
+    );
     const binary = join(stagedPackage, 'bin', 'temporal-server');
     mkdirSync(join(stagedPackage, 'bin'), { recursive: true });
     const module = join(workspace, 'cli');

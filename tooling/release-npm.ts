@@ -35,6 +35,7 @@ const archives = packages.map((name) => ({
 }));
 
 const publishOptions = ['--ignore-scripts', '--registry', registry];
+if (version.includes('-')) publishOptions.push('--tag', 'next');
 for (const { name, path } of archives) {
   const manifest = JSON.parse(
     execFileSync('tar', ['-xOzf', path, 'package/package.json'], {
