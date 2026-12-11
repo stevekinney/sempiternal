@@ -16,6 +16,12 @@ export {
   type OperationExecutor,
 } from './execute.js';
 export { installWorkerDiagnosis } from './worker-presence.js';
+export {
+  approvalAuditFromHistory,
+  installApprovalOperations,
+  type ApprovalOperationOptions,
+  type ApproverCheck,
+} from './approval.js';
 export * from './handler.js';
 export { normalizeMessage, time } from './protobuf.js';
 export * from './connection.js';

@@ -17,6 +17,8 @@ Every shared command offers these common flags. The last column lists additional
 | `advanced search-attributes` | `temporal_advanced_search_attributes` | read | See schema | `--input`, `--request-file` |
 | `advanced system-info` | `temporal_advanced_system_info` | read | See schema | `--input`, `--request-file` |
 | `application describe` | `temporal_application_describe` | read | `namespace` | `--input`, `--request-file` |
+| `approval decide` | `temporal_approval_decide` | command | `execution`, `approvalId`, `revision`, `actionDigest`, `outcome`, `commandId` | `--input`, `--request-file` |
+| `approval inspect` | `temporal_approval_inspect` | read | `execution` | `--input`, `--request-file` |
 | `archival workflow-search` | `temporal_archival_workflow_search` | read | `namespace` | `--input`, `--request-file` |
 | `artifact append` | `temporal_artifact_append` | command | `namespace`, `artifactId`, `offset`, `data` | `--input`, `--request-file`, `--artifacts-directory` |
 | `artifact begin` | `temporal_artifact_begin` | command | `namespace`, `kind`, `sizeBytes`, `sha256` | `--input`, `--request-file`, `--artifacts-directory` |

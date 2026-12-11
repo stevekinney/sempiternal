@@ -45,6 +45,7 @@ export {
 export * from './incident.js';
 export * from './history-comparison.js';
 export * from './workflow-explain.js';
+export * from './approval.js';
 export {
   historyCorpusCaptureOperation,
   replayCorpusSchema,

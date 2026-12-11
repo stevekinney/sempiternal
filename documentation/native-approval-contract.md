@@ -55,7 +55,7 @@ Supported rows are witnessed by `pnpm --filter @temporal-toolkit/temporal-fixtur
 
 ## Contract decisions
 
-The owner accepted these defaults for the production approval contract on 2026-12-11. The sample above does not implement them yet. Results marked _probed_ come from one scratch run on the embedded Temporal Server 1.32.3, not from the witness scenario. The 1.31.5 minimum was not exercised. Everything else is design reasoning or precedent and still needs a regression test.
+The owner accepted these defaults for the production approval contract on 2026-12-11. The version-1 sample above does not implement them. The [approval protocol](#approval-protocol) below does, except approver restriction. Results marked _probed_ come from one scratch run on the embedded Temporal Server 1.32.3, not from the witness scenario. The 1.31.5 minimum was not exercised. Everything else is design reasoning or precedent and still needs a regression test.
 
 ### Trust boundary
 
@@ -93,6 +93,56 @@ Most of the design lives in Workflow code and the host, so it is independent of 
    - **Unverified:** Updates in flight at Continue-as-New were not exercised.
 6. **Native cancellation withdraws the open request.** A pending decision fails with a stable application failure type rather than the raw `CancelledFailure`. A recorded decision stands. If its bound action has not started, it does not start. If the action has started, the operation owner reconciles it.
    - _Probed:_ today a pending decision fails with `CancelledFailure`, the Workflow ends `CANCELLED`, and a resend with the same Update ID returns the same failure. The TypeScript SDK runs Update handlers in the root cancellation scope.
+
+## Approval protocol
+
+The production contract ships in `sempiternal-web`. Workflow code imports `openApproval` from `sempiternal-web/approval/workflow`, or from `sempiternal/approval`, which re-exports it. Hosts and clients use the `approval.decide` and `approval.inspect` operations, which every operator installs. The CLI commands are `approval decide` and `approval inspect`, and the MCP tools are `temporal_approval_decide` and `temporal_approval_inspect`.
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Messages | [approval-protocol.ts](../packages/web/src/approval-protocol.ts) | Query `sempiternal.approval.state` and Update `sempiternal.approval.decide`, protocol version `1`. A request carries `approvalId`, `revision`, `actionDigest`, a display `action` and `expiresAt`. |
+| Workflow helper | [approval-workflow.ts](../packages/web/src/approval-workflow.ts) | `openApproval(request)` registers both messages and returns a controller with `state`, `settled`, `revise(next)` and `withdraw(reason)`. A timer expires the request. Workflow cancellation closes it as `canceled`. |
+| Digests | [approval.ts](../packages/web/src/approval.ts) | `approvalActionDigest` hashes the canonical JSON of the operation, target, version and parameters. The command digest hashes the decision content, reviewer included. |
+| Host operations | [server/approval.ts](../packages/web/src/server/approval.ts) | `approval.decide` stamps the authenticated principal as reviewer, derives the Update ID `commandId.commandDigest` and waits for the outcome. `approval.inspect` returns the state Query and an audit trail read from History. |
+
+The validator refuses in this order. Each refusal is a non-retryable `ApplicationFailure`. `approval.decide` reports `InvalidDecision` and `UnboundCommand` as `INVALID_INPUT`, and every other type as `CONFLICT`. The failure type is in `details.failureType`.
+
+| Failure type | Condition |
+| --- | --- |
+| `InvalidDecision` | The input does not parse. |
+| `UnboundCommand` | The Update ID is not `commandId.commandDigest` for this content. Only a caller that skips `approval.decide` can hit this. |
+| `CommandConflict` | The command ID was already used with different content. On a closed Run, the host finds the earlier command in History and reports the same type. |
+| `ApprovalCanceled` | The request was withdrawn or the Workflow was canceled. |
+| `DecisionConflict` | Another decision already settled the request. On a closed Run, the host finds that decision in History and reports the same type. |
+| `ExpiredDecision` | Workflow time has reached `expiresAt`. |
+| `ActionMismatch` | The approval ID or action digest differs from the open request. |
+| `StaleRevision` | The revision differs from the open request. |
+| `ApprovalClosed` | Host only: the Run closed without a decision, by expiry, withdrawal, cancellation or another ending, and the command is new. |
+
+The handler settles a decision as soon as it is accepted, so no decision is ever pending. Retrying the same command, with the same content, returns the original receipt, also after the Run closes. The embedded server answers that retry from its own Update record. If a server refuses it as not found instead, the host reads the receipt from History.
+
+The reviewer is the principal the host authenticated. A request without one is refused as `UNAUTHENTICATED` and `not-dispatched`. Local hosts use one fixed identity: the CLI's configured identity, the UI's local trust principal, or `embedded-mcp` on the CLI's MCP listener. On those hosts, every caller who can reach the operation decides as that identity.
+
+An `approvers(check)` policy on `createTemporalOperator({ approvals })` can refuse a principal before dispatch, as `FORBIDDEN` and `not-dispatched`. Who may approve, by role or group, waits on the identity work in SEM-35.
+
+### Witness
+
+`verifyApprovalRequests` in [approval-request-assertions.ts](../fixtures/temporal/approval-request-assertions.ts) runs in the `approval` scenario against `approvalRequestWorkflow` in [workflows.ts](../fixtures/temporal/workflows.ts), on the embedded Temporal Server 1.32.3. It witnesses:
+
+- the reviewer stamped from the authenticated principal;
+- an exact retry returning the same receipt, before and after the Run closes;
+- changed content under a used command ID refused as `CommandConflict`, before and after close, including a Run that closes in the task that accepted the decision;
+- two reviewers deciding at once, with exactly one winner and a `DecisionConflict`;
+- a later reviewer on a closed, decided Run refused as `DecisionConflict`;
+- `StaleRevision` and `ActionMismatch` after a revision;
+- expiry by timer, then `ApprovalClosed`;
+- withdrawal and native cancellation;
+- a principal refused by the approver policy;
+- a forged Update ID refused as `UnboundCommand`;
+- the audit trail from `approval.inspect`;
+- replay of every closed History against the same bundle.
+
+Not witnessed: Continue-as-New with a carried ledger, and the 1.31.5 minimum server.
 
 ## Run the witness
 

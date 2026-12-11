@@ -12,6 +12,13 @@
   "bin": {
     "sempiternal": "./dist/operator-cli.js"
   },
+  "exports": {
+    "./approval": {
+      "types": "./dist/approval.d.ts",
+      "default": "./dist/approval.js"
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "dist",
     "ui"
@@ -31,8 +38,17 @@
   },
   "devDependencies": {
     "@temporalio/worker": "catalog:",
+    "@temporalio/workflow": "catalog:",
     "@types/node": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@temporalio/workflow": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "@temporalio/workflow": {
+      "optional": true
+    }
   }
 }
