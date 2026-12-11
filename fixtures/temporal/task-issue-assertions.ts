@@ -8,7 +8,7 @@ import {
   observedTaskIssues,
   taskIssuePreset,
   workflowOperations,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import { until } from './environment.ts';
 import { fixtureTransport } from './workflow-assertions.ts';
 

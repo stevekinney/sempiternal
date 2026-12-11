@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { workflowExplainOperation, workflowOperations } from 'temporal-web';
-import type { WorkflowExecution } from 'temporal-web';
-import type { OperationExecutor, RequestContext } from 'temporal-web/server';
+import { workflowExplainOperation, workflowOperations } from 'sempiternal-web';
+import type { WorkflowExecution } from 'sempiternal-web';
+import type { OperationExecutor, RequestContext } from 'sempiternal-web/server';
 import { z } from 'zod';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
 import { until } from './environment.ts';

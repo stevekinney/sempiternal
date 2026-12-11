@@ -1,8 +1,8 @@
 // A registry of long-lived gateway connections, one per `connectionId`, built lazily from profiles.
 // A connection stays open between requests; `closeAll` closes every one exactly once on shutdown.
 
-import type { OperatorConnectionConfiguration } from 'temporal-web/server';
-import type { OperationExecutor } from 'temporal-web/server';
+import type { OperatorConnectionConfiguration } from 'sempiternal-web/server';
+import type { OperationExecutor } from 'sempiternal-web/server';
 
 /** What the gateway needs from one open connection. */
 export type GatewayConnection = {

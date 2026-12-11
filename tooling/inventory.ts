@@ -163,7 +163,7 @@ if (attributeFields.size)
   );
 
 const historyDefinitions = new URL(
-  '../packages/temporal-web/src/history-event-definitions.ts',
+  '../packages/sempiternal-web/src/history-event-definitions.ts',
   import.meta.url,
 );
 const generatedHistoryDefinitions = [
@@ -194,7 +194,7 @@ const failureInfo = failure.oneofs.failureInfo;
 if (!failureInfo) throw new Error('Missing Failure info variants');
 writeGenerated(
   new URL(
-    '../packages/temporal-web/src/failure-definitions.ts',
+    '../packages/sempiternal-web/src/failure-definitions.ts',
     import.meta.url,
   ),
   [

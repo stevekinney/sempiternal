@@ -1,9 +1,9 @@
-import { taskQueueDiagnosisOperation } from 'temporal-web';
+import { taskQueueDiagnosisOperation } from 'sempiternal-web';
 import type {
   OperationTransport,
   TaskQueueDiagnosis,
   TaskQueueDiagnosisInput,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import { createReadController } from './read-resource.svelte.js';
 import type {
   ReadResourceOptions,

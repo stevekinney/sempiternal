@@ -3,15 +3,15 @@ import {
   historyCorpusCaptureOperation,
   verifyReplayCorpus,
   workflowOperations,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type {
   OperationInput,
   ReplayCorpus,
   WorkflowExecution,
-} from 'temporal-web';
-import type { OperationExecutor, RequestContext } from 'temporal-web/server';
+} from 'sempiternal-web';
+import type { OperationExecutor, RequestContext } from 'sempiternal-web/server';
 import { z } from 'zod';
-import { replayCorpus } from 'temporal-web/server/replay';
+import { replayCorpus } from 'sempiternal-web/server/replay';
 
 type Input = OperationInput<typeof historyCorpusCaptureOperation>;
 type Invoke = (operation: string, input: Input) => Promise<unknown>;

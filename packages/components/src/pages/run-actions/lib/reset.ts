@@ -2,7 +2,7 @@
 // History keeps the events before the one it starts after, so the work whose first event comes at
 // or after that point runs again. The event lookup checks an Event ID against the History, because
 // `workflow.reset-points` pages through boundaries and takes no event to look for.
-import type { HistoryEvent } from 'temporal-web';
+import type { HistoryEvent } from 'sempiternal-web';
 import {
   eventMilliseconds,
   itemsOf,

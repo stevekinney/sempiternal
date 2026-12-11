@@ -2,28 +2,28 @@
 
 Start with an operation contract. It names the input and output schemas, the resource it acts on, and the authorization and idempotency rules. Your server installs the operations it supports. Your browser calls them through the application's HTTP endpoint. A Svelte resource adds state for rendering, paging, and lifecycle to that same contract.
 
-Look up public TypeScript exports under their import paths in the [Web](../packages/temporal-web/README.md), [Svelte](../packages/temporal-svelte/README.md), and [MCP](../packages/temporal-mcp/README.md) package READMEs. Find commands, flags, and MCP tools in the [operator reference](operator-reference.md).
+Look up public TypeScript exports under their import paths in the [Web](../packages/sempiternal-web/README.md), [Svelte](../packages/temporal-svelte/README.md), and [MCP](../packages/sempiternal-mcp/README.md) package READMEs. Find commands, flags, and MCP tools in the [operator reference](operator-reference.md).
 
 ## Core contracts and transport
 
 | Import from | Use |
 | --- | --- |
-| `temporal-web` | Read `OperationDescriptor`, derive `OperationInput` and `OperationOutput`, or use `defineOperation` for a host extension. Handle `TemporalOperationError.detail` and `Capability` explicitly. |
-| `temporal-web` | Use `resourceReferenceSchema` and `referenceKey` for exact identities. `WorkflowExecution` requires a Run ID. Use `WorkflowSelector` when the UI deliberately follows a chain. |
-| `temporal-web` | Accumulate exact-run History with `emptyHistory` and `appendHistory`. Read recorded lineage, failures, pending work, Task Issues, and attribution with the selectors in the [History module](../packages/temporal-web/src/history.ts). Use `exportEncodedHistory` for a complete validated index plus replay metadata, and `workflowOperations.exportDiagnosticHistory` for a separately authorized redacted timeline. |
-| `temporal-web` | Register typed application messages with `defineWorkflowMessages`. Store a query preset with `serializeQueryPreset` and `parseQueryPreset`. Use `taskIssuePreset` for the built-in Task Issues filter. |
-| `temporal-web/http` | Create a scoped `OperationTransport` with `createHttpTransport`. Pass an `AbortSignal` and an operation timeout to `execute` when the caller owns cancellation. |
-| `temporal-web/codecs` | Preserve the original wire payload with `projectPayload`. Supply `createHttpCodec` for authorized remote decoding. Use `payloadOperations` for server-controlled decoding and explicit external download. |
-| `temporal-web/testing` | Use `createFakeTransport` to script deterministic replies, faults, and request races. |
+| `sempiternal-web` | Read `OperationDescriptor`, derive `OperationInput` and `OperationOutput`, or use `defineOperation` for a host extension. Handle `TemporalOperationError.detail` and `Capability` explicitly. |
+| `sempiternal-web` | Use `resourceReferenceSchema` and `referenceKey` for exact identities. `WorkflowExecution` requires a Run ID. Use `WorkflowSelector` when the UI deliberately follows a chain. |
+| `sempiternal-web` | Accumulate exact-run History with `emptyHistory` and `appendHistory`. Read recorded lineage, failures, pending work, Task Issues, and attribution with the selectors in the [History module](../packages/sempiternal-web/src/history.ts). Use `exportEncodedHistory` for a complete validated index plus replay metadata, and `workflowOperations.exportDiagnosticHistory` for a separately authorized redacted timeline. |
+| `sempiternal-web` | Register typed application messages with `defineWorkflowMessages`. Store a query preset with `serializeQueryPreset` and `parseQueryPreset`. Use `taskIssuePreset` for the built-in Task Issues filter. |
+| `sempiternal-web/http` | Create a scoped `OperationTransport` with `createHttpTransport`. Pass an `AbortSignal` and an operation timeout to `execute` when the caller owns cancellation. |
+| `sempiternal-web/codecs` | Preserve the original wire payload with `projectPayload`. Supply `createHttpCodec` for authorized remote decoding. Use `payloadOperations` for server-controlled decoding and explicit external download. |
+| `sempiternal-web/testing` | Use `createFakeTransport` to script deterministic replies, faults, and request races. |
 
-The [core barrel](../packages/temporal-web/src/index.ts) lists the browser-safe operation families. Use `workflowOperations` for Visibility, exact Workflow reads, messages, lifecycle commands, History, and export. Use `workflowControlOperations` for policy-sensitive Workflow controls, `workerOperations` and `deploymentOperations` for Worker and queue state, and the Activity, Nexus, Schedule, batch, and namespace operation families for their respective resources. The [RPC inventory](api-coverage.json) maps released methods to installed operation IDs and evidence.
+The [core barrel](../packages/sempiternal-web/src/index.ts) lists the browser-safe operation families. Use `workflowOperations` for Visibility, exact Workflow reads, messages, lifecycle commands, History, and export. Use `workflowControlOperations` for policy-sensitive Workflow controls, `workerOperations` and `deploymentOperations` for Worker and queue state, and the Activity, Nexus, Schedule, batch, and namespace operation families for their respective resources. The [RPC inventory](api-coverage.json) maps released methods to installed operation IDs and evidence.
 
 For a paginated Visibility view, pass the last page's cursor with the same criteria and scope.
 
 ```ts
-import { workflowOperations } from 'temporal-web';
-import type { ConnectionContext, VisibilityCriteria } from 'temporal-web';
-import { createHttpTransport } from 'temporal-web/http';
+import { workflowOperations } from 'sempiternal-web';
+import type { ConnectionContext, VisibilityCriteria } from 'sempiternal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
 
 export function readWorkflowPage(
   endpoint: URL,
@@ -64,9 +64,9 @@ On Temporal 1.32.2, a pinned override requires both an exact version and the pin
 
 ## Server ownership
 
-Import `connectTemporal`, `createOperationExecutor`, and `createHttpHandler` from `temporal-web/server`. Keep the connection in the host, close it at shutdown, and use the host's request principal to build `RequestContext`. Install only the operation adapters that your endpoint serves. The [server barrel](../packages/temporal-web/src/server/index.ts) includes Workflow, Worker, Activity, Nexus, administration, payload, and Workflow Streams adapters.
+Import `connectTemporal`, `createOperationExecutor`, and `createHttpHandler` from `sempiternal-web/server`. Keep the connection in the host, close it at shutdown, and use the host's request principal to build `RequestContext`. Install only the operation adapters that your endpoint serves. The [server barrel](../packages/sempiternal-web/src/server/index.ts) includes Workflow, Worker, Activity, Nexus, administration, payload, and Workflow Streams adapters.
 
-Use `installOperation` to add a single application operation. An authentication adapter can use `createAuthorizationScopes` for opaque scope keys and `createSessionRefresh` for coalesced session refresh. The [HTTP contract test](../packages/temporal-web/test/http.contract.test.ts) shows the boundary between the request's claimed scope and the server principal.
+Use `installOperation` to add a single application operation. An authentication adapter can use `createAuthorizationScopes` for opaque scope keys and `createSessionRefresh` for coalesced session refresh. The [HTTP contract test](../packages/sempiternal-web/test/http.contract.test.ts) shows the boundary between the request's claimed scope and the server principal.
 
 The [fixture fetch host](../fixtures/temporal/workflow-stream-assertions.ts) installs a Workflow Streams adapter for a registered exact run. In SvelteKit form actions, `toTemporalActionResult` from `temporal-svelte/kit/server` preserves the typed failure envelope. See the [Kit action fixture](../fixtures/sveltekit/src/routes/+page.server.ts).
 

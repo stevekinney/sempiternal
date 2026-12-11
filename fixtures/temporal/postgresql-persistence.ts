@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { Connection } from '@temporalio/client';
-import { startTemporalServer as startConfiguredTemporalServer } from 'temporal-web/testing/server';
+import { startTemporalServer as startConfiguredTemporalServer } from 'sempiternal-web/testing/server';
 import {
   operatorEntry,
   toolkitExecutable,

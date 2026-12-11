@@ -12,7 +12,7 @@
     Textarea,
   } from '@lostgradient/cinder';
   import { getTemporalTransport } from 'temporal-svelte';
-  import { namespaceOperations, TemporalOperationError } from 'temporal-web';
+  import { namespaceOperations, TemporalOperationError } from 'sempiternal-web';
   import ErrorMessage from '../../../components/error-message.svelte';
   import { getTemporalUiHost } from '../../../host/context.js';
   import type { createCommandOperation } from '../../../resources/command-operation.svelte.js';

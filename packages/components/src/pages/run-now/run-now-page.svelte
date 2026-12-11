@@ -20,7 +20,7 @@
     TemporalOperationError,
     workflowOperations,
     type WorkflowExecution,
-  } from 'temporal-web';
+  } from 'sempiternal-web';
   import ClosedResult from '../../components/run/closed-result.svelte';
   import ExplanationPanel from '../../components/run/explanation-panel.svelte';
   import Frontier from '../../components/run/frontier.svelte';

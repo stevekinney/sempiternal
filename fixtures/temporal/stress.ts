@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import type { Client } from '@temporalio/client';
-import { appendHistory, emptyHistory, workflowOperations } from 'temporal-web';
+import {
+  appendHistory,
+  emptyHistory,
+  workflowOperations,
+} from 'sempiternal-web';
 import { fixtureTransport } from './workflow-assertions.ts';
 
 export async function verifyStress(

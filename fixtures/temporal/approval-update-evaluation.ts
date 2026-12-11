@@ -9,8 +9,8 @@ import {
   operatorRecipes,
   workflowExecutionSchema,
   workflowOperations,
-} from 'temporal-web';
-import type { OperationTransport, WorkflowExecution } from 'temporal-web';
+} from 'sempiternal-web';
+import type { OperationTransport, WorkflowExecution } from 'sempiternal-web';
 import { approvalContract } from './approval-contract.ts';
 import { connectEvaluationClient } from './agent-evaluation-client.ts';
 import type {

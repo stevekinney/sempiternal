@@ -1,6 +1,6 @@
 <script lang="ts">
   import { setTemporalTransport } from 'temporal-svelte';
-  import type { OperationTransport } from 'temporal-web';
+  import type { OperationTransport } from 'sempiternal-web';
   import PlanReview from '../../../src/components/plan-review.svelte';
   import { setTemporalUiHost } from '../../../src/host/context.js';
   import { describeOperationPlan } from '../../../src/lib/plan-facts.js';

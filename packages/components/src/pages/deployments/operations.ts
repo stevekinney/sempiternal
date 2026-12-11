@@ -8,7 +8,7 @@ import {
   workflowOperations,
   type OperationInput,
   type OperationOutput,
-} from 'temporal-web';
+} from 'sempiternal-web';
 
 export const listDeployments = deploymentOperations.list;
 export const describeDeployment = deploymentOperations.describe;

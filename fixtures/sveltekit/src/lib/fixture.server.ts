@@ -1,7 +1,10 @@
-import { TemporalOperationError, workflowOperations } from 'temporal-web';
-import type { OperationError } from 'temporal-web';
-import { createOperationExecutor, installOperation } from 'temporal-web/server';
-import type { RequestContext } from 'temporal-web/server';
+import { TemporalOperationError, workflowOperations } from 'sempiternal-web';
+import type { OperationError } from 'sempiternal-web';
+import {
+  createOperationExecutor,
+  installOperation,
+} from 'sempiternal-web/server';
+import type { RequestContext } from 'sempiternal-web/server';
 import type { Cookies } from '@sveltejs/kit';
 
 export const liveFixtureRuns = new Map<

@@ -5,7 +5,7 @@ import {
   workflowOperations,
   workflowExplainOperation,
   type OperationOutput,
-} from 'temporal-web';
+} from 'sempiternal-web';
 
 export const describeWorkflow = workflowOperations.describe;
 export const explainWorkflow = workflowExplainOperation;

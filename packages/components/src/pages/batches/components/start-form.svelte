@@ -17,7 +17,7 @@
     Text,
   } from '@lostgradient/cinder';
   import { getTemporalTransport } from 'temporal-svelte';
-  import { operationPlanOperations, type OperationPlan } from 'temporal-web';
+  import { operationPlanOperations, type OperationPlan } from 'sempiternal-web';
   import ErrorMessage from '../../../components/error-message.svelte';
   import PlanReview from '../../../components/plan-review.svelte';
   import { getTemporalUiHost } from '../../../host/context.js';

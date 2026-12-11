@@ -10,7 +10,7 @@
     "@temporal-toolkit/components": "workspace:*",
     "svelte": "catalog:",
     "temporal-svelte": "workspace:*",
-    "temporal-web": "workspace:*"
+    "sempiternal-web": "workspace:*"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "catalog:",

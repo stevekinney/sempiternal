@@ -22,9 +22,9 @@ import {
   recordedAttribution,
   successSchema,
   workflowOperations,
-} from 'temporal-web';
-import type { WorkflowExecution } from 'temporal-web';
-import { diagnoseTemporalConnection } from 'temporal-web/server';
+} from 'sempiternal-web';
+import type { WorkflowExecution } from 'sempiternal-web';
+import { diagnoseTemporalConnection } from 'sempiternal-web/server';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
 import { operatorEntry } from '../../tooling/temporal-server.ts';
 import { cliInvoker, mcpInvoker } from './parity-transports.ts';

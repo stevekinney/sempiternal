@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { operatorRecipeCatalog } from 'temporal-web';
+import { operatorRecipeCatalog } from 'sempiternal-web';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
 import { withTemporalFixture } from './environment.ts';
 import { runAgentEvaluationCase } from './agent-evaluation-runner.ts';

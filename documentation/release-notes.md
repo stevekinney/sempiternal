@@ -19,7 +19,7 @@ From a source checkout, `pnpm test:installed-server` packs the CLI and the Linux
 
 Open PowerShell as administrator and run `wsl --install -d Ubuntu` if you need a distribution. Restart Windows if prompted. Run `wsl --list --verbose` and confirm the distribution shows version `2`. Use Ubuntu's shell for Node, npm, and `sempiternal`. Keep the checkout and development data under your Linux home directory. [Install WSL](https://learn.microsoft.com/windows/wsl/install) · [Working across file systems](https://learn.microsoft.com/windows/wsl/filesystems)
 
-Prepare the tarballs on a build host with Node, pnpm, and Go. Run `pnpm pack:local`, then run `pnpm pack:server --platform linux --architecture x64` for x64 or use `--architecture arm64` for arm64. In Ubuntu, `node -p process.arch` prints the architecture to match. Copy the `temporal-web`, `temporal-mcp`, `temporal-cli`, and matching `temporal-server-linux-*` tarballs into an `artifacts/` directory in a checkout at the same revision. [Build and install the server packages](../cli/README.md#start-a-local-server)
+Prepare the tarballs on a build host with Node, pnpm, and Go. Run `pnpm pack:local`, then run `pnpm pack:server --platform linux --architecture x64` for x64 or use `--architecture arm64` for arm64. In Ubuntu, `node -p process.arch` prints the architecture to match. Copy the `sempiternal-web`, `sempiternal-mcp`, `sempiternal-cli`, and matching `temporal-server-linux-*` tarballs into an `artifacts/` directory in a checkout at the same revision. [Build and install the server packages](../cli/README.md#start-a-local-server)
 
 Run the smoke test in Ubuntu using the repository's pinned Linux Node version and its npm. On a fresh Ubuntu 24.04 WSL distribution, install [`libatomic1`](https://packages.ubuntu.com/noble/libatomic1) before running the upstream Linux x64 Node binary.
 
@@ -46,13 +46,13 @@ See the [coverage report](release-coverage.md) for verification commands and sup
 
 ## Manual npm release
 
-Open **npm release** in GitHub Actions and select **Run workflow**. Leave `publish` off to build and inspect seven tarballs. The CLI needs `temporal-web` and `temporal-mcp`, so the release includes both along with the four Linux and macOS server packages. Each platform job installs the tarballs on the matching OS and architecture, starts the embedded server, and completes a real Workflow before handing off its artifact. Download the `npm-javascript` and four platform artifacts from the run. [Release workflow](../.github/workflows/npm-release.yml)
+Open **npm release** in GitHub Actions and select **Run workflow**. Leave `publish` off to build and inspect seven tarballs. The CLI needs `sempiternal-web` and `sempiternal-mcp`, so the release includes both along with the four Linux and macOS server packages. Each platform job installs the tarballs on the matching OS and architecture, starts the embedded server, and completes a real Workflow before handing off its artifact. Download the `npm-javascript` and four platform artifacts from the run. [Release workflow](../.github/workflows/npm-release.yml)
 
 Verification checks each archive manifest and reports versions that already exist. It runs `npm publish --dry-run` for available versions. Registry writes require a separate dispatch from the default branch with `publish` enabled. That job checks the whole release set for version conflicts before publishing server packages first, followed by Web, MCP, and CLI.
 
-Prereleases use the `next` dist-tag in both verification and publishing. Install a published candidate by exact version for a reproducible check, or use `temporal-cli@next` for the current candidate.
+Prereleases use the `next` dist-tag in both verification and publishing. Install a published candidate by exact version for a reproducible check, or use `sempiternal-cli@next` for the current candidate.
 
-Before enabling writes, choose a new shared version. `temporal-mcp@0.1.0` already exists, so the current version can be used for verification only. Bootstrap any unpublished package through an authorized npm account, then configure a trusted publisher on each package for the public source repository and `npm-release.yml`. An initial bootstrap publishes those specific versions, so use a fresh version for the next automated release. A dry run checks the package and registry versions. A live publish is required to verify trusted authentication. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
+The first Sempiternal-branded release uses `0.2.2-rc.1`. The earlier `temporal-mcp` package remains available at its existing versions. Publish the first release through an authorized npm account, then configure each package to trust `stevekinney/sempiternal` and the `npm-release.yml` workflow for future versions. A dry run checks the package and registry versions. A live publish verifies trusted authentication. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
 
 ## Recovering a release
 

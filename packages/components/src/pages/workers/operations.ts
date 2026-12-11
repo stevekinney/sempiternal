@@ -4,7 +4,7 @@ import {
   workerOperations,
   type OperationInput,
   type OperationOutput,
-} from 'temporal-web';
+} from 'sempiternal-web';
 
 export const listWorkers = workerOperations.list;
 export const describeWorker = workerOperations.describe;

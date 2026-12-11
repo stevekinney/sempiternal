@@ -14,7 +14,7 @@
     Text,
     VisuallyHidden,
   } from '@lostgradient/cinder';
-  import type { HistoryEvent, WorkflowExecution } from 'temporal-web';
+  import type { HistoryEvent, WorkflowExecution } from 'sempiternal-web';
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
   import { withQuery } from '../../lib/run/identifiers.js';

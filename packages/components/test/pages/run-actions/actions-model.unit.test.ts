@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TemporalOperationError } from 'temporal-web';
-import type { HistoryEvent, WorkflowExecution } from 'temporal-web';
+import { TemporalOperationError } from 'sempiternal-web';
+import type { HistoryEvent, WorkflowExecution } from 'sempiternal-web';
 import {
   heldBy,
   heldLine,

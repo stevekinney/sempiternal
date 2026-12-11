@@ -1,15 +1,15 @@
 // The gateway: `POST /temporal/<connectionId>`. The connection is selected by the URL path, so the
 // handler never reads the request body to pick an executor.
 //
-// How the envelope's claimed context is checked (read from temporal-web's handler.ts and
+// How the envelope's claimed context is checked (read from sempiternal-web's handler.ts and
 // execute.ts, and pinned by a test): the executor compares the claimed `connectionId` and
 // `authorizationKey` to the `RequestContext.scope` this module builds from the path and the
 // session cookie. Any difference is UNAUTHENTICATED, returned before an operation handler or a
 // Temporal client call runs. Commands additionally need a same-origin `Origin` header, which the
 // handler enforces against the origin passed here.
 
-import { createHttpHandler } from 'temporal-web/server';
-import type { RequestContext } from 'temporal-web/server';
+import { createHttpHandler } from 'sempiternal-web/server';
+import type { RequestContext } from 'sempiternal-web/server';
 import {
   localTrustAuthorization,
   localTrustPrincipal,

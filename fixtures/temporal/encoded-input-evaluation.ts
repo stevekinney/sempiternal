@@ -10,13 +10,13 @@ import {
   referenceKey,
   workflowExecutionSchema,
   workflowOperations,
-} from 'temporal-web';
-import type { OperationTransport, WorkflowExecution } from 'temporal-web';
-import { interpretPayload, payloadOperations } from 'temporal-web/codecs';
+} from 'sempiternal-web';
+import type { OperationTransport, WorkflowExecution } from 'sempiternal-web';
+import { interpretPayload, payloadOperations } from 'sempiternal-web/codecs';
 import {
   normalizeMessage,
   startConfiguredCodecServer,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import { z } from 'zod';
 import { connectEvaluationClient } from './agent-evaluation-client.ts';
 import type {

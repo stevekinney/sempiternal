@@ -1,4 +1,4 @@
-import type { VisibilityCriteria } from 'temporal-web';
+import type { VisibilityCriteria } from 'sempiternal-web';
 import type { TemporalUiHost } from '../../../host/types.js';
 
 /** The search parameters this page owns. The host owns the URL, the page owns these names. */

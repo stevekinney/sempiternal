@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import type { OperationTransport } from 'temporal-web';
+import type { OperationTransport } from 'sempiternal-web';
 import ScopeSwitcherHost from './fixtures/scope-switcher-host.svelte';
 
 const profiles = [

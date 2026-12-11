@@ -3,7 +3,7 @@ import {
   createNativeSemanticProducer,
   nativeSemanticActivityIdentity,
   type NativeSemanticObservation,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 
 const identity = nativeSemanticActivityIdentity('fixture', {
   activityId: 'fixture-activity',

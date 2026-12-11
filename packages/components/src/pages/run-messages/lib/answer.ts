@@ -1,7 +1,7 @@
 // What a query answered, read the way a payload is read: JSON is shown, and anything else is named
 // by its encoding and size and left encoded, because a payload is decoded on purpose and never
 // guessed at.
-import type { WirePayload } from 'temporal-web';
+import type { WirePayload } from 'sempiternal-web';
 
 export type Answer =
   | { state: 'value'; value: unknown }

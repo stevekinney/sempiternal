@@ -5,12 +5,12 @@ import {
   operationPlanOperations,
   workflowExecutionSchema,
   workflowOperations,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type {
   OperationInput,
   OperationOutput,
   OperationTransport,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import { operationErrorMatches, until } from './environment.ts';
 
 const time = (date: string) => ({

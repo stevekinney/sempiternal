@@ -136,9 +136,9 @@ function checkPublicApiReadme(
 }
 
 const packageNames = [
-  'temporal-web',
-  'temporal-mcp',
-  'temporal-cli',
+  'sempiternal-web',
+  'sempiternal-mcp',
+  'sempiternal-cli',
   'temporal-svelte',
   'temporal-toolset',
 ];
@@ -179,16 +179,16 @@ for (const name of packageNames) {
       );
     }
   }
-  if (name === 'temporal-cli') {
+  if (name === 'sempiternal-cli') {
     assert.deepEqual(packed.bin, { sempiternal: './dist/operator-cli.js' });
     assert.ok(contents.includes('package/dist/operator-cli.js'));
     assert.equal(
-      packed.dependencies?.['temporal-web'],
-      manifest(join(root, 'packages', 'temporal-web')).version,
+      packed.dependencies?.['sempiternal-web'],
+      manifest(join(root, 'packages', 'sempiternal-web')).version,
     );
     assert.equal(
-      packed.dependencies?.['temporal-mcp'],
-      manifest(join(root, 'packages', 'temporal-mcp')).version,
+      packed.dependencies?.['sempiternal-mcp'],
+      manifest(join(root, 'packages', 'sempiternal-mcp')).version,
     );
     assert.equal(packed.dependencies?.['@modelcontextprotocol/sdk'], undefined);
     for (const entry of [
@@ -198,17 +198,17 @@ for (const name of packageNames) {
     ])
       assert.ok(!contents.includes(`package/dist/${entry}.js`));
   }
-  if (name === 'temporal-mcp') {
-    const executable = packed.bin?.['temporal-mcp'];
+  if (name === 'sempiternal-mcp') {
+    const executable = packed.bin?.['sempiternal-mcp'];
     assert.equal(executable, './dist/cli.js');
     assert.ok(contents.includes('package/dist/cli.js'));
     assert.equal(
-      packed.dependencies?.['temporal-web'],
-      manifest(join(root, 'packages', 'temporal-web')).version,
+      packed.dependencies?.['sempiternal-web'],
+      manifest(join(root, 'packages', 'sempiternal-web')).version,
     );
-    assert.equal(packed.dependencies?.['temporal-cli'], undefined);
+    assert.equal(packed.dependencies?.['sempiternal-cli'], undefined);
   }
-  if (name === 'temporal-web') {
+  if (name === 'sempiternal-web') {
     assert.equal(packed.bin, undefined);
     assert.equal(packed.dependencies?.['@modelcontextprotocol/sdk'], undefined);
     for (const entry of ['operator-cli', 'operator-mcp', 'mcp-bootstrap'])
@@ -216,14 +216,15 @@ for (const name of packageNames) {
   }
   if (name === 'temporal-toolset') {
     assert.deepEqual(packed.dependencies, {
-      'temporal-web': manifest(join(root, 'packages', 'temporal-web')).version,
+      'sempiternal-web': manifest(join(root, 'packages', 'sempiternal-web'))
+        .version,
     });
     assert.equal(packed.peerDependencies?.armorer, '^2.5.0');
   }
   if (name === 'temporal-svelte') {
     assert.equal(
-      packed.dependencies?.['temporal-web'],
-      manifest(join(root, 'packages', 'temporal-web')).version,
+      packed.dependencies?.['sempiternal-web'],
+      manifest(join(root, 'packages', 'sempiternal-web')).version,
     );
     assert.equal(
       packed.peerDependenciesMeta?.['@sveltejs/kit']?.optional,
@@ -286,7 +287,7 @@ try {
     writeFileSync(
       join(directory, 'pnpm-workspace.yaml'),
       `overrides:
-  temporal-web: 'file:${tarballs.get('temporal-web')}'
+  sempiternal-web: 'file:${tarballs.get('sempiternal-web')}'
 ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
     );
     if (fixture === 'svelte') {
@@ -338,7 +339,7 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
         ) as { sources: string[] };
         assert.ok(
           !sources.some((source) =>
-            /@temporalio\/|grpc-js|fixture\.server|temporal-web[^\n]*\/server\//.test(
+            /@temporalio\/|grpc-js|fixture\.server|sempiternal-web[^\n]*\/server\//.test(
               source,
             ),
           ),
@@ -374,7 +375,7 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
       type: 'module',
       packageManager: `pnpm@${toolchain.pnpm}`,
       dependencies: {
-        'temporal-web': `file:${tarballs.get('temporal-web')}`,
+        'sempiternal-web': `file:${tarballs.get('sempiternal-web')}`,
         'temporal-toolset': `file:${tarballs.get('temporal-toolset')}`,
         armorer: development.devDependencies?.armorer,
         '@openai/agents': development.devDependencies?.['@openai/agents'],
@@ -383,7 +384,7 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
   );
   writeFileSync(
     join(toolset, 'pnpm-workspace.yaml'),
-    `overrides:\n  temporal-web: 'file:${tarballs.get('temporal-web')}'\n${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
+    `overrides:\n  sempiternal-web: 'file:${tarballs.get('sempiternal-web')}'\n${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
   );
   run('pnpm', ['install'], toolset);
   run(
@@ -398,8 +399,8 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
       import { createToolbox } from 'armorer';
       import { toTemporalOpenAIAgentTools } from 'temporal-toolset/open-ai/agents';
       import { createTemporalTools } from 'temporal-toolset';
-      import { resolveOperatorConnection, withConfiguredTemporalOperator } from 'temporal-web/server';
-      import { startTemporalServer } from 'temporal-web/testing/server';
+      import { resolveOperatorConnection, withConfiguredTemporalOperator } from 'sempiternal-web/server';
+      import { startTemporalServer } from 'sempiternal-web/testing/server';
 
       const namespace = 'default';
       const server = await startTemporalServer([namespace], { serverExecutable: process.argv[1] });
@@ -516,7 +517,7 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
   );
   writeFileSync(
     join(consumer, 'pnpm-workspace.yaml'),
-    `overrides:\n  temporal-web: 'file:${tarballs.get('temporal-web')}'\n  temporal-svelte: 'file:${tarballs.get('temporal-svelte')}'\n${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
+    `overrides:\n  sempiternal-web: 'file:${tarballs.get('sempiternal-web')}'\n  temporal-svelte: 'file:${tarballs.get('temporal-svelte')}'\n${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
   );
   run('pnpm', ['install'], consumer);
   run('pnpm', ['run', 'build'], consumer);

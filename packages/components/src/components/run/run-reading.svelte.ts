@@ -4,7 +4,7 @@ import {
   TemporalOperationError,
   type OperationTransport,
   type WorkflowExecution,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type { TemporalUiScope } from '../../host/types.js';
 import {
   deriveRunState,

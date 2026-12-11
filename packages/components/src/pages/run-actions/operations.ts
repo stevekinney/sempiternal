@@ -10,7 +10,7 @@ import {
   workflowOperations,
   type OperationInput,
   type OperationOutput,
-} from 'temporal-web';
+} from 'sempiternal-web';
 
 export const discoverResetPoints = resetPlanOperations.discover;
 export const resetWorkflow = workflowOperations.reset;

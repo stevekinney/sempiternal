@@ -1,5 +1,5 @@
 import { createReadResource, type ReadResource } from 'temporal-svelte';
-import type { Operation, OperationTransport } from 'temporal-web';
+import type { Operation, OperationTransport } from 'sempiternal-web';
 import type { z } from 'zod';
 import type { TemporalUiScope } from '../../../host/types.js';
 import { scopeKeyOf } from '../../../resources/scope-key.js';

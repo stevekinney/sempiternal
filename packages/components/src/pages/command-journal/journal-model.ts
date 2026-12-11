@@ -1,4 +1,4 @@
-import type { RecoveryReceipt, StoredStartReceipt } from 'temporal-web';
+import type { RecoveryReceipt, StoredStartReceipt } from 'sempiternal-web';
 import type { StatusTextSegment } from '../../components/status-text.svelte';
 import { localTime } from '../../lib/time.js';
 import type { TabCommand } from '../../resources/tab-command-history.svelte.js';

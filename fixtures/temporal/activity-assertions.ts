@@ -4,14 +4,14 @@ import { activityInfo, CompleteAsyncError } from '@temporalio/activity';
 import type { TestWorkflowEnvironment } from '@temporalio/testing';
 import { Worker } from '@temporalio/worker';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
-import { activityOperations, batchOperations } from 'temporal-web';
-import type { OperationInput, WorkflowExecution } from 'temporal-web';
-import { createHttpTransport } from 'temporal-web/http';
+import { activityOperations, batchOperations } from 'sempiternal-web';
+import type { OperationInput, WorkflowExecution } from 'sempiternal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
 import {
   connectTemporal,
   createHttpHandler,
   createTemporalOperator,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import { operationErrorMatches } from './environment.ts';
 import { verifyAttachedActivities } from './attached-activity-assertions.ts';
 import { verifyStandaloneActivities } from './standalone-activity-assertions.ts';

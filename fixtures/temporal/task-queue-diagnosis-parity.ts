@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import type { Client } from '@temporalio/client';
 import { NativeConnection, Worker } from '@temporalio/worker';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
-import type { Operation, WorkflowExecution } from 'temporal-web';
+import type { Operation, WorkflowExecution } from 'sempiternal-web';
 import {
   taskQueueDiagnosisOperation,
   workerOperations,
@@ -12,8 +12,8 @@ import {
   workflowExplainOperation,
   incidentCaptureOperation,
   deploymentOperations,
-} from 'temporal-web';
-import type { RequestContext } from 'temporal-web/server';
+} from 'sempiternal-web';
+import type { RequestContext } from 'sempiternal-web/server';
 import { z } from 'zod';
 import type { createSvelteParity } from './svelte-operator-parity.ts';
 import { until } from './environment.ts';

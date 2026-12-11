@@ -5,13 +5,13 @@ import { join } from 'node:path';
 import { Client, Connection } from '@temporalio/client';
 import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { failureSchema, hostOperations, successSchema } from 'temporal-web';
-import { createHttpTransport } from 'temporal-web/http';
+import { failureSchema, hostOperations, successSchema } from 'sempiternal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
 import {
   createHttpHandler,
   createLocalOperatorHost,
   createTemporalOperator,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import { mcpEntry } from '../../tooling/temporal-server.ts';
 import { createSvelteParity } from './svelte-operator-parity.ts';
 
@@ -77,7 +77,7 @@ export async function verifyServerConfigurationParity(
   await writeFile(
     modulePath,
     `
-    import { createLocalOperatorHost } from ${JSON.stringify(import.meta.resolve('temporal-web/server'))};
+    import { createLocalOperatorHost } from ${JSON.stringify(import.meta.resolve('sempiternal-web/server'))};
     export default () => ({ identity: 'configured-server', host: createLocalOperatorHost({ servers: ${JSON.stringify(servers)} }) });
   `,
   );

@@ -2,7 +2,7 @@
 // recorded design review can read each state beside the prototype. Every capture also passes the
 // layout assertions, so a state that overlaps or clips fails here and not only in review.
 
-import { sealSavedViewBundle } from 'temporal-web';
+import { sealSavedViewBundle } from 'sempiternal-web';
 import { expect, test, type Page } from '@playwright/test';
 import { animationsFinished } from '../../support/animation.ts';
 import {

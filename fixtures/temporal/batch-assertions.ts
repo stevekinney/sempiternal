@@ -4,8 +4,8 @@ import {
   batchOperations,
   operationPlanOperations,
   workflowOperations,
-} from 'temporal-web';
-import type { OperationTransport, WorkflowExecution } from 'temporal-web';
+} from 'sempiternal-web';
+import type { OperationTransport, WorkflowExecution } from 'sempiternal-web';
 import { until } from './environment.ts';
 import type { probeWorkflow } from './workflows.ts';
 

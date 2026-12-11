@@ -24,7 +24,7 @@ describe('browser code and the codec', () => {
   it('leaves the page that decodes through the host alone', () => {
     expect(
       findCodecAccess(
-        "import { payloadOperations } from 'temporal-web/codecs'; await transport().execute(payloadOperations.decode, locator);",
+        "import { payloadOperations } from 'sempiternal-web/codecs'; await transport().execute(payloadOperations.decode, locator);",
       ),
     ).toEqual([]);
   });

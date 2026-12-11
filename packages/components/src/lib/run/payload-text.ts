@@ -1,6 +1,6 @@
 // A stack trace comes back as payloads. Plain text and JSON are read; anything else is named by its
 // encoding and size and left encoded, because a payload is decoded on purpose and never guessed at.
-import type { WirePayload } from 'temporal-web';
+import type { WirePayload } from 'sempiternal-web';
 
 const plain = new Set(['json/plain', 'text/plain', 'plain/text']);
 

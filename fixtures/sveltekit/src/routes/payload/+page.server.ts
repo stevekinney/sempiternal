@@ -1,7 +1,7 @@
 import { createPayloadResource } from 'temporal-svelte';
-import { bytesToBase64 } from 'temporal-web';
-import { createHttpCodec } from 'temporal-web/codecs';
-import type { PayloadSource } from 'temporal-web/codecs';
+import { bytesToBase64 } from 'sempiternal-web';
+import { createHttpCodec } from 'sempiternal-web/codecs';
+import type { PayloadSource } from 'sempiternal-web/codecs';
 import { fixtureSession } from '#lib/fixture.server.js';
 import type { PageServerLoad } from './$types';
 

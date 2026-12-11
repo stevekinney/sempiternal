@@ -3,9 +3,9 @@ import {
   operationRequestSchema,
   scheduleOperations,
   TemporalOperationError,
-} from 'temporal-web';
-import type { ConnectionContext } from 'temporal-web';
-import { createHttpTransport } from 'temporal-web/http';
+} from 'sempiternal-web';
+import type { ConnectionContext } from 'sempiternal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
 
 export async function planEnforcementScenario(
   context: ConnectionContext,

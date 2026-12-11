@@ -14,8 +14,8 @@ import {
 // One positive and one negative case for every exact pattern.
 const cases: Record<string, { positive: string; negative: string }> = {
   'HTTP codec builder': {
-    positive: "import { createHttpCodec } from 'temporal-web/codecs';",
-    negative: "import { payloadOperations } from 'temporal-web/codecs';",
+    positive: "import { createHttpCodec } from 'sempiternal-web/codecs';",
+    negative: "import { payloadOperations } from 'sempiternal-web/codecs';",
   },
   'browser-side decoder mode': {
     positive: "const mode = 'browser-http';",
@@ -69,7 +69,7 @@ for (const [name, { positive, negative }] of Object.entries(cases)) {
 test('naming the payload.decode operation and reading an encoding are how a page decodes through the host, and are never matched', () => {
   assert.deepEqual(
     findCodecAccess(
-      "import { payloadOperations } from 'temporal-web/codecs'; await transport().execute(payloadOperations.decode, locator); const encoding = 'binary/encrypted';",
+      "import { payloadOperations } from 'sempiternal-web/codecs'; await transport().execute(payloadOperations.decode, locator); const encoding = 'binary/encrypted';",
     ),
     [],
   );
@@ -81,7 +81,7 @@ test('the script exits non-zero on a scratch browser file that builds an HTTP co
     mkdirSync(join(directory, 'src'));
     writeFileSync(
       join(directory, 'src/server.server.ts'),
-      "import { createHttpCodec } from 'temporal-web/codecs';\n",
+      "import { createHttpCodec } from 'sempiternal-web/codecs';\n",
     );
     const clean = spawnSync(
       process.execPath,
@@ -91,7 +91,7 @@ test('the script exits non-zero on a scratch browser file that builds an HTTP co
     assert.equal(clean.status, 0, clean.stderr);
     writeFileSync(
       join(directory, 'src/page.ts'),
-      "import { createHttpCodec } from 'temporal-web/codecs';\n",
+      "import { createHttpCodec } from 'sempiternal-web/codecs';\n",
     );
     const dirty = spawnSync(
       process.execPath,

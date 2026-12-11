@@ -6,8 +6,8 @@ import {
   readTaskQueueSection,
   activityOperations,
   workerOperations,
-} from 'temporal-web';
-import type { OperationTransport, TaskQueueReference } from 'temporal-web';
+} from 'sempiternal-web';
+import type { OperationTransport, TaskQueueReference } from 'sempiternal-web';
 import { until } from './environment.ts';
 
 export async function verifyTaskQueueFairness(options: {

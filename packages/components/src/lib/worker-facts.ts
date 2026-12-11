@@ -3,7 +3,7 @@
 // stopped sending heartbeats without shutting down (a killed process) keeps the status it had, so
 // "Heartbeat stopped" is derived here, from the age of the last heartbeat, and is not a status the
 // server reports.
-import type { PreciseTime, WireRecord } from 'temporal-web';
+import type { PreciseTime, WireRecord } from 'sempiternal-web';
 
 /**
  * A running worker whose last heartbeat is older than this has stopped heartbeating. SDKs send one

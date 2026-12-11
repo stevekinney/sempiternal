@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { workflowOperations } from 'temporal-web';
-  import type { OperationTransport } from 'temporal-web';
+  import { workflowOperations } from 'sempiternal-web';
+  import type { OperationTransport } from 'sempiternal-web';
   import { createReadOperation } from '../../../src/resources/read-operation.svelte.js';
   import type { Controls } from '../controls.svelte.js';
 

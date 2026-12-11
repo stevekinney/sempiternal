@@ -1,5 +1,5 @@
 import { createReadResource, type ReadResource } from 'temporal-svelte';
-import { namespaceOperations, type OperationTransport } from 'temporal-web';
+import { namespaceOperations, type OperationTransport } from 'sempiternal-web';
 import type { TemporalUiScope } from '../../../host/types.js';
 import { scopeKeyOf } from '../../../resources/scope-key.js';
 import { toNamespaceRows, type NamespaceRow } from '../namespace-rows.js';

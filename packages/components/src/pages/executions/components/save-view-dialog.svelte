@@ -10,7 +10,7 @@
     Select,
     Text,
   } from '@lostgradient/cinder';
-  import { TemporalOperationError } from 'temporal-web';
+  import { TemporalOperationError } from 'sempiternal-web';
   import ErrorMessage from '../../../components/error-message.svelte';
   import { getTemporalUiHost } from '../../../host/context.js';
   import type { createCommandOperation } from '../../../resources/command-operation.svelte.js';

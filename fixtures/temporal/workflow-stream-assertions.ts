@@ -15,17 +15,17 @@ import {
   createWorkflowStreamSubscription,
   payloadSchema,
   workflowStreamOperations,
-} from 'temporal-web';
-import type { WorkflowExecution, WorkflowStreamCursor } from 'temporal-web';
-import { interpretPayload } from 'temporal-web/codecs';
-import { createHttpTransport } from 'temporal-web/http';
+} from 'sempiternal-web';
+import type { WorkflowExecution, WorkflowStreamCursor } from 'sempiternal-web';
+import { interpretPayload } from 'sempiternal-web/codecs';
+import { createHttpTransport } from 'sempiternal-web/http';
 import {
   createHttpHandler,
   createOperationExecutor,
   createServerPayloadDecoder,
   createWorkflowStreamOperations,
   normalizeMessage,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import { operationErrorMatches, until } from './environment.ts';
 import { encryptedEncoding, fixtureCodec } from './fixture-envelope-codec.ts';
 import type { workflowStreamFixture } from './workflow-stream-fixture.ts';

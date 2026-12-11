@@ -2,13 +2,13 @@ import {
   operationPlanOperations,
   resetPlanOperations,
   TemporalOperationError,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type {
   OperationError,
   OperationPlan,
   OperationTransport,
   ResetPlan,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type { z } from 'zod';
 
 /** What `PlanReview` needs from either kind of plan, so one state machine drives both. */

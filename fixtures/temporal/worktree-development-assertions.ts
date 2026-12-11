@@ -6,13 +6,13 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import { Client, Connection } from '@temporalio/client';
-import { worktreeDevelopmentStateSchema } from 'temporal-web';
+import { worktreeDevelopmentStateSchema } from 'sempiternal-web';
 import {
   createLocalOperatorHost,
   createOperationExecutor,
   installHostOperations,
-} from 'temporal-web/server';
-import type { WorktreeDevelopmentOptions } from 'temporal-web/server';
+} from 'sempiternal-web/server';
+import type { WorktreeDevelopmentOptions } from 'sempiternal-web/server';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
 
 const exec = promisify(execFile);

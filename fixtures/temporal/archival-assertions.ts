@@ -6,14 +6,14 @@ import {
   namespaceOperations,
   TemporalOperationError,
   workflowOperations,
-} from 'temporal-web';
-import { createHttpTransport } from 'temporal-web/http';
+} from 'sempiternal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
 import {
   createAdministrationOperations,
   createHttpHandler,
   createOperationExecutor,
   createWorkflowOperations,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import { operationErrorMatches, until } from './environment.ts';
 
 export async function verifyArchival(

@@ -1,5 +1,5 @@
-import { recoveryReceiptSchema } from 'temporal-web';
-import type { RecoveryReceipt } from 'temporal-web';
+import { recoveryReceiptSchema } from 'sempiternal-web';
+import type { RecoveryReceipt } from 'sempiternal-web';
 
 /** What this tab remembers about a command it sent, for the commands no host receipt covers. */
 export type TabCommand = {

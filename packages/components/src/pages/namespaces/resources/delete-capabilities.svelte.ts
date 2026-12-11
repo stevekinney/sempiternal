@@ -2,7 +2,7 @@ import { createReadResource, type ReadResource } from 'temporal-svelte';
 import {
   operationCapabilitiesOperation,
   type OperationTransport,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type { TemporalUiScope } from '../../../host/types.js';
 import {
   capabilityKind,

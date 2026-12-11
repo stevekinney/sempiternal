@@ -1,6 +1,6 @@
 import type { ReadResource } from 'temporal-svelte';
-import { doctorOperation, namespaceOperations } from 'temporal-web';
-import type { OperationTransport } from 'temporal-web';
+import { doctorOperation, namespaceOperations } from 'sempiternal-web';
+import type { OperationTransport } from 'sempiternal-web';
 import { createReadOperation } from '../../resources/read-operation.svelte.js';
 import type { ConnectionProfile } from './types.js';
 

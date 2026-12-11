@@ -1,4 +1,4 @@
-import type { HistoryEvent } from 'temporal-web';
+import type { HistoryEvent } from 'sempiternal-web';
 import { describe, expect, it } from 'vitest';
 import {
   familyOf,

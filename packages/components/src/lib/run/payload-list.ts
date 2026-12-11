@@ -5,9 +5,9 @@
 // the person presses `Decode with codec`, because a payload is decoded on purpose and never guessed
 // at. Pure functions over the events the page has read.
 
-import type { HistoryEvent, WirePayload, WireValue } from 'temporal-web';
-import { base64ToBytes } from 'temporal-web';
-import { interpretPayload } from 'temporal-web/codecs';
+import type { HistoryEvent, WirePayload, WireValue } from 'sempiternal-web';
+import { base64ToBytes } from 'sempiternal-web';
+import { interpretPayload } from 'sempiternal-web/codecs';
 
 /**
  * A payload larger than this is not drawn inline: it is named by its size and the event that holds

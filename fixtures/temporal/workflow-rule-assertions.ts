@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { namespaceOperations, operationPlanOperations } from 'temporal-web';
-import type { OperationTransport, WorkflowExecution } from 'temporal-web';
+import { namespaceOperations, operationPlanOperations } from 'sempiternal-web';
+import type { OperationTransport, WorkflowExecution } from 'sempiternal-web';
 import { operationErrorMatches } from './environment.ts';
 
 export async function verifyWorkflowRules(options: {

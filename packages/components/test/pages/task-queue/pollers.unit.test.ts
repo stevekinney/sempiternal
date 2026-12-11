@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { WireRecord } from 'temporal-web';
+import type { WireRecord } from 'sempiternal-web';
 import {
   lastKnownWorker,
   matchWorker,

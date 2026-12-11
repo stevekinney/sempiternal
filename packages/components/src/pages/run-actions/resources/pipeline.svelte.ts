@@ -2,7 +2,7 @@
 // dispatched, accepted, then seen in Describe. Pause, Resume and the version change are all this
 // one shape. Nothing here retries: a command whose outcome is unknown ends the pipeline there, and
 // the person checks the command journal and what Temporal shows before anything is sent again.
-import { TemporalOperationError, type OperationError } from 'temporal-web';
+import { TemporalOperationError, type OperationError } from 'sempiternal-web';
 
 export type PipelinePhase =
   | 'idle'

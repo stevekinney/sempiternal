@@ -5,7 +5,7 @@
   // read-only; any other can be saved over or deleted. A host with no views directory has none of
   // this, and the menu says what enables it. Choosing a view runs it (`view.run`).
   import { Button, Dropdown, Modal, Text, Tooltip } from '@lostgradient/cinder';
-  import { TemporalOperationError, type OperationError } from 'temporal-web';
+  import { TemporalOperationError, type OperationError } from 'sempiternal-web';
   import { capabilityCopy } from '../../../lib/capability.js';
   import { getTemporalUiHost } from '../../../host/context.js';
   import type { createCommandOperation } from '../../../resources/command-operation.svelte.js';

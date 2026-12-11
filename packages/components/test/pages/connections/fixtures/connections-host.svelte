@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { OperationTransport } from 'temporal-web';
+  import type { OperationTransport } from 'sempiternal-web';
   import { setTemporalUiHost } from '../../../../src/host/index.js';
   import type { PageLinks } from '../../../../src/generated/links.js';
   import ConnectionsPage from '../../../../src/pages/connections/connections-page.svelte';

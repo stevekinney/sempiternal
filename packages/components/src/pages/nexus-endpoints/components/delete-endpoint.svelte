@@ -12,7 +12,7 @@
   } from '../../../lib/plan-facts.js';
   import { createDirectDispatch } from '../../../resources/direct-dispatch.svelte.js';
   import { operationPlanDriver } from '../../../resources/plan-driver.js';
-  import type { OperationPlan } from 'temporal-web';
+  import type { OperationPlan } from 'sempiternal-web';
   import { deleteEndpoint, type NexusEndpoint } from '../operations.js';
 
   let {

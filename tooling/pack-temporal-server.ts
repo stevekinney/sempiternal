@@ -18,7 +18,10 @@ const { packageManager } = JSON.parse(
   readFileSync(join(workspace, 'package.json'), 'utf8'),
 ) as { packageManager: string };
 const packageVersion = JSON.parse(
-  readFileSync(join(workspace, 'packages/temporal-web/package.json'), 'utf8'),
+  readFileSync(
+    join(workspace, 'packages/sempiternal-web/package.json'),
+    'utf8',
+  ),
 ).version as string;
 
 const platformNames = ['darwin', 'linux'] as const;
@@ -156,7 +159,7 @@ function main() {
   }
   if (manifest.version !== packageVersion) {
     throw new Error(
-      `${name} version ${manifest.version} does not match temporal-web ${packageVersion}`,
+      `${name} version ${manifest.version} does not match sempiternal-web ${packageVersion}`,
     );
   }
 
@@ -164,6 +167,7 @@ function main() {
   try {
     const stagedPackage = join(staging, name);
     cpSync(source, stagedPackage, { recursive: true });
+    cpSync(join(workspace, 'LICENSE'), join(stagedPackage, 'LICENSE'));
     // Packing runs outside the workspace, where pnpm would otherwise use the global version.
     writeFileSync(
       join(stagedPackage, 'package.json'),

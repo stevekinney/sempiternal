@@ -1,4 +1,4 @@
-import type { OperationError, OperationTransport } from 'temporal-web';
+import type { OperationError, OperationTransport } from 'sempiternal-web';
 import { operationErrorOf, type PlanDriver } from './plan-driver.js';
 import { tabCommandHistory } from './tab-command-history.svelte.js';
 

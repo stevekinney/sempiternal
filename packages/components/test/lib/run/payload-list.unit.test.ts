@@ -1,4 +1,4 @@
-import type { HistoryEvent, WirePayload } from 'temporal-web';
+import type { HistoryEvent, WirePayload } from 'sempiternal-web';
 import { describe, expect, it } from 'vitest';
 import {
   attributeSlot,

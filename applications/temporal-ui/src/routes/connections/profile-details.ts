@@ -5,7 +5,7 @@
 import { homedir } from 'node:os';
 import { sep } from 'node:path';
 import type { ConnectionProfile } from '@temporal-toolkit/components/pages/connections';
-import type { OperatorConnectionConfiguration } from 'temporal-web/server';
+import type { OperatorConnectionConfiguration } from 'sempiternal-web/server';
 import type { ConnectionProfile as ListedProfile } from '#lib/server/profiles.js';
 
 export type ProfileDetailDependencies = {

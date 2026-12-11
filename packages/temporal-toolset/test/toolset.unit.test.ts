@@ -5,18 +5,18 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { RunContext } from '@openai/agents';
 import { createToolbox } from 'armorer';
-import { createMcpHttpHandler } from 'temporal-mcp';
+import { createMcpHttpHandler } from 'sempiternal-mcp';
 import {
   hostOperations,
   operationJsonSchema,
   protocolVersion,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import {
   createOperationExecutor,
   installOperation,
   resolveOperatorConnection,
   withConfiguredTemporalOperator,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import { createTemporalTools } from '../src/index.js';
 import { toTemporalOpenAIAgentTools } from '../src/openai-agents.js';
 

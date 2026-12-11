@@ -15,8 +15,8 @@
   } from '@lostgradient/cinder';
   import { MediaQuery } from 'svelte/reactivity';
   import { getTemporalTransport } from 'temporal-svelte';
-  import { TemporalOperationError } from 'temporal-web';
-  import type { OperationError } from 'temporal-web';
+  import { TemporalOperationError } from 'sempiternal-web';
+  import type { OperationError } from 'sempiternal-web';
   import ErrorMessage from '../../../components/error-message.svelte';
   import CapabilityReason from '../../../components/capability-reason.svelte';
   import InlineConfirmFlow from '../../../components/inline-confirm-flow.svelte';

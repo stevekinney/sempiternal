@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const script = fileURLToPath(new URL('./release-npm.ts', import.meta.url));
 const { version } = JSON.parse(
   readFileSync(
-    new URL('../packages/temporal-web/package.json', import.meta.url),
+    new URL('../packages/sempiternal-web/package.json', import.meta.url),
     'utf8',
   ),
 ) as { version: string };
@@ -25,9 +25,9 @@ const packages = [
   'temporal-server-linux-arm64',
   'temporal-server-darwin-x64',
   'temporal-server-darwin-arm64',
-  'temporal-web',
-  'temporal-mcp',
-  'temporal-cli',
+  'sempiternal-web',
+  'sempiternal-mcp',
+  'sempiternal-cli',
 ];
 
 function runRelease(
@@ -45,7 +45,7 @@ function runRelease(
   const releaseVersion = options.version ?? version;
   try {
     mkdirSync(join(directory, 'package'));
-    const web = join(directory, 'packages', 'temporal-web');
+    const web = join(directory, 'packages', 'sempiternal-web');
     const tooling = join(directory, 'tooling');
     mkdirSync(web, { recursive: true });
     mkdirSync(tooling);
@@ -73,7 +73,7 @@ function runRelease(
       registry,
       `
       globalThis.fetch = async (url) => new Response(null, {
-        status: !${Boolean(options.allAvailable)} && new URL(url).pathname.startsWith('/temporal-mcp/') ? 200 : 404,
+        status: !${Boolean(options.allAvailable)} && new URL(url).pathname.startsWith('/sempiternal-mcp/') ? 200 : 404,
       });
     `,
     );
@@ -124,16 +124,18 @@ test('dry run verifies every manifest and only simulates available versions', ()
   for (const name of packages) {
     assert.ok(result.stdout.includes(`Verified tarball ${name}@${version}`));
   }
-  assert.match(result.stderr, /Versions already on npm: temporal-mcp@/);
+  assert.match(result.stderr, /Versions already on npm: sempiternal-mcp@/);
   assert.equal(result.calls.length, 6);
   assert.ok(result.calls.every((args) => args.includes('--dry-run')));
-  assert.ok(result.calls.every((args) => !args[1]?.includes('temporal-mcp')));
+  assert.ok(
+    result.calls.every((args) => !args[1]?.includes('sempiternal-mcp')),
+  );
 });
 
 test('publish mode refuses an occupied version before invoking npm', () => {
   const result = runRelease({ publish: true });
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /Versions already on npm: temporal-mcp@/);
+  assert.match(result.stderr, /Versions already on npm: sempiternal-mcp@/);
   assert.deepEqual(result.calls, []);
 });
 

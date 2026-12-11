@@ -8,8 +8,8 @@ import {
   doctorOperation,
   namespaceOperations,
   operationErrorSchema,
-} from 'temporal-web';
-import { startCodecServer } from 'temporal-web/server';
+} from 'sempiternal-web';
+import { startCodecServer } from 'sempiternal-web/server';
 import { connectEvaluationClient } from './agent-evaluation-client.ts';
 import type {
   EvaluationCase,

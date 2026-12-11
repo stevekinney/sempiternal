@@ -6,7 +6,7 @@
   import { page } from '$app/state';
   import { setTemporalTransport } from 'temporal-svelte';
   import { setTemporalUiHost } from '@temporal-toolkit/components';
-  import { createHttpTransport } from 'temporal-web/http';
+  import { createHttpTransport } from 'sempiternal-web/http';
   import type { LayoutData } from './$types';
   import { installCinderGuards } from '#lib/guards.js';
   import { createHost } from '#lib/host.js';

@@ -12,10 +12,10 @@ import {
   workflowExecutionSchema,
   workflowExplainOperation,
   workflowOperations,
-} from 'temporal-web';
-import type { OperationInput, WorkflowExecution } from 'temporal-web';
+} from 'sempiternal-web';
+import type { OperationInput, WorkflowExecution } from 'sempiternal-web';
 import { z } from 'zod';
-import type { operatorRecipes } from 'temporal-web';
+import type { operatorRecipes } from 'sempiternal-web';
 import { until } from './environment.ts';
 import type { withTemporalFixture } from './environment.ts';
 import {

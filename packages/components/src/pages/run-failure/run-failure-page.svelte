@@ -24,7 +24,7 @@
     workflowOperations,
     type HistoryEvent,
     type WorkflowExecution,
-  } from 'temporal-web';
+  } from 'sempiternal-web';
   import { getRunContext } from '../../components/run/run-reading.svelte.js';
   import ErrorMessage from '../../components/error-message.svelte';
   import ReadFailure from '../../components/read-failure.svelte';

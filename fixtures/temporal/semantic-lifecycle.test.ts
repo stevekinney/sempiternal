@@ -11,7 +11,7 @@ import {
   nativeSemanticActivityIdentity,
   type SemanticEvent,
   type SemanticTransportLoss,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import { startTemporalServer } from './environment.ts';
 import type { semanticLifecycle } from './semantic-lifecycle-workflow.ts';
 

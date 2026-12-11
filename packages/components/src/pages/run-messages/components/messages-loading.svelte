@@ -4,7 +4,7 @@
   // that is or is not polling, the handlers a manifest declares), and until one has answered it
   // draws the commonest shape, so a page that was still reading never leaves a gap.
   import { VisuallyHidden } from '@lostgradient/cinder';
-  import type { WorkerPresence, WorkflowExecution } from 'temporal-web';
+  import type { WorkerPresence, WorkflowExecution } from 'sempiternal-web';
   import type { createCommandOperation } from '../../../resources/command-operation.svelte.js';
   import { createComposer } from '../composer.svelte.js';
   import type { Handler } from '../lib/handlers.js';

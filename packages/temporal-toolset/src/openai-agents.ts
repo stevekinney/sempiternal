@@ -1,6 +1,6 @@
 import { tool } from '@openai/agents';
 import type { Toolbox } from 'armorer';
-import { operationJsonSchema } from 'temporal-web';
+import { operationJsonSchema } from 'sempiternal-web';
 
 type OpenAIAgentParameters = Extract<
   Parameters<typeof tool>[0],

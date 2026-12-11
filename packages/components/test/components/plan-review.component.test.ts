@@ -5,7 +5,7 @@ import {
   TemporalOperationError,
   type OperationError,
   type OperationTransport,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import { planErrors } from '../../src/resources/plan-resource.svelte.js';
 import PlanReviewHost from './fixtures/plan-review-host.svelte';
 

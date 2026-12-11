@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { TemporalOperationError } from 'temporal-web';
+import { TemporalOperationError } from 'sempiternal-web';
 import { recordDirectCommand } from '../../src/resources/direct-dispatch.svelte.js';
 import { tabCommandHistory } from '../../src/resources/tab-command-history.svelte.js';
 

@@ -12,11 +12,14 @@ import {
   historyCorpusCaptureOperation,
   incidentCaptureOperation,
   verifyReplayCorpus,
-} from 'temporal-web';
-import type { Operation, WorkflowExecution } from 'temporal-web';
-import { createHttpTransport } from 'temporal-web/http';
-import { createHttpHandler, createTemporalOperator } from 'temporal-web/server';
-import type { RequestContext } from 'temporal-web/server';
+} from 'sempiternal-web';
+import type { Operation, WorkflowExecution } from 'sempiternal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
+import {
+  createHttpHandler,
+  createTemporalOperator,
+} from 'sempiternal-web/server';
+import type { RequestContext } from 'sempiternal-web/server';
 import { z } from 'zod';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };

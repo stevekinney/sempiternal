@@ -7,7 +7,7 @@ import {
   workflowObservationOperations,
   workflowOperations,
   type OperationOutput,
-} from 'temporal-web';
+} from 'sempiternal-web';
 
 export const describeWorkflow = workflowOperations.describe;
 export const searchWorkflows = workflowOperations.search;

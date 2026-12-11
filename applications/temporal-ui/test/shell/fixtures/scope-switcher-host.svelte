@@ -1,6 +1,6 @@
 <script lang="ts">
   import { setTemporalTransport } from 'temporal-svelte';
-  import type { OperationTransport } from 'temporal-web';
+  import type { OperationTransport } from 'sempiternal-web';
   import type { ConnectionProfile } from '../../../src/lib/server/profiles.js';
   import ScopeSwitcher from '../../../src/lib/shell/scope-switcher.svelte';
 

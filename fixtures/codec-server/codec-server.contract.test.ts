@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { test } from 'node:test';
-import { bytesToBase64, TemporalOperationError } from 'temporal-web';
-import { createHttpCodec, interpretPayload } from 'temporal-web/codecs';
-import { startCodecServer } from 'temporal-web/server';
+import { bytesToBase64, TemporalOperationError } from 'sempiternal-web';
+import { createHttpCodec, interpretPayload } from 'sempiternal-web/codecs';
+import { startCodecServer } from 'sempiternal-web/server';
 
 test('loopback codec compresses, decodes, isolates bad bytes, and requires its own credentials', async () => {
   const token = randomUUID();

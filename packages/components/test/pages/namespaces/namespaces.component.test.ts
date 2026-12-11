@@ -4,7 +4,7 @@ import {
   TemporalOperationError,
   type OperationError,
   type OperationTransport,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import NamespacesHost from './fixtures/namespaces-host.svelte';
 
 const bodyText = () => (document.body.textContent ?? '').replace(/\s+/g, ' ');

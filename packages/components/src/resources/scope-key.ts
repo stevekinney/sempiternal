@@ -1,4 +1,4 @@
-import type { OperationTransport } from 'temporal-web';
+import type { OperationTransport } from 'sempiternal-web';
 import type { TemporalUiScope } from '../host/types.js';
 
 /**

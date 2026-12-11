@@ -2,7 +2,7 @@
   // The reviewed removal of one peer: `plan.prepare`, `plan.show`, a two-press confirmation and
   // `plan.apply`. The host re-reads the cluster and refuses a plan for the cluster it is connected to.
   import { getTemporalTransport } from 'temporal-svelte';
-  import type { OperationPlan } from 'temporal-web';
+  import type { OperationPlan } from 'sempiternal-web';
   import AfterApply from './after-apply.svelte';
   import PlanReview from '../../../components/plan-review.svelte';
   import { getTemporalUiHost } from '../../../host/context.js';

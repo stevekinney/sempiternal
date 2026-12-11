@@ -4,7 +4,7 @@
 // The view reads that answer and nothing else about the run, and never guesses at a payload it
 // cannot read. The contract carries no summary, reason or author, so an item is named by its
 // workflow id and waits from the moment its run started.
-import type { WirePayload, WorkflowExecution } from 'temporal-web';
+import type { WirePayload, WorkflowExecution } from 'sempiternal-web';
 import { answerOf } from '../../run-messages/lib/answer.js';
 import type { Outcome } from './contract.js';
 
