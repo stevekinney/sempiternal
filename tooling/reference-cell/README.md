@@ -19,8 +19,8 @@ expected_account=YOUR_ACCOUNT_ID
 operator_role_arn=YOUR_OPERATOR_IAM_ROLE_ARN
 execution_policy_arn=YOUR_ENVIRONMENT_EXECUTION_POLICY_ARN
 
-test "$(aws sts get-caller-identity --region "$region" --query Account --output text)" = "$expected_account"
-aws cloudformation deploy --region "$region" \
+test "$(aws sts get-caller-identity --region "$region" --query Account --output text)" = "$expected_account" &&
+  aws cloudformation deploy --region "$region" \
   --stack-name "sempiternal-reference-$environment-identities" \
   --template-file tooling/reference-cell/deployment-role.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
@@ -36,8 +36,8 @@ With the environment deployment profile selected, pin the AMI ID and the Postgre
 
 ```bash
 stack="sempiternal-reference-$environment"
-test "$(aws sts get-caller-identity --region "$region" --query Account --output text)" = "$expected_account"
-aws cloudformation deploy --region "$region" --stack-name "$stack" \
+test "$(aws sts get-caller-identity --region "$region" --query Account --output text)" = "$expected_account" &&
+  aws cloudformation deploy --region "$region" --stack-name "$stack" \
   --template-file tooling/reference-cell/environment.yaml \
   --role-arn "$execution_role_arn" \
   --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
