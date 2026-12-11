@@ -35,12 +35,12 @@ A validator rejection completes the Update without writing History. A handler fa
 
 ## Evidence
 
-Each row was observed by `pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal --profile standard --scenario approval`.
+Supported rows are witnessed by `pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal --profile standard --scenario approval` on the embedded Temporal Server 1.32.3. The minimum-server compatibility suite doesn't run this scenario. Unsupported and unverified rows describe what the sample lacks or doesn't exercise.
 
 | Item | Result | Witness |
 | --- | --- | --- |
 | Stable command identifier | **Supported** for the caller-owned Update ID on an exact Run. | Update-with-start reuse returns the same Update ID. Polling after a client reconnect and Worker replacement uses the same identity. |
-| Durable deduplication | **Supported** by Update ID within one Run. | A duplicate sent while the decision is pending returns the original acceptance. A resend after the Run closed returns the stored `approved` outcome. History holds exactly one accepted and one completed Update event. |
+| Durable deduplication | **Supported** by Update ID within one Run. | A duplicate sent while the decision is pending returns the original acceptance. On the embedded server, a resend after the Run closed returns the stored `approved` outcome. History holds exactly one accepted and one completed Update event. |
 | Conflict on a reused ID with changed content | **Unsupported.** | Both duplicates above carry `rejected` and still receive the original `approved` acceptance or outcome. Temporal compares Update IDs, not arguments, and the sample keeps no content digest. |
 | Deduplication across Runs | **Unverified.** | Update IDs are scoped to a Run. The sample never continues as new and carries no ledger across Runs. |
 | Exact parameter validation | **Supported** for the decision input. | The strict schema rejects version `0` as `InvalidDecision`. A second decision for the reserved version is a `DecisionConflict`. Neither rejection reaches History. |
