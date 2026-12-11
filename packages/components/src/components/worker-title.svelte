@@ -14,6 +14,7 @@
     identity,
     label = 'Worker',
     keyIsIdentity = false,
+    breakable = false,
   }: {
     workerKey: string;
     href?: string;
@@ -25,10 +26,16 @@
      * stays on one line in a card as the identity under a key does.
      */
     keyIsIdentity?: boolean;
+    /**
+     * Let an identity that does not fit its column break where the line ends, instead of holding
+     * the table wider than its box. An identity that fits stays on one line. The task queue's
+     * pollers set it, where four columns share the room; the Workers list keeps an identity whole.
+     */
+    breakable?: boolean;
   } = $props();
 </script>
 
-<span class="title">
+<span class="title" data-breakable={breakable ? '' : undefined}>
   <!-- The table's header names the column; in a card this repeats it where the eye reads it. -->
   <span class="label kind" aria-hidden="true">{label}</span>
   <span
@@ -67,6 +74,12 @@
   code {
     font-family: var(--cinder-font-mono);
     white-space: nowrap;
+  }
+  /* A breakable identity, and a key that stands in for one, wraps only where the column has no more
+     room, and breaks anywhere, since an identity is one string with no spaces. */
+  .title[data-breakable] code {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   /* A card's label column is Cinder's, and its fields stand a card's field gap apart. */
   @container cinder-table not (min-width: 640px) {

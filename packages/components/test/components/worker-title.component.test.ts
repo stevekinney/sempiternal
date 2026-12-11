@@ -58,3 +58,44 @@ test('in a card, the title takes no band room beyond the lines it bands itself',
     0,
   );
 });
+
+const identity =
+  'orders-versioned-b@audit-host-with-a-long-name-0123456789.example.internal:4242';
+
+for (const [breakable, expectedWraps] of [
+  [true, true],
+  [false, false],
+] as const)
+  test(`in a card, an identity too long for its line ${expectedWraps ? 'breaks where the line ends' : 'stays whole'} when breakable is ${breakable}`, async () => {
+    const screen = await render(WorkerTitleHost, {
+      workerKey: 'host-7',
+      identity,
+      breakable,
+    });
+    const wrapper = screen.container.querySelector('.fit') as HTMLElement;
+    wrapper.style.inlineSize = '300px';
+    await expect
+      .poll(() => screen.container.querySelector('table[data-cinder-stacked]'))
+      .not.toBeNull();
+    const code = screen.container.querySelector(
+      '[data-worker-identity] code',
+    ) as HTMLElement;
+    expect(lines(code).length > 1).toBe(expectedWraps);
+  });
+
+test('in a card, an identity that fits stays on one line even when breakable', async () => {
+  const screen = await render(WorkerTitleHost, {
+    workerKey: 'host-7',
+    identity: 'payments@host-7',
+    breakable: true,
+  });
+  const wrapper = screen.container.querySelector('.fit') as HTMLElement;
+  wrapper.style.inlineSize = '358px';
+  await expect
+    .poll(() => screen.container.querySelector('table[data-cinder-stacked]'))
+    .not.toBeNull();
+  const code = screen.container.querySelector(
+    '[data-worker-identity] code',
+  ) as HTMLElement;
+  expect(lines(code)).toHaveLength(1);
+});

@@ -99,6 +99,7 @@
                 : String(row.workerHref)}
               identity={row.identity ? String(row.identity) : undefined}
               keyIsIdentity={row.workerKey === undefined}
+              breakable
             />
           {:else if row.build}
             {@const href = versionHref(

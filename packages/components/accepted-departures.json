@@ -876,7 +876,7 @@
     },
     {
       "id": "workers-identity-line-is-labelled-and-monospace",
-      "summary": "The Workers list, its stacked cards and the task queue's pollers draw a worker's identity as the word `Identity` and then the identity in monospace, the two on lines of their own so the identity never breaks, as the worker's own page does (prototype v30.1 `pages/workers.svelte` and `pages/task-queue.svelte`, the Worker column and the pollers' identity), where the prototype draws a muted sans span with no word for what it is and lets it break after a hyphen."
+      "summary": "The Workers list, its stacked cards and the task queue's pollers draw a worker's identity as the word `Identity` and then the identity in monospace, the two on lines of their own so the identity stays whole as the worker's own page draws it (the task queue's pollers let one that does not fit its column break where the line ends, because four columns share the room) (prototype v30.1 `pages/workers.svelte` and `pages/task-queue.svelte`, the Worker column and the pollers' identity), where the prototype draws a muted sans span with no word for what it is and lets it break after a hyphen."
     },
     {
       "id": "batches-form-and-facts-run-to-the-column-edge",
