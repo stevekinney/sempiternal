@@ -18,7 +18,7 @@
     "dev:temporal": "pnpm --filter sempiternal-cli... run build && node tooling/temporal-server.ts",
     "fixtures:seed": "pnpm --filter sempiternal-cli... run build && pnpm --filter @temporal-toolkit/temporal-fixture run seed",
     "fixtures:verify": "pnpm --filter @temporal-toolkit/temporal-fixture run verify",
-    "test:unit": "node tooling/ensure-built.ts && pnpm -r --if-present run test:unit && node --test tooling/check-*.test.ts tooling/ensure-built.test.ts",
+    "test:unit": "node tooling/ensure-built.ts && pnpm -r --if-present run test:unit && node --test tooling/check-*.test.ts tooling/ensure-built.test.ts tooling/worktree/*.test.ts",
     "test:contracts": "pnpm --filter sempiternal-cli... run build && pnpm -r --if-present run test:contracts",
     "test:temporal": "pnpm run build && pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal",
     "test:fixtures:saved": "pnpm --filter sempiternal-cli... run build && pnpm --filter @temporal-toolkit/temporal-fixture run test:saved",
