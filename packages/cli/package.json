@@ -1,6 +1,6 @@
 {
   "name": "sempiternal-cli",
-  "version": "0.2.2-rc.1",
+  "version": "0.2.2",
   "description": "Command-line tools for Temporal OSS",
   "license": "MIT",
   "repository": {

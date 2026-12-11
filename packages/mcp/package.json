@@ -1,6 +1,6 @@
 {
   "name": "sempiternal-mcp",
-  "version": "0.2.2-rc.1",
+  "version": "0.2.2",
   "description": "Model Context Protocol server for Temporal OSS",
   "license": "MIT",
   "repository": {
