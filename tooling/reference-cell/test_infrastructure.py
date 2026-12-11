@@ -196,6 +196,11 @@ class EnvironmentTests(unittest.TestCase):
         self.assertEqual(update["Condition"], {
             "NumericLessThanEqualsIfExists": {"autoscaling:MinSize": 1, "autoscaling:MaxSize": 1},
         })
+        activities, = [statement for statement in statements
+                       if isinstance(statement["Action"], list)
+                       and "autoscaling:DescribeScalingActivities" in statement["Action"]]
+        self.assertEqual(activities["Resource"], "*")
+        self.assertEqual(activities["Condition"], {"StringEquals": {"aws:RequestedRegion": "us-east-2"}})
 
 
 class DriftTests(unittest.TestCase):

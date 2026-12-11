@@ -53,6 +53,7 @@ Resources:
                   - ec2:DescribeVpcEndpoints
                   - ec2:DescribeVpcs
                   - autoscaling:DescribeAutoScalingGroups
+                  - autoscaling:DescribeScalingActivities
                   - autoscaling:DescribeTags
                   - rds:DescribeEngineDefaultParameters
                   - rds:DescribeEvents
