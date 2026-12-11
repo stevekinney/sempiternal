@@ -108,7 +108,7 @@ class EnvironmentTests(unittest.TestCase):
         self.assertIn("LogicalResourceId/Database", denial["Resource"])
         self.assertEqual(set(denial["Action"]), {"Update:Delete", "Update:Replace"})
 
-    def test_disposable_template_resolves_only_dev_database_protection_and_scope(self):
+    def test_disposable_template_resolves_dev_database_protection_and_host_identity_paths(self):
         render = runpy.run_path(str(ROOT / "render-dev-template.py"))["render"]
         result = render((ROOT / "environment.yaml").read_text())
         rendered = yaml.load(result, Loader=CloudFormationLoader)
@@ -119,6 +119,8 @@ class EnvironmentTests(unittest.TestCase):
         self.resources["Database"]["UpdateReplacePolicy"] = "Delete"
         self.resources["Database"]["Properties"]["DeleteAutomatedBackups"] = True
         self.resources["Database"]["Properties"]["DeletionProtection"] = False
+        for host_identity in ("HostRole", "HostProfile"):
+            self.resources[host_identity]["Properties"]["Path"] = "/"
         self.assertEqual(rendered, self.template)
 
     def test_deployment_role_scopes_stack_and_pass_role_to_one_environment(self):

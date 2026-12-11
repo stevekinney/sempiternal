@@ -188,7 +188,7 @@ Resources:
                     ec2:MetadataHttpTokens: required
                     aws:RequestTag/ReferenceCell: sempiternal-reference-dev
                   ArnEquals:
-                    ec2:InstanceProfile: !Sub 'arn:aws:iam::${AWS::AccountId}:instance-profile/sempiternal/reference-cell-dev-host'
+                    ec2:InstanceProfile: !Sub 'arn:aws:iam::${AWS::AccountId}:instance-profile/reference-cell-dev-host'
               - Effect: Allow
                 Action: ec2:RunInstances
                 Resource: !Sub 'arn:aws:ec2:us-east-2:${AWS::AccountId}:volume/*'
@@ -212,13 +212,13 @@ Resources:
               # Only the named host role and its profile, with the SSM boundary applied on create.
               - Effect: Allow
                 Action: iam:CreateRole
-                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/sempiternal/reference-cell-dev-host'
+                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/reference-cell-dev-host'
                 Condition:
                   ArnEquals:
                     iam:PermissionsBoundary: arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
               - Effect: Allow
                 Action: [iam:AttachRolePolicy, iam:DetachRolePolicy]
-                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/sempiternal/reference-cell-dev-host'
+                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/reference-cell-dev-host'
                 Condition:
                   ArnEquals:
                     {
@@ -234,7 +234,7 @@ Resources:
                     iam:UntagRole,
                     iam:DeleteRole,
                   ]
-                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/sempiternal/reference-cell-dev-host'
+                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/reference-cell-dev-host'
               - Effect: Allow
                 Action:
                   [
@@ -244,10 +244,10 @@ Resources:
                     iam:RemoveRoleFromInstanceProfile,
                     iam:DeleteInstanceProfile,
                   ]
-                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:instance-profile/sempiternal/reference-cell-dev-host'
+                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:instance-profile/reference-cell-dev-host'
               - Effect: Allow
                 Action: iam:PassRole
-                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/sempiternal/reference-cell-dev-host'
+                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/reference-cell-dev-host'
                 Condition:
                   StringEquals: { 'iam:PassedToService': ec2.amazonaws.com }
               - Effect: Allow

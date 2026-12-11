@@ -23,7 +23,10 @@ def render(template):
         if template.count(source) != 1:
             raise ValueError(f"Expected exactly one template fragment matching {source!r}")
         template = template.replace(source, target)
-    return template
+    host_identity_path = "      Path: /sempiternal/\n"
+    if template.count(host_identity_path) != 2:
+        raise ValueError("Expected two host identities with the shared environment IAM path")
+    return template.replace(host_identity_path, "      Path: /\n")
 
 
 if __name__ == "__main__":
