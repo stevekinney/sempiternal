@@ -231,6 +231,7 @@ class LiveInventoryTests(unittest.TestCase):
         self.database = {
             "DBInstanceStatus": "available", "Engine": "postgres", "MultiAZ": True, "StorageEncrypted": True,
             "PubliclyAccessible": False, "DeletionProtection": True,
+            "DbiResourceId": "db-01",
             "DBSubnetGroup": {"Subnets": [
                 {"SubnetIdentifier": "dataa", "SubnetAvailabilityZone": {"Name": "a"}},
                 {"SubnetIdentifier": "datab", "SubnetAvailabilityZone": {"Name": "b"}},
@@ -283,6 +284,7 @@ class LiveInventoryTests(unittest.TestCase):
         self.assertEqual(result["resources"], self.resources)
         self.assertEqual(result["instanceId"], "i-01")
         self.assertEqual(result["databaseAddress"], "private-database.example")
+        self.assertEqual(result["databaseResourceId"], "db-01")
 
     def test_refuses_an_unexpected_account(self):
         with self.assertRaisesRegex(ValueError, "credential account differs"):

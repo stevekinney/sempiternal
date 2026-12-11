@@ -110,7 +110,10 @@ def verify_database(call, resources, protect):
                       resources["DatabaseParameters"])["Parameters"]
     require(any(parameter["ParameterName"] == "rds.force_ssl" and parameter.get("ParameterValue") == "1"
                 for parameter in parameters), "PostgreSQL parameter group does not require TLS.")
-    return database["Endpoint"]["Address"]
+    return {
+        "databaseAddress": database["Endpoint"]["Address"],
+        "databaseResourceId": database["DbiResourceId"],
+    }
 
 
 def verify_cell(call, snapshot):
@@ -129,7 +132,7 @@ def verify_cell(call, snapshot):
     return {
         **snapshot,
         "instanceId": verify_host(call, resources),
-        "databaseAddress": verify_database(call, resources, protect),
+        **verify_database(call, resources, protect),
     }
 
 

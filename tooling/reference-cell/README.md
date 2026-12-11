@@ -59,15 +59,18 @@ test "$(aws sts get-caller-identity --region "$region" --query Account --output 
 
 Review the changes against the intended account and stack. Execute the reviewed change set and wait for stack completion. For staging and production, an administrator enables stack termination protection and installs `tooling/reference-cell/protect-state.json` before handing over the environment. RDS deletion protection is also enabled there. Replacement or removal uses CloudFormation's snapshot policy, subject to the stack policy. Recovery-copy retention and independent restore access are part of [SEM-49](https://linear.app/lost-gradient/issue/SEM-49).
 
-For the development rehearsal, use an AWS read profile authorized to inspect the selected stacks and their EC2, RDS, Auto Scaling and SSM state. Capture the comparison environment's stack and resource IDs before provisioning dev and after removing it. Run `verify` when dev is up to check private routing, EC2 and SSM, database state, and the AWS configuration that enforces PostgreSQL TLS. The command reads the RDS secret status without retrieving the credential. Compare the two snapshots and record the comparison environment's drift result at both boundaries.
+For the development rehearsal, use an AWS read profile authorized to inspect the selected stacks and their EC2, RDS, Auto Scaling and SSM state. Run `verify` on a live comparison environment before provisioning dev and after removing it. The output captures the stack and CloudFormation resource IDs, the running EC2 instance ID, and the immutable RDS resource ID. Run the same checks when dev is up to verify private routing, EC2 and SSM, database state, and the AWS configuration that enforces PostgreSQL TLS. The command reads the RDS secret status without retrieving the credential. Compare the two verification records and record the comparison environment's drift result at both boundaries.
 
 ```bash
 # Before creating the disposable dev stack
-python3 tooling/reference-cell/verify-environment.py snapshot staging "$staging_account" > staging-before.json
+AWS_PROFILE="$staging_profile" python3 tooling/reference-cell/verify-environment.py \
+  verify staging "$staging_account" > staging-before.json
 # After dev reaches CREATE_COMPLETE
-python3 tooling/reference-cell/verify-environment.py verify dev "$dev_account" > dev-live.json
+AWS_PROFILE=sempiternal python3 tooling/reference-cell/verify-environment.py \
+  verify dev "$dev_account" > dev-live.json
 # After removing dev
-python3 tooling/reference-cell/verify-environment.py snapshot staging "$staging_account" > staging-after.json
+AWS_PROFILE="$staging_profile" python3 tooling/reference-cell/verify-environment.py \
+  verify staging "$staging_account" > staging-after.json
 diff -u staging-before.json staging-after.json
 ```
 
