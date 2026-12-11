@@ -58,7 +58,7 @@ test('the get-started page gives install steps with the exact version and no sig
   const { container } = await render(GetStartedPage);
   expect(heading(container)).toBe('Get started');
   expect(container.textContent).toContain(
-    `npm install sempiternal-cli@${release.version}`,
+    `npm install sempiternal@${release.version}`,
   );
   expect(container.textContent).toContain(
     'npx sempiternal server start --ui-port 8233',
@@ -73,11 +73,14 @@ test('the get-started page gives install steps with the exact version and no sig
   ).not.toBeNull();
 });
 
-test('the changelog leads with the published prerelease', async () => {
+test('the changelog leads with the stable release', async () => {
   const { container } = await render(ChangelogPage);
   expect(heading(container)).toBe('Changelog');
   expect(container.querySelector('h2')?.textContent?.trim()).toBe(
     release.version,
+  );
+  expect(container.querySelector('p.meta')?.textContent).not.toContain(
+    'Prerelease',
   );
   expect(container.textContent).toContain('Prerelease');
   expect(container.querySelector('time')?.getAttribute('datetime')).toMatch(

@@ -1,6 +1,6 @@
 {
   "name": "temporal-server-linux-arm64",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Sempiternal-packaged upstream Temporal server for Linux arm64",
   "license": "MIT",
   "repository": {

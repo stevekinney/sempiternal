@@ -183,16 +183,14 @@ describe('pricing explanation', () => {
 });
 
 describe('changelog', () => {
-  // The pages name only a version that is published on npm. The CLI package can be ahead of it,
-  // with a release prepared but not yet published, by at most the step from a prerelease to its
-  // release: `0.2.2-rc.1` is published while the package says `0.2.2`.
-  test('leads with the published release of the version the CLI package holds', () => {
+  test('leads with the stable release from the CLI manifest', () => {
     const cli = JSON.parse(read('packages/cli/package.json')) as {
+      name: string;
       version: string;
     };
-    expect([cli.version, cli.version.split('-')[0]]).toContain(
-      release.version.split('-')[0],
-    );
+    expect(cli.name).toBe('sempiternal');
+    expect(cli.version).toBe(release.version);
+    expect(release.distTag).toBe('latest');
     expect(changelog[0]?.version).toBe(release.version);
   });
 
@@ -208,7 +206,7 @@ describe('changelog', () => {
 
   test('the release notes describe the same release', () => {
     expect(read('documentation/release-notes.md')).toContain(
-      `The first Sempiternal-branded release, \`${release.version}\`, was published manually.`,
+      `npm install -g sempiternal@${release.version}`,
     );
   });
 });
@@ -219,7 +217,7 @@ describe('signup: the install steps', () => {
       step.command?.startsWith('npm install'),
     );
     expect(install?.command).toBe(
-      `npm install sempiternal-cli@${release.version} "temporal-server-$(node -p process.platform)-$(node -p process.arch)@${release.version}"`,
+      `npm install sempiternal@${release.version} "temporal-server-$(node -p process.platform)-$(node -p process.arch)@${release.version}"`,
     );
   });
 

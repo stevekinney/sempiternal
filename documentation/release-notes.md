@@ -11,6 +11,10 @@ The CLI, STDIO MCP server, web gateway, Svelte resources, and TypeScript library
 - Wait for exact Workflow results, inspect built-in Worker Queries and Run relationships, and reconcile receipts by their Temporal identities. A host can require a verified plan for specific destructive commands. [Operator guide](../cli/README.md)
 - Review declarative changes to existing Temporal resources. Legacy routing is available when its server flags are enabled, and trusted modules can install namespace-scoped extension contracts. [Release coverage](release-coverage.md#pre-ui-operator-contracts)
 
+## 0.2.3
+
+Install the CLI with `npm install -g sempiternal@0.2.3`. The `sempiternal` command, bundled browser UI, and `sempiternal mcp` use the new npm package name. `sempiternal-mcp` and `sempiternal-web` are available separately. Existing installs can keep using `sempiternal-cli@0.2.2`.
+
 ## Verify a packaged install
 
 From a source checkout, `pnpm test:installed-server` packs the CLI and the Linux server binary, then installs them and the pinned Temporal Worker SDK into a fresh Node container. `pnpm test:installed-server --host` runs the same walkthrough in an isolated install on the host with Go removed from the test `PATH`. The walkthrough starts a Server, runs a Workflow on a real Worker, watches the exact Run through the CLI, inspects and signals it through STDIO MCP, and verifies it completed. It also starts and seeds a separate Server through the public TypeScript harness and verifies shutdown.

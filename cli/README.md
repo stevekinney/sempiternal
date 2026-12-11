@@ -1,6 +1,6 @@
 # Temporal CLI and MCP
 
-Starting with the next release, the `sempiternal` npm package provides the CLI, including `sempiternal mcp`. The previous package remains available as `sempiternal-cli@0.2.2`. Install [`sempiternal-mcp`](../packages/mcp/README.md) to run the same STDIO server independently with the same connection profiles. It uses the same TypeScript operation schemas and handlers as the `sempiternal-web` gateway. Local `server start` also needs the embedded Temporal executable.
+Starting with version `0.2.3`, the `sempiternal` npm package provides the CLI, including `sempiternal mcp`. The previous package remains available as `sempiternal-cli@0.2.2`. Install [`sempiternal-mcp`](../packages/mcp/README.md) to run the same STDIO server independently with the same connection profiles. It uses the same TypeScript operation schemas and handlers as the `sempiternal-web` gateway. Local `server start` also needs the embedded Temporal executable.
 
 ## Shared operator commands
 
@@ -335,7 +335,7 @@ On Windows, use a Linux distribution under WSL 2 and install the matching Linux 
 On macOS or Linux with an arm64 or x64 CPU, `sempiternal` resolves the matching native npm dependency automatically. Install the release tarballs in your project, substituting the package for your operating system and CPU:
 
 ```sh
-version=0.2.2
+version=0.2.3
 native="temporal-server-$(node -p process.platform)-$(node -p process.arch)"
 npm install "./sempiternal-$version.tgz" "./sempiternal-mcp-$version.tgz" \
   "./sempiternal-web-$version.tgz" "./$native-$version.tgz"
