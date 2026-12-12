@@ -3,13 +3,17 @@ import {
   approvals,
   capabilities,
   contractNames,
+  decideElsewhere,
   decisionMessages,
+  digestOf,
   domainHandlers,
   failure,
   itemsFrame,
   now,
   refunds,
-  release,
+  refusal,
+  reviewer,
+  revise,
   unregistered,
   world,
   type StubType,
@@ -18,18 +22,18 @@ import {
   installGatewayStub,
   namespaceListHandler,
   type Envelope,
+  type StubAnswer,
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
 import { assertNoOverlap } from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
 
-const approvalType = 'approvalWorkflow';
-const refundType = 'refundWorkflow';
+const approvalType = approvals().name;
+const refundType = refunds().name;
 const base = '/connections/local/namespaces/default';
 const domain = (type: string) =>
   `${base}/workflow-types/${encodeURIComponent(type)}`;
 const shell = namespaceListHandler(['default', 'payments']);
-const noArguments = { encoding: 'application', values: [] };
 
 async function open(page: Page, handlers: StubHandlers, path: string) {
   await page.clock.setFixedTime(new Date(now));
@@ -39,13 +43,14 @@ async function open(page: Page, handlers: StubHandlers, path: string) {
 }
 const operations = (requests: Envelope[], id: string) =>
   requests.filter((request) => request.operation === id);
+/** The page decides only through the host's approval operations, never by sending messages itself. */
+const sentNoMessages = (requests: Envelope[]) => {
+  for (const id of ['workflow.query', 'workflow.update', 'workflow.signal'])
+    expect(operations(requests, id)).toHaveLength(0);
+};
 const loaded = (page: Page) => page.locator('[data-domain-view]');
 const head = (page: Page) => page.locator('[data-head]');
-/** The one argument a decision carries: the version the query last reported and the decision. */
-const decision = (version: number, outcome: 'approved' | 'rejected') => ({
-  encoding: 'application',
-  values: [{ version, decision: outcome }],
-});
+const result = (page: Page) => page.locator('[data-decision-result]');
 const execution = (id: string, runId: string) => ({
   kind: 'workflow-execution',
   connectionId: 'local',
@@ -53,48 +58,22 @@ const execution = (id: string, runId: string) => ({
   workflowId: id,
   runId,
 });
-const runIdOf = (types: StubType[], type: string, id: string) =>
+const runOf = (types: StubType[], type: string, id: string) =>
   types
     .find((candidate) => candidate.name === type)!
-    .runs.find((run) => run.id === id)!.runId;
+    .runs.find((run) => run.id === id)!;
 const openQuery = (type: string) =>
   `WorkflowType = '${type}' AND ExecutionStatus = 'Running'`;
 const closedQuery = (type: string) =>
   `WorkflowType = '${type}' AND ExecutionStatus != 'Running'`;
-/** An update the workflow's validator refused: it completes with the workflow's own failure. */
-const refusedUpdate = (
-  run: { workflowId: string; runId: string },
-  type: string,
-) => ({
-  data: {
-    stage: 'completed' as const,
-    execution: {
-      kind: 'workflow-execution' as const,
-      connectionId: 'local',
-      namespace: 'default',
-      ...run,
-    },
-    updateId: 'refused',
-    observation: {},
-    outcome: {
-      type: 'failure' as const,
-      failure: {
-        message: 'The workflow refused the decision.',
-        info: {
-          type: 'application' as const,
-          attributes: { type, nonRetryable: true },
-        },
-      },
-    },
-  },
-});
 const approve = (page: Page) => page.getByRole('button', { name: 'Approve' });
 const reject = (page: Page) => page.getByRole('button', { name: 'Reject' });
+const uuid = /^[0-9a-f-]{36}$/;
 
 // ---------------------------------------------------------------------------------------------
 // The type, the lists and the head of the queue
 
-test('[domain-view] reads its workflowType from its prop: two types render their own title, queries and items', async ({
+test('[domain-view] reads its workflowType from its prop: two types render their own title, searches and items', async ({
   page,
 }) => {
   const types = world();
@@ -103,8 +82,8 @@ test('[domain-view] reads its workflowType from its prop: two types render their
   await expect(page.getByRole('heading', { level: 1 })).toContainText(
     approvalType,
   );
-  await expect(head(page)).toContainText('approval-061');
-  await expect(page.locator('main')).not.toContainText('refund-9');
+  await expect(head(page)).toHaveAttribute('data-head', 'approval-061');
+  await expect(page.locator('main')).not.toContainText('Refund order 9');
   const searches = operations(requests, 'workflow.search').map(
     (request) => request.input,
   );
@@ -121,7 +100,7 @@ test('[domain-view] reads its workflowType from its prop: two types render their
   await expect(page.getByRole('heading', { level: 1 })).toContainText(
     refundType,
   );
-  await expect(head(page)).toContainText('refund-9');
+  await expect(head(page)).toHaveAttribute('data-head', 'refund-9');
   await expect(page.locator('main')).not.toContainText('approval-061');
   const later = operations(requests, 'workflow.search').map(
     (request) => request.input,
@@ -130,13 +109,9 @@ test('[domain-view] reads its workflowType from its prop: two types render their
     criteria: { namespace: 'default', query: openQuery(refundType) },
     pageSize: 25,
   });
-  expect(later).toContainEqual({
-    criteria: { namespace: 'default', query: closedQuery(refundType) },
-    pageSize: 25,
-  });
 });
 
-test('[domain-view] the head of the queue shows the item that has waited longest and its decision', async ({
+test('[domain-view] the head of the queue shows the request that has waited longest: its action, revision, requester, expiry and history', async ({
   page,
 }) => {
   const types = world();
@@ -144,98 +119,126 @@ test('[domain-view] the head of the queue shows the item that has waited longest
   const { requests } = await open(page, handlers, domain(approvalType));
   const card = head(page);
   await expect(card).toHaveAttribute('data-head', 'approval-061');
-  // The contract names no summary, so an item is its workflow id, and it has waited since its run began.
-  await expect(card).toContainText('approval-061');
+  // An item is named by its action's summary, and it has waited since its run began.
+  await expect(card).toContainText('Deploy api:42 to production');
   await expect(card).toContainText('Waiting 42 min');
-  await expect(card).toContainText('Version');
+  for (const text of [
+    'deployment.apply',
+    'service/api',
+    'Revision',
+    'Requested by',
+    'requester',
+    'Nov 21, 00:00 UTC',
+  ])
+    await expect(card).toContainText(text);
+  await expect(card.locator('[data-audit]')).toContainText(
+    'Requested by requester, Nov 20, 21:03 UTC',
+  );
   await expect(card.getByRole('link', { name: 'Run' })).toHaveAttribute(
     'href',
-    `${base}/workflows/approval-061/runs/${runIdOf(types, approvalType, 'approval-061')}`,
+    `${base}/workflows/approval-061/runs/${runOf(types, approvalType, 'approval-061').runId}`,
   );
   await expect(approve(page)).toBeEnabled();
   await expect(reject(page)).toBeEnabled();
-  // The rest wait under it, oldest first.
-  const next = page.getByRole('heading', { level: 2, name: 'Next' });
-  await expect(next).toBeVisible();
+  // The rest wait under it, oldest first; one without a summary is named by its operation and target.
   const rest = page.locator('.next');
-  await expect(rest).toContainText('approval-062');
-  await expect(rest).toContainText('approval-063');
   await expect(rest.getByRole('listitem').first()).toContainText(
-    'approval-062',
+    'Scale workers to 12',
   );
-  // The counts on the filter say how many wait and how many are decided.
+  await expect(rest).toContainText('namespace.update on namespace/payments');
   await expect(
     page.getByRole('radio', { name: 'Waiting on you (3)' }),
   ).toBeChecked();
   await expect(page.getByRole('radio', { name: 'Decided (2)' })).toBeVisible();
-  // Every run is asked the contract's query, with the run it names.
-  const queries = operations(requests, 'workflow.query').map(
+  // Every run is read with `approval.inspect`, naming the run exactly.
+  const inspections = operations(requests, 'approval.inspect').map(
     (request) => request.input,
   );
-  expect(queries).toContainEqual({
+  expect(inspections).toContainEqual({
     execution: execution(
       'approval-061',
-      runIdOf(types, approvalType, 'approval-061'),
+      runOf(types, approvalType, 'approval-061').runId,
     ),
-    name: contractNames.query,
-    arguments: noArguments,
   });
-  expect(queries).toHaveLength(5);
+  expect(inspections).toHaveLength(5);
+  sentNoMessages(requests);
 });
 
-test('[domain-view] the decided list comes from closed runs, with the decision each run reports and no one named for a closed run', async ({
+test('[domain-view] the decided list says how each request settled, who decided it as the receipt records, and why', async ({
   page,
 }) => {
   const { handlers } = domainHandlers(world());
   await open(page, handlers, domain(approvalType));
   await page.getByRole('radio', { name: 'Decided (2)' }).click();
   const list = page.locator('[data-decided-list]');
+  await expect(list).toContainText('Deploy api:41 to production');
+  await expect(list).toContainText('Rejected');
+  await expect(list).toContainText('Nov 20, 20:58 UTC, by dana');
+  await expect(list).toContainText('The image failed its scan');
+  await expect(list).toContainText('Rotate the signing key');
+  await expect(list).toContainText('Approved');
+  await expect(list).toContainText('by sam');
+});
+
+test('[domain-view] a closed run whose state is gone is read from the receipt History recorded', async ({
+  page,
+}) => {
+  const types = world();
+  runOf(types, approvalType, 'approval-058').stateUnavailable = true;
+  const { handlers } = domainHandlers(types);
+  await open(page, handlers, domain(approvalType));
+  await page.getByRole('radio', { name: 'Decided (2)' }).click();
+  const list = page.locator('[data-decided-list]');
   await expect(list).toContainText('approval-058');
   await expect(list).toContainText('Rejected');
-  await expect(list).toContainText('Nov 20, 20:58 UTC');
-  await expect(list).toContainText('approval-057');
-  await expect(list).toContainText('Approved');
-  await expect(list).not.toContainText('by ');
-  await expect(page.locator('main')).toContainText(
-    'search does not say who decided a closed run',
-  );
+  await expect(list).toContainText('by dana');
 });
 
-test('[domain-view] a run whose decision cannot be read is listed and says so, and is never the head', async ({
+test('[domain-view] a request that expired or was withdrawn leaves the queue while its run is open', async ({
   page,
 }) => {
   const types = world();
-  types[0]!.runs[0]!.queryFails = true;
+  runOf(types, approvalType, 'approval-061').status = 'expired';
+  Object.assign(runOf(types, approvalType, 'approval-062'), {
+    status: 'canceled',
+    cancellationReason: 'Superseded by api:43',
+  });
   const { handlers } = domainHandlers(types);
   await open(page, handlers, domain(approvalType));
-  await expect(head(page)).toHaveAttribute('data-head', 'approval-062');
-  await expect(page.locator('main')).toContainText('Not readable');
-  await expect(page.locator('main')).toContainText('approval-061');
+  await expect(head(page)).toHaveAttribute('data-head', 'approval-063');
+  await page.getByRole('radio', { name: 'Decided (4)' }).click();
+  const list = page.locator('[data-decided-list]');
+  await expect(list).toContainText('Expired');
+  await expect(list).toContainText('Canceled');
+  await expect(list).toContainText('Superseded by api:43');
 });
 
-test('[domain-view] a run whose decision is reserved is listed as reserved and is not the head while another run can be decided', async ({
+test('[domain-view] a run that cannot be read is listed and says so, and is never the head', async ({
   page,
 }) => {
   const types = world();
-  types[0]!.runs[0]!.pending = true;
+  runOf(types, approvalType, 'approval-061').inspectFails = true;
+  runOf(types, approvalType, 'approval-062').stateUnavailable = true;
   const { handlers } = domainHandlers(types);
   await open(page, handlers, domain(approvalType));
-  await expect(head(page)).toHaveAttribute('data-head', 'approval-062');
-  await expect(page.locator('.next')).toContainText('Decision reserved');
+  await expect(head(page)).toHaveAttribute('data-head', 'approval-063');
+  await expect(page.locator('.next')).toContainText('Not readable');
+  await expect(page.locator('.next')).toContainText('approval-061');
+  await expect(page.locator('.next')).toContainText('approval-062');
 });
 
-test('[domain-view] when every waiting run has a reserved decision, the head says so and cannot be decided again', async ({
+test('[domain-view] when no waiting run can be read, the head says so and cannot be decided', async ({
   page,
 }) => {
   const types = [{ ...approvals(), runs: approvals().runs.slice(0, 1) }];
-  types[0]!.runs[0]!.pending = true;
+  types[0]!.runs[0]!.stateUnavailable = true;
   const { handlers } = domainHandlers(types);
   const { requests } = await open(page, handlers, domain(approvalType));
   await expect(head(page)).toHaveAttribute('data-head', 'approval-061');
-  await expect(page.locator('[data-decision-reserved]')).toBeVisible();
+  await expect(page.locator('[data-not-readable]')).toBeVisible();
   await expect(approve(page)).toBeDisabled();
   await expect(reject(page)).toBeDisabled();
-  expect(operations(requests, 'workflow.update')).toHaveLength(0);
+  expect(operations(requests, 'approval.decide')).toHaveLength(0);
 });
 
 test('[domain-view] nothing waiting and nothing decided say so with a link to the type in Executions', async ({
@@ -259,194 +262,228 @@ test('[domain-view] nothing waiting and nothing decided say so with a link to th
 // ---------------------------------------------------------------------------------------------
 // The decision
 
-test('[domain-view] Approve sends the decide update with the version the query reported, and the reserved run leaves the head until the application applies it', async ({
-  page,
-}) => {
-  const types = world();
-  const { handlers, control } = domainHandlers(types);
-  const { requests } = await open(page, handlers, domain(approvalType));
-  await approve(page).click();
-  await expect(page.locator('[data-decision-result]')).toContainText(
-    'Approved approval-061. The approve decision was accepted and waits to be applied.',
-  );
-  const [sent] = operations(requests, 'workflow.update');
-  expect(sent?.input).toEqual({
-    execution: execution(
-      'approval-061',
-      runIdOf(types, approvalType, 'approval-061'),
-    ),
-    updateId: expect.stringMatching(/^[0-9a-f-]{36}$/),
-    name: contractNames.decide,
-    arguments: decision(1, 'approved'),
-    waitFor: 'accepted',
-  });
-  expect(operations(requests, 'workflow.update')).toHaveLength(1);
-  expect(operations(requests, 'workflow.signal')).toHaveLength(0);
-  // The lists are read again: the next run is the head and the reserved one waits, marked.
-  await expect(head(page)).toHaveAttribute('data-head', 'approval-062');
-  await expect(page.locator('.next')).toContainText('approval-061');
-  await expect(page.locator('.next')).toContainText('Decision reserved');
-  // The application releases the decision; the run closes. The page follows the head's stream, so
-  // the next frame it hears reads the lists again, and the decided list says you.
-  release(types[0]!.runs[0]!, 'approved');
-  const decided = page.getByRole('radio', { name: /Decided \(3\)/ });
-  await expect(async () => {
-    control.send(itemsFrame(0));
-    await expect(decided).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  await decided.click();
-  await expect(page.locator('[data-decided-list]')).toContainText(
-    'approval-061',
-  );
-  await expect(page.locator('[data-decided-list]')).toContainText('by you');
-});
-
-test('[domain-view] Reject sends the decide update with the rejected decision', async ({
+test('[domain-view] Approve sends approval.decide bound to the revision and action digest the run reported, and the receipt names the reviewer', async ({
   page,
 }) => {
   const types = world();
   const { handlers } = domainHandlers(types);
+  const { requests } = await open(page, handlers, domain(approvalType));
+  const run = runOf(types, approvalType, 'approval-061');
+  await approve(page).click();
+  await expect(result(page)).toContainText(
+    `Approved approval-061. The approve decision was recorded as ${reviewer}.`,
+  );
+  const sent = operations(requests, 'approval.decide');
+  expect(sent).toHaveLength(1);
+  expect(sent[0]?.input).toEqual({
+    execution: execution('approval-061', run.runId),
+    approvalId: 'approval-061',
+    revision: 1,
+    actionDigest: digestOf(run),
+    outcome: 'approved',
+    commandId: expect.stringMatching(uuid),
+  });
+  sentNoMessages(requests);
+  // The lists are read again: the next run is the head, and the decided one names its reviewer.
+  await expect(head(page)).toHaveAttribute('data-head', 'approval-062');
+  await page.getByRole('radio', { name: 'Decided (3)' }).click();
+  const list = page.locator('[data-decided-list]');
+  await expect(list).toContainText('Deploy api:42 to production');
+  await expect(list).toContainText(`by ${reviewer}`);
+});
+
+test('[domain-view] Reject sends approval.decide with the rejected outcome', async ({
+  page,
+}) => {
+  const { handlers } = domainHandlers(world());
   const { requests } = await open(page, handlers, domain(approvalType));
   await reject(page).click();
-  await expect(page.locator('[data-decision-result]')).toContainText(
-    'Rejected approval-061. The reject decision was accepted and waits to be applied.',
+  await expect(result(page)).toContainText(
+    `Rejected approval-061. The reject decision was recorded as ${reviewer}.`,
   );
-  const [sent] = operations(requests, 'workflow.update');
-  expect(sent?.input).toEqual({
-    execution: execution(
-      'approval-061',
-      runIdOf(types, approvalType, 'approval-061'),
-    ),
-    updateId: expect.stringMatching(/^[0-9a-f-]{36}$/),
-    name: contractNames.decide,
-    arguments: decision(1, 'rejected'),
-    waitFor: 'accepted',
+  expect(operations(requests, 'approval.decide')[0]?.input).toMatchObject({
+    approvalId: 'approval-061',
+    outcome: 'rejected',
   });
 });
 
-test('[domain-view] a decision carries the version its run reports, not a fixed one', async ({
+test('[domain-view] a decision carries the revision its run reports, not a fixed one', async ({
   page,
 }) => {
   const types = world();
-  types[1]!.runs[0]!.version = 4;
+  revise(runOf(types, refundType, 'refund-9'));
+  revise(runOf(types, refundType, 'refund-9'));
   const { handlers } = domainHandlers(types);
   const { requests } = await open(page, handlers, domain(refundType));
-  await expect(head(page)).toContainText('4');
+  await expect(head(page)).toContainText('3');
   await approve(page).click();
-  await expect(page.locator('[data-decision-result]')).toContainText(
-    'Approved refund-9.',
-  );
-  expect(operations(requests, 'workflow.update')[0]?.input).toMatchObject({
-    name: contractNames.decide,
-    arguments: decision(4, 'approved'),
+  await expect(result(page)).toContainText('Approved refund-9.');
+  expect(operations(requests, 'approval.decide')[0]?.input).toMatchObject({
+    approvalId: 'refund-9',
+    revision: 3,
   });
 });
 
-test('[domain-view] a decision another person made first is found before anything is sent and says so', async ({
+test('[domain-view] a request someone else decided first is refused as DecisionConflict and says so', async ({
   page,
 }) => {
   const types = world();
   const { handlers } = domainHandlers(types);
   const { requests } = await open(page, handlers, domain(approvalType));
   await expect(approve(page)).toBeEnabled();
-  // Someone else decides while this page is open: the run now answers with their decision.
-  release(types[0]!.runs[0]!, 'approved');
-  await approve(page).click();
-  const result = page.locator('[data-decision-result]');
-  await expect(result).toContainText(
-    'approval-061 was decided by someone else a moment ago, so your approve decision was not sent.',
+  // Someone else decides while this page is open, and the run stays open.
+  decideElsewhere(
+    runOf(types, approvalType, 'approval-061'),
+    'approved',
+    'dana',
+    false,
   );
-  await expect(result.locator('.error-code')).toHaveText('CONFLICT');
-  expect(operations(requests, 'workflow.update')).toHaveLength(0);
+  await approve(page).click();
+  await expect(result(page)).toContainText(
+    'approval-061 was decided by someone else a moment ago, so your approve decision was not recorded.',
+  );
+  await expect(result(page).locator('.error-code')).toHaveText(
+    'DecisionConflict',
+  );
+  expect(operations(requests, 'approval.decide')).toHaveLength(1);
   // The page reads again, and the run is no longer the head.
   await expect(head(page)).toHaveAttribute('data-head', 'approval-062');
 });
 
-test("[domain-view] a decision made against a version that moved meanwhile completes as the workflow's DecisionConflict and says another person decided first, with its code after", async ({
+test('[domain-view] a request revised after it was shown is refused as StaleRevision, and the page offers the new revision', async ({
   page,
 }) => {
   const types = world();
   const { handlers } = domainHandlers(types);
+  const { requests } = await open(page, handlers, domain(approvalType));
+  await expect(head(page)).toContainText('Revision');
+  revise(runOf(types, approvalType, 'approval-061'));
+  await approve(page).click();
+  await expect(result(page)).toContainText(
+    'approval-061 changed after it was shown, so your approve decision was not recorded. Review it again.',
+  );
+  await expect(result(page).locator('.error-code')).toHaveText('StaleRevision');
+  // The page reads again and now holds the new revision; deciding it again is a new command.
+  await expect(head(page).getByText('2', { exact: true })).toBeVisible();
+  await approve(page).click();
+  await expect(result(page)).toContainText('Approved approval-061.');
+  const [first, second] = operations(requests, 'approval.decide').map(
+    (request) => request.input as { revision: number; commandId: string },
+  );
+  expect(first?.revision).toBe(1);
+  expect(second?.revision).toBe(2);
+  expect(second?.commandId).not.toBe(first?.commandId);
+});
+
+for (const [failureType, text] of [
+  [
+    'ExpiredDecision',
+    'approval-061 expired before your approve decision arrived, so it was not recorded.',
+  ],
+  [
+    'ApprovalCanceled',
+    'approval-061 was withdrawn, so your approve decision was not recorded.',
+  ],
+  [
+    'ApprovalClosed',
+    'approval-061 has closed, so your approve decision was not recorded.',
+  ],
+  [
+    'InvalidDecision',
+    'The workflow refused the approve decision for approval-061, so it was not recorded.',
+  ],
+] as const)
+  test(`[domain-view] a decision refused as ${failureType} says why, with the failure type after`, async ({
+    page,
+  }) => {
+    const { handlers } = domainHandlers(world());
+    await open(
+      page,
+      { ...handlers, 'approval.decide': () => refusal(failureType) },
+      domain(approvalType),
+    );
+    await approve(page).click();
+    await expect(result(page)).toContainText(text);
+    await expect(result(page)).not.toContainText('decided by someone else');
+    await expect(result(page).locator('.error-code')).toHaveText(failureType);
+  });
+
+test('[domain-view] a decision the host refuses for the reviewer says so and was not sent', async ({
+  page,
+}) => {
+  const { handlers } = domainHandlers(world());
+  for (const [answer, text, code] of [
+    [
+      failure('FORBIDDEN', 'You may not decide this approval.'),
+      'You may not decide approval-061, so the approve decision was not sent.',
+      'FORBIDDEN',
+    ],
+    [
+      {
+        error: {
+          code: 'UNAUTHENTICATED',
+          message: 'Sign in to decide.',
+          retry: 'do-not-retry',
+          outcome: 'not-dispatched',
+        },
+      } as StubAnswer,
+      'The approve decision for approval-061 needs a signed-in reviewer, so it was not sent.',
+      'UNAUTHENTICATED',
+    ],
+  ] as const) {
+    await open(
+      page,
+      { ...handlers, 'approval.decide': () => answer },
+      domain(approvalType),
+    );
+    await approve(page).click();
+    await expect(result(page)).toContainText(text);
+    await expect(result(page).locator('.error-code')).toHaveText(code);
+  }
+});
+
+test('[domain-view] a decision whose outcome is unknown may be sent again: it is the same command, and the original receipt answers it', async ({
+  page,
+}) => {
+  const types = world();
+  const { handlers } = domainHandlers(types);
+  let answers = 0;
   const { requests } = await open(
     page,
     {
       ...handlers,
-      // The version moves between the page's read and the update: the stub's validator refuses it.
-      'workflow.update': (input, ...rest) => {
-        types[0]!.runs[0]!.version = 2;
-        return (handlers['workflow.update'] as (...all: unknown[]) => never)(
-          input,
-          ...rest,
-        );
+      // The first send is recorded, but its answer is lost on the way back.
+      'approval.decide': async (input) => {
+        answers += 1;
+        const answer = await handlers['approval.decide']!(input);
+        return answers === 1
+          ? {
+              error: {
+                code: 'UNKNOWN_OUTCOME',
+                message: 'The connection dropped.',
+                retry: 'do-not-retry',
+                outcome: 'unknown',
+              },
+            }
+          : answer;
       },
     },
     domain(approvalType),
   );
   await approve(page).click();
-  const result = page.locator('[data-decision-result]');
-  await expect(result).toContainText(
-    'approval-061 was decided by someone else a moment ago, so your approve decision was not applied.',
+  await expect(result(page)).toContainText(
+    'It is not known whether the approve decision for approval-061 was recorded. Sending it again is safe',
   );
-  await expect(result.locator('.error-code')).toHaveText('DecisionConflict');
-  const [sent] = operations(requests, 'workflow.update');
-  expect(sent?.input).toMatchObject({ arguments: decision(1, 'approved') });
-  expect(operations(requests, 'workflow.update')).toHaveLength(1);
-  // The page reads again and now holds the version that moved.
-  await expect(head(page)).toContainText('2');
-  await expect(approve(page)).toBeEnabled();
+  await expect(result(page).locator('.error-code')).toHaveText(
+    'UNKNOWN_OUTCOME',
+  );
+  // The page reads again: the stub recorded the decision, so the run has left the queue. Nothing
+  // else is sent for it.
+  await expect(head(page)).toHaveAttribute('data-head', 'approval-062');
+  expect(operations(requests, 'approval.decide')).toHaveLength(1);
 });
 
-test('[domain-view] an update the workflow refuses for another reason says it was not applied, with the failure type after', async ({
-  page,
-}) => {
-  const types = world();
-  const { handlers } = domainHandlers(types);
-  await open(
-    page,
-    {
-      ...handlers,
-      'workflow.update': () =>
-        refusedUpdate(
-          {
-            workflowId: 'approval-061',
-            runId: runIdOf(types, approvalType, 'approval-061'),
-          },
-          'ExpiredDecision',
-        ),
-    },
-    domain(approvalType),
-  );
-  await approve(page).click();
-  const result = page.locator('[data-decision-result]');
-  await expect(result).toContainText(
-    'The workflow refused the approve decision for approval-061, so it was not applied.',
-  );
-  await expect(result).not.toContainText('decided by someone else');
-  await expect(result.locator('.error-code')).toHaveText('ExpiredDecision');
-});
-
-test('[domain-view] a send refused because the run closed meanwhile says another person decided first, with its code after', async ({
-  page,
-}) => {
-  const { handlers } = domainHandlers(world());
-  const { requests } = await open(
-    page,
-    {
-      ...handlers,
-      'workflow.update': () => failure('CONFLICT', 'The run already closed.'),
-    },
-    domain(approvalType),
-  );
-  await approve(page).click();
-  const result = page.locator('[data-decision-result]');
-  await expect(result).toContainText(
-    'approval-061 was decided by someone else a moment ago, so your approve decision was not sent.',
-  );
-  await expect(result.locator('.error-code')).toHaveText('CONFLICT');
-  expect(operations(requests, 'workflow.update')).toHaveLength(1);
-});
-
-test('[domain-view] a decision that fails says it was not sent and may be tried again, and an unknown outcome is never sent again', async ({
+test('[domain-view] a decision that fails before it is sent may be tried again under the same command ID', async ({
   page,
 }) => {
   const { handlers } = domainHandlers(world());
@@ -455,37 +492,27 @@ test('[domain-view] a decision that fails says it was not sent and may be tried 
     page,
     {
       ...handlers,
-      'workflow.update': () => {
+      'approval.decide': (input) => {
         answers += 1;
         return answers === 1
           ? failure('UNAVAILABLE', 'Temporal is down.')
-          : {
-              error: {
-                code: 'UNKNOWN_OUTCOME',
-                message: 'The connection dropped.',
-                retry: 'do-not-retry',
-                outcome: 'unknown',
-              },
-            };
+          : handlers['approval.decide']!(input);
       },
     },
     domain(approvalType),
   );
   await approve(page).click();
-  const result = page.locator('[data-decision-result]');
-  await expect(result).toContainText(
+  await expect(result(page)).toContainText(
     'The approve decision for approval-061 was not sent. Try again.',
   );
-  await expect(result.locator('.error-code')).toHaveText('UNAVAILABLE');
+  await expect(result(page).locator('.error-code')).toHaveText('UNAVAILABLE');
   await expect(approve(page)).toBeEnabled();
   await approve(page).click();
-  await expect(result).toContainText(
-    'It is not known whether the approve decision for approval-061 was sent.',
+  await expect(result(page)).toContainText('Approved approval-061.');
+  const [first, second] = operations(requests, 'approval.decide').map(
+    (request) => (request.input as { commandId: string }).commandId,
   );
-  await expect(result.locator('.error-code')).toHaveText('UNKNOWN_OUTCOME');
-  await expect(approve(page)).toBeDisabled();
-  await expect(reject(page)).toBeDisabled();
-  expect(operations(requests, 'workflow.update')).toHaveLength(2);
+  expect(second).toBe(first);
 });
 
 test('[domain-view] a decision held back by a capability result renders its reason and sends nothing', async ({
@@ -497,7 +524,7 @@ test('[domain-view] a decision held back by a capability result renders its reas
     {
       ...handlers,
       'connection.capabilities': capabilities({
-        'workflow.update': 'forbidden',
+        'approval.decide': 'forbidden',
       }),
     },
     domain(approvalType),
@@ -507,7 +534,17 @@ test('[domain-view] a decision held back by a capability result renders its reas
   ).toBeVisible();
   await expect(approve(page)).toBeDisabled();
   await expect(reject(page)).toBeDisabled();
-  expect(operations(requests, 'workflow.update')).toHaveLength(0);
+  expect(operations(requests, 'approval.decide')).toHaveLength(0);
+  // The capability check asks about a decision the operation would accept.
+  const [check] = operations(requests, 'connection.capabilities').map(
+    (request) =>
+      (request.input as { checks: { operation: string; input: unknown }[] })
+        .checks[0],
+  );
+  expect(check).toMatchObject({
+    operation: 'approval.decide',
+    input: { approvalId: 'approval-061', revision: 1, outcome: 'approved' },
+  });
 });
 
 test('[domain-view] on a plan-required host a decision is held, since the decision has no plan, and nothing is sent', async ({
@@ -527,7 +564,7 @@ test('[domain-view] on a plan-required host a decision is held, since the decisi
   ).toBeVisible();
   await expect(approve(page)).toBeDisabled();
   await expect(reject(page)).toBeDisabled();
-  expect(operations(requests, 'workflow.update')).toHaveLength(0);
+  expect(operations(requests, 'approval.decide')).toHaveLength(0);
   expect(operations(requests, 'plan.prepare')).toHaveLength(0);
 });
 
@@ -548,7 +585,7 @@ test('[domain-view] the lists update from workflow-stream.poll without a reload'
   expect(operations(requests, 'workflow-stream.poll')[0]?.input).toEqual({
     execution: execution(
       'approval-061',
-      runIdOf(types, approvalType, 'approval-061'),
+      runOf(types, approvalType, 'approval-061').runId,
     ),
     topics: [],
     offset: 0,
@@ -560,7 +597,7 @@ test('[domain-view] the lists update from workflow-stream.poll without a reload'
     (window as unknown as { __kept: boolean }).__kept = true;
   });
   // Another person decides the head, and the stream says something changed.
-  release(types[0]!.runs[0]!, 'approved');
+  decideElsewhere(types[0]!.runs[0]!, 'approved');
   control.send(itemsFrame(0));
   await expect(head(page)).toHaveAttribute('data-head', 'approval-062');
   await expect(
@@ -626,20 +663,20 @@ test('[domain-view] a workflow type with no registered contract has no domain vi
   page,
 }) => {
   const { handlers } = domainHandlers(world());
-  const { requests } = await open(page, handlers, domain('shipmentWorkflow'));
+  const { requests } = await open(page, handlers, domain(unregistered().name));
   const state = page.locator('[data-no-registered-contract]');
   await expect(state).toContainText('No domain view for this workflow type');
   await expect(state).toContainText('message contract is not registered');
   await expect(state.getByRole('link')).toHaveAttribute(
     'href',
-    `${base}/executions?query=${encodeURIComponent("WorkflowType = 'shipmentWorkflow'")}`,
+    `${base}/executions?query=${encodeURIComponent(`WorkflowType = '${unregistered().name}'`)}`,
   );
   await expect(approve(page)).toHaveCount(0);
   expect(operations(requests, 'workflow.search')).toHaveLength(0);
-  expect(operations(requests, 'workflow.query')).toHaveLength(0);
+  expect(operations(requests, 'approval.inspect')).toHaveLength(0);
 });
 
-test('[domain-view] a type whose contract lacks the decide update, a type that names approve and reject instead, and a host with no manifest, have no domain view either', async ({
+test('[domain-view] a type that registers only the state Query, a type with the version-1 sample names, and a host with no manifest, have no domain view either', async ({
   page,
 }) => {
   const incomplete = [{ ...approvals(), complete: false }];
@@ -647,8 +684,7 @@ test('[domain-view] a type whose contract lacks the decide update, a type that n
   const { requests } = await open(page, handlers, domain(approvalType));
   await expect(page.locator('[data-no-registered-contract]')).toBeVisible();
   expect(operations(requests, 'workflow.search')).toHaveLength(0);
-  // Nothing in the repository declares a pair of `approve` and `reject` handlers, so a type that
-  // names only those is not a registered contract.
+  // The version-1 sample's `decision` Query and `decide` Update are not the approval protocol.
   const named = domainHandlers(world());
   await open(
     page,
@@ -668,9 +704,8 @@ test('[domain-view] a type whose contract lacks the decide update, a type that n
               protocolVersion: '1',
               startSchema: { type: 'object' },
               messages: [
-                decisionMessages[0]!,
-                { kind: 'signal' as const, name: 'approve', inputSchema: {} },
-                { kind: 'signal' as const, name: 'reject', inputSchema: {} },
+                { ...decisionMessages[0]!, name: 'decision' },
+                { ...decisionMessages[1]!, name: 'decide' },
               ],
             },
           ],
@@ -680,7 +715,7 @@ test('[domain-view] a type whose contract lacks the decide update, a type that n
     domain(approvalType),
   );
   await expect(page.locator('[data-no-registered-contract]')).toBeVisible();
-  // A `decide` update that takes no version and decision is not the contract either.
+  // The reserved decide name on a Signal is not the contract either.
   await open(
     page,
     {
@@ -701,10 +736,9 @@ test('[domain-view] a type whose contract lacks the decide update, a type that n
               messages: [
                 decisionMessages[0]!,
                 {
-                  kind: 'update' as const,
+                  kind: 'signal' as const,
                   name: contractNames.decide,
-                  inputSchema: { type: 'array', items: [] },
-                  outputSchema: { type: 'string' },
+                  inputSchema: {},
                 },
               ],
             },

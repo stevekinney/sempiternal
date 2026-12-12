@@ -4,13 +4,16 @@
       "test": "[domain-view] has no layout problems"
     },
     "domain-view#a-decision-another-person-made-first": {
-      "test": "[domain-view] a decision another person made first is found before anything is sent and says so"
+      "test": "[domain-view] a request someone else decided first is refused as DecisionConflict and says so"
+    },
+    "domain-view#a-request-revised-after-it-was-shown": {
+      "test": "[domain-view] a request revised after it was shown is refused as StaleRevision, and the page offers the new revision"
     },
     "domain-view#a-workflow-type-with-no-registered-contract-which": {
       "test": "[domain-view] a workflow type with no registered contract has no domain view and links to its runs in Executions"
     },
     "domain-view#head-of-queue": {
-      "test": "[domain-view] the head of the queue shows the item that has waited longest and its decision"
+      "test": "[domain-view] the head of the queue shows the request that has waited longest: its action, revision, requester, expiry and history"
     }
   }
 }

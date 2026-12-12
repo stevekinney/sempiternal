@@ -5,13 +5,12 @@ import {
   decidedQuery,
   isWaiting,
   itemOf,
-  noArguments,
   statusWord,
   waitingQuery,
   type DomainItem,
 } from '../lib/domain-items.js';
 import {
-  queryWorkflow,
+  inspectApproval,
   searchWorkflows,
   type WorkflowSummary,
 } from '../operations.js';
@@ -43,15 +42,16 @@ const errorOf = (cause: unknown): OperationError =>
 
 /**
  * The runs of one workflow type: `workflow.search` names the open ones and the closed ones, and
- * `workflow.query` reads each run's decision with the contract's query. A run whose query could
- * not be read is still listed and says so. A read again keeps the lists it had until the new ones
+ * `approval.inspect` reads each run's approval request and its audit trail. A run that could not
+ * be read is still listed and says so. A read again keeps the lists it had until the new ones
  * arrive, so a live update never blanks the page.
  */
 export function createDomainItems(options: {
   transport: () => OperationTransport;
   namespace: () => string | undefined;
   workflowType: () => string;
-  query: () => string | undefined;
+  /** Whether the type registers the approval contract; nothing is read until it does. */
+  registered: () => boolean;
 }) {
   let state = $state.raw<ItemsState>({ state: 'loading' });
   let controller: AbortController | undefined;
@@ -67,13 +67,12 @@ export function createDomainItems(options: {
       loadedFor = key;
       state = { state: 'loading' };
     }
-    const queryName = options.query();
     controller?.abort();
     const mine = ++generation;
     const mineController = new AbortController();
     controller = mineController;
     const { signal } = mineController;
-    if (namespace === undefined || queryName === undefined) return;
+    if (namespace === undefined || !options.registered()) return;
     const transport = options.transport();
     try {
       const search = (query: string) =>
@@ -106,23 +105,17 @@ export function createDomainItems(options: {
             run.startTime === undefined
               ? undefined
               : Number(run.startTime.seconds) * 1000;
-          let answer;
+          let inspection;
           try {
-            answer = (
-              await transport.execute(
-                queryWorkflow,
-                {
-                  execution: run.execution,
-                  name: queryName,
-                  arguments: noArguments,
-                },
-                { signal },
-              )
-            ).result;
+            inspection = await transport.execute(
+              inspectApproval,
+              { execution: run.execution },
+              { signal },
+            );
           } catch {
             if (signal.aborted) return;
           }
-          items[index] = itemOf(run.execution, answer, {
+          items[index] = itemOf(run.execution, inspection, {
             closed: entry.closed,
             status: statusWord(run.status),
             closeTime,

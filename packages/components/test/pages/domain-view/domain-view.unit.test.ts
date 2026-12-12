@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'vitest';
+import { approvalMessageNames } from 'sempiternal-web';
+import type { ApprovalInspection, ApprovalState } from 'sempiternal-web';
 import {
   contractOf,
   contractNames,
 } from '../../../src/pages/domain-view/lib/contract.js';
 import {
   ageText,
+  auditText,
   byAge,
   decidedQuery,
   isWaiting,
@@ -16,10 +19,6 @@ import {
 import type { DomainItem } from '../../../src/pages/domain-view/lib/domain-items.js';
 import type { DeclaredWorkflow } from '../../../src/pages/domain-view/operations.js';
 
-const payload = (value: unknown) => ({
-  metadata: { encoding: btoa('json/plain') },
-  data: btoa(JSON.stringify(value)),
-});
 const run = (workflowId: string) =>
   ({
     kind: 'workflow-execution',
@@ -29,109 +28,106 @@ const run = (workflowId: string) =>
     runId: '00000000-0000-4000-8000-000000000001',
   }) as never;
 const open = { closed: false, status: '', closeTime: undefined };
+const digest = 'c'.repeat(64);
 
-// The messages `approvalWorkflow` declares, as `application.describe` lists them.
+// The messages `approvalWorkflowMessages` declares, as `application.describe` lists them.
 const query = {
   kind: 'query',
-  name: 'decision',
+  name: approvalMessageNames.state,
   inputSchema: { type: 'array', items: [], maxItems: 0 },
-  outputSchema: {
-    type: 'object',
-    properties: {
-      version: { type: 'integer' },
-      pending: { type: 'boolean' },
-      decision: { type: 'string', enum: ['approved', 'rejected'] },
-    },
-    required: ['version', 'pending'],
-  },
+  outputSchema: { type: 'object' },
 };
 const decide = {
   kind: 'update',
-  name: 'decide',
-  inputSchema: {
-    type: 'array',
-    items: [
-      {
-        type: 'object',
-        properties: {
-          version: { type: 'integer' },
-          decision: { type: 'string', enum: ['approved', 'rejected'] },
-        },
-        required: ['version', 'decision'],
-      },
-    ],
-  },
-  outputSchema: { type: 'string', enum: ['approved', 'rejected'] },
+  name: approvalMessageNames.decide,
+  inputSchema: { type: 'array', items: [{ type: 'object' }] },
+  outputSchema: { type: 'object' },
 };
-const declared = (messages: object[], workflowType = 'approvalWorkflow') =>
+const declared = (messages: object[], workflowType = 'deploymentApproval') =>
   ({
     namespace: 'default',
     workflowType,
     messages,
   }) as never as DeclaredWorkflow;
 
+const request: ApprovalState = {
+  protocolVersion: '1',
+  approvalId: 'deploy-api-42',
+  revision: 2,
+  actionDigest: digest,
+  action: {
+    operation: 'deployment.apply',
+    target: 'service/api',
+    version: '1',
+    summary: 'Deploy api:42',
+  },
+  requestedBy: 'requester',
+  expiresAt: Date.parse('2026-11-21T09:00:00Z'),
+  status: 'open',
+};
+const receipt = {
+  approvalId: 'deploy-api-42',
+  revision: 2,
+  actionDigest: digest,
+  outcome: 'approved' as const,
+  commandId: 'command-1',
+  commandDigest: 'd'.repeat(64),
+  reviewer: 'alice',
+  reason: 'Looks right',
+  decidedAt: 5_000,
+};
+const inspection = (
+  state: ApprovalInspection['state'],
+  audit: ApprovalInspection['audit'] = [],
+): ApprovalInspection => ({
+  execution: run('a-1'),
+  state,
+  audit,
+  historyComplete: true,
+});
+
 describe('the registered contract', () => {
   const all = [query, decide];
-  test('names the decision query and the versioned decide update', () => {
-    expect(contractOf([declared(all)], 'default', 'approvalWorkflow')).toEqual({
-      query: contractNames.query,
+  test('names the approval state Query and decide Update', () => {
+    expect(
+      contractOf([declared(all)], 'default', 'deploymentApproval'),
+    ).toEqual({
+      query: contractNames.state,
       decide: contractNames.decide,
     });
   });
   test('a type the manifest does not declare has none, and neither has one in another namespace', () => {
     expect(contractOf([declared(all)], 'default', 'refund')).toBeUndefined();
     expect(
-      contractOf([declared(all)], 'other', 'approvalWorkflow'),
+      contractOf([declared(all)], 'other', 'deploymentApproval'),
     ).toBeUndefined();
   });
-  test('a declaration missing the query or the update has none', () => {
+  test('a declaration missing the Query or the Update has none', () => {
     expect(
-      contractOf([declared([decide])], 'default', 'approvalWorkflow'),
+      contractOf([declared([decide])], 'default', 'deploymentApproval'),
     ).toBeUndefined();
     expect(
-      contractOf([declared([query])], 'default', 'approvalWorkflow'),
+      contractOf([declared([query])], 'default', 'deploymentApproval'),
     ).toBeUndefined();
   });
-  test('the old approve and reject handlers are not a contract', () => {
+  test('the version-1 sample, and a decide that is a Signal, are not the contract', () => {
     expect(
       contractOf(
         [
           declared([
-            query,
-            { kind: 'signal', name: 'approve', inputSchema: {} },
-            { kind: 'signal', name: 'reject', inputSchema: {} },
+            { ...query, name: 'decision' },
+            { ...decide, name: 'decide' },
           ]),
         ],
         'default',
-        'approvalWorkflow',
+        'deploymentApproval',
       ),
     ).toBeUndefined();
-  });
-  test('a decide that is a signal, or takes no version and decision, does not count', () => {
     expect(
       contractOf(
         [declared([query, { ...decide, kind: 'signal' }])],
         'default',
-        'approvalWorkflow',
-      ),
-    ).toBeUndefined();
-    expect(
-      contractOf(
-        [
-          declared([
-            query,
-            { ...decide, inputSchema: { type: 'array', items: [] } },
-          ]),
-        ],
-        'default',
-        'approvalWorkflow',
-      ),
-    ).toBeUndefined();
-    expect(
-      contractOf(
-        [declared([{ ...query, outputSchema: { type: 'object' } }, decide])],
-        'default',
-        'approvalWorkflow',
+        'deploymentApproval',
       ),
     ).toBeUndefined();
   });
@@ -153,60 +149,135 @@ describe('the Visibility queries', () => {
 });
 
 describe('an item', () => {
-  test('is read from the answer of the contract query', () => {
-    const item = itemOf(run('a-1'), [payload({ version: 3, pending: false })], {
-      ...open,
-      startTime: 1000,
-    });
+  test('is read from the open request: its action, revision, requester and expiry', () => {
+    const item = itemOf(
+      run('a-1'),
+      inspection({ state: 'available', value: request }),
+      { ...open, startTime: 1000 },
+    );
     expect(item).toMatchObject({
       id: 'a-1',
       readable: true,
-      summary: 'a-1',
-      version: 3,
-      pending: false,
-      facts: [{ term: 'Version', definition: '3' }],
+      summary: 'Deploy api:42',
+      status: 'open',
+      binding: {
+        approvalId: 'deploy-api-42',
+        revision: 2,
+        actionDigest: digest,
+      },
       waitingSince: 1000,
+      expiresAt: request.expiresAt,
       outcome: undefined,
     });
+    expect(item.facts).toEqual([
+      { term: 'Operation', definition: 'deployment.apply' },
+      { term: 'Target', definition: 'service/api' },
+      { term: 'Revision', definition: '2' },
+      { term: 'Requested by', definition: 'requester' },
+      { term: 'Expires', definition: 'Nov 21, 09:00 UTC' },
+    ]);
     expect(isWaiting(item)).toBe(true);
   });
-  test('whose answer is not a version, a pending flag and an optional decision is unreadable, and names itself by its id', () => {
-    for (const answer of [
+  test('without a summary is named by its operation and target', () => {
+    const { summary: _summary, ...action } = request.action;
+    const item = itemOf(
+      run('a-1'),
+      inspection({ state: 'available', value: { ...request, action } }),
+      open,
+    );
+    expect(item.summary).toBe('deployment.apply on service/api');
+  });
+  test('that could not be read is unreadable, names itself by its id and still waits', () => {
+    for (const read of [
       undefined,
-      [],
-      [payload('text')],
-      [payload({ pending: false })],
-      [payload({ version: 0, pending: false })],
-      [payload({ version: 1, pending: 'no' })],
-      [payload({ version: 1, pending: false, decision: 'maybe' })],
+      inspection({ state: 'unavailable', code: 'UNAVAILABLE' }),
     ]) {
-      const item = itemOf(run('a-2'), answer as never, open);
-      expect(item.readable).toBe(false);
-      expect(item.summary).toBe('a-2');
+      const item = itemOf(run('a-2'), read, open);
+      expect(item).toMatchObject({
+        readable: false,
+        summary: 'a-2',
+        binding: undefined,
+      });
+      expect(isWaiting(item)).toBe(true);
     }
   });
-  test('with a decision is decided even while its run is open, and a closed run takes the word for how it closed', () => {
+  test('that was decided leaves the queue while its run is open, with the reviewer and reason of its receipt', () => {
     const decided = itemOf(
       run('a-3'),
-      [payload({ version: 2, pending: false, decision: 'approved' })],
+      inspection({
+        state: 'available',
+        value: { ...request, status: 'decided', decision: receipt },
+      }),
       open,
     );
-    expect(decided).toMatchObject({ outcome: 'Approved' });
+    expect(decided).toMatchObject({
+      status: 'decided',
+      outcome: 'Approved',
+      reviewer: 'alice',
+      reason: 'Looks right',
+      commandId: 'command-1',
+      decidedAt: 5_000,
+      binding: undefined,
+    });
     expect(isWaiting(decided)).toBe(false);
-    const reserved = itemOf(
+  });
+  test('of a closed run whose state is gone is read from the receipt History recorded', () => {
+    const closed = itemOf(
+      run('a-4'),
+      inspection({ state: 'unavailable', code: 'UNAVAILABLE' }, [
+        {
+          kind: 'decision-completed',
+          eventId: '10',
+          updateId: 'command-1.' + 'd'.repeat(64),
+          receipt: { ...receipt, outcome: 'rejected' },
+        },
+      ]),
+      { closed: true, status: 'Completed', closeTime: 9_000 },
+    );
+    expect(closed).toMatchObject({
+      readable: true,
+      status: 'decided',
+      outcome: 'Rejected',
+      reviewer: 'alice',
+      decidedAt: 5_000,
+    });
+    expect(isWaiting(closed)).toBe(false);
+  });
+  test('that expired or was withdrawn says so, and a closed run with nothing readable takes the word for how it closed', () => {
+    const expired = itemOf(
       run('a-5'),
-      [payload({ version: 1, pending: true })],
+      inspection({
+        state: 'available',
+        value: { ...request, status: 'expired', closedAt: 7_000 },
+      }),
       open,
     );
-    expect(reserved).toMatchObject({ pending: true, outcome: undefined });
-    expect(isWaiting(reserved)).toBe(true);
-    const closed = itemOf(run('a-4'), undefined, {
+    expect(expired).toMatchObject({ outcome: 'Expired', decidedAt: 7_000 });
+    expect(isWaiting(expired)).toBe(false);
+    const withdrawn = itemOf(
+      run('a-6'),
+      inspection({
+        state: 'available',
+        value: {
+          ...request,
+          status: 'canceled',
+          cancellationReason: 'Superseded',
+        },
+      }),
+      { closed: true, status: 'Completed', closeTime: 8_000 },
+    );
+    expect(withdrawn).toMatchObject({
+      outcome: 'Canceled',
+      reason: 'Superseded',
+      decidedAt: 8_000,
+    });
+    const timedOut = itemOf(run('a-7'), undefined, {
       closed: true,
       status: 'Timed out',
       closeTime: 5,
     });
-    expect(closed).toMatchObject({ outcome: 'Timed out', decidedAt: 5 });
-    expect(isWaiting(closed)).toBe(false);
+    expect(timedOut).toMatchObject({ outcome: 'Timed out', decidedAt: 5 });
+    expect(isWaiting(timedOut)).toBe(false);
   });
   test('is ordered oldest first, with an item that says nothing about its age last', () => {
     const at = (waitingSince: number | undefined) =>
@@ -218,6 +289,39 @@ describe('an item', () => {
 });
 
 describe('words', () => {
+  test('an audit entry says what happened and who did it', () => {
+    expect(
+      auditText({
+        kind: 'requested',
+        eventId: '1',
+        principal: { type: 'identity', name: 'requester' },
+      }),
+    ).toBe('Requested by requester');
+    expect(
+      auditText({
+        kind: 'decision-completed',
+        eventId: '10',
+        receipt,
+      }),
+    ).toBe('Approved by alice, recorded');
+    expect(
+      auditText({
+        kind: 'decision-completed',
+        eventId: '11',
+        failureType: 'StaleRevision',
+      }),
+    ).toBe('Decision refused: StaleRevision');
+    expect(auditText({ kind: 'cancellation-requested', eventId: '12' })).toBe(
+      'Cancellation requested',
+    );
+    expect(
+      auditText({
+        kind: 'closed',
+        eventId: '13',
+        eventType: 'workflow-execution-timed-out',
+      }),
+    ).toBe('Run timed out');
+  });
   test('an age is said in minutes, then hours', () => {
     const now = Date.parse('2026-11-20T21:45:00Z');
     expect(ageText(now - 20_000, now)).toBe('under a minute');
