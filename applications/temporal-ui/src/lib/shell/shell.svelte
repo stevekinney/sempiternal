@@ -1,12 +1,10 @@
 <script lang="ts">
-  import { Button, Drawer } from '@lostgradient/cinder';
+  import { Button, Drawer, Link } from '@lostgradient/cinder';
   import type { Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { reviewPanel } from '@temporal-toolkit/components';
   import '@temporal-toolkit/components/page-layout.css';
   import type { ConnectionProfile } from '#lib/server/profiles.js';
-  import { isProductPath } from '../product/content.js';
-  import ProductNavigation from '../product/product-navigation.svelte';
   import Navigation from './navigation.svelte';
   import { buildNavigation, phoneNavigationLabel } from './navigation-model.js';
   import ScopeSwitcher from './scope-switcher.svelte';
@@ -159,15 +157,55 @@
       {@render children()}
     </main>
   </div>
-  <!-- The product pages draw these links above their content; every other page has them here. -->
-  {#if !isProductPath(pathname)}
-    <footer>
-      <ProductNavigation {pathname} placement="footer" />
-    </footer>
-  {/if}
+  <footer>
+    <nav aria-label="Sempiternal documentation">
+      <ul>
+        <li>
+          <Link
+            href="https://github.com/stevekinney/sempiternal/blob/main/documentation/native-quickstart.md"
+            underline="always"
+            touchTarget
+          >
+            Quickstart
+          </Link>
+        </li>
+        <li>
+          <Link
+            href="https://github.com/stevekinney/sempiternal/blob/main/documentation/operator-reference.md"
+            underline="always"
+            touchTarget
+          >
+            Operator reference
+          </Link>
+        </li>
+        <li>
+          <Link
+            href="https://github.com/stevekinney/sempiternal/blob/main/documentation/release-notes.md"
+            underline="always"
+            touchTarget
+          >
+            Release notes
+          </Link>
+        </li>
+      </ul>
+    </nav>
+  </footer>
 </div>
 
 <style>
+  footer {
+    border-block-start: var(--cinder-border-width) solid
+      var(--cinder-border-muted);
+    font-size: var(--cinder-text-sm);
+  }
+  footer ul {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--cinder-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
   .shell {
     container: app-shell / inline-size;
     max-inline-size: 1320px;

@@ -64,6 +64,41 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test('[shell] the footer links directly to the open-source guides and release notes', async ({
+  page,
+}) => {
+  await visit(page, `${base}/settings`);
+  const footer = page.getByRole('contentinfo');
+  const links = footer.getByRole('link');
+  await expect(links).toHaveText([
+    'Quickstart',
+    'Operator reference',
+    'Release notes',
+  ]);
+  const documentation =
+    'https://github.com/stevekinney/sempiternal/blob/main/documentation';
+  for (const [index, file] of [
+    'native-quickstart.md',
+    'operator-reference.md',
+    'release-notes.md',
+  ].entries()) {
+    await expect(links.nth(index)).toHaveAttribute(
+      'href',
+      `${documentation}/${file}`,
+    );
+  }
+
+  for (const retiredPage of [
+    '/product',
+    '/product/pricing',
+    '/product/get-started',
+    '/product/documentation',
+    '/product/changelog',
+  ]) {
+    expect((await visit(page, retiredPage))?.status(), retiredPage).toBe(404);
+  }
+});
+
 test.describe('1280 px', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
   test('[shell] the SideNavigation lists only the pages of the namespace the person is in', async ({
