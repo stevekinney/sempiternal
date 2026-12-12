@@ -80,6 +80,8 @@ const flagDescriptions: Record<string, string> = {
   'ui-codec-endpoint':
     'Base URL of a trusted Codec Server for the Temporal UI.',
   'oidc-config': 'OIDC provider settings YAML for the standalone Temporal UI.',
+  'public-origin':
+    'https origin that browsers reach the standalone Temporal UI at through ingress. Default its loopback URL.',
   'mcp-temporal-token-file':
     'Separate upstream JWT file for the embedded MCP listener.',
   'ui-oidc-config': 'OIDC provider settings YAML for the Temporal UI.',

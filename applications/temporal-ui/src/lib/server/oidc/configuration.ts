@@ -1,6 +1,8 @@
 // The OIDC provider settings file, read with the rules the toolkit's earlier Go UI server used, so a
 // file that worked with it works here and one it refused is refused: a regular file of at most 64 KiB, an `https` provider (or loopback `http`), no
 // credentials or fragment in a URL, a client ID, and a callback that can only be this app's own.
+// The callback is the application's public origin followed by `/auth/sso/callback`: the loopback
+// address it listens on, or the `https` address a browser reaches it at through ingress.
 
 import { open } from 'node:fs/promises';
 import { isIP } from 'node:net';
@@ -17,7 +19,7 @@ export type OidcConfiguration = {
   clientSecret?: string;
   /** Always begins with `openid`. */
   scopes: string[];
-  /** `http://127.0.0.1:<port>/auth/sso/callback`. */
+  /** The application's public origin followed by `/auth/sso/callback`. */
   callbackUrl: string;
   /** Extra query parameters for the authorization request. */
   options: Record<string, string>;
@@ -69,6 +71,18 @@ export function secureHttpUrl(
   );
 }
 
+/**
+ * The origin a browser reaches the application at, or `undefined` when it cannot carry a sign-in callback:
+ * it must be `https`, or `http` to a literal loopback address, with no path, query or fragment.
+ */
+export function publicOrigin(raw: string): string | undefined {
+  if (!secureHttpUrl(raw, true)) return undefined;
+  const url = new URL(raw);
+  if (url.pathname !== '/' || url.search !== '' || raw.includes('?'))
+    return undefined;
+  return url.origin;
+}
+
 async function readBoundedFile(path: string): Promise<string> {
   const unreadable = () =>
     new Error('Could not read the Temporal UI OIDC configuration file.');
@@ -91,11 +105,16 @@ async function readBoundedFile(path: string): Promise<string> {
   }
 }
 
-/** Reads and checks the OIDC file for an app listening on `port`. */
+/** Reads and checks the OIDC file for an application that browsers reach at `origin`. */
 export async function loadOidcConfiguration(
   path: string,
-  port: number,
+  origin: string,
 ): Promise<OidcConfiguration> {
+  const applicationOrigin = publicOrigin(origin);
+  if (applicationOrigin === undefined)
+    throw new Error(
+      'Temporal UI OIDC needs an https origin, or http on a loopback address, with no path.',
+    );
   const text = await readBoundedFile(path);
   let parsed: z.output<typeof fileSchema>;
   try {
@@ -113,7 +132,7 @@ export async function loadOidcConfiguration(
     !secureHttpUrl(parsed.issuerUrl, providerUrl.startsWith('http://'))
   )
     throw new Error('Invalid Temporal UI OIDC issuer URL.');
-  const callbackUrl = `http://127.0.0.1:${port}${callbackPath}`;
+  const callbackUrl = `${applicationOrigin}${callbackPath}`;
   if (
     parsed.callbackUrl !== undefined &&
     parsed.callbackUrl !== '' &&

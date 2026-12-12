@@ -89,6 +89,7 @@ export const uiFlags = {
   namespace: { type: 'string' },
   port: { type: 'string' },
   'oidc-config': { type: 'string' },
+  'public-origin': { type: 'string' },
   'codec-endpoint': { type: 'string' },
   tls: { type: 'boolean' },
   'tls-ca-path': { type: 'string' },

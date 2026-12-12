@@ -24,11 +24,11 @@ const valid = {
   providerUrl: 'https://issuer.example',
   clientId: 'temporal-ui',
 };
-const port = 8233;
+const origin = 'http://127.0.0.1:8233';
 
 describe('loading the OIDC file the way the Go UI does', () => {
   test('a minimal file loads, gains the openid scope and this app’s callback', async () => {
-    await expect(loadOidcConfiguration(file(valid), port)).resolves.toEqual({
+    await expect(loadOidcConfiguration(file(valid), origin)).resolves.toEqual({
       providerUrl: 'https://issuer.example',
       issuerUrl: undefined,
       clientId: 'temporal-ui',
@@ -44,13 +44,13 @@ describe('loading the OIDC file the way the Go UI does', () => {
     const yaml = file(
       'providerUrl: https://issuer.example\nclientId: ui\nscopes: [profile, email]\n',
     );
-    expect((await loadOidcConfiguration(yaml, port)).scopes).toEqual([
+    expect((await loadOidcConfiguration(yaml, origin)).scopes).toEqual([
       'openid',
       'profile',
       'email',
     ]);
     const present = file({ ...valid, scopes: ['email', 'openid'] });
-    expect((await loadOidcConfiguration(present, port)).scopes).toEqual([
+    expect((await loadOidcConfiguration(present, origin)).scopes).toEqual([
       'email',
       'openid',
     ]);
@@ -58,11 +58,11 @@ describe('loading the OIDC file the way the Go UI does', () => {
 
   test('a missing file and a directory are refused', async () => {
     await expect(
-      loadOidcConfiguration(join(directory, 'absent.yaml'), port),
+      loadOidcConfiguration(join(directory, 'absent.yaml'), origin),
     ).rejects.toThrow(/Could not read/);
     const folder = join(directory, 'a-directory');
     mkdirSync(folder);
-    await expect(loadOidcConfiguration(folder, port)).rejects.toThrow(
+    await expect(loadOidcConfiguration(folder, origin)).rejects.toThrow(
       /Could not read/,
     );
   });
@@ -73,10 +73,10 @@ describe('loading the OIDC file the way the Go UI does', () => {
       `${base},"label":"${'x'.repeat(size - base.length - 12)}"}`;
     expect(padded(maximumOidcFileBytes)).toHaveLength(maximumOidcFileBytes);
     await expect(
-      loadOidcConfiguration(file(padded(maximumOidcFileBytes)), port),
+      loadOidcConfiguration(file(padded(maximumOidcFileBytes)), origin),
     ).resolves.toMatchObject({ clientId: 'temporal-ui' });
     await expect(
-      loadOidcConfiguration(file(padded(maximumOidcFileBytes + 1)), port),
+      loadOidcConfiguration(file(padded(maximumOidcFileBytes + 1)), origin),
     ).rejects.toThrow(/Invalid Temporal UI OIDC configuration file/);
   });
 
@@ -88,7 +88,7 @@ describe('loading the OIDC file the way the Go UI does', () => {
     ['no provider at all', undefined],
   ])('a provider URL with %s is refused', async (_name, providerUrl) => {
     await expect(
-      loadOidcConfiguration(file({ ...valid, providerUrl }), port),
+      loadOidcConfiguration(file({ ...valid, providerUrl }), origin),
     ).rejects.toThrow(/provider URL and client ID/);
   });
 
@@ -100,13 +100,13 @@ describe('loading the OIDC file the way the Go UI does', () => {
           providerUrl: 'http://127.0.0.1:9000',
           issuerUrl: 'http://127.0.0.1:9000/issuer',
         }),
-        port,
+        origin,
       ),
     ).resolves.toMatchObject({ issuerUrl: 'http://127.0.0.1:9000/issuer' });
     await expect(
       loadOidcConfiguration(
         file({ ...valid, providerUrl: 'http://[::1]:9000' }),
-        port,
+        origin,
       ),
     ).resolves.toMatchObject({ providerUrl: 'http://[::1]:9000' });
   });
@@ -115,7 +115,7 @@ describe('loading the OIDC file the way the Go UI does', () => {
     await expect(
       loadOidcConfiguration(
         file({ ...valid, issuerUrl: 'http://127.0.0.1:9000' }),
-        port,
+        origin,
       ),
     ).rejects.toThrow(/issuer URL/);
   });
@@ -124,7 +124,7 @@ describe('loading the OIDC file the way the Go UI does', () => {
     await expect(
       loadOidcConfiguration(
         file({ providerUrl: 'https://issuer.example' }),
-        port,
+        origin,
       ),
     ).rejects.toThrow(/provider URL and client ID/);
   });
@@ -136,7 +136,7 @@ describe('loading the OIDC file the way the Go UI does', () => {
           ...valid,
           callbackUrl: 'http://127.0.0.1:9999/auth/sso/callback',
         }),
-        port,
+        origin,
       ),
     ).rejects.toThrow(
       'callback must be http://127.0.0.1:8233/auth/sso/callback',
@@ -147,7 +147,7 @@ describe('loading the OIDC file the way the Go UI does', () => {
           ...valid,
           callbackUrl: 'http://localhost:8233/auth/sso/callback',
         }),
-        port,
+        origin,
       ),
     ).rejects.toThrow(/callback must be/);
     await expect(
@@ -156,14 +156,77 @@ describe('loading the OIDC file the way the Go UI does', () => {
           ...valid,
           callbackUrl: 'http://127.0.0.1:8233/auth/sso/callback',
         }),
-        port,
+        origin,
       ),
     ).resolves.toMatchObject({ clientId: 'temporal-ui' });
   });
 
+  test('behind https ingress the callback is on the public origin, and only there', async () => {
+    const publicOrigin = 'https://temporal.example.test';
+    await expect(
+      loadOidcConfiguration(file(valid), publicOrigin),
+    ).resolves.toMatchObject({
+      callbackUrl: 'https://temporal.example.test/auth/sso/callback',
+    });
+    await expect(
+      loadOidcConfiguration(
+        file({
+          ...valid,
+          callbackUrl: 'https://temporal.example.test/auth/sso/callback',
+        }),
+        'https://temporal.example.test/',
+      ),
+    ).resolves.toMatchObject({
+      callbackUrl: 'https://temporal.example.test/auth/sso/callback',
+    });
+    await expect(
+      loadOidcConfiguration(
+        file({
+          ...valid,
+          callbackUrl: 'https://elsewhere.example.test/auth/sso/callback',
+        }),
+        publicOrigin,
+      ),
+    ).rejects.toThrow(
+      'callback must be https://temporal.example.test/auth/sso/callback',
+    );
+    await expect(
+      loadOidcConfiguration(
+        file({
+          ...valid,
+          callbackUrl: 'https://temporal.example.test/other/callback',
+        }),
+        publicOrigin,
+      ),
+    ).rejects.toThrow(/callback must be/);
+    await expect(
+      loadOidcConfiguration(
+        file({
+          ...valid,
+          callbackUrl: 'http://temporal.example.test/auth/sso/callback',
+        }),
+        publicOrigin,
+      ),
+    ).rejects.toThrow(/callback must be/);
+  });
+
+  test.each([
+    ['plain http to a remote host', 'http://temporal.example.test'],
+    ['a name that only resolves to loopback', 'http://localhost:8233'],
+    ['a path', 'https://temporal.example.test/temporal'],
+    ['a query', 'https://temporal.example.test/?next=1'],
+    ['credentials', 'https://user:secret@temporal.example.test'],
+    ['a fragment', 'https://temporal.example.test/#top'],
+    ['no URL at all', 'temporal.example.test'],
+  ])('an application origin with %s is refused', async (_name, refused) => {
+    await expect(loadOidcConfiguration(file(valid), refused)).rejects.toThrow(
+      /needs an https origin, or http on a loopback address/,
+    );
+  });
+
   test('a file that is not YAML is refused', async () => {
     await expect(
-      loadOidcConfiguration(file('providerUrl: [unclosed'), port),
+      loadOidcConfiguration(file('providerUrl: [unclosed'), origin),
     ).rejects.toThrow(/Invalid Temporal UI OIDC configuration file/);
   });
 });
