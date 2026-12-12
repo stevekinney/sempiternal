@@ -327,14 +327,27 @@ test('[run-frame] the Failure tab is offered only to a run that closed with a fa
 test('[run-frame] all tabs remain visible at 320px and fit one row at wider widths', async ({
   page,
 }) => {
-  for (const scenario of [scenarios.open, scenarios.failed]) {
+  for (const [name, scenario] of [
+    ['open', scenarios.open],
+    ['failed', scenarios.failed],
+  ] as const) {
     await openRun(page, scenario);
     for (const width of [320, 375, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       const links = tabs(page).getByRole('link');
       for (const link of await links.all()) {
-        await expect(link).toBeInViewport({ ratio: 1 });
+        await expect(
+          link,
+          `${name} run at ${width}px: ${await link.textContent()} is fully visible`,
+        ).toBeInViewport({ ratio: 1 });
       }
+      // The strip clips its links when they overflow it, so it must not need to scroll.
+      expect(
+        await page
+          .locator('.cinder-segmented-control-container:has(#run-tabs)')
+          .evaluate((strip) => strip.scrollWidth <= strip.clientWidth),
+        `${name} run at ${width}px: the tab strip does not scroll sideways`,
+      ).toBe(true);
       const rows = await tabs(page)
         .getByRole('link')
         .evaluateAll((links) =>
@@ -345,11 +358,11 @@ test('[run-frame] all tabs remain visible at 320px and fit one row at wider widt
         );
       expect(
         new Set(rows.map((row) => row.top)).size,
-        `${width}px: number of tab rows`,
+        `${name} run at ${width}px: number of tab rows`,
       ).toBe(width === 320 ? 2 : 1);
       expect(
         Math.max(...rows.map((row) => row.right)),
-        `${width}px: inside the screen`,
+        `${name} run at ${width}px: inside the screen`,
       ).toBeLessThanOrEqual(width);
       expect(
         await page.evaluate(

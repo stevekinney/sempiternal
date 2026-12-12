@@ -260,7 +260,7 @@ The number of bridges is held, not only listed: `cinder-overrides.budget.json` c
 
 - `.run-crumbs .cinder-breadcrumbs__back-label`: The trail's identifiers are monospace and, collapsed on a phone, stack on lines of their own with the current page in the body weight (COR-2795)
 - `.run-crumbs .cinder-breadcrumbs__current`: The trail's identifiers are monospace and, collapsed on a phone, stack on lines of their own with the current page in the body weight (COR-2795)
-- `.frame #run-tabs.cinder-segmented-control`: Show all run sections in two rows when compact spacing alone leaves links outside the visible strip (COR-2794)
+- `.frame #run-tabs.cinder-segmented-control`: On a phone the run sections pad 6px a side, because compact spacing alone leaves a failed run's sixth link partly outside the strip at 375px; at 320px they show in two rows (COR-2794)
 
 ### packages/components/src/components/state-gate.svelte
 

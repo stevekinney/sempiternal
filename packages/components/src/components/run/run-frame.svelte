@@ -342,7 +342,14 @@
       display: none;
     }
   }
-  /* At 320px even compact spacing cannot fit six links in one row. Keep each link visible. */
+  /* Compact spacing (8px) leaves a failed run's sixth link partly outside the strip on a 375px
+     phone, so phones pad the links 6px a side, which fits all six in one row. */
+  @media (max-width: 479px) {
+    .frame :global(#run-tabs.cinder-segmented-control) {
+      --cinder-space-2: 6px;
+    }
+  }
+  /* At 320px even 6px cannot fit six links in one row. Keep each link visible in two rows. */
   @media (max-width: 22rem) {
     .frame :global(#run-tabs.cinder-segmented-control) {
       display: grid;
