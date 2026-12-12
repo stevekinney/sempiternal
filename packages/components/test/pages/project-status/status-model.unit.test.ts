@@ -109,16 +109,49 @@ describe('project status model', () => {
       queueFindings({ summary: 's', rows: [{ samples: [sample(true)] }] }),
     ).toEqual({
       summary: 's',
-      pollers: 0,
-      backlog: '1,240 waiting, oldest 14 min',
+      counts: [
+        {
+          taskType: undefined,
+          pollers: 0,
+          backlog: '1,240 waiting, oldest 14 min',
+        },
+      ],
     });
     expect(
       queueFindings({ summary: 's', rows: [{ samples: [sample(false)] }] }),
     ).toEqual({
       summary: 's',
-      pollers: undefined,
-      backlog: undefined,
+      counts: [{ taskType: undefined, pollers: undefined, backlog: undefined }],
     });
+  });
+
+  test('each task type reports its own pollers and backlog, so a zero, a count and an unreported count stay apart', () => {
+    const sample = (pollers?: number, backlog?: string) => ({
+      statistics:
+        backlog === undefined
+          ? { state: 'unreported' as const }
+          : {
+              state: 'reported' as const,
+              data: { approximateBacklogCount: backlog },
+            },
+      pollers:
+        pollers === undefined
+          ? { state: 'unavailable' as const }
+          : { state: 'reported' as const, data: { count: pollers } },
+    });
+    const { counts } = queueFindings({
+      summary: 's',
+      rows: [
+        { queue: { taskType: 'workflow' }, samples: [sample(1, '12')] },
+        { queue: { taskType: 'activity' }, samples: [sample(0)] },
+        { queue: { taskType: 'nexus' }, samples: [sample()] },
+      ],
+    });
+    expect(counts).toEqual([
+      { taskType: 'workflow', pollers: 1, backlog: '12 waiting' },
+      { taskType: 'activity', pollers: 0, backlog: undefined },
+      { taskType: 'nexus', pollers: undefined, backlog: undefined },
+    ]);
   });
 
   test('the queue summary is worded from the rows: one shared sentence once, differing ones by task type, and an empty queue has no age', () => {
@@ -143,7 +176,10 @@ describe('project status model', () => {
       rows: [row('workflow', 'Fine.'), row('activity', 'Fine.')],
     });
     expect(same.summary).toBe('Fine.');
-    expect(same.backlog).toBe('0 waiting');
+    expect(same.counts.map((entry) => entry.backlog)).toEqual([
+      '0 waiting',
+      '0 waiting',
+    ]);
     expect(
       queueFindings({
         summary: 'x',

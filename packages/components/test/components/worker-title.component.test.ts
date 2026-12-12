@@ -62,11 +62,10 @@ test('in a card, the title takes no band room beyond the lines it bands itself',
 const identity =
   'orders-versioned-b@audit-host-with-a-long-name-0123456789.example.internal:4242';
 
-for (const [breakable, expectedWraps] of [
-  [true, true],
-  [false, false],
-] as const)
-  test(`in a card, an identity too long for its line ${expectedWraps ? 'breaks where the line ends' : 'stays whole'} when breakable is ${breakable}`, async () => {
+// A card has no table to hold wider, so an identity longer than its line breaks where the line ends
+// whether or not the title is breakable (a clipped identity cannot be read at a phone's width).
+for (const breakable of [true, false] as const)
+  test(`in a card, an identity too long for its line breaks where the line ends when breakable is ${breakable}`, async () => {
     const screen = await render(WorkerTitleHost, {
       workerKey: 'host-7',
       identity,
@@ -80,7 +79,7 @@ for (const [breakable, expectedWraps] of [
     const code = screen.container.querySelector(
       '[data-worker-identity] code',
     ) as HTMLElement;
-    expect(lines(code).length > 1).toBe(expectedWraps);
+    expect(lines(code).length).toBeGreaterThan(1);
   });
 
 test('in a card, an identity that fits stays on one line even when breakable', async () => {

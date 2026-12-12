@@ -4,6 +4,7 @@
   // in the description only. Whatever a worker did not report says so once, in words.
   import {
     Badge,
+    Button,
     Callout,
     Link,
     Meter,
@@ -85,14 +86,18 @@
   {#if slots}
     {@const total = slots.used + slots.available}
     {@const count = `${slots.used} of ${total}`}
-    {@const full = slots.available === 0}
+    {@const none = total === 0}
+    {@const full = !none && slots.available === 0}
     <!-- A full slot says so with a badge after its count, so the value is a line over its bar like
          any other slot's. The bar is red by the meter's own reading: fewer slots in use is better
          (`optimum` 0), and a full slot is past its high mark. Only a full slot sets the marks, and
          its fill covers the whole track, so no other bar draws the threshold bands. -->
     <span class="slot">
       <span class="count">
-        {count}{#if full}<StatusBadge word="Full" tone="danger" />{/if}
+        {none ? 'No slots' : count}{#if full}<StatusBadge
+            word="Full"
+            tone="danger"
+          />{/if}
       </span>
       <Meter
         size="sm"
@@ -100,7 +105,7 @@
         max={Math.max(1, total)}
         optimum={full ? 0 : undefined}
         high={full ? Math.max(0, total - 1) : undefined}
-        ariaValueText={full ? `${count}, full` : undefined}
+        ariaValueText={none ? 'No slots' : full ? `${count}, full` : undefined}
         ariaLabel={label}
       />
     </span>
@@ -134,10 +139,10 @@
     />
   {/if}
 {:else}
-  {#if inventory.truncated}
-    <Callout variant="warning" title="Only the first workers are shown">
-      The registry lists more workers than this page reads, so the first
-      {rows.length} are here and heartbeat-stopped workers beyond them are not.
+  {#if inventory.hasMore && inventory.moreError === undefined && !inventory.loadingMore}
+    <Callout variant="warning" title="Only some of the workers are shown">
+      The registry lists more workers than are loaded, so the first {rows.length}
+      are here and heartbeat-stopped workers beyond them are not. Load more to continue.
     </Callout>
   {/if}
   <StateGate
@@ -355,6 +360,26 @@
       last heartbeat, not the whole fleet.
     </Text>
   </StateGate>
+  {#if inventory.moreError}
+    <div data-workers-more-failed>
+      <ReadFailure
+        error={inventory.moreError}
+        heading="More workers"
+        onretry={() => void inventory.loadMore()}
+      />
+    </div>
+  {:else if inventory.hasMore && !loadingList}
+    <div class="more">
+      <Button
+        variant="secondary"
+        label={inventory.loadingMore
+          ? 'Loading more workers'
+          : 'Load more workers'}
+        disabled={inventory.loadingMore}
+        onclick={() => void inventory.loadMore()}
+      />
+    </div>
+  {/if}
 {/if}
 
 {#snippet emptyIcon()}
@@ -373,6 +398,9 @@
 {/snippet}
 
 <style>
+  .more {
+    margin-block-start: var(--cinder-space-4);
+  }
   .stack {
     display: grid;
     gap: var(--cinder-space-1);
