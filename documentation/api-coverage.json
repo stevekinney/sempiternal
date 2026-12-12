@@ -156,7 +156,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/approval-assertions.ts"
+        "fixtures/temporal/held-update-assertions.ts"
       ]
     },
     {
@@ -520,7 +520,7 @@
       "implementation": "adapter-present",
       "tests": [
         "fixtures/temporal/workflow-assertions.ts",
-        "fixtures/temporal/approval-assertions.ts"
+        "fixtures/temporal/held-update-assertions.ts"
       ]
     },
     {
@@ -840,7 +840,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/approval-assertions.ts",
+        "fixtures/temporal/held-update-assertions.ts",
         "fixtures/temporal/workflow-stream-assertions.ts",
         "fixtures/temporal/operator-diagnostics-parity.ts"
       ]
@@ -1660,7 +1660,7 @@
       "prerequisite": "Acceptance and completion are distinct stages.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/approval-assertions.ts",
+        "fixtures/temporal/held-update-assertions.ts",
         "fixtures/temporal/workflow-stream-assertions.ts"
       ]
     },
@@ -1684,7 +1684,7 @@
       "prerequisite": "Use the capability for this RPC in the configured OSS profile.",
       "implementation": "adapter-present",
       "tests": [
-        "fixtures/temporal/approval-assertions.ts",
+        "fixtures/temporal/held-update-assertions.ts",
         "fixtures/temporal/workflow-stream-assertions.ts"
       ]
     },

@@ -110,7 +110,7 @@ describe('the registered contract', () => {
       contractOf([declared([query])], 'default', 'deploymentApproval'),
     ).toBeUndefined();
   });
-  test('the version-1 sample, and a decide that is a Signal, are not the contract', () => {
+  test('a `decision` Query and `decide` Update, and a decide that is a Signal, are not the contract', () => {
     expect(
       contractOf(
         [

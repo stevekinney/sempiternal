@@ -24,10 +24,10 @@ export async function readApplicationManifestScenario(
     const call = (values: string[]) =>
       transport.execute(query, {
         execution,
-        name: 'decision',
+        name: 'heldState',
         arguments: { encoding: 'application', values },
       });
-    const decision = await call([]);
+    const state = await call([]);
     try {
       await call(['invalid']);
       throw new Error('Invalid manifest arguments were accepted.');
@@ -35,7 +35,7 @@ export async function readApplicationManifestScenario(
       if (!(error instanceof TemporalOperationError)) throw error;
       return {
         manifest: manifest.result?.data,
-        decision,
+        state,
         rejection: { code: error.detail.code, outcome: error.detail.outcome },
       };
     }

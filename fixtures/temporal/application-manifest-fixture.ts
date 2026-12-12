@@ -10,7 +10,7 @@ import type {
 } from 'sempiternal-web/server';
 import { TemporalOperationError } from 'sempiternal-web';
 import { z } from 'zod';
-import { approvalContract } from './approval-contract.ts';
+import { heldUpdateContract } from './held-update-contract.ts';
 
 export function capacitySampleLog(directory: string, taskQueue: string) {
   return join(
@@ -137,15 +137,15 @@ export function applicationManifestFixture(
 ) {
   return defineApplicationManifest({
     version: 1,
-    revision: 'approval-fixture-v1',
+    revision: 'held-update-fixture-v1',
     source: 'temporal-toolkit integration fixture',
     workflows: [
       {
         namespace,
         taskQueues: [taskQueue],
         start: z.tuple([z.number().int().positive()]),
-        result: z.enum(['approved', 'rejected', 'withdrawn']),
-        contract: approvalContract,
+        result: z.enum(['first', 'second', 'withdrawn']),
+        contract: heldUpdateContract,
       },
     ],
   });

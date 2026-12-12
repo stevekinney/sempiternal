@@ -763,7 +763,7 @@ test('[domain-view] a workflow type with no registered contract has no domain vi
   expect(operations(requests, 'approval.inspect')).toHaveLength(0);
 });
 
-test('[domain-view] a type that registers only the state Query, a type with the version-1 sample names, and a host with no manifest, have no domain view either', async ({
+test('[domain-view] a type that registers only the state Query, a type with a `decision` Query and `decide` Update, and a host with no manifest, have no domain view either', async ({
   page,
 }) => {
   const incomplete = [{ ...approvals(), complete: false }];
@@ -771,7 +771,7 @@ test('[domain-view] a type that registers only the state Query, a type with the 
   const { requests } = await open(page, handlers, domain(approvalType));
   await expect(page.locator('[data-no-registered-contract]')).toBeVisible();
   expect(operations(requests, 'workflow.search')).toHaveLength(0);
-  // The version-1 sample's `decision` Query and `decide` Update are not the approval protocol.
+  // A `decision` Query and a `decide` Update are not the approval protocol.
   const named = domainHandlers(world());
   await open(
     page,

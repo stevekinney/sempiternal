@@ -3,8 +3,8 @@
 // opens a request with `openApproval` declares the `sempiternal.approval.state` Query and the
 // `sempiternal.approval.decide` Update, and `approvalWorkflowMessages` puts both in its application
 // manifest. `application.describe` carries each message's name and kind, so the contract is read
-// by those reserved names. The protocol version cannot tell this contract from an older one that
-// also says `1`, so it is not consulted. The page never sends the messages itself: it reads and
+// by those reserved names. A protocol version of `1` says nothing about which contract a type
+// declares, so it is not consulted. The page never sends the messages itself: it reads and
 // decides through `approval.inspect` and `approval.decide`, which the host installs.
 import { approvalMessageNames } from 'sempiternal-web';
 import type { DeclaredWorkflow } from '../operations.js';
