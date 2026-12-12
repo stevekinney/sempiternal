@@ -12,6 +12,7 @@ import {
 } from '../src/approval.js';
 import type { ApprovalDecision } from '../src/approval.js';
 import { TemporalOperationError } from '../src/protocol.js';
+import type { OperationError } from '../src/protocol.js';
 import { workflowOperations } from '../src/workflow.js';
 import { installApprovalOperations } from '../src/server/approval.js';
 import type { ApprovalOperationOptions } from '../src/server/approval.js';
@@ -63,6 +64,7 @@ function harness(
     history?: unknown[];
     query?: unknown;
     queryPayloads?: unknown[];
+    historyFails?: OperationError['code'];
   } = {},
 ) {
   const calls: UpdateCall[] = [];
@@ -80,11 +82,21 @@ function harness(
       calls.push(call);
       return update(call) as never;
     }),
-    installOperation(workflowOperations.history, async () => ({
-      execution,
-      source: 'history' as const,
-      entries: (options.history ?? []) as never,
-    })),
+    installOperation(workflowOperations.history, async () => {
+      if (options.historyFails)
+        throw new TemporalOperationError({
+          code: options.historyFails,
+          operationId: workflowOperations.history.descriptor.id,
+          message: 'History could not be read',
+          retry: 'safe-to-retry',
+          outcome: 'not-dispatched',
+        });
+      return {
+        execution,
+        source: 'history' as const,
+        entries: (options.history ?? []) as never,
+      };
+    }),
     installOperation(workflowOperations.query, async (input) => {
       assert.equal(input.name, approvalMessageNames.state);
       return {
@@ -554,5 +566,87 @@ test('approval operations pass the Workflow context to the payload converter', a
   assert.equal(
     approvalOperations.decide.output.parse(result.data).receipt.reviewer,
     'alice',
+  );
+});
+
+test('approval.decide treats a closed Run with unreadable History as an unknown outcome', async () => {
+  const closedRun = () => {
+    throw new TemporalOperationError({
+      code: 'NOT_FOUND',
+      operationId: workflowOperations.update.descriptor.id,
+      message: 'workflow execution already completed',
+      retry: 'do-not-retry',
+      outcome: 'rejected',
+    });
+  };
+  const unreadable = await harness(closedRun, {
+    historyFails: 'UNAVAILABLE',
+  }).execute(approvalOperations.decide.descriptor.id, decideInput);
+  assert.ok(!unreadable.ok);
+  assert.equal(unreadable.error.code, 'UNKNOWN_OUTCOME');
+  assert.equal(unreadable.error.retry, 'reconcile-first');
+
+  // A Run that does not exist keeps the original refusal.
+  const missing = await harness(closedRun, {
+    historyFails: 'NOT_FOUND',
+  }).execute(approvalOperations.decide.descriptor.id, decideInput);
+  assert.ok(!missing.ok);
+  assert.equal(missing.error.code, 'NOT_FOUND');
+});
+
+const splitting = new TextEncoder().encode('binary/approval-split');
+const splittingCodec: PayloadCodec = {
+  async encode(payloads) {
+    return payloads.flatMap((inner) => {
+      const bytes = Payload.encode(inner).finish();
+      const middle = Math.ceil(bytes.length / 2);
+      return [bytes.slice(0, middle), bytes.slice(middle)].map((data) => ({
+        metadata: { encoding: splitting },
+        data,
+      }));
+    });
+  },
+  async decode(payloads) {
+    const decoded = [];
+    for (let index = 0; index < payloads.length; index += 2) {
+      const first = payloads[index]?.data ?? new Uint8Array();
+      const second = payloads[index + 1]?.data ?? new Uint8Array();
+      const joined = new Uint8Array(first.length + second.length);
+      joined.set(first);
+      joined.set(second, first.length);
+      decoded.push(Payload.decode(joined));
+    }
+    return decoded;
+  },
+};
+
+test('approval operations decode a codec that spreads one value over several payloads', async () => {
+  const dataConverter: DataConverter = { payloadCodecs: [splittingCodec] };
+  const { execute } = harness(
+    async (call) => {
+      const wire = await splittingCodec.encode([
+        Payload.fromObject(payload({ ...call.decision, decidedAt: 1_000 })),
+      ]);
+      return {
+        execution,
+        updateId: call.updateId,
+        observation: {},
+        stage: 'completed' as const,
+        outcome: {
+          type: 'success' as const,
+          payloads: wire.map((part) => normalizePayload(part)),
+        },
+      };
+    },
+    { dataConverter },
+  );
+  const result = await execute(
+    approvalOperations.decide.descriptor.id,
+    decideInput,
+  );
+  assert.ok(result.ok, JSON.stringify(result));
+  assert.equal(
+    approvalOperations.decide.output.parse(result.data).receipt.decidedAt,
+    1_000,
   );
 });

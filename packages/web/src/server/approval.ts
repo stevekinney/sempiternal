@@ -70,13 +70,14 @@ export function createApprovalPayloadDecoder(
   const loaded = loadDataConverter(converter);
   return async (payloads, { namespace, workflowId }) => {
     if (!Array.isArray(payloads) || payloads.length === 0) return undefined;
-    const parsed = payloadSchema.safeParse(payloads[0]);
+    const parsed = payloadSchema.array().safeParse(payloads);
     if (!parsed.success) return undefined;
     const context = { type: 'workflow' as const, namespace, workflowId };
     try {
+      // A codec may spread one value over several wire payloads, so decode the whole batch first.
       const [decoded] = await decode(
         loaded.payloadCodecs,
-        [Payload.fromObject(parsed.data)],
+        parsed.data.map((payload) => Payload.fromObject(payload)),
         context,
       );
       return decoded
@@ -390,7 +391,19 @@ export function installApprovalOperations(
             'The approval Run has closed',
             'rejected',
           );
-        throw nestedFailure(result.error);
+        // A Run that does not exist has no History either: the original refusal stands.
+        if (history.error?.code === 'NOT_FOUND')
+          throw nestedFailure(result.error);
+        // The unread part of History may hold this command's outcome.
+        throw new TemporalOperationError({
+          code: 'UNKNOWN_OUTCOME',
+          operationId: approvalOperations.decide.descriptor.id,
+          message:
+            'The Run has closed and its History could not be read in full, so this decision may already be recorded. Inspect the approval before acting.',
+          retry: 'reconcile-first',
+          outcome: 'unknown',
+          correlation: { commandId: input.commandId, updateId },
+        });
       }
 
       const update = result.data;
