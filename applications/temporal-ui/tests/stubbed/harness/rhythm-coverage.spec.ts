@@ -108,7 +108,6 @@ const notRouteSpecs: Record<string, string> = {
   'shell/brand-alignment.spec.ts':
     'measures the shell header alignment, not a route',
   'shell/phone-scope.spec.ts': 'measures the shell scope control on a phone',
-  'shell/scope-spacing.spec.ts': 'measures the shell scope control spacing',
   'states/callout-alignment.spec.ts':
     'measures the callout edge on pages the route specs register',
   'workflow-chain/callout-alignment.spec.ts':
