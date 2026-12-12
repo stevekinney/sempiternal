@@ -35,6 +35,12 @@ export type UiLaunchOptions = {
   connection: UiConnection;
   /** OIDC provider settings file, read by the app's `/auth/sso` routes. */
   oidcConfig?: string;
+  /**
+   * The `https` origin browsers reach the application at through ingress, such as
+   * `https://temporal.example.com`. The application still listens on loopback; this replaces the
+   * loopback `ORIGIN`, which it builds request URLs, cross-site checks and the sign-in callback from.
+   */
+  publicOrigin?: string;
   /** The built app's entry; defaults to `$TEMPORAL_UI_ENTRY`, then the packaged copy. */
   entry?: string;
   /** Extra environment for the child, applied last. */
@@ -129,11 +135,12 @@ export function uiEnvironment(
   port: number,
   profilesFile: string,
   oidcConfig?: string,
+  publicOrigin?: string,
 ): NodeJS.ProcessEnv {
   return {
     HOST: '127.0.0.1',
     PORT: String(port),
-    ORIGIN: `http://127.0.0.1:${port}`,
+    ORIGIN: publicOrigin ?? `http://127.0.0.1:${port}`,
     TEMPORAL_UI_PROFILES_FILE: profilesFile,
     TEMPORAL_UI_STDIN_LIFETIME: '1',
     ...(oidcConfig === undefined
@@ -160,7 +167,12 @@ export async function launchUi(options: UiLaunchOptions): Promise<LaunchedUi> {
       stdio: ['pipe', 'pipe', 'pipe'],
       env: {
         ...inherited,
-        ...uiEnvironment(port, profilesFile, options.oidcConfig),
+        ...uiEnvironment(
+          port,
+          profilesFile,
+          options.oidcConfig,
+          options.publicOrigin,
+        ),
         ...options.environment,
       },
     });

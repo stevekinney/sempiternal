@@ -49,7 +49,7 @@ Use `--scenario taskqueue-fairness` in standard and preview to compare dispatch 
 
 Use `--scenario nexus` in standard or preview to verify endpoint changes and Workflow-attached operations across two namespaces. The preview profile also exercises standalone executions.
 
-Use `--scenario approval` in standard to verify registered application messages and an Update that survives Worker replacement.
+Use `--scenario approval` in standard to verify the durable approval protocol, and `--scenario held-update` to verify registered application messages and an Update that survives Worker replacement.
 
 ### Concurrent worktrees
 

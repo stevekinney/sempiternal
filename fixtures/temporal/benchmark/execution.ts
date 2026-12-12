@@ -133,14 +133,14 @@ export function executeOffers({
           );
           return;
         }
-        case 'approval': {
+        case 'held-update': {
           const expiry = Date.now() + 30_000;
-          const handle = await start('approvalWorkflow', [expiry]);
+          const handle = await start('heldUpdateWorkflow', [expiry]);
           await sleep(2_000, undefined, { signal });
-          const decision = offer.index % 2 === 0 ? 'approved' : 'rejected';
+          const choice = offer.index % 2 === 0 ? 'first' : 'second';
           const update = () =>
-            handle.startUpdate('decide', {
-              args: [{ version: 1, decision }],
+            handle.startUpdate('hold', {
+              args: [{ version: 1, choice }],
               updateId: id,
               waitForStage: WorkflowUpdateStage.ACCEPTED,
             });
@@ -148,13 +148,13 @@ export function executeOffers({
           const duplicate = await update();
           assert.equal(first.updateId, duplicate.updateId);
           const release = Date.now();
-          await handle.signal('allowDecision');
+          await handle.signal('releaseHold');
           assert.deepEqual(
             await Promise.all([first.result(), duplicate.result()]),
-            [decision, decision],
+            [choice, choice],
           );
           sample.milestone('release-to-update', Date.now(), 5_000, release);
-          assert.equal(await handle.result(), decision);
+          assert.equal(await handle.result(), choice);
           sample.milestone('release-to-result', Date.now(), 10_000, release);
           const events = (await handle.fetchHistory()).events ?? [];
           assert.equal(

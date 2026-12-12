@@ -1,11 +1,14 @@
 <script lang="ts">
   // Read-only rows in Cinder's `fit` Table, which wraps long values and stacks into a list of rows
-  // on a narrow container instead of scrolling sideways. A row may carry `<key>Href` to make that
-  // cell a link. A review opens in a drawer beside the list (`PlanReview`), never inside the table:
-  // the row it belongs to is marked as the current row and nothing else is tinted. While a review
-  // is open the table keeps its columns and drops the ones marked `optional`, so it stays a table
-  // at 1000px instead of stacking. Between 640px and 900px it drops the `tablet` columns even when
-  // no review is open, so a row's action is never clipped by the table's edge.
+  // on a narrow container instead of scrolling sideways. The container widths it stacks below are in
+  // rem (40rem, and 25rem beside an open review: 640px and 400px at 100% text), so enlarged text,
+  // which widens every column's content, stacks the table instead of pushing it past the screen.
+  // A row may carry `<key>Href` to make that cell a link. A review opens in a drawer beside the
+  // list (`PlanReview`), never inside the table: the row it belongs to is marked as the current row
+  // and nothing else is tinted. While a review is open the table keeps its columns and drops the
+  // ones marked `optional`, so it stays a table at 1000px instead of stacking. Between 640px and
+  // 900px of screen it drops the `tablet` columns even when no review is open, so a row's action is
+  // never clipped by the table's edge.
   import type { Snippet } from 'svelte';
   import { Link, Table, VisuallyHidden } from '@lostgradient/cinder';
 
@@ -138,7 +141,7 @@
   <Table
     {caption}
     fit
-    stackBelow={reviewId ? '400px' : '640px'}
+    stackBelow={reviewId ? '25rem' : '40rem'}
     data-reviewing-table={reviewId ? '' : undefined}
   >
     <Table.Header>
@@ -208,8 +211,8 @@
   }
   /* A field is its value as it is in a table; in a stacked card it is a band, its value centred in
      it, so every field of a card sits the same distance under the last, a link's or a line of
-     text's. The card form follows the table's own container, as Cinder stacks by it: 640px, or
-     400px beside an open review. */
+     text's. The card form follows the table's own container, as Cinder stacks by it: 40rem, or
+     25rem beside an open review (640px and 400px at 100% text, wider as text grows). */
   .field,
   .field-value,
   .title-band,
@@ -217,14 +220,14 @@
     display: contents;
   }
   /* The table caps its row titles with a clipping box. Leave room around links within it. */
-  @container cinder-table (min-width: 640px) {
+  @container cinder-table (min-width: 40rem) {
     .row-header-link {
       display: inline-block;
       max-inline-size: 100%;
       padding: var(--cinder-ring-width);
     }
   }
-  @container cinder-table not (min-width: 640px) {
+  @container cinder-table not (min-width: 40rem) {
     .fit[data-bands]:not([data-reviewing]) .field {
       display: flex;
       align-items: center;
@@ -249,7 +252,7 @@
       padding-block: 0;
     }
   }
-  @container cinder-table not (min-width: 400px) {
+  @container cinder-table not (min-width: 25rem) {
     .fit[data-bands] .field {
       display: flex;
       align-items: center;
@@ -276,11 +279,11 @@
      text, beside it in the card's label column like every other field's label (owner, 2026-11-30:
      a label over its value broke the card's rhythm). It floats, so the title, which Cinder clamps
      in a box of its own, sits beside it. Generated content, so it sits outside the title's
-     two-line clamp and out of the text the tooltip carries. The card form is chosen by the table's own container (640px, and
-     400px beside an open review), the same query Cinder stacks by, so the label is in the first
+     two-line clamp and out of the text the tooltip carries. The card form is chosen by the table's own container (40rem, and
+     25rem beside an open review), the same query Cinder stacks by, so the label is in the first
      paint and the card does not grow when the app runs; the `data-cinder-stack-card` hook is only
      set once the app has. */
-  @container cinder-table not (min-width: 640px) {
+  @container cinder-table not (min-width: 40rem) {
     .fit
       :global(
         .cinder-table:not([data-reviewing-table])
@@ -306,7 +309,7 @@
       font-weight: var(--cinder-font-normal);
     }
   }
-  @container cinder-table not (min-width: 400px) {
+  @container cinder-table not (min-width: 25rem) {
     .fit
       :global(
         .cinder-table[data-reviewing-table]
@@ -392,7 +395,9 @@
   /* Between the stacking width and the width a review sits beside the list, the table is still a
      table but has no room for every column beside a row's whole action label, so it drops the
      columns marked `tablet`, with or without a review open. A table that has stacked keeps every
-     field. */
+     field. These ranges are the screen's and stay in px, as the shell's 900px is: a media query's
+     rem is the browser's default text size, not the page's, and at enlarged text the table in this
+     range is already stacked (its container is under 40rem), so the rule does not apply. */
   @media (min-width: 640px) and (max-width: 899px) {
     .fit :global(.cinder-table:not([data-cinder-stack-card]) [data-tablet]) {
       display: none;
@@ -429,9 +434,9 @@
      The wrapper's box, and the step the page lays out around it, are unchanged. The table is
      stacked where its own container is narrower than its stacking width (Cinder chooses the form by
      the same container query, so the server's HTML is already stacked on a phone and nothing moves
-     when the app runs): 640px, and 400px beside an open review. Cinder's stacked mode owns the
+     when the app runs): 40rem, and 25rem beside an open review. Cinder's stacked mode owns the
      inset; see documentation/temporal-ui/cinder-changes.md. */
-  @container cinder-table not (min-width: 640px) {
+  @container cinder-table not (min-width: 40rem) {
     .fit
       :global(
         .cinder-table-scroll:has(> .cinder-table:not([data-reviewing-table]))
@@ -439,7 +444,7 @@
       margin-block-start: calc(-1 * var(--cinder-space-3));
     }
   }
-  @container cinder-table not (min-width: 400px) {
+  @container cinder-table not (min-width: 25rem) {
     .fit
       :global(.cinder-table-scroll:has(> .cinder-table[data-reviewing-table])) {
       margin-block-start: calc(-1 * var(--cinder-space-3));

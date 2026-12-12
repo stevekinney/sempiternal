@@ -23,10 +23,11 @@ Operation metadata and request/response formats are defined in the [public API g
 
 ## Representative fixture
 
-The application fixture registers the decision Update and queries in [approval-contract.ts](../fixtures/temporal/approval-contract.ts). Its [verifyApproval](../fixtures/temporal/approval-assertions.ts) scenario starts a real Workflow, targets the known Run, submits the same durable decision identity again, and distinguishes conflict, handler failure, worker replacement and successful completion. It then replays the completed and withdrawn histories. The [native approval contract](native-approval-contract.md) records each guarantee and the semantics it leaves open. Run it with the pinned repository toolchain.
+The held-Update fixture registers a typed Update, Query and two Signals in [held-update-contract.ts](../fixtures/temporal/held-update-contract.ts). Its [verifyHeldUpdate](../fixtures/temporal/held-update-assertions.ts) scenario starts a real Workflow with update-with-start, targets the known Run, submits the same durable Update identity again, and distinguishes conflict, handler failure, worker replacement and successful completion. It then replays the completed and withdrawn histories. The approval protocol's witness, `verifyApprovalRequests`, runs in the `approval` scenario. The [native approval contract](native-approval-contract.md) records each guarantee and the semantics it leaves open. Run both with the pinned repository toolchain.
 
 ```sh
 pnpm --filter sempiternal... run build
+pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal --profile standard --scenario held-update
 pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal --profile standard --scenario approval
 ```
 

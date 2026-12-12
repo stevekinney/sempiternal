@@ -402,7 +402,7 @@
   }
   /* A stacked card says a meter's row apart from the row under it: the bar closes one row and the next
      row's label and value start a row's pitch below it, as two single lines do. */
-  @container cinder-table not (min-width: 640px) {
+  @container cinder-table not (min-width: 40rem) {
     .slot {
       padding-block-end: var(--cinder-space-2);
     }

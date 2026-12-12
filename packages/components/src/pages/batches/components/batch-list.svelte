@@ -367,7 +367,7 @@
   /* Stacked, a row's cell is as wide as its content, so a meter's track would be as long as its
      longest word and one row's bar could not be compared with the next. Every track gets the same
      length while the table stacks, and no more than the row. */
-  @container cinder-table not (min-width: 640px) {
+  @container cinder-table not (min-width: 40rem) {
     .progress {
       inline-size: 14rem;
       max-inline-size: 100%;

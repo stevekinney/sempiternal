@@ -64,21 +64,25 @@ Install the local archive with `pnpm add ./sempiternal-web-0.1.0.tgz`. Install `
 Use the same `defineWorkflowMessages` contract your application uses for the Worker and client. Supply that contract, the Workflow Start argument tuple schema, and its declared Task Queues and namespace to `defineApplicationManifest`. An optional result schema describes the Workflow return value.
 
 ```ts
-import { defineApplicationManifest } from 'sempiternal-web';
+import {
+  approvalRequestSchema,
+  approvalStatusSchema,
+  approvalWorkflowMessages,
+  defineApplicationManifest,
+} from 'sempiternal-web';
 import { z } from 'zod';
-import { approvalContract } from './approval-contract.js';
 
 export const applicationManifest = defineApplicationManifest({
   version: 1,
-  revision: 'approval-v1',
+  revision: 'deployment-approval-v1',
   source: 'my-project',
   workflows: [
     {
       namespace: 'default',
       taskQueues: ['approvals'],
-      start: z.tuple([z.number().int().positive()]),
-      result: z.enum(['approved', 'rejected', 'withdrawn']),
-      contract: approvalContract,
+      start: z.tuple([approvalRequestSchema]),
+      result: approvalStatusSchema,
+      contract: approvalWorkflowMessages('deploymentApproval'),
     },
   ],
 });
