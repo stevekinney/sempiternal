@@ -161,7 +161,7 @@
   .queue-link {
     display: contents;
   }
-  @container cinder-table (min-width: 640px) {
+  @container cinder-table (min-width: 40rem) {
     .queue-link {
       display: inline-block;
       max-inline-size: 100%;

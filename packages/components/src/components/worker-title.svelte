@@ -82,7 +82,7 @@
     overflow-wrap: anywhere;
   }
   /* A card's label column is Cinder's, and its fields stand a card's field gap apart. */
-  @container cinder-table not (min-width: 640px) {
+  @container cinder-table not (min-width: 40rem) {
     .title {
       grid-template-columns:
         var(--_cinder-table-stack-label-size, 6.5rem)

@@ -150,7 +150,7 @@
       max-inline-size: 12rem;
     }
   }
-  @container cinder-table not (min-width: 640px) {
+  @container cinder-table not (min-width: 40rem) {
     .build,
     .build.unkeyed {
       max-inline-size: 100%;
