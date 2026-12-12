@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import type { DataConverter, PayloadCodec } from '@temporalio/common';
+import proto from '@temporalio/proto';
 import { test } from 'node:test';
 import {
   approvalCommandDigest,
@@ -13,6 +15,7 @@ import { workflowOperations } from '../src/workflow.js';
 import { installApprovalOperations } from '../src/server/approval.js';
 import type { ApprovalOperationOptions } from '../src/server/approval.js';
 import type { RequestContext } from '../src/server/authorization.js';
+import { normalizePayload } from '../src/server/data-converter.js';
 import {
   createOperationExecutor,
   installOperation,
@@ -55,8 +58,10 @@ function harness(
   update: (call: UpdateCall) => unknown,
   options: {
     approvals?: ApprovalOperationOptions;
+    dataConverter?: DataConverter;
     history?: unknown[];
     query?: unknown;
+    queryPayloads?: unknown[];
   } = {},
 ) {
   const calls: UpdateCall[] = [];
@@ -81,11 +86,14 @@ function harness(
     })),
     installOperation(workflowOperations.query, async (input) => {
       assert.equal(input.name, approvalMessageNames.state);
-      return { result: [payload(options.query)], observation: {} };
+      return {
+        result: (options.queryPayloads ?? [payload(options.query)]) as never,
+        observation: {},
+      };
     }),
     ...installApprovalOperations(
       (...arguments_) => executor!.execute(...arguments_),
-      options.approvals,
+      { ...options.approvals, dataConverter: options.dataConverter },
     ),
   ];
   executor = createOperationExecutor(operations);
@@ -354,4 +362,119 @@ test('approval.inspect combines the state Query with the History audit', async (
     inspection.audit.map((entry) => entry.kind),
     ['requested'],
   );
+});
+
+const { Payload } = proto.temporal.api.common.v1;
+const wrapped = new TextEncoder().encode('binary/approval-test-codec');
+const testCodec: PayloadCodec = {
+  async encode(payloads) {
+    return payloads.map((inner) => ({
+      metadata: { encoding: wrapped },
+      data: Payload.encode(inner).finish(),
+    }));
+  },
+  async decode(payloads) {
+    return payloads.map((outer) =>
+      Payload.decode(outer.data ?? new Uint8Array()),
+    );
+  },
+};
+const encoded = async (value: unknown) => {
+  const [outer] = await testCodec.encode([Payload.fromObject(payload(value))]);
+  assert.ok(outer);
+  return normalizePayload(outer);
+};
+
+test('approval operations decode responses and History through the configured codec', async () => {
+  const dataConverter: DataConverter = { payloadCodecs: [testCodec] };
+  const state = {
+    approvalId: 'approval-1',
+    revision: 1,
+    actionDigest,
+    action: {
+      operation: 'deployment.apply',
+      target: 'service/api',
+      version: '1',
+    },
+    expiresAt: 2_000,
+    protocolVersion: '1',
+    status: 'decided',
+  };
+  let recorded: { updateId: string; decision: ApprovalDecision } | undefined;
+  let receiptPayload: unknown;
+  const { execute } = harness(
+    async (call) => {
+      recorded = call;
+      receiptPayload = await encoded({ ...call.decision, decidedAt: 1_000 });
+      return {
+        execution,
+        updateId: call.updateId,
+        observation: {},
+        stage: 'completed' as const,
+        outcome: { type: 'success' as const, payloads: [receiptPayload] },
+      };
+    },
+    { dataConverter },
+  );
+  const decided = await execute(
+    approvalOperations.decide.descriptor.id,
+    decideInput,
+  );
+  assert.ok(decided.ok, JSON.stringify(decided));
+  assert.equal(
+    approvalOperations.decide.output.parse(decided.data).receipt.decidedAt,
+    1_000,
+  );
+
+  // Inspect decodes the state Query and the recorded decision from History.
+  assert.ok(recorded);
+  const history = [
+    {
+      eventId: '9',
+      eventType: 41,
+      metadata: {},
+      type: 'workflow-execution-update-accepted',
+      attributes: {
+        acceptedRequest: {
+          meta: { updateId: recorded.updateId },
+          input: {
+            name: approvalMessageNames.decide,
+            args: { payloads: [await encoded(recorded.decision)] },
+          },
+        },
+      },
+    },
+    {
+      eventId: '10',
+      eventType: 43,
+      metadata: {},
+      type: 'workflow-execution-update-completed',
+      attributes: {
+        meta: { updateId: recorded.updateId },
+        outcome: { success: { payloads: [receiptPayload] } },
+      },
+    },
+  ];
+  const { execute: inspect } = harness(completed, {
+    dataConverter,
+    history,
+    queryPayloads: [await encoded(state)],
+  });
+  const inspection = await inspect(approvalOperations.inspect.descriptor.id, {
+    execution,
+  });
+  assert.ok(inspection.ok);
+  const data = approvalOperations.inspect.output.parse(inspection.data);
+  assert.ok(data.state.state === 'available');
+  assert.equal(data.state.value.status, 'decided');
+  const accepted = data.audit.find(
+    (entry) => entry.kind === 'decision-accepted',
+  );
+  assert.ok(accepted?.kind === 'decision-accepted');
+  assert.equal(accepted.decision?.reviewer, 'alice');
+  const completedEntry = data.audit.find(
+    (entry) => entry.kind === 'decision-completed',
+  );
+  assert.ok(completedEntry?.kind === 'decision-completed');
+  assert.equal(completedEntry.receipt?.decidedAt, 1_000);
 });

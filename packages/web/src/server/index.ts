@@ -18,8 +18,10 @@ export {
 export { installWorkerDiagnosis } from './worker-presence.js';
 export {
   approvalAuditFromHistory,
+  createApprovalPayloadDecoder,
   installApprovalOperations,
   type ApprovalOperationOptions,
+  type ApprovalPayloadDecoder,
   type ApproverCheck,
 } from './approval.js';
 export * from './handler.js';

@@ -160,7 +160,16 @@ export function canonicalJson(value: unknown): string {
       );
     return JSON.stringify(value);
   }
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (Array.isArray(value)) {
+    // Read every index: `map` skips holes, which would let `Array(1)` and `[]` share a digest.
+    const members: string[] = [];
+    for (let index = 0; index < value.length; index++) {
+      if (!Object.hasOwn(value, index))
+        throw new TypeError('Canonical JSON cannot represent a sparse array');
+      members.push(canonicalJson(value[index]));
+    }
+    return `[${members.join(',')}]`;
+  }
   if (typeof value === 'object') {
     const prototype = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null)

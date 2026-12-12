@@ -27,6 +27,12 @@ test('canonical JSON orders keys, drops undefined members and rejects inexact va
   assert.throws(() => canonicalJson(Number.NaN), TypeError);
   assert.throws(() => canonicalJson(new Date(0)), TypeError);
   assert.throws(() => canonicalJson(1n), TypeError);
+  assert.throws(() => canonicalJson(Array(1)), TypeError);
+  const holed = [1, 2, 3];
+  delete holed[1];
+  assert.throws(() => canonicalJson(holed), TypeError);
+  assert.throws(() => canonicalJson([undefined]), TypeError);
+  assert.equal(canonicalJson([]), '[]');
 });
 
 test('action and command digests are stable and bind every field', async () => {
@@ -90,7 +96,7 @@ test('the approval protocol declares reserved message names for any Workflow typ
   assert.equal(protocol.messages.decide.kind, 'update');
 });
 
-test('the audit projection reads decisions, receipts, cancellation and close from History', () => {
+test('the audit projection reads decisions, receipts, cancellation and close from History', async () => {
   const updateId = approvalUpdateId('command-1', 'b'.repeat(64));
   const decision = {
     approvalId: 'approval-1',
@@ -175,7 +181,10 @@ test('the audit projection reads decisions, receipts, cancellation and close fro
     },
   ].map((event) => historyEventSchema.parse(event));
 
-  const audit = approvalAuditFromHistory(events);
+  const audit = await approvalAuditFromHistory(events, {
+    namespace: 'default',
+    workflowId: 'approval',
+  });
   assert.deepEqual(
     audit.map((entry) => entry.kind),
     [

@@ -169,7 +169,7 @@ export function createTemporalOperator(
     installWorkflowExplain((...arguments_) => executor.execute(...arguments_)),
     ...installApprovalOperations(
       (...arguments_) => executor.execute(...arguments_),
-      options.approvals,
+      { ...options.approvals, dataConverter: options.dataConverter },
     ),
     installIncidentCapture((...arguments_) => executor.execute(...arguments_)),
     installProjectStatus(

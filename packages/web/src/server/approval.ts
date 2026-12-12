@@ -1,3 +1,9 @@
+import type { DataConverter } from '@temporalio/common';
+import {
+  decode,
+  loadDataConverter,
+} from '@temporalio/common/internal/internal-non-workflow';
+import proto from '@temporalio/proto';
 import type { z } from 'zod';
 import {
   approvalCommandDigest,
@@ -15,14 +21,13 @@ import type {
   ApprovalDecision,
   ApprovalInspection,
 } from '../approval.js';
-import { interpretPayload } from '../codecs.js';
 import type { HistoryEvent } from '../history-events.js';
 import type { Operation } from '../operation.js';
 import { TemporalOperationError } from '../protocol.js';
 import type { OperationError } from '../protocol.js';
 import type { WorkflowExecution } from '../references.js';
 import { payloadSchema } from '../wire.js';
-import type { WireRecord, WireValue } from '../wire.js';
+import type { WireRecord } from '../wire.js';
 import { workflowOperations } from '../workflow.js';
 import type { CallContext, OperationExecutor } from './execute.js';
 import { installOperation } from './execute.js';
@@ -46,22 +51,48 @@ export type ApprovalOperationOptions = {
   approvers?: (check: ApproverCheck) => boolean | Promise<boolean>;
 };
 
+/** Decode the first payload of an approval message to its application value. */
+export type ApprovalPayloadDecoder = (
+  payloads: unknown,
+  execution: Pick<WorkflowExecution, 'namespace' | 'workflowId'>,
+) => Promise<unknown>;
+
+const { Payload } = proto.temporal.api.common.v1;
+
+/**
+ * Decode approval payloads through the codecs and payload converter the Workers use.
+ *
+ * An undecodable payload yields `undefined`, which the callers report as an invalid response.
+ */
+export function createApprovalPayloadDecoder(
+  converter?: DataConverter,
+): ApprovalPayloadDecoder {
+  const loaded = loadDataConverter(converter);
+  return async (payloads, { namespace, workflowId }) => {
+    if (!Array.isArray(payloads) || payloads.length === 0) return undefined;
+    const parsed = payloadSchema.safeParse(payloads[0]);
+    if (!parsed.success) return undefined;
+    try {
+      const [decoded] = await decode(
+        loaded.payloadCodecs,
+        [Payload.fromObject(parsed.data)],
+        { type: 'workflow', namespace, workflowId },
+      );
+      return decoded ? loaded.payloadConverter.fromPayload(decoded) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+}
+
+const defaultDecoder = createApprovalPayloadDecoder();
+
 const historyPageSize = 100;
 const maximumHistoryPages = 20;
 
 function record(value: unknown): WireRecord | undefined {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as WireRecord)
-    : undefined;
-}
-
-function decodeFirst(payloads: unknown): WireValue | undefined {
-  if (!Array.isArray(payloads) || payloads.length === 0) return undefined;
-  const parsed = payloadSchema.safeParse(payloads[0]);
-  if (!parsed.success) return undefined;
-  const interpreted = interpretPayload(parsed.data);
-  return interpreted.state === 'interpreted'
-    ? (interpreted.value as WireValue)
     : undefined;
 }
 
@@ -82,9 +113,11 @@ function principalOf(event: HistoryEvent) {
 }
 
 /** Project approval audit entries from the recorded History of one Run. */
-export function approvalAuditFromHistory(
+export async function approvalAuditFromHistory(
   events: readonly HistoryEvent[],
-): ApprovalAuditEntry[] {
+  execution: Pick<WorkflowExecution, 'namespace' | 'workflowId'>,
+  decodePayload: ApprovalPayloadDecoder = defaultDecoder,
+): Promise<ApprovalAuditEntry[]> {
   const entries: ApprovalAuditEntry[] = [];
   const decisions = new Set<string>();
   for (const event of events) {
@@ -108,7 +141,7 @@ export function approvalAuditFromHistory(
           break;
         decisions.add(updateId);
         const decision = approvalDecisionSchema.safeParse(
-          decodeFirst(record(input.args)?.payloads),
+          await decodePayload(record(input.args)?.payloads, execution),
         );
         entries.push({
           kind: 'decision-accepted',
@@ -123,7 +156,7 @@ export function approvalAuditFromHistory(
         if (typeof updateId !== 'string' || !decisions.has(updateId)) break;
         const outcome = record(event.attributes.outcome);
         const receipt = approvalReceiptSchema.safeParse(
-          decodeFirst(record(outcome?.success)?.payloads),
+          await decodePayload(record(outcome?.success)?.payloads, execution),
         );
         const failureType = record(
           record(outcome?.failure)?.applicationFailureInfo,
@@ -186,8 +219,9 @@ function nestedFailure(error: OperationError) {
 /** Install `approval.decide` and `approval.inspect` over the Workflow operations. */
 export function installApprovalOperations(
   execute: OperationExecutor['execute'],
-  options: ApprovalOperationOptions = {},
+  options: ApprovalOperationOptions & { dataConverter?: DataConverter } = {},
 ) {
+  const decodePayload = createApprovalPayloadDecoder(options.dataConverter);
   function nested(context: CallContext) {
     return async <Input extends z.ZodType, Output extends z.ZodType>(
       operation: Operation<Input, Output>,
@@ -289,7 +323,11 @@ export function installApprovalOperations(
           throw nestedFailure(result.error);
         // A closed Run refuses an Update ID it has not seen. Answer from its History.
         const history = await readHistory(run, input.execution);
-        const audit = approvalAuditFromHistory(history.events);
+        const audit = await approvalAuditFromHistory(
+          history.events,
+          input.execution,
+          decodePayload,
+        );
         const completed = audit.find(
           (entry) =>
             entry.kind === 'decision-completed' && entry.updateId === updateId,
@@ -356,7 +394,7 @@ export function installApprovalOperations(
         );
       }
       const receipt = approvalReceiptSchema.parse(
-        decodeFirst(update.outcome.payloads),
+        await decodePayload(update.outcome.payloads, input.execution),
       );
       return { updateId, receipt };
     },
@@ -382,7 +420,7 @@ export function installApprovalOperations(
       let state: ApprovalInspection['state'];
       if (query.ok) {
         const parsed = approvalStateSchema.safeParse(
-          decodeFirst(query.data.result),
+          await decodePayload(query.data.result, execution),
         );
         state = parsed.success
           ? { state: 'available', value: parsed.data }
@@ -400,7 +438,11 @@ export function installApprovalOperations(
       return {
         execution,
         state,
-        audit: approvalAuditFromHistory(history.events),
+        audit: await approvalAuditFromHistory(
+          history.events,
+          execution,
+          decodePayload,
+        ),
         historyComplete: history.complete,
       };
     },
