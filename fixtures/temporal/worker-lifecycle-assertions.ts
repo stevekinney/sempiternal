@@ -86,38 +86,45 @@ export async function verifyWorkerLifecycle(options: {
       },
     },
   });
-  const gracefulKey = await graceful.runUntil(async () => {
-    try {
-      const handle = await activity(gracefulQueue);
-      const key = await workerKey(gracefulQueue);
-      await until(
-        'in-flight Activity before shutdown',
-        async () => started,
-        Boolean,
-      );
-      const before = await describe(key);
-      assert.equal(before.status, running);
-      assert.ok(before.heartbeatTime);
-      assert.ok(before.activityTaskSlotsInfo);
-      graceful.shutdown();
-      const stopping = await until(
-        'Worker reports graceful shutdown in progress',
-        (signal) => describe(key, signal),
-        (entry) => entry.status === shuttingDown,
-      );
-      assert.notDeepEqual(stopping.heartbeatTime, before.heartbeatTime);
-      release.resolve();
-      assert.equal(
-        await environment.connection.withDeadline(Date.now() + 10_000, () =>
-          handle.result(),
-        ),
-        gracefulQueue,
-      );
-      return key;
-    } finally {
-      release.resolve();
-    }
-  });
+  const gracefulKey = await graceful.runUntil(
+    async () => {
+      try {
+        const handle = await activity(gracefulQueue);
+        const key = await workerKey(gracefulQueue);
+        await until(
+          'in-flight Activity before shutdown',
+          async () => started,
+          Boolean,
+        );
+        const before = await describe(key);
+        assert.equal(before.status, running);
+        assert.ok(before.heartbeatTime);
+        assert.ok(before.activityTaskSlotsInfo);
+        graceful.shutdown();
+        const stopping = await until(
+          'Worker reports graceful shutdown in progress',
+          (signal) => describe(key, signal),
+          (entry) => entry.status === shuttingDown,
+        );
+        assert.notDeepEqual(stopping.heartbeatTime, before.heartbeatTime);
+        release.resolve();
+        assert.equal(
+          await environment.connection.withDeadline(Date.now() + 10_000, () =>
+            handle.result(),
+          ),
+          gracefulQueue,
+        );
+        return key;
+      } finally {
+        release.resolve();
+      }
+    },
+    // The function shuts the Worker down itself, so the Worker can finish shutting down (the
+    // released Activity completes) before the client has read the Activity's result. `runUntil`
+    // allows no time for that by default and throws `PromiseCompletionTimeoutError`; allow the
+    // same 10 s the result is given above.
+    { promiseCompletionTimeout: '10s' },
+  );
   assert.equal(graceful.getStatus().runState, 'STOPPED');
 
   const fixtureDirectory = fileURLToPath(new URL('./', import.meta.url));
