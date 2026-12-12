@@ -200,7 +200,7 @@
         {columns}
         rows={rows as unknown as DataTableRow[]}
         fit
-        stackBelow="640px"
+        stackBelow="40rem"
       >
         {#snippet cell(context: DataTableCellContext)}
           {@const row = context.row as unknown as Row}

@@ -186,7 +186,7 @@
   <Table
     caption={`Loading ${noun}`}
     fit
-    stackBelow="640px"
+    stackBelow="40rem"
     style={fit ? 'table-layout: fixed' : undefined}
   >
     {#if fit}
@@ -489,7 +489,7 @@
   /* The placeholder table is measured by its own width, not the screen's: the shell's sidebar
      takes room from the column at 900px and wider, so a table is stacked at a screen as wide as 1100px,
      and a media query on the screen would draw the wide row for a stacked table. Cinder stacks the
-     table below 640px of its container, and every rule below that depends on the form asks the same
+     table below 40rem of its container (640px at 100% text), and every rule below that depends on the form asks the same
      question of the same width. */
   .loading {
     container: placeholder-table / inline-size;
@@ -505,7 +505,7 @@
   }
   /* A wide row is at least a finger tall on a touch screen, as the loaded table's rows are. */
   @media (pointer: coarse) {
-    @container placeholder-table (min-width: 640px) {
+    @container placeholder-table (min-width: 40rem) {
       .cell {
         min-block-size: calc(max(var(--row-fit, var(--row)), 44px) - 17px);
       }
@@ -529,7 +529,7 @@
   .fitted-column {
     inline-size: var(--w-fit, auto);
   }
-  @container placeholder-table (min-width: 640px) {
+  @container placeholder-table (min-width: 40rem) {
     .bar-of-content.fills {
       inline-size: 100%;
     }
@@ -555,7 +555,7 @@
   }
   /* With the columns sized by a share of the width, the selection column holds the room Cinder's
      loaded one takes. The stacked cards have no columns. */
-  @container placeholder-table (min-width: 640px) {
+  @container placeholder-table (min-width: 40rem) {
     .loading :global(.cinder-table__cell--selection),
     .loading :global(.cinder-table__header-cell--selection) {
       inline-size: 1px;
@@ -671,10 +671,10 @@
   }
   /* The loaded stacked list starts 12px higher than Cinder's own row padding would put it (see
      `fit-table.svelte`), so its placeholder starts there too and nothing moves when the rows arrive.
-     The placeholder's table stacks below 640px of its own container, which Cinder's CSS decides in
+     The placeholder's table stacks below 40rem of its own container, which Cinder's CSS decides in
      the server's HTML too. A table with a selection row above its cards (Executions) keeps
      Cinder's inset. */
-  @container cinder-table not (min-width: 640px) {
+  @container cinder-table not (min-width: 40rem) {
     .flush :global(.cinder-table-scroll) {
       margin-block-start: calc(-1 * var(--cinder-space-3));
     }
@@ -686,7 +686,7 @@
     display: none;
   }
   @media (min-width: 640px) and (max-width: 899px) {
-    @container placeholder-table (min-width: 640px) {
+    @container placeholder-table (min-width: 40rem) {
       .at-tablet {
         display: block;
       }
@@ -698,7 +698,7 @@
   /* A table that drops its columns up to 1099px of screen (`tabletWide`) does so from 900px as well: its column is stacked up
      to 949px of screen and a table from there. */
   @media (min-width: 900px) and (max-width: 1099px) {
-    @container placeholder-table (min-width: 640px) {
+    @container placeholder-table (min-width: 40rem) {
       .at-tablet.wide {
         display: block;
       }
@@ -707,9 +707,9 @@
       }
     }
   }
-  /* The stacked form: the loaded table is a list of cards where its container is under 640px,
+  /* The stacked form: the loaded table is a list of cards where its container is under 40rem,
      whatever the screen's width (see the container above). */
-  @container placeholder-table not (min-width: 640px) {
+  @container placeholder-table not (min-width: 40rem) {
     .select-all-room {
       display: block;
     }
@@ -739,7 +739,7 @@
      of column; under a touch it is taller again from 607px. The full table's rows and columns have
      two bands where its content holds its width (640px to 774px) and where the room begins to
      widen it (775px to 804px). The tablet table (`.at-tablet`) has none of them. */
-  @container placeholder-table (min-width: 458px) and (max-width: 639.98px) {
+  @container placeholder-table (458px <= width < 40rem) {
     .loading :global(.cinder-table__body .cinder-table__row) {
       min-block-size: calc(
         var(--row-roomy, var(--row-phone)) - var(--rule, 0px)
@@ -757,7 +757,7 @@
   /* Under a touch the stacked card is also taller from 900px of screen, where the shell's sidebar
      narrows the column below 640px, as it is from 607px of column on a phone. */
   @media (pointer: coarse) and (min-width: 900px) {
-    @container placeholder-table not (min-width: 640px) {
+    @container placeholder-table not (min-width: 40rem) {
       .loading :global(.cinder-table__body .cinder-table__row) {
         min-block-size: calc(
           var(
@@ -773,7 +773,7 @@
     }
   }
   @media (pointer: coarse) {
-    @container placeholder-table (min-width: 607px) and (max-width: 639.98px) {
+    @container placeholder-table (607px <= width < 40rem) {
       .loading :global(.cinder-table__body .cinder-table__row) {
         min-block-size: calc(
           var(
