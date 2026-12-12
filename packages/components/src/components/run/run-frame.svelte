@@ -8,6 +8,7 @@
   import {
     Breadcrumbs,
     CopyButton,
+    Dropdown,
     PageHeader,
     Segment,
     SegmentedControl,
@@ -89,6 +90,20 @@
   // The Failure tab is offered once the run is known to have closed with a failure. Until the
   // description answers, the strip holds the five tabs every run has.
   const tabs = $derived(offeredTabs(state));
+
+  // The tabs a host has an address for. A tab with none cannot open, so it is left out.
+  const linked = $derived(
+    tabs.flatMap((item) => {
+      const href = hrefOf(item.tab);
+      return href === undefined ? [] : [{ ...item, href }];
+    }),
+  );
+  // On a phone the strip keeps a run's first three sections: Now, History and, for a failed run, the
+  // failure, or Messages for any other. The rest stand in a More menu beside the strip, whose button
+  // takes the name of the section that is open when it is one of those.
+  const primary = $derived(linked.slice(0, 3));
+  const secondary = $derived(linked.slice(3));
+  const openSecondary = $derived(secondary.find((item) => item.tab === tab));
 
   // An address for the Failure tab of a run that did not close with a failure opens Now instead.
   $effect(() => {
@@ -231,21 +246,62 @@
     </PageHeader>
   </div>
 
-  <SegmentedControl
-    id="run-tabs"
-    label="Run sections"
-    labelVisible={false}
-    variant="navigation"
-    density="toolbar"
-  >
-    {#each tabs as item (item.tab)}
-      {@const href = hrefOf(item.tab)}
-      <!-- A tab the host has no address for cannot open, so it is left out. -->
-      {#if href !== undefined}
-        <Segment {href} current={item.tab === tab}>{item.label}</Segment>
-      {/if}
-    {/each}
-  </SegmentedControl>
+  <div class="tabs-wide">
+    <SegmentedControl
+      id="run-tabs"
+      label="Run sections"
+      labelVisible={false}
+      variant="navigation"
+      density="toolbar"
+      spacing="compact"
+    >
+      {#each linked as item (item.tab)}
+        <Segment href={item.href} current={item.tab === tab}>
+          {item.label}
+        </Segment>
+      {/each}
+    </SegmentedControl>
+  </div>
+  <div class="tabs-phone">
+    <SegmentedControl
+      id="run-tabs-phone"
+      label="Run sections"
+      labelVisible={false}
+      variant="navigation"
+      density="toolbar"
+      spacing="compact"
+    >
+      {#each primary as item (item.tab)}
+        <Segment href={item.href} current={item.tab === tab}>
+          {item.label}
+        </Segment>
+      {/each}
+    </SegmentedControl>
+    {#if secondary.length > 0}
+      <Dropdown id="run-tabs-more">
+        <Dropdown.Trigger
+          variant={openSecondary === undefined ? 'ghost' : 'secondary'}
+          size="sm"
+          aria-label={openSecondary === undefined
+            ? 'More run sections'
+            : `More run sections, ${openSecondary.label} open`}
+        >
+          {openSecondary?.label ?? 'More'}
+        </Dropdown.Trigger>
+        <Dropdown.Menu>
+          {#each secondary as item (item.tab)}
+            <Dropdown.Item
+              itemRole="menuitemradio"
+              checked={item.tab === tab}
+              onclick={() => item.tab !== tab && host().navigate(item.href)}
+            >
+              {item.label}
+            </Dropdown.Item>
+          {/each}
+        </Dropdown.Menu>
+      </Dropdown>
+    {/if}
+  </div>
 
   {@render children()}
 </div>
@@ -315,19 +371,18 @@
     position: relative;
     z-index: 1;
   }
-  /* On a phone Cinder draws the trail as a back link and the run's label (its own CSS picks the form
-     from the first paint, so the title never moves when the app runs). They sit on lines of their
-     own here, so the two never read as one run-on string, and the run's label is the trail's last
-     step, not a second title: at heading weight it competed with the title under it, so it reads in
-     the body weight and the muted colour. COR-2795 covers a stacked form in Cinder. Stacked, the
-     separator between the two would stand alone on a line, so it is left out. A long workflow id
-     wraps inside the back link rather than widening the page. */
+  /* On a phone the header is short, so the run's sections are near the top of the screen. Cinder
+     draws the trail as a back link and the run's label; they share one line here, with the
+     separator between them, and wrap only when a long workflow id needs it. The run's label is the
+     trail's last step, not a second title, so it reads in the body weight and the muted colour. The
+     "Workflow type" line steps aside (the heading still says it to a screen reader), and the status
+     sits beside the title, not on a line of its own. */
   @media (max-width: 639px) {
     :global(.run-crumbs[data-cinder-phone-below]) {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0;
-      margin-block-end: var(--cinder-space-2);
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: var(--cinder-space-2);
+      margin-block-end: var(--cinder-space-1);
     }
     :global(.run-crumbs[data-cinder-phone-below] .cinder-breadcrumbs__current) {
       font-weight: 400;
@@ -338,13 +393,34 @@
       overflow-wrap: anywhere;
     }
     .crumb-separator {
+      color: var(--cinder-text-muted);
+    }
+    .kind {
       display: none;
     }
+    :global(.run-title .cinder-page-header__title-line) {
+      align-items: center;
+      column-gap: var(--cinder-space-3);
+    }
+    :global(.run-title .cinder-page-header__status) {
+      flex: 0 0 auto;
+      inline-size: auto;
+    }
   }
-  /* Six short tabs fit one row on a 375px phone once their side padding is a little tighter. */
+  /* A phone has no room for five or six sections in one row, and a strip that scrolls hides the
+     last ones. So below 480px the strip keeps Now, History and Failure, and the rest stand in a More
+     menu at the end of the same row. From 480px every section is a tab in one row. */
+  .tabs-phone {
+    display: none;
+    align-items: center;
+    gap: var(--cinder-space-2);
+  }
   @media (max-width: 479px) {
-    :global(#run-tabs .cinder-segmented-control-option) {
-      padding-inline: 6px;
+    .tabs-wide {
+      display: none;
+    }
+    .tabs-phone {
+      display: flex;
     }
   }
 </style>
