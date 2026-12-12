@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  capabilityHandler as shellCapabilityHandler,
   installGatewayStub,
+  namespaceListHandler,
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
 import { animationsFinished } from '../../support/animation.ts';
@@ -209,6 +211,63 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(namespacePicker).toBeFocused();
   });
 }
+
+/** Each text size from 100% to 200% in 12.5% steps, the sizes a reader's setting can reach. */
+const textSizes = Array.from({ length: 9 }, (_, step) => 100 + step * 12.5);
+
+/** The visible buttons and links that reach past the viewport, or past the field they sit in. */
+const controlsOutside = (page: Page) =>
+  page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    return [...document.querySelectorAll('button, a[href]')]
+      .filter((control) =>
+        control.checkVisibility({ visibilityProperty: true }),
+      )
+      .flatMap((control) => {
+        const box = control.getBoundingClientRect();
+        if (box.width === 0) return [];
+        const field = control.closest('td, th')?.getBoundingClientRect();
+        const outside =
+          box.left < -0.5 ||
+          box.right > width + 0.5 ||
+          (field !== undefined &&
+            (box.left < field.left - 1 || box.right > field.right + 1));
+        if (!outside) return [];
+        return [
+          {
+            control:
+              control.getAttribute('aria-label') ?? control.textContent?.trim(),
+            left: Math.round(box.left),
+            right: Math.round(box.right),
+            fieldRight: field && Math.round(field.right),
+          },
+        ];
+      });
+  });
+
+// A row's Review delete button sits beside its Actions label only while the card has room for
+// both, and under it once enlarged text takes that room, so it is never cut at the screen's edge.
+test('[namespaces] at 320 px every control stays inside the screen from 100% to 200% text', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 820 });
+  await installGatewayStub(page, {
+    ...namespaceListHandler(['default', 'payments']),
+    'connection.capabilities': shellCapabilityHandler('direct'),
+  });
+  await visit(page, path);
+  await expect(
+    page.getByRole('button', { name: 'Review delete of payments' }),
+  ).toBeVisible();
+  for (const size of textSizes) {
+    await page.evaluate((percent) => {
+      document.documentElement.style.fontSize = `${percent}%`;
+    }, size);
+    await expect
+      .poll(() => controlsOutside(page), { message: `${size}% text` })
+      .toEqual([]);
+  }
+});
 
 test('[namespaces] listing needs a connection-level grant you do not have', async ({
   page,

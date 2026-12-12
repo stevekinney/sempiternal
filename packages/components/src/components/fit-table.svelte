@@ -342,8 +342,11 @@
   }
 
   /* When enlarged text makes the stacked card too narrow for two columns, give each label and
-     value the full field width. A status badge or action retains enough room for its text. */
-  @container cinder-table (width < 9rem) {
+     value the full field width. A status badge or action retains enough room for its text. Two
+     columns need a label (6.5rem), the gap and a row's whole action label beside it ("Review
+     delete" is about 7rem, "Review removal" a little more): 14.6rem measured at 320px, where 9rem
+     left the button 10 to 56px past the card from 125% to 175% text. */
+  @container cinder-table (width < 15.5rem) {
     .fit
       :global(
         .cinder-table__cell:is(
