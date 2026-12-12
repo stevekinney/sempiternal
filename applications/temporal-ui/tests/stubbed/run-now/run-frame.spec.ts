@@ -324,7 +324,7 @@ test('[run-frame] the Failure tab is offered only to a run that closed with a fa
   await expect(page.locator('[data-run-failure]')).toBeVisible();
 });
 
-test('[run-frame] all tabs remain visible at 320px and fit one row at wider widths', async ({
+test('[run-frame] all tabs remain visible in rows of three on a phone and one row from 768px', async ({
   page,
 }) => {
   for (const [name, scenario] of [
@@ -359,7 +359,7 @@ test('[run-frame] all tabs remain visible at 320px and fit one row at wider widt
       expect(
         new Set(rows.map((row) => row.top)).size,
         `${name} run at ${width}px: number of tab rows`,
-      ).toBe(width === 320 ? 2 : 1);
+      ).toBe(width < 480 ? 2 : 1);
       expect(
         Math.max(...rows.map((row) => row.right)),
         `${name} run at ${width}px: inside the screen`,

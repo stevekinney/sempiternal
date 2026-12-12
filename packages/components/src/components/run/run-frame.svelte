@@ -342,15 +342,10 @@
       display: none;
     }
   }
-  /* Compact spacing (8px) leaves a failed run's sixth link partly outside the strip on a 375px
-     phone, so phones pad the links 6px a side, which fits all six in one row. */
+  /* Six run sections do not fit one row on a phone with any padding that keeps a label off its
+     separator: with touch targets a failed run's tabs leave about 3px at 375px, and wider fonts use
+     it up. Phones show the sections in rows of three, so every link stays inside the strip. */
   @media (max-width: 479px) {
-    .frame :global(#run-tabs.cinder-segmented-control) {
-      --cinder-space-2: 6px;
-    }
-  }
-  /* At 320px even 6px cannot fit six links in one row. Keep each link visible in two rows. */
-  @media (max-width: 22rem) {
     .frame :global(#run-tabs.cinder-segmented-control) {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
