@@ -151,8 +151,23 @@ async function findShortfalls(minimum: number): Promise<Shortfall[]> {
   // stands: a short control passes when a circle of the minimum's diameter on its centre meets no
   // other control's box, and no other short control's centre is within the diameter.
   const radius = (minimum + 0.5) / 2;
+  // A control in a fixed or sticky box (the shell's header) is not in one place on the page: read
+  // here, after the walk scrolled to the last control, it would land on whatever is under the
+  // screen's top, so it takes no part.
+  const pinned = (element: Element) => {
+    for (
+      let node: Element | null = element;
+      node !== null;
+      node = node.parentElement
+    ) {
+      const position = getComputedStyle(node).position;
+      if (position === 'fixed' || position === 'sticky') return true;
+    }
+    return false;
+  };
   const boxes = [...document.querySelectorAll(selector)].flatMap((element) => {
     if (element.closest('[inert], [hidden]') !== null) return [];
+    if (pinned(element)) return [];
     if (modal !== null && !modal.contains(element)) return [];
     const box = element.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) return [];
