@@ -2,6 +2,12 @@
 
 Sempiternal is a pnpm workspace on the Node.js version `.node-version` pins. Repository tooling lives in `tooling/` and runs with `node`.
 
+## Public toolkit and private applications
+
+This repository ships the open-source Temporal operator UI, CLI, MCP server, and reusable packages. Build internal demos, hosted customer applications, and their private deployment configuration in `stevekinney/sempiternal-cloud`. Keep demo routes, seeded data, demo auth and storage, migrations, and demo packaging out of this repository, including behind an environment flag, alternate entry point, or private deployment profile. Local examples and test fixtures may illustrate released OSS behavior without adding demo features to the shipped packages.
+
+Before editing for a Linear issue, check the owning repository against the ticket, `git remote get-url origin`, and the paths the task would change. Stop and correct the issue if private work targets this repository or the issue assumes a deployment choice the owner has not approved. For a private app that needs a reusable OSS capability, give that capability its own issue and pull request with an OSS use case. The private app consumes it as a dependency.
+
 ## Worktrees
 
 Mechanics: [worktree lifecycle](documentation/worktree-lifecycle.md).
