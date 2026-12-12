@@ -137,9 +137,13 @@
   // Ticks that fall close together (a signal and the marker recorded in the same moment) take
   // separate rows, so no tick covers another and each can be tapped.
   const markSize = 26;
+  // Two ticks share a row only when they stand at least this far apart, and each tick's hit region
+  // is this wide, so the regions of two ticks in one row never overlap and neither takes the other's
+  // press. A touch gets the 24px minimum.
+  const markGap = $derived(coarse ? 24 : 18);
   const markLanes = $derived.by(() => {
     const ends: number[] = [];
-    const gap = coarse ? 24 : 18;
+    const gap = markGap;
     return [...marks]
       .sort((a, b) => a.at - b.at)
       .map((mark) => {
@@ -401,9 +405,9 @@
               (event.preventDefault(), choose(key))}
           >
             <rect
-              x={x(mark.at) - 22}
+              x={x(mark.at) - markGap / 2}
               y={markTop - 4}
-              width="44"
+              width={markGap}
               height={markSize}
               fill="transparent"
             />
