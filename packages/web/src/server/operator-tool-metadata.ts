@@ -1,6 +1,10 @@
 import type { OperationDescriptor } from '../operation.js';
 
 const operationPurposes: Record<string, string> = {
+  'approval.decide':
+    'Record one approve or reject decision for an exact approval revision and action digest. The host stamps the authenticated reviewer; retrying the same command returns its receipt.',
+  'approval.inspect':
+    'Read an approval request, its status and decision, and the audit trail recorded in History.',
   'batch.start':
     'Submit a bulk job for exact Runs or a Visibility query. Observe progress with batch.describe.',
   'batch.stop':

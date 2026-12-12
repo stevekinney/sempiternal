@@ -11,6 +11,7 @@ import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import {
   applicationManifestOperation,
   activityOperations,
+  approvalOperations,
   doctorOperation,
   compareIncidentHistories,
   historyCompareOperation,
@@ -216,6 +217,7 @@ export async function verifyOperatorParity(
       storedReceiptOperations,
       reconciliationOperations,
       advancedOperations,
+      approvalOperations,
       taskQueueVersioningOperations,
       workflowObservationOperations,
       savedViewOperations,

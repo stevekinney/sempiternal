@@ -3,6 +3,7 @@ import {
   allHandlersFinished,
   ApplicationFailure,
   CancellationScope,
+  CancelledFailure,
   condition,
   continueAsNew,
   createNexusServiceClient,
@@ -18,6 +19,8 @@ import {
   sleep,
   workflowInfo,
 } from '@temporalio/workflow';
+import { openApproval } from 'sempiternal-web/approval/workflow';
+import type { ApprovalRequest } from 'sempiternal-web/approval/workflow';
 import { echoService } from './nexus-service.ts';
 import { approvalContract } from './approval-contract.ts';
 
@@ -112,6 +115,33 @@ export async function approvalWorkflow(expiresAt: number) {
       allHandlersFinished(),
   );
   return current ?? 'withdrawn';
+}
+
+export const reviseApproval =
+  defineSignal<[Omit<ApprovalRequest, 'approvalId'>]>('reviseApproval');
+export const withdrawApproval = defineSignal<[string]>('withdrawApproval');
+export const finishApproval = defineSignal('finishApproval');
+
+/** Request one durable approval and report how it settled. */
+export async function approvalRequestWorkflow(
+  request: ApprovalRequest,
+  options: { holdAfterDecision?: boolean } = {},
+) {
+  const approval = openApproval(request);
+  setHandler(reviseApproval, (next) => approval.revise(next));
+  setHandler(withdrawApproval, (reason) => approval.withdraw(reason));
+  let finished = false;
+  setHandler(finishApproval, () => {
+    finished = true;
+  });
+  const settlement = await approval.settled;
+  // Stand in for running the approved action, so the Run stays open after a decision.
+  if (settlement.status === 'decided' && options.holdAfterDecision !== false)
+    await condition(() => finished);
+  await CancellationScope.nonCancellable(() => condition(allHandlersFinished));
+  if (settlement.status === 'canceled' && settlement.workflowCancellation)
+    throw new CancelledFailure('Approval canceled with the Workflow');
+  return settlement;
 }
 
 export async function echoWorkflow(value: string) {

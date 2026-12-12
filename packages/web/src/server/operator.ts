@@ -37,6 +37,8 @@ import { createWorkerOperations } from './workers.js';
 import { createWorkflowControlOperations } from './workflow-controls.js';
 import { createWorkflowStreamOperations } from './workflow-streams.js';
 import { installWorkflowExplain } from './workflow-explain.js';
+import { installApprovalOperations } from './approval.js';
+import type { ApprovalOperationOptions } from './approval.js';
 import { installReceiptRecovery } from './operation-recovery.js';
 import { installReconciliation } from './reconciliation.js';
 import { createTemporalReconciliationAdapter } from './reconciliation-adapters.js';
@@ -63,6 +65,8 @@ export type TemporalOperatorOptions = {
   taskQueueTelemetry?: TaskQueueTelemetry;
   workerFleet?: WorkerFleetAdapter;
   applicationManifest?: ApplicationManifest;
+  /** Policy for the durable approval operations. */
+  approvals?: ApprovalOperationOptions;
   viewsDirectory?: string;
   artifactStore?: Parameters<typeof installArtifactOperations>[0];
   receiptStore?: Parameters<typeof installStoredReceipts>[0];
@@ -163,6 +167,10 @@ export function createTemporalOperator(
       options.taskQueueTelemetry,
     ),
     installWorkflowExplain((...arguments_) => executor.execute(...arguments_)),
+    ...installApprovalOperations(
+      (...arguments_) => executor.execute(...arguments_),
+      { ...options.approvals, dataConverter: options.dataConverter },
+    ),
     installIncidentCapture((...arguments_) => executor.execute(...arguments_)),
     installProjectStatus(
       (...arguments_) => executor.execute(...arguments_),
