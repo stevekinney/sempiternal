@@ -12,6 +12,7 @@ import {
 } from './manifest.ts';
 import { verifyActivities } from './activity-assertions.ts';
 import { verifyApproval } from './approval-assertions.ts';
+import { verifyApprovalRequests } from './approval-request-assertions.ts';
 import { verifyExternalStorage } from './external-storage-assertions.ts';
 import { verifyOperationalDomains } from './operational-assertions.ts';
 import { verifyStress } from './stress.ts';
@@ -157,6 +158,16 @@ if (command === 'verify') {
           (!scenario || scenario === 'approval') &&
           (profile === 'standard' || profile === 'smoke')
             ? await verifyApproval({
+                environment,
+                namespace,
+                prefix,
+                workflowBundle,
+              })
+            : undefined,
+        approvalRequests:
+          (!scenario || scenario === 'approval') &&
+          (profile === 'standard' || profile === 'smoke')
+            ? await verifyApprovalRequests({
                 environment,
                 namespace,
                 prefix,

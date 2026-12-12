@@ -14,7 +14,7 @@ None. M0 made no change to Cinder.
 - `Breadcrumbs` takes plain-string labels, so an identifier in a trail (the namespace, the workflow id, the run) cannot be monospace through the component. The run frame sets them in one `:global` rule in `run-frame.svelte` (a kit component style, not a rule of the application's override stylesheet). `PageHeader` takes a snippet for its title, so the run's title is a real `code` element and needs no override. A `Callout` title is a string too, so no run page puts an identifier in a callout title.
 - `EmptyState` has no alignment variant (it is centred on the content column), so the placeholder of a run tab whose page is not built reads centred under the left-aligned header and tabs. The placeholder is temporary, and Cinder's EmptyState is the place to offer a start-aligned form.
 - `Section`'s `description` is held to a measure of 60 characters, which wrapped the stack trace's description onto a second line at 768 and 1280. The copy is shortened to fit one line instead of overriding the measure.
-- A phone's `Breadcrumbs` trail is a back link and the current page on one line, which read as one string. The run frame stacks the two on lines of their own (`.run-crumbs[data-cinder-phone-below]`, under 640px); COR-2795 asks Cinder for a stacked form. Cinder (COR-2770) now picks the phone form in CSS on the first paint, so the application's own first-paint rules and the `data-cinder-collapsed` rules are gone.
+- A phone's `Breadcrumbs` trail is a back link and the current page on one line, which read as one string. The run frame keeps them on one line with a visible separator, the run's label muted, so they read as two steps and the header stays short (`.run-crumbs[data-cinder-phone-below]`, under 640px); COR-2795 asks Cinder for a phone form with a separator. Cinder (COR-2770) now picks the phone form in CSS on the first paint, so the application's own first-paint rules and the `data-cinder-collapsed` rules are gone.
 - A `Breadcrumbs` list clips its overflow (`overflow: hidden`), so the touch area of a link, which Cinder's own padding extends 12px above and below, is cut to the line's 24px, and the title under the trail paints over it. The shell sets `overflow: clip visible` on the list under a coarse pointer, and the run frame paints the trail over the title.
 - A `SegmentedControl` in its `navigation` variant scrolls sideways, which clips the hit area Cinder draws around each option, so the run's tabs reached 34.5px tall under a coarse pointer. The shell gives a navigation segment a 44px height under a coarse pointer (v29.3's own rule for segments).
 - A disabled Segment is barely distinct from an idle one, so a page leaves out a kind it cannot offer instead of drawing it disabled.
@@ -190,6 +190,7 @@ The number of bridges is held, not only listed: `cinder-overrides.budget.json` c
 - COR-2759 (`empty-state-alignment`): `EmptyState` has no start-aligned form or title-first order; see the `EmptyState` gap above.
 - COR-2794 (`segmented-control-option-padding`): `SegmentedControl` options have no compact padding, so six short run tabs do not fit one phone row.
 - COR-2795 (`breadcrumbs-form`): `Breadcrumbs` takes plain-string labels (no monospace identifiers) and its collapsed phone form reads as one string; see the `Breadcrumbs` gaps above.
+- [gap:page-header-status-inline] (COR to file): `PageHeader` with `statusPlacement="inline"` gives the status block the full width of the title line below about 640px, so a short title and its badge take two lines on a phone. The run frame sets the status to its own width there.
 - COR-2802 (`dropdown-trigger-shrink`): A `Dropdown` trigger does not give way to an ellipsis when the room runs out, so the scope switcher shrinks it.
 - `button-row-layout`: Not a gap, resolved: a wrapper that sets `flex: none` holds a button in a row (`plan-review.svelte`, `inline-confirm-flow.svelte`); Cinder never wraps a label.
 - `segmented-control-margin`: Not a gap, resolved: Cinder's -3px margin cancels its own 3px focus-ring padding, so the pill sits on the block step; the page rules that zeroed it added 3px above and below (measured on the run tabs: 24px with Cinder's margin, 27px with the rule).
@@ -255,12 +256,13 @@ The number of bridges is held, not only listed: `cinder-overrides.budget.json` c
 
 - `.run-crumbs .cinder-breadcrumbs__list > li:is(:nth-last-child(3), :last-child)`: Preserve the Executions and Run labels in the run breadcrumb when the namespace and workflow ID compete for space (COR-2795).
 
-- `.run-crumbs[data-cinder-phone-below]`: On a phone the trail's back link and the current page sit on lines of their own, with the current page in the body weight (COR-2795)
-- `.run-crumbs[data-cinder-phone-below] .cinder-breadcrumbs__current`: On a phone the trail's back link and the current page sit on lines of their own, with the current page in the body weight (COR-2795)
+- `.run-crumbs[data-cinder-phone-below]`: On a phone the trail's back link and the current page share one line with a separator between them, and wrap only for a long workflow id (COR-2795)
+- `.run-crumbs[data-cinder-phone-below] .cinder-breadcrumbs__current`: On a phone the run's label, the trail's last step, reads in the body weight and the muted colour (COR-2795)
+- `.run-title .cinder-page-header__title-line`: On a phone the run's status sits beside its title, centred on it (gap:page-header-status-inline)
+- `.run-title .cinder-page-header__status`: On a phone the run's status takes its own width beside the title, not a line of its own (gap:page-header-status-inline)
 
 - `.run-crumbs .cinder-breadcrumbs__back-label`: The trail's identifiers are monospace and, collapsed on a phone, stack on lines of their own with the current page in the body weight (COR-2795)
 - `.run-crumbs .cinder-breadcrumbs__current`: The trail's identifiers are monospace and, collapsed on a phone, stack on lines of their own with the current page in the body weight (COR-2795)
-- `#run-tabs .cinder-segmented-control-option`: Six short tabs fit one row on a phone once their side padding is tighter (COR-2794)
 
 ### packages/components/src/components/state-gate.svelte
 

@@ -14,7 +14,10 @@ import {
   type Envelope,
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
-import { assertNoOverlap } from '../../support/layout-assertions.ts';
+import {
+  assertNoHorizontalScroll,
+  assertNoOverlap,
+} from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
 import { freezeTimers, thawTimers } from '../../support/two-press.ts';
 
@@ -516,6 +519,19 @@ const replicas = (page: Page, value: string) =>
     .then(() => page.keyboard.press('Tab'));
 const prepare = (page: Page) =>
   page.getByRole('button', { name: 'Prepare a plan' });
+
+test('[task-queue] fleet scaling fits at 320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await open(page, 'orders/activity');
+  for (const control of [
+    page.getByRole('spinbutton', { name: 'Desired replicas' }),
+    prepare(page),
+  ]) {
+    await control.scrollIntoViewIfNeeded();
+    await expect(control).toBeInViewport({ ratio: 1 });
+  }
+  await assertNoHorizontalScroll(page);
+});
 
 test('[task-queue] a fleet that is not installed says so and offers no control', async ({
   page,
