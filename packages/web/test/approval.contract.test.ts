@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import type { DataConverter, PayloadCodec } from '@temporalio/common';
 import proto from '@temporalio/proto';
 import { test } from 'node:test';
@@ -477,4 +478,21 @@ test('approval operations decode responses and History through the configured co
   );
   assert.ok(completedEntry?.kind === 'decision-completed');
   assert.equal(completedEntry.receipt?.decidedAt, 1_000);
+});
+
+test('approval operations pass the Workflow context to the payload converter', async () => {
+  const dataConverter: DataConverter = {
+    payloadConverterPath: fileURLToPath(
+      new URL('./fixtures/context-payload-converter.ts', import.meta.url),
+    ),
+  };
+  const result = await harness(completed, { dataConverter }).execute(
+    approvalOperations.decide.descriptor.id,
+    decideInput,
+  );
+  assert.ok(result.ok, JSON.stringify(result));
+  assert.equal(
+    approvalOperations.decide.output.parse(result.data).receipt.reviewer,
+    'alice',
+  );
 });

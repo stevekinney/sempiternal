@@ -72,13 +72,16 @@ export function createApprovalPayloadDecoder(
     if (!Array.isArray(payloads) || payloads.length === 0) return undefined;
     const parsed = payloadSchema.safeParse(payloads[0]);
     if (!parsed.success) return undefined;
+    const context = { type: 'workflow' as const, namespace, workflowId };
     try {
       const [decoded] = await decode(
         loaded.payloadCodecs,
         [Payload.fromObject(parsed.data)],
-        { type: 'workflow', namespace, workflowId },
+        context,
       );
-      return decoded ? loaded.payloadConverter.fromPayload(decoded) : undefined;
+      return decoded
+        ? loaded.payloadConverter.fromPayload(decoded, context)
+        : undefined;
     } catch {
       return undefined;
     }
