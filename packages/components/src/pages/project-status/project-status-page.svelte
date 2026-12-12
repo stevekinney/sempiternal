@@ -891,9 +891,9 @@
   .take :global(button:focus-visible) {
     transition: none;
   }
-  /* A queue's pollers and backlog for one task type stay together, and wrap at a phone's width. */
+  /* A queue's pollers and backlog by task type: a line each, wrapping at a phone's width. */
   .counts {
-    display: inline-flex;
+    display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     column-gap: var(--cinder-space-2);
