@@ -120,7 +120,7 @@ test('the product navigation lists every page and marks the current one', async 
   ).toEqual(['Pricing']);
 });
 
-test('the footer navigation names Sempiternal, marks nothing current, and keeps 44 px links', async () => {
+test('the footer navigation names Sempiternal, marks nothing current, and keeps links at the 24 px touch minimum', async () => {
   const { container } = await render(ProductNavigation, {
     pathname: '/connections',
     placement: 'footer',
@@ -130,5 +130,5 @@ test('the footer navigation names Sempiternal, marks nothing current, and keeps 
   expect(links).toHaveLength(productPages.length);
   expect(container.querySelector('[aria-current]')).toBeNull();
   for (const link of links)
-    expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
 });

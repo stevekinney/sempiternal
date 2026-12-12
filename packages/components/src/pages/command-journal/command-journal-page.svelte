@@ -226,14 +226,6 @@
 {/snippet}
 
 <style>
-  /* On a touch screen each choice is a 44px target on its own face, like the buttons under each
-     entry, and not a smaller face with a hit region drawn around it. */
-  @media (any-pointer: coarse) {
-    .filter :global([role='radio']) {
-      min-block-size: var(--cinder-touch-target-min, 2.75rem);
-    }
-  }
-
   /* The page's one line of running text holds to the measure of the entries under it, the same
      80 characters of the page's small text, which is about ninety of a caption's. The width is set
      here, in that font, and the caption inside keeps its own. */

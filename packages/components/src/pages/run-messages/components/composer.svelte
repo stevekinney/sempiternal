@@ -77,7 +77,6 @@
   <div class="composer">
     <SegmentedControl
       id="message-kind"
-      class="finger-segments"
       label="Kind of message"
       labelVisible={false}
       value={kind}
@@ -142,7 +141,6 @@
       {#if composer.typed && kind !== 'query' && composer.fields !== undefined}
         <SegmentedControl
           id="argument-form"
-          class="finger-segments"
           size="sm"
           label="Arguments as"
           labelVisible={false}

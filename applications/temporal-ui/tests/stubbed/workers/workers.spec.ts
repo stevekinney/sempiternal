@@ -429,7 +429,6 @@ test("[workers] a stacked card puts each label on its value's first line, and se
     const bar = (cell: Element | undefined) =>
       cell?.querySelector('.cinder-meter__track')?.getBoundingClientRect();
     return {
-      coarse: matchMedia('(pointer: coarse)').matches,
       cells: [workflow, activity, status, resources].map(align),
       center: spelled('center'),
       baseline: spelled('baseline'),
@@ -441,15 +440,8 @@ test("[workers] a stacked card puts each label on its value's first line, and se
   // No label is centred between the lines of a value of two (a count over its meter, a state over
   // its heartbeat), where it would read as the label of the line under it.
   for (const cell of measured.cells) expect(cell).not.toBe(measured.center);
-  if (measured.coarse) {
-    // Under a finger a link is 44px tall, and the shell sets every label on its value's first
-    // baseline: the words of a link, the count over a meter, the state before its heartbeat.
-    for (const cell of measured.cells) expect(cell).toBe(measured.baseline);
-    // The two spellings differ, so the comparison above cannot pass by reading one value twice.
-    expect(measured.baseline).not.toBe(measured.center);
-  }
-  // (Under a mouse no link is a finger tall and no rule moves a label, so every label sits at the
-  // top of its cell, on the first line of its value.)
+  // A link is the same height under a mouse and a finger, and no rule moves a label, so every label
+  // sits at the top of its cell, on the first line of its value.
   // The meter closes one row and the next row starts a space below it, more than the 4px Cinder
   // leaves between two fields of a card.
   expect(measured.activityTop! - measured.workflowBar!).toBeGreaterThanOrEqual(

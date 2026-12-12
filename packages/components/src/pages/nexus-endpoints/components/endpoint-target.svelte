@@ -40,7 +40,10 @@
   .pairs {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: var(--cinder-space-1) var(--cinder-space-3);
+    /* The namespace and the task queue are each a link one line tall, so their rows stand 6px apart:
+       their centres then sit more than 24px apart, the touch minimum, and a finger meant for one
+       does not land on the other. */
+    gap: var(--cinder-space-1-5) var(--cinder-space-3);
     align-items: baseline;
   }
   code {

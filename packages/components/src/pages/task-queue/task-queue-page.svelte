@@ -612,33 +612,4 @@
       block-size: 94px;
     }
   }
-  /* Under a touch the controls of each section are a finger tall, and a stacked poller's links with them. */
-  @media (pointer: coarse) {
-    @container queue-content (width < 40rem) {
-      .hold-pollers {
-        block-size: 344px;
-      }
-    }
-    .hold-section-1 {
-      block-size: 303px;
-    }
-    .hold-section-2 {
-      block-size: 231px;
-    }
-    @container queue-content (min-width: 383px) {
-      .hold-section-2 {
-        block-size: 211px;
-      }
-    }
-    @container queue-content (min-width: 463px) {
-      .hold-section-1 {
-        block-size: 283px;
-      }
-    }
-    @container queue-content (min-width: 527px) {
-      .hold-section-1 {
-        block-size: 201px;
-      }
-    }
-  }
 </style>

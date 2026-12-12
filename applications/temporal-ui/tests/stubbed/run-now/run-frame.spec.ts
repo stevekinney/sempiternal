@@ -536,7 +536,7 @@ test('[run-frame] the Running badge text meets 4.5:1 against its tint in light a
   }
 });
 
-test('[run-frame] at phone width the back link and the run label share one line with a separator, and never overlap', async ({
+test('[run-frame] at phone width the back link and the run label share one line and one baseline with a separator, and never overlap', async ({
   page,
 }) => {
   await openRun(page, scenarios.open);
@@ -548,11 +548,25 @@ test('[run-frame] at phone width the back link and the run label share one line 
   expect(first).not.toBeNull();
   expect(second).not.toBeNull();
   if (first === null || second === null) return;
-  // One line: the label starts after the link ends, and the two boxes overlap top to bottom (they
-  // are aligned on their baseline, so their tops differ by a few pixels with the font).
+  // One line: the label starts after the link ends.
   expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
-  expect(second.y).toBeLessThan(first.y + first.height);
-  expect(first.y).toBeLessThan(second.y + second.height);
+  // And on one baseline. The link's words and the run's label are set in the same face and size,
+  // so their text sits on one baseline exactly when the boxes of their glyphs share a top and a
+  // bottom. (Their element boxes do not: the link also holds a chevron.)
+  const glyphs = await page.evaluate(() =>
+    ['.cinder-breadcrumbs__back-label', '.cinder-breadcrumbs__current'].map(
+      (selector) => {
+        const range = document.createRange();
+        range.selectNodeContents(document.querySelector(selector)!);
+        const box = range.getClientRects()[0]!;
+        return { top: box.top, bottom: box.bottom };
+      },
+    ),
+  );
+  expect(Math.abs(glyphs[0]!.bottom - glyphs[1]!.bottom)).toBeLessThanOrEqual(
+    0.5,
+  );
+  expect(Math.abs(glyphs[0]!.top - glyphs[1]!.top)).toBeLessThanOrEqual(0.5);
   await assertNoOverlap(page);
   // A separator stands between them, so the two never read as one string.
   const text = await page
@@ -561,7 +575,7 @@ test('[run-frame] at phone width the back link and the run label share one line 
   expect(text).toMatch(/Workflow \S+ \/ Run …/);
 });
 
-test('[run-frame] at phone width a long workflow id wraps inside the back link, and the page never scrolls sideways', async ({
+test('[run-frame] at phone width a long workflow id wraps inside the back link with its chevron on the first line, and the page never scrolls sideways', async ({
   page,
 }) => {
   const longId = `invoice-reconciliation/2026-12/tenant-${'northwind-'.repeat(12)}000000000042`;
@@ -573,6 +587,24 @@ test('[run-frame] at phone width a long workflow id wraps inside the back link, 
   expect(box).not.toBeNull();
   if (box === null) return;
   expect(box.x + box.width).toBeLessThanOrEqual(375);
+  // The id wraps, and the chevron sits beside its first line, centred on it, not on the middle of
+  // the wrapped block.
+  const chevron = await back.evaluate((link) => {
+    const label = link.querySelector('.cinder-breadcrumbs__back-label')!;
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const lines = [...range.getClientRects()];
+    const icon = link.querySelector('svg')!.getBoundingClientRect();
+    return {
+      lines: new Set(lines.map((line) => Math.round(line.top))).size,
+      iconMiddle: icon.top + icon.height / 2,
+      firstLineMiddle: lines[0]!.top + lines[0]!.height / 2,
+    };
+  });
+  expect(chevron.lines).toBeGreaterThan(1);
+  expect(
+    Math.abs(chevron.iconMiddle - chevron.firstLineMiddle),
+  ).toBeLessThanOrEqual(2);
   expect(
     await page.evaluate(
       () =>

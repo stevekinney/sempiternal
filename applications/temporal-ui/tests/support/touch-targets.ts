@@ -1,12 +1,17 @@
 // The touch-target check every built route runs at 390 and 768 on a touch screen. A control is
-// measured where a touch lands, not by its box: Cinder paints a small button and extends its hit
-// area to 44 px with a region that takes no layout, so the painted box is the wrong measure. From
+// measured where a touch lands, not by its box: Cinder can extend a small control's hit area with a
+// region that takes no layout, so the painted box is the wrong measure. From
 // the centre of each control the check walks outward in half-pixel steps and asks the browser
 // (`elementFromPoint`) whether the point still belongs to the control, in each of the four
-// directions. A control fails when it reaches less than 44 px across or down.
+// directions. A control fails when it reaches less than 24 px across or down: WCAG 2.2's AA target
+// size (2.5.8). The app draws touch controls at their mouse size, by the owner's choice (2026-12-11),
+// not at 44 px (see the touch rule in src/lib/shell/cinder-overrides.css).
 //
 // Exempt, and only these: a link inside a sentence (WCAG 2.5.8's inline exception), a control
-// behind an open modal dialog (the page is inert there), and a control the page does not draw.
+// spaced so that a 24 px circle on its centre meets no other control and no other small control's
+// circle (WCAG 2.5.8's spacing exception: a link in a table cell, with the row and the next column
+// further away than the reach), a control behind an open modal dialog (the page is inert there), and
+// a control the page does not draw.
 
 import { expect, test, type Page } from '@playwright/test';
 import { animationsFinished } from './animation.ts';
@@ -27,7 +32,7 @@ export const touchCheckTitle = (
   viewport: { width: number; height: number },
   colorScheme: 'light' | 'dark',
 ) =>
-  `[${routeId}] every control reaches 44 px where a touch lands at ${viewport.width}x${viewport.height} in ${colorScheme}`;
+  `[${routeId}] every control reaches 24 px where a touch lands at ${viewport.width}x${viewport.height} in ${colorScheme}`;
 
 /** The title of each touch check a route gets, one for each screen and colour scheme, as the checks are registered. */
 export const touchCheckTitles = (routeId: string) =>
@@ -37,12 +42,12 @@ export const touchCheckTitles = (routeId: string) =>
     ),
   );
 
-/** Half a pixel is the resolution of the measure, so a 44 px region reads as 43.5 to 44. */
-const minimumReach = 43.5;
+/** Half a pixel is the resolution of the measure, so a 24 px region reads as 23.5 to 24. */
+const minimumReach = 23.5;
 
 type Shortfall = string;
 
-/** Runs in the page: every interactive control that reaches less than 44 px, described. */
+/** Runs in the page: every interactive control that reaches less than 24 px, described. */
 async function findShortfalls(minimum: number): Promise<Shortfall[]> {
   const selector =
     'a[href], button, summary, input:not([type="hidden"]), select, textarea, [role="button"], [role="link"], [role="tab"], [role="radio"], [role="checkbox"], [role="switch"], [role="menuitem"], [role="option"]';
@@ -50,6 +55,8 @@ async function findShortfalls(minimum: number): Promise<Shortfall[]> {
     'dialog[open][data-cinder-modal="true"]',
   );
   const found: Shortfall[] = [];
+  // Every short control, with its centre in page coordinates, for the spacing exception below.
+  const short: { element: Element; text: string; x: number; y: number }[] = [];
   const describe = (element: Element) => {
     // The nearest ancestors that name where the control sits, so a failure points at its layout.
     const places: string[] = [];
@@ -132,17 +139,76 @@ async function findShortfalls(minimum: number): Promise<Shortfall[]> {
     const height = span(0, 1);
     const width = span(1, 0);
     if (height < minimum || width < minimum)
-      found.push(`${describe(element)} reaches ${width}x${height}`);
+      short.push({
+        element,
+        text: `${describe(element)} reaches ${width}x${height}`,
+        x: x + scrollX,
+        y: y + scrollY,
+      });
+  }
+  if (short.length === 0) return found;
+  // The spacing exception. Every drawn control's box, in page coordinates, read where the page now
+  // stands: a short control passes when a circle of the minimum's diameter on its centre meets no
+  // other control's box, and no other short control's centre is within the diameter.
+  const radius = (minimum + 0.5) / 2;
+  // A control in a fixed or sticky box (the shell's header) is not in one place on the page: read
+  // here, after the walk scrolled to the last control, it would land on whatever is under the
+  // screen's top, so it takes no part.
+  const pinned = (element: Element) => {
+    for (
+      let node: Element | null = element;
+      node !== null;
+      node = node.parentElement
+    ) {
+      const position = getComputedStyle(node).position;
+      if (position === 'fixed' || position === 'sticky') return true;
+    }
+    return false;
+  };
+  const boxes = [...document.querySelectorAll(selector)].flatMap((element) => {
+    if (element.closest('[inert], [hidden]') !== null) return [];
+    if (pinned(element)) return [];
+    if (modal !== null && !modal.contains(element)) return [];
+    const box = element.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return [];
+    return [
+      {
+        element,
+        left: box.left + scrollX,
+        right: box.right + scrollX,
+        top: box.top + scrollY,
+        bottom: box.bottom + scrollY,
+      },
+    ];
+  });
+  for (const target of short) {
+    const crowded =
+      boxes.some(
+        (box) =>
+          box.element !== target.element &&
+          !box.element.contains(target.element) &&
+          !target.element.contains(box.element) &&
+          Math.hypot(
+            Math.max(box.left - target.x, 0, target.x - box.right),
+            Math.max(box.top - target.y, 0, target.y - box.bottom),
+          ) < radius,
+      ) ||
+      short.some(
+        (other) =>
+          other !== target &&
+          Math.hypot(other.x - target.x, other.y - target.y) < radius * 2,
+      );
+    if (crowded) found.push(target.text);
   }
   return found;
 }
 
-/** Fails, naming each control, when any interactive control on the page reaches under 44 px. */
+/** Fails, naming each control, when any interactive control on the page reaches under 24 px. */
 export async function assertTouchTargets(page: Page): Promise<void> {
   const shortfalls = await page.evaluate(findShortfalls, minimumReach);
   expect(
     shortfalls,
-    'every control reaches 44 px across and down where a touch lands',
+    'every control reaches 24 px across and down where a touch lands',
   ).toEqual([]);
 }
 
