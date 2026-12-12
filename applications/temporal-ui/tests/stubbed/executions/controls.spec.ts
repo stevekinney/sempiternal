@@ -665,7 +665,7 @@ test.describe('on a phone', () => {
     expect(lines!.checkTop - lines!.rowTop).toBeLessThan(40);
   });
 
-  test('[executions] a card gives 44px only to the rows that hold a link, and the plain rows stay compact', async ({
+  test("[executions] a card's rows reach the 24px touch minimum where they hold a link, and stay one line", async ({
     page,
   }) => {
     await open(page, searchPages([orders(3)]));
@@ -689,10 +689,10 @@ test.describe('on a phone', () => {
       'Duration',
     ]);
     for (const cell of cells.filter(({ label }) => label !== 'Workflow ID')) {
+      // Every row is one line: a link reaches the 24px minimum without growing its row.
       if (cell.link)
-        expect(cell.height, cell.label).toBeGreaterThanOrEqual(43.5);
-      // A row of plain text is one line and its padding, nowhere near a finger.
-      else expect(cell.height, cell.label).toBeLessThanOrEqual(24);
+        expect(cell.height, cell.label).toBeGreaterThanOrEqual(23.5);
+      expect(cell.height, cell.label).toBeLessThanOrEqual(28);
     }
   });
 
@@ -962,7 +962,7 @@ test.describe('a long Workflow ID under a finger', () => {
   });
 
   for (const width of [768, 1280]) {
-    test(`[executions] a table under a finger at ${width}px shows the distinguishing Workflow ID suffix and keeps its link a finger tall`, async ({
+    test(`[executions] a table under a finger at ${width}px shows the distinguishing Workflow ID suffix and keeps its link at the 24px touch minimum`, async ({
       page,
     }) => {
       // Longer than the Workflow ID column can be at either width.
@@ -987,8 +987,8 @@ test.describe('a long Workflow ID under a finger', () => {
           ending: getComputedStyle(head).textOverflow,
           suffix: tail.textContent?.slice(-6),
           suffixFits: tail.getBoundingClientRect().right <= line.right + 1,
-          // A finger's 44px, from the middle of the cell up and down.
-          reached: [-21.5, 0, 21.5].map(
+          // The 24px touch minimum, from the middle of the cell up and down.
+          reached: [-11.5, 0, 11.5].map(
             (offset) =>
               document.elementFromPoint(x, y + offset)?.closest('a') === node,
           ),

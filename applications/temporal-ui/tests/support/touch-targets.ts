@@ -8,7 +8,10 @@
 // not at 44 px (see the touch rule in src/lib/shell/cinder-overrides.css).
 //
 // Exempt, and only these: a link inside a sentence (WCAG 2.5.8's inline exception), a control
-// behind an open modal dialog (the page is inert there), and a control the page does not draw.
+// spaced so that a 24 px circle on its centre meets no other control and no other small control's
+// circle (WCAG 2.5.8's spacing exception: a link in a table cell, with the row and the next column
+// further away than the reach), a control behind an open modal dialog (the page is inert there), and
+// a control the page does not draw.
 
 import { expect, test, type Page } from '@playwright/test';
 import { animationsFinished } from './animation.ts';
@@ -52,6 +55,8 @@ async function findShortfalls(minimum: number): Promise<Shortfall[]> {
     'dialog[open][data-cinder-modal="true"]',
   );
   const found: Shortfall[] = [];
+  // Every short control, with its centre in page coordinates, for the spacing exception below.
+  const short: { element: Element; text: string; x: number; y: number }[] = [];
   const describe = (element: Element) => {
     // The nearest ancestors that name where the control sits, so a failure points at its layout.
     const places: string[] = [];
@@ -134,7 +139,51 @@ async function findShortfalls(minimum: number): Promise<Shortfall[]> {
     const height = span(0, 1);
     const width = span(1, 0);
     if (height < minimum || width < minimum)
-      found.push(`${describe(element)} reaches ${width}x${height}`);
+      short.push({
+        element,
+        text: `${describe(element)} reaches ${width}x${height}`,
+        x: x + scrollX,
+        y: y + scrollY,
+      });
+  }
+  if (short.length === 0) return found;
+  // The spacing exception. Every drawn control's box, in page coordinates, read where the page now
+  // stands: a short control passes when a circle of the minimum's diameter on its centre meets no
+  // other control's box, and no other short control's centre is within the diameter.
+  const radius = (minimum + 0.5) / 2;
+  const boxes = [...document.querySelectorAll(selector)].flatMap((element) => {
+    if (element.closest('[inert], [hidden]') !== null) return [];
+    if (modal !== null && !modal.contains(element)) return [];
+    const box = element.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return [];
+    return [
+      {
+        element,
+        left: box.left + scrollX,
+        right: box.right + scrollX,
+        top: box.top + scrollY,
+        bottom: box.bottom + scrollY,
+      },
+    ];
+  });
+  for (const target of short) {
+    const crowded =
+      boxes.some(
+        (box) =>
+          box.element !== target.element &&
+          !box.element.contains(target.element) &&
+          !target.element.contains(box.element) &&
+          Math.hypot(
+            Math.max(box.left - target.x, 0, target.x - box.right),
+            Math.max(box.top - target.y, 0, target.y - box.bottom),
+          ) < radius,
+      ) ||
+      short.some(
+        (other) =>
+          other !== target &&
+          Math.hypot(other.x - target.x, other.y - target.y) < radius * 2,
+      );
+    if (crowded) found.push(target.text);
   }
   return found;
 }

@@ -512,33 +512,29 @@ test('[workflow-chain] a trace that could not be read keeps the runs and says wh
   await expect(
     page.getByRole('table', { name: 'Relations between runs' }),
   ).toHaveCount(0);
-  // On a touch screen the button to read again and the copy button are 44px targets.
+  // On a touch screen the button to read again and the copy button each reach the 24px touch
+  // minimum. Measured, not read from an attribute: how many pixels above and below the centre of
+  // the button still land on it.
   if (await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)) {
-    // The copy button is painted 44px tall; the shared Read again button is Cinder's small face
-    // with its 44px hit region, as on every other page's failure callout.
-    const copy = await page
-      .getByRole('button', { name: 'Copy Current run' })
-      .boundingBox();
-    expect(copy?.height).toBeGreaterThanOrEqual(44);
-    // Measured, not read from an attribute: how many pixels above and below the centre of the
-    // button still land on it.
-    const reach = await page
-      .getByRole('button', { name: 'Read again' })
-      .evaluate((element) => {
-        const rectangle = element.getBoundingClientRect();
-        const x = rectangle.left + rectangle.width / 2;
-        const y = rectangle.top + rectangle.height / 2;
-        const hits = (offset: number) => {
-          const found = document.elementFromPoint(x, y + offset);
-          return found !== null && element.contains(found);
-        };
-        let above = 0;
-        let below = 0;
-        while (hits(-(above + 1)) && above < 60) above += 1;
-        while (hits(below + 1) && below < 60) below += 1;
-        return above + below + 1;
-      });
-    expect(reach).toBeGreaterThanOrEqual(44);
+    for (const name of ['Copy Current run', 'Read again']) {
+      const reach = await page
+        .getByRole('button', { name })
+        .evaluate((element) => {
+          const rectangle = element.getBoundingClientRect();
+          const x = rectangle.left + rectangle.width / 2;
+          const y = rectangle.top + rectangle.height / 2;
+          const hits = (offset: number) => {
+            const found = document.elementFromPoint(x, y + offset);
+            return found !== null && element.contains(found);
+          };
+          let above = 0;
+          let below = 0;
+          while (hits(-(above + 1)) && above < 60) above += 1;
+          while (hits(below + 1) && below < 60) below += 1;
+          return above + below + 1;
+        });
+      expect(reach, name).toBeGreaterThanOrEqual(24);
+    }
   }
 });
 

@@ -190,6 +190,7 @@ The number of bridges is held, not only listed: `cinder-overrides.budget.json` c
 - COR-2759 (`empty-state-alignment`): `EmptyState` has no start-aligned form or title-first order; see the `EmptyState` gap above.
 - COR-2794 (`segmented-control-option-padding`): `SegmentedControl` options have no compact padding, so six short run tabs do not fit one phone row.
 - COR-2795 (`breadcrumbs-form`): `Breadcrumbs` takes plain-string labels (no monospace identifiers) and its collapsed phone form reads as one string; see the `Breadcrumbs` gaps above.
+- [gap:breadcrumbs-back-baseline] (COR to file): `Breadcrumbs`' phone back link is a flex box that centres its chevron, and its first item is the chevron, so its baseline is the chevron's bottom edge. A trail that aligns its items on baseline sets the link's words about 4px above the current page's label. The run frame aligns the link by its words and centres the chevron on them.
 - [gap:page-header-status-inline] (COR to file): `PageHeader` with `statusPlacement="inline"` gives the status block the full width of the title line below about 640px, so a short title and its badge take two lines on a phone. The run frame sets the status to its own width there.
 - COR-2802 (`dropdown-trigger-shrink`): A `Dropdown` trigger does not give way to an ellipsis when the room runs out, so the scope switcher shrinks it.
 - `button-row-layout`: Not a gap, resolved: a wrapper that sets `flex: none` holds a button in a row (`plan-review.svelte`, `inline-confirm-flow.svelte`); Cinder never wraps a label.
@@ -260,6 +261,8 @@ The number of bridges is held, not only listed: `cinder-overrides.budget.json` c
 - `.run-crumbs[data-cinder-phone-below] .cinder-breadcrumbs__current`: On a phone the run's label, the trail's last step, reads in the body weight and the muted colour (COR-2795)
 - `.run-title .cinder-page-header__title-line`: On a phone the run's status sits beside its title, centred on it (gap:page-header-status-inline)
 - `.run-title .cinder-page-header__status`: On a phone the run's status takes its own width beside the title, not a line of its own (gap:page-header-status-inline)
+- `.run-crumbs .cinder-breadcrumbs__back`: On a phone the back link sits on the trail's baseline by its words (gap:breadcrumbs-back-baseline)
+- `.run-crumbs .cinder-breadcrumbs__back-icon`: The back link's chevron is centred on the link's first line and takes no part in the baseline (gap:breadcrumbs-back-baseline)
 
 - `.run-crumbs .cinder-breadcrumbs__back-label`: The trail's identifiers are monospace and, collapsed on a phone, stack on lines of their own with the current page in the body weight (COR-2795)
 - `.run-crumbs .cinder-breadcrumbs__current`: The trail's identifiers are monospace and, collapsed on a phone, stack on lines of their own with the current page in the body weight (COR-2795)

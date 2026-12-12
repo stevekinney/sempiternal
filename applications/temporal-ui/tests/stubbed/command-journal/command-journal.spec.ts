@@ -549,7 +549,7 @@ test.describe('[command-journal] a phone with a touch screen', () => {
       );
   });
 
-  test('[command-journal] Inspect, Check and Show are 44px targets on a touch screen', async ({
+  test('[command-journal] Inspect, Check and Show reach the 24px touch minimum on a touch screen', async ({
     page,
   }) => {
     await open(page);
@@ -577,9 +577,9 @@ test.describe('[command-journal] a phone with a touch screen', () => {
         while (hits(below + 1) && below < 60) below += 1;
         return { painted: rectangle.height, hit: above + below + 1 };
       });
-      expect(reach.hit, await control.innerText()).toBeGreaterThanOrEqual(44);
+      expect(reach.hit, await control.innerText()).toBeGreaterThanOrEqual(24);
       expect(reach.painted, await control.innerText()).toBeGreaterThanOrEqual(
-        44,
+        24,
       );
     }
   });

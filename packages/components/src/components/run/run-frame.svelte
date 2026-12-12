@@ -392,6 +392,18 @@
       white-space: normal;
       overflow-wrap: anywhere;
     }
+    /* The back link sits on the trail's baseline by its words, not by its chevron: Cinder centres
+       the chevron in the link, and a flex box whose first item is an icon takes the icon's bottom
+       edge as its baseline, which set the link's words 4px above the run's label. The chevron is
+       centred on the link's first line, where a long workflow id wraps, and takes no part in the
+       baseline. */
+    :global(.run-crumbs .cinder-breadcrumbs__back) {
+      align-items: baseline;
+    }
+    :global(.run-crumbs .cinder-breadcrumbs__back-icon) {
+      align-self: flex-start;
+      margin-block-start: calc((1lh - 1.125rem) / 2);
+    }
     .crumb-separator {
       color: var(--cinder-text-muted);
     }

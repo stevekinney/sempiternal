@@ -641,8 +641,15 @@
     min-inline-size: 0;
     /* The timeline's room is the page's, not the chart's, so the placeholder and the loaded chart
        hold the same height (the placeholder sets the same two sizes). A run that needs more lanes
-       scrolls inside it. A touch gets lanes a finger tall, so it gets more room. */
+       scrolls inside it. */
     --history-chart-region: 16rem;
+  }
+  /* A touch screen adds a line under the chart (Tap a bar for its name and event), and packs bars
+     by the 24px their targets take, so its region is taller by that much. */
+  @media (pointer: coarse) {
+    .page {
+      --history-chart-region: 18rem;
+    }
   }
   .bar {
     display: flex;
