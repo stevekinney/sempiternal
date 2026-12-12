@@ -41,7 +41,7 @@
   import { contractOf, noManifestCodes, type Outcome } from './lib/contract.js';
   import {
     ageText,
-    auditText,
+    auditLine,
     outcomeWord,
     stampText,
     typeQuery,
@@ -473,13 +473,17 @@
                   {#each head.audit as entry (entry.eventId)}
                     <li>
                       <Text variant="caption" as="span">
-                        {auditText(entry)}{#if entry.at !== undefined}, {stampText(
-                            entry.at,
-                          )} UTC{/if}
+                        {auditLine(entry)}
                       </Text>
                     </li>
                   {/each}
                 </ol>
+                {#if !head.historyComplete}
+                  <Text variant="caption" as="p" data-history-incomplete>
+                    History could not be read to its end, so entries may be
+                    missing.
+                  </Text>
+                {/if}
               </div>
             {/if}
             {#if head.binding === undefined}
@@ -573,13 +577,23 @@
                     {#if item.reason !== undefined}
                       <span data-decision-reason>{item.reason}</span>
                     {/if}
-                  </span>{/snippet}
+                  </span>
+                  {#if item.audit.length > 0}
+                    <span class="trail" data-audit>
+                      {item.audit
+                        .map(auditLine)
+                        .join(' · ')}{item.historyComplete
+                        ? ''
+                        : ' · History not read to its end'}
+                    </span>
+                  {/if}{/snippet}
               </StackedListItem>
             {/snippet}
           </DataList>
         </div>
         <Text variant="caption" as="p">
-          Each request as it settled, with the reviewer its receipt records.
+          Each request as it settled, with the reviewer its receipt records and
+          what History holds for it.
         </Text>
       {:else}
         <Text as="p" data-nothing-decided>
@@ -623,6 +637,12 @@
   }
   .next {
     margin-inline: calc(var(--cinder-space-4) * -1);
+  }
+  .trail {
+    display: block;
+    margin-block-start: var(--cinder-space-1);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
   }
   .audit ol {
     display: grid;

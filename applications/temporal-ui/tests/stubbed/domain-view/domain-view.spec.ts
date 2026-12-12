@@ -442,17 +442,16 @@ test('[domain-view] a decision the host refuses for the reviewer says so and was
   }
 });
 
-test('[domain-view] a decision whose outcome is unknown may be sent again: it is the same command, and the original receipt answers it', async ({
+test('[domain-view] a decision whose outcome is unknown says so, and reading the run again shows it was recorded', async ({
   page,
 }) => {
-  const types = world();
-  const { handlers } = domainHandlers(types);
+  const { handlers } = domainHandlers(world());
   let answers = 0;
   const { requests } = await open(
     page,
     {
       ...handlers,
-      // The first send is recorded, but its answer is lost on the way back.
+      // The send is recorded, but its answer is lost on the way back.
       'approval.decide': async (input) => {
         answers += 1;
         const answer = await handlers['approval.decide']!(input);
@@ -477,10 +476,98 @@ test('[domain-view] a decision whose outcome is unknown may be sent again: it is
   await expect(result(page).locator('.error-code')).toHaveText(
     'UNKNOWN_OUTCOME',
   );
-  // The page reads again: the stub recorded the decision, so the run has left the queue. Nothing
+  // The page reads again: the run's receipt is there, so it has left the queue, and nothing
   // else is sent for it.
   await expect(head(page)).toHaveAttribute('data-head', 'approval-062');
   expect(operations(requests, 'approval.decide')).toHaveLength(1);
+});
+
+test('[domain-view] a decision whose outcome is unknown is sent again under the same command ID, and the Workflow records it once', async ({
+  page,
+}) => {
+  const types = world();
+  const { handlers, commands } = domainHandlers(types);
+  let answers = 0;
+  const { requests } = await open(
+    page,
+    {
+      ...handlers,
+      // The first send never reached the Workflow, so the run reads as open again.
+      'approval.decide': (input) => {
+        answers += 1;
+        return answers === 1
+          ? {
+              error: {
+                code: 'UNKNOWN_OUTCOME',
+                message: 'The connection dropped.',
+                retry: 'do-not-retry',
+                outcome: 'unknown',
+              },
+            }
+          : handlers['approval.decide']!(input);
+      },
+    },
+    domain(approvalType),
+  );
+  await approve(page).click();
+  await expect(result(page).locator('.error-code')).toHaveText(
+    'UNKNOWN_OUTCOME',
+  );
+  await expect(head(page)).toHaveAttribute('data-head', 'approval-061');
+  await expect(approve(page)).toBeEnabled();
+  await approve(page).click();
+  await expect(result(page)).toContainText(
+    `Approved approval-061. The approve decision was recorded as ${reviewer}.`,
+  );
+  const [first, second] = operations(requests, 'approval.decide').map(
+    (request) => (request.input as { commandId: string }).commandId,
+  );
+  expect(second).toBe(first);
+  expect(commands.size).toBe(1);
+});
+
+test('[domain-view] a settled request shows what History holds for it', async ({
+  page,
+}) => {
+  const { handlers } = domainHandlers(world());
+  await open(page, handlers, domain(approvalType));
+  await page.getByRole('radio', { name: 'Decided (2)' }).click();
+  const trail = page
+    .locator('[data-decided-list] [data-audit]')
+    .filter({ hasText: 'dana' });
+  await expect(trail).toContainText('Requested by requester');
+  await expect(trail).toContainText('Rejected by dana, accepted');
+  await expect(trail).toContainText(
+    'Rejected by dana, recorded, Nov 20, 20:58 UTC',
+  );
+  await expect(trail).toContainText('Run completed');
+});
+
+test('[domain-view] a history that could not be read to its end says entries may be missing', async ({
+  page,
+}) => {
+  const types = world();
+  const { handlers } = domainHandlers(types);
+  await open(
+    page,
+    {
+      ...handlers,
+      'approval.inspect': async (input) => {
+        const answer = (await handlers['approval.inspect']!(input)) as {
+          data: { historyComplete: boolean };
+        };
+        return { data: { ...answer.data, historyComplete: false } };
+      },
+    },
+    domain(approvalType),
+  );
+  await expect(page.locator('[data-history-incomplete]')).toContainText(
+    'History could not be read to its end',
+  );
+  await page.getByRole('radio', { name: 'Decided (2)' }).click();
+  await expect(page.locator('[data-decided-list]').first()).toContainText(
+    'History not read to its end',
+  );
 });
 
 test('[domain-view] a decision that fails before it is sent may be tried again under the same command ID', async ({

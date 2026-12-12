@@ -52,6 +52,8 @@ export type DomainItem = {
   decidedAt: number | undefined;
   closed: boolean;
   audit: readonly ApprovalAuditEntry[];
+  /** False when History could not be read to its end, so the audit may be missing entries. */
+  historyComplete: boolean;
 };
 
 const quoted = (value: string) =>
@@ -125,6 +127,7 @@ export function itemOf(
     closed: closed.closed,
     waitingSince: closed.startTime,
     audit,
+    historyComplete: inspection?.historyComplete ?? true,
   };
   const state =
     inspection?.state.state === 'available'
@@ -242,6 +245,12 @@ export const statusWord = (status: string) => {
 /** The verb a decision's outcome takes: `Approved` is `approve`. */
 export const outcomeWord = (outcome: Outcome) =>
   outcome === 'Approved' ? 'approve' : 'reject';
+
+/** One audit entry and when it happened: `Requested by alice, Nov 20, 21:03 UTC`. */
+export const auditLine = (entry: ApprovalAuditEntry) =>
+  entry.at === undefined
+    ? auditText(entry)
+    : `${auditText(entry)}, ${stampText(entry.at)} UTC`;
 
 /** `Run completed`: how a closing History event is said. */
 const closedWord = (eventType: string) =>
