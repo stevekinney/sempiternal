@@ -87,7 +87,8 @@ const settledWord = {
 
 /** The receipt History recorded, when the state could not be read. */
 const recordedReceipt = (audit: readonly ApprovalAuditEntry[]) => {
-  for (const entry of audit)
+  // A Workflow may open one request after another, so the latest receipt is the current one.
+  for (const entry of [...audit].reverse())
     if (entry.kind === 'decision-completed' && entry.receipt)
       return entry.receipt;
   return undefined;
@@ -133,7 +134,9 @@ export function itemOf(
     inspection?.state.state === 'available'
       ? inspection.state.value
       : undefined;
-  const receipt = state?.decision ?? recordedReceipt(audit);
+  // An available state speaks for the current request alone: a receipt in History may belong to an
+  // earlier request the same Run settled. Only a Run whose state cannot be read falls back to History.
+  const receipt = state === undefined ? recordedReceipt(audit) : state.decision;
   const decided = receipt
     ? {
         outcome: outcomeOf(receipt.outcome),

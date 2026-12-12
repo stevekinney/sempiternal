@@ -243,6 +243,43 @@ describe('an item', () => {
     });
     expect(isWaiting(closed)).toBe(false);
   });
+  test('takes the current request from its state, not an earlier receipt in History', () => {
+    const earlier = {
+      kind: 'decision-completed' as const,
+      eventId: '10',
+      receipt: { ...receipt, approvalId: 'deploy-api-41', reviewer: 'dana' },
+    };
+    const later = {
+      kind: 'decision-completed' as const,
+      eventId: '20',
+      receipt: { ...receipt, outcome: 'rejected' as const, reviewer: 'sam' },
+    };
+    const canceled = itemOf(
+      run('a-8'),
+      inspection(
+        {
+          state: 'available',
+          value: { ...request, status: 'canceled', cancellationReason: 'Gone' },
+        },
+        [earlier],
+      ),
+      open,
+    );
+    expect(canceled).toMatchObject({
+      outcome: 'Canceled',
+      reviewer: undefined,
+      reason: 'Gone',
+    });
+    const recovered = itemOf(
+      run('a-9'),
+      inspection({ state: 'unavailable', code: 'UNAVAILABLE' }, [
+        earlier,
+        later,
+      ]),
+      { closed: true, status: 'Completed', closeTime: 9_000 },
+    );
+    expect(recovered).toMatchObject({ outcome: 'Rejected', reviewer: 'sam' });
+  });
   test('that expired or was withdrawn says so, and a closed run with nothing readable takes the word for how it closed', () => {
     const expired = itemOf(
       run('a-5'),
