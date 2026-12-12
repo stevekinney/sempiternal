@@ -35,6 +35,8 @@ export type Scenario = {
   runFailures: Record<string, string>;
   /** Queue names offered by worker.list. */
   queues: string[];
+  /** Queues whose diagnosis also has an Activity row: no pollers, and no statistics reported. */
+  activityQueues: string[];
   /** How many of the runs workflow.search offers; none leaves the picker with no run to offer. */
   runs: number;
   /** Added to the observation times so two snapshots differ. */
@@ -46,6 +48,7 @@ export const scenario = (overrides: Partial<Scenario> = {}): Scenario => ({
   queueFailures: {},
   runFailures: {},
   queues: queueNames,
+  activityQueues: [],
   runs: runIds.length,
   clock: 0,
   ...overrides,
@@ -92,7 +95,7 @@ const reference = (taskQueue: string) => ({
   taskQueue,
 });
 
-function diagnosis(taskQueue: string) {
+function diagnosis(taskQueue: string, activity = false) {
   const stuck = taskQueue === 'billing';
   return {
     queue: reference(taskQueue),
@@ -127,6 +130,30 @@ function diagnosis(taskQueue: string) {
         ],
         findings: [],
       },
+      ...(activity
+        ? [
+            {
+              queue: {
+                ...reference(taskQueue),
+                taskType: 'activity' as const,
+              },
+              samples: [
+                {
+                  observedAt: Date.now(),
+                  statistics: { state: 'unreported' as const },
+                  pollers: {
+                    state: 'reported' as const,
+                    data: { count: 0, versionKnownCount: 0 },
+                  },
+                  configuration: { state: 'unreported' as const },
+                  routing: { state: 'unreported' as const },
+                  versions: { state: 'unreported' as const },
+                },
+              ],
+              findings: [],
+            },
+          ]
+        : []),
     ],
     followUps: [],
     summary: stuck
@@ -225,7 +252,10 @@ export function statusHandlers(state: Scenario): StubHandlers {
                   ? {
                       state: 'observed' as const,
                       observedAt,
-                      data: diagnosis(taskQueue),
+                      data: diagnosis(
+                        taskQueue,
+                        state.activityQueues.includes(taskQueue),
+                      ),
                     }
                   : unavailable(observedAt, code),
             };

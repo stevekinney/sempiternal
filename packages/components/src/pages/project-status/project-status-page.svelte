@@ -9,6 +9,7 @@
     Callout,
     Checkbox,
     CheckboxGroup,
+    Input,
     PageHeader,
     Section,
     Skeleton,
@@ -30,6 +31,7 @@
   import { getTemporalUiHost } from '../../host/context.js';
   import { resolveLink } from '../../host/links.js';
   import { localTime } from '../../lib/time.js';
+  import { taskTypeWord } from '../task-queue/lib/queue-facts.js';
   import {
     checkLabels,
     checkWord,
@@ -72,12 +74,19 @@
       (runReads.result !== undefined || runReads.initialError !== undefined),
   );
 
+  // The queues the namespace's workers report, and the ones the operator typed in: a queue with a
+  // backlog and no worker is in the registry nowhere, so it can only be named. One in both lists
+  // is one choice.
+  let addedQueues = $state<string[]>([]);
+  let queueDraft = $state('');
+  let queueDraftError = $state<string>();
   const queueNames = $derived([
-    ...new Set(
-      (queueReads.result?.data.entries ?? [])
+    ...new Set([
+      ...(queueReads.result?.data.entries ?? [])
         .map((entry) => entry.taskQueue)
         .filter((name) => name !== ''),
-    ),
+      ...addedQueues,
+    ]),
   ]);
   const offeredRuns = $derived(
     (runReads.result?.data.entries ?? []).map((entry) => ({
@@ -94,6 +103,22 @@
   const selectionKey = $derived(
     `${queues.join()}|${runs.map((item) => item.runId).join()}`,
   );
+
+  function addQueue() {
+    const name = queueDraft.trim();
+    if (name === '') {
+      queueDraftError = 'Enter the name of a Task Queue.';
+      return;
+    }
+    if (!queueChoice[name] && queueFull) {
+      queueDraftError = `${limitReached} Clear one to add ${name}.`;
+      return;
+    }
+    if (!queueNames.includes(name)) addedQueues = [...addedQueues, name];
+    queueChoice[name] = true;
+    queueDraft = '';
+    queueDraftError = undefined;
+  }
 
   let snapshot = $state.raw<ProjectStatus>();
   let snapshotNumber = $state(0);
@@ -160,6 +185,9 @@
       snapshotNumber = 0;
       queueChoice = {};
       runChoice = {};
+      addedQueues = [];
+      queueDraft = '';
+      queueDraftError = undefined;
     }
   });
 
@@ -289,7 +317,7 @@
   // nothing to pick, so the instruction to start a worker or a Workflow lives in this one line.
   const queuesDescription = (count: number, offered: number) =>
     offered === 0
-      ? 'No worker is polling a Task Queue in this namespace, so there is none to read. Start a worker on a Task Queue, then take a new snapshot to list it here.'
+      ? 'No worker is polling a Task Queue in this namespace, so none is listed. Enter the name of a Task Queue below to read it, or start a worker on one, then take a new snapshot to list it here.'
       : `${count} of up to ${maxStatusQueues} selected.`;
   const runsDescription = (count: number, offered: number) =>
     offered === 0
@@ -605,18 +633,39 @@
                 >}
                 <span class="wrap">
                   {@render found(findings.summary)}
-                  {#if findings.pollers !== undefined}
-                    <Badge
-                      size="sm"
-                      variant={findings.pollers === 0 ? 'warning' : 'neutral'}
-                    >
-                      {findings.pollers}
-                      {findings.pollers === 1 ? 'poller' : 'pollers'}
-                    </Badge>
-                  {/if}
-                  {#if findings.backlog !== undefined}
-                    <Text variant="caption" as="span">{findings.backlog}</Text>
-                  {/if}
+                  <!-- Each task type counts its own pollers and backlog, so a number never has to
+                       be guessed to be Workflow's or Activity's, and a zero is not a missing count. -->
+                  {#each findings.counts as count, index (index)}
+                    <span class="counts" data-task-type={count.taskType}>
+                      {#if count.taskType !== undefined}
+                        <Text variant="caption" as="span">
+                          {taskTypeWord[count.taskType]}
+                        </Text>
+                      {/if}
+                      {#if count.pollers !== undefined}
+                        <Badge
+                          size="sm"
+                          variant={count.pollers === 0 ? 'warning' : 'neutral'}
+                        >
+                          {count.pollers}
+                          {count.pollers === 1 ? 'poller' : 'pollers'}
+                        </Badge>
+                      {:else}
+                        <Text variant="caption" as="span">
+                          Pollers not reported
+                        </Text>
+                      {/if}
+                      {#if count.backlog !== undefined}
+                        <Text variant="caption" as="span">
+                          {count.backlog}
+                        </Text>
+                      {:else}
+                        <Text variant="caption" as="span">
+                          Backlog not reported
+                        </Text>
+                      {/if}
+                    </span>
+                  {/each}
                 </span>
               {/if}
             {/snippet}
@@ -716,101 +765,93 @@
     </div>
   {/snippet}
 
-  {#if picksState === 'loaded' && queueNames.length === 0 && offeredRuns.length === 0}
-    <!-- Nothing is offered, so there is nothing to sample and no group to draw: the Task Queues and
-         Runs sections above already say why and what to start. The button stays, with any note
-         that the choices could not be read, as one block of the column. -->
-    <div class="bare">
-      {#if queueReads.initialError}
-        <Footnote>
-          <ErrorMessage
-            message="Task Queue choices could not be read, so none are offered"
-            code={queueReads.initialError.code}
-          />
-        </Footnote>
-      {/if}
-      {#if runReads.initialError}
-        <Footnote>
-          <ErrorMessage
-            message="Run choices could not be read, so none are offered"
-            code={runReads.initialError.code}
-          />
-        </Footnote>
-      {/if}
-      {@render takeSnapshot()}
-    </div>
-  {:else}
-    <Section
-      title="What to sample"
-      level={2}
-      description={picksState === 'loaded' && queueNames.length === 0
-        ? 'Picks apply to the next snapshot.'
-        : "Picks apply to the next snapshot. The Task Queues offered are the ones the namespace's workers report."}
+  <Section
+    title="What to sample"
+    level={2}
+    description="Picks apply to the next snapshot. The Task Queues offered are the ones the namespace's workers report and any you add by name."
+  >
+    <StateGate
+      state={picksState}
+      noun="what to sample"
+      placeholder={placeholder as Snippet}
     >
-      <StateGate
-        state={picksState}
-        noun="what to sample"
-        placeholder={placeholder as Snippet}
-      >
-        <div class="picks">
-          <!-- A group with nothing to pick is not drawn: the section above says why once. -->
-          {#if queueNames.length > 0}
-            <CheckboxGroup
-              label="Task Queues"
-              description={queueFull ? limitReached : undefined}
-            >
-              {#each queueNames as name (name)}
-                <Checkbox
-                  id={`pick-queue-${name}`}
-                  label={name}
-                  bind:checked={
-                    () => !!queueChoice[name],
-                    (value) => (queueChoice[name] = value)
-                  }
-                  disabled={queueFull && !queueChoice[name]}
-                />
-              {/each}
-            </CheckboxGroup>
-          {/if}
-          {#if offeredRuns.length > 0}
-            <CheckboxGroup label="Exact Runs" description={runPickHelper}>
-              {#each offeredRuns as item (item.runId)}
-                <Checkbox
-                  id={`pick-run-${item.runId}`}
-                  label={item.workflowId}
-                  description={sharedRunStatus === undefined
-                    ? statusWord(item.status)
-                    : undefined}
-                  bind:checked={
-                    () => !!runChoice[item.runId],
-                    (value) => (runChoice[item.runId] = value)
-                  }
-                  disabled={runFull && !runChoice[item.runId]}
-                />
-              {/each}
-            </CheckboxGroup>
-          {/if}
-        </div>
-      </StateGate>
-      {#if queueReads.initialError}
-        <Footnote>
-          <ErrorMessage
-            message="Task Queue choices could not be read, so none are offered"
-            code={queueReads.initialError.code}
+      <div class="picks">
+        <!-- A group with nothing to pick is not drawn: the section above says why once. -->
+        {#if queueNames.length > 0}
+          <CheckboxGroup
+            label="Task Queues"
+            description={queueFull ? limitReached : undefined}
+          >
+            {#each queueNames as name (name)}
+              <Checkbox
+                id={`pick-queue-${name}`}
+                label={name}
+                bind:checked={
+                  () => !!queueChoice[name],
+                  (value) => (queueChoice[name] = value)
+                }
+                disabled={queueFull && !queueChoice[name]}
+              />
+            {/each}
+          </CheckboxGroup>
+        {/if}
+        <form
+          class="add-queue"
+          onsubmit={(event) => {
+            event.preventDefault();
+            addQueue();
+          }}
+        >
+          <Input
+            id="add-queue-name"
+            label="Add a Task Queue by name"
+            description="For a Task Queue with a backlog and no worker."
+            error={queueDraftError}
+            bind:value={queueDraft}
+            oninput={() => (queueDraftError = undefined)}
+            autocomplete="off"
+            spellcheck={false}
           />
-        </Footnote>
-      {/if}
-      {#if runReads.initialError}
-        <Footnote>
-          <ErrorMessage
-            message="Run choices could not be read, so none are offered"
-            code={runReads.initialError.code}
-          />
-        </Footnote>
-      {/if}
-      {@render takeSnapshot()}
-    </Section>
-  {/if}
+          <Button variant="secondary" type="submit" label="Add Task Queue" />
+        </form>
+        {#if offeredRuns.length > 0}
+          <CheckboxGroup label="Exact Runs" description={runPickHelper}>
+            {#each offeredRuns as item (item.runId)}
+              <Checkbox
+                id={`pick-run-${item.runId}`}
+                label={item.workflowId}
+                description={sharedRunStatus === undefined
+                  ? statusWord(item.status)
+                  : undefined}
+                bind:checked={
+                  () => !!runChoice[item.runId],
+                  (value) => (runChoice[item.runId] = value)
+                }
+                disabled={runFull && !runChoice[item.runId]}
+              />
+            {/each}
+          </CheckboxGroup>
+        {/if}
+      </div>
+    </StateGate>
+    {#if queueReads.initialError}
+      <Footnote>
+        <ErrorMessage
+          message="Task Queue choices could not be read, so none are offered"
+          code={queueReads.initialError.code}
+        />
+      </Footnote>
+    {/if}
+    {#if runReads.initialError}
+      <Footnote>
+        <ErrorMessage
+          message="Run choices could not be read, so none are offered"
+          code={runReads.initialError.code}
+        />
+      </Footnote>
+    {/if}
+    {@render takeSnapshot()}
+  </Section>
 </div>
 
 <style>
@@ -843,10 +884,24 @@
   .take {
     margin-block-start: var(--cinder-space-4);
   }
-  /* With nothing to pick, the button (and any note beside it) is one block of the page's column, and
-     the column's own step is its only space above it. */
-  .bare > :global(:first-child) {
-    margin-block-start: 0;
+  /* The button's ring is a box shadow that Cinder fades in over its fast duration, and from a
+     transparent one: for that time the focused button paints nothing, which is all a reader or a
+     capture sees when the button is read as focus lands. Keyboard focus lands on this button with
+     no transition, so the indicator is there when the button is. */
+  .take :global(button:focus-visible) {
+    transition: none;
+  }
+  /* A queue's pollers and backlog for one task type stay together, and wrap at a phone's width. */
+  .counts {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--cinder-space-2);
+  }
+  .add-queue {
+    display: grid;
+    gap: var(--cinder-space-3);
+    justify-items: start;
   }
   /* A section that is only a title and a description ends where its description ends: Cinder gives
      a header a step under it for the content that follows, and here nothing follows. A page style,

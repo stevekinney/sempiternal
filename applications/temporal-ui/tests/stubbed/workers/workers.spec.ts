@@ -7,7 +7,10 @@ import {
   lab2,
   now,
   registry,
+  workerDescription,
   workerHandlers,
+  workerListing,
+  workflowOnly,
   type StubWorker,
 } from '../../fixtures/task-queue/task-queue.ts';
 import {
@@ -16,7 +19,10 @@ import {
   type Envelope,
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
-import { assertNoOverlap } from '../../support/layout-assertions.ts';
+import {
+  assertNoHorizontalScroll,
+  assertNoOverlap,
+} from '../../support/layout-assertions.ts';
 import { visit } from '../../support/navigation.ts';
 
 const base = '/connections/local/namespaces/default/workers';
@@ -536,4 +542,220 @@ test('[workers] at 1101px the heartbeat keeps its age whole and the identity sit
   ]);
   expect(lines.whole.map((phrase) => phrase.lines)).toEqual([1, 1]);
   expect(lines.codeTop!).toBeGreaterThanOrEqual(lines.wordBottom! - 1);
+});
+
+// ---------------------------------------------------------------------------------------------
+// A pool of no slots, a long identity, and a registry longer than one load
+
+test('[workers] a worker with no Activity slots says No slots, not Full, in the list and the detail; a full pool still says Full', async ({
+  page,
+}) => {
+  await open(page, workerHandlers([workflowOnly, lab1, bareWorker]));
+  const row = (name: string) =>
+    table(page).getByRole('row', { name: new RegExp(name) });
+  await expect(row('flow-1')).toContainText('2 of 8');
+  await expect(row('flow-1')).toContainText('No slots');
+  await expect(row('flow-1')).not.toContainText('Full');
+  await expect(row('flow-1')).not.toContainText('0 of 0');
+  await expect(row('worker@lab-1')).toContainText('10 of 10');
+  await expect(row('worker@lab-1').getByText('Full')).toHaveCount(1);
+  await expect(row('edge-1').getByText('Not reported')).toHaveCount(1);
+
+  await open(page, workerHandlers([workflowOnly]), `${base}/flow-1`);
+  const capacity = page.getByRole('region', {
+    name: 'Capacity at its last heartbeat',
+  });
+  await expect(capacity.getByText('No slots')).toBeVisible();
+  await expect(capacity.getByText('Every slot is in use')).toHaveCount(0);
+  await expect(capacity.getByText('0 available')).toHaveCount(0);
+
+  await open(page, workerHandlers([lab1]), `${base}/worker%40lab-1`);
+  await expect(
+    page
+      .getByRole('region', { name: 'Capacity at its last heartbeat' })
+      .getByText('Every slot is in use'),
+  ).toBeVisible();
+});
+
+test('[workers] a long, unbroken identity is readable in its row at 375px without scrolling the page sideways', async ({
+  page,
+}) => {
+  const identity = 'worker-fulfillment-eu-west-warehouse-operator';
+  const unbroken = 'workerfulfillmenteuwestwarehouseoperatorinstance0001';
+  await page.setViewportSize({ width: 375, height: 800 });
+  await open(
+    page,
+    workerHandlers([
+      { ...lab1, key: 'long-1', identity },
+      { ...lab2, key: 'long-2', identity: unbroken },
+    ]),
+  );
+  await expect(table(page)).toBeVisible();
+  await assertNoHorizontalScroll(page);
+  for (const text of [identity, unbroken]) {
+    const code = page.locator('[data-worker-identity] code', { hasText: text });
+    await expect(code).toBeVisible();
+    const fits = await code.evaluate((element) => {
+      // The whole identity is on screen: no clipped text, and inside the viewport's width.
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const box = range.getBoundingClientRect();
+      const cell = element.getBoundingClientRect();
+      return {
+        clipped: element.scrollWidth > element.clientWidth + 1,
+        inside:
+          box.right <= window.innerWidth && cell.right <= window.innerWidth,
+      };
+    });
+    expect(fits).toEqual({ clipped: false, inside: true });
+  }
+});
+
+const page1 = 'YzI=';
+const page2 = 'YzM=';
+const worker = (index: number): StubWorker => ({
+  ...lab1,
+  key: `w-${String(index).padStart(3, '0')}`,
+  identity: `w-${index}`,
+  taskQueue: 'orders',
+});
+const stoppedLate: StubWorker = {
+  ...billing7,
+  key: 'stopped-late',
+  identity: 'late@host-9',
+};
+
+/** 120 workers in registry pages of 50: the stopped one is the 111th, on the third page. */
+function longRegistry(
+  options: {
+    onList?: (input: {
+      namespace: string;
+      cursor?: string;
+      pageSize: number;
+    }) => void;
+    failThirdPage?: () => boolean;
+  } = {},
+): StubHandlers {
+  const all: StubWorker[] = [
+    ...Array.from({ length: 110 }, (_, index) => worker(index)),
+    stoppedLate,
+    ...Array.from({ length: 9 }, (_, index) => worker(200 + index)),
+  ];
+  const pages = new Map<
+    string | undefined,
+    { from: number; to: number; next?: string }
+  >([
+    [undefined, { from: 0, to: 50, next: page1 }],
+    [page1, { from: 50, to: 100, next: page2 }],
+    // The third page also repeats a worker of the first.
+    [page2, { from: 100, to: 120 }],
+  ]);
+  return {
+    ...workerHandlers(all),
+    'worker.list': (input: unknown) => {
+      const { namespace, cursor, pageSize } = input as {
+        namespace: string;
+        cursor?: string;
+        pageSize: number;
+      };
+      options.onList?.({ namespace, cursor, pageSize });
+      if (cursor === page2 && options.failThirdPage?.() === true)
+        return failure('UNAVAILABLE', 'The registry did not answer.');
+      const slice = pages.get(cursor);
+      if (slice === undefined) return failure('UNAVAILABLE', 'No such page.');
+      const entries = all.slice(slice.from, slice.to);
+      if (cursor === page2) entries.push(worker(0));
+      return { data: workerListing(entries, slice.next) };
+    },
+  };
+}
+
+test('[workers] the registry continues past the first 100 workers with a keyboard-operable control that loads the stopped one, once each', async ({
+  page,
+}) => {
+  const lists: { namespace: string; cursor?: string; pageSize: number }[] = [];
+  const { requests } = await open(
+    page,
+    longRegistry({ onList: (input) => lists.push(input) }),
+  );
+  await expect(table(page).getByRole('row')).toHaveCount(101);
+  await expect(page.getByText('late@host-9')).toHaveCount(0);
+  expect(lists).toEqual([
+    { namespace: 'default', pageSize: 50, cursor: undefined },
+    { namespace: 'default', pageSize: 50, cursor: page1 },
+  ]);
+  const more = page.getByRole('button', { name: 'Load more workers' });
+  await more.focus();
+  await expect(more).toBeFocused();
+  await page.keyboard.press('Enter');
+  // The third page's cursor-bound request is bounded, and the stopped worker leads the list.
+  await expect(table(page).getByRole('row').nth(1)).toContainText(
+    'stopped-late',
+  );
+  await expect(table(page).getByRole('row').nth(1)).toContainText(
+    'Heartbeat stopped',
+  );
+  expect(lists.at(-1)).toEqual({
+    namespace: 'default',
+    pageSize: 50,
+    cursor: page2,
+  });
+  // The repeated worker is one row: 120 distinct workers, one of them listed twice, plus the header.
+  await expect(table(page).getByRole('row')).toHaveCount(121);
+  await expect(table(page).getByRole('row', { name: /w-000/ })).toHaveCount(1);
+  // The registry gave no further cursor, so the control is gone.
+  await expect(
+    page.getByRole('button', { name: /Load more workers/ }),
+  ).toHaveCount(0);
+  expect(operations(requests, 'worker.describe').length).toBe(120);
+  // Its details are reachable.
+  await expect(
+    table(page).getByRole('link', { name: 'stopped-late' }),
+  ).toHaveAttribute('href', `${base}/stopped-late`);
+});
+
+test('[workers] a continuation that fails leaves the loaded workers in place and can be retried', async ({
+  page,
+}) => {
+  let fail = true;
+  await open(page, longRegistry({ failThirdPage: () => fail }));
+  await expect(table(page).getByRole('row')).toHaveCount(101);
+  await page.getByRole('button', { name: 'Load more workers' }).click();
+  const failed = page.locator('[data-workers-more-failed]');
+  await expect(failed).toContainText('More workers could not be read');
+  await expect(failed).toContainText('UNAVAILABLE');
+  await expect(table(page).getByRole('row')).toHaveCount(101);
+  fail = false;
+  await failed.getByRole('button', { name: 'Read again' }).click();
+  await expect(table(page).getByRole('row').nth(1)).toContainText(
+    'stopped-late',
+  );
+  await expect(failed).toHaveCount(0);
+});
+
+test('[workers] switching namespace drops the previous namespace’s continuation and rows', async ({
+  page,
+}) => {
+  const payments: StubWorker = { ...lab1, key: 'pay-1', identity: 'pay@host' };
+  const handlers = longRegistry();
+  await open(page, {
+    ...handlers,
+    'worker.list': (input: unknown) =>
+      (input as { namespace: string }).namespace === 'payments'
+        ? { data: workerListing([payments]) }
+        : handlers['worker.list']!(input),
+    'worker.describe': (input: unknown) =>
+      (input as { namespace: string }).namespace === 'payments'
+        ? { data: workerDescription(payments) }
+        : handlers['worker.describe']!(input),
+  });
+  await expect(
+    page.getByRole('button', { name: 'Load more workers' }),
+  ).toBeVisible();
+  await visit(page, '/connections/local/namespaces/payments/workers');
+  await expect(table(page).getByRole('row')).toHaveCount(2);
+  await expect(table(page).getByRole('row').nth(1)).toContainText('pay-1');
+  await expect(
+    page.getByRole('button', { name: /Load more workers/ }),
+  ).toHaveCount(0);
 });

@@ -604,21 +604,22 @@ test('[project-status] with no Task Queue and no Run to offer, the empty case is
     has: page.getByRole('heading', { name: 'Task Queues', level: 2 }),
   });
   await expect(queues).toContainText(
-    'No worker is polling a Task Queue in this namespace, so there is none to read. Start a worker on a Task Queue, then take a new snapshot to list it here.',
+    'No worker is polling a Task Queue in this namespace, so none is listed. Enter the name of a Task Queue below to read it, or start a worker on one, then take a new snapshot to list it here.',
   );
   await expect(page.getByText('No worker is polling')).toHaveCount(1);
-  await expect(page.getByText('Start a worker on a Task Queue')).toHaveCount(1);
+  await expect(page.getByText('start a worker on one')).toHaveCount(1);
   await expect(page.getByText('This namespace has no recent Runs')).toHaveCount(
     1,
   );
   await expect(page.getByText('Start a Workflow, then take')).toHaveCount(1);
-  // No pick group without a pick, and no section about picks when there are none.
+  // No pick group without a pick, but a queue can still be named: the picker keeps its entry.
   await expect(page.locator('fieldset')).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Task Queues' })).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Exact Runs' })).toHaveCount(0);
   await expect(
     page.getByRole('heading', { name: 'What to sample' }),
-  ).toHaveCount(0);
+  ).toBeVisible();
+  await expect(page.getByLabel('Add a Task Queue by name')).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Take a new snapshot' }),
   ).toBeVisible();
@@ -705,3 +706,153 @@ test('[project-status] a pick group says nothing under its options until its lim
     expect(gap).toBeLessThanOrEqual(8.5);
   }
 });
+
+const addInput = (page: Page) => page.getByLabel('Add a Task Queue by name');
+const addButton = (page: Page) =>
+  page.getByRole('button', { name: 'Add Task Queue' });
+
+test('[project-status] a Task Queue no worker polls can be named, and the next snapshot reads it under the connection and namespace', async ({
+  page,
+}) => {
+  const stub = await open(page);
+  await addInput(page).fill('backlog-only');
+  await addButton(page).click();
+  await expect(box(page, 'backlog-only')).toBeChecked();
+  await expect(page.getByText('4 of up to 4 selected.')).toBeVisible();
+  await expect(addInput(page)).toHaveValue('');
+  await page.getByRole('button', { name: 'Take a new snapshot' }).click();
+  await expect(page.getByText('10 of 10 reads answered')).toBeVisible();
+  const request = stub.snapshots().at(-1);
+  expect(request?.namespace).toBe('default');
+  expect(request?.queues).toEqual([
+    ...['orders', 'billing', 'lab'].map((taskQueue) => ({
+      kind: 'task-queue',
+      connectionId: 'local',
+      namespace: 'default',
+      taskQueue,
+    })),
+    {
+      kind: 'task-queue',
+      connectionId: 'local',
+      namespace: 'default',
+      taskQueue: 'backlog-only',
+    },
+  ]);
+  await expect(
+    queueTable(page).getByRole('row', { name: /backlog-only/ }),
+  ).toBeVisible();
+});
+
+test('[project-status] with an empty Worker registry a queue is still named, read, and keyed by Enter', async ({
+  page,
+}) => {
+  const stub = await open(page, { queues: [], runs: 0 });
+  expect(stub.snapshots()[0]?.queues).toEqual([]);
+  await addInput(page).fill('  known-queue  ');
+  await addInput(page).press('Enter');
+  await expect(box(page, 'known-queue')).toBeChecked();
+  await page.getByRole('button', { name: 'Take a new snapshot' }).click();
+  await expect(
+    queueTable(page).getByRole('row', { name: /known-queue/ }),
+  ).toBeVisible();
+  expect(
+    stub
+      .snapshots()
+      .at(-1)
+      ?.queues.map((queue) => queue.taskQueue),
+  ).toEqual(['known-queue']);
+});
+
+test('[project-status] a queue supplied by the registry and by name is one choice, once in the request, and the limit of four holds for the combined selection', async ({
+  page,
+}) => {
+  const stub = await open(page);
+  // Named, and also reported by a worker: one checkbox, still one entry.
+  await addInput(page).fill('lab');
+  await addButton(page).click();
+  await expect(
+    page.getByRole('checkbox', { name: 'lab', exact: true }),
+  ).toHaveCount(1);
+  await addInput(page).fill('extra');
+  await addButton(page).click();
+  await expect(box(page, 'extra')).toBeChecked();
+  // Four are selected: another is refused, with the reason, and is not added.
+  await addInput(page).fill('fifth');
+  await addButton(page).click();
+  await expect(page.getByText(/That is the limit/).first()).toBeVisible();
+  await expect(box(page, 'fifth')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Take a new snapshot' }).click();
+  await expect(page.getByText('10 of 10 reads answered')).toBeVisible();
+  const names = stub
+    .snapshots()
+    .at(-1)
+    ?.queues.map((queue) => queue.taskQueue);
+  expect(names).toEqual(['orders', 'billing', 'lab', 'extra']);
+  expect(new Set(names).size).toBe(names?.length);
+});
+
+test('[project-status] a workflow-only queue says which task type each poller and backlog count describes', async ({
+  page,
+}) => {
+  await open(page, { activityQueues: ['lab'] });
+  const lab = queueTable(page).getByRole('row', { name: /lab/ });
+  const workflow = lab.locator('[data-task-type="workflow"]');
+  const activity = lab.locator('[data-task-type="activity"]');
+  await expect(workflow).toContainText('Workflow');
+  await expect(workflow).toContainText('2 pollers');
+  await expect(workflow).toContainText('12 waiting');
+  // A zero is a count; a backlog the server did not report is said so, and is not zero.
+  await expect(activity).toContainText('Activity');
+  await expect(activity).toContainText('0 pollers');
+  await expect(activity).toContainText('Backlog not reported');
+  await expect(activity).not.toContainText('0 waiting');
+});
+
+for (const viewport of [
+  { width: 375, height: 800 },
+  { width: 1280, height: 800 },
+]) {
+  test(`[project-status] Tab gives the snapshot button a painted focus indicator at ${viewport.width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await open(page);
+    const button = page.getByRole('button', { name: 'Take a new snapshot' });
+    const paint = () =>
+      button.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          focused: element.matches(':focus-visible'),
+          outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`,
+          shadow: style.boxShadow,
+          // A ring still fading in from a transparent shadow paints nothing yet.
+          fading: element
+            .getAnimations()
+            .some(
+              (animation) =>
+                animation instanceof CSSTransition &&
+                animation.transitionProperty === 'box-shadow',
+            ),
+        };
+      });
+    const resting = await paint();
+    expect(resting.focused).toBe(false);
+    // Tab from the field before it, so the focus is the keyboard's.
+    await box(page, 'orders').focus();
+    for (let step = 0; step < 40; step += 1) {
+      await page.keyboard.press('Tab');
+      if (
+        await button.evaluate((element) => element === document.activeElement)
+      )
+        break;
+    }
+    await expect(button).toBeFocused();
+    // Read as focus lands: the ring is already painted, a gap and a ring beyond it, not fading in.
+    const focused = await paint();
+    expect(focused.focused).toBe(true);
+    expect(focused.fading).toBe(false);
+    expect(focused.shadow).not.toBe(resting.shadow);
+    expect(focused.shadow).toMatch(/0px 0px 0px 2px.*0px 0px 0px 4px/);
+    expect(focused.shadow).not.toContain('oklab(0 0 0 / 0)');
+  });
+}

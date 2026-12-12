@@ -188,20 +188,37 @@ export function queueFindings(diagnosis: {
     }[];
   }[];
 }) {
-  const sample = diagnosis.rows[0]?.samples.at(-1);
-  const statistics =
-    sample?.statistics.state === 'reported'
-      ? sample.statistics.data
-      : undefined;
-  const pollers =
-    sample?.pollers.state === 'reported'
-      ? sample.pollers.data.count
-      : undefined;
-  const age = statistics?.approximateBacklogAge;
-  const ageMilliseconds =
-    age === undefined
-      ? undefined
-      : Number(age.seconds) * 1000 + age.nanos / 1_000_000;
+  // Each task type is its own row, so each says its own pollers and backlog: a workflow-only queue
+  // has Workflow pollers and none for Activity, and one count cannot say which it describes. A
+  // count the row did not report is `undefined`, which is not zero.
+  const counts = diagnosis.rows.map((row) => {
+    const sample = row.samples.at(-1);
+    const statistics =
+      sample?.statistics.state === 'reported'
+        ? sample.statistics.data
+        : undefined;
+    const age = statistics?.approximateBacklogAge;
+    const ageMilliseconds =
+      age === undefined
+        ? undefined
+        : Number(age.seconds) * 1000 + age.nanos / 1_000_000;
+    return {
+      taskType: row.queue?.taskType,
+      pollers:
+        sample?.pollers.state === 'reported'
+          ? sample.pollers.data.count
+          : undefined,
+      backlog:
+        statistics === undefined
+          ? undefined
+          : `${Number(statistics.approximateBacklogCount).toLocaleString('en-US')} waiting${
+              ageMilliseconds === undefined ||
+              statistics.approximateBacklogCount === '0'
+                ? ''
+                : `, oldest ${spanText(ageMilliseconds)}`
+            }`,
+    };
+  });
   // The gateway joins one hedged sentence per task type behind raw keys; worded from the rows, the
   // same sentence is said once and a differing one is named by its task type.
   const sentences = diagnosis.rows.flatMap((row) => {
@@ -222,19 +239,7 @@ export function queueFindings(diagnosis: {
                 : `${taskTypeWord[taskType]}: ${sentence}`,
             )
             .join(' ');
-  return {
-    summary,
-    pollers,
-    backlog:
-      statistics === undefined
-        ? undefined
-        : `${Number(statistics.approximateBacklogCount).toLocaleString('en-US')} waiting${
-            ageMilliseconds === undefined ||
-            statistics.approximateBacklogCount === '0'
-              ? ''
-              : `, oldest ${spanText(ageMilliseconds)}`
-          }`,
-  };
+  return { summary, counts };
 }
 
 /**

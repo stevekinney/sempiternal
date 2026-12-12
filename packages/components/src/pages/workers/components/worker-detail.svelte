@@ -250,13 +250,15 @@
                     <Meter
                       value={item.slots.used}
                       max={Math.max(1, item.slots.used + item.slots.available)}
-                      verdict={item.slots.available === 0
+                      verdict={item.slots.available === 0 && item.slots.used > 0
                         ? { level: 'high', label: 'Every slot is in use' }
                         : undefined}
                       ariaLabel={`${item.name} in use`}
                     />
                     <Text variant="caption" as="span">
-                      {item.slots.used} in use, {item.slots.available} available
+                      {#if item.slots.used + item.slots.available === 0}No slots{:else}{item
+                          .slots.used}
+                        in use, {item.slots.available} available{/if}
                     </Text>
                   </div>
                 {/each}

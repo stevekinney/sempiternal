@@ -29,7 +29,8 @@
     /**
      * Let an identity that does not fit its column break where the line ends, instead of holding
      * the table wider than its box. An identity that fits stays on one line. The task queue's
-     * pollers set it, where four columns share the room; the Workers list keeps an identity whole.
+     * pollers set it, where four columns share the room; the Workers list keeps an identity whole in a table, and a stacked card always breaks one that
+     * is longer than its line.
      */
     breakable?: boolean;
   } = $props();
@@ -127,8 +128,12 @@
       white-space: normal;
       overflow-wrap: anywhere;
     }
+    /* An identity is one string with no spaces and can be longer than the value column, so in a
+       card it breaks where the line ends rather than running past the page's edge. */
     .identity code {
       color: var(--cinder-text-muted);
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
     .label {
       display: flex;
