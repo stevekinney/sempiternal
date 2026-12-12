@@ -240,7 +240,7 @@
     },
     {
       "id": "workflow.signal",
-      "routes": ["run-messages", "domain-view"],
+      "routes": ["run-messages"],
       "control": "Send signal",
       "inputs": "drawn",
       "evidence": {
@@ -252,7 +252,7 @@
     },
     {
       "id": "workflow.update",
-      "routes": ["run-messages", "domain-view"],
+      "routes": ["run-messages"],
       "control": "Send update",
       "inputs": "drawn",
       "evidence": {
@@ -713,6 +713,18 @@
       "inputs": "missing",
       "evidence": null,
       "drawn": false
+    },
+    {
+      "id": "approval.decide",
+      "routes": ["domain-view"],
+      "control": "Approve",
+      "inputs": "drawn",
+      "evidence": {
+        "file": "pages/domain-view.svelte",
+        "line": 31,
+        "needle": "label=\"Approve\""
+      },
+      "drawn": true
     }
   ]
 }

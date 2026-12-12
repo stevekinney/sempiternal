@@ -14,7 +14,7 @@ import {
   resetReviewCase,
   stuckCase,
 } from './agent-evaluation-tasks.ts';
-import { approvalUpdateCase } from './approval-update-evaluation.ts';
+import { heldUpdateCase } from './held-update-evaluation.ts';
 import { encodedInputCase } from './encoded-input-evaluation.ts';
 import { replayDivergenceCase } from './replay-divergence-evaluation.ts';
 import {
@@ -30,7 +30,7 @@ const cases = {
   diagnoseStuckRun: stuckCase,
   recoverLostStart: lostStartCase,
   reviewResetPlan: resetReviewCase,
-  runTypedWorkflowUpdate: approvalUpdateCase,
+  runTypedWorkflowUpdate: heldUpdateCase,
   inspectEncodedWorkflowInput: encodedInputCase,
   compareReplayBundles: replayDivergenceCase,
   diagnoseActivityTimeout: activityTimeoutCase,

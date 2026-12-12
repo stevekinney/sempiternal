@@ -22,7 +22,7 @@ import {
 import { openApproval } from 'sempiternal-web/approval/workflow';
 import type { ApprovalRequest } from 'sempiternal-web/approval/workflow';
 import { echoService } from './nexus-service.ts';
-import { approvalContract } from './approval-contract.ts';
+import { heldUpdateContract } from './held-update-contract.ts';
 
 export { workflowStreamFixture } from './workflow-stream-fixture.ts';
 
@@ -42,69 +42,61 @@ export async function probeWorkflow(initial: string): Promise<string> {
   return value;
 }
 
-const approval = approvalContract.messages;
-type Decision = ReturnType<typeof approval.decide.output.parse>;
-const allowDecision = defineSignal(approval.release.name);
-const withdrawDecision = defineSignal(approval.withdraw.name);
-const decide = defineUpdate<
-  Decision,
-  ReturnType<typeof approval.decide.input.parse>
->(approval.decide.name);
-const decision = defineQuery<ReturnType<typeof approval.status.output.parse>>(
-  approval.status.name,
+const held = heldUpdateContract.messages;
+type Choice = ReturnType<typeof held.hold.output.parse>;
+const releaseHold = defineSignal(held.release.name);
+const withdrawHold = defineSignal(held.withdraw.name);
+const hold = defineUpdate<Choice, ReturnType<typeof held.hold.input.parse>>(
+  held.hold.name,
+);
+const heldState = defineQuery<ReturnType<typeof held.status.output.parse>>(
+  held.status.name,
 );
 
-/** Record the host application's decision protocol with an explicit acceptance gate. */
-export async function approvalWorkflow(expiresAt: number) {
+/** Hold an Update at the accepted stage until a Signal releases or withdraws it. */
+export async function heldUpdateWorkflow(expiresAt: number) {
   let release: 'apply' | 'withdraw' | undefined;
-  let current: Decision | undefined;
-  let decisionVersion = 1;
-  let reserved = false;
-  setHandler(allowDecision, () => {
+  let current: Choice | undefined;
+  let version = 1;
+  let pending = false;
+  setHandler(releaseHold, () => {
     release ??= 'apply';
   });
-  setHandler(withdrawDecision, () => {
+  setHandler(withdrawHold, () => {
     release ??= 'withdraw';
   });
-  setHandler(decision, () => ({
-    version: decisionVersion,
-    pending: reserved,
-    decision: current,
-  }));
+  setHandler(heldState, () => ({ version, pending, choice: current }));
   setHandler(
-    decide,
+    hold,
     async (input) => {
-      reserved = true;
+      pending = true;
       try {
         await condition(() => release !== undefined);
         if (release === 'withdraw')
           throw ApplicationFailure.nonRetryable(
-            'Decision withdrawn before application',
-            'DecisionWithdrawn',
+            'Hold withdrawn before application',
+            'HoldWithdrawn',
           );
-        current = input.decision;
-        decisionVersion++;
+        current = input.choice;
+        version++;
         return current;
       } finally {
-        reserved = false;
+        pending = false;
       }
     },
     {
       validator: (input) => {
-        if (!approval.decide.input.safeParse([input]).success)
+        if (!held.hold.input.safeParse([input]).success)
           throw ApplicationFailure.nonRetryable(
-            'Malformed decision',
-            'InvalidDecision',
+            'Malformed hold',
+            'InvalidHold',
           );
         if (Date.now() >= expiresAt)
+          throw ApplicationFailure.nonRetryable('Hold expired', 'ExpiredHold');
+        if (input.version !== version || pending || current)
           throw ApplicationFailure.nonRetryable(
-            'Decision expired',
-            'ExpiredDecision',
-          );
-        if (input.version !== decisionVersion || reserved || current)
-          throw ApplicationFailure.nonRetryable(
-            'Decision conflicts with current application state',
-            'DecisionConflict',
+            'Hold conflicts with current Workflow state',
+            'HoldConflict',
           );
       },
     },

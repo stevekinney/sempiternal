@@ -4,8 +4,9 @@ import {
   capabilities,
   domainHandlers,
   failure,
+  decideElsewhere,
   now,
-  release,
+  revise,
   world,
   type StubType,
 } from '../../fixtures/domain-view/domain-view.ts';
@@ -31,6 +32,13 @@ const withHandlers =
   };
 const plain = (types: StubType[] = world()) =>
   withHandlers(domainHandlers(types).handlers);
+/** The world each page's stub serves, so a check can change it once the page has read it. */
+const worlds = new WeakMap<Page, StubType[]>();
+const withWorld = async (page: Page) => {
+  const types = world();
+  worlds.set(page, types);
+  await plain(types)(page);
+};
 const loaded = async (page: Page) => {
   await expect(page.locator('[data-head]')).toBeVisible();
 };
@@ -42,54 +50,15 @@ defineVisualChecks({
   ready: loaded,
 });
 
-// Someone else decides the head while the page is open, and an approve finds it before sending.
-const decidedFirst = world();
-/** The head waits again, as it did before a check released it. */
-const waitAgain = (types: StubType[]) => {
-  const run = types[0]!.runs[0]!;
-  delete run.decision;
-  delete run.closedMinutes;
-  run.version = 1;
-  run.pending = false;
-};
+// Someone else decides the head while the page is open: the Workflow refuses the second decision.
 defineVisualChecks({
   routeId: 'domain view decided first',
   path: domain(approvalType),
-  fixture: async (page) => {
-    waitAgain(decidedFirst);
-    await plain(decidedFirst)(page);
-  },
+  fixture: withWorld,
   ready: async (page) => {
     await loaded(page);
-    release(decidedFirst[0]!.runs[0]!, 'approved');
-    await page.getByRole('button', { name: 'Approve' }).click();
-    await expect(page.locator('[data-decision-result]')).toContainText(
-      'was decided by someone else',
-    );
-  },
-});
-
-// The version moves between the page's read and the update: the workflow refuses it as a
-// `DecisionConflict`, and the page says another person decided first.
-const conflicting = world();
-const conflictHandlers = domainHandlers(conflicting).handlers;
-defineVisualChecks({
-  routeId: 'domain view version conflict',
-  path: domain(approvalType),
-  fixture: async (page) => {
-    waitAgain(conflicting);
-    await withHandlers({
-      ...conflictHandlers,
-      'workflow.update': (input, ...rest) => {
-        conflicting[0]!.runs[0]!.version = 2;
-        return (
-          conflictHandlers['workflow.update'] as (...all: unknown[]) => never
-        )(input, ...rest);
-      },
-    })(page);
-  },
-  ready: async (page) => {
-    await loaded(page);
+    const types = worlds.get(page)!;
+    decideElsewhere(types[0]!.runs[0]!, 'approved', 'dana', false);
     await page.getByRole('button', { name: 'Approve' }).click();
     await expect(page.locator('[data-decision-result]')).toContainText(
       'DecisionConflict',
@@ -97,11 +66,32 @@ defineVisualChecks({
   },
 });
 
+// The requester revises the request between the page's read and the decision: the Workflow
+// refuses it as stale, and the page asks for it to be reviewed again.
 defineVisualChecks({
-  routeId: 'domain view update contract',
-  path: domain('refundWorkflow'),
+  routeId: 'domain view stale revision',
+  path: domain(approvalType),
+  fixture: withWorld,
+  ready: async (page) => {
+    await loaded(page);
+    const types = worlds.get(page)!;
+    revise(types[0]!.runs[0]!);
+    await page.getByRole('button', { name: 'Approve' }).click();
+    await expect(page.locator('[data-decision-result]')).toContainText(
+      'StaleRevision',
+    );
+  },
+});
+
+defineVisualChecks({
+  routeId: 'domain view decided',
+  path: domain(approvalType),
   fixture: plain(),
-  ready: loaded,
+  ready: async (page) => {
+    await loaded(page);
+    await page.getByRole('radio', { name: 'Decided (2)' }).click();
+    await expect(page.locator('[data-decided-list]')).toBeVisible();
+  },
 });
 
 defineVisualChecks({
@@ -127,7 +117,7 @@ defineVisualChecks({
   path: domain(approvalType),
   fixture: withHandlers({
     ...domainHandlers(world()).handlers,
-    'connection.capabilities': capabilities({ 'workflow.update': 'forbidden' }),
+    'connection.capabilities': capabilities({ 'approval.decide': 'forbidden' }),
   }),
   ready: async (page) => {
     await expect(
