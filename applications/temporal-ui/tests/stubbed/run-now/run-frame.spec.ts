@@ -28,6 +28,43 @@ const header = (page: import('@playwright/test').Page) =>
   page.locator('[data-run-header]');
 const tabs = (page: import('@playwright/test').Page) =>
   page.getByRole('navigation', { name: 'Run sections' });
+const moreButton = (page: import('@playwright/test').Page) =>
+  page.getByRole('button', { name: /^More run sections/ });
+
+/** Opens a run section: its tab in the strip, or, on a phone, its item in the More menu. */
+async function openSection(
+  page: import('@playwright/test').Page,
+  name: string,
+): Promise<void> {
+  const link = tabs(page).getByRole('link', { name });
+  if (await link.isVisible()) return link.click();
+  await moreButton(page).click();
+  await page.getByRole('menuitemradio', { name }).click();
+}
+
+/** Every section a run offers, in order: the strip's tabs, then those in the More menu. */
+async function sectionNames(
+  page: import('@playwright/test').Page,
+): Promise<string[]> {
+  const strip = await tabs(page).getByRole('link').allTextContents();
+  if (!(await moreButton(page).isVisible()))
+    return strip.map((name) => name.trim());
+  await moreButton(page).click();
+  const rest = await page.getByRole('menuitemradio').allTextContents();
+  await page.keyboard.press('Escape');
+  return [...strip, ...rest].map((name) => name.trim());
+}
+
+/** The open section is the strip's current tab, or, on a phone, the name on the More button. */
+async function expectOpenSection(
+  page: import('@playwright/test').Page,
+  name: string,
+): Promise<void> {
+  const link = tabs(page).getByRole('link', { name });
+  if ((await link.count()) > 0 && (await link.isVisible()))
+    await expect(link).toHaveAttribute('aria-current', 'page');
+  else await expect(moreButton(page)).toHaveText(name);
+}
 
 test('[run-frame] the header says one status for the run, and every tab says the same word', async ({
   page,
@@ -56,7 +93,7 @@ test('[run-frame] the header says one status for the run, and every tab says the
     await expect(header(page)).toContainText(word);
     // Another tab is inside the same frame, with the same word: moved to by its link, so the frame is
     // the one that was read.
-    await tabs(page).getByRole('link', { name: 'Actions' }).click();
+    await openSection(page, 'Actions');
     await expect(page.locator('[data-run-actions]')).toBeVisible();
     await expect(header(page)).toContainText(word);
     await expect(header(page).locator('.cinder-badge')).toHaveCount(1);
@@ -98,7 +135,7 @@ test('[run-frame] the title names its kind in a muted line above the monospace w
   expect(parts?.kindAbove).toBe(true);
 });
 
-test('[run-frame] the status badge is level with the workflow type beside the title, and under the type on a phone, never beside the kind line', async ({
+test('[run-frame] the status badge is level with the workflow type beside the title at every width, never beside the kind line', async ({
   page,
 }) => {
   await openRun(page, scenarios.open);
@@ -135,9 +172,9 @@ test('[run-frame] the status badge is level with the workflow type beside the ti
   const narrow = await measure();
   expect(narrow).toBeDefined();
   if (narrow === undefined) return;
-  // Cinder gives a phone's badge a line of its own under the title: under the type, not beside the
-  // muted kind line.
-  expect(narrow.badgeTop).toBeGreaterThanOrEqual(narrow.typeBottom - 2);
+  // On a phone too the badge sits beside the type, on its line, so the header is a line shorter.
+  expect(narrow.middle).toBeGreaterThan(narrow.typeTop);
+  expect(narrow.middle).toBeLessThan(narrow.typeBottom);
 });
 
 test('[run-frame] the status is derived once: an open run with no worker is Running in the header and warned about in the body, and a paused run is Paused in both', async ({
@@ -164,25 +201,23 @@ test('[run-frame] the tabs are real links to the same run on another tab, and th
 }) => {
   await openRun(page, scenarios.open);
   const base = runPath();
+  // On a phone the strip holds the first three, and the More menu the rest (its own test covers it).
+  const phone = await moreButton(page).isVisible();
   const links = tabs(page).getByRole('link');
-  await expect(links).toHaveText([
-    'Now',
-    'History',
-    'Messages',
-    'Payloads',
-    'Actions',
-  ]);
-  await expect(links.nth(0)).toHaveAttribute('href', base);
-  await expect(links.nth(1)).toHaveAttribute('href', `${base}/history`);
-  await expect(links.nth(2)).toHaveAttribute('href', `${base}/messages`);
-  await expect(links.nth(3)).toHaveAttribute('href', `${base}/payloads`);
-  await expect(links.nth(4)).toHaveAttribute('href', `${base}/actions`);
+  const hrefs = [
+    ['Now', base],
+    ['History', `${base}/history`],
+    ['Messages', `${base}/messages`],
+    ['Payloads', `${base}/payloads`],
+    ['Actions', `${base}/actions`],
+  ].slice(0, phone ? 3 : 5);
+  await expect(links).toHaveText(hrefs.map(([name]) => name!));
+  for (const [index, [, href]] of hrefs.entries())
+    await expect(links.nth(index)).toHaveAttribute('href', href!);
   await expect(links.nth(0)).toHaveAttribute('aria-current', 'page');
   await expect(links.nth(1)).not.toHaveAttribute('aria-current', 'page');
   await visit(page, `${base}/payloads`);
-  await expect(
-    tabs(page).getByRole('link', { name: 'Payloads' }),
-  ).toHaveAttribute('aria-current', 'page');
+  await expectOpenSection(page, 'Payloads');
 });
 
 test('[run-frame] navigating among the tabs keeps the frame mounted and reads the run once', async ({
@@ -211,11 +246,8 @@ test('[run-frame] navigating among the tabs keeps the frame mounted and reads th
     element.setAttribute('data-test-tag', 'mounted');
   });
   for (const name of ['History', 'Messages', 'Payloads', 'Actions', 'Now']) {
-    await tabs(page).getByRole('link', { name }).click();
-    await expect(tabs(page).getByRole('link', { name })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await openSection(page, name);
+    await expectOpenSection(page, name);
     await expect(
       page.locator('[data-run-frame][data-test-tag="mounted"]'),
     ).toHaveCount(1);
@@ -290,7 +322,7 @@ test('[run-frame] the Failure tab is offered only to a run that closed with a fa
   ];
   for (const status of statuses) {
     await openRun(page, { status });
-    await expect(tabs(page).getByRole('link')).toHaveText([
+    expect(await sectionNames(page)).toEqual([
       'Now',
       'History',
       'Messages',
@@ -299,7 +331,7 @@ test('[run-frame] the Failure tab is offered only to a run that closed with a fa
     ]);
   }
   await openRun(page, scenarios.failed);
-  await expect(tabs(page).getByRole('link')).toHaveText([
+  expect(await sectionNames(page)).toEqual([
     'Now',
     'History',
     'Failure',
@@ -324,67 +356,51 @@ test('[run-frame] the Failure tab is offered only to a run that closed with a fa
   await expect(page.locator('[data-run-failure]')).toBeVisible();
 });
 
-test('[run-frame] on a phone the tabs fill the strip in rows of three, and from 768px they keep one row', async ({
+test('[run-frame] on a phone the strip holds the first three sections and a More menu holds the rest, in one row; from 480px every section is a tab in one row', async ({
   page,
 }) => {
-  for (const [name, scenario] of [
-    ['open', scenarios.open],
-    ['failed', scenarios.failed],
+  for (const [name, scenario, all] of [
+    [
+      'open',
+      scenarios.open,
+      ['Now', 'History', 'Messages', 'Payloads', 'Actions'],
+    ],
+    [
+      'failed',
+      scenarios.failed,
+      ['Now', 'History', 'Failure', 'Messages', 'Payloads', 'Actions'],
+    ],
   ] as const) {
     await openRun(page, scenario);
     for (const width of [320, 375, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
+      const phone = width < 480;
       const links = tabs(page).getByRole('link');
-      for (const link of await links.all()) {
+      await expect(
+        links,
+        `${name} run at ${width}px: the tabs in the strip`,
+      ).toHaveText(phone ? all.slice(0, 3) : [...all]);
+      const more = page.getByRole('button', { name: /^More run sections/ });
+      const controls = phone
+        ? [...(await links.all()), more]
+        : await links.all();
+      if (phone) await expect(more).toBeVisible();
+      else await expect(more).toBeHidden();
+      for (const control of controls)
         await expect(
-          link,
-          `${name} run at ${width}px: ${await link.textContent()} is fully visible`,
+          control,
+          `${name} run at ${width}px: ${await control.textContent()} is fully visible`,
         ).toBeInViewport({ ratio: 1 });
-      }
-      // The strip clips its links when they overflow it, so it must not need to scroll.
-      expect(
-        await page
-          .locator('.cinder-segmented-control-container:has(#run-tabs)')
-          .evaluate((strip) => strip.scrollWidth <= strip.clientWidth),
-        `${name} run at ${width}px: the tab strip does not scroll sideways`,
-      ).toBe(true);
-      const rows = await tabs(page)
-        .getByRole('link')
-        .evaluateAll((links) =>
-          links.map((link) => {
-            const box = link.getBoundingClientRect();
-            return { top: Math.round(box.top), right: Math.round(box.right) };
-          }),
-        );
-      expect(
-        new Set(rows.map((row) => row.top)).size,
-        `${name} run at ${width}px: number of tab rows`,
-      ).toBe(width < 480 ? 2 : 1);
-      if (width < 480) {
-        // Each row spans the strip: no empty cell and no unused width beside the tabs.
-        const spans = await page.evaluate(() => {
-          const frame = document.querySelector('[data-run-frame]');
-          const strip = document.querySelector('#run-tabs');
-          if (frame === null || strip === null) return [];
-          const right = frame.getBoundingClientRect().right;
-          const rows = new Map<number, number>();
-          for (const link of strip.querySelectorAll('a')) {
-            const box = link.getBoundingClientRect();
-            const top = Math.round(box.top);
-            rows.set(top, Math.max(rows.get(top) ?? 0, box.right));
-          }
-          return [...rows.values()].map((end) => right - end);
-        });
-        for (const gap of spans)
-          expect(
-            gap,
-            `${name} run at ${width}px: each row of tabs reaches the end of the strip`,
-          ).toBeLessThanOrEqual(4);
-      }
-      expect(
-        Math.max(...rows.map((row) => row.right)),
-        `${name} run at ${width}px: inside the screen`,
-      ).toBeLessThanOrEqual(width);
+      // One row: every control's middle lies within the first control's height.
+      const boxes = await Promise.all(
+        controls.map(async (control) => (await control.boundingBox())!),
+      );
+      const first = boxes[0]!;
+      for (const box of boxes)
+        expect(
+          Math.abs(box.y + box.height / 2 - (first.y + first.height / 2)),
+          `${name} run at ${width}px: the sections share one row`,
+        ).toBeLessThanOrEqual(first.height / 2);
       expect(
         await page.evaluate(
           () =>
@@ -392,7 +408,62 @@ test('[run-frame] on a phone the tabs fill the strip in rows of three, and from 
             document.documentElement.clientWidth,
         ),
       ).toBe(true);
+      if (phone) {
+        await more.click();
+        await expect(
+          page.getByRole('menuitemradio'),
+          `${name} run at ${width}px: the More menu`,
+        ).toHaveText(all.slice(3));
+        await page.keyboard.press('Escape');
+      }
     }
+  }
+});
+
+test('[run-frame] on a phone the More button takes the name of the open section it holds, and its menu opens a section', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await openRun(page, scenarios.open);
+  const more = page.getByRole('button', { name: /^More run sections/ });
+  await expect(more).toHaveText('More');
+  await more.click();
+  await page.getByRole('menuitemradio', { name: 'Payloads' }).click();
+  await expect(page).toHaveURL(/\/payloads$/);
+  await expect(more).toHaveText('Payloads');
+  await expect(more).toHaveAccessibleName('More run sections, Payloads open');
+  await more.click();
+  await expect(
+    page.getByRole('menuitemradio', { name: 'Payloads' }),
+  ).toBeChecked();
+});
+
+test('[run-frame] on a phone the header is three short lines: the trail, the title with its status, and the copy buttons', async ({
+  page,
+}) => {
+  for (const width of [320, 375, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await openRun(page, scenarios.failed);
+    const header = page.locator('[data-run-header]');
+    const back = header.locator('.cinder-breadcrumbs__back');
+    const current = header.locator('.cinder-breadcrumbs__current');
+    const backBox = (await back.boundingBox())!;
+    const currentBox = (await current.boundingBox())!;
+    expect(
+      Math.abs(backBox.y - currentBox.y),
+      `at ${width}px the trail is one line`,
+    ).toBeLessThanOrEqual(4);
+    const title = (await header
+      .getByRole('heading', { level: 1 })
+      .boundingBox())!;
+    const status = (await header
+      .getByText('Failed', { exact: true })
+      .boundingBox())!;
+    expect(
+      status.y + status.height / 2,
+      `at ${width}px the status sits beside the title`,
+    ).toBeLessThan(title.y + title.height);
+    await expect(header.locator('.kind')).toBeHidden();
   }
 });
 
@@ -459,7 +530,7 @@ test('[run-frame] the Running badge text meets 4.5:1 against its tint in light a
   }
 });
 
-test('[run-frame] at phone width the back link and the run label are on separate lines, never one string', async ({
+test('[run-frame] at phone width the back link and the run label share one line with a separator, and never overlap', async ({
   page,
 }) => {
   await openRun(page, scenarios.open);
@@ -471,16 +542,15 @@ test('[run-frame] at phone width the back link and the run label are on separate
   expect(first).not.toBeNull();
   expect(second).not.toBeNull();
   if (first === null || second === null) return;
-  // The label starts below the bottom of the link, so the two boxes share no line.
-  expect(second.y).toBeGreaterThanOrEqual(first.y + first.height - 2);
+  // One line: the label starts after the link ends, level with it.
+  expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
+  expect(Math.abs(second.y - first.y)).toBeLessThanOrEqual(4);
   await assertNoOverlap(page);
-  // Stacked, the trail draws no separator on a line of its own between the two.
-  const lines = await page
+  // A separator stands between them, so the two never read as one string.
+  const text = await page
     .getByRole('navigation', { name: 'Breadcrumb' })
-    .evaluate((element: HTMLElement) =>
-      element.innerText.split('\n').map((line: string) => line.trim()),
-    );
-  expect(lines).not.toContain('/');
+    .evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' '));
+  expect(text).toMatch(/Workflow \S+ \/ Run …/);
 });
 
 test('[run-frame] at phone width a long workflow id wraps inside the back link, and the page never scrolls sideways', async ({
