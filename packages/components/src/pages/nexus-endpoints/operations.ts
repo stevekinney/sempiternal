@@ -1,6 +1,6 @@
 // The gateway operations this page uses, and nothing else. Endpoint creation and update are not
 // here because the design draws no form for them.
-import { nexusOperations } from 'temporal-web';
+import { nexusOperations } from 'sempiternal-web';
 import type { z } from 'zod';
 
 export const listEndpoints = nexusOperations.listEndpoints;

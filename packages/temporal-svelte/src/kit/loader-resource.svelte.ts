@@ -1,5 +1,5 @@
-import { canceled, TemporalOperationError } from 'temporal-web';
-import type { OperationError } from 'temporal-web';
+import { canceled, TemporalOperationError } from 'sempiternal-web';
+import type { OperationError } from 'sempiternal-web';
 import type { ReadResource, ResourceResult } from '../read-resource.svelte.js';
 import { resourceError } from '../read-resource.svelte.js';
 

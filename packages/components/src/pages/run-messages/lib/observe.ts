@@ -2,7 +2,7 @@
 // the History records it, so the page looks at the newest events after sending, a bounded number
 // of times, and says what it found. A message is matched by what it names (a signal by its name, an
 // update by its ID) among events newer than the newest the page had already seen.
-import type { HistoryEvent } from 'temporal-web';
+import type { HistoryEvent } from 'sempiternal-web';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

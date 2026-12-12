@@ -9,8 +9,8 @@ import {
   doctorOperation,
   successSchema,
   workflowOperations,
-} from 'temporal-web';
-import { createHttpTransport } from 'temporal-web/http';
+} from 'sempiternal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
 import {
   connectTemporal,
   createHttpHandler,
@@ -19,7 +19,7 @@ import {
   readOperatorTls,
   resolveOperatorConnection,
   withConfiguredTemporalOperator,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import { mcpEntry, operatorEntry } from '../../tooling/temporal-server.ts';
 import { startTemporalServer } from './environment.ts';
 import { cliInvoker, mcpInvoker } from './parity-transports.ts';

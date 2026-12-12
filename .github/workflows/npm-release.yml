@@ -6,6 +6,10 @@ on:
         description: Publish the verified tarballs to npm
         type: boolean
         default: false
+      bootstrap_cli:
+        description: Publish the dependencies and save sempiternal for its first manual upload
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,9 +29,10 @@ jobs:
       - name: Pack the JavaScript packages
         shell: bash
         run: |
-          pnpm --filter temporal-cli... --filter temporal-ui... run build
+          TEMPORAL_UI_RELEASE_VERSION="$(node -p "require('./packages/cli/package.json').version")" \
+            pnpm --filter sempiternal... --filter temporal-ui... run build
           mkdir -p artifacts
-          for package in temporal-cli temporal-mcp temporal-web; do
+          for package in cli mcp web; do
             pnpm --dir "packages/$package" pack --pack-destination "$PWD/artifacts"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -118,4 +123,4 @@ jobs:
           path: artifacts
           merge-multiple: true
       - name: Publish the verified tarballs in dependency order
-        run: node tooling/release-npm.ts --publish
+        run: node tooling/release-npm.ts --publish ${{ inputs.bootstrap_cli && '--bootstrap-cli' || '' }}

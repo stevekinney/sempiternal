@@ -3,14 +3,14 @@ import {
   referenceKey,
   TemporalOperationError,
   workerPresence,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type {
   OperationDescriptor,
   OperationError,
   ResourceReference,
   WireRecord,
   WorkerPresence,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import { resourceError } from './read-resource.svelte.js';
 
 type CommandState = {

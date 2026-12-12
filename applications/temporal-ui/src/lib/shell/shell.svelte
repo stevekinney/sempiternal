@@ -5,6 +5,8 @@
   import { reviewPanel } from '@temporal-toolkit/components';
   import '@temporal-toolkit/components/page-layout.css';
   import type { ConnectionProfile } from '#lib/server/profiles.js';
+  import { isProductPath } from '../product/content.js';
+  import ProductNavigation from '../product/product-navigation.svelte';
   import Navigation from './navigation.svelte';
   import { buildNavigation, phoneNavigationLabel } from './navigation-model.js';
   import ScopeSwitcher from './scope-switcher.svelte';
@@ -51,20 +53,19 @@
   let menuAnchor = $state<HTMLElement | null>(null);
   let header = $state<HTMLElement | null>(null);
 
-  // On a phone the header is pinned to the top, so a control the page scrolls to (a focused field,
-  // a link to a section, a control scrolled into view) must stop below it and not under it. The
-  // document keeps room for the header's own height as scroll padding, read from the header so it
-  // follows its wrapping.
+  // The document reserves scroll padding for the sticky header, measured from its current height.
   $effect(() => {
-    if (header === null) return;
+    const element = header;
+    if (element === null) return;
     const root = document.documentElement;
-    const observer = new ResizeObserver(() =>
-      root.style.setProperty(
-        '--shell-header-height',
-        `${header?.getBoundingClientRect().height ?? 0}px`,
-      ),
-    );
-    observer.observe(header);
+    const observer = new ResizeObserver(() => {
+      const height =
+        getComputedStyle(element).position === 'sticky'
+          ? element.getBoundingClientRect().height
+          : 0;
+      root.style.setProperty('--shell-header-height', `${height}px`);
+    });
+    observer.observe(element);
     return () => {
       observer.disconnect();
       root.style.removeProperty('--shell-header-height');
@@ -158,11 +159,17 @@
       {@render children()}
     </main>
   </div>
+  <!-- The product pages draw these links above their content; every other page has them here. -->
+  {#if !isProductPath(pathname)}
+    <footer>
+      <ProductNavigation {pathname} placement="footer" />
+    </footer>
+  {/if}
 </div>
 
 <style>
   .shell {
-    container: temporal-shell / inline-size;
+    container: app-shell / inline-size;
     max-inline-size: 1320px;
     margin-inline: auto;
     padding: var(--cinder-space-4) var(--cinder-space-4) var(--cinder-space-8);
@@ -246,16 +253,6 @@
       margin-block-start: calc(var(--cinder-space-2) * -1);
     }
   }
-  /* Enlarged text needs room for the scope controls while Pages stays within reach. */
-  @container temporal-shell (width <= 18em) or ((width > 400px) and (width <= 28em)) {
-    .top {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-    .brand {
-      grid-column: 1 / -1;
-    }
-  }
   /* The menu button is in the page only to be shown where the pages are in the menu: on a phone,
      or while a review has taken the page rail's room. It sits at the end of the row. */
   .menu-anchor {
@@ -292,6 +289,31 @@
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+  }
+  /* When the header has less room in text units, the scope gets a full row. The taller header
+     scrolls with the page so enlarged controls leave room for the content. */
+  @container app-shell (inline-size < 22.25rem) {
+    .top {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: var(--cinder-space-1);
+      position: relative;
+      reading-flow: grid-rows;
+    }
+    .brand {
+      grid-area: 1 / 1;
+    }
+    .wordmark {
+      position: static;
+      inline-size: auto;
+      block-size: auto;
+      overflow: visible;
+      clip-path: none;
+      font-size: var(--cinder-text-sm);
+    }
+    .menu-anchor {
+      grid-area: 1 / 2;
     }
   }
   .body {

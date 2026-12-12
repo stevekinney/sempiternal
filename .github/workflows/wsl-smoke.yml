@@ -21,9 +21,9 @@ jobs:
       - name: Pack the CLI and embedded Linux server
         shell: bash
         run: |
-          pnpm --filter temporal-cli... --filter temporal-ui... run build
+          pnpm --filter sempiternal... --filter temporal-ui... run build
           mkdir -p artifacts
-          for package in temporal-cli temporal-mcp temporal-web; do
+          for package in cli mcp web; do
             pnpm --dir "packages/$package" pack --pack-destination "$PWD/artifacts"
           done
           pnpm pack:server --platform linux --architecture x64
@@ -72,12 +72,16 @@ jobs:
           printf 'Kernel: %s\n' "$kernel"
           [[ "$kernel" == *microsoft-standard-WSL2* ]] || { echo 'Expected a WSL 2 kernel.' >&2; exit 1; }
 
+          # The pinned upstream Node binary links against libatomic on Linux x64.
+          apt-get update
+          apt-get install --yes --no-install-recommends libatomic1
+
           directory="$(mktemp -d)"
           trap 'rm -rf "$directory"' EXIT
-          mkdir -p "$directory/node" "$directory/packages/temporal-web" "$directory/tooling"
+          mkdir -p "$directory/node" "$directory/packages/web" "$directory/tooling"
           version="$(tr -d '\r\n' < .node-version)"
           tar -xzf "artifacts/node-v${version}-linux-x64.tar.gz" --strip-components=1 -C "$directory/node"
-          cp packages/temporal-web/package.json "$directory/packages/temporal-web/"
+          cp packages/web/package.json "$directory/packages/web/"
           cp tooling/{test-installed-temporal-server.ts,installed-temporal-server.test.ts,toolchain.json} "$directory/tooling/"
           archives="$PWD/artifacts"
           cd "$directory"

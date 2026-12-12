@@ -5,9 +5,9 @@
 // the gateway would never send.
 
 import type { Page, Route } from '@playwright/test';
-import * as web from 'temporal-web';
-import * as codecs from 'temporal-web/codecs';
-import type { OperationError } from 'temporal-web';
+import * as web from 'sempiternal-web';
+import * as codecs from 'sempiternal-web/codecs';
+import type { OperationError } from 'sempiternal-web';
 
 type AnyOperation = {
   descriptor: { id: string; behavior: string };
@@ -28,8 +28,8 @@ const isOperation = (value: unknown): value is AnyOperation =>
   typeof (value as AnyOperation).output?.safeParse === 'function';
 
 /**
- * Every operation temporal-web exports, by id, found by walking its exported operation groups. The
- * payload operations are exported from the `temporal-web/codecs` entry, so that one is walked too.
+ * Every operation sempiternal-web exports, by id, found by walking its exported operation groups. The
+ * payload operations are exported from the `sempiternal-web/codecs` entry, so that one is walked too.
  */
 export function collectOperations(
   exports: Record<string, unknown> = {
@@ -90,7 +90,7 @@ export async function answerEnvelope(
   const operation = operations.get(request.operation);
   if (operation === undefined)
     throw new Error(
-      `The stub was asked for ${request.operation}, which is not a temporal-web operation.`,
+      `The stub was asked for ${request.operation}, which is not a sempiternal-web operation.`,
     );
   const handler =
     handlers[request.operation] ??

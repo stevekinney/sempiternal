@@ -1,0 +1,85 @@
+{
+  "name": "sempiternal-web",
+  "version": "0.2.3",
+  "description": "Typed, scoped web integration for Temporal OSS",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stevekinney/sempiternal.git",
+    "directory": "packages/web"
+  },
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./http": {
+      "types": "./dist/http.d.ts",
+      "default": "./dist/http.js"
+    },
+    "./codecs": {
+      "types": "./dist/codecs.d.ts",
+      "default": "./dist/codecs.js"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "node": "./dist/server/index.js"
+    },
+    "./server/replay": {
+      "types": "./dist/server/replay.d.ts",
+      "node": "./dist/server/replay.js"
+    },
+    "./testing/server": {
+      "types": "./dist/testing-server.d.ts",
+      "node": "./dist/testing-server.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    }
+  },
+  "scripts": {
+    "build": "node ../../tooling/build-in-place.ts dist -- tsc -p tsconfig.build.json --outDir {output}",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "tsx --test 'test/*.unit.test.ts'",
+    "test:contracts": "tsx --test 'test/*.contract.test.ts'"
+  },
+  "dependencies": {
+    "@lostgradient/environmentalist": "0.1.0",
+    "@temporalio/client": "catalog:",
+    "@temporalio/common": "catalog:",
+    "@temporalio/proto": "catalog:",
+    "long": "catalog:",
+    "openid-client": "catalog:",
+    "proper-lockfile": "4.1.2",
+    "protobufjs": "catalog:",
+    "yaml": "2.9.1",
+    "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "@temporalio/worker": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "@temporalio/worker": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@temporalio/worker": "catalog:",
+    "@types/node": "catalog:",
+    "@types/proper-lockfile": "4.1.4",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  },
+  "optionalDependencies": {
+    "temporal-server-darwin-arm64": "workspace:*",
+    "temporal-server-darwin-x64": "workspace:*",
+    "temporal-server-linux-arm64": "workspace:*",
+    "temporal-server-linux-x64": "workspace:*"
+  }
+}

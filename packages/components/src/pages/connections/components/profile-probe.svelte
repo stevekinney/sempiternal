@@ -3,7 +3,7 @@
   // draws one profile across three sections, so each profile gets one probe that creates its reads
   // and hands them to the page.
   import { untrack } from 'svelte';
-  import type { OperationTransport } from 'temporal-web';
+  import type { OperationTransport } from 'sempiternal-web';
   import {
     createProfileReads,
     type ProfileReads,

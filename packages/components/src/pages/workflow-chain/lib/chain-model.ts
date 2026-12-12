@@ -1,7 +1,7 @@
 // The chain as the page draws it, derived from what the gateway returned and nothing else: the
 // runs `workflow.search` listed, the relations `workflow.trace` read, and each run's own
 // `workflow.describe`. Nothing here is a literal build or a literal count.
-import { approximateMilliseconds } from 'temporal-web';
+import { approximateMilliseconds } from 'sempiternal-web';
 import {
   buildKey,
   buildLabel,

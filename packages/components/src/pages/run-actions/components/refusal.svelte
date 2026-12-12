@@ -2,7 +2,7 @@
   // A command the host or Temporal turned down with a known outcome, said as a sentence with its
   // code after it. Nothing was changed, so the control it came from is still offered.
   import { Callout } from '@lostgradient/cinder';
-  import type { OperationError } from 'temporal-web';
+  import type { OperationError } from 'sempiternal-web';
   import ErrorMessage from '../../../components/error-message.svelte';
 
   let { error, what }: { error: OperationError; what: string } = $props();

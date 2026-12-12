@@ -4,7 +4,7 @@ import {
   type OperationError,
   type OperationTransport,
   type RecoveryReceipt,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import { reconcileUnknownOutcome } from '../../src/resources/reconcile-policy.js';
 
 const detail = (code: OperationError['code']): OperationError => ({

@@ -8,7 +8,7 @@ import {
   readLocalFile,
   resolveOperatorConnection,
   type OperatorConnectionConfiguration,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 
 /** The connection id used when no profiles file exists: one connection to a local server. */
 export const defaultConnectionId = 'local';

@@ -775,9 +775,9 @@ test('[deployments] on a plan-required host the ramp is held and a delete review
   await expect(
     page.getByRole('button', { name: 'Apply plan: Delete version' }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Run it directly' }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /without plan$/ })).toHaveCount(
+    0,
+  );
   await expect(page.getByText('Plan-only on this host')).toHaveCount(0);
   expect(operations(requests, 'deployment.set-ramping')).toHaveLength(0);
   expect(operations(requests, 'deployment.delete-version')).toHaveLength(0);

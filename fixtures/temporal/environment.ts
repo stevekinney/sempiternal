@@ -1,4 +1,4 @@
-import { TemporalOperationError } from 'temporal-web';
+import { TemporalOperationError } from 'sempiternal-web';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { setTimeout } from 'node:timers/promises';
@@ -17,7 +17,7 @@ import {
 import {
   startTemporalServer as startPublicTemporalServer,
   type TemporalServerOptions,
-} from 'temporal-web/testing/server';
+} from 'sempiternal-web/testing/server';
 import { toolkitExecutable } from '../../tooling/temporal-server.ts';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
 import type { probeWorkflow } from './workflows.ts';

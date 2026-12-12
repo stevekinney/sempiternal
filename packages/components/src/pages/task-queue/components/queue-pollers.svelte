@@ -6,7 +6,7 @@
   import FitTable from '../../../components/fit-table.svelte';
   import WorkerTitle from '../../../components/worker-title.svelte';
   import ReadFailure from '../../../components/read-failure.svelte';
-  import type { OperationError } from 'temporal-web';
+  import type { OperationError } from 'sempiternal-web';
   import { getTemporalUiHost } from '../../../host/context.js';
   import { resolveLink } from '../../../host/links.js';
   import type { PollerRow } from '../lib/pollers.js';
@@ -70,6 +70,7 @@
     {:else}
       <FitTable
         caption={`Pollers on ${taskQueue}, ${taskType}`}
+        bands={false}
         columns={[
           {
             key: 'header',
@@ -98,6 +99,7 @@
                 : String(row.workerHref)}
               identity={row.identity ? String(row.identity) : undefined}
               keyIsIdentity={row.workerKey === undefined}
+              breakable
             />
           {:else if row.build}
             {@const href = versionHref(

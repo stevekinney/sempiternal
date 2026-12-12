@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import {
   createTemporalOperator,
   diagnoseTemporalConnection,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import { applicationManifestFixture } from './application-manifest-fixture.ts';
 import {
   capacityFixture,
@@ -13,7 +13,7 @@ import {
 import {
   inspectWriteReceiptOperation,
   reconcileReceiptOperation,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type { createSvelteParity } from './svelte-operator-parity.ts';
 import { randomUUID } from 'node:crypto';
 import type { Client } from '@temporalio/client';
@@ -21,10 +21,10 @@ import {
   applicationManifestOperation,
   workflowOperations,
   bytesToBase64,
-} from 'temporal-web';
-import type { OperationExecutor, RequestContext } from 'temporal-web/server';
+} from 'sempiternal-web';
+import type { OperationExecutor, RequestContext } from 'sempiternal-web/server';
 import { z } from 'zod';
-import { createHttpTransport } from 'temporal-web/http';
+import { createHttpTransport } from 'sempiternal-web/http';
 import { verifySvelteApplicationManifest } from '../svelte/application-manifest-ssr.ts';
 
 type Invoke = (

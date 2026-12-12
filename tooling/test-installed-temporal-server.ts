@@ -21,7 +21,7 @@ const { values } = parseArgs({
 });
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { version } = JSON.parse(
-  readFileSync(join(root, 'packages/temporal-web/package.json'), 'utf8'),
+  readFileSync(join(root, 'packages/web/package.json'), 'utf8'),
 ) as { version: string };
 const architecture = process.arch;
 if (architecture !== 'arm64' && architecture !== 'x64')
@@ -33,9 +33,9 @@ const artifacts =
   prebuiltDirectory === undefined
     ? join(root, 'artifacts')
     : resolve(prebuiltDirectory);
-const webArchive = join(artifacts, `temporal-web-${version}.tgz`);
-const cliArchive = join(artifacts, `temporal-cli-${version}.tgz`);
-const mcpArchive = join(artifacts, `temporal-mcp-${version}.tgz`);
+const webArchive = join(artifacts, `sempiternal-web-${version}.tgz`);
+const cliArchive = join(artifacts, `sempiternal-${version}.tgz`);
+const mcpArchive = join(artifacts, `sempiternal-mcp-${version}.tgz`);
 const nativeArchive = join(artifacts, `${nativePackage}-${version}.tgz`);
 const testFile = join(root, 'tooling/installed-temporal-server.test.ts');
 
@@ -49,9 +49,9 @@ function installationManifest(
     private: true,
     dependencies: {
       '@temporalio/worker': toolchain.temporalSdk,
-      'temporal-cli': `file:${packages.temporalCli}`,
-      'temporal-mcp': `file:${packages.temporalMcp}`,
-      'temporal-web': `file:${packages.temporalWeb}`,
+      sempiternal: `file:${packages.temporalCli}`,
+      'sempiternal-mcp': `file:${packages.temporalMcp}`,
+      'sempiternal-web': `file:${packages.temporalWeb}`,
     },
     overrides: { [nativePackage]: `file:${nativePath}` },
   });
@@ -62,7 +62,7 @@ function webOnlyManifest(webPath: string, nativePath: string) {
     name: 'installed-temporal-web-test',
     version: '0.0.0',
     private: true,
-    dependencies: { 'temporal-web': `file:${webPath}` },
+    dependencies: { 'sempiternal-web': `file:${webPath}` },
     overrides: { [nativePackage]: `file:${nativePath}` },
   });
 }
@@ -73,8 +73,8 @@ function mcpOnlyManifest(webPath: string, mcpPath: string, nativePath: string) {
     version: '0.0.0',
     private: true,
     dependencies: {
-      'temporal-mcp': `file:${mcpPath}`,
-      'temporal-web': `file:${webPath}`,
+      'sempiternal-mcp': `file:${mcpPath}`,
+      'sempiternal-web': `file:${webPath}`,
     },
     overrides: { [nativePackage]: `file:${nativePath}` },
   });
@@ -82,9 +82,9 @@ function mcpOnlyManifest(webPath: string, mcpPath: string, nativePath: string) {
 
 if (prebuiltDirectory === undefined) {
   mkdirSync(artifacts, { recursive: true });
-  for (const name of ['temporal-web', 'temporal-cli', 'temporal-mcp']) {
+  for (const directory of ['web', 'cli', 'mcp']) {
     execFileSync('pnpm', ['pack', '--pack-destination', artifacts], {
-      cwd: join(root, 'packages', name),
+      cwd: join(root, 'packages', directory),
       stdio: 'inherit',
     });
   }
@@ -135,7 +135,7 @@ if (values.host) {
       );
       execFileSync(
         process.execPath,
-        ['--test', '--test-name-pattern=^installed temporal-web', testFile],
+        ['--test', '--test-name-pattern=^installed sempiternal-web', testFile],
         webOnlyOptions,
       );
     } finally {
@@ -201,15 +201,17 @@ if (values.host) {
       '--platform',
       `linux/${architecture === 'x64' ? 'amd64' : architecture}`,
       '--mount',
-      `type=bind,source=${webArchive},target=/temporal-web.tgz,readonly`,
+      `type=bind,source=${webArchive},target=/sempiternal-web.tgz,readonly`,
       '--mount',
-      `type=bind,source=${cliArchive},target=/temporal-cli.tgz,readonly`,
+      `type=bind,source=${cliArchive},target=/sempiternal.tgz,readonly`,
       '--mount',
-      `type=bind,source=${mcpArchive},target=/temporal-mcp.tgz,readonly`,
+      `type=bind,source=${mcpArchive},target=/sempiternal-mcp.tgz,readonly`,
       '--mount',
       `type=bind,source=${nativeArchive},target=/native.tgz,readonly`,
       '--mount',
       `type=bind,source=${testFile},target=/acceptance.test.ts,readonly`,
+      '--mount',
+      `type=bind,source=${join(root, 'documentation/examples/native-quickstart')},target=/documentation/examples/native-quickstart,readonly`,
       '--workdir',
       '/clean',
       'node:26.13.1-bookworm-slim',
@@ -220,7 +222,7 @@ if (values.host) {
         printf '%s\\n' "$1" > /web-only/package.json
         cd /web-only
         npm install --ignore-scripts --no-audit --no-fund
-        node --test --test-name-pattern='^installed temporal-web' /acceptance.test.ts
+        node --test --test-name-pattern='^installed sempiternal-web' /acceptance.test.ts
         cd /clean
         printf '%s\\n' "$2" > package.json
         npm install --ignore-scripts --no-audit --no-fund
@@ -233,13 +235,17 @@ if (values.host) {
         node --test --test-name-pattern='^standalone MCP' /acceptance.test.ts
       `,
       'test-installed-temporal-server',
-      webOnlyManifest('/temporal-web.tgz', '/native.tgz'),
+      webOnlyManifest('/sempiternal-web.tgz', '/native.tgz'),
       installationManifest('/native.tgz', {
-        temporalCli: '/temporal-cli.tgz',
-        temporalMcp: '/temporal-mcp.tgz',
-        temporalWeb: '/temporal-web.tgz',
+        temporalCli: '/sempiternal.tgz',
+        temporalMcp: '/sempiternal-mcp.tgz',
+        temporalWeb: '/sempiternal-web.tgz',
       }),
-      mcpOnlyManifest('/temporal-web.tgz', '/temporal-mcp.tgz', '/native.tgz'),
+      mcpOnlyManifest(
+        '/sempiternal-web.tgz',
+        '/sempiternal-mcp.tgz',
+        '/native.tgz',
+      ),
     ],
     { stdio: 'inherit' },
   );

@@ -93,6 +93,12 @@ async function findShortfalls(minimum: number): Promise<Shortfall[]> {
         // Cinder draws a checkbox's hit area as the row around it and forwards the press.
         (element instanceof HTMLInputElement &&
           element.closest('.cinder-checkbox-row')?.contains(target) === true) ||
+        // A native Cinder select delegates presses from the wrapper's extended hit area.
+        (element instanceof HTMLSelectElement &&
+          element.parentElement?.matches(
+            '.cinder-select-field__control[data-cinder-presentation="native"]',
+          ) === true &&
+          target === element.parentElement) ||
         // A checkbox or radio is pressed through its label.
         (element instanceof HTMLInputElement &&
           element.labels !== null &&

@@ -16,7 +16,7 @@
   } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
-  import { TemporalOperationError } from 'temporal-web';
+  import { TemporalOperationError } from 'sempiternal-web';
   import StateGate from '../../../components/state-gate.svelte';
   import ErrorMessage from '../../../components/error-message.svelte';
   import { getTemporalUiHost } from '../../../host/context.js';

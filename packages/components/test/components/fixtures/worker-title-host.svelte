@@ -8,7 +8,13 @@
     workerKey,
     href,
     identity,
-  }: { workerKey: string; href?: string; identity?: string } = $props();
+    breakable = false,
+  }: {
+    workerKey: string;
+    href?: string;
+    identity?: string;
+    breakable?: boolean;
+  } = $props();
 </script>
 
 <FitTable
@@ -26,6 +32,6 @@
   rows={[{ id: 'one', key: workerKey, state: 'Running' }]}
 >
   {#snippet cell({ value })}
-    <WorkerTitle workerKey={String(value)} {href} {identity} />
+    <WorkerTitle workerKey={String(value)} {href} {identity} {breakable} />
   {/snippet}
 </FitTable>

@@ -6,10 +6,10 @@ import { promisify } from 'node:util';
 
 const workspace = fileURLToPath(new URL('../', import.meta.url));
 export const operatorEntry = fileURLToPath(
-  new URL('../packages/temporal-cli/dist/operator-cli.js', import.meta.url),
+  new URL('../packages/cli/dist/operator-cli.js', import.meta.url),
 );
 export const mcpEntry = fileURLToPath(
-  new URL('../packages/temporal-mcp/dist/cli.js', import.meta.url),
+  new URL('../packages/mcp/dist/cli.js', import.meta.url),
 );
 const ownedDirectory = join(workspace, '.toolkit');
 const execute = promisify(execFile);
@@ -45,7 +45,7 @@ export function toolkitExecutable() {
 
 if (import.meta.main) {
   const { runOperatorHost } =
-    await import('../packages/temporal-cli/dist/operator-host.js');
+    await import('../packages/cli/dist/operator-host.js');
   const dataDirectory = join(ownedDirectory, 'development');
   mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
   process.exitCode = await runOperatorHost(

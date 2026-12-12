@@ -1,5 +1,5 @@
-import { defineWorkflowMessages, referenceKey } from 'temporal-web';
-import type { ApplicationProjection } from 'temporal-web';
+import { defineWorkflowMessages, referenceKey } from 'sempiternal-web';
+import type { ApplicationProjection } from 'sempiternal-web';
 import { z } from 'zod';
 
 const decision = z.enum(['approved', 'rejected']);

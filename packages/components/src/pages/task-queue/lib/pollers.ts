@@ -2,7 +2,7 @@
 // its worker gave and, when the worker is versioned, its build; it does not carry the worker's
 // instance key. Two workers can share an identity, so a poller is linked to a worker only when
 // exactly one listed worker matches it.
-import type { TaskQueueSection, WireRecord } from 'temporal-web';
+import type { TaskQueueSection, WireRecord } from 'sempiternal-web';
 import { absent, agoText, rateText, type PollerFacts } from './queue-facts.js';
 
 type Poller = TaskQueueSection<'pollers'>['pollers'][number];

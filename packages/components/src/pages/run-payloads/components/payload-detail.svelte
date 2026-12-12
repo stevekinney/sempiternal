@@ -14,7 +14,7 @@
     Link,
     PayloadInspector,
   } from '@lostgradient/cinder';
-  import { base64ToBytes } from 'temporal-web';
+  import { base64ToBytes } from 'sempiternal-web';
   import CapabilityReason from '../../../components/capability-reason.svelte';
   import ErrorMessage from '../../../components/error-message.svelte';
   import { capabilityCopy } from '../../../lib/capability.js';

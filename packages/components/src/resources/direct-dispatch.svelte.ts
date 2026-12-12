@@ -1,5 +1,5 @@
-import { namespaceOperations } from 'temporal-web';
-import type { Operation, OperationTransport } from 'temporal-web';
+import { namespaceOperations } from 'sempiternal-web';
+import type { Operation, OperationTransport } from 'sempiternal-web';
 import type { z } from 'zod';
 import type { TemporalUiScope } from '../host/types.js';
 import { createCapabilityResource } from './capability-resource.svelte.js';

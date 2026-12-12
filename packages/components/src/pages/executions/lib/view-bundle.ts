@@ -5,7 +5,7 @@ import {
   savedViewBundleSchema,
   verifySavedViewBundle,
   type SavedViewBundle,
-} from 'temporal-web';
+} from 'sempiternal-web';
 
 export const invalidBundleMessage =
   'The saved-view bundle is invalid or its checksum does not match.';

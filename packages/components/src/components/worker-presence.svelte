@@ -4,7 +4,7 @@
   // worker-presence shape an operation error carries: the queue, how many pollers Temporal
   // reported recently, and when. It is an observation, not a guarantee.
   import { Callout, Link, StatusDot, Text } from '@lostgradient/cinder';
-  import type { WorkerPresence } from 'temporal-web';
+  import type { WorkerPresence } from 'sempiternal-web';
   import { getTemporalUiHost } from '../host/context.js';
   import { resolveLink } from '../host/links.js';
   import { localTime } from '../lib/time.js';

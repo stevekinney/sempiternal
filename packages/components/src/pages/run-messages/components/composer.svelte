@@ -14,7 +14,7 @@
     Text,
     Textarea,
   } from '@lostgradient/cinder';
-  import type { WorkflowExecution } from 'temporal-web';
+  import type { WorkflowExecution } from 'sempiternal-web';
   import CapabilityReason from '../../../components/capability-reason.svelte';
   import type { Composer } from '../composer.svelte.js';
   import type { MessageKind } from '../lib/handlers.js';

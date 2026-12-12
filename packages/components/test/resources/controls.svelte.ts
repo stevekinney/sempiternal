@@ -1,4 +1,4 @@
-import { TemporalOperationError } from 'temporal-web';
+import { TemporalOperationError } from 'sempiternal-web';
 
 // Shared, reactive controls a test flips to change the scope a resource reads under, or how the
 // transport answers.

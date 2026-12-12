@@ -15,8 +15,8 @@
   } from '@lostgradient/cinder';
   import { MediaQuery } from 'svelte/reactivity';
   import { getTemporalTransport } from 'temporal-svelte';
-  import { TemporalOperationError } from 'temporal-web';
-  import type { OperationError } from 'temporal-web';
+  import { TemporalOperationError } from 'sempiternal-web';
+  import type { OperationError } from 'sempiternal-web';
   import ErrorMessage from '../../../components/error-message.svelte';
   import CapabilityReason from '../../../components/capability-reason.svelte';
   import InlineConfirmFlow from '../../../components/inline-confirm-flow.svelte';
@@ -459,6 +459,7 @@
   }
   .prepare {
     display: flex;
+    max-inline-size: 100%;
     flex-wrap: wrap;
     gap: var(--cinder-space-3) var(--cinder-space-4);
     align-items: center;

@@ -121,11 +121,13 @@
       {rows}
     >
       {#snippet cell({ row, key, value })}
-        {#if key === 'name'}{#if row.nameHref}<Link href={String(row.nameHref)}>
-              <code>{String(value)}</code><VisuallyHidden>
-                ({String(row.type)})
-              </VisuallyHidden>
-            </Link>{:else}<code>
+        {#if key === 'name'}{#if row.nameHref}<span class="queue-link">
+              <Link href={String(row.nameHref)}>
+                <code>{String(value)}</code><VisuallyHidden>
+                  ({String(row.type)})
+                </VisuallyHidden>
+              </Link>
+            </span>{:else}<code>
               {String(value)}
             </code>{/if}{:else if key === 'status'}<StatusBadge
             word={String(value)}
@@ -156,6 +158,16 @@
 {/snippet}
 
 <style>
+  .queue-link {
+    display: contents;
+  }
+  @container cinder-table (min-width: 640px) {
+    .queue-link {
+      display: inline-block;
+      max-inline-size: 100%;
+      padding: var(--cinder-ring-width);
+    }
+  }
   code {
     font-family: var(--cinder-font-mono);
     font-size: 0.95em;

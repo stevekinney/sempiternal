@@ -24,8 +24,8 @@
     type HistoryEvent,
     type OperationError,
     type WorkflowExecution,
-  } from 'temporal-web';
-  import { payloadOperations } from 'temporal-web/codecs';
+  } from 'sempiternal-web';
+  import { payloadOperations } from 'sempiternal-web/codecs';
   import { getRunContext } from '../../components/run/run-reading.svelte.js';
   import ErrorMessage from '../../components/error-message.svelte';
   import ReadFailure from '../../components/read-failure.svelte';

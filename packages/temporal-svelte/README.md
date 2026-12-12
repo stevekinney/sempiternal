@@ -1,10 +1,10 @@
 # temporal-svelte
 
-`temporal-svelte` adds reactive resources to the scoped operation contracts from `temporal-web`. Give a resource one owner for its data. Pass an SSR result from a loader, or activate a transport-owned resource in the browser. The root and attachments work in plain Svelte 5. The Kit entry points require SvelteKit.
+`temporal-svelte` adds reactive resources to the scoped operation contracts from `sempiternal-web`. Give a resource one owner for its data. Pass an SSR result from a loader, or activate a transport-owned resource in the browser. The root and attachments work in plain Svelte 5. The Kit entry points require SvelteKit.
 
-The package declares a `~5.58.0` Svelte peer and an optional `~3.4.0` Kit peer. When you install the local tarball, resolve its `temporal-web` dependency to the matching local core archive with a package manager override. [Svelte documentation](https://svelte.dev/docs/svelte/overview) · [SvelteKit documentation](https://svelte.dev/docs/kit/introduction)
+The package declares a `~5.58.0` Svelte peer and an optional `~3.4.0` Kit peer. When you install the local tarball, resolve its `sempiternal-web` dependency to the matching local core archive with a package manager override. [Svelte documentation](https://svelte.dev/docs/svelte/overview) · [SvelteKit documentation](https://svelte.dev/docs/kit/introduction)
 
-For a Temporal endpoint that requires mutual TLS, configure the Node gateway’s SDK connection with the client certificate and key. Pass its HTTP transport to your Svelte resources as usual. The gateway keeps the private key and uses the same credentials for its diagnostics. [Gateway mTLS setup](../temporal-web/README.md#mutual-tls-gateways)
+For a Temporal endpoint that requires mutual TLS, configure the Node gateway’s SDK connection with the client certificate and key. Pass its HTTP transport to your Svelte resources as usual. The gateway keeps the private key and uses the same credentials for its diagnostics. [Gateway mTLS setup](../web/README.md#mutual-tls-gateways)
 
 Choose a resource based on who owns the data. Use a finite resource when the component owns the read, a loader resource when the route already owns the result, and a live query when you need a resumable observation. For an authenticated remote cluster, build the transport in your application and keep Temporal credentials on its Node gateway. [Remote deployment guide](../../documentation/integration.md#remote-deployment)
 
@@ -38,7 +38,7 @@ Choose a resource based on who owns the data. Use a finite resource when the com
   import { onDestroy } from 'svelte';
   import { createWorkflowSearchResource } from 'temporal-svelte';
   import { activateResource } from 'temporal-svelte/attachments';
-  import type { OperationTransport } from 'temporal-web';
+  import type { OperationTransport } from 'sempiternal-web';
 
   let { transport }: { transport: OperationTransport } = $props();
   let criteria = $state({ namespace: 'default', query: '' });
@@ -63,9 +63,9 @@ Choose a resource based on who owns the data. Use a finite resource when the com
 
 The finite operational factories take a `transport` getter, `readTarget`, and optional `initial` and `freshness` options. Replace the scope or target when the user changes connection, namespace, or execution.
 
-For any operation installed by your gateway host, call `transport.execute(operation, input)` with the matching typed contract from `temporal-web`. Use that call as the read callback in `createReadResource` or the dispatch callback in `createCommandTracker.run`. The same contract drives command-line and MCP discovery when the host uses `createTemporalOperator`.
+For any operation installed by your gateway host, call `transport.execute(operation, input)` with the matching typed contract from `sempiternal-web`. Use that call as the read callback in `createReadResource` or the dispatch callback in `createCommandTracker.run`. The same contract drives command-line and MCP discovery when the host uses `createTemporalOperator`.
 
-For replay results in the browser, let your host select an approved Workflow bundle and run replay with `temporal-web/server/replay`. Use `replayReportSchema` from `temporal-web` to validate the response. Track the request with `createCommandTracker` if your host exposes an action, or load a stored report with `createReadResource`.
+For replay results in the browser, let your host select an approved Workflow bundle and run replay with `sempiternal-web/server/replay`. Use `replayReportSchema` from `sempiternal-web` to validate the response. Track the request with `createCommandTracker` if your host exposes an action, or load a stored report with `createReadResource`.
 
 To start a server configured by `temporal.config.yaml`, register the YAML under a server preset on your Node host. Dispatch `hostOperations.serverStart` through `createCommandTracker` with `{ preset: 'development' }`. Host authorization controls access to the preset. [Host configuration and authorization](../../cli/README.md#host-managed-commands)
 
@@ -85,17 +85,17 @@ Use `operationCapabilitiesOperation` with `createReadResource` to check the exac
 | `createCommandTracker` | Provide a `scopeKey`, optional `invalidate` callback, and optional `maximumHistory`. `run(descriptor, target, dispatch, correlation)` records pending, successful, and failed invocations without conflating command acceptance with execution completion. Use `commands`, `forTarget`, and `dispose` to read or release that state. Each entry carries `requiresWorker` from the descriptor. A failed entry carries `worker` when the server reported the task queue's recent pollers, so a page can say that no worker is polling instead of showing a bare timeout. |
 | `setTemporalTransport`, `getTemporalTransport` | Install and read a caller-owned `OperationTransport` in the current Svelte component tree. |
 
-Use `workflowExplainOperation` with `createReadResource` to show status, pending work, and cited History events for an exact Workflow Run. Pass the `execution` reference to `transport.execute` and use `referenceKey(execution)` for the resource key. The report distinguishes unavailable data and unknown blockers so the view can show what was observed. [Workflow explanation contract](../temporal-web/README.md#explain-a-workflow-run)
+Use `workflowExplainOperation` with `createReadResource` to show status, pending work, and cited History events for an exact Workflow Run. Pass the `execution` reference to `transport.execute` and use `referenceKey(execution)` for the resource key. The report distinguishes unavailable data and unknown blockers so the view can show what was observed. [Workflow explanation contract](../web/README.md#explain-a-workflow-run)
 
-Use `historyCorpusCaptureOperation` with `createReadResource` to freeze a selected list of exact runs. Save the returned artifact as a unit and use `verifyReplayCorpus` to validate imported files. To run a saved corpus from Svelte, dispatch `hostOperations.historyReplay` with the approved host preset through `createCommandTracker`. [Replay corpus contract](../temporal-web/README.md#freeze-a-replay-corpus)
+Use `historyCorpusCaptureOperation` with `createReadResource` to freeze a selected list of exact runs. Save the returned artifact as a unit and use `verifyReplayCorpus` to validate imported files. To run a saved corpus from Svelte, dispatch `hostOperations.historyReplay` with the approved host preset through `createCommandTracker`. [Replay corpus contract](../web/README.md#freeze-a-replay-corpus)
 
 Use `resetPlanOperations.discover` and `resetPlanOperations.prepare` with `createReadResource` to review a recorded reset point and the current Run that would be affected. Pass the explicitly reviewed digest through `createCommandTracker` when calling `resetPlanOperations.apply`. Use `savedViewOperations` through the same transport for a host-owned view directory. For approved development presets, use `worktreeDevelopmentOperations.status` in a read resource and dispatch `up` or `down` through the command tracker.
 
-Use `applicationManifestOperation` from `temporal-web` with `createReadResource` to load project-declared Workflow and message schemas for the current namespace. Use the returned revision and provenance alongside the schemas when building forms or displaying available commands. Submit through the usual typed operation transport so the gateway checks declared arguments before dispatch. [Application manifest contract](../temporal-web/README.md#declare-application-contracts)
+Use `applicationManifestOperation` from `sempiternal-web` with `createReadResource` to load project-declared Workflow and message schemas for the current namespace. Use the returned revision and provenance alongside the schemas when building forms or displaying available commands. Submit through the usual typed operation transport so the gateway checks declared arguments before dispatch. [Application manifest contract](../web/README.md#declare-application-contracts)
 
-For incident capture, use `createReadResource` with `incidentCaptureOperation` from `temporal-web`. Pass the exact `execution` reference to `transport.execute` in the read callback and use `referenceKey(execution)` for the resource key. Save the returned JSON artifact as-is. Only request `includeReplayHistory: true` from an explicit user action, then handle that result as application data. [Incident capture contract](../temporal-web/README.md#capture-an-incident)
+For incident capture, use `createReadResource` with `incidentCaptureOperation` from `sempiternal-web`. Pass the exact `execution` reference to `transport.execute` in the read callback and use `referenceKey(execution)` for the resource key. Save the returned JSON artifact as-is. Only request `includeReplayHistory: true` from an explicit user action, then handle that result as application data. [Incident capture contract](../web/README.md#capture-an-incident)
 
-Use `historyCompareOperation` with `createReadResource` to compare two incident captures through the same transport. Key the resource by the pair of selected artifacts so replacing either capture refreshes the comparison. To compare sensitive replay attachments entirely in the browser, call `compareIncidentHistories` from `temporal-web` directly. [History comparison contract](../temporal-web/README.md#compare-incident-histories)
+Use `historyCompareOperation` with `createReadResource` to compare two incident captures through the same transport. Key the resource by the pair of selected artifacts so replacing either capture refreshes the comparison. To compare sensitive replay attachments entirely in the browser, call `compareIncidentHistories` from `sempiternal-web` directly. [History comparison contract](../web/README.md#compare-incident-histories)
 
 ## `temporal-svelte/attachments`
 
@@ -123,7 +123,7 @@ Sign in through your application host and pass its authorization scope to the re
 
 ## Optional payload decoding
 
-To wait for an exact Workflow Run, use `workflowOperations.result` from `temporal-web` with `createReadResource`. Pass the resource's `AbortSignal` to `transport.execute(workflowOperations.result, { execution }, { signal })` and include the Run ID and any `followRuns` setting in the resource key. The result carries a terminal status and the recorded closing Event ID.
+To wait for an exact Workflow Run, use `workflowOperations.result` from `sempiternal-web` with `createReadResource`. Pass the resource's `AbortSignal` to `transport.execute(workflowOperations.result, { execution }, { signal })` and include the Run ID and any `followRuns` setting in the resource key. The result carries a terminal status and the recorded closing Event ID.
 
 Use the same read resource pattern with `reconcileReceiptOperation` or a host-enabled `storedReceiptOperations` read. Key a recovery read by its entire receipt so changing the Run, Update ID, or batch job ID retires the previous result.
 

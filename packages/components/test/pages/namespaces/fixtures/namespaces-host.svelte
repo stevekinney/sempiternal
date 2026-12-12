@@ -1,6 +1,6 @@
 <script lang="ts">
   import { setTemporalTransport } from 'temporal-svelte';
-  import type { OperationTransport } from 'temporal-web';
+  import type { OperationTransport } from 'sempiternal-web';
   import { setTemporalUiHost } from '../../../../src/host/context.js';
   import NamespacesPage from '../../../../src/pages/namespaces/namespaces-page.svelte';
 

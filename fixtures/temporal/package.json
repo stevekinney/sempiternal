@@ -5,17 +5,18 @@
   "scripts": {
     "seed": "tsx fixture.ts seed",
     "verify": "tsx fixture.ts verify",
-    "test:unit": "tsx --test agent-evaluation-runner.test.ts",
+    "test:unit": "tsx --test agent-evaluation-runner.test.ts benchmark/runner.test.ts",
     "test:saved": "tsx --test saved-fixture.test.ts",
     "test:temporal": "tsx fixture.ts test",
     "test:oidc": "tsx oidc-authentication.ts",
     "test:service-auth": "tsx service-authentication.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "benchmark": "tsx benchmark/main.ts"
   },
   "dependencies": {
-    "@hono/node-server": "1.19.19",
+    "@hono/node-server": "2.1.6",
     "@grpc/grpc-js": "1.14.7",
-    "@modelcontextprotocol/sdk": "1.27.1",
+    "@modelcontextprotocol/sdk": "1.32.0",
     "@temporalio/activity": "catalog:",
     "@temporalio/client": "catalog:",
     "@temporalio/common": "catalog:",
@@ -28,8 +29,8 @@
     "long": "catalog:",
     "nexus-rpc": "catalog:",
     "protobufjs": "catalog:",
-    "temporal-mcp": "workspace:*",
-    "temporal-web": "workspace:*",
+    "sempiternal-mcp": "workspace:*",
+    "sempiternal-web": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
-import { artifactOperations, operationRequestSchema } from 'temporal-web';
-import type { ConnectionContext, WorkflowExecution } from 'temporal-web';
-import { createHttpTransport } from 'temporal-web/http';
+import { artifactOperations, operationRequestSchema } from 'sempiternal-web';
+import type { ConnectionContext, WorkflowExecution } from 'sempiternal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
 import { createCommandTracker, createReadResource } from 'temporal-svelte';
 
 export async function artifactTransferScenario(

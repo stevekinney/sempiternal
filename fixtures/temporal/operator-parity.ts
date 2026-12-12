@@ -33,9 +33,9 @@ import {
   workflowControlOperations,
   workflowOperations,
   workflowExplainOperation,
-} from 'temporal-web';
-import { createHttpHandler } from 'temporal-web/server';
-import type { RequestContext } from 'temporal-web/server';
+} from 'sempiternal-web';
+import { createHttpHandler } from 'sempiternal-web/server';
+import type { RequestContext } from 'sempiternal-web/server';
 import { z } from 'zod';
 import { probeDefinition } from './environment.ts';
 import {
@@ -61,7 +61,7 @@ import {
   taskQueueTelemetryOperation,
   workerFleetOperations,
   workflowObservationOperations,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import { verifyReconciliationParity } from './reconciliation-parity.ts';
 import { verifyOperatorDiagnosticsParity } from './operator-diagnostics-parity.ts';
 import { parityExtensionOperation } from './application-manifest-fixture.ts';

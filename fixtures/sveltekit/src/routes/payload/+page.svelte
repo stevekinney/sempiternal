@@ -2,7 +2,7 @@
   import { page } from '$app/state';
   import { onDestroy, untrack } from 'svelte';
   import { createPayloadResource } from 'temporal-svelte';
-  import { createHttpCodec } from 'temporal-web/codecs';
+  import { createHttpCodec } from 'sempiternal-web/codecs';
   import PayloadConsumer, {
     setPayloadResource,
   } from './payload-consumer.svelte';

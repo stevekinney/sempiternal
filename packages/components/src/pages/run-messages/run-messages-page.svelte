@@ -6,7 +6,7 @@
   // commands sent through the host, and a message the checks refuse sends no request at all.
   import { untrack } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
-  import type { WorkflowExecution } from 'temporal-web';
+  import type { WorkflowExecution } from 'sempiternal-web';
   import { getRunContext } from '../../components/run/run-reading.svelte.js';
   import ReadFailure from '../../components/read-failure.svelte';
   import { getTemporalUiHost } from '../../host/context.js';

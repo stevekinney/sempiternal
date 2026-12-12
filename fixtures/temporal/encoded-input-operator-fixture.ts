@@ -1,11 +1,11 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { Client } from '@temporalio/client';
 import proto from '@temporalio/proto';
-import { payloadSchema } from 'temporal-web';
-import type { ConnectionContext } from 'temporal-web';
-import { createHttpCodec } from 'temporal-web/codecs';
-import { normalizeMessage } from 'temporal-web/server';
-import type { TemporalOperatorOptions } from 'temporal-web/server';
+import { payloadSchema } from 'sempiternal-web';
+import type { ConnectionContext } from 'sempiternal-web';
+import { createHttpCodec } from 'sempiternal-web/codecs';
+import { normalizeMessage } from 'sempiternal-web/server';
+import type { TemporalOperatorOptions } from 'sempiternal-web/server';
 
 export const encodedInputFieldPath = [
   'workflowExecutionStartedEventAttributes',

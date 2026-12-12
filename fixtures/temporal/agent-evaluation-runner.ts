@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { operatorRecipes } from 'temporal-web';
-import type { OperationTransport } from 'temporal-web';
+import { operatorRecipes } from 'sempiternal-web';
+import type { OperationTransport } from 'sempiternal-web';
 import {
   deniedCall,
   evaluationToolName,

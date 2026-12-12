@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import type { Client } from '@temporalio/client';
-import { workflowOperations } from 'temporal-web';
-import type { OperationInput, WorkflowExecution } from 'temporal-web';
-import type { OperationExecutor, RequestContext } from 'temporal-web/server';
+import { workflowOperations } from 'sempiternal-web';
+import type { OperationInput, WorkflowExecution } from 'sempiternal-web';
+import type { OperationExecutor, RequestContext } from 'sempiternal-web/server';
 import { z } from 'zod';
 import type { createSvelteParity } from './svelte-operator-parity.ts';
 

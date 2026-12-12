@@ -1,7 +1,7 @@
 // The gateway operations this page uses, and nothing else. Pausing, resuming and changing the
 // options of a standalone activity are not here because the design draws no control that supplies
 // what they need.
-import { activityOperations } from 'temporal-web';
+import { activityOperations } from 'sempiternal-web';
 import type { z } from 'zod';
 
 export const describeActivity = activityOperations.describe;

@@ -1,11 +1,11 @@
-import { hostOperations } from 'temporal-web';
+import { hostOperations } from 'sempiternal-web';
 import {
   createLocalOperatorHost,
   createOperationExecutor,
   installHostOperations,
   readOperatorToken,
   resolveOperatorConnection,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -25,7 +25,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { Client, Connection } from '@temporalio/client';
-import { workflowOperations } from 'temporal-web';
+import { workflowOperations } from 'sempiternal-web';
 import { z } from 'zod';
 import { authorizationRedirect, startOidcFixture } from '../oidc/provider.ts';
 import {

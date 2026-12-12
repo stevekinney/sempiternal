@@ -1,5 +1,5 @@
-import { TemporalOperationError } from 'temporal-web';
-import type { OperationError, OperationTransport } from 'temporal-web';
+import { TemporalOperationError } from 'sempiternal-web';
+import type { OperationError, OperationTransport } from 'sempiternal-web';
 import { describeBatch, type BatchDescription } from '../operations.js';
 
 export type Reading =

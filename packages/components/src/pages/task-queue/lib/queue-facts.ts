@@ -1,7 +1,7 @@
 // What a task queue page says about one queue and one task type, from the sections the gateway
 // returns. Every value the server did not report is drawn as `Not reported by the server` and never
 // as zero, and every time is read in UTC.
-import type { PreciseTime, TaskQueueSection } from 'temporal-web';
+import type { PreciseTime, TaskQueueSection } from 'sempiternal-web';
 
 export const taskTypes = ['workflow', 'activity', 'nexus'] as const;
 export type QueueTaskType = (typeof taskTypes)[number];

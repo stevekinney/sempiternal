@@ -2,7 +2,7 @@
 // task queues it may run on and a JSON Schema for its start arguments, so the form has one field
 // per argument and checks it before anything is sent. Without a manifest the form asks for plain
 // inputs and checks nothing; the raw JSON path sends arguments exactly as written.
-import { bytesToBase64, type WireValue } from 'temporal-web';
+import { bytesToBase64, type WireValue } from 'sempiternal-web';
 
 /** The subset of a draft-07 JSON Schema the form reads. Anything it does not know is not checked. */
 export type JsonSchema = {

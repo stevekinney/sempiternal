@@ -111,8 +111,10 @@ describe('the findings', () => {
       findingCounts(
         row('no-recent-pollers', 'backlog-growing', 'rate-limit-configured'),
       ),
-    ).toBe('2 to act on, 1 for context');
-    expect(findingCounts(row('insufficient-evidence'))).toBe('1 for context');
+    ).toBe('2 findings to investigate, 1 informational finding');
+    expect(findingCounts(row('insufficient-evidence'))).toBe(
+      '1 informational finding',
+    );
     expect(findingCounts(row())).toBe('No findings');
   });
 });

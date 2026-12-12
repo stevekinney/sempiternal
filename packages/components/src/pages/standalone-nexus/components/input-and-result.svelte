@@ -4,7 +4,7 @@
   // not in yet gets a card of the same shape. The result comes only from
   // `standalone-nexus.result`, so the placeholder holds until that read resolves.
   import { Badge, Button, PayloadInspector } from '@lostgradient/cinder';
-  import type { WirePayload } from 'temporal-web';
+  import type { WirePayload } from 'sempiternal-web';
   import ErrorMessage from '../../../components/error-message.svelte';
   import { viewPayloads, type PayloadView } from '../lib/payload-view.js';
   import type { ResultState } from '../resources/result-poll.svelte.js';

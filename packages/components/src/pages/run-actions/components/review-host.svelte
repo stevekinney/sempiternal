@@ -5,7 +5,7 @@
   // also runs the call without a review, the drawer offers that path beside the reviewed one, and
   // a plan-only host removes it. The drawer is drawn only while a review is open, and a review stays
   // open through the change its own apply makes to the run.
-  import type { OperationPlan, ResetPlan } from 'temporal-web';
+  import type { OperationPlan, ResetPlan } from 'sempiternal-web';
   import PlanReview from '../../../components/plan-review.svelte';
   import {
     describeOperationPlan,

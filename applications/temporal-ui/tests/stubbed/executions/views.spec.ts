@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { sealSavedViewBundle } from 'temporal-web';
+import { sealSavedViewBundle } from 'sempiternal-web';
 import {
   entry,
   namespace,

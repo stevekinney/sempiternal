@@ -1,5 +1,5 @@
-import { TemporalOperationError } from 'temporal-web';
-import type { OperationTransport } from 'temporal-web';
+import { TemporalOperationError } from 'sempiternal-web';
+import type { OperationTransport } from 'sempiternal-web';
 import type { Count } from '../lib/deployment-facts.js';
 import { countWorkflows } from '../operations.js';
 

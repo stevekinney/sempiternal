@@ -1,4 +1,4 @@
-import type { OperationTransport } from 'temporal-web';
+import type { OperationTransport } from 'sempiternal-web';
 
 export const runId = (number: number) =>
   `c0ffee00-0000-4000-8000-c0ffee${String(number).padStart(6, '0')}`;

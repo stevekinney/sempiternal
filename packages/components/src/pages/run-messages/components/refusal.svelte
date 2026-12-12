@@ -14,7 +14,7 @@
     TemporalOperationError,
     type OperationError,
     type WorkflowExecution,
-  } from 'temporal-web';
+  } from 'sempiternal-web';
   import ErrorMessage from '../../../components/error-message.svelte';
   import { localTime } from '../../../lib/time.js';
   import { shortRunInline } from '../../../lib/run/identifiers.js';

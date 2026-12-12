@@ -24,7 +24,7 @@
   import {
     createWorkflowStreamSubscription,
     TemporalOperationError,
-  } from 'temporal-web';
+  } from 'sempiternal-web';
   import CapabilityReason from '../../components/capability-reason.svelte';
   import ErrorMessage from '../../components/error-message.svelte';
   import ReadFailure from '../../components/read-failure.svelte';

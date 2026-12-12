@@ -4,8 +4,8 @@ import type {
   OperationTransport,
   RecoveryReceipt,
   ResourceReference,
-} from 'temporal-web';
-import { TemporalOperationError } from 'temporal-web';
+} from 'sempiternal-web';
+import { TemporalOperationError } from 'sempiternal-web';
 import type { z } from 'zod';
 import type { TemporalUiScope } from '../host/types.js';
 import {

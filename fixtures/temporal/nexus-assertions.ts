@@ -11,8 +11,8 @@ import {
   nexusOperations,
   operationPlanOperations,
   workflowOperations,
-} from 'temporal-web';
-import type { OperationTransport, WorkflowExecution } from 'temporal-web';
+} from 'sempiternal-web';
+import type { OperationTransport, WorkflowExecution } from 'sempiternal-web';
 import { operationErrorMatches, until } from './environment.ts';
 import { echoHandler } from './nexus-handler.ts';
 import { verifyStandaloneNexus } from './standalone-nexus-assertions.ts';

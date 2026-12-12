@@ -20,13 +20,13 @@ import {
   type OperationInput,
   TemporalOperationError,
   workflowOperations,
-} from 'temporal-web';
-import { createHttpTransport } from 'temporal-web/http';
+} from 'sempiternal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
 import {
   createHttpHandler,
   createOperationExecutor,
   createWorkflowOperations,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import { z } from 'zod';
 
 import { operatorEntry } from '../../tooling/temporal-server.ts';

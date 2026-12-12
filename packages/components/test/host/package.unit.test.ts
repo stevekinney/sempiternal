@@ -13,7 +13,7 @@ test('declares the host-owned packages as peer dependencies', () => {
   expect(Object.keys(manifest.peerDependencies)).toEqual(
     expect.arrayContaining([
       'temporal-svelte',
-      'temporal-web',
+      'sempiternal-web',
       '@lostgradient/cinder',
     ]),
   );

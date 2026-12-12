@@ -22,7 +22,7 @@
     "test:unit": "tsx --test 'test/*.unit.test.ts'"
   },
   "dependencies": {
-    "temporal-web": "workspace:*"
+    "sempiternal-web": "workspace:*"
   },
   "peerDependencies": {
     "armorer": "^2.5.0",
@@ -32,7 +32,7 @@
     "@openai/agents": "0.15.0",
     "@types/node": "catalog:",
     "armorer": "2.5.0",
-    "temporal-mcp": "workspace:*",
+    "sempiternal-mcp": "workspace:*",
     "tsx": "catalog:",
     "typescript": "catalog:"
   },

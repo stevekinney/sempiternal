@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { TemporalOperationError } from 'temporal-web';
+import { TemporalOperationError } from 'sempiternal-web';
 import { createPlanResource } from '../../src/resources/plan-resource.svelte.js';
 import { tabCommandHistory } from '../../src/resources/tab-command-history.svelte.js';
 import type { PlanDriver } from '../../src/resources/plan-driver.js';

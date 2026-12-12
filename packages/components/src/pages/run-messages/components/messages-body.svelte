@@ -3,8 +3,8 @@
   // placeholder both draw this, so the placeholder is the loaded page's own markup, held in its own
   // metrics with a skeleton laid over each block, and nothing moves when the reads arrive.
   import { Skeleton } from '@lostgradient/cinder';
-  import type { WorkerPresence } from 'temporal-web';
-  import type { WorkflowExecution } from 'temporal-web';
+  import type { WorkerPresence } from 'sempiternal-web';
+  import type { WorkflowExecution } from 'sempiternal-web';
   import '../../../page-layout.css';
   import type { Composer } from '../composer.svelte.js';
   import type { FormSource } from '../lib/source.js';

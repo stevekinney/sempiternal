@@ -1,11 +1,11 @@
 import { describe, expect, test, vi } from 'vitest';
-import { workflowOperations } from 'temporal-web';
+import { workflowOperations } from 'sempiternal-web';
 import {
   createOperationExecutor,
   createTemporalOperator,
   installOperation,
   type OperationExecutor,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import type { Client } from '@temporalio/client';
 import { createConnectionRegistry } from '../../src/lib/server/connections.js';
 import {

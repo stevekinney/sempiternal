@@ -2,7 +2,7 @@ import {
   TemporalOperationError,
   type OperationError,
   type OperationTransport,
-} from 'temporal-web';
+} from 'sempiternal-web';
 
 export type Call = { id: string; input: unknown };
 export type Handlers = Record<string, (input: never, calls: Call[]) => unknown>;

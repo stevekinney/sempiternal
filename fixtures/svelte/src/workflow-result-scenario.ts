@@ -1,11 +1,11 @@
 import { createReadResource } from 'temporal-svelte';
-import { operationRequestSchema, workflowOperations } from 'temporal-web';
+import { operationRequestSchema, workflowOperations } from 'sempiternal-web';
 import type {
   ConnectionContext,
   OperationOutput,
   WorkflowExecution,
-} from 'temporal-web';
-import { createHttpTransport } from 'temporal-web/http';
+} from 'sempiternal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
 
 export async function workflowResultScenario(
   execution: WorkflowExecution,

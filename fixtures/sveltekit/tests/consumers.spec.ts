@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test';
+import {
+  kitPreviewUrl,
+  plainSveltePreviewUrl,
+} from '../../../tooling/browser-test-ports.ts';
 
 for (const scenario of [
   'revokedContinuations',
@@ -14,7 +18,7 @@ for (const scenario of [
   'artifactTransfer',
 ]) {
   test(`plain Svelte resource lifecycle ${scenario}`, async ({ page }) => {
-    await page.goto(`http://127.0.0.1:4173/?resource=${scenario}`);
+    await page.goto(`${plainSveltePreviewUrl}/?resource=${scenario}`);
     const outcome = page.getByLabel('Resource scenario');
     await expect(outcome).toHaveText(/\S/);
     expect(await outcome.textContent()).toBe('passed');
@@ -24,7 +28,7 @@ for (const scenario of [
 test('plain Svelte commits draft once and retains accepted rows on refresh error', async ({
   page,
 }) => {
-  await page.goto('http://127.0.0.1:4173');
+  await page.goto(plainSveltePreviewUrl);
   await expect(page.getByRole('listitem')).toHaveText('seed');
   await expect(page.getByLabel('Read count')).toHaveText('1');
   await page.getByRole('textbox', { name: 'Query' }).fill('unicode ñ');
@@ -45,7 +49,7 @@ test('Kit renders rows in HTML, keeps search in the URL, and isolates SSR sessio
   page,
   browser,
 }) => {
-  const base = 'http://127.0.0.1:4174';
+  const base = kitPreviewUrl;
   const response = await page.goto(base);
   expect(await response?.text()).toContain('first:seed');
   await expect(page.getByRole('listitem')).toHaveText('first:seed');
@@ -75,7 +79,7 @@ test('Kit renders rows in HTML, keeps search in the URL, and isolates SSR sessio
 test('Kit finite remote queries preserve typed results and form actions preserve policy errors', async ({
   page,
 }) => {
-  const base = 'http://127.0.0.1:4174';
+  const base = kitPreviewUrl;
   await page.goto(`${base}/remote`);
   const remoteRows = page.getByRole('main').getByRole('listitem');
   await expect(remoteRows).toHaveText('first:remote');
@@ -96,7 +100,7 @@ test('Kit finite remote refresh discards the old session snapshot', async ({
   page,
   context,
 }) => {
-  const base = 'http://127.0.0.1:4174';
+  const base = kitPreviewUrl;
   await page.goto(`${base}/remote`);
   const remote = page.getByRole('main');
   await expect(remote.getByRole('listitem')).toHaveText('first:remote');
@@ -149,7 +153,7 @@ for (const { fault, code, status, outcome, retry } of [
     page,
     context,
   }) => {
-    const base = 'http://127.0.0.1:4174';
+    const base = kitPreviewUrl;
     const criteria = {
       namespace: fault === 'forbidden' ? 'outside' : 'fixture',
       query: fault,

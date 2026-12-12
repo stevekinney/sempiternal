@@ -16,8 +16,8 @@ import {
   schemaOperation,
   successSchema,
   workflowOperations,
-} from 'temporal-web';
-import { createHttpTransport } from 'temporal-web/http';
+} from 'sempiternal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
 import {
   createHttpHandler,
   createLocalOperatorHost,
@@ -25,7 +25,7 @@ import {
   diagnoseTemporalConnection,
   forwardHostOperations,
   startConfiguredCodecServer,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import {
   mcpEntry,
   operatorEntry,
@@ -329,7 +329,7 @@ async function verifyProfileDoctor() {
     await writeFile(
       modulePath,
       `
-      import { createLocalOperatorHost } from ${JSON.stringify(import.meta.resolve('temporal-web/server'))};
+      import { createLocalOperatorHost } from ${JSON.stringify(import.meta.resolve('sempiternal-web/server'))};
       export default () => ({
         identity: 'host-fixture',
         host: createLocalOperatorHost({ codecs: { fixture: { keyFile: ${JSON.stringify(keyFile)}, port: 0 } } }),

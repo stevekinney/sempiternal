@@ -5,7 +5,7 @@
   // identity manages the deployment. Setting the ramp is a direct call, never a plan.
   import { Button, Slider, Text } from '@lostgradient/cinder';
   import { untrack, type Snippet } from 'svelte';
-  import type { OperationError } from 'temporal-web';
+  import type { OperationError } from 'sempiternal-web';
   import ErrorMessage from '../../../components/error-message.svelte';
   import {
     rampMaximum,

@@ -1,11 +1,11 @@
 # Temporal Toolset
 
-Use `temporal-toolset` when your agent runs in the same Node process as your Temporal operator. It builds [Armorer](https://www.npmjs.com/package/armorer) tools from the same installed operations that power the CLI and [MCP server](../temporal-mcp/README.md). Tool names, descriptions, and input schemas match MCP discovery. Host-enabled operations and trusted extensions appear when the operator installs them.
+Use `temporal-toolset` when your agent runs in the same Node process as your Temporal operator. It builds [Armorer](https://www.npmjs.com/package/armorer) tools from the same installed operations that power the CLI and [MCP server](../mcp/README.md). Tool names, descriptions, and input schemas match MCP discovery. Host-enabled operations and trusted extensions appear when the operator installs them.
 
 Run `pnpm pack:local` from the workspace and install the archives with the published Armorer package.
 
 ```sh
-npm install armorer@2.5.0 ./artifacts/temporal-web-0.1.0.tgz ./artifacts/temporal-toolset-0.1.0.tgz
+npm install armorer@2.5.0 ./artifacts/sempiternal-web-0.1.0.tgz ./artifacts/temporal-toolset-0.1.0.tgz
 ```
 
 ## Use an agent SDK
@@ -22,7 +22,7 @@ import { toTemporalOpenAIAgentTools } from 'temporal-toolset/open-ai/agents';
 import {
   resolveOperatorConnection,
   withConfiguredTemporalOperator,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 
 const settings = await resolveOperatorConnection({ profile: 'development' });
 
@@ -67,7 +67,7 @@ Armorer validates tool arguments before dispatch. An operation that reaches the 
 
 ## `temporal-toolset/open-ai/agents`
 
-Use this adapter to preserve Temporal's optional arguments and payload maps. It uses [non-strict JSON Schema tools](https://openai.github.io/openai-agents-js/guides/tools/#non-strict-json-schema-tools) for model input and executes via the Armorer toolbox, which still validates arguments before dispatch. For SDKs that connect over MCP, use the [standalone server or HTTP gateway](../temporal-mcp/README.md).
+Use this adapter to preserve Temporal's optional arguments and payload maps. It uses [non-strict JSON Schema tools](https://openai.github.io/openai-agents-js/guides/tools/#non-strict-json-schema-tools) for model input and executes via the Armorer toolbox, which still validates arguments before dispatch. For SDKs that connect over MCP, use the [standalone server or HTTP gateway](../mcp/README.md).
 
 | Export | Behavior |
 | --- | --- |

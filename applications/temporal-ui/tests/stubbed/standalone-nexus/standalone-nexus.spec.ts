@@ -482,11 +482,9 @@ test('[standalone-nexus] a host that allows it also offers the direct path, whic
   });
   await page.getByRole('button', { name: 'Review terminate' }).click();
   await freezeTimers(page);
-  await page.getByRole('button', { name: 'Run it directly' }).click();
+  await page.getByRole('button', { name: 'Terminate without plan' }).click();
   expect(sent(requests, 'standalone-nexus.terminate')).toHaveLength(0);
-  await page
-    .getByRole('button', { name: /press again to run it directly/i })
-    .click();
+  await page.getByRole('button', { name: 'Confirm without plan' }).click();
   await thawTimers(page);
   await expect(page.getByText('Sent without a review')).toBeVisible();
   const direct = sent(requests, 'standalone-nexus.terminate');
@@ -525,9 +523,9 @@ test('[standalone-nexus] a plan-only host removes the direct path and says so', 
       .first()
       .evaluate((element) => getComputedStyle(element).fontFamily),
   ).toMatch(/monospace|Mono|Menlo/);
-  await expect(
-    page.getByRole('button', { name: 'Run it directly' }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /without plan$/ })).toHaveCount(
+    0,
+  );
 });
 
 test('[standalone-nexus] an action the host holds back is disabled and gives the reason', async ({

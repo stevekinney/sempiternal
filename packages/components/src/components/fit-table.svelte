@@ -113,14 +113,18 @@
       row,
       key: column.key,
       value: row[column.key],
-    })}{:else if row[`${column.key}Href`]}<Link
-      href={String(row[`${column.key}Href`])}
-      onclick={() => onLinkClick?.(row, column.key)}
-    >
-      {#if column.monospace}<code class="value">
-          {String(row[column.key] ?? '')}
-        </code>{:else}{String(row[column.key] ?? '')}{/if}
-    </Link>{:else if column.monospace}<code class="value">
+    })}{:else if row[`${column.key}Href`]}
+    <span class="cell-link" class:row-header-link={column.rowHeader}>
+      <Link
+        href={String(row[`${column.key}Href`])}
+        onclick={() => onLinkClick?.(row, column.key)}
+      >
+        {#if column.monospace}<code class="value">
+            {String(row[column.key] ?? '')}
+          </code>{:else}{String(row[column.key] ?? '')}{/if}
+      </Link>
+    </span>
+  {:else if column.monospace}<code class="value">
       {String(row[column.key] ?? '')}
     </code>{:else}{String(row[column.key] ?? '')}{/if}
 {/snippet}
@@ -157,7 +161,14 @@
     </Table.Header>
     <Table.Body>
       {#each rows as row, index (String(row.id ?? index))}
-        {#snippet cells()}
+        {@const reviewing = !!reviewId && String(row.id) === reviewId}
+        {@const linked =
+          !reviewing && linkedId !== undefined && String(row.id) === linkedId}
+        <Table.Row
+          current={reviewing || linked}
+          data-reviewing={reviewing ? '' : undefined}
+          data-linked={linked ? '' : undefined}
+        >
           {#each columns as column (column.key)}
             <Table.Cell
               as={column.rowHeader ? 'th' : 'td'}
@@ -183,16 +194,7 @@
                 </span>{:else}{@render value(row, column)}{/if}
             </Table.Cell>
           {/each}
-        {/snippet}
-        {#if reviewId && String(row.id) === reviewId}
-          <Table.Row current data-reviewing="">{@render cells()}</Table.Row>
-        {:else if linkedId !== undefined && String(row.id) === linkedId}
-          <Table.Row current data-linked="">
-            {@render cells()}
-          </Table.Row>
-        {:else}
-          <Table.Row>{@render cells()}</Table.Row>
-        {/if}
+        </Table.Row>
       {/each}
     </Table.Body>
   </Table>
@@ -218,8 +220,17 @@
      400px beside an open review. */
   .field,
   .field-value,
-  .title-band {
+  .title-band,
+  .cell-link {
     display: contents;
+  }
+  /* The table caps its row titles with a clipping box. Leave room around links within it. */
+  @container cinder-table (min-width: 640px) {
+    .row-header-link {
+      display: inline-block;
+      max-inline-size: 100%;
+      padding: var(--cinder-ring-width);
+    }
   }
   @container cinder-table not (min-width: 640px) {
     .fit[data-bands]:not([data-reviewing]) .field {
@@ -285,9 +296,13 @@
           .cinder-table__cell[data-cinder-stack-title][data-identifier]::before
       ) {
       content: attr(data-cinder-stack-label);
-      float: inline-start;
-      inline-size: var(--_cinder-table-stack-label-size, 6.5rem);
-      margin-inline-end: var(--cinder-space-3);
+      display: block;
+      float: var(--fit-title-label-float, inline-start);
+      inline-size: var(
+        --fit-title-label-width,
+        var(--_cinder-table-stack-label-size, 6.5rem)
+      );
+      margin-inline-end: var(--fit-title-label-gap, var(--cinder-space-3));
       /* In a banded card the label's line is the band, so it stands beside its value's first line,
          wrapped or not. The pixel puts its smaller sans text on the baseline of the monospace value;
          without bands there is no band and no pixel. */
@@ -307,9 +322,13 @@
           .cinder-table__cell[data-cinder-stack-title][data-identifier]::before
       ) {
       content: attr(data-cinder-stack-label);
-      float: inline-start;
-      inline-size: var(--_cinder-table-stack-label-size, 6.5rem);
-      margin-inline-end: var(--cinder-space-3);
+      display: block;
+      float: var(--fit-title-label-float, inline-start);
+      inline-size: var(
+        --fit-title-label-width,
+        var(--_cinder-table-stack-label-size, 6.5rem)
+      );
+      margin-inline-end: var(--fit-title-label-gap, var(--cinder-space-3));
       /* In a banded card the label's line is the band, so it stands beside its value's first line,
          wrapped or not. The pixel puts its smaller sans text on the baseline of the monospace value;
          without bands there is no band and no pixel. */
@@ -319,6 +338,26 @@
       font-family: var(--cinder-font-sans);
       font-size: var(--cinder-text-sm);
       font-weight: var(--cinder-font-normal);
+    }
+  }
+
+  /* When enlarged text makes the stacked card too narrow for two columns, give each label and
+     value the full field width. A status badge or action retains enough room for its text. */
+  @container cinder-table (width < 9rem) {
+    .fit
+      :global(
+        .cinder-table__cell:is(
+          [data-cinder-stack-title][data-identifier],
+          td[data-cinder-stack-label]:not([data-cinder-controls])
+        )
+      ) {
+      --_cinder-table-stack-label-size: auto;
+      --fit-title-label-float: none;
+      --fit-title-label-width: auto;
+      --fit-title-label-gap: 0px;
+      flex-direction: column;
+      align-items: flex-start;
+      row-gap: var(--cinder-space-1);
     }
   }
 
@@ -385,8 +424,7 @@
   }
   /* An identifier in a row header is regular weight, as in the prototype: the monospace face already
      sets it apart, and a bold one would make three tables read as three treatments. */
-  .fit :global(.cinder-table th[scope='row']),
-  .fit :global(.cinder-table th[scope='row'] a) {
+  .fit :global(.cinder-table :is(th[scope='row'], th[scope='row'] a)) {
     font-weight: 400;
   }
   /* A stacked list has no surface, so its first row's own top padding (12px) is only a gap: it put

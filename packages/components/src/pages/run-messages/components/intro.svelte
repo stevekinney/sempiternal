@@ -4,7 +4,7 @@
   // a closed run that has no worker is said here, because the shared notice talks of signals still
   // being recorded, which a closed run refuses.
   import { Badge, Callout, Link, Text } from '@lostgradient/cinder';
-  import type { WorkerPresence as Presence } from 'temporal-web';
+  import type { WorkerPresence as Presence } from 'sempiternal-web';
   import ErrorMessage from '../../../components/error-message.svelte';
   import WorkerPresence from '../../../components/worker-presence.svelte';
   import { localTime } from '../../../lib/time.js';

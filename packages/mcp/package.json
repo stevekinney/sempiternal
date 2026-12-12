@@ -1,0 +1,43 @@
+{
+  "name": "sempiternal-mcp",
+  "version": "0.2.3",
+  "description": "Model Context Protocol server for Temporal OSS",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stevekinney/sempiternal.git",
+    "directory": "packages/mcp"
+  },
+  "type": "module",
+  "bin": {
+    "sempiternal-mcp": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "node": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "tsx --test 'test/*.unit.test.ts'"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.6",
+    "@modelcontextprotocol/sdk": "1.32.0",
+    "@temporalio/client": "catalog:",
+    "jose": "6.2.17",
+    "sempiternal-web": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@grpc/grpc-js": "1.14.7",
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

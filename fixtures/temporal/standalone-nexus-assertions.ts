@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Client } from '@temporalio/client';
 import proto from '@temporalio/proto';
-import { nexusOperations, operationPlanOperations } from 'temporal-web';
-import type { OperationTransport } from 'temporal-web';
+import { nexusOperations, operationPlanOperations } from 'sempiternal-web';
+import type { OperationTransport } from 'sempiternal-web';
 import { operationErrorMatches, until } from './environment.ts';
 
 const { EventType } = proto.temporal.api.enums.v1;

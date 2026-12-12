@@ -13,14 +13,14 @@ import {
   wireRecordSchema,
   workflowControlOperations,
   workflowOperations,
-} from 'temporal-web';
-import type { OperationTransport } from 'temporal-web';
-import { createHttpTransport } from 'temporal-web/http';
+} from 'sempiternal-web';
+import type { OperationTransport } from 'sempiternal-web';
+import { createHttpTransport } from 'sempiternal-web/http';
 import {
   connectTemporal,
   createHttpHandler,
   createTemporalOperator,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import { verifyNexus } from './nexus-assertions.ts';
 import { verifyWorkflowRules } from './workflow-rule-assertions.ts';
 import { verifyTaskQueueFairness } from './fairness-assertions.ts';
@@ -28,6 +28,7 @@ import { verifyWorkerLifecycle } from './worker-lifecycle-assertions.ts';
 import { verifyBatchOperations } from './batch-assertions.ts';
 import { verifyScheduleOperations } from './schedule-assertions.ts';
 import { operationErrorMatches, until } from './environment.ts';
+import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
 
 async function verifyNamespaceAdministration(
   transport: OperationTransport,
@@ -362,7 +363,7 @@ export async function verifyOperationalDomains(options: {
       namespaceOperations.systemInformation,
       {},
     );
-    assert.equal(count.serverVersion, '1.32.2');
+    assert.equal(count.serverVersion, toolchain.temporalServer);
     const cluster = await transport.execute(
       namespaceOperations.clusterInformation,
       {},

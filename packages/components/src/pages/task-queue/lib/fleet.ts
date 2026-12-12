@@ -2,7 +2,7 @@
 // carries the fleet's observed count, and an apply that sends the plan's digest back. The fleet
 // belongs to the host and is outside Temporal. There is no read of the current count: it arrives
 // in the prepared plan, so nothing here says what the fleet has before one is prepared.
-import type { OperationError } from 'temporal-web';
+import type { OperationError } from 'sempiternal-web';
 import type { FleetPlan } from '../operations.js';
 import { clock } from './queue-facts.js';
 

@@ -144,7 +144,7 @@ test('[schedules] a refused list renders the not-authorized reason, and a list t
     }),
   });
   await expect(
-    page.getByText('You are not allowed to do this here'),
+    page.getByText('Your account cannot run this action'),
   ).toBeVisible();
   await open(page, {
     ...scheduleHandlers(),
@@ -163,7 +163,9 @@ test('[schedules] a refused list renders the not-authorized reason, and a list t
   await expect(
     page.getByText('The schedule list stopped partway'),
   ).toBeVisible();
-  await expect(page.getByText('nightly-reconcile')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'nightly-reconcile', exact: true }),
+  ).toBeVisible();
 });
 
 test('[schedules] a healthy schedule says its next run once, in one format', async ({
@@ -441,9 +443,9 @@ test('[schedules] on a plan-required host Trigger, Pause and Resume send schedul
   await expect(
     page.getByRole('button', { name: 'Apply plan: Trigger now' }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Run it directly' }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /without plan$/ })).toHaveCount(
+    0,
+  );
   await expect(page.getByText('Plan-only on this host')).toHaveCount(0);
   expect(operations(requests, 'schedule.patch')).toHaveLength(0);
   expect(operations(requests, 'plan.prepare')[0]?.input).toEqual({
@@ -480,9 +482,9 @@ test('[schedules] on a plan-required host Trigger, Pause and Resume send schedul
   await expect(
     page.getByRole('button', { name: 'Apply plan: Pause' }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Run it directly' }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /without plan$/ })).toHaveCount(
+    0,
+  );
   expect(operations(requests, 'plan.prepare')[1]?.input).toMatchObject({
     request: {
       operation: 'schedule.patch',
@@ -496,9 +498,9 @@ test('[schedules] on a plan-required host Trigger, Pause and Resume send schedul
   await expect(
     page.getByRole('button', { name: 'Apply plan: Resume' }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Run it directly' }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /without plan$/ })).toHaveCount(
+    0,
+  );
   expect(operations(requests, 'plan.prepare')[2]?.input).toMatchObject({
     request: {
       operation: 'schedule.patch',
@@ -872,7 +874,7 @@ test('[schedules] the delete review offers the direct command only where the hos
   );
   await press(page, 'Review deletion of nightly-reconcile');
   await expect(
-    page.getByRole('button', { name: 'Run it directly' }),
+    page.getByRole('button', { name: 'Delete schedule without plan' }),
   ).toBeVisible();
   expect(operations(direct.requests, 'plan.apply')).toHaveLength(0);
   await page.getByRole('button', { name: 'Close review' }).click();
@@ -891,9 +893,9 @@ test('[schedules] the delete review offers the direct command only where the hos
   await expect(
     page.getByRole('button', { name: 'Apply plan: Delete schedule' }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Run it directly' }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /without plan$/ })).toHaveCount(
+    0,
+  );
 });
 
 test('[schedules] an action the host holds back renders its reason and stays disabled', async ({
@@ -908,7 +910,7 @@ test('[schedules] an action the host holds back renders its reason and stays dis
     detail('nightly-reconcile'),
   );
   await expect(
-    page.getByText('You are not allowed to do this here'),
+    page.getByText('Your account cannot run this action'),
   ).toBeVisible();
   for (const name of ['Trigger now', 'Pause', 'Backfill'])
     await expect(page.getByRole('button', { name })).toBeDisabled();
@@ -982,7 +984,7 @@ test('[schedules] a schedule Temporal does not list says so, and a refused read 
     detail('nightly-reconcile'),
   );
   await expect(
-    page.getByText('You are not allowed to do this here'),
+    page.getByText('Your account cannot run this action'),
   ).toBeVisible();
 });
 

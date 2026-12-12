@@ -10,8 +10,8 @@ import type {
   OperationError,
   OperationTransport,
   WorkflowExecution,
-} from 'temporal-web';
-import { TemporalOperationError } from 'temporal-web';
+} from 'sempiternal-web';
+import { TemporalOperationError } from 'sempiternal-web';
 import type { TemporalUiHost } from '../../host/types.js';
 import { resolveLink } from '../../host/links.js';
 import type { RunContext } from '../../components/run/run-reading.svelte.js';

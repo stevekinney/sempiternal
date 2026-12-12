@@ -1,4 +1,4 @@
-# Sempiternal
+# <img src="documentation/sempiternal-logo.svg" alt="Sempiternal" width="290" height="64" />
 
 This workspace contains a framework-independent web integration for self-hosted Temporal and Svelte 5 resources for building an operator interface. The applications under `fixtures/` exercise the public package surface. The [operator CLI and STDIO MCP](cli/README.md#shared-operator-commands) use the same TypeScript handlers as the web gateway.
 
@@ -51,6 +51,20 @@ Use `--scenario nexus` in standard or preview to verify endpoint changes and Wor
 
 Use `--scenario approval` in standard to verify registered application messages and an Update that survives Worker replacement.
 
+### Concurrent worktrees
+
+Run the setup commands from each checkout so builds, fixtures and test data stay with that checkout. Each checkout has its own ports: the main checkout keeps the documented ones, and a linked Git worktree derives an offset from its own path, so `pnpm verify` and `pnpm test:browser` can run in two worktrees at the same time with no setup.
+
+Two separate clones are both main checkouts, so give one of them an offset:
+
+```sh
+SEMPITERNAL_TEST_PORT_OFFSET=100 pnpm verify
+```
+
+The offset applies to the browser fixtures, both Temporal UI previews, and the live UI test's gRPC endpoint. Playwright and its teardown inherit the same offset. Each checkout has its own `.toolkit` data and test artifacts.
+
+To run the development servers of several checkouts at once, start them with `node tooling/worktree/dev.ts start`, which gives each checkout its own Temporal and Vite ports and reports them with `status --json`. The [worktree lifecycle](documentation/worktree-lifecycle.md) covers creating worktrees, the port table and the server commands. For an isolated Workflow and Worker environment, use the [worktree development commands](cli/README.md#run-a-worktree-development-environment). They allocate the server port and derive the namespace from the checkout path.
+
 ### Saved fixtures
 
 ```sh
@@ -94,16 +108,16 @@ This excerpt shows the probe record from a smoke seed. The full manifest include
 
 | Entry | Use |
 | --- | --- |
-| `temporal-web` | Operation descriptors, DTOs, references, history indexing, diagnostic evidence, and query presets |
-| `temporal-web/http` | Scope-bound browser Fetch transport |
-| `temporal-web/codecs` | Codec transport and explicit payload projections |
-| `temporal-web/server` | Official SDK connection, allowlisted operation adapters, and application authorization |
-| `temporal-web/server/replay` | Host-owned SDK replay against saved exact-run History |
-| `temporal-cli` | Node CLI for operator commands, local server startup, and Codec Server hosting. Includes `sempiternal mcp`. |
-| `temporal-mcp` | Standalone STDIO server and hosted Streamable HTTP gateway using the shared operator contracts |
+| `sempiternal-web` | Operation descriptors, DTOs, references, history indexing, diagnostic evidence, and query presets |
+| `sempiternal-web/http` | Scope-bound browser Fetch transport |
+| `sempiternal-web/codecs` | Codec transport and explicit payload projections |
+| `sempiternal-web/server` | Official SDK connection, allowlisted operation adapters, and application authorization |
+| `sempiternal-web/server/replay` | Host-owned SDK replay against saved exact-run History |
+| `sempiternal` | Node CLI for operator commands, local server startup, and Codec Server hosting. Includes `sempiternal mcp`. |
+| `sempiternal-mcp` | Standalone STDIO server and hosted Streamable HTTP gateway using the shared operator contracts |
 | `temporal-toolset` | In-process Armorer tools for the installed operator catalog |
-| `temporal-web/testing` | Deterministic transport fixtures |
-| `temporal-web/testing/server` | Disposable embedded servers with per-test seeding, persistence, and async disposal |
+| `sempiternal-web/testing` | Deterministic transport fixtures |
+| `sempiternal-web/testing/server` | Disposable embedded servers with per-test seeding, persistence, and async disposal |
 | `temporal-svelte` | Read resources, workflow search, history, command tracking, and component-tree context |
 | `temporal-svelte/attachments` | Resource leases and opt-in intersection paging |
 | `temporal-svelte/kit` | URL, loader, and optional finite and live remote-query adapters |
@@ -117,11 +131,12 @@ See the [Kit integration guide](documentation/integration.md#resource-ownership)
 
 | I want to… | Start here |
 | --- | --- |
-| Install the CLI, choose a profile, or run a local server | [CLI package](packages/temporal-cli/README.md) and [operator guide](cli/README.md) |
+| Run a local TypeScript Workflow, instrument an Activity, and recover an approval | [Native OSS quickstart](documentation/native-quickstart.md) |
+| Install the CLI, choose a profile, or run a local server | [CLI package](packages/cli/README.md) and [operator guide](cli/README.md) |
 | Look up a command, CLI flag, or MCP tool name | [Generated operator reference](documentation/operator-reference.md) |
-| Connect an MCP client over STDIO or deploy an HTTPS MCP resource | [MCP package](packages/temporal-mcp/README.md) |
+| Connect an MCP client over STDIO or deploy an HTTPS MCP resource | [MCP package](packages/mcp/README.md) |
 | Give an agent Temporal tools in-process | [Armorer toolset package](packages/temporal-toolset/README.md) |
-| Build a browser client, own a Node gateway, or seed a test server | [Web package API](packages/temporal-web/README.md) |
+| Build a browser client, own a Node gateway, or seed a test server | [Web package API](packages/web/README.md) |
 | Add finite reads, exact-run state, or live queries to a Svelte or Kit app | [Svelte package API](packages/temporal-svelte/README.md) |
 | Connect a separately hosted UI and MCP gateway to authenticated Temporal | [Remote deployment and verification](documentation/integration.md#remote-deployment) |
 | Run Temporal and a Worker in a browser tab | [Browser playground](applications/playground/README.md) |

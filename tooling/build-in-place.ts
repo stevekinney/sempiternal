@@ -2,7 +2,7 @@
 //
 // The package builds used to remove `dist` and then compile into it. A compile takes seconds,
 // and anything importing `dist` in that window failed: the dev server showed "Failed to resolve
-// import temporal-web", and a parallel test run hit ERR_MODULE_NOT_FOUND. This script runs the
+// import sempiternal-web", and a parallel test run hit ERR_MODULE_NOT_FOUND. This script runs the
 // build into a staging folder beside the output (same depth, so the relative source paths in
 // source maps and declaration maps stay right after the move; ignored by git), and swaps it into
 // place only when the build succeeds. The swap is two renames, so

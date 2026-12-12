@@ -1,11 +1,11 @@
 import { createTool, type Tool } from 'armorer';
-import { operationJsonSchema, wireRecordSchema } from 'temporal-web';
+import { operationJsonSchema, wireRecordSchema } from 'sempiternal-web';
 import {
   operatorToolDescription,
   operatorToolName,
   type ConfiguredTemporalOperator,
   type OperatorEnvelope,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 
 /** The installed contracts and trusted dispatch function for an operator session. */
 export type TemporalToolsetOperator = Pick<

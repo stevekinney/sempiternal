@@ -68,7 +68,7 @@ test('[task-queue] honors the queue and the task type, and passes both to task-q
       taskQueue: 'orders',
       taskType: 'activity',
     });
-  await page.getByRole('button', { name: 'Diagnose this queue' }).click();
+  await page.getByRole('button', { name: 'Run diagnosis' }).click();
   await expect(page.locator('[data-diagnosis-row="activity"]')).toBeVisible();
   const [diagnose] = operations(requests, 'task-queue.diagnose');
   expect(diagnose?.input).toEqual({
@@ -217,11 +217,39 @@ test('[task-queue] has no layout problems on the queue route', async ({
   await expect(main(page)).toBeVisible();
 });
 
+test('[task-queue] the summary shortcut moves keyboard focus to capacity diagnosis', async ({
+  page,
+}) => {
+  await open(page, 'orders/activity');
+  const shortcut = page.getByRole('link', { name: 'Diagnose capacity' });
+  await expect(shortcut).toBeInViewport();
+  await shortcut.press('Enter');
+  const destination = page.locator('#queue-diagnosis');
+  await expect(destination).toBeFocused();
+  await expect(
+    destination.getByRole('heading', { name: 'Diagnose capacity' }),
+  ).toBeInViewport();
+});
+
+test('[task-queue] the scope name fits at 768 px with enlarged text', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await open(page, 'orders/activity');
+  await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+  const namespace = page.getByRole('button', { name: 'Namespace: default' });
+  const name = namespace.getByText('default', { exact: true });
+  await expect(name).toBeVisible();
+  await expect
+    .poll(() => name.evaluate((label) => label.scrollWidth - label.clientWidth))
+    .toBe(0);
+});
+
 // ---------------------------------------------------------------------------------------------
 // Diagnosis
 
 const diagnose = (page: Page) =>
-  page.getByRole('button', { name: 'Diagnose this queue' });
+  page.getByRole('button', { name: 'Run diagnosis' });
 /** Picks a task type in the diagnosis, whether the control is a row of segments or, on a phone, a select. */
 async function chooseTypes(page: Page, name: string) {
   // The control measures itself first: its segments are hidden until it knows whether they fit.
@@ -263,8 +291,7 @@ test('[task-queue] a diagnosis is one snapshot, or two samples with an interval 
       page.getByText('Use a whole number from 100 to 10,000 milliseconds.'),
     ).toBeVisible();
     const before = operations(requests, 'task-queue.diagnose').length;
-    await diagnose(page).click();
-    await page.waitForTimeout(200);
+    await expect(diagnose(page)).toBeDisabled();
     expect(operations(requests, 'task-queue.diagnose')).toHaveLength(before);
   }
   for (const good of ['100', '10000']) {
@@ -310,6 +337,15 @@ test('[task-queue] Workflow and Activity leaves the task type out of the request
       exact: false,
     }),
   ).toBeVisible();
+  await chooseTypes(page, 'Workflow');
+  await expect(
+    page.getByText('This report uses the previous settings.', { exact: false }),
+  ).toBeVisible();
+  await diagnose(page).click();
+  await expect(page.locator('[data-diagnosis-row="activity"]')).toHaveCount(0);
+  await expect(
+    page.getByText('This report uses the previous settings.', { exact: false }),
+  ).toHaveCount(0);
 });
 
 const titles: Record<string, string> = {
@@ -419,7 +455,7 @@ test('[task-queue] telemetry reads the page task type over a window of at most 6
   const { requests } = await open(page, 'orders/activity');
   const section = telemetrySection(page);
   await expect(
-    section.getByText('A read. The window is at most 60 seconds.'),
+    section.getByText('The window is at most 60 seconds.'),
   ).toBeVisible();
   const window = section.getByLabel('Window, ending now');
   const values = await window

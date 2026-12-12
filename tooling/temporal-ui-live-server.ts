@@ -13,7 +13,7 @@ import {
 import { toolkitExecutable } from './temporal-server.ts';
 
 const { startTemporalServer } =
-  (await import('../packages/temporal-web/dist/testing-server.js')) as {
+  (await import('../packages/web/dist/testing-server.js')) as {
     startTemporalServer: (
       namespaces: readonly string[],
       options: {

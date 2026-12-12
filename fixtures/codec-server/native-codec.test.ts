@@ -9,9 +9,12 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
-import { bytesToBase64 } from 'temporal-web';
-import { createHttpCodec } from 'temporal-web/codecs';
-import { connectTemporal, createRemotePayloadCodec } from 'temporal-web/server';
+import { bytesToBase64 } from 'sempiternal-web';
+import { createHttpCodec } from 'sempiternal-web/codecs';
+import {
+  connectTemporal,
+  createRemotePayloadCodec,
+} from 'sempiternal-web/server';
 import { z } from 'zod';
 import {
   operatorEntry,

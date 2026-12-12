@@ -570,9 +570,9 @@ test('[namespace-settings] on a plan-required host the archival switch is held a
   await expect(
     page.getByRole('button', { name: 'Apply plan: Remove search attribute' }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Run it directly' }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /without plan$/ })).toHaveCount(
+    0,
+  );
   await expect(page.getByText('Plan-only on this host')).toHaveCount(0);
   expect(operations(requests, 'namespace.update')).toHaveLength(0);
   expect(

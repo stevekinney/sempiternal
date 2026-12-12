@@ -1,5 +1,5 @@
 import type { ProposedCall } from '../../resources/capability-resource.svelte.js';
-import type { DoctorCheck, DoctorOutput } from 'temporal-web';
+import type { DoctorCheck, DoctorOutput } from 'sempiternal-web';
 
 export const doctorChecks = [
   { key: 'connectivity', label: 'Connectivity' },

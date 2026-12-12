@@ -10,7 +10,7 @@
   } from '@lostgradient/cinder';
   import type { Snippet } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
-  import { approximateMilliseconds, type PreciseTime } from 'temporal-web';
+  import { approximateMilliseconds, type PreciseTime } from 'sempiternal-web';
   import ReadFailure from '../../../components/read-failure.svelte';
   import StateGate from '../../../components/state-gate.svelte';
   import StatusBadge from '../../../components/status-badge.svelte';

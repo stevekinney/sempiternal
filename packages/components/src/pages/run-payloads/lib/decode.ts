@@ -3,7 +3,7 @@
 // and the answer is read as far as the page may: a payload is shown only once its location in the
 // answer is the one that was asked for, and one larger than the inline limit is named, not drawn.
 
-import type { OperationError, WirePayload } from 'temporal-web';
+import type { OperationError, WirePayload } from 'sempiternal-web';
 import type { CapabilityKind } from '../../../lib/capability.js';
 import {
   byteSize,

@@ -355,13 +355,13 @@ test('[run-actions] a host that requires review removes the direct command and s
   await button(page, 'Review termination').click();
   await expect(review(page)).toContainText('Plan-only on this host');
   await expect(
-    review(page).getByRole('button', { name: /Run it directly/ }),
+    review(page).getByRole('button', { name: /without plan$/ }),
   ).toHaveCount(0);
   expect(requestsOf(requests, 'workflow.terminate')).toHaveLength(0);
   // Pause is a direct command, so a plan-only host holds it back with the reason.
   await visit(page, actionsPath('?action=pause'));
   await expect(panel(page)).toContainText(
-    'This host sends it only from a reviewed plan',
+    'Run this action from a reviewed plan',
   );
   await expect(button(page, 'Pause this run')).toHaveCount(0);
 });
@@ -373,9 +373,11 @@ test('[run-actions] where the host also runs a call directly, the review offers 
   await button(page, 'Review termination').click();
   await expect(review(page)).toBeVisible();
   await freezeTimers(page);
-  await review(page).getByRole('button', { name: 'Run it directly' }).click();
   await review(page)
-    .getByRole('button', { name: /press again to run it directly/i })
+    .getByRole('button', { name: 'Terminate without plan' })
+    .click();
+  await review(page)
+    .getByRole('button', { name: 'Confirm without plan' })
     .click();
   await thawTimers(page);
   await expect(review(page)).toContainText('Sent without a review');
@@ -558,7 +560,7 @@ test('[run-actions] an action the caller is not allowed is shown disabled with i
     'You are not allowed',
   );
   await expect(panel(page)).toContainText(
-    'You are not allowed to do this here',
+    'Your account cannot run this action',
   );
   await expect(
     panel(page).getByRole('button', { name: /^Review/ }),

@@ -22,7 +22,7 @@ jobs:
           cache-dependency-path: cli/go.sum
       - run: go test ./...
         working-directory: cli
-      - run: pnpm --filter temporal-web exec tsx --test test/server-configuration.test.ts
+      - run: pnpm --filter sempiternal-web exec tsx --test test/server-configuration.test.ts
       - name: Verify embedded server with PostgreSQL
         run: |
           sudo apt-get update
@@ -30,10 +30,11 @@ jobs:
           pnpm test:postgresql
       - run: pnpm test:parity
       - run: pnpm test:compatibility
+      - run: pnpm test:sdk-extension
       - name: Verify Temporal operator evaluation and report
         shell: bash
         run: |
-          pnpm --filter temporal-cli... run build
+          pnpm --filter sempiternal... run build
           pnpm --silent --filter @temporal-toolkit/temporal-fixture exec tsx agent-evaluation.ts \
             | node -e 'const report = require("node:fs").readFileSync(0, "utf8"); JSON.parse(report); process.stdout.write(report);'
       - run: pnpm test:doctor
@@ -71,7 +72,7 @@ jobs:
           go-version-file: cli/go.mod
           cache-dependency-path: cli/go.sum
       - name: Build the install-test packages
-        run: pnpm --filter temporal-cli... --filter temporal-ui... run build
+        run: pnpm --filter sempiternal... --filter temporal-ui... run build
       - uses: actions/setup-node@v6
         if: matrix.argument == '--host'
         with:

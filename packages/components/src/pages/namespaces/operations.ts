@@ -1,4 +1,4 @@
-import type { OperationPlan } from 'temporal-web';
+import type { OperationPlan } from 'sempiternal-web';
 import {
   describeOperationPlan,
   withTargetFacts,

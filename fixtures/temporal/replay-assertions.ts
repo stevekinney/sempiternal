@@ -7,14 +7,14 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { bundleWorkflowCode } from '@temporalio/worker';
 import type { WorkflowBundleWithSourceMap } from '@temporalio/worker';
-import { hostOperations, replayReportSchema } from 'temporal-web';
-import type { EncodedHistory, ReplayCorpus } from 'temporal-web';
-import { replayCorpus, replayHistories } from 'temporal-web/server/replay';
+import { hostOperations, replayReportSchema } from 'sempiternal-web';
+import type { EncodedHistory, ReplayCorpus } from 'sempiternal-web';
+import { replayCorpus, replayHistories } from 'sempiternal-web/server/replay';
 import {
   createLocalOperatorHost,
   createOperationExecutor,
   installHostOperations,
-} from 'temporal-web/server';
+} from 'sempiternal-web/server';
 import { operatorEntry } from '../../tooling/temporal-server.ts';
 
 const execute = promisify(execFile);

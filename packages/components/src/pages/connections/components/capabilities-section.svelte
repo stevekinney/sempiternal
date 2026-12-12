@@ -6,7 +6,7 @@
     Skeleton,
   } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
-  import type { OperationTransport } from 'temporal-web';
+  import type { OperationTransport } from 'sempiternal-web';
   import ErrorMessage from '../../../components/error-message.svelte';
   import FitTable from '../../../components/fit-table.svelte';
   import Footnote from '../../../components/footnote.svelte';

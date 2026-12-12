@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@temporalio/client": "catalog:",
-    "temporal-web": "workspace:*",
+    "sempiternal-web": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

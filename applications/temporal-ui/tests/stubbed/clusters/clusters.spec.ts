@@ -182,11 +182,13 @@ test('[clusters] the review offers the direct command where the host allows it, 
     .getByRole('button', { name: 'Review removal of standby-west' })
     .click();
   await expect(
-    page.getByRole('button', { name: 'Run it directly' }),
+    page.getByRole('button', { name: 'Remove cluster without plan' }),
   ).toBeVisible();
   await freezeTimers(page);
-  await page.getByRole('button', { name: 'Run it directly' }).click();
-  await page.getByRole('button', { name: /press again/i }).click();
+  await page
+    .getByRole('button', { name: 'Remove cluster without plan' })
+    .click();
+  await page.getByRole('button', { name: 'Confirm without plan' }).click();
   await thawTimers(page);
   await expect(page.getByText('Sent without a review')).toBeVisible();
   expect(operations(requests, 'cluster.remove')[0]?.input).toEqual({
@@ -210,9 +212,9 @@ test('[clusters] a plan-only host offers no direct command and says so', async (
   await expect(
     page.locator('.cinder-callout code', { hasText: 'cluster.remove' }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Run it directly' }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /without plan$/ })).toHaveCount(
+    0,
+  );
 });
 
 test('[clusters] until this server answers, no peer offers an action', async ({
@@ -264,7 +266,7 @@ test('[clusters] a refused list renders the not-authorized reason', async ({
     }),
   });
   await expect(
-    page.getByText('You are not allowed to do this here'),
+    page.getByText('Your account cannot run this action'),
   ).toBeVisible();
 });
 

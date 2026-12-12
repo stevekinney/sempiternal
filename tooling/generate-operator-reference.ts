@@ -5,7 +5,7 @@ import { format, resolveConfig } from 'prettier';
 import { z } from 'zod';
 
 const root = new URL('../', import.meta.url);
-const catalog = new URL('packages/temporal-cli/dist/operator-catalog.js', root);
+const catalog = new URL('packages/cli/dist/operator-catalog.js', root);
 const { operatorCatalog } = await import(catalog.href);
 const reference = fileURLToPath(
   new URL('documentation/operator-reference.md', root),

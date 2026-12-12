@@ -7,7 +7,7 @@ import {
   type OperationError,
   type OperationTransport,
   type WorkflowExecution,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import { resetPageSize } from '../lib/reset.js';
 import { discoverResetPoints, type ResetPoint } from '../operations.js';
 

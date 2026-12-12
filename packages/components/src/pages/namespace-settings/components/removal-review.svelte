@@ -2,7 +2,7 @@
   // The reviewed removal of a search attribute or of a workflow rule: `plan.prepare`, `plan.show`,
   // a two-press confirmation and `plan.apply`. There is no direct path: a removal starts from a
   // plan whatever the host allows, so a plan-required host changes nothing here.
-  import type { OperationPlan } from 'temporal-web';
+  import type { OperationPlan } from 'sempiternal-web';
   import PlanReview from '../../../components/plan-review.svelte';
   import {
     describeOperationPlan,

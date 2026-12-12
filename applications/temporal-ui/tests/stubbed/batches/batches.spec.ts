@@ -190,7 +190,7 @@ test('[batches] a refused list renders the not-authorized reason, and a list tha
     }),
   });
   await expect(
-    page.getByText('You are not allowed to do this here'),
+    page.getByText('Your account cannot run this action'),
   ).toBeVisible();
   await open(page, {
     ...batchHandlers(),
@@ -942,9 +942,9 @@ test('[batches] on a plan-required host nothing is said about the plan, and no r
   await expect(
     page.getByRole('button', { name: 'Apply plan: Start batch' }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Run it directly' }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /without plan$/ })).toHaveCount(
+    0,
+  );
 });
 
 test('[batches] a host that refuses starting a batch holds the opener back and says why', async ({
@@ -955,7 +955,7 @@ test('[batches] a host that refuses starting a batch holds the opener back and s
     'connection.capabilities': capabilities({ authorization: 'forbidden' }),
   });
   await expect(
-    page.getByText('You are not allowed to do this here'),
+    page.getByText('Your account cannot run this action'),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Start a batch' }),

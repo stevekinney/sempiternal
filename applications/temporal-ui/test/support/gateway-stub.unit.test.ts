@@ -14,7 +14,7 @@ const request = (operation: string, input: unknown = {}): Envelope => ({
 });
 
 describe('gateway stub', () => {
-  test('finds the operations temporal-web exports', () => {
+  test('finds the operations sempiternal-web exports', () => {
     const operations = collectOperations();
     expect(operations.has('namespace.list')).toBe(true);
     expect(operations.has('workflow.count')).toBe(true);
@@ -69,7 +69,7 @@ describe('gateway stub', () => {
 
   test('throws for an operation that is unknown or has no stub', async () => {
     await expect(answerEnvelope(request('nope.nope'), {})).rejects.toThrow(
-      /not a temporal-web operation/,
+      /not a sempiternal-web operation/,
     );
     await expect(answerEnvelope(request('namespace.list'), {})).rejects.toThrow(
       /No stub is registered/,

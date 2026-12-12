@@ -1,7 +1,7 @@
 // The exact `plan.prepare` request, and the input of the direct call, for each action on a
 // schedule, and the words each review uses.
 
-import type { OperationPlan } from 'temporal-web';
+import type { OperationPlan } from 'sempiternal-web';
 import { utcClock, utcStamp } from './schedule-facts.js';
 
 export type ScheduleTarget = { namespace: string; scheduleId: string };

@@ -17,7 +17,7 @@
   } from '@lostgradient/cinder';
   import { untrack, type Snippet } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
-  import type { OperationError } from 'temporal-web';
+  import type { OperationError } from 'sempiternal-web';
   import CapabilityReason from '../../../components/capability-reason.svelte';
   import ErrorMessage from '../../../components/error-message.svelte';
   import ReadFailure from '../../../components/read-failure.svelte';

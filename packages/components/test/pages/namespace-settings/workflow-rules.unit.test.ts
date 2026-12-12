@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { OperationTransport } from 'temporal-web';
+import type { OperationTransport } from 'sempiternal-web';
 import { createWorkflowRules } from '../../../src/pages/namespace-settings/resources/workflow-rules.svelte.js';
 
 // A transport whose list answers for `a` at once and for `b` only when released.

@@ -7,7 +7,7 @@ import {
   namespaceOperations,
   type OperationInput,
   type OperationOutput,
-} from 'temporal-web';
+} from 'sempiternal-web';
 
 export const describeNamespace = namespaceOperations.describe;
 export const readSearchAttributes = namespaceOperations.searchAttributeSchema;

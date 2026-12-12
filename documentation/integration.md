@@ -13,7 +13,7 @@ A command through the Fetch route requires a same-origin POST with JSON. The exe
 Use `ResolveResourceLink` when your application renders a link from a saved reference. The callback can return `undefined` for resources your application has no route for. The destination still needs to authorize the read.
 
 ```ts
-import type { ResolveResourceLink } from 'temporal-web';
+import type { ResolveResourceLink } from 'sempiternal-web';
 
 const resolveResourceLink: ResolveResourceLink = (reference) => {
   if (reference.kind !== 'workflow-execution') return undefined;
@@ -38,7 +38,7 @@ Run Temporal Server, the standalone Web UI, and the MCP gateway as separate proc
 | MCP client to the HTTPS gateway | Mount the MCP resource and its OAuth metadata endpoint. Validate access tokens for that resource and grant exact operation and namespace scopes. |
 | MCP gateway to Temporal | Give the gateway its own Temporal service credential and TLS configuration. Set a separate client certificate and key when required. The gateway validates the MCP token locally and uses its Temporal credential upstream. |
 
-Use `sempiternal ui start` for the bundled UI and `createMcpGateway` for the hosted MCP resource. Keep private keys and service credentials on the hosts that use them. Wire the gateway's audit callback into your audit sink and close the gateway with the host. [Standalone UI configuration](../cli/README.md#run-the-web-ui-separately) · [MCP gateway mounting and scope grants](../packages/temporal-mcp/README.md#deploy-the-mcp-gateway)
+Use `sempiternal ui start` for the bundled UI and `createMcpGateway` for the hosted MCP resource. Keep private keys and service credentials on the hosts that use them. Wire the gateway's audit callback into your audit sink and close the gateway with the host. [Standalone UI configuration](../cli/README.md#run-the-web-ui-separately) · [MCP gateway mounting and scope grants](../packages/mcp/README.md#deploy-the-mcp-gateway)
 
 | Check | What it exercises |
 | --- | --- |
@@ -90,7 +90,7 @@ Canonical observations contain decimal strings for protobuf 64-bit values, numer
 History reads return `HistoryEvent` with `type`, one `attributes` object, and shared event `metadata`. A check against a concrete `type` narrows `attributes` to that protobuf message's wire fields. The adapter validates that the recorded event code and protobuf attribute slot agree. The `unknown` variant preserves an unrecognized numeric `eventType` and shared metadata, with `attributes: null`. A timestamp retains the protobuf's provided seconds and nanoseconds. An omitted component represents zero.
 
 ```ts
-import type { HistoryEvent } from 'temporal-web';
+import type { HistoryEvent } from 'sempiternal-web';
 
 function recordedAttempt(event: HistoryEvent) {
   if (event.type === 'workflow-execution-started')

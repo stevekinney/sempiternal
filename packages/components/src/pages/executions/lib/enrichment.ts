@@ -1,7 +1,7 @@
 // How one row of a view run shows its exact-Run details. A row can have details, can have been
 // refused or missing, or can fall beyond the 20 rows each page describes. They look different on
 // purpose, and a row that is not authorized or not found is still a row of the view.
-import { approximateMilliseconds } from 'temporal-web';
+import { approximateMilliseconds } from 'sempiternal-web';
 import type { ViewRunPage } from '../operations.js';
 import { durationText } from './execution-rows.js';
 

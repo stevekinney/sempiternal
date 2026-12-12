@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { once } from 'node:events';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  accessSync,
+  constants,
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -14,7 +24,7 @@ import { promisify } from 'node:util';
 const project = process.cwd();
 const binDirectory = join(project, 'node_modules', '.bin');
 const temporalCli = join(binDirectory, 'sempiternal');
-const temporalMcp = join(binDirectory, 'temporal-mcp');
+const temporalMcp = join(binDirectory, 'sempiternal-mcp');
 const requireFromProject = createRequire(join(project, 'package.json'));
 
 type TemporalClient = {
@@ -398,15 +408,42 @@ exports.acceptanceWorkflow = async () => {
   }
 }
 
+test('packed CLI runs the documented native quickstart', async () => {
+  const sample = mkdtempSync(join(project, 'native-quickstart-'));
+  try {
+    for (const file of ['run.ts', 'workflow.ts']) {
+      copyFileSync(
+        new URL(
+          `../documentation/examples/native-quickstart/${file}`,
+          import.meta.url,
+        ),
+        join(sample, file),
+      );
+    }
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [join(sample, 'run.ts')],
+      { cwd: sample, timeout: 90_000 },
+    );
+    assert.match(
+      stdout,
+      /Read-only operator can describe the Run; approval denied\./,
+    );
+    assert.match(stdout, /Approval recovered after Worker replacement\./);
+    assert.match(stdout, /One metadata observation matched the exact Run\./);
+  } finally {
+    rmSync(sample, { recursive: true, force: true });
+  }
+});
+
 test('packed CLI, SDK Worker, and MCP complete an exact Workflow Run', async () => {
   assertNoGoOverride();
   assert.ok(existsSync(temporalCli), `missing installed CLI: ${temporalCli}`);
   assert.ok(!existsSync(join(binDirectory, 'temporal')));
   const nativePackage = `temporal-server-${process.platform}-${process.arch}`;
-  assert.ok(
-    existsSync(
-      requireFromProject.resolve(`${nativePackage}/bin/temporal-server`),
-    ),
+  accessSync(
+    requireFromProject.resolve(`${nativePackage}/bin/temporal-server`),
+    constants.X_OK,
   );
   const notices = requireFromProject.resolve(
     `${nativePackage}/THIRD_PARTY_NOTICES.txt`,
@@ -553,10 +590,98 @@ database: installed.sqlite
   }
 });
 
-test('installed temporal-web testing server seeds exact state and disposes cleanly', async () => {
+test(
+  'packed CLI leaves a busy port with its owner and cleans up on SIGTERM',
+  { timeout: 60_000 },
+  async () => {
+    assertNoGoOverride();
+    const scratch = mkdtempSync(join(project, 'installed-lifecycle-'));
+    const environment = {
+      ...process.env,
+      TMPDIR: scratch,
+      TEMP: scratch,
+      TMP: scratch,
+    };
+    const namespace = 'installed-lifecycle';
+    const child = spawn(
+      temporalCli,
+      ['server', 'start', '--port', '0', '--namespace', namespace],
+      {
+        cwd: project,
+        env: environment,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+    const closed = once(child, 'close');
+    void closed.catch(() => {});
+    const diagnostics: string[] = [];
+    child.stderr
+      .setEncoding('utf8')
+      .on('data', (chunk: string) => diagnostics.push(chunk));
+    try {
+      const ready = await waitForReady(child, diagnostics);
+      assert.deepEqual(ready.namespaces, [namespace]);
+      const directories = readdirSync(scratch);
+      const databases = directories.filter((entry) =>
+        entry.startsWith('temporal-local-'),
+      );
+      assert.equal(databases.length, 1);
+      assert.ok(existsSync(join(scratch, databases[0]!, 'temporal.sqlite')));
+
+      const { client, connection } = await clientAt(ready.address, namespace);
+      try {
+        const owned = await client.workflow.start('InstalledLifecycleProbe', {
+          workflowId: 'still-owned',
+          taskQueue: 'installed-lifecycle',
+        });
+        const port = ready.address.split(':').at(-1)!;
+        await assert.rejects(
+          promisify(execFile)(
+            temporalCli,
+            ['server', 'start', '--port', port],
+            {
+              cwd: project,
+              env: environment,
+              timeout: 10_000,
+            },
+          ),
+          (
+            error: Error & { code?: number; stdout?: string; stderr?: string },
+          ) => {
+            assert.equal(error.code, 1);
+            assert.equal(error.stdout, '');
+            assert.match(
+              error.stderr ?? '',
+              /reserve frontend port:.*address already in use/i,
+            );
+            return true;
+          },
+        );
+        assert.equal((await owned.describe()).status.name, 'RUNNING');
+        assert.deepEqual(readdirSync(scratch), directories);
+      } finally {
+        await connection.close();
+      }
+      assert.ok(child.kill('SIGTERM'));
+      assert.deepEqual(await closed, [0, null], diagnostics.join(''));
+      await waitForRefused(ready.address);
+      assert.deepEqual(readdirSync(scratch), []);
+    } finally {
+      if (child.exitCode === null && child.signalCode === null)
+        child.kill('SIGTERM');
+      try {
+        await closed;
+      } finally {
+        rmSync(scratch, { recursive: true, force: true });
+      }
+    }
+  },
+);
+
+test('installed sempiternal-web testing server seeds exact state and disposes cleanly', async () => {
   assertNoGoOverride();
   assert.equal(existsSync(temporalCli), false);
-  assert.throws(() => requireFromProject.resolve('temporal-cli/package.json'), {
+  assert.throws(() => requireFromProject.resolve('sempiternal/package.json'), {
     code: 'MODULE_NOT_FOUND',
   });
   assert.throws(
@@ -565,7 +690,7 @@ test('installed temporal-web testing server seeds exact state and disposes clean
     { code: 'MODULE_NOT_FOUND' },
   );
   const testingServer = (await import(
-    pathToFileURL(requireFromProject.resolve('temporal-web/testing/server'))
+    pathToFileURL(requireFromProject.resolve('sempiternal-web/testing/server'))
       .href
   )) as InstalledTestingServer;
   let seeded:
@@ -623,7 +748,7 @@ test('standalone MCP describes a seeded Workflow Run over STDIO with a named pro
   assertNoGoOverride();
   assert.equal(existsSync(temporalCli), false);
   assert.ok(existsSync(temporalMcp), `missing installed MCP: ${temporalMcp}`);
-  assert.throws(() => requireFromProject.resolve('temporal-cli/package.json'), {
+  assert.throws(() => requireFromProject.resolve('sempiternal/package.json'), {
     code: 'MODULE_NOT_FOUND',
   });
   assert.throws(() => requireFromProject.resolve('@temporalio/worker'), {
@@ -642,7 +767,7 @@ test('standalone MCP describes a seeded Workflow Run over STDIO with a named pro
     '@modelcontextprotocol/sdk/client/stdio.js',
   ) as { StdioClientTransport: InstalledStdioClientTransport };
   const testingServer = (await import(
-    pathToFileURL(requireFromProject.resolve('temporal-web/testing/server'))
+    pathToFileURL(requireFromProject.resolve('sempiternal-web/testing/server'))
       .href
   )) as InstalledTestingServer;
   const profilesFile = join(

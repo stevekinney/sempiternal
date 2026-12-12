@@ -3,7 +3,7 @@
 // schema for each argument), the handler names the worker's own metadata query reports (no schema),
 // the worker's refusal of that query, and nothing at all. Whatever the source, the composer is the
 // same; the source changes only which handlers are listed and whether arguments are checked.
-import type { WirePayload } from 'temporal-web';
+import type { WirePayload } from 'sempiternal-web';
 import {
   startFields,
   type StartField,

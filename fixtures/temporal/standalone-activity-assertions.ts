@@ -8,8 +8,8 @@ import {
   activityOperations as activities,
   batchOperations,
   operationPlanOperations,
-} from 'temporal-web';
-import type { OperationInput, OperationTransport } from 'temporal-web';
+} from 'sempiternal-web';
+import type { OperationInput, OperationTransport } from 'sempiternal-web';
 import { operationErrorMatches, until } from './environment.ts';
 
 const duration = (seconds: number) => ({ seconds: String(seconds), nanos: 0 });

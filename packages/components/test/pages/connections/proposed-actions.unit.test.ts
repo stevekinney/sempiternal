@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import * as web from 'temporal-web';
+import * as web from 'sempiternal-web';
 import { proposedActions } from '../../../src/pages/connections/operations.js';
 
 type AnyOperation = {
@@ -45,7 +45,7 @@ test('every proposed input is valid for its operation, so no row reads as unable
     const operation = known.get(action.operation);
     expect(
       operation,
-      `${action.operation} is a temporal-web operation`,
+      `${action.operation} is a sempiternal-web operation`,
     ).toBeDefined();
     const parsed = operation?.input.safeParse(action.input);
     expect(

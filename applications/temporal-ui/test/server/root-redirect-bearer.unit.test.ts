@@ -1,4 +1,4 @@
-import type { OperationExecutor } from 'temporal-web/server';
+import type { OperationExecutor } from 'sempiternal-web/server';
 import { expect, test, vi } from 'vitest';
 import { callBearer } from '../../src/lib/server/oidc/call-bearer.js';
 import { connectionWith, registryFor } from './support.js';

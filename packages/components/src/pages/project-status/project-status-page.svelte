@@ -21,7 +21,7 @@
     projectStatusOperation,
     TemporalOperationError,
     type ProjectStatus,
-  } from 'temporal-web';
+  } from 'sempiternal-web';
   import ErrorMessage from '../../components/error-message.svelte';
   import FitTable from '../../components/fit-table.svelte';
   import Footnote from '../../components/footnote.svelte';

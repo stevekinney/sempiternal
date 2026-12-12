@@ -10,7 +10,7 @@ import {
   workflowOperations,
   type OperationInput,
   type OperationOutput,
-} from 'temporal-web';
+} from 'sempiternal-web';
 
 export const describeApplication = applicationManifestOperation;
 export const readMetadata = workflowObservationOperations.metadata;

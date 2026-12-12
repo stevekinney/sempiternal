@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { OperationExecutor } from 'temporal-web/server';
+import type { OperationExecutor } from 'sempiternal-web/server';
 import {
   healthResponse,
   registryHealthCheck,
@@ -31,7 +31,7 @@ test('the registry check asks server.health on the first connection and is ready
     descriptor: () => ({ behavior: 'read' }),
     execute: async (id: string) => {
       asked.push(id);
-      // The shape temporal-web's server.health returns (statusCode 1 is SERVING in gRPC health).
+      // The shape sempiternal-web's server.health returns (statusCode 1 is SERVING in gRPC health).
       return { version: 1, ok: true, data: { status, statusCode: 1 } };
     },
   } as unknown as OperationExecutor;

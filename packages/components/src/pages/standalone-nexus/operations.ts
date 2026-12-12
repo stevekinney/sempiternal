@@ -1,5 +1,5 @@
 // The gateway operations this page uses, and nothing else.
-import { nexusOperations } from 'temporal-web';
+import { nexusOperations } from 'sempiternal-web';
 import type { z } from 'zod';
 
 export const describeOperation = nexusOperations.describe;

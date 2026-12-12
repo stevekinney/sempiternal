@@ -1,7 +1,7 @@
 // What the Actions tab offers on a run, and the words it says about each. The list is the same for
 // every run; which rows are available follows the run's state, and which are held back follows what
 // `connection.capabilities` reports for each action's exact call.
-import type { WorkflowExecution } from 'temporal-web';
+import type { WorkflowExecution } from 'sempiternal-web';
 import {
   capabilityCopy,
   type CapabilityKind,

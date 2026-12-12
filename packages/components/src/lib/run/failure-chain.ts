@@ -4,7 +4,7 @@
 // it, into the layers the page draws: the root cause first, then the layers that wrapped it, each
 // with the events that record it. Pure functions, so a unit test states each rule without a page.
 
-import type { HistoryEvent, TemporalFailure } from 'temporal-web';
+import type { HistoryEvent, TemporalFailure } from 'sempiternal-web';
 import { eventLabel } from './explanation.js';
 
 /** The kinds of failure the page names. `info.type` of a layer decides it. */

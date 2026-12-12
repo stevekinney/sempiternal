@@ -4,7 +4,7 @@ import {
   TemporalOperationError,
   type OperationTransport,
   type RecoveryReceipt,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import { createCommandOperation } from '../../src/resources/command-operation.svelte.js';
 import { tabCommandHistory } from '../../src/resources/tab-command-history.svelte.js';
 

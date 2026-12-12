@@ -4,14 +4,14 @@ import {
   referenceKey,
   TemporalOperationError,
   workflowOperations,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import type {
   OperationError,
   OperationOutput,
   OperationTransport,
   VisibilityCriteria,
   WorkflowExecution,
-} from 'temporal-web';
+} from 'sempiternal-web';
 import {
   createReadController,
   isAuthorizationFailure,

@@ -6,7 +6,7 @@
   // not Temporal's, said once in the result. Neither read sends the write again.
   import { Badge, Button, Callout, Text } from '@lostgradient/cinder';
   import { getTemporalTransport } from 'temporal-svelte';
-  import { TemporalOperationError } from 'temporal-web';
+  import { TemporalOperationError } from 'sempiternal-web';
   import { untrack } from 'svelte';
   import ErrorMessage from '../../../components/error-message.svelte';
   import { hostEnables } from '../../../lib/capability.js';

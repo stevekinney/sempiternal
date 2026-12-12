@@ -5,7 +5,7 @@
   import { Button, InlineLoading, Select, Text } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
   import { getTemporalTransport } from 'temporal-svelte';
-  import { TemporalOperationError } from 'temporal-web';
+  import { TemporalOperationError } from 'sempiternal-web';
   import { getTemporalUiHost } from '../../../host/context.js';
   import type { QueueTaskType } from '../lib/queue-facts.js';
   import {
@@ -137,9 +137,7 @@
     {:else if stage === 'done' && asked !== undefined}
       <TelemetryResult {outcome} queue={taskQueue} {taskType} period={asked} />
     {:else}
-      <Text variant="caption" as="p">
-        A read. The window is at most 60 seconds.
-      </Text>
+      <Text variant="caption" as="p">The window is at most 60 seconds.</Text>
     {/if}
   {/if}
 </div>

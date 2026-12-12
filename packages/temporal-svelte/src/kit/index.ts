@@ -4,8 +4,8 @@ import {
   successSchema,
   TemporalOperationError,
   unwrapOperationEnvelope,
-} from 'temporal-web';
-import type { VisibilityCriteria } from 'temporal-web';
+} from 'sempiternal-web';
+import type { VisibilityCriteria } from 'sempiternal-web';
 import { createReadResource } from '../read-resource.svelte.js';
 import type { ResourceResult } from '../read-resource.svelte.js';
 

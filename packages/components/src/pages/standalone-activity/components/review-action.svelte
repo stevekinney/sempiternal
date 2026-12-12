@@ -3,7 +3,7 @@
   // confirmation and `plan.apply`, with the host's direct path beside it when the host allows one.
   // The plan is for the exact run this page reads, so the host re-reads it before it applies and
   // refuses a plan whose activity is no longer open (or, for a delete, no longer closed).
-  import type { OperationPlan } from 'temporal-web';
+  import type { OperationPlan } from 'sempiternal-web';
   import AfterApply from './after-apply.svelte';
   import PlanReview from '../../../components/plan-review.svelte';
   import {
