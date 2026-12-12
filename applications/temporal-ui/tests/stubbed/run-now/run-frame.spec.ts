@@ -449,10 +449,16 @@ test('[run-frame] on a phone the header is three short lines: the trail, the tit
     const current = header.locator('.cinder-breadcrumbs__current');
     const backBox = (await back.boundingBox())!;
     const currentBox = (await current.boundingBox())!;
+    // One line: the label starts after the link ends and the two boxes overlap top to bottom (the
+    // two are aligned on their baseline, so their tops differ by a few pixels with the font).
     expect(
-      Math.abs(backBox.y - currentBox.y),
-      `at ${width}px the trail is one line`,
-    ).toBeLessThanOrEqual(4);
+      currentBox.x,
+      `at ${width}px the run label follows the back link`,
+    ).toBeGreaterThanOrEqual(backBox.x + backBox.width);
+    expect(currentBox.y, `at ${width}px the trail is one line`).toBeLessThan(
+      backBox.y + backBox.height,
+    );
+    expect(backBox.y).toBeLessThan(currentBox.y + currentBox.height);
     const title = (await header
       .getByRole('heading', { level: 1 })
       .boundingBox())!;
@@ -542,9 +548,11 @@ test('[run-frame] at phone width the back link and the run label share one line 
   expect(first).not.toBeNull();
   expect(second).not.toBeNull();
   if (first === null || second === null) return;
-  // One line: the label starts after the link ends, level with it.
+  // One line: the label starts after the link ends, and the two boxes overlap top to bottom (they
+  // are aligned on their baseline, so their tops differ by a few pixels with the font).
   expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
-  expect(Math.abs(second.y - first.y)).toBeLessThanOrEqual(4);
+  expect(second.y).toBeLessThan(first.y + first.height);
+  expect(first.y).toBeLessThan(second.y + second.height);
   await assertNoOverlap(page);
   // A separator stands between them, so the two never read as one string.
   const text = await page
