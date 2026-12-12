@@ -16,8 +16,7 @@
     "./approval": {
       "types": "./dist/approval.d.ts",
       "default": "./dist/approval.js"
-    },
-    "./package.json": "./package.json"
+    }
   },
   "files": [
     "dist",
