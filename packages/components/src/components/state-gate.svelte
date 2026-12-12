@@ -503,14 +503,6 @@
     flex: 1 1 auto;
     min-block-size: calc(var(--row-fit, var(--row)) - 17px);
   }
-  /* A wide row is at least a finger tall on a touch screen, as the loaded table's rows are. */
-  @media (pointer: coarse) {
-    @container placeholder-table (min-width: 640px) {
-      .cell {
-        min-block-size: calc(max(var(--row-fit, var(--row)), 44px) - 17px);
-      }
-    }
-  }
   .cell.end {
     justify-content: flex-end;
   }
@@ -547,11 +539,6 @@
      header is as tall, so the first row sits where the loaded first row does. */
   .loading :global(.cinder-table__header-cell--selection) {
     block-size: 40px;
-  }
-  @media (pointer: coarse) {
-    .loading :global(.cinder-table__header-cell--selection) {
-      block-size: 52px;
-    }
   }
   /* With the columns sized by a share of the width, the selection column holds the room Cinder's
      loaded one takes. The stacked cards have no columns. */
@@ -719,20 +706,10 @@
     .note {
       block-size: var(--note-phone);
     }
-    @media (pointer: coarse) {
-      .cell {
-        min-block-size: var(--cell-touch, var(--cell, 0));
-      }
-    }
     /* A stacked row is one block; its height is the loaded row's. */
     .loading :global(.cinder-table__body .cinder-table__row) {
       min-block-size: calc(var(--row-phone) - var(--rule, 0px));
       align-content: start;
-    }
-    @media (pointer: coarse) {
-      .loading :global(.cinder-table__body .cinder-table__row) {
-        min-block-size: calc(var(--row-phone-touch) - var(--rule, 0px));
-      }
     }
   }
   /* The bands (see `bands` above). A stacked card is shorter where its lines stop wrapping, from 458px
@@ -744,48 +721,6 @@
       min-block-size: calc(
         var(--row-roomy, var(--row-phone)) - var(--rule, 0px)
       );
-    }
-    @media (pointer: coarse) {
-      .loading :global(.cinder-table__body .cinder-table__row) {
-        min-block-size: calc(
-          var(--row-roomy-touch, var(--row-roomy, var(--row-phone-touch))) -
-            var(--rule, 0px)
-        );
-      }
-    }
-  }
-  /* Under a touch the stacked card is also taller from 900px of screen, where the shell's sidebar
-     narrows the column below 640px, as it is from 607px of column on a phone. */
-  @media (pointer: coarse) and (min-width: 900px) {
-    @container placeholder-table not (min-width: 640px) {
-      .loading :global(.cinder-table__body .cinder-table__row) {
-        min-block-size: calc(
-          var(
-              --row-roomy-wide-touch,
-              var(--row-roomy-touch, var(--row-roomy, var(--row-phone-touch)))
-            ) -
-            var(--rule, 0px)
-        );
-      }
-      .note {
-        block-size: var(--note-roomy-wide-touch, var(--note-phone));
-      }
-    }
-  }
-  @media (pointer: coarse) {
-    @container placeholder-table (min-width: 607px) and (max-width: 639.98px) {
-      .loading :global(.cinder-table__body .cinder-table__row) {
-        min-block-size: calc(
-          var(
-              --row-roomy-wide-touch,
-              var(--row-roomy-touch, var(--row-roomy, var(--row-phone-touch)))
-            ) -
-            var(--rule, 0px)
-        );
-      }
-      .note {
-        block-size: var(--note-roomy-wide-touch, var(--note-phone));
-      }
     }
   }
   /* A block placeholder has no table to ask, so it follows the screen. */

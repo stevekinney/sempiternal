@@ -89,16 +89,16 @@
       (width - pad * 2);
   /**
    * Where a bar can be touched. A bar of a short item is a few pixels wide, so under a touch its
-   * target is widened to a finger around the bar's middle, and the lanes below keep two bars whose
-   * targets would overlap in different rows.
+   * target is widened to 24px (WCAG 2.2's AA target size) around the bar's middle, and the lanes
+   * below keep two bars whose targets would overlap in different rows.
    */
   const reach = (item: RunItem) => {
     const left = x(item.from);
     const right = Math.max(x(item.to), left + 2);
-    if (!coarse || right - left >= 44) return { left, right };
+    if (!coarse || right - left >= 24) return { left, right };
     // A bar at the chart's end keeps its target inside the chart, a little off its middle.
-    const middle = Math.min(Math.max((left + right) / 2, 22), width - 22);
-    return { left: middle - 22, right: middle + 22 };
+    const middle = Math.min(Math.max((left + right) / 2, 12), width - 12);
+    return { left: middle - 12, right: middle + 12 };
   };
   const lanes = $derived.by((): Bar[] => {
     const ends: number[] = [];
@@ -131,14 +131,15 @@
   const laneCount = $derived(
     Math.max(1, ...lanes.map((item) => item.lane + 1)),
   );
-  const laneHeight = $derived(coarse ? 44 : 24);
+  // A lane is 24px under a mouse and a finger alike.
+  const laneHeight = 24;
   const top = $derived(asOfMs !== null ? 20 : 8);
   // Ticks that fall close together (a signal and the marker recorded in the same moment) take
   // separate rows, so no tick covers another and each can be tapped.
-  const markSize = $derived(coarse ? 44 : 26);
+  const markSize = 26;
   const markLanes = $derived.by(() => {
     const ends: number[] = [];
-    const gap = coarse ? 44 : 18;
+    const gap = coarse ? 24 : 18;
     return [...marks]
       .sort((a, b) => a.at - b.at)
       .map((mark) => {

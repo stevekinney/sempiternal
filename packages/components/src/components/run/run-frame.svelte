@@ -409,10 +409,11 @@
   }
   /* A phone has no room for five or six sections in one row, and a strip that scrolls hides the
      last ones. So below 480px the strip keeps Now, History and Failure, and the rest stand in a More
-     menu at the end of the same row. From 480px every section is a tab in one row. */
+     menu at the right end of the same row. From 480px every section is a tab in one row. */
   .tabs-phone {
     display: none;
     align-items: center;
+    justify-content: space-between;
     gap: var(--cinder-space-2);
   }
   @media (max-width: 479px) {

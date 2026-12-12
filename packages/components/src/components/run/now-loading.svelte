@@ -214,17 +214,6 @@
     align-items: center;
     min-block-size: 2.25rem;
   }
-  @media (pointer: coarse) {
-    .chart {
-      --band: 160px;
-      block-size: 252.9px;
-    }
-    [data-now-loading='closed'] .chart,
-    [data-now-loading='closed-failed'] .chart {
-      --band: 130px;
-      block-size: 207.9px;
-    }
-  }
   @media (max-width: 699px) {
     .headline {
       block-size: 70.9px;
@@ -260,12 +249,6 @@
     [data-now-loading='closed'] .chart,
     [data-now-loading='closed-failed'] .chart {
       block-size: 199.4px;
-    }
-    @media (pointer: coarse) {
-      [data-now-loading='closed'] .chart,
-      [data-now-loading='closed-failed'] .chart {
-        block-size: 239.4px;
-      }
     }
   }
   .rail {

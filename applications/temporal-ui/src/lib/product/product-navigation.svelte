@@ -69,13 +69,10 @@
     padding: 0;
     list-style: none;
   }
-  /* Every link is a 44 px touch target, at every width, so the row reads the same everywhere. */
   a {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-block-size: 44px;
-    min-inline-size: 44px;
     color: inherit;
     text-decoration: none;
     border-block-end: 2px solid transparent;

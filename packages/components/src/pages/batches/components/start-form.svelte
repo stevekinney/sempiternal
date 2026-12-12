@@ -535,20 +535,10 @@
     column-gap: var(--cinder-space-4);
     row-gap: var(--cinder-space-3);
   }
-  @media (pointer: coarse) {
-    .query-actions {
-      row-gap: var(--cinder-space-7);
-    }
-  }
   .buttons {
     display: flex;
     flex-wrap: wrap;
     gap: var(--cinder-space-3);
-  }
-  @media (pointer: coarse) {
-    .buttons {
-      row-gap: var(--cinder-space-5);
-    }
   }
   .ids {
     display: grid;

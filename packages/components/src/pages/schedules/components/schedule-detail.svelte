@@ -857,11 +857,6 @@
     flex-wrap: wrap;
     gap: var(--cinder-space-2);
   }
-  @media (pointer: coarse) {
-    .actions {
-      row-gap: var(--cinder-space-5);
-    }
-  }
   .state {
     display: grid;
     gap: var(--cinder-space-2);
@@ -927,7 +922,6 @@
   .hold-run {
     display: grid;
     gap: var(--cinder-space-1);
-    min-block-size: 44px;
     align-content: center;
   }
   .rail-hold {

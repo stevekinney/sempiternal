@@ -287,10 +287,6 @@ The number of bridges is held, not only listed: `cinder-overrides.budget.json` c
 - `.journal .cinder-timeline-item__time`: An entry's title is raised a step and semibold, and its time stays beside it on one line at every width (COR-2793)
 - `.journal .cinder-timeline-item__title`: An entry's title is raised a step and semibold, and its time stays beside it on one line at every width (COR-2793)
 
-### packages/components/src/pages/command-journal/components/journal-entry.svelte
-
-- `.checks .cinder-button`: The follow-up reads are 44px targets on a touch screen, not a small face with a hit region drawn around it (COR-2803)
-
 ### packages/components/src/pages/connections/components/doctor-section.svelte
 
 - `.report .fit .cinder-table-scroll:has(> .cinder-table:not([data-reviewing-table]))`: A report's table sits under its disclosure's trigger, so it keeps Cinder's first-row inset (COR-2790)

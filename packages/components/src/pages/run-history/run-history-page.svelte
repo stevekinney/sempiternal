@@ -533,7 +533,6 @@
     <div class="page">
       <div class="bar" data-shape-block="bar">
         <SegmentedControl
-          class="finger-segments"
           id="history-lens"
           label="Show history as"
           labelVisible={false}
@@ -644,11 +643,6 @@
        hold the same height (the placeholder sets the same two sizes). A run that needs more lanes
        scrolls inside it. A touch gets lanes a finger tall, so it gets more room. */
     --history-chart-region: 16rem;
-  }
-  @media (pointer: coarse) {
-    .page {
-      --history-chart-region: 24rem;
-    }
   }
   .bar {
     display: flex;

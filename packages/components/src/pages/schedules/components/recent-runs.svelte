@@ -50,7 +50,6 @@
     display: grid;
     gap: var(--cinder-space-1);
     align-content: center;
-    min-block-size: 44px;
     margin-inline: calc(-1 * var(--cinder-space-3));
     padding: var(--cinder-space-2) var(--cinder-space-3);
     border-radius: var(--cinder-radius-control, 0.5rem);

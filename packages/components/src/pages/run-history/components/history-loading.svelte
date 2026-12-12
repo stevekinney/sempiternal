@@ -139,21 +139,6 @@
   .narrow {
     display: none;
   }
-  @media (pointer: coarse) {
-    .page {
-      --history-chart-region: 24rem;
-    }
-    .lens {
-      block-size: 46px;
-    }
-    .toggle {
-      inline-size: 140.2px;
-      block-size: 44px;
-    }
-    .row {
-      block-size: 44px;
-    }
-  }
   @media (max-width: 639px) {
     .wide {
       display: none;
