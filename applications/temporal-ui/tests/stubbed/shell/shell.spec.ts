@@ -156,41 +156,51 @@ test.describe('390 px', () => {
   });
 });
 
+// The scope is one trigger named for the namespace. Its menu holds the namespaces, then the
+// connections when there is more than one.
 async function choose(
   page: Page,
-  segment: 'Connection' | 'Namespace',
+  group: 'Connection' | 'Namespace',
   name: string,
 ) {
-  await page.getByRole('button', { name: new RegExp(`^${segment}:`) }).click();
-  await page.getByRole('menuitemradio', { name }).click();
+  await page.getByRole('button', { name: /^Namespace:/ }).click();
+  await page
+    .getByRole('group', { name: group })
+    .getByRole('menuitemradio', { name })
+    .click();
 }
 
-test('[shell] the connection menu lists the profiles, and a choice changes the URL and survives a reload', async ({
+test('[shell] the connection is the second group of the namespace menu, and a choice changes the URL and survives a reload', async ({
   page,
 }) => {
   await visit(page, `${base}/settings`);
-  // The header says what each name is: the kind is visible text on the face of each segment, and
-  // the name beside it is the monospace identifier.
-  const kinds = page.locator('header.top .kind');
-  await expect(kinds).toHaveText(['Connection', 'Namespace']);
-  for (const kind of await kinds.all()) await expect(kind).toBeVisible();
-  await expect(page.locator('header.top .label').first()).toHaveText('local');
-  await expect(page.locator('header.top .label').first()).toHaveCSS(
+  // The header names only the namespace, as the monospace identifier; its kind is in the
+  // trigger's accessible name, and the connection has no trigger of its own.
+  const trigger = page.getByRole('button', { name: 'Namespace: default' });
+  await expect(trigger).toHaveText('default');
+  await expect(page.locator('header.top .label')).toHaveCSS(
     'font-family',
     /mono/i,
   );
-  await page.getByRole('button', { name: /^Connection:/ }).click();
-  await expect(page.getByRole('menuitemradio')).toHaveText([
-    'local',
-    'staging',
-  ]);
+  await expect(
+    page.locator('header.top').getByRole('button', { name: /^Connection/ }),
+  ).toHaveCount(0);
+  await trigger.click();
+  const connections = page
+    .getByRole('group', { name: 'Connection' })
+    .getByRole('menuitemradio');
+  await expect(connections).toHaveText(['local', 'staging']);
+  await expect(
+    page.getByRole('menuitemradio', { name: 'local' }),
+  ).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('menuitemradio', { name: 'staging' }).click();
   await expect(page).toHaveURL(/\/connections\/staging\/namespaces$/);
   await reload(page);
   await expect(page).toHaveURL(/\/connections\/staging\/namespaces$/);
+  await page.getByRole('button', { name: 'Namespace: none chosen' }).click();
   await expect(
-    page.getByRole('button', { name: 'Connection: staging' }),
-  ).toBeVisible();
+    page.getByRole('menuitemradio', { name: 'staging' }),
+  ).toHaveAttribute('aria-checked', 'true');
 });
 
 test('[shell] the namespace menu lists namespace.list, keeps a route without namespace parameters, and survives a reload', async ({
@@ -198,10 +208,9 @@ test('[shell] the namespace menu lists namespace.list, keeps a route without nam
 }) => {
   await visit(page, `${base}/settings`);
   await page.getByRole('button', { name: /^Namespace:/ }).click();
-  await expect(page.getByRole('menuitemradio')).toHaveText([
-    'default',
-    'orders',
-  ]);
+  await expect(
+    page.getByRole('group', { name: 'Namespace' }).getByRole('menuitemradio'),
+  ).toHaveText(['default', 'orders']);
   await page.getByRole('menuitemradio', { name: 'orders' }).click();
   await expect(page).toHaveURL('/connections/local/namespaces/orders/settings');
   await reload(page);

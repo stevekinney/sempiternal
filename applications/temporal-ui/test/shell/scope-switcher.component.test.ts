@@ -61,10 +61,10 @@ function stubbedTransport(names: string[]) {
 
 const noop = () => {};
 
-// Opens one segment of the scope control and reads its menu rows.
-async function openMenu(segment: 'Connection' | 'Namespace') {
-  await page.getByRole('button', { name: new RegExp(`^${segment}:`) }).click();
-  return page.getByRole('menuitemradio');
+// Opens the scope control and reads the rows of one of its groups.
+async function openMenu(group: 'Connection' | 'Namespace') {
+  await page.getByRole('button', { name: /^Namespace:/ }).click();
+  return page.getByRole('group', { name: group }).getByRole('menuitemradio');
 }
 const rows = (menu: ReturnType<typeof page.getByRole>) =>
   menu.elements().map((element) => element.textContent?.trim() ?? '');
@@ -85,33 +85,30 @@ function render_(props: Record<string, unknown>) {
   };
 }
 
-test('the scope control names the kind of each segment on its face, with the name as a monospace identifier', async () => {
+// Cinder draws the caret as an svg inside the trigger; it is the only sign the trigger opens a menu.
+const hasCaret = (name: RegExp) =>
+  page.getByRole('button', { name }).element().querySelector('svg') !== null;
+
+test('the header names the namespace alone, as a monospace identifier, and says its kind only to assistive technology', async () => {
   await render_({}).mounted;
-  const connection = page.getByRole('button', { name: 'Connection: local' });
-  const namespace = page.getByRole('button', { name: 'Namespace: default' });
-  // The kind is visible text, not only an accessible name or a tooltip.
-  await expect.element(connection).toHaveTextContent('Connection local');
-  await expect.element(namespace).toHaveTextContent('Namespace default');
-  for (const [trigger, kind, name] of [
-    [connection, 'Connection', 'local'],
-    [namespace, 'Namespace', 'default'],
-  ] as const) {
-    const face = trigger.element();
-    const kindElement = [...face.querySelectorAll('span')].find(
-      (element) => element.textContent?.trim() === kind,
-    );
-    const nameElement = [...face.querySelectorAll('span')].find(
-      (element) => element.textContent?.trim() === name,
-    );
-    expect(kindElement, `the ${kind} kind is on the face`).toBeDefined();
-    expect(getComputedStyle(kindElement!).fontSize).not.toBe(
-      getComputedStyle(nameElement!).fontSize,
-    );
-    expect(getComputedStyle(nameElement!).fontFamily).toMatch(/mono/i);
-  }
+  const trigger = page.getByRole('button', { name: 'Namespace: default' });
+  await expect.element(trigger).toBeVisible();
+  // The face is the name and nothing else: no visible kind beside or above it.
+  expect(trigger.element().textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    'default',
+  );
+  const name = [...trigger.element().querySelectorAll('span')].find(
+    (element) => element.textContent?.trim() === 'default',
+  );
+  expect(getComputedStyle(name!).fontFamily).toMatch(/mono/i);
+  expect(hasCaret(/^Namespace:/)).toBe(true);
+  // The connection is chosen far less often, so it has no trigger of its own.
+  expect(page.getByRole('button', { name: /^Connection/ }).elements()).toEqual(
+    [],
+  );
 });
 
-test('the connection menu lists the profiles, disables an unavailable one with its reason, and reports a choice', async () => {
+test('the connection is the second group of the namespace menu: it lists the profiles, disables an unavailable one with its reason, and reports a choice', async () => {
   const chosen: string[] = [];
   await render_({ onChooseConnection: (id: string) => chosen.push(id) })
     .mounted;
@@ -119,6 +116,9 @@ test('the connection menu lists the profiles, disables an unavailable one with i
   await expect
     .poll(() => rows(menu))
     .toEqual(['local', 'staging', 'broken Unknown connection']);
+  await expect
+    .element(page.getByRole('menuitemradio', { name: 'local' }))
+    .toHaveAttribute('aria-checked', 'true');
   const broken = page.getByRole('menuitemradio', { name: 'broken' });
   await expect.element(broken).toHaveAttribute('aria-disabled', 'true');
   await expect
@@ -126,6 +126,15 @@ test('the connection menu lists the profiles, disables an unavailable one with i
     .toHaveAccessibleDescription('Unknown connection');
   await page.getByRole('menuitemradio', { name: 'staging' }).click();
   expect(chosen).toEqual(['staging']);
+});
+
+test('with one connection the menu offers no connection group, as there is nothing to switch to', async () => {
+  await render_({ profiles: profiles.slice(0, 1) }).mounted;
+  const menu = await openMenu('Namespace');
+  await expect.poll(() => rows(menu)).toEqual(['default', 'orders']);
+  expect(page.getByRole('group', { name: 'Connection' }).elements()).toEqual(
+    [],
+  );
 });
 
 test('choosing the current connection reports nothing', async () => {
@@ -159,32 +168,21 @@ test('the namespace menu keeps the current namespace choosable while the list lo
     .toEqual(['elsewhere', 'default', 'orders']);
 });
 
-// Cinder draws the caret as an svg inside the trigger; it is the only sign a segment opens a menu.
-const hasCaret = (name: RegExp) =>
-  page.getByRole('button', { name }).element().querySelector('svg') !== null;
-
-test('with nothing chosen the control reads as an invitation to choose a connection', async () => {
+test('with nothing chosen the header shows no scope, as the page itself is where a connection is chosen', async () => {
   await render_({ connectionId: undefined, namespace: undefined }).mounted;
-  const trigger = page.getByRole('button', { name: 'Connection: none chosen' });
-  await expect.element(trigger).toHaveTextContent('Connection Choose one');
-  expect(hasCaret(/^Connection:/)).toBe(true);
-  // No connection means no namespace list to offer, so the second segment is not drawn.
+  expect(page.getByRole('navigation', { name: 'Scope' }).elements()).toEqual(
+    [],
+  );
   expect(page.getByRole('button', { name: /^Namespace:/ }).elements()).toEqual(
     [],
   );
 });
 
-test('with a connection but no namespace the second segment invites a choice', async () => {
+test('with a connection but no namespace the trigger invites a choice', async () => {
   await render_({ namespace: undefined }).mounted;
   const trigger = page.getByRole('button', { name: 'Namespace: none chosen' });
-  await expect.element(trigger).toHaveTextContent('Namespace Choose one');
+  await expect.element(trigger).toHaveTextContent('Choose a namespace');
   await expect.element(trigger).toBeEnabled();
-  expect(hasCaret(/^Namespace:/)).toBe(true);
-});
-
-test('both segments carry a caret when both are chosen', async () => {
-  await render_({}).mounted;
-  expect(hasCaret(/^Connection:/)).toBe(true);
   expect(hasCaret(/^Namespace:/)).toBe(true);
 });
 

@@ -11,6 +11,10 @@ import { visit } from '../../support/navigation.ts';
 const viewports = [
   { width: 1280, height: 800, touch: false },
   { width: 390, height: 844, touch: true },
+  // The narrowest phones in use. At 100% text the mark, the scope and the menu button fit one row
+  // here too, so the scope never drops under the brand.
+  { width: 375, height: 812, touch: true },
+  { width: 320, height: 640, touch: true },
 ];
 
 async function centre(locator: Locator): Promise<number> {
@@ -37,17 +41,16 @@ for (const viewport of viewports) {
       const header = page.locator('header.top');
       const items = [
         header.locator('.brand'),
-        header.getByRole('button', { name: /^Connection:/ }),
         header.getByRole('button', { name: /^Namespace:/ }),
       ];
       if (viewport.touch) {
         items.push(header.getByRole('button', { name: 'Pages' }));
-        // Cinder draws a coarse-pointer control up to 40 px and extends its hit area to 44 px, so a
-        // press 21 px above or below the centre still lands on the control.
+        // A control under a finger reaches the 24 px touch minimum, so a press 11.5 px above or
+        // below its centre still lands on it.
         for (const item of items.slice(1)) {
           const box = await item.boundingBox();
           if (box === null) throw new Error('the control has no box');
-          for (const offset of [-21, 21]) {
+          for (const offset of [-11.5, 11.5]) {
             const reached = await item.evaluate(
               (element, point) =>
                 document
