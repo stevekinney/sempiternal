@@ -115,7 +115,7 @@ Decisions the owner made himself are not listed here. They are recorded in `plan
 
 ## Shell
 
-- **Each scope switcher shows its kind above its name.** "Connection" and "Namespace" sit in small muted type above the monospace name. At 390 the empty namespace switcher reads "Choose one" under its kind, because "Choose a namespace" no longer fits. The prototype shows no kinds, so this goes beyond it. Alternative: the kind beside the name on one line, which costs width at 390.
+- **Superseded (owner's decision, 2026-12-12: the connection is rarely switched and need not hold a place in the header, and the kinds can be screen-reader-only). Each scope switcher showed its kind above its name.** The header now has one scope trigger, named for the namespace as a monospace identifier, or "Choose a namespace" before one is chosen; its accessible name says "Namespace: …". Its menu lists the namespaces, then the connections as a second group when there is more than one. Before a connection is chosen the header shows no scope, since the Connections page is the chooser, and inside a namespace the page rail's "Namespaces in connection" row names the connection and leads back up to it. Alternative: a connection trigger of its own, which a person rarely uses and which costs width at 390.
 
 ## Payloads
 

@@ -175,7 +175,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const header = page.locator('header.top');
     const scopeLabels = await header
       .getByRole('navigation', { name: 'Scope' })
-      .locator('button .kind, button .label')
+      .locator('button .label')
       .evaluateAll((labels) =>
         labels.map((label) => {
           const button = label.closest('button');
@@ -192,11 +192,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
           return { text: label.textContent?.trim(), textFits };
         }),
       );
+    // The header names only the namespace; its kind is in the trigger's accessible name.
     expect(scopeLabels).toEqual([
-      { text: 'Connection', textFits: true },
-      { text: 'local', textFits: true },
-      { text: 'Namespace', textFits: true },
-      { text: 'Choose one', textFits: true },
+      { text: 'Choose a namespace', textFits: true },
     ]);
     await assertNoOverlap(page, { within: 'header.top' });
 

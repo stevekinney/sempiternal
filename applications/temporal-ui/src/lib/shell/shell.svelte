@@ -117,7 +117,7 @@
       <Button
         iconOnly
         variant="ghost"
-        size="lg"
+        size="sm"
         label={phoneNavigationLabel}
         aria-haspopup="dialog"
         aria-expanded={drawerOpen}
@@ -278,9 +278,9 @@
     line-height: 1;
     color: var(--cinder-text-default);
   }
-  /* Below 480px the brand and the menu button leave too little room for both scope segments in
-     full, so the wordmark steps aside and the mark alone stands for the brand. The word stays in
-     the page for assistive technology. */
+  /* Below 480px the brand and the menu button leave too little room for a long namespace, so the
+     wordmark steps aside and the mark alone stands for the brand. The word stays in the page for
+     assistive technology. */
   @media (max-width: 479px) {
     .wordmark {
       position: absolute;
@@ -291,9 +291,12 @@
       white-space: nowrap;
     }
   }
-  /* When the header has less room in text units, the scope gets a full row. The taller header
-     scrolls with the page so enlarged controls leave room for the content. */
-  @container app-shell (inline-size < 22.25rem) {
+  /* When the header has less room in text units, the scope gets a full row. The row holds the mark,
+     "Choose a namespace" and the menu button in 15rem at 100% text, and in less as text grows
+     because the mark does not scale, so the second row comes only with enlarged text: never at
+     320px and 100%, always at 320px and 200%. The taller header scrolls with the page so enlarged
+     controls leave room for the content. Keep this width equal to the scope switcher's. */
+  @container app-shell (inline-size < 15.5rem) {
     .top {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
