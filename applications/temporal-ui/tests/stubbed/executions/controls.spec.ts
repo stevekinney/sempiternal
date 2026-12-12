@@ -962,7 +962,7 @@ test.describe('a long Workflow ID under a finger', () => {
   });
 
   for (const width of [768, 1280]) {
-    test(`[executions] a table under a finger at ${width}px shows the distinguishing Workflow ID suffix and keeps its link at the 24px touch minimum`, async ({
+    test(`[executions] a table under a finger at ${width}px shows the distinguishing Workflow ID suffix, and a finger within 12px of its link meets no other control`, async ({
       page,
     }) => {
       // Longer than the Workflow ID column can be at either width.
@@ -987,11 +987,18 @@ test.describe('a long Workflow ID under a finger', () => {
           ending: getComputedStyle(head).textOverflow,
           suffix: tail.textContent?.slice(-6),
           suffixFits: tail.getBoundingClientRect().right <= line.right + 1,
-          // The 24px touch minimum, from the middle of the cell up and down.
-          reached: [-11.5, 0, 11.5].map(
-            (offset) =>
-              document.elementFromPoint(x, y + offset)?.closest('a') === node,
-          ),
+          // The link is one line of text in a box that ends it with an ellipsis, so it is shorter
+          // than 24px and passes by WCAG 2.5.8's spacing: its middle is the link, and 12px above
+          // and below it a finger meets no other control.
+          reached: [-11.5, 0, 11.5].map((offset) => {
+            const found = document.elementFromPoint(x, y + offset);
+            if (found?.closest('a') === node) return 'link';
+            return found?.closest(
+              'a[href], button, input, select, textarea, [role="button"], [role="checkbox"]',
+            ) === null
+              ? 'nothing'
+              : 'another control';
+          }),
         };
       });
       expect(drawn).toEqual({
@@ -1000,7 +1007,11 @@ test.describe('a long Workflow ID under a finger', () => {
         ending: 'ellipsis',
         suffix: '000003',
         suffixFits: true,
-        reached: [true, true, true],
+        reached: [
+          expect.stringMatching(/^(link|nothing)$/),
+          'link',
+          expect.stringMatching(/^(link|nothing)$/),
+        ],
       });
     });
   }

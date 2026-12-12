@@ -520,6 +520,7 @@ test('[workflow-chain] a trace that could not be read keeps the runs and says wh
       const reach = await page
         .getByRole('button', { name })
         .evaluate((element) => {
+          element.scrollIntoView({ block: 'center', behavior: 'instant' });
           const rectangle = element.getBoundingClientRect();
           const x = rectangle.left + rectangle.width / 2;
           const y = rectangle.top + rectangle.height / 2;

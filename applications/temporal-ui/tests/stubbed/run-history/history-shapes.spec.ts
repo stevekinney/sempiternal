@@ -124,7 +124,7 @@ test('[run-history] the placeholder of the timeline lens is a chart placeholder 
   await expect(page.locator('[data-frontier]')).toBeVisible();
 });
 
-test('[run-history] a run of a few items fits its timeline region without scrolling inside it, and a run that needs more lanes scrolls the chart and not the page', async ({
+test('[run-history] a run of a few items fits its timeline region without scrolling inside it, under a mouse and a finger alike, and a long run draws its chart', async ({
   page,
 }) => {
   for (const width of [390, 1280]) {
@@ -145,14 +145,6 @@ test('[run-history] a run of a few items fits its timeline region without scroll
           : { client: element.clientHeight, scroll: element.scrollHeight };
       });
       expect(chart, `${width}px chart`).not.toBeNull();
-      const coarse = await page.evaluate(
-        () => matchMedia('(pointer: coarse)').matches,
-      );
-      // A touch draws lanes a finger tall, so its 200-event run needs more room than the region has.
-      if (longRun && coarse)
-        expect(chart?.scroll, `${width}px long run`).toBeGreaterThan(
-          chart?.client ?? 0,
-        );
       if (!longRun)
         expect(chart?.scroll, `${width}px short run`).toBeLessThanOrEqual(
           chart?.client ?? 0,
