@@ -343,6 +343,24 @@ export function installApprovalOperations(
             'The decision was refused',
             'rejected',
           );
+        // History holds this exact command, but its outcome could not be read: it may have
+        // succeeded, so report an unknown outcome rather than a refusal.
+        if (
+          completed !== undefined ||
+          audit.some(
+            (entry) =>
+              entry.kind === 'decision-accepted' && entry.updateId === updateId,
+          )
+        )
+          throw new TemporalOperationError({
+            code: 'UNKNOWN_OUTCOME',
+            operationId: approvalOperations.decide.descriptor.id,
+            message:
+              'The Run recorded this decision, but its outcome could not be read. Inspect the approval before acting.',
+            retry: 'reconcile-first',
+            outcome: 'unknown',
+            correlation: { commandId: input.commandId, updateId },
+          });
         if (
           audit.some(
             (entry) =>

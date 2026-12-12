@@ -119,7 +119,7 @@ The validator refuses in this order. Each refusal is a non-retryable `Applicatio
 | `StaleRevision` | The revision differs from the open request. |
 | `ApprovalClosed` | Host only: the Run closed without a decision, by expiry, withdrawal, cancellation or another ending, and the command is new. |
 
-The handler settles a decision as soon as it is accepted, so no decision is ever pending. Retrying the same command, with the same content, returns the original receipt, also after the Run closes. The embedded server answers that retry from its own Update record. If a server refuses it as not found instead, the host reads the receipt from History.
+The handler settles a decision as soon as it is accepted, so no decision is ever pending. Retrying the same command, with the same content, returns the original receipt, also after the Run closes. The embedded server answers that retry from its own Update record. If a server refuses it as not found instead, the host reads the receipt from History. If History holds the command but its outcome cannot be decoded, the host reports `UNKNOWN_OUTCOME` with `reconcile-first`, not a refusal.
 
 The reviewer is the principal the host authenticated. A request without one is refused as `UNAUTHENTICATED` and `not-dispatched`. Local hosts use one fixed identity: the CLI's configured identity, the UI's local trust principal, or `embedded-mcp` on the CLI's MCP listener. On those hosts, every caller who can reach the operation decides as that identity.
 

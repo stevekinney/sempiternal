@@ -312,6 +312,66 @@ test('approval.decide answers an exact retry on a closed Run from its History', 
   );
 });
 
+test('approval.decide reports an unknown outcome when a recorded receipt cannot be read', async () => {
+  const closedRun = () => {
+    throw new TemporalOperationError({
+      code: 'NOT_FOUND',
+      operationId: workflowOperations.update.descriptor.id,
+      message: 'workflow execution already completed',
+      retry: 'do-not-retry',
+      outcome: 'rejected',
+    });
+  };
+  const content = {
+    approvalId: decideInput.approvalId,
+    revision: decideInput.revision,
+    actionDigest,
+    outcome: decideInput.outcome,
+    reviewer: 'alice',
+  };
+  const updateId = approvalUpdateId(
+    'command-1',
+    await approvalCommandDigest(content),
+  );
+  const unreadable = {
+    metadata: { encoding: Buffer.from('binary/unknown').toString('base64') },
+    data: Buffer.from('opaque').toString('base64'),
+  };
+  const result = await harness(closedRun, {
+    history: [
+      {
+        eventId: '9',
+        eventType: 41,
+        metadata: {},
+        type: 'workflow-execution-update-accepted',
+        attributes: {
+          acceptedRequest: {
+            meta: { updateId },
+            input: {
+              name: approvalMessageNames.decide,
+              args: { payloads: [unreadable] },
+            },
+          },
+        },
+      },
+      {
+        eventId: '10',
+        eventType: 43,
+        metadata: {},
+        type: 'workflow-execution-update-completed',
+        attributes: {
+          meta: { updateId },
+          outcome: { success: { payloads: [unreadable] } },
+        },
+      },
+    ],
+  }).execute(approvalOperations.decide.descriptor.id, decideInput);
+  assert.ok(!result.ok);
+  assert.equal(result.error.code, 'UNKNOWN_OUTCOME');
+  assert.equal(result.error.outcome, 'unknown');
+  assert.equal(result.error.retry, 'reconcile-first');
+});
+
 test('approval.decide refuses a request without a reviewer before dispatch', async () => {
   const { calls, execute } = harness(completed);
   const result = await execute(
