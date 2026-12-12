@@ -342,13 +342,22 @@
       display: none;
     }
   }
-  /* Six run sections do not fit one row on a phone with any padding that keeps a label off its
-     separator: with touch targets a failed run's tabs leave about 3px at 375px, and wider fonts use
-     it up. Phones show the sections in rows of three, so every link stays inside the strip. */
+  /* A phone has no room for five or six sections in one row once touch targets and wider fonts are
+     counted, and a strip that scrolls hides the last ones. So on a phone the tabs span the strip as
+     Cinder's `fullWidth` does and wrap three to a row; the last row's tabs share its width, so five
+     sections read 3 + 2 with no empty cell and six read 3 + 3. From 480px they keep one row. */
   @media (max-width: 479px) {
+    .frame :global(.cinder-segmented-control-container:has(> #run-tabs)) {
+      display: flex;
+      inline-size: calc(100% + 2 * var(--_cinder-segmented-control-ring-room));
+    }
     .frame :global(#run-tabs.cinder-segmented-control) {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      flex-wrap: wrap;
+      inline-size: 100%;
+      align-self: stretch;
+    }
+    .frame :global(#run-tabs .cinder-segmented-control-option) {
+      flex: 1 1 30%;
     }
   }
 </style>

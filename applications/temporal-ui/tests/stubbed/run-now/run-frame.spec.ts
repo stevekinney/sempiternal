@@ -324,7 +324,7 @@ test('[run-frame] the Failure tab is offered only to a run that closed with a fa
   await expect(page.locator('[data-run-failure]')).toBeVisible();
 });
 
-test('[run-frame] all tabs remain visible in rows of three on a phone and one row from 768px', async ({
+test('[run-frame] on a phone the tabs fill the strip in rows of three, and from 768px they keep one row', async ({
   page,
 }) => {
   for (const [name, scenario] of [
@@ -360,6 +360,27 @@ test('[run-frame] all tabs remain visible in rows of three on a phone and one ro
         new Set(rows.map((row) => row.top)).size,
         `${name} run at ${width}px: number of tab rows`,
       ).toBe(width < 480 ? 2 : 1);
+      if (width < 480) {
+        // Each row spans the strip: no empty cell and no unused width beside the tabs.
+        const spans = await page.evaluate(() => {
+          const frame = document.querySelector('[data-run-frame]');
+          const strip = document.querySelector('#run-tabs');
+          if (frame === null || strip === null) return [];
+          const right = frame.getBoundingClientRect().right;
+          const rows = new Map<number, number>();
+          for (const link of strip.querySelectorAll('a')) {
+            const box = link.getBoundingClientRect();
+            const top = Math.round(box.top);
+            rows.set(top, Math.max(rows.get(top) ?? 0, box.right));
+          }
+          return [...rows.values()].map((end) => right - end);
+        });
+        for (const gap of spans)
+          expect(
+            gap,
+            `${name} run at ${width}px: each row of tabs reaches the end of the strip`,
+          ).toBeLessThanOrEqual(4);
+      }
       expect(
         Math.max(...rows.map((row) => row.right)),
         `${name} run at ${width}px: inside the screen`,
