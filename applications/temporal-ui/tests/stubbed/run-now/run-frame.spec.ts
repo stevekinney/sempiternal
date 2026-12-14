@@ -647,6 +647,119 @@ test('[run-frame] a long workflow type wraps where its words meet, and its text 
   for (const start of starts.slice(1)) expect(start).toMatch(/[A-Z]/);
 });
 
+test('[run-frame] the status stands just after a long workflow type that wraps, never at the far edge of the room the title was given', async ({
+  page,
+}) => {
+  const workflowType =
+    'InvoiceReconciliationWorkflowForEuropeanTenantsWithLongName';
+  for (const width of [768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await openRun(page, { ...scenarios.open, workflowType });
+    await expect(
+      header(page).getByText('Running', { exact: true }),
+    ).toBeVisible();
+    const gap = await page.evaluate(() => {
+      const code = document.querySelector('.run-title code');
+      const status = document.querySelector(
+        '.run-title .cinder-page-header__status',
+      );
+      if (code === null || status === null) return null;
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const lines = [...range.getClientRects()].filter(
+        (rectangle) => rectangle.width > 0,
+      );
+      const tops = new Set(lines.map((rectangle) => Math.round(rectangle.top)));
+      return {
+        wraps: tops.size > 1,
+        gap:
+          status.getBoundingClientRect().left -
+          Math.max(...lines.map((rectangle) => rectangle.right)),
+      };
+    });
+    expect(gap?.wraps, `${width}px: the type wraps`).toBe(true);
+    // Cinder's gap between the title and its status is 12px; a little more is rounding.
+    expect(
+      gap?.gap,
+      `${width}px: the status follows the type`,
+    ).toBeLessThanOrEqual(16);
+    expect(
+      gap?.gap,
+      `${width}px: the status does not overlap the type`,
+    ).toBeGreaterThanOrEqual(0);
+  }
+});
+
+test('[run-frame] a long workflow type is shown whole on as many lines as it needs, never cut with an ellipsis', async ({
+  page,
+}) => {
+  const workflowType =
+    'InvoiceReconciliationWorkflowForEuropeanTenantsWithLongName';
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await openRun(page, { ...scenarios.open, workflowType });
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(title.locator('code')).toHaveText(workflowType);
+    const cut = await title.evaluate(
+      (heading) => heading.scrollHeight > heading.clientHeight + 1,
+    );
+    expect(cut, `${width}px: the type is not cut`).toBe(false);
+  }
+});
+
+test('[run-frame] a focused breadcrumb draws its whole ring, never cut by the trail it sits in', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await openRun(page, scenarios.open);
+  const trail = page.getByRole('navigation', { name: /breadcrumb/i });
+  const first = trail.getByRole('link').first();
+  await first.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(first).toBeFocused();
+  // The ring is a box-shadow spread around the link; each clipping ancestor cuts what reaches past
+  // its padding box and its overflow-clip-margin (which only `overflow: clip` honours).
+  const cuts = await first.evaluate((link) => {
+    // Each outset layer's last length is its spread; an inset layer is drawn inside the link.
+    const spread = Math.max(
+      0,
+      ...getComputedStyle(link)
+        .boxShadow.split(/,(?![^(]*\))/)
+        .filter((layer) => !layer.includes('inset'))
+        .map((layer) =>
+          Number([...layer.matchAll(/(-?[\d.]+)px/g)].at(-1)?.[1] ?? 0),
+        ),
+    );
+    const ring = link.getBoundingClientRect();
+    const found: string[] = [];
+    for (let box = link.parentElement; box; box = box.parentElement) {
+      const style = getComputedStyle(box);
+      if (style.overflowX === 'visible' && style.overflowY === 'visible')
+        continue;
+      const margin =
+        style.overflowX === 'clip' && style.overflowY === 'clip'
+          ? Number.parseFloat(style.overflowClipMargin) || 0
+          : 0;
+      const edge = box.getBoundingClientRect();
+      const reach = {
+        left: edge.left - margin - (ring.left - spread),
+        right: ring.right + spread - (edge.right + margin),
+        top: edge.top - margin - (ring.top - spread),
+        bottom: ring.bottom + spread - (edge.bottom + margin),
+      };
+      for (const [side, past] of Object.entries(reach))
+        if (past > 0.5)
+          found.push(
+            `${box.className} cuts ${past.toFixed(1)}px on the ${side}`,
+          );
+    }
+    return { spread, found };
+  });
+  expect(cuts.spread, 'the focused link draws a ring').toBeGreaterThan(0);
+  expect(cuts.found).toEqual([]);
+});
+
 test('[run-frame] while the run is being read the frame is already there: its title is a placeholder and its breadcrumbs and tabs are real', async ({
   page,
 }) => {

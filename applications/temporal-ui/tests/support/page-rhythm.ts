@@ -507,6 +507,22 @@ function findViolations(input: {
         if (label === null || !visible(label)) continue;
         // The description sits under what is right above it in its field: the label for a switch,
         // and the control (a select's box) for a field that draws its control before its helper.
+        // A wrapper drawn with `display: contents` (Cinder's input host) has no box of its own, so
+        // it stands for the boxes of what it holds; measured by its own empty box it was skipped,
+        // and the description was measured from the label above the input instead.
+        const boxOf = (element: Element): DOMRect => {
+          if (getComputedStyle(element).display !== 'contents')
+            return element.getBoundingClientRect();
+          const boxes = [...element.children]
+            .map(boxOf)
+            .filter((box) => box.width > 0 && box.height > 0);
+          if (boxes.length === 0) return element.getBoundingClientRect();
+          const top = Math.min(...boxes.map((box) => box.top));
+          const bottom = Math.max(...boxes.map((box) => box.bottom));
+          const left = Math.min(...boxes.map((box) => box.left));
+          const right = Math.max(...boxes.map((box) => box.right));
+          return new DOMRect(left, top, right - left, bottom - top);
+        };
         let above = description.previousElementSibling;
         // A live region drawn as a 1px box for assistive technology (a field's empty error, which a
         // number field draws between its control and its description) is not what is above it.
@@ -514,7 +530,7 @@ function findViolations(input: {
           above !== null &&
           above !== label &&
           (getComputedStyle(above).clip === 'rect(0px, 0px, 0px, 0px)' ||
-            above.getBoundingClientRect().height <= 1)
+            boxOf(above).height <= 1)
         )
           above = above.previousElementSibling;
         // A setting row (Cinder's SettingRow) draws its control in a column of its own beside the
@@ -523,13 +539,11 @@ function findViolations(input: {
         const inTextColumn = own.matches('.cinder-setting-row__field');
         const under = inTextColumn
           ? (label.closest('.cinder-form-field__label-row') ?? label)
-          : above !== null && above !== label && visible(above)
+          : above !== null && above !== label && boxOf(above).height > 1
             ? above
             : label;
         control = own;
-        gap =
-          description.getBoundingClientRect().top -
-          under.getBoundingClientRect().bottom;
+        gap = description.getBoundingClientRect().top - boxOf(under).bottom;
       } else {
         const previous = description.previousElementSibling;
         if (previous === null || !previous.matches(controlKinds)) continue;

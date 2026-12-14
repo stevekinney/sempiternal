@@ -168,10 +168,53 @@
   const headingParts = $derived(
     heading?.split(/(?<=[a-z0-9])(?=[A-Z])|(?<=[._\-/:])/) ?? [],
   );
+
+  // A title that wraps keeps a box as wide as the room it was given, not as wide as its longest
+  // line, so the status beside it stood at the room's far edge, up to 200px from the words. The
+  // frame measures the type's lines and gives the title the width of the longest, so the status
+  // sits just after it. It measures again when the header's room changes, when the type arrives,
+  // and when the fonts finish loading, since each moves where the lines break.
+  function fitTitleToItsLines(header: HTMLElement): () => void {
+    let disposed = false;
+    const measure = () => {
+      if (disposed) return;
+      header.style.removeProperty('--run-title-fit');
+      const code = header.querySelector('.run-title code');
+      if (code === null) return;
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const lines = [...range.getClientRects()].filter(
+        (rectangle) => rectangle.width > 0,
+      );
+      if (lines.length === 0) return;
+      const left = Math.min(...lines.map((rectangle) => rectangle.left));
+      const right = Math.max(...lines.map((rectangle) => rectangle.right));
+      header.style.setProperty(
+        '--run-title-fit',
+        `${Math.ceil(right - left) + 1}px`,
+      );
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    void document.fonts?.ready.then(measure);
+    measure();
+    return () => {
+      disposed = true;
+      observer.disconnect();
+      header.style.removeProperty('--run-title-fit');
+    };
+  }
 </script>
 
 <div class="frame" data-run-frame data-run-state={state?.phase}>
-  <div class="header" data-run-header>
+  <div
+    class="header"
+    data-run-header
+    {@attach (header) => {
+      void headingParts;
+      return fitTitleToItsLines(header);
+    }}
+  >
     <PageHeader
       headingLevel={1}
       class="run-title"
@@ -329,6 +372,17 @@
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-normal);
     line-height: var(--cinder-leading-snug);
+  }
+  /* The title is as wide as its longest line, which the frame measures, so the status beside it
+     follows the words rather than the room's far edge. The workflow type is the page's name and an
+     identifier, so it is shown whole on as many lines as it needs: Cinder ends a title at two lines
+     with an ellipsis and keeps the rest in a tooltip, which a finger cannot open, and a cut type
+     cannot be told from a neighbour that shares its start. */
+  :global(.run-title .cinder-page-header__title) {
+    max-inline-size: var(--run-title-fit, none);
+    display: block;
+    -webkit-line-clamp: none;
+    line-clamp: none;
   }
   /* The placeholder holds the title's line, so the header does not move when the type arrives. */
   .title-placeholder {

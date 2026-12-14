@@ -78,6 +78,21 @@ test('[harness] R3 fails on a description 12px under its control', async ({
   await expect(assertPageRhythm(browser, ['R3'])).rejects.toThrow(/not 0-8px/);
 });
 
+test('[harness] R3 measures a field description from the control inside a display-contents wrapper', async ({
+  page: browser,
+}) => {
+  // Cinder's input field holds its input in a host drawn with `display: contents`, which has no
+  // box of its own. The description sits under the input inside it, not under the label above.
+  const field = (margin: number) =>
+    page(
+      `<div class="cinder-form-field"><label class="cinder-form-field__label" style="display:block;height:20px">Name</label><div style="display:contents"><input style="display:block;height:30px;margin:0;box-sizing:border-box"></div><div class="cinder-form-field__description" style="margin-top:${margin}px">About it</div></div><p style="margin-top:40px">Next</p>`,
+    );
+  await browser.setContent(field(6));
+  await assertPageRhythm(browser, ['R3']);
+  await browser.setContent(field(12));
+  await expect(assertPageRhythm(browser, ['R3'])).rejects.toThrow(/not 0-8px/);
+});
+
 test('[harness] R3 measures a field description from its control, past a 1px empty live region', async ({
   page: browser,
 }) => {
