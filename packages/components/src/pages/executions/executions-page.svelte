@@ -291,9 +291,22 @@
     }),
   );
   // Use the results column's width, so the table and its bulk-selection control switch together.
-  const stackWidth = 640;
+  // The table stacks below 40rem of it (640px at 100% text), as every list's table does, so enlarged
+  // text stacks it instead of running it past the screen; the width is compared in pixels of the
+  // root's text size, read again whenever the column's width changes.
+  const stackWidthRem = 40;
   let resultsWidth = $state<number>();
-  const tableForm = $derived((resultsWidth ?? 0) >= stackWidth);
+  let rootTextSize = $state(16);
+  $effect(() => {
+    if (resultsWidth === undefined) return;
+    const size = Number.parseFloat(
+      getComputedStyle(document.documentElement).fontSize,
+    );
+    if (Number.isFinite(size) && size > 0) rootTextSize = size;
+  });
+  const tableForm = $derived(
+    (resultsWidth ?? 0) >= stackWidthRem * rootTextSize,
+  );
   const workflowIdTailLength = 12;
   // Stacked cards have no header row, so select-all is a line of the More menu while they are drawn.
   const columns = $derived<DataTableColumn[]>([
@@ -797,7 +810,7 @@
             bind:selectedRowIds={selected}
             rowSelectionLabel={(row) => `Select ${String(row.workflowId)}`}
             fit
-            stackBelow={`${stackWidth}px`}
+            stackBelow={`${stackWidthRem}rem`}
           >
             {#snippet cell(context: DataTableCellContext)}
               {@const row = context.row as unknown as ExecutionRow & {

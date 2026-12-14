@@ -598,13 +598,6 @@
   .rail :global(.cinder-section__title) {
     font-size: var(--cinder-text-lg);
   }
-  /* On a touch screen the copy button beside an identifier is a 44px target, like the buttons. */
-  @media (any-pointer: coarse) {
-    .rail :global(button) {
-      min-block-size: var(--cinder-touch-target-min, 2.75rem);
-      min-inline-size: var(--cinder-touch-target-min, 2.75rem);
-    }
-  }
   code,
   .runs :global(.cinder-timeline-item__title) {
     font-family: var(--cinder-font-mono);

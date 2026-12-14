@@ -84,7 +84,7 @@ A task is not `pnpm run dev`, because of how it is stopped: `pueue kill --signal
 
 **Portless.** Sign-in here is bound to literal loopback, so a named HTTPS origin would break it rather than help:
 
-- The application's OIDC callback must be `http://127.0.0.1:<port>/auth/sso/callback`; `applications/temporal-ui/src/lib/server/oidc/configuration.ts` rejects any other.
+- The application's OIDC callback is its `ORIGIN` followed by `/auth/sso/callback`. The command-line launcher sets `ORIGIN` to `http://127.0.0.1:<port>` unless `ui start --public-origin` names an HTTPS address, and `applications/temporal-ui/src/lib/server/oidc/configuration.ts` refuses plain HTTP on anything but a literal loopback address.
 - The command line's login listens for its redirect on `127.0.0.1` (`packages/web/src/operator-auth.ts`).
 - The session cookies have no `__Host-` prefix and are `secure` only over HTTPS.
 - The mutual TLS and service authentication fixtures issue their certificates for `IP:127.0.0.1` on each run.

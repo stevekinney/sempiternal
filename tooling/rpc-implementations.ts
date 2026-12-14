@@ -162,14 +162,14 @@ const fixtureOperations: Record<string, string> = {
   UnpauseWorkflowExecution: 'fixtures/temporal/workflow-lifecycle.ts',
   SignalWithStartWorkflowExecution: 'fixtures/temporal/workflow-lifecycle.ts',
   QueryWorkflow:
-    'fixtures/temporal/approval-assertions.ts, fixtures/temporal/workflow-stream-assertions.ts, fixtures/temporal/operator-diagnostics-parity.ts',
+    'fixtures/temporal/held-update-assertions.ts, fixtures/temporal/workflow-stream-assertions.ts, fixtures/temporal/operator-diagnostics-parity.ts',
   SignalWorkflowExecution:
-    'fixtures/temporal/workflow-assertions.ts, fixtures/temporal/approval-assertions.ts',
+    'fixtures/temporal/workflow-assertions.ts, fixtures/temporal/held-update-assertions.ts',
   UpdateWorkflowExecution:
-    'fixtures/temporal/approval-assertions.ts, fixtures/temporal/workflow-stream-assertions.ts',
-  ExecuteMultiOperation: 'fixtures/temporal/approval-assertions.ts',
+    'fixtures/temporal/held-update-assertions.ts, fixtures/temporal/workflow-stream-assertions.ts',
+  ExecuteMultiOperation: 'fixtures/temporal/held-update-assertions.ts',
   PollWorkflowExecutionUpdate:
-    'fixtures/temporal/approval-assertions.ts, fixtures/temporal/workflow-stream-assertions.ts',
+    'fixtures/temporal/held-update-assertions.ts, fixtures/temporal/workflow-stream-assertions.ts',
   ResetWorkflowExecution: 'fixtures/temporal/workflow-assertions.ts',
   DescribeTaskQueue:
     'fixtures/temporal/operational-assertions.ts, fixtures/temporal/fairness-assertions.ts, fixtures/temporal/worker-lifecycle-assertions.ts',

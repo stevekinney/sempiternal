@@ -13,7 +13,10 @@ import type {
   WorkflowExecution,
 } from 'sempiternal-web';
 import { interpretPayload } from 'sempiternal-web/codecs';
-import { approvalContract, projectApproval } from './approval-contract.ts';
+import {
+  heldUpdateContract,
+  projectHeldUpdate,
+} from './held-update-contract.ts';
 import { operationErrorMatches, until } from './environment.ts';
 import { fixtureTransport } from './workflow-assertions.ts';
 
@@ -41,7 +44,7 @@ function assertFailedUpdate(
   assert.equal(info.attributes.type, type);
 }
 
-export async function verifyApproval(options: {
+export async function verifyHeldUpdate(options: {
   environment: TestWorkflowEnvironment;
   namespace: string;
   prefix: string;
@@ -49,9 +52,9 @@ export async function verifyApproval(options: {
 }) {
   const { environment, namespace, prefix, workflowBundle } = options;
   const client = environment.client;
-  const taskQueue = `${prefix}-approval-tasks`;
+  const taskQueue = `${prefix}-held-update-tasks`;
   const operations = workflowOperations;
-  const messages = approvalContract.messages;
+  const messages = heldUpdateContract.messages;
   const createWorker = () =>
     Worker.create({
       connection: environment.nativeConnection,
@@ -60,7 +63,7 @@ export async function verifyApproval(options: {
       workflowBundle,
     });
   const transport = fixtureTransport(client, namespace);
-  const inspectDecision = async (execution: WorkflowExecution) => {
+  const inspectHeld = async (execution: WorkflowExecution) => {
     const response = await transport.execute(operations.query, {
       execution,
       name: messages.status.name,
@@ -68,24 +71,24 @@ export async function verifyApproval(options: {
     });
     return messages.status.output.parse(value(response.result));
   };
-  const approvalArguments = messages.decide.input.parse([
-    { version: 1, decision: 'approved' },
+  const holdArguments = messages.hold.input.parse([
+    { version: 1, choice: 'first' },
   ]);
   const update = {
     updateId: randomUUID(),
-    name: messages.decide.name,
-    arguments: application(approvalArguments),
+    name: messages.hold.name,
+    arguments: application(holdArguments),
   };
   const workflowStart = (suffix: string, expiresAt: number) => ({
     namespace,
     taskQueue,
-    workflowType: approvalContract.workflowType,
-    workflowId: `${prefix}-approval-${suffix}`,
+    workflowType: heldUpdateContract.workflowType,
+    workflowId: `${prefix}-held-update-${suffix}`,
     requestId: randomUUID(),
     executionTimeout: { seconds: '45', nanos: 0 },
     arguments: application([expiresAt]),
   });
-  const decisionStart = {
+  const heldStart = {
     ...workflowStart('restart', Date.now() + 35_000),
     conflictPolicy: 'fail' as const,
     update,
@@ -96,14 +99,14 @@ export async function verifyApproval(options: {
     operations.updateWithStart.descriptor.id,
   );
   await assert.rejects(
-    denied.execute(operations.updateWithStart, decisionStart),
+    denied.execute(operations.updateWithStart, heldStart),
     operationErrorMatches('FORBIDDEN', 'not-dispatched'),
   );
   const firstWorker = await createWorker();
   const accepted = await firstWorker.runUntil(async () => {
     const response = await transport.execute(
       operations.updateWithStart,
-      decisionStart,
+      heldStart,
     );
     assert.equal(response.start.disposition, 'started');
     assert.equal(response.update.stage, 'accepted');
@@ -111,21 +114,21 @@ export async function verifyApproval(options: {
     const execution = response.update.execution;
     assert.deepEqual(execution, response.start.execution);
     const reused = await transport.execute(operations.updateWithStart, {
-      ...decisionStart,
+      ...heldStart,
       requestId: randomUUID(),
       conflictPolicy: 'use-existing',
     });
     assert.equal(reused.start.disposition, 'reused');
     assert.deepEqual(reused.start.execution, execution);
     assert.equal(reused.update.updateId, response.update.updateId);
-    const observations = await inspectDecision(execution);
+    const observations = await inspectHeld(execution);
     assert.deepEqual(observations, {
       version: 1,
       pending: true,
     });
     const receivedAt = Date.now();
     assert.deepEqual(
-      projectApproval({
+      projectHeldUpdate({
         requested: execution,
         resolved: execution,
         evidence: [{ origin: 'application-query', execution, receivedAt }],
@@ -138,7 +141,7 @@ export async function verifyApproval(options: {
       ...update,
       execution,
       arguments: application(
-        messages.decide.input.parse([{ version: 1, decision: 'rejected' }]),
+        messages.hold.input.parse([{ version: 1, choice: 'second' }]),
       ),
     });
     assert.equal(duplicate.updateId, response.update.updateId);
@@ -150,14 +153,14 @@ export async function verifyApproval(options: {
       execution,
       updateId: randomUUID(),
     });
-    assertFailedUpdate(conflict, 'DecisionConflict');
+    assertFailedUpdate(conflict, 'HoldConflict');
     const malformed = await transport.execute(operations.update, {
       ...update,
       execution,
       updateId: randomUUID(),
-      arguments: application([{ version: 0, decision: 'approved' }]),
+      arguments: application([{ version: 0, choice: 'first' }]),
     });
-    assertFailedUpdate(malformed, 'InvalidDecision');
+    assertFailedUpdate(malformed, 'InvalidHold');
     return response.update;
   });
   assert.equal(firstWorker.getStatus().runState, 'STOPPED');
@@ -189,7 +192,7 @@ export async function verifyApproval(options: {
   const replacement = await createWorker();
   return replacement.runUntil(async () => {
     const completed = await until(
-      'accepted approval completes after Worker restart',
+      'held Update completes after Worker restart',
       (signal) =>
         reconnect.execute(
           operations.pollUpdate,
@@ -202,8 +205,8 @@ export async function verifyApproval(options: {
       completed.stage === 'completed' && completed.outcome.type === 'success',
     );
     assert.equal(
-      messages.decide.output.parse(value(completed.outcome.payloads)),
-      'approved',
+      messages.hold.output.parse(value(completed.outcome.payloads)),
+      'first',
     );
     const workflow = client.workflow.getHandle(
       accepted.execution.workflowId,
@@ -211,16 +214,16 @@ export async function verifyApproval(options: {
     );
     assert.equal(
       await workflow.getUpdateHandle(accepted.updateId).result(),
-      'approved',
+      'first',
     );
-    assert.equal(await workflow.result(), 'approved');
+    assert.equal(await workflow.result(), 'first');
     // Temporal deduplicates by Update ID alone. A resend to the closed Run
-    // returns the stored outcome even though its decision differs.
+    // returns the stored outcome even though its choice differs.
     const resent = await transport.execute(operations.update, {
       ...update,
       execution: accepted.execution,
       arguments: application(
-        messages.decide.input.parse([{ version: 1, decision: 'rejected' }]),
+        messages.hold.input.parse([{ version: 1, choice: 'second' }]),
       ),
     });
     assert.equal(resent.updateId, accepted.updateId);
@@ -228,8 +231,8 @@ export async function verifyApproval(options: {
       resent.stage === 'completed' && resent.outcome.type === 'success',
     );
     assert.equal(
-      messages.decide.output.parse(value(resent.outcome.payloads)),
-      'approved',
+      messages.hold.output.parse(value(resent.outcome.payloads)),
+      'first',
     );
     const history = await workflow.fetchHistory();
     const event = proto.temporal.api.enums.v1.EventType;
@@ -261,9 +264,9 @@ export async function verifyApproval(options: {
         updateId: randomUUID(),
         execution: expired,
       }),
-      'ExpiredDecision',
+      'ExpiredHold',
     );
-    assert.deepEqual(await inspectDecision(expired), {
+    assert.deepEqual(await inspectHeld(expired), {
       version: 1,
       pending: false,
     });
@@ -290,7 +293,7 @@ export async function verifyApproval(options: {
       arguments: application(messages.withdraw.input.parse([])),
     });
     const failed = await until(
-      'accepted decision fails in its handler',
+      'held Update fails in its handler',
       (signal) =>
         reconnect.execute(
           operations.pollUpdate,
@@ -303,7 +306,7 @@ export async function verifyApproval(options: {
         ),
       (update) => update.stage === 'completed',
     );
-    assertFailedUpdate(failed, 'DecisionWithdrawn');
+    assertFailedUpdate(failed, 'HoldWithdrawn');
     const withdrawnWorkflow = client.workflow.getHandle(
       withdrawn.workflowId,
       withdrawn.runId,
@@ -317,9 +320,9 @@ export async function verifyApproval(options: {
           event.EVENT_TYPE_WORKFLOW_EXECUTION_UPDATE_COMPLETED,
       )?.workflowExecutionUpdateCompletedEventAttributes?.outcome?.failure
         ?.applicationFailureInfo?.type,
-      'DecisionWithdrawn',
+      'HoldWithdrawn',
     );
-    // Replay both closed histories against the same bundle: the decision,
+    // Replay both closed histories against the same bundle: the held Update,
     // its Worker restart, and the withdrawn handler failure stay deterministic.
     const replayed = [];
     for (const [workflowId, recorded] of [
@@ -327,7 +330,7 @@ export async function verifyApproval(options: {
       [withdrawn.workflowId, withdrawnHistory],
     ] as const) {
       await Worker.runReplayHistory(
-        { workflowBundle, replayName: `${prefix}-approval-replay` },
+        { workflowBundle, replayName: `${prefix}-held-update-replay` },
         recorded,
         workflowId,
       );
@@ -339,7 +342,7 @@ export async function verifyApproval(options: {
       expired,
       withdrawn,
       replayed,
-      protocolVersion: approvalContract.protocolVersion,
+      protocolVersion: heldUpdateContract.protocolVersion,
       workerRestarted: true,
     };
   });

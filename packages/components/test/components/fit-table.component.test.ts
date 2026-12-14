@@ -211,7 +211,7 @@ test('while a review is open a long identifier wraps in a fill column and stays 
     rows: [{ id: 'one', name: longName, queue: 'orders' }],
     reviewId: 'one',
   });
-  // Wider than the 400px a table under review stacks at, narrower than the name on one line.
+  // Wider than the 25rem (400px) a table under review stacks at, narrower than the name on one line.
   const wrapper = screen.container.querySelector('.fit') as HTMLElement;
   wrapper.style.inlineSize = '480px';
   const value = (cell: string) =>

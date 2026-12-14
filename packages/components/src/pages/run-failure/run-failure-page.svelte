@@ -519,23 +519,6 @@
     display: grid;
     gap: var(--cinder-space-1);
   }
-  /* On a touch screen a link's hit area is 44px, so each row is that tall and the areas touch
-     without overlapping: the 44px is the rhythm. */
-  @media (pointer: coarse) {
-    .events {
-      gap: 0;
-    }
-    /* The link is a row of its own, 44px tall, with its note under it, so the link's hit area
-       never reaches into the row above or below. */
-    .events li {
-      display: grid;
-      justify-items: start;
-      gap: 0;
-    }
-    .event {
-      min-block-size: 44px;
-    }
-  }
   .note {
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);

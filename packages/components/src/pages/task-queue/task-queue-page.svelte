@@ -519,7 +519,7 @@
      shell's sidebar takes 310px from the column at 900px and wider, and the rail takes more from
      1101px, so a column as narrow as a phone's sits on a 1200px screen. The column is the container,
      and each block's height changes at the width where the loaded block's content wraps: the four
-     figures need 623px, the pollers table stacks below 640px (Cinder's own width for it), and the
+     figures need 623px, the pollers table stacks below 40rem (FitTable's width for it, 640px at 100% text), and the
      telemetry's controls and the diagnosis's fields wrap at the widths below. */
   .hold-content {
     container: queue-content / inline-size;
@@ -592,13 +592,13 @@
       block-size: 146px;
     }
   }
-  @container queue-content (width < 640px) {
+  @container queue-content (width < 40rem) {
     .hold-poller .hold-term {
       grid-template-columns: 6.5rem minmax(0, 1fr);
       align-items: center;
     }
   }
-  @container queue-content (min-width: 640px) {
+  @container queue-content (min-width: 40rem) {
     .hold-pollers {
       block-size: 212px;
     }
@@ -610,35 +610,6 @@
   @container queue-content (min-width: 817px) {
     .hold-section-0 {
       block-size: 94px;
-    }
-  }
-  /* Under a touch the controls of each section are a finger tall, and a stacked poller's links with them. */
-  @media (pointer: coarse) {
-    @container queue-content (width < 640px) {
-      .hold-pollers {
-        block-size: 344px;
-      }
-    }
-    .hold-section-1 {
-      block-size: 303px;
-    }
-    .hold-section-2 {
-      block-size: 231px;
-    }
-    @container queue-content (min-width: 383px) {
-      .hold-section-2 {
-        block-size: 211px;
-      }
-    }
-    @container queue-content (min-width: 463px) {
-      .hold-section-1 {
-        block-size: 283px;
-      }
-    }
-    @container queue-content (min-width: 527px) {
-      .hold-section-1 {
-        block-size: 201px;
-      }
     }
   }
 </style>

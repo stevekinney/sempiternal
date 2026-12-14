@@ -244,11 +244,4 @@
   code {
     font-family: var(--cinder-font-mono);
   }
-  @media (pointer: coarse) {
-    :global(a.pinned) {
-      display: inline-flex;
-      align-items: center;
-      min-block-size: 44px;
-    }
-  }
 </style>

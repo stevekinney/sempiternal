@@ -698,13 +698,6 @@
     justify-content: flex-end;
     inline-size: 100%;
   }
-  /* A button's 44px touch region reaches past its face, so stacked buttons on a touch screen sit far
-     enough apart that no two regions overlap. */
-  @media (pointer: coarse) {
-    .actions {
-      row-gap: var(--cinder-space-5);
-    }
-  }
   @media (max-width: 22rem) {
     .actions {
       /* Stack in reading order so Tab follows the same path as the eye. */

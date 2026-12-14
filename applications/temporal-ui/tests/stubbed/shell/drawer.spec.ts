@@ -12,7 +12,7 @@ test.describe('390 px', () => {
     isMobile: true,
   });
 
-  test('[shell] the open drawer is titled, closes with its own button, and keeps 44 px rows', async ({
+  test('[shell] the open drawer is titled, closes with its own button, and keeps rows at the 24 px touch minimum', async ({
     page,
   }) => {
     // Namespace settings is built, so the page reads what it reads, and this stub answers it.
@@ -29,7 +29,7 @@ test.describe('390 px', () => {
     const dialog = await drawer.boundingBox();
     expect(dialog?.x).toBe(0);
     expect(dialog?.height).toBe(844);
-    // Every row is a 44 px touch target, and the rows of the group are evenly spaced. The first
+    // Every row reaches the 24 px touch minimum, and the rows of the group are evenly spaced. The first
     // link is the way back up, in a row of its own above the group's heading.
     const rows = await drawer.getByRole('link').evaluateAll((links) =>
       links.slice(1).map((link) => {
@@ -37,7 +37,7 @@ test.describe('390 px', () => {
         return { top: box.top, height: box.height };
       }),
     );
-    for (const row of rows) expect(row.height).toBeGreaterThanOrEqual(44);
+    for (const row of rows) expect(row.height).toBeGreaterThanOrEqual(24);
     const pitches = rows
       .slice(1)
       .map((row, index) => row.top - (rows[index]?.top ?? 0));

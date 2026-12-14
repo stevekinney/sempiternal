@@ -80,18 +80,18 @@ export async function verifyApplicationManifestParity(
     read(await web(discovery, { namespace })),
   );
   assert.equal(manifest.provenance, 'project-declared');
-  assert.equal(manifest.revision, 'approval-fixture-v1');
+  assert.equal(manifest.revision, 'held-update-fixture-v1');
   const [declaration] = manifest.workflows;
-  assert.equal(declaration?.workflowType, 'approvalWorkflow');
+  assert.equal(declaration?.workflowType, 'heldUpdateWorkflow');
   assert.ok(declaration && !Object.hasOwn(declaration, 'description'));
   assert.deepEqual(declaration?.taskQueues, [taskQueue]);
   assert.deepEqual(
     declaration?.messages.map(({ name, kind }) => [kind, name]),
     [
-      ['query', 'decision'],
-      ['update', 'decide'],
-      ['signal', 'allowDecision'],
-      ['signal', 'withdrawDecision'],
+      ['query', 'heldState'],
+      ['update', 'hold'],
+      ['signal', 'releaseHold'],
+      ['signal', 'withdrawHold'],
     ],
   );
   assert.ok(declaration?.resultSchema);
@@ -99,7 +99,7 @@ export async function verifyApplicationManifestParity(
   const start = {
     namespace,
     taskQueue,
-    workflowType: 'approvalWorkflow',
+    workflowType: 'heldUpdateWorkflow',
     workflowId: `${prefix}-manifest`,
     requestId: randomUUID(),
     arguments: application(['invalid expiry']),
@@ -126,7 +126,7 @@ export async function verifyApplicationManifestParity(
         ...start,
         requestId: randomUUID(),
         arguments: application([Date.now() + 300_000]),
-        signalName: 'allowDecision',
+        signalName: 'releaseHold',
         signalArguments: application(['extra']),
       }),
     ),
@@ -139,9 +139,9 @@ export async function verifyApplicationManifestParity(
         requestId: randomUUID(),
         arguments: application([Date.now() + 300_000]),
         update: {
-          name: 'decide',
+          name: 'hold',
           updateId: randomUUID(),
-          arguments: application([{ version: 0, decision: 'approved' }]),
+          arguments: application([{ version: 0, choice: 'first' }]),
         },
       }),
     ),
@@ -156,7 +156,7 @@ export async function verifyApplicationManifestParity(
       }),
     ),
   );
-  const query = { execution, name: 'decision', arguments: application([]) };
+  const query = { execution, name: 'heldState', arguments: application([]) };
   const before = workflowOperations.query.output.parse(
     read(await web('workflow.query', query)),
   );
@@ -190,9 +190,9 @@ export async function verifyApplicationManifestParity(
       rejection(
         await invoke('workflow.update', {
           execution,
-          name: 'decide',
+          name: 'hold',
           updateId: randomUUID(),
-          arguments: application([{ version: 0, decision: 'approved' }]),
+          arguments: application([{ version: 0, choice: 'first' }]),
         }),
       ),
       invalid,
@@ -201,7 +201,7 @@ export async function verifyApplicationManifestParity(
       rejection(
         await invoke('workflow.signal', {
           execution,
-          name: 'allowDecision',
+          name: 'releaseHold',
           requestId: randomUUID(),
           arguments: application(['extra']),
         }),
@@ -249,7 +249,7 @@ export async function verifyApplicationManifestParity(
     await verifySvelteApplicationManifest(transport, execution),
     {
       manifest,
-      decision: before,
+      state: before,
       rejection: invalid,
     },
   );
@@ -270,10 +270,10 @@ export async function verifyApplicationManifestParity(
   const updateId = randomUUID();
   const updateInput = {
     execution,
-    name: 'decide',
+    name: 'hold',
     updateId,
     waitFor: 'accepted',
-    arguments: application([{ version: 1, decision: 'approved' }]),
+    arguments: application([{ version: 1, choice: 'first' }]),
   };
   const update = workflowOperations.update.output.parse(
     read(await tool('workflow.update', updateInput)),
@@ -282,7 +282,7 @@ export async function verifyApplicationManifestParity(
   read(
     await web('workflow.signal', {
       execution,
-      name: 'allowDecision',
+      name: 'releaseHold',
       requestId: randomUUID(),
       arguments: application([]),
     }),
@@ -291,7 +291,7 @@ export async function verifyApplicationManifestParity(
     await client.workflow
       .getHandle(execution.workflowId, execution.runId)
       .result(),
-    'approved',
+    'first',
   );
   const recovery = {
     receipt: { operation: 'workflow.update' as const, execution, updateId },

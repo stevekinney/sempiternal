@@ -6,8 +6,8 @@ import {
 } from '@temporalio/workflow';
 
 export {
-  approvalWorkflow,
   echoWorkflow,
+  heldUpdateWorkflow,
   manyHistoryEvents,
   probeWorkflow,
 } from '../workflows.ts';

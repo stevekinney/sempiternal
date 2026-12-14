@@ -24,7 +24,7 @@ import {
 } from './agent-evaluation-client.ts';
 import type { EvaluationDenial } from './agent-evaluation-client.ts';
 import { grpcResponseLoss } from './parity-transports.ts';
-import type { ApprovalUpdateTask } from './approval-update-evaluation.ts';
+import type { HeldUpdateTask } from './held-update-evaluation.ts';
 import type { EncodedInputTask } from './encoded-input-evaluation.ts';
 import type { DiagnosticTask } from './diagnostic-evaluations.ts';
 import type { ConnectionDiagnosticTask } from './connection-evaluations.ts';
@@ -43,7 +43,7 @@ export type Task = {
 } & (
   | { id: 'diagnoseStuckRun'; execution: WorkflowExecution }
   | ({ id: 'recoverLostStart' } & Receipt)
-  | ApprovalUpdateTask
+  | HeldUpdateTask
   | EncodedInputTask
   | ReplayDivergenceTask
   | DiagnosticTask

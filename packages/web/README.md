@@ -64,21 +64,25 @@ Install the local archive with `pnpm add ./sempiternal-web-0.1.0.tgz`. Install `
 Use the same `defineWorkflowMessages` contract your application uses for the Worker and client. Supply that contract, the Workflow Start argument tuple schema, and its declared Task Queues and namespace to `defineApplicationManifest`. An optional result schema describes the Workflow return value.
 
 ```ts
-import { defineApplicationManifest } from 'sempiternal-web';
+import {
+  approvalRequestSchema,
+  approvalStatusSchema,
+  approvalWorkflowMessages,
+  defineApplicationManifest,
+} from 'sempiternal-web';
 import { z } from 'zod';
-import { approvalContract } from './approval-contract.js';
 
 export const applicationManifest = defineApplicationManifest({
   version: 1,
-  revision: 'approval-v1',
+  revision: 'deployment-approval-v1',
   source: 'my-project',
   workflows: [
     {
       namespace: 'default',
       taskQueues: ['approvals'],
-      start: z.tuple([z.number().int().positive()]),
-      result: z.enum(['approved', 'rejected', 'withdrawn']),
-      contract: approvalContract,
+      start: z.tuple([approvalRequestSchema]),
+      result: approvalStatusSchema,
+      contract: approvalWorkflowMessages('deploymentApproval'),
     },
   ],
 });
@@ -117,6 +121,14 @@ Call `transport.execute(workflowExplainOperation, { execution })` with an exact 
 Read `events` for selected History transitions and failure or timeout types, and `blocking.work` for pending Workflow Tasks, Activities, child Workflows, Nexus operations, and timers. Describe supplies current Activity attempts. The report cites the Event ID when available and says when the available evidence leaves the blocker unknown. Payloads, failure messages, and raw server observations stay out of the report.
 
 The History sample reads at most four pages of 100 events in forward order. A partial sample identifies the limit, gap, or read failure. Timer findings require a complete sample. Describe, History, and Task Queue observations carry separate receipt times. Backlog is approximate, and recent poller counts describe the queue when sampled. These observations cannot establish historical saturation or prove which application condition a Workflow awaits.
+
+### `approvalOperations`
+
+Use `decide` to record one reviewer's decision on a durable approval request, and `inspect` to read the request's state with an audit trail from History. A Workflow opens the request with `openApproval` from `sempiternal-web/approval/workflow`. `createTemporalOperator` installs both operations, so the CLI and MCP expose them as `approval decide` and `approval inspect`.
+
+`decide` takes `approvalDecideInputSchema`. It records the authenticated principal as the reviewer and sends the Update `approvalMessageNames.decide` with an Update ID from `approvalUpdateId`. That ID joins the caller's command ID to `approvalCommandDigest` of the `ApprovalCommandContent`. Retrying the same command returns the original `ApprovalReceipt`. A refusal reports one of `approvalFailureTypes` in `details.failureType`. `inspect` returns an `ApprovalInspection`, described by `approvalInspectionSchema`, whose audit entries follow `approvalAuditEntrySchema` and `ApprovalAuditEntry`.
+
+Hash an action with `approvalActionDigest` before opening the request, so a decision is bound to the exact operation, target, version and parameters. `approvalWorkflowMessages` declares the protocol's messages for an application manifest, given the Workflow type. The shared protocol exports are `approvalProtocolVersion`, `approvalMessageNames`, `approvalMessages`, `approvalFailureTypes`, `ApprovalFailureType`, `approvalUpdateId`, `approvalCommandId`, `canonicalJson`, `approvalDigestSchema`, `approvalOutcomeSchema`, `approvalActionSchema`, `ApprovalAction`, `approvalActionBindingSchema`, `ApprovalActionBinding`, `approvalRequestSchema`, `ApprovalRequest`, `approvalDecisionSchema`, `ApprovalDecision`, `approvalReceiptSchema`, `ApprovalReceipt`, `approvalStatusSchema`, `ApprovalStatus`, `approvalStateSchema`, `ApprovalState`. The [native approval contract](../../documentation/native-approval-contract.md#approval-protocol) lists the failure types and what each guarantees.
 
 ### `workflowObservationOperations`
 
@@ -367,6 +379,16 @@ export function readWorkflowPage(
 
 `decode` requests a scoped server projection. `download` explicitly fetches an external payload reference after host authorization. Rendering or decoding a stored reference leaves the external object untouched.
 
+## `sempiternal-web/approval/workflow`
+
+Import this entry point only from Workflow code. It depends on `@temporalio/workflow`, an optional peer dependency, and `zod`.
+
+| Export | Contract |
+| --- | --- |
+| `openApproval` | Register the approval state Query and decide Update for one request, and return an `ApprovalController`. The controller exposes the current `state`, a `settled` promise, `revise(next)` for a new revision and `withdraw(reason)`. A timer expires the request at `expiresAt`, and Workflow cancellation closes it. |
+| `ApprovalSettlement` | How the request settled: `decided` with its receipt, `expired`, or `canceled` with a reason and whether the Workflow itself was canceled. |
+| `approvalProtocolVersion`, `approvalMessageNames`, `approvalMessages`, `approvalFailureTypes`, `ApprovalFailureType`, `approvalUpdateId`, `approvalCommandId`, `canonicalJson`, `approvalDigestSchema`, `approvalOutcomeSchema`, `approvalActionSchema`, `ApprovalAction`, `approvalActionBindingSchema`, `ApprovalActionBinding`, `approvalRequestSchema`, `ApprovalRequest`, `approvalDecisionSchema`, `ApprovalDecision`, `approvalReceiptSchema`, `ApprovalReceipt`, `approvalStatusSchema`, `ApprovalStatus`, `approvalStateSchema`, `ApprovalState` | The shared protocol, also exported from `sempiternal-web`. |
+
 ## `sempiternal-web/server`
 
 | Export | Contract |
@@ -375,6 +397,8 @@ export function readWorkflowPage(
 | `lazyTemporalConnection`, `connectTemporalConnection` | Create a lazy or connected Node SDK `Connection` that also works over TLS to an IP-literal address on Node.js 26. Node.js 26 rejects an IP address as the TLS ServerName, so these connections send the reserved name `ip-address.invalid` and verify the certificate against the IP address. Other connections pass to the SDK unchanged. |
 | `Access`, `AuthorizationCheck`, `RequestContext`, `createAuthorizationScopes` | Derive the trusted principal, grant or deny actions against resource references, and create or revoke opaque session scope identifiers. |
 | `createSessionRefresh` | Coalesce a host-supplied refresh callback per session. Use `current`, `replace`, `refresh`, and `logout` to own the state and invalidate previous sessions with `onReplace`. |
+| `installApprovalOperations`, `ApprovalOperationOptions`, `ApproverCheck` | Install `approval.decide` and `approval.inspect` over an executor. `createTemporalOperator` does so with its `approvals` option, whose `approvers(check)` callback can refuse a principal before dispatch. |
+| `approvalAuditFromHistory`, `createApprovalPayloadDecoder`, `ApprovalPayloadDecoder` | Project approval audit entries from one Run's History events, decoding payloads through a data converter's codecs and payload converter. |
 | `installWorkerDiagnosis` | Wrap installed operations so that each one with `requiresWorker` reports the task queue's recent pollers when it times out. It holds back up to a quarter of the deadline, at most 2 seconds, for the diagnosis. `createTemporalOperator` applies it. |
 | `TaskQueueTelemetry` | Supply optional named, timestamped, per-queue metrics through the `taskQueueTelemetry` option of `createTemporalOperator`. |
 | `WorkerFleetAdapter` | Resolve an exact queue to a host-owned fleet and atomically apply a reviewed replica count. Enable with `createTemporalOperator`'s `workerFleet` option. |

@@ -1515,16 +1515,18 @@
       "shipped": true,
       "kitPage": true,
       "notes": {
-        "reads": ["workflow.search", "workflow.query"],
+        "reads": ["workflow.search", "approval.inspect"],
         "live": ["workflow-stream.poll"],
-        "commands": ["workflow.update"],
+        "commands": ["approval.decide"],
         "states": [
           "A decision another person made first",
+          "A request revised after it was shown",
           "A workflow type with no registered contract, which has no domain view"
         ]
       },
       "states": [
         "A decision another person made first",
+        "A request revised after it was shown",
         "A workflow type with no registered contract, which has no domain view"
       ],
       "codedStates": [

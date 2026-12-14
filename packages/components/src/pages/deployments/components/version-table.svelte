@@ -149,11 +149,4 @@
   .muted {
     color: var(--cinder-text-muted);
   }
-  @media (pointer: coarse) {
-    :global(a.pinned) {
-      display: inline-flex;
-      align-items: center;
-      min-block-size: 44px;
-    }
-  }
 </style>

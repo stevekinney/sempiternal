@@ -1,10 +1,12 @@
 <script lang="ts">
-  // The decisions waiting on one workflow type, from its registered contract. The type comes from
-  // the address; the contract names a query that reports each run's decision and its version, and
-  // the update that decides it against that version. The head of the queue carries the decision,
-  // the rest are listed under it, and the closed runs are the decided ones. The view follows the head run's
-  // stream and reads the lists again whenever it speaks, so a decision someone else made shows up
-  // without a reload. A workflow type with no registered contract has no domain view.
+  // The decisions waiting on one workflow type, from its registered approval contract. The type
+  // comes from the address. Each run holds one approval request, which `approval.inspect` reads; the
+  // head of the queue carries the decision, the rest are listed under it, and the requests that
+  // settled (decided, expired or canceled) are listed apart, with who decided as the receipt
+  // records. A decision is sent with `approval.decide`, bound to the request's revision and action
+  // digest, under one command ID per intent, so sending it again after an unknown outcome records it
+  // at most once. The view follows the head run's stream and reads the lists again whenever it
+  // speaks. A workflow type with no registered contract has no domain view.
   import {
     Badge,
     Button,
@@ -39,19 +41,14 @@
   import { contractOf, noManifestCodes, type Outcome } from './lib/contract.js';
   import {
     ageText,
-    decisionArguments,
-    itemOf,
-    noArguments,
+    auditLine,
     outcomeWord,
     stampText,
     typeQuery,
+    wireOutcome,
     type DomainItem,
   } from './lib/domain-items.js';
-  import {
-    describeApplication,
-    queryWorkflow,
-    updateWorkflow,
-  } from './operations.js';
+  import { decideApproval, describeApplication } from './operations.js';
   import { createDomainItems } from './resources/domain-items.svelte.js';
 
   let {
@@ -97,7 +94,7 @@
     transport,
     namespace: () => namespace,
     workflowType: () => workflowType,
-    query: () => contract?.query,
+    registered: () => contract !== undefined,
   });
   $effect(() => {
     if (contract === undefined || namespace === undefined) return;
@@ -117,9 +114,10 @@
   const decided = $derived(ready?.decided ?? []);
   /** The head of the queue: the readable item that has waited longest. */
   const waitingAll = $derived(ready?.waiting ?? []);
+  // The head is the oldest request that can be decided. When none can be read, the oldest waiting
+  // run still heads the queue, so the page says it waits rather than that nothing does.
   const head = $derived(
-    waitingAll.find((item) => item.readable && !item.pending) ??
-      waitingAll.find((item) => item.readable),
+    waitingAll.find((item) => item.binding !== undefined) ?? waitingAll[0],
   );
   const next = $derived(waitingAll.filter((item) => item !== head));
 
@@ -165,42 +163,64 @@
     return () => controller.abort();
   });
 
-  // What `connection.capabilities` reports for a decision, fixed when the first head is known.
-  let proposed: { key: string; input: unknown } | undefined;
-  const messageInput = (item: DomainItem, outcome: Outcome, version: number) =>
-    contract === undefined
+  // One command ID per intent: the same run, revision and outcome reuse it, so a decision sent
+  // again after a timeout or an unknown outcome is the same command and is recorded at most once.
+  const commandIds = new Map<string, string>();
+  const commandFor = (item: DomainItem, outcome: Outcome) => {
+    const key = JSON.stringify([
+      item.runId,
+      item.binding?.revision,
+      item.binding?.actionDigest,
+      outcome,
+    ]);
+    let commandId = commandIds.get(key);
+    if (commandId === undefined) {
+      commandId = crypto.randomUUID();
+      commandIds.set(key, commandId);
+    }
+    return commandId;
+  };
+  const decisionInput = (item: DomainItem, outcome: Outcome) =>
+    item.binding === undefined
       ? undefined
       : {
           execution: item.execution,
-          updateId: crypto.randomUUID(),
-          name: contract.decide,
-          arguments: decisionArguments(version, outcome),
-          waitFor: 'accepted' as const,
+          ...item.binding,
+          outcome: wireOutcome(outcome),
+          commandId: commandFor(item, outcome),
         };
+
+  // What `connection.capabilities` reports for a decision, fixed when the first head is known.
+  let proposed: { key: string; input: unknown } | undefined;
   const capabilities = createCapabilityResource({
     transport,
     scope,
     calls: () => {
-      if (head === undefined || contract === undefined) return [];
+      if (head?.binding === undefined || contract === undefined) return [];
       if (proposed?.key !== workflowType)
         proposed = {
           key: workflowType,
-          input: messageInput(head, 'Approved', head.version ?? 1),
+          input: {
+            execution: head.execution,
+            ...head.binding,
+            outcome: 'approved',
+            commandId: crypto.randomUUID(),
+          },
         };
       return [
-        { operation: updateWorkflow.descriptor.id, input: proposed.input },
+        { operation: decideApproval.descriptor.id, input: proposed.input },
       ];
     },
   });
   $effect(() => capabilities.resource.activate());
   const heldKind = $derived.by(() => {
     if (contract === undefined) return undefined;
-    const kind = capabilities.verdict(updateWorkflow.descriptor.id)?.kind;
+    const kind = capabilities.verdict(decideApproval.descriptor.id)?.kind;
     return kind !== undefined && capabilityCopy[kind as CapabilityKind].blocks
       ? (kind as CapabilityKind)
       : undefined;
   });
-  const heldOperation = updateWorkflow.descriptor.id;
+  const heldOperation = decideApproval.descriptor.id;
 
   const settled = (read: { result: unknown; initialError: unknown }): boolean =>
     read.result !== undefined || read.initialError !== undefined;
@@ -209,7 +229,7 @@
       (!settled(manifest) ||
         (contract !== undefined &&
           (items.state.state === 'loading' ||
-            (head !== undefined && !settled(capabilities.resource))))),
+            (head?.binding !== undefined && !settled(capabilities.resource))))),
   );
   let drawnFor = $state<string | undefined>();
   $effect(() => {
@@ -225,124 +245,88 @@
   $effect(() => () => commands.dispose());
 
   let filter = $state('waiting');
-  /** The runs decided from this page, so the decided list says `you` for them. */
-  let mine = $state<string[]>([]);
   let sending = $state<undefined | Outcome>();
   let result = $state<undefined | { text: string; code?: string }>();
-  /** A decision whose outcome is not known is never sent again from here. */
-  let unknownFor = $state<string | undefined>();
   $effect(() => {
     void workflowType;
-    mine = [];
     result = undefined;
-    unknownFor = undefined;
     filter = 'waiting';
   });
 
-  const decidedFirst = (item: DomainItem, word: string, verb: string) =>
-    `${item.id} was decided by someone else a moment ago, so your ${word} decision was ${verb}.`;
+  /** What the page says when a decision is refused, by the stable failure type the host reports. */
+  const refusalText = (
+    item: DomainItem,
+    word: string,
+    failureType: unknown,
+  ): string => {
+    switch (failureType) {
+      case 'DecisionConflict':
+        return `${item.id} was decided by someone else a moment ago, so your ${word} decision was not recorded.`;
+      case 'StaleRevision':
+      case 'ActionMismatch':
+        return `${item.id} changed after it was shown, so your ${word} decision was not recorded. Review it again.`;
+      case 'ExpiredDecision':
+        return `${item.id} expired before your ${word} decision arrived, so it was not recorded.`;
+      case 'ApprovalCanceled':
+        return `${item.id} was withdrawn, so your ${word} decision was not recorded.`;
+      case 'ApprovalClosed':
+        return `${item.id} has closed, so your ${word} decision was not recorded.`;
+      default:
+        return `The workflow refused the ${word} decision for ${item.id}, so it was not recorded.`;
+    }
+  };
 
   async function decide(outcome: Outcome) {
-    if (head === undefined || sending !== undefined || contract === undefined)
-      return;
+    if (head === undefined || sending !== undefined) return;
     const item = head;
+    const input = decisionInput(item, outcome);
+    if (input === undefined) return;
     const word = outcomeWord(outcome);
     sending = outcome;
     result = undefined;
     try {
-      // The run is asked once more, so a decision another person made first is found before
-      // anything is sent. The version sent is the one the run last reported.
-      const fresh = await transport()
-        .execute(queryWorkflow, {
-          execution: item.execution,
-          name: contract.query,
-          arguments: noArguments,
-        })
-        .catch(() => undefined);
-      const latest =
-        fresh === undefined
-          ? undefined
-          : itemOf(item.execution, fresh.result, {
-              closed: false,
-              status: '',
-              closeTime: undefined,
-            });
-      if (
-        latest?.readable === true &&
-        (latest.outcome !== undefined ||
-          latest.pending ||
-          latest.version !== item.version)
-      ) {
-        result = {
-          text: decidedFirst(item, word, 'not sent'),
-          code: 'CONFLICT',
-        };
-        void items.load();
-        return;
-      }
-      const version = latest?.version ?? item.version;
-      if (version === undefined) return;
-      const input = messageInput(item, outcome, version);
-      if (input === undefined) return;
-      const response = await commands.run(
-        updateWorkflow,
-        input as never,
-        updateWorkflow.reference(input as never, transport().context),
+      const { receipt } = await commands.run(
+        decideApproval,
+        input,
+        decideApproval.reference(input, transport().context),
+        undefined,
+        `${outcome === 'Approved' ? 'Approve' : 'Reject'} ${item.id}`,
       );
-      if (
-        response.stage === 'completed' &&
-        response.outcome.type === 'failure'
-      ) {
-        // The gateway answers a refused update as a completed one whose outcome is the workflow's
-        // failure; the contract's `DecisionConflict` is a decision made against a stale version.
-        const { info } = response.outcome.failure;
-        const type = info.type === 'application' ? info.attributes.type : '';
-        void items.load();
-        result =
-          type === 'DecisionConflict'
-            ? { text: decidedFirst(item, word, 'not applied'), code: type }
-            : {
-                text: `The workflow refused the ${word} decision for ${item.id}, so it was not applied.`,
-                code: type === '' ? info.type : type,
-              };
-        return;
-      }
-      if (response.stage === 'unknown') {
-        unknownFor = item.id;
-        result = {
-          text: `It is not known whether the ${word} decision for ${item.id} was accepted. It is not sent again from here.`,
-          code: 'UNKNOWN_OUTCOME',
-        };
-        return;
-      }
-      mine = [...mine, item.id];
       result = {
-        text:
-          response.stage === 'completed'
-            ? `${outcome} ${item.id}. The ${word} decision was applied.`
-            : `${outcome} ${item.id}. The ${word} decision was accepted and waits to be applied.`,
+        text: `${outcome} ${item.id}. The ${word} decision was recorded as ${receipt.reviewer}.`,
       };
     } catch (cause) {
       const detail =
         cause instanceof TemporalOperationError ? cause.detail : undefined;
-      if (detail?.code === 'UNKNOWN_OUTCOME') {
-        unknownFor = item.id;
+      void items.load();
+      if (
+        detail?.code === 'UNKNOWN_OUTCOME' ||
+        detail?.code === 'DEADLINE_EXCEEDED'
+      )
         result = {
-          text: `It is not known whether the ${word} decision for ${item.id} was sent. It is not sent again from here.`,
-          code: 'UNKNOWN_OUTCOME',
-        };
-      } else if (detail?.code === 'CONFLICT' || detail?.code === 'NOT_FOUND') {
-        result = {
-          text: decidedFirst(item, word, 'not sent'),
+          text: `It is not known whether the ${word} decision for ${item.id} was recorded. Sending it again is safe: it is the same command, and it is recorded at most once.`,
           code: detail.code,
         };
-        void items.load();
-      } else {
+      else if (detail?.code === 'CONFLICT' || detail?.code === 'INVALID_INPUT')
+        result = {
+          text: refusalText(item, word, detail.details?.failureType),
+          code: String(detail.details?.failureType ?? detail.code),
+        };
+      else if (detail?.code === 'FORBIDDEN')
+        result = {
+          text: `You may not decide ${item.id}, so the ${word} decision was not sent.`,
+          code: detail.code,
+        };
+      else if (detail?.code === 'UNAUTHENTICATED')
+        result = {
+          text: `The ${word} decision for ${item.id} needs a signed-in reviewer, so it was not sent.`,
+          code: detail.code,
+        };
+      else
         result = {
           text: `The ${word} decision for ${item.id} was not sent. Try again.`,
           code: detail?.code ?? 'UNAVAILABLE',
         };
-      }
     } finally {
       sending = undefined;
     }
@@ -362,7 +346,16 @@
   });
   const runHref = (item: DomainItem) =>
     link('run-now', { workflowId: item.id, runId: item.runId });
-  const decidedBy = (item: DomainItem) => (mine.includes(item.id) ? 'you' : '');
+  /** `Nov 20, 21:44 UTC, by alice`: when a settled request settled, and who decided it. */
+  const settledText = (item: DomainItem) =>
+    [
+      item.decidedAt === undefined
+        ? undefined
+        : `${stampText(item.decidedAt)} UTC`,
+      item.reviewer === undefined ? undefined : `by ${item.reviewer}`,
+    ]
+      .filter((part) => part !== undefined)
+      .join(', ');
 </script>
 
 {#snippet identifier()}<code class="identifier">
@@ -370,8 +363,8 @@
   </code>{/snippet}
 
 {#snippet itemsDescription()}{filter === 'decided'
-    ? 'Items already decided'
-    : 'Items waiting for a decision'}. Workflow type
+    ? 'Requests already settled'
+    : 'Requests waiting for a decision'}. Workflow type
   <code>{workflowType}</code>.{/snippet}
 
 <!-- A type with no domain view has no items, so the header does not promise any. -->
@@ -473,10 +466,30 @@
                 ...head.facts,
               ] as never}
             />
-            {#if head.pending}
-              <Text variant="caption" as="p" data-decision-reserved>
-                A decision is reserved on this run and waits to be applied, so
-                it cannot be decided again until then.
+            {#if head.audit.length > 0}
+              <div class="audit">
+                <Text variant="caption" as="p" id="head-audit">History</Text>
+                <ol aria-labelledby="head-audit" data-audit>
+                  {#each head.audit as entry (entry.eventId)}
+                    <li>
+                      <Text variant="caption" as="span">
+                        {auditLine(entry)}
+                      </Text>
+                    </li>
+                  {/each}
+                </ol>
+                {#if !head.historyComplete}
+                  <Text variant="caption" as="p" data-history-incomplete>
+                    History could not be read to its end, so entries may be
+                    missing.
+                  </Text>
+                {/if}
+              </div>
+            {/if}
+            {#if head.binding === undefined}
+              <Text variant="caption" as="p" data-not-readable>
+                This run's approval request could not be read, so it cannot be
+                decided here.
               </Text>
             {/if}
             {#if heldKind !== undefined}
@@ -488,8 +501,7 @@
                 label="Approve"
                 disabled={sending !== undefined ||
                   heldKind !== undefined ||
-                  head.pending ||
-                  unknownFor === head.id}
+                  head.binding === undefined}
                 onclick={() => void decide('Approved')}
               />
               <Button
@@ -497,8 +509,7 @@
                 label="Reject"
                 disabled={sending !== undefined ||
                   heldKind !== undefined ||
-                  head.pending ||
-                  unknownFor === head.id}
+                  head.binding === undefined}
                 onclick={() => void decide('Rejected')}
               />
               {#if sending}
@@ -537,10 +548,6 @@
                           <Badge size="sm" variant="warning">
                             Not readable
                           </Badge>
-                        {:else if item.pending}
-                          <Badge size="sm" variant="neutral">
-                            Decision reserved
-                          </Badge>
                         {/if}
                         {#if item.waitingSince !== undefined}
                           <span>
@@ -564,24 +571,29 @@
                   </span>{/snippet}
                 {#snippet meta()}<span class="line">
                     <StatusBadge word={item.outcome ?? 'Decided'} />
-                    {#if item.decidedAt !== undefined || decidedBy(item) !== ''}
-                      <span>
-                        {#if item.decidedAt !== undefined}{stampText(
-                            item.decidedAt,
-                          )} UTC{/if}{#if decidedBy(item) !== ''}{item.decidedAt !==
-                          undefined
-                            ? ', '
-                            : ''}by {decidedBy(item)}{/if}
-                      </span>
+                    {#if settledText(item) !== ''}
+                      <span>{settledText(item)}</span>
                     {/if}
-                  </span>{/snippet}
+                    {#if item.reason !== undefined}
+                      <span data-decision-reason>{item.reason}</span>
+                    {/if}
+                  </span>
+                  {#if item.audit.length > 0}
+                    <span class="trail" data-audit>
+                      {item.audit
+                        .map(auditLine)
+                        .join(' · ')}{item.historyComplete
+                        ? ''
+                        : ' · History not read to its end'}
+                    </span>
+                  {/if}{/snippet}
               </StackedListItem>
             {/snippet}
           </DataList>
         </div>
         <Text variant="caption" as="p">
-          From closed runs, with the outcome each run reports. This visit's
-          decisions say you; search does not say who decided a closed run.
+          Each request as it settled, with the reviewer its receipt records and
+          what History holds for it.
         </Text>
       {:else}
         <Text as="p" data-nothing-decided>
@@ -625,5 +637,18 @@
   }
   .next {
     margin-inline: calc(var(--cinder-space-4) * -1);
+  }
+  .trail {
+    display: block;
+    margin-block-start: var(--cinder-space-1);
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+  .audit ol {
+    display: grid;
+    gap: var(--cinder-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 </style>

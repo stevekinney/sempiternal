@@ -15,37 +15,33 @@ const box = async (locator: ReturnType<Page['locator']>) => {
   return found;
 };
 
-test('[shell] nothing chosen reads "Choose one" under "Connection" with a caret and no namespace segment', async ({
+test('[shell] before a connection is chosen the header shows no scope, since the page itself is the connection chooser', async ({
   page,
 }) => {
   await visit(page, '/connections');
-  const scope = page.getByRole('navigation', { name: 'Scope' });
-  await expect(scope.getByRole('button')).toHaveCount(1);
-  const connection = scope.getByRole('button', { name: /^Connection:/ });
-  // Each segment names its kind on its face, small and above the name.
-  await expect(connection.locator('.kind')).toHaveText('Connection');
-  await expect(connection.locator('.label')).toHaveText('Choose one');
-  await expect(connection.locator('svg')).toHaveCount(1);
-  // Alone in the header the placeholder has room, so it is never cut short.
-  const label = connection.locator('.label');
-  expect(
-    await label.evaluate((node) => node.scrollWidth <= node.clientWidth),
-  ).toBe(true);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Connections' }),
+  ).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Scope' })).toHaveCount(0);
 });
 
-test('[shell] a connection with no namespace reads "Choose one" under "Namespace" and both segments carry a caret', async ({
+test('[shell] a connection with no namespace reads "Choose a namespace" with a caret, and says its kind only in its accessible name', async ({
   page,
 }) => {
   await visit(page, '/connections/local/namespaces');
   const scope = page.getByRole('navigation', { name: 'Scope' });
-  const connection = scope.getByRole('button', { name: 'Connection: local' });
-  const namespace = scope.getByRole('button', { name: /^Namespace:/ });
-  await expect(connection.locator('.kind')).toHaveText('Connection');
-  await expect(namespace.locator('.kind')).toHaveText('Namespace');
-  await expect(namespace.locator('.label')).toHaveText('Choose one');
+  await expect(scope.getByRole('button')).toHaveCount(1);
+  const namespace = scope.getByRole('button', {
+    name: 'Namespace: none chosen',
+  });
+  await expect(namespace).toHaveText('Choose a namespace');
   await expect(namespace).toBeEnabled();
-  await expect(connection.locator('svg')).toHaveCount(1);
   await expect(namespace.locator('svg')).toHaveCount(1);
+  // The placeholder has room beside the mark, so it is never cut short.
+  const label = namespace.locator('.label');
+  expect(
+    await label.evaluate((node) => node.scrollWidth <= node.clientWidth),
+  ).toBe(true);
 });
 
 // The placeholder is longer than the namespace names it replaces, so on a phone it must give way

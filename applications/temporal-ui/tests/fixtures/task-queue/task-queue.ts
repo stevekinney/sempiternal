@@ -96,6 +96,19 @@ export const bareWorker: StubWorker = {
   memory: 0,
   bare: true,
 };
+/** Polls workflow tasks only: its heartbeat reports an Activity pool of no slots at all. */
+export const workflowOnly: StubWorker = {
+  key: 'flow-1',
+  identity: 'flow@host-1',
+  taskQueue: 'flow',
+  build: '2026.11.13',
+  deployment: 'flow-service',
+  heartbeatAgo: 5,
+  workflow: { used: 2, available: 6 },
+  activity: { used: 0, available: 0 },
+  cpu: 0.2,
+  memory: 0.3,
+};
 export const registry = [billing7, lab1, lab2];
 
 const workerFields = (worker: StubWorker) => ({

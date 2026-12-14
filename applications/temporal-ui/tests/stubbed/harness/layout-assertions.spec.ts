@@ -239,9 +239,9 @@ test('the touch checks capture the 768 tablet in light and in dark, as they do t
   // And a route's checks carry a title for each of them: the four a route registers are the phone and
   // the tablet, each in light and in dark.
   expect(touchCheckTitles('workers')).toEqual([
-    '[workers] every control reaches 44 px where a touch lands at 390x844 in light',
-    '[workers] every control reaches 44 px where a touch lands at 390x844 in dark',
-    '[workers] every control reaches 44 px where a touch lands at 768x1024 in light',
-    '[workers] every control reaches 44 px where a touch lands at 768x1024 in dark',
+    '[workers] every control reaches 24 px where a touch lands at 390x844 in light',
+    '[workers] every control reaches 24 px where a touch lands at 390x844 in dark',
+    '[workers] every control reaches 24 px where a touch lands at 768x1024 in light',
+    '[workers] every control reaches 24 px where a touch lands at 768x1024 in dark',
   ]);
 });

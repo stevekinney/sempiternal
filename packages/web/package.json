@@ -18,6 +18,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./approval/workflow": {
+      "types": "./dist/approval-workflow.d.ts",
+      "default": "./dist/approval-workflow.js"
+    },
     "./http": {
       "types": "./dist/http.d.ts",
       "default": "./dist/http.js"
@@ -62,15 +66,20 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
-    "@temporalio/worker": "catalog:"
+    "@temporalio/worker": "catalog:",
+    "@temporalio/workflow": "catalog:"
   },
   "peerDependenciesMeta": {
     "@temporalio/worker": {
+      "optional": true
+    },
+    "@temporalio/workflow": {
       "optional": true
     }
   },
   "devDependencies": {
     "@temporalio/worker": "catalog:",
+    "@temporalio/workflow": "catalog:",
     "@types/node": "catalog:",
     "@types/proper-lockfile": "4.1.4",
     "tsx": "catalog:",

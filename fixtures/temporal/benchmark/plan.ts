@@ -2,7 +2,7 @@ export const workloads = [
   'short-workflow',
   'activity-heavy',
   'long-timer',
-  'approval',
+  'held-update',
   'agent-loop',
   'fan-out',
   'artifact',
@@ -41,7 +41,7 @@ const phases: Record<Workload, Phase[]> = {
   'long-timer': [
     { start: 0, seconds: 30, rate: 1, deadline: 330, cohort: 'timer' },
   ],
-  approval: steady(2, 30),
+  'held-update': steady(2, 30),
   'agent-loop': steady(1, 30),
   'fan-out': steady(2, 20),
   artifact: steady(2, 15),

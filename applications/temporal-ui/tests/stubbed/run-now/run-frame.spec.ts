@@ -28,6 +28,43 @@ const header = (page: import('@playwright/test').Page) =>
   page.locator('[data-run-header]');
 const tabs = (page: import('@playwright/test').Page) =>
   page.getByRole('navigation', { name: 'Run sections' });
+const moreButton = (page: import('@playwright/test').Page) =>
+  page.getByRole('button', { name: /^More run sections/ });
+
+/** Opens a run section: its tab in the strip, or, on a phone, its item in the More menu. */
+async function openSection(
+  page: import('@playwright/test').Page,
+  name: string,
+): Promise<void> {
+  const link = tabs(page).getByRole('link', { name });
+  if (await link.isVisible()) return link.click();
+  await moreButton(page).click();
+  await page.getByRole('menuitemradio', { name }).click();
+}
+
+/** Every section a run offers, in order: the strip's tabs, then those in the More menu. */
+async function sectionNames(
+  page: import('@playwright/test').Page,
+): Promise<string[]> {
+  const strip = await tabs(page).getByRole('link').allTextContents();
+  if (!(await moreButton(page).isVisible()))
+    return strip.map((name) => name.trim());
+  await moreButton(page).click();
+  const rest = await page.getByRole('menuitemradio').allTextContents();
+  await page.keyboard.press('Escape');
+  return [...strip, ...rest].map((name) => name.trim());
+}
+
+/** The open section is the strip's current tab, or, on a phone, the name on the More button. */
+async function expectOpenSection(
+  page: import('@playwright/test').Page,
+  name: string,
+): Promise<void> {
+  const link = tabs(page).getByRole('link', { name });
+  if ((await link.count()) > 0 && (await link.isVisible()))
+    await expect(link).toHaveAttribute('aria-current', 'page');
+  else await expect(moreButton(page)).toHaveText(name);
+}
 
 test('[run-frame] the header says one status for the run, and every tab says the same word', async ({
   page,
@@ -56,7 +93,7 @@ test('[run-frame] the header says one status for the run, and every tab says the
     await expect(header(page)).toContainText(word);
     // Another tab is inside the same frame, with the same word: moved to by its link, so the frame is
     // the one that was read.
-    await tabs(page).getByRole('link', { name: 'Actions' }).click();
+    await openSection(page, 'Actions');
     await expect(page.locator('[data-run-actions]')).toBeVisible();
     await expect(header(page)).toContainText(word);
     await expect(header(page).locator('.cinder-badge')).toHaveCount(1);
@@ -98,7 +135,7 @@ test('[run-frame] the title names its kind in a muted line above the monospace w
   expect(parts?.kindAbove).toBe(true);
 });
 
-test('[run-frame] the status badge is level with the workflow type beside the title, and under the type on a phone, never beside the kind line', async ({
+test('[run-frame] the status badge is level with the workflow type beside the title at every width, never beside the kind line', async ({
   page,
 }) => {
   await openRun(page, scenarios.open);
@@ -135,9 +172,9 @@ test('[run-frame] the status badge is level with the workflow type beside the ti
   const narrow = await measure();
   expect(narrow).toBeDefined();
   if (narrow === undefined) return;
-  // Cinder gives a phone's badge a line of its own under the title: under the type, not beside the
-  // muted kind line.
-  expect(narrow.badgeTop).toBeGreaterThanOrEqual(narrow.typeBottom - 2);
+  // On a phone too the badge sits beside the type, on its line, so the header is a line shorter.
+  expect(narrow.middle).toBeGreaterThan(narrow.typeTop);
+  expect(narrow.middle).toBeLessThan(narrow.typeBottom);
 });
 
 test('[run-frame] the status is derived once: an open run with no worker is Running in the header and warned about in the body, and a paused run is Paused in both', async ({
@@ -164,25 +201,23 @@ test('[run-frame] the tabs are real links to the same run on another tab, and th
 }) => {
   await openRun(page, scenarios.open);
   const base = runPath();
+  // On a phone the strip holds the first three, and the More menu the rest (its own test covers it).
+  const phone = await moreButton(page).isVisible();
   const links = tabs(page).getByRole('link');
-  await expect(links).toHaveText([
-    'Now',
-    'History',
-    'Messages',
-    'Payloads',
-    'Actions',
-  ]);
-  await expect(links.nth(0)).toHaveAttribute('href', base);
-  await expect(links.nth(1)).toHaveAttribute('href', `${base}/history`);
-  await expect(links.nth(2)).toHaveAttribute('href', `${base}/messages`);
-  await expect(links.nth(3)).toHaveAttribute('href', `${base}/payloads`);
-  await expect(links.nth(4)).toHaveAttribute('href', `${base}/actions`);
+  const hrefs = [
+    ['Now', base],
+    ['History', `${base}/history`],
+    ['Messages', `${base}/messages`],
+    ['Payloads', `${base}/payloads`],
+    ['Actions', `${base}/actions`],
+  ].slice(0, phone ? 3 : 5);
+  await expect(links).toHaveText(hrefs.map(([name]) => name!));
+  for (const [index, [, href]] of hrefs.entries())
+    await expect(links.nth(index)).toHaveAttribute('href', href!);
   await expect(links.nth(0)).toHaveAttribute('aria-current', 'page');
   await expect(links.nth(1)).not.toHaveAttribute('aria-current', 'page');
   await visit(page, `${base}/payloads`);
-  await expect(
-    tabs(page).getByRole('link', { name: 'Payloads' }),
-  ).toHaveAttribute('aria-current', 'page');
+  await expectOpenSection(page, 'Payloads');
 });
 
 test('[run-frame] navigating among the tabs keeps the frame mounted and reads the run once', async ({
@@ -211,11 +246,8 @@ test('[run-frame] navigating among the tabs keeps the frame mounted and reads th
     element.setAttribute('data-test-tag', 'mounted');
   });
   for (const name of ['History', 'Messages', 'Payloads', 'Actions', 'Now']) {
-    await tabs(page).getByRole('link', { name }).click();
-    await expect(tabs(page).getByRole('link', { name })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await openSection(page, name);
+    await expectOpenSection(page, name);
     await expect(
       page.locator('[data-run-frame][data-test-tag="mounted"]'),
     ).toHaveCount(1);
@@ -290,7 +322,7 @@ test('[run-frame] the Failure tab is offered only to a run that closed with a fa
   ];
   for (const status of statuses) {
     await openRun(page, { status });
-    await expect(tabs(page).getByRole('link')).toHaveText([
+    expect(await sectionNames(page)).toEqual([
       'Now',
       'History',
       'Messages',
@@ -299,7 +331,7 @@ test('[run-frame] the Failure tab is offered only to a run that closed with a fa
     ]);
   }
   await openRun(page, scenarios.failed);
-  await expect(tabs(page).getByRole('link')).toHaveText([
+  expect(await sectionNames(page)).toEqual([
     'Now',
     'History',
     'Failure',
@@ -324,29 +356,51 @@ test('[run-frame] the Failure tab is offered only to a run that closed with a fa
   await expect(page.locator('[data-run-failure]')).toBeVisible();
 });
 
-test('[run-frame] the tabs are one row at every width, with no sideways scroll', async ({
+test('[run-frame] on a phone the strip holds the first three sections and a More menu holds the rest, in one row; from 480px every section is a tab in one row', async ({
   page,
 }) => {
-  for (const scenario of [scenarios.open, scenarios.failed]) {
+  for (const [name, scenario, all] of [
+    [
+      'open',
+      scenarios.open,
+      ['Now', 'History', 'Messages', 'Payloads', 'Actions'],
+    ],
+    [
+      'failed',
+      scenarios.failed,
+      ['Now', 'History', 'Failure', 'Messages', 'Payloads', 'Actions'],
+    ],
+  ] as const) {
     await openRun(page, scenario);
-    for (const width of [375, 390, 768, 1280]) {
+    for (const width of [320, 375, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      const rows = await tabs(page)
-        .getByRole('link')
-        .evaluateAll((links) =>
-          links.map((link) => {
-            const box = link.getBoundingClientRect();
-            return { top: Math.round(box.top), right: Math.round(box.right) };
-          }),
-        );
-      expect(
-        new Set(rows.map((row) => row.top)).size,
-        `${width}px: one row`,
-      ).toBe(1);
-      expect(
-        Math.max(...rows.map((row) => row.right)),
-        `${width}px: inside the screen`,
-      ).toBeLessThanOrEqual(width);
+      const phone = width < 480;
+      const links = tabs(page).getByRole('link');
+      await expect(
+        links,
+        `${name} run at ${width}px: the tabs in the strip`,
+      ).toHaveText(phone ? all.slice(0, 3) : [...all]);
+      const more = page.getByRole('button', { name: /^More run sections/ });
+      const controls = phone
+        ? [...(await links.all()), more]
+        : await links.all();
+      if (phone) await expect(more).toBeVisible();
+      else await expect(more).toBeHidden();
+      for (const control of controls)
+        await expect(
+          control,
+          `${name} run at ${width}px: ${await control.textContent()} is fully visible`,
+        ).toBeInViewport({ ratio: 1 });
+      // One row: every control's middle lies within the first control's height.
+      const boxes = await Promise.all(
+        controls.map(async (control) => (await control.boundingBox())!),
+      );
+      const first = boxes[0]!;
+      for (const box of boxes)
+        expect(
+          Math.abs(box.y + box.height / 2 - (first.y + first.height / 2)),
+          `${name} run at ${width}px: the sections share one row`,
+        ).toBeLessThanOrEqual(first.height / 2);
       expect(
         await page.evaluate(
           () =>
@@ -354,7 +408,68 @@ test('[run-frame] the tabs are one row at every width, with no sideways scroll',
             document.documentElement.clientWidth,
         ),
       ).toBe(true);
+      if (phone) {
+        await more.click();
+        await expect(
+          page.getByRole('menuitemradio'),
+          `${name} run at ${width}px: the More menu`,
+        ).toHaveText(all.slice(3));
+        await page.keyboard.press('Escape');
+      }
     }
+  }
+});
+
+test('[run-frame] on a phone the More button takes the name of the open section it holds, and its menu opens a section', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await openRun(page, scenarios.open);
+  const more = page.getByRole('button', { name: /^More run sections/ });
+  await expect(more).toHaveText('More');
+  await more.click();
+  await page.getByRole('menuitemradio', { name: 'Payloads' }).click();
+  await expect(page).toHaveURL(/\/payloads$/);
+  await expect(more).toHaveText('Payloads');
+  await expect(more).toHaveAccessibleName('More run sections, Payloads open');
+  await more.click();
+  await expect(
+    page.getByRole('menuitemradio', { name: 'Payloads' }),
+  ).toBeChecked();
+});
+
+test('[run-frame] on a phone the header is three short lines: the trail, the title with its status, and the copy buttons', async ({
+  page,
+}) => {
+  for (const width of [320, 375, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await openRun(page, scenarios.failed);
+    const header = page.locator('[data-run-header]');
+    const back = header.locator('.cinder-breadcrumbs__back');
+    const current = header.locator('.cinder-breadcrumbs__current');
+    const backBox = (await back.boundingBox())!;
+    const currentBox = (await current.boundingBox())!;
+    // One line: the label starts after the link ends and the two boxes overlap top to bottom (the
+    // two are aligned on their baseline, so their tops differ by a few pixels with the font).
+    expect(
+      currentBox.x,
+      `at ${width}px the run label follows the back link`,
+    ).toBeGreaterThanOrEqual(backBox.x + backBox.width);
+    expect(currentBox.y, `at ${width}px the trail is one line`).toBeLessThan(
+      backBox.y + backBox.height,
+    );
+    expect(backBox.y).toBeLessThan(currentBox.y + currentBox.height);
+    const title = (await header
+      .getByRole('heading', { level: 1 })
+      .boundingBox())!;
+    const status = (await header
+      .getByText('Failed', { exact: true })
+      .boundingBox())!;
+    expect(
+      status.y + status.height / 2,
+      `at ${width}px the status sits beside the title`,
+    ).toBeLessThan(title.y + title.height);
+    await expect(header.locator('.kind')).toBeHidden();
   }
 });
 
@@ -421,7 +536,7 @@ test('[run-frame] the Running badge text meets 4.5:1 against its tint in light a
   }
 });
 
-test('[run-frame] at phone width the back link and the run label are on separate lines, never one string', async ({
+test('[run-frame] at phone width the back link and the run label share one line and one baseline with a separator, and never overlap', async ({
   page,
 }) => {
   await openRun(page, scenarios.open);
@@ -433,19 +548,34 @@ test('[run-frame] at phone width the back link and the run label are on separate
   expect(first).not.toBeNull();
   expect(second).not.toBeNull();
   if (first === null || second === null) return;
-  // The label starts below the bottom of the link, so the two boxes share no line.
-  expect(second.y).toBeGreaterThanOrEqual(first.y + first.height - 2);
+  // One line: the label starts after the link ends.
+  expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
+  // And on one baseline. The link's words and the run's label are set in the same face and size,
+  // so their text sits on one baseline exactly when the boxes of their glyphs share a top and a
+  // bottom. (Their element boxes do not: the link also holds a chevron.)
+  const glyphs = await page.evaluate(() =>
+    ['.cinder-breadcrumbs__back-label', '.cinder-breadcrumbs__current'].map(
+      (selector) => {
+        const range = document.createRange();
+        range.selectNodeContents(document.querySelector(selector)!);
+        const box = range.getClientRects()[0]!;
+        return { top: box.top, bottom: box.bottom };
+      },
+    ),
+  );
+  expect(Math.abs(glyphs[0]!.bottom - glyphs[1]!.bottom)).toBeLessThanOrEqual(
+    0.5,
+  );
+  expect(Math.abs(glyphs[0]!.top - glyphs[1]!.top)).toBeLessThanOrEqual(0.5);
   await assertNoOverlap(page);
-  // Stacked, the trail draws no separator on a line of its own between the two.
-  const lines = await page
+  // A separator stands between them, so the two never read as one string.
+  const text = await page
     .getByRole('navigation', { name: 'Breadcrumb' })
-    .evaluate((element: HTMLElement) =>
-      element.innerText.split('\n').map((line: string) => line.trim()),
-    );
-  expect(lines).not.toContain('/');
+    .evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' '));
+  expect(text).toMatch(/Workflow \S+ \/ Run …/);
 });
 
-test('[run-frame] at phone width a long workflow id wraps inside the back link, and the page never scrolls sideways', async ({
+test('[run-frame] at phone width a long workflow id wraps inside the back link with its chevron on the first line, and the page never scrolls sideways', async ({
   page,
 }) => {
   const longId = `invoice-reconciliation/2026-12/tenant-${'northwind-'.repeat(12)}000000000042`;
@@ -457,6 +587,24 @@ test('[run-frame] at phone width a long workflow id wraps inside the back link, 
   expect(box).not.toBeNull();
   if (box === null) return;
   expect(box.x + box.width).toBeLessThanOrEqual(375);
+  // The id wraps, and the chevron sits beside its first line, centred on it, not on the middle of
+  // the wrapped block.
+  const chevron = await back.evaluate((link) => {
+    const label = link.querySelector('.cinder-breadcrumbs__back-label')!;
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const lines = [...range.getClientRects()];
+    const icon = link.querySelector('svg')!.getBoundingClientRect();
+    return {
+      lines: new Set(lines.map((line) => Math.round(line.top))).size,
+      iconMiddle: icon.top + icon.height / 2,
+      firstLineMiddle: lines[0]!.top + lines[0]!.height / 2,
+    };
+  });
+  expect(chevron.lines).toBeGreaterThan(1);
+  expect(
+    Math.abs(chevron.iconMiddle - chevron.firstLineMiddle),
+  ).toBeLessThanOrEqual(2);
   expect(
     await page.evaluate(
       () =>
@@ -497,6 +645,119 @@ test('[run-frame] a long workflow type wraps where its words meet, and its text 
   expect(starts.length).toBeGreaterThan(1);
   for (const start of starts) expect(start).toMatch(/[A-Za-z]/);
   for (const start of starts.slice(1)) expect(start).toMatch(/[A-Z]/);
+});
+
+test('[run-frame] the status stands just after a long workflow type that wraps, never at the far edge of the room the title was given', async ({
+  page,
+}) => {
+  const workflowType =
+    'InvoiceReconciliationWorkflowForEuropeanTenantsWithLongName';
+  for (const width of [768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await openRun(page, { ...scenarios.open, workflowType });
+    await expect(
+      header(page).getByText('Running', { exact: true }),
+    ).toBeVisible();
+    const gap = await page.evaluate(() => {
+      const code = document.querySelector('.run-title code');
+      const status = document.querySelector(
+        '.run-title .cinder-page-header__status',
+      );
+      if (code === null || status === null) return null;
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const lines = [...range.getClientRects()].filter(
+        (rectangle) => rectangle.width > 0,
+      );
+      const tops = new Set(lines.map((rectangle) => Math.round(rectangle.top)));
+      return {
+        wraps: tops.size > 1,
+        gap:
+          status.getBoundingClientRect().left -
+          Math.max(...lines.map((rectangle) => rectangle.right)),
+      };
+    });
+    expect(gap?.wraps, `${width}px: the type wraps`).toBe(true);
+    // Cinder's gap between the title and its status is 12px; a little more is rounding.
+    expect(
+      gap?.gap,
+      `${width}px: the status follows the type`,
+    ).toBeLessThanOrEqual(16);
+    expect(
+      gap?.gap,
+      `${width}px: the status does not overlap the type`,
+    ).toBeGreaterThanOrEqual(0);
+  }
+});
+
+test('[run-frame] a long workflow type is shown whole on as many lines as it needs, never cut with an ellipsis', async ({
+  page,
+}) => {
+  const workflowType =
+    'InvoiceReconciliationWorkflowForEuropeanTenantsWithLongName';
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await openRun(page, { ...scenarios.open, workflowType });
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(title.locator('code')).toHaveText(workflowType);
+    const cut = await title.evaluate(
+      (heading) => heading.scrollHeight > heading.clientHeight + 1,
+    );
+    expect(cut, `${width}px: the type is not cut`).toBe(false);
+  }
+});
+
+test('[run-frame] a focused breadcrumb draws its whole ring, never cut by the trail it sits in', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await openRun(page, scenarios.open);
+  const trail = page.getByRole('navigation', { name: /breadcrumb/i });
+  const first = trail.getByRole('link').first();
+  await first.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(first).toBeFocused();
+  // The ring is a box-shadow spread around the link; each clipping ancestor cuts what reaches past
+  // its padding box and its overflow-clip-margin (which only `overflow: clip` honours).
+  const cuts = await first.evaluate((link) => {
+    // Each outset layer's last length is its spread; an inset layer is drawn inside the link.
+    const spread = Math.max(
+      0,
+      ...getComputedStyle(link)
+        .boxShadow.split(/,(?![^(]*\))/)
+        .filter((layer) => !layer.includes('inset'))
+        .map((layer) =>
+          Number([...layer.matchAll(/(-?[\d.]+)px/g)].at(-1)?.[1] ?? 0),
+        ),
+    );
+    const ring = link.getBoundingClientRect();
+    const found: string[] = [];
+    for (let box = link.parentElement; box; box = box.parentElement) {
+      const style = getComputedStyle(box);
+      if (style.overflowX === 'visible' && style.overflowY === 'visible')
+        continue;
+      const margin =
+        style.overflowX === 'clip' && style.overflowY === 'clip'
+          ? Number.parseFloat(style.overflowClipMargin) || 0
+          : 0;
+      const edge = box.getBoundingClientRect();
+      const reach = {
+        left: edge.left - margin - (ring.left - spread),
+        right: ring.right + spread - (edge.right + margin),
+        top: edge.top - margin - (ring.top - spread),
+        bottom: ring.bottom + spread - (edge.bottom + margin),
+      };
+      for (const [side, past] of Object.entries(reach))
+        if (past > 0.5)
+          found.push(
+            `${box.className} cuts ${past.toFixed(1)}px on the ${side}`,
+          );
+    }
+    return { spread, found };
+  });
+  expect(cuts.spread, 'the focused link draws a ring').toBeGreaterThan(0);
+  expect(cuts.found).toEqual([]);
 });
 
 test('[run-frame] while the run is being read the frame is already there: its title is a placeholder and its breadcrumbs and tabs are real', async ({

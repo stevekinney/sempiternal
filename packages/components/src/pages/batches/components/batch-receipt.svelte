@@ -224,11 +224,6 @@
     flex-wrap: wrap;
     gap: var(--cinder-space-2);
   }
-  @media (pointer: coarse) {
-    .checks {
-      row-gap: var(--cinder-space-5);
-    }
-  }
   code {
     font-family: var(--cinder-font-mono);
   }

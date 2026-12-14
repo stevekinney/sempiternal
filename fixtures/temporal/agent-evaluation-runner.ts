@@ -8,7 +8,7 @@ import {
 } from './agent-evaluation-client.ts';
 import type { CallTool } from './agent-evaluation-client.ts';
 import type { EvaluationCase, Task } from './agent-evaluation-tasks.ts';
-import { runApprovalUpdateRecipe } from './approval-update-evaluation.ts';
+import { runHeldUpdateRecipe } from './held-update-evaluation.ts';
 import { runEncodedInputRecipe } from './encoded-input-evaluation.ts';
 
 export type Driver = {
@@ -183,7 +183,7 @@ async function runReferenceRecipe(task: Task, transport: OperationTransport) {
     case 'recoverLostStart':
       return operatorRecipes.recoverLostStart(transport, task);
     case 'runTypedWorkflowUpdate':
-      return runApprovalUpdateRecipe(task, transport);
+      return runHeldUpdateRecipe(task, transport);
     case 'inspectEncodedWorkflowInput':
       return runEncodedInputRecipe(task, transport);
     case 'compareReplayBundles':

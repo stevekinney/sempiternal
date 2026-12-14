@@ -14,7 +14,7 @@ Persist the configured connection, Namespace, Workflow ID and Run ID. A Workflow
 | Discover and inspect | `workflow.search`, `workflow.describe`, `history.page` | Discover with Visibility, which can lag writes. Use exact Describe and History for execution evidence. Carry page tokens verbatim and keep reads bounded. |
 | Read live application state | `workflow.query` | Use an application-registered Query and a compatible Worker. Report query unavailability separately from execution failure. A Query does not produce a durable History event. |
 | Deliver an asynchronous message | `workflow.signal` | Supply a request ID and exact execution for the registered Signal. An acknowledgement means Temporal recorded the delivery. The application decides how to expose handling or business success. |
-| Submit a command with an outcome | `workflow.update`, `workflow.poll-update` | Persist an Update ID and the exact Run before dispatch. Distinguish accepted from completed or failed. After a timeout or reconnect, poll with the same identity and Update ID. An application approval can be modeled as a registered Update with a validated decision ID and explicit terminal outcome. |
+| Submit a command with an outcome | `workflow.update`, `workflow.poll-update` | Persist an Update ID and the exact Run before dispatch. Distinguish accepted from completed or failed. After a timeout or reconnect, poll with the same identity and Update ID. For an application approval, use `approval.decide` with a Workflow built on `openApproval`, as the [approval protocol](native-approval-contract.md#approval-protocol) describes. |
 | Cancel or terminate | `workflow.request-cancellation`, `workflow.terminate` | Cancellation is cooperative and its request acknowledgement precedes a terminal result. Termination is a separate privileged action. Confirm the exact target and observe the close event to report the result. |
 | Observe completion or continuation | `workflow.result` | Default to one Run and preserve the encoded result or failure. A Continue-as-New result exposes the successor. Follow only native links when requested, and keep the original and latest identities distinguishable. |
 | Repair or replay | `workflow.prepare-reset`, `workflow.apply-reset-plan`, `history.export`, SDK replay | Review a reset plan against its exact Run and event. Reset may return a new Run. Offline replay needs encoded History and a compatible Workflow bundle. Replaying Workflow decisions does not imply that another Activity attempt or external tool call happened. |
@@ -23,10 +23,11 @@ Operation metadata and request/response formats are defined in the [public API g
 
 ## Representative fixture
 
-The application fixture registers the decision Update and queries in [approval-contract.ts](../fixtures/temporal/approval-contract.ts). Its [verifyApproval](../fixtures/temporal/approval-assertions.ts) scenario starts a real Workflow, targets the known Run, submits the same durable decision identity again, and distinguishes conflict, handler failure, worker replacement and successful completion. It then replays the completed and withdrawn histories. The [native approval contract](native-approval-contract.md) records each guarantee and the semantics it leaves open. Run it with the pinned repository toolchain.
+The held-Update fixture registers a typed Update, Query and two Signals in [held-update-contract.ts](../fixtures/temporal/held-update-contract.ts). Its [verifyHeldUpdate](../fixtures/temporal/held-update-assertions.ts) scenario starts a real Workflow with update-with-start, targets the known Run, submits the same durable Update identity again, and distinguishes conflict, handler failure, worker replacement and successful completion. It then replays the completed and withdrawn histories. The approval protocol's witness, `verifyApprovalRequests`, runs in the `approval` scenario. The [native approval contract](native-approval-contract.md) records each guarantee and the semantics it leaves open. Run both with the pinned repository toolchain.
 
 ```sh
 pnpm --filter sempiternal... run build
+pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal --profile standard --scenario held-update
 pnpm --filter @temporal-toolkit/temporal-fixture run test:temporal --profile standard --scenario approval
 ```
 

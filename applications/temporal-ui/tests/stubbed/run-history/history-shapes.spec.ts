@@ -124,7 +124,7 @@ test('[run-history] the placeholder of the timeline lens is a chart placeholder 
   await expect(page.locator('[data-frontier]')).toBeVisible();
 });
 
-test('[run-history] a run of a few items fits its timeline region without scrolling inside it, and a run that needs more lanes scrolls the chart and not the page', async ({
+test('[run-history] a run of a few items fits its timeline region without scrolling inside it, under a mouse and a finger alike, and a long run draws its chart', async ({
   page,
 }) => {
   for (const width of [390, 1280]) {
@@ -145,18 +145,50 @@ test('[run-history] a run of a few items fits its timeline region without scroll
           : { client: element.clientHeight, scroll: element.scrollHeight };
       });
       expect(chart, `${width}px chart`).not.toBeNull();
-      const coarse = await page.evaluate(
-        () => matchMedia('(pointer: coarse)').matches,
-      );
-      // A touch draws lanes a finger tall, so its 200-event run needs more room than the region has.
-      if (longRun && coarse)
-        expect(chart?.scroll, `${width}px long run`).toBeGreaterThan(
-          chart?.client ?? 0,
-        );
       if (!longRun)
         expect(chart?.scroll, `${width}px short run`).toBeLessThanOrEqual(
           chart?.client ?? 0,
         );
     }
   }
+});
+
+test('[run-history] two ticks that share a row of the timeline never share a hit region, so a press meant for one is never taken by the other', async ({
+  page,
+}) => {
+  let ticks = 0;
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const scenario of [rich, long]) {
+      const stub = runHandlers(scenario);
+      await installGatewayStub(page, stub.handlers);
+      await visit(page, `${historyPath()}?lens=timeline`);
+      await expect(page.locator('[data-frontier]')).toBeVisible();
+      await settled(page);
+      const rows = await page.evaluate(() => {
+        const byRow = new Map<number, { left: number; right: number }[]>();
+        for (const rect of document.querySelectorAll(
+          '[data-frontier] .mark > rect',
+        )) {
+          const box = rect.getBoundingClientRect();
+          const row = byRow.get(Math.round(box.top)) ?? [];
+          row.push({ left: box.left, right: box.right });
+          byRow.set(Math.round(box.top), row);
+        }
+        return [...byRow.values()].map((row) =>
+          row.sort((a, b) => a.left - b.left),
+        );
+      });
+      for (const row of rows) {
+        ticks += row.length;
+        for (let index = 1; index < row.length; index += 1)
+          expect(
+            row[index]!.left,
+            `${width}px: a tick's hit region starts after the one before it ends`,
+          ).toBeGreaterThanOrEqual(row[index - 1]!.right - 0.5);
+      }
+    }
+  }
+  // The scenarios draw ticks, so the check above cannot pass by finding none.
+  expect(ticks).toBeGreaterThan(1);
 });

@@ -310,13 +310,6 @@
   .entry :global(.detail) {
     font-size: var(--cinder-text-sm);
   }
-  /* A touch screen needs the follow-up reads to be 44px targets, not a small face with a hit region
-     drawn around it. */
-  @media (any-pointer: coarse) {
-    .checks :global(.cinder-button) {
-      min-block-size: var(--cinder-touch-target-min, 2.75rem);
-    }
-  }
   .facts {
     inline-size: 100%;
   }

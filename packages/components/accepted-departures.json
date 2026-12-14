@@ -952,7 +952,7 @@
     },
     {
       "id": "domain-view-decision-fields-from-contract",
-      "summary": "The head and the lists show what the run's `decision` query answers (the version a decision is made against, whether one is reserved, and the decision once applied) and the run's own start time, where the prototype names an order's customer, amount, items, address and reason, which the contract does not carry and the kit cannot know for any workflow type."
+      "summary": "The head and the lists show what `approval.inspect` reads from the durable approval protocol (the action's summary, operation and target, the revision a decision is bound to, who requested it, when it expires, its history, and for a settled request the outcome, the reviewer and the reason its receipt records) and the run's own start time, where the prototype names an order's customer, amount, items, address and reason, which the protocol does not carry and the kit cannot know for any workflow type."
     },
     {
       "id": "domain-view-title-is-type-identifier",
@@ -960,11 +960,11 @@
     },
     {
       "id": "domain-view-reason-said-whole",
-      "summary": "Recorded at M4: a waiting item's reason is said whole in its badge, as the workflow answered it, where the prototype shortens its two sample reasons (`Above $400`). From M5 the registered contract answers no reason, so none is drawn; the rule applies again if a contract ever answers one."
+      "summary": "Recorded at M4: a reason is said whole, as the workflow recorded it, where the prototype shortens its two sample reasons (`Above $400`). From SEM-40 the reason is the one a decision's receipt records, and the decided list says it whole."
     },
     {
       "id": "run-messages-links-to-domain-view",
-      "summary": "v30.1 draws no way into the domain view. The run page's Messages tab links to it, in the line that names where the forms come from, when the run's workflow type has a registered contract (a `decision` query and `approve` and `reject` handlers in the project manifest the page already reads); with no manifest, no contract or a failed read there is no link."
+      "summary": "v30.1 draws no way into the domain view. The run page's Messages tab links to it, in the line that names where the forms come from, when the run's workflow type registers the approval protocol (the `sempiternal.approval.state` Query and the `sempiternal.approval.decide` Update in the project manifest the page already reads); with no manifest, no contract or a failed read there is no link."
     }
   ]
 }

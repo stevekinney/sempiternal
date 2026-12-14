@@ -542,13 +542,6 @@
     flex-wrap: wrap;
     gap: var(--cinder-space-2);
   }
-  /* A button's 44px touch region reaches 22px past its face, so rows of wrapped buttons sit 44px
-     apart on a touch screen and no two regions overlap. */
-  @media (pointer: coarse) {
-    .actions {
-      row-gap: var(--cinder-space-5);
-    }
-  }
   @media (max-width: 1100px) {
     .detail {
       grid-template-columns: minmax(0, 1fr);

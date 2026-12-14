@@ -212,9 +212,4 @@
     flex-wrap: wrap;
     gap: var(--cinder-space-3) var(--cinder-space-3);
   }
-  @media (pointer: coarse) {
-    .buttons {
-      row-gap: var(--cinder-space-5);
-    }
-  }
 </style>

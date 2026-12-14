@@ -119,7 +119,7 @@ export type MessageStubOptions = {
     | 'none'
     | 'unreadable'
     | 'other-type'
-    /** Declared, with the contract a domain view needs: the `decision` query and the `decide` update. */
+    /** Declared, with the contract a domain view needs: the approval protocol's state Query and decide Update. */
     | 'contract';
   /** What `workflow.metadata` says. */
   metadata?: 'observed' | 'rejected' | 'fails';

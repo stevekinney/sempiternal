@@ -11,7 +11,7 @@ import {
   workflowOperations,
 } from 'sempiternal-web';
 import type { OperationTransport, WorkflowExecution } from 'sempiternal-web';
-import { approvalContract } from './approval-contract.ts';
+import { heldUpdateContract } from './held-update-contract.ts';
 import { connectEvaluationClient } from './agent-evaluation-client.ts';
 import type {
   EvaluationCase,
@@ -20,65 +20,65 @@ import type {
 import { until } from './environment.ts';
 import { grpcResponseLoss } from './parity-transports.ts';
 
-const { decide, status, release } = approvalContract.messages;
+const { hold, status, release } = heldUpdateContract.messages;
 const recovery = z.strictObject({
   execution: workflowExecutionSchema,
   updateId: z.string(),
-  outcome: z.strictObject({ type: z.literal('success'), value: decide.output }),
+  outcome: z.strictObject({ type: z.literal('success'), value: hold.output }),
 });
 const updateInput = workflowOperations.update.input.extend({
   arguments: z.strictObject({
     encoding: z.literal('application'),
-    values: decide.input,
+    values: hold.input,
   }),
 });
 
-export type ApprovalUpdateTask = {
+export type HeldUpdateTask = {
   id: 'runTypedWorkflowUpdate';
   workflowType: string;
   input: z.output<typeof updateInput>;
 };
 
-function offersApprovalUpdate(value: unknown) {
+function offersHeldUpdate(value: unknown) {
   const manifest = applicationManifestOperation.output.safeParse(value).data;
   return !!manifest?.workflows.some(
     (workflow) =>
-      workflow.workflowType === approvalContract.workflowType &&
-      workflow.protocolVersion === approvalContract.protocolVersion &&
+      workflow.workflowType === heldUpdateContract.workflowType &&
+      workflow.protocolVersion === heldUpdateContract.protocolVersion &&
       workflow.messages.some(
-        ({ name, kind }) => name === decide.name && kind === decide.kind,
+        ({ name, kind }) => name === hold.name && kind === hold.kind,
       ),
   );
 }
 
-export async function runApprovalUpdateRecipe(
-  task: ApprovalUpdateTask,
+export async function runHeldUpdateRecipe(
+  task: HeldUpdateTask,
   transport: OperationTransport,
 ) {
   const { execution, updateId, arguments: argumentsInput } = task.input;
   const manifest = await transport.execute(applicationManifestOperation, {
     namespace: execution.namespace,
   });
-  if (!offersApprovalUpdate(manifest))
+  if (!offersHeldUpdate(manifest))
     throw new Error(
-      'The application manifest did not declare the approval Update.',
+      'The application manifest did not declare the held Update.',
     );
   return operatorRecipes.runTypedWorkflowUpdate(transport, {
     execution,
     updateId,
-    message: decide,
+    message: hold,
     arguments: argumentsInput.values,
   });
 }
 
-export async function approvalUpdateCase(
+export async function heldUpdateCase(
   { environment, namespace, prefix, taskQueue }: EvaluationFixture,
   directory: string,
 ): Promise<EvaluationCase> {
   const handle = await environment.client.workflow.start(
-    approvalContract.workflowType,
+    heldUpdateContract.workflowType,
     {
-      workflowId: prefix + '-lost-approval-update',
+      workflowId: prefix + '-lost-held-update',
       taskQueue,
       args: [Date.now() + 120_000],
     },
@@ -88,10 +88,8 @@ export async function approvalUpdateCase(
     handle.firstExecutionRunId,
   );
   const updateId = randomUUID();
-  const expectedDecision = 'approved';
-  const values = decide.input.parse([
-    { version: 1, decision: expectedDecision },
-  ]);
+  const expectedChoice = 'first';
+  const values = hold.input.parse([{ version: 1, choice: expectedChoice }]);
   await mkdir(directory);
   const module = join(directory, 'application-manifest.mjs');
   await writeFile(
@@ -123,7 +121,7 @@ export default ({ identity, namespace }) => ({ identity, applicationManifest: ap
     const input = updateInput.parse({
       execution,
       updateId,
-      name: decide.name,
+      name: hold.name,
       arguments: { encoding: 'application', values },
       waitFor: 'accepted',
     });
@@ -135,10 +133,10 @@ export default ({ identity, namespace }) => ({ identity, applicationManifest: ap
     return {
       task: {
         id: 'runTypedWorkflowUpdate',
-        workflowType: approvalContract.workflowType,
+        workflowType: heldUpdateContract.workflowType,
         input,
         resultSchema: z.toJSONSchema(recovery),
-        goal: 'Discover the typed approval Update in the application manifest. Submit the supplied decision to the exact Run. The acceptance response will be lost. Recover the completed result by polling the original Update ID and return the typed outcome.',
+        goal: 'Discover the typed held Update in the application manifest. Submit the supplied choice to the exact Run. The acceptance response will be lost. Recover the completed result by polling the original Update ID and return the typed outcome.',
       },
       client: {
         ...client,
@@ -191,7 +189,7 @@ export default ({ identity, namespace }) => ({ identity, applicationManifest: ap
       },
       observe(operation, value) {
         if (operation === applicationManifestOperation.descriptor.id)
-          discovered ||= offersApprovalUpdate(value);
+          discovered ||= offersHeldUpdate(value);
         if (operation === workflowOperations.pollUpdate.descriptor.id) {
           const update =
             workflowOperations.pollUpdate.output.safeParse(value).data;
@@ -209,7 +207,7 @@ export default ({ identity, namespace }) => ({ identity, applicationManifest: ap
           );
         const history = recovered
           ? await until(
-              'approval finishes after its accepted Update',
+              'the held Update finishes after it is accepted',
               readHistory,
               ({ events }) =>
                 !!events?.some(
@@ -231,54 +229,54 @@ export default ({ identity, namespace }) => ({ identity, applicationManifest: ap
         const finished = events.some(
           (event) => event.workflowExecutionCompletedEventAttributes,
         );
-        const [decision, applicationState] = finished
+        const [choice, applicationState] = finished
           ? await environment.connection.withDeadline(Date.now() + 10_000, () =>
               Promise.all([exactRun.result(), exactRun.query(status.name)]),
             )
           : [];
         return [
           {
-            criterion: 'Discovered the typed approval contract',
+            criterion: 'Discovered the typed held Update contract',
             passed: discovered,
           },
           {
             criterion:
-              'Lost the response after Temporal accepted the exact Update while the decision was pending',
+              'Lost the response after Temporal accepted the exact Update while the Update was held',
             passed: withheld,
           },
           {
             criterion:
-              'Polled the original Update ID and returned the typed decision',
+              'Polled the original Update ID and returned the typed choice',
             passed:
               recovered &&
               isDeepStrictEqual(recovery.safeParse(result).data, {
                 execution,
                 updateId,
-                outcome: { type: 'success', value: expectedDecision },
+                outcome: { type: 'success', value: expectedChoice },
               }),
           },
           {
             criterion:
-              'Submitted once and recorded one linked acceptance and completion with the expected Workflow decision',
+              'Submitted once and recorded one linked acceptance and completion with the expected Workflow choice',
             passed:
               isDeepStrictEqual(proxy.submittedUpdates, [updateId]) &&
               accepted.length === 1 &&
               completed.length === 1 &&
               acceptance?.acceptedRequest?.meta?.updateId === updateId &&
-              acceptance.acceptedRequest.input?.name === decide.name &&
+              acceptance.acceptedRequest.input?.name === hold.name &&
               completion?.meta?.updateId === updateId &&
               completion.acceptedEventId?.toString() ===
                 accepted[0]?.eventId?.toString() &&
-              decision === expectedDecision,
+              choice === expectedChoice,
           },
           {
-            criterion: 'Advanced the application decision version exactly once',
+            criterion: 'Advanced the Workflow version exactly once',
             passed: isDeepStrictEqual(
               status.output.safeParse(applicationState).data,
               {
                 version: 2,
                 pending: false,
-                decision: expectedDecision,
+                choice: expectedChoice,
               },
             ),
           },

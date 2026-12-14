@@ -33,7 +33,7 @@ Run Temporal Server, the standalone Web UI, and the MCP gateway as separate proc
 
 | Connection | Authentication and configuration |
 | --- | --- |
-| Browser to the standalone UI | Configure the UI’s OIDC client, callback URL, and session handling. If the UI sits behind public HTTPS ingress, use its public URL for the registered callback. |
+| Browser to the standalone UI | Configure the UI’s OIDC client, callback URL, and session handling. If the UI sits behind public HTTPS ingress, start it with `--public-origin` set to that HTTPS address and register `<public origin>/auth/sso/callback` as the callback. |
 | Standalone UI to Temporal | Set the Temporal address and TLS trust. Set a client certificate and key when the frontend requires mTLS. Configure browser sign-in so the UI receives a token the Temporal frontend accepts. |
 | MCP client to the HTTPS gateway | Mount the MCP resource and its OAuth metadata endpoint. Validate access tokens for that resource and grant exact operation and namespace scopes. |
 | MCP gateway to Temporal | Give the gateway its own Temporal service credential and TLS configuration. Set a separate client certificate and key when required. The gateway validates the MCP token locally and uses its Temporal credential upstream. |

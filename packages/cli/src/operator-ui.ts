@@ -9,6 +9,33 @@ const port = z
   .transform(Number)
   .pipe(z.number().min(0).max(65535));
 
+/**
+ * The origin from `--public-origin`: `https` with no path, query, fragment or credentials, because a
+ * browser reaching the UI through ingress must not send its session over plain HTTP.
+ */
+function publicOrigin(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  let url: URL | undefined;
+  try {
+    url = new URL(raw);
+  } catch {
+    url = undefined;
+  }
+  if (
+    url === undefined ||
+    url.protocol !== 'https:' ||
+    url.username !== '' ||
+    url.password !== '' ||
+    url.pathname !== '/' ||
+    raw.includes('?') ||
+    raw.includes('#')
+  )
+    throw new Error(
+      '--public-origin must be an https origin with no path, such as https://temporal.example.com.',
+    );
+  return url.origin;
+}
+
 /** Run the Temporal UI as a loopback process attached to an existing Temporal frontend. */
 export async function runOperatorUi(args: readonly string[]) {
   const { values } = parseArgs({ args, options: uiFlags });
@@ -24,6 +51,7 @@ export async function runOperatorUi(args: readonly string[]) {
       'Specify both --tls-cert-path and --tls-key-path for mTLS.',
     );
   const serverName = values['tls-server-name'];
+  const origin = publicOrigin(values['public-origin']);
   const tls = Boolean(values.tls || caFile || certFile || serverName);
   const ui = await launchUi({
     port: port.parse(values.port ?? '8233'),
@@ -40,6 +68,7 @@ export async function runOperatorUi(args: readonly string[]) {
       codecEndpoint: values['codec-endpoint'],
     },
     oidcConfig: values['oidc-config'],
+    publicOrigin: origin,
     log: (text) => process.stderr.write(text),
   });
   const stop = () => void ui.close();

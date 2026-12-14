@@ -11,7 +11,8 @@ import {
   writeManifest,
 } from './manifest.ts';
 import { verifyActivities } from './activity-assertions.ts';
-import { verifyApproval } from './approval-assertions.ts';
+import { verifyHeldUpdate } from './held-update-assertions.ts';
+import { verifyApprovalRequests } from './approval-request-assertions.ts';
 import { verifyExternalStorage } from './external-storage-assertions.ts';
 import { verifyOperationalDomains } from './operational-assertions.ts';
 import { verifyStress } from './stress.ts';
@@ -72,6 +73,7 @@ if (command === 'verify') {
     !(
       [
         'approval',
+        'held-update',
         'external-storage',
         'task-issues',
         'visibility',
@@ -82,7 +84,7 @@ if (command === 'verify') {
     )
   ) {
     throw new Error(
-      'Supported scenario filters are activities, batch, schedules, workflow-lifecycle, workflow-rules, nexus, taskqueue-fairness, and namespace-administration (standard or preview), and approval, external-storage, task-issues, visibility, workflow-streams, versioning, and worker-lifecycle (standard)',
+      'Supported scenario filters are activities, batch, schedules, workflow-lifecycle, workflow-rules, nexus, taskqueue-fairness, and namespace-administration (standard or preview), and approval, held-update, external-storage, task-issues, visibility, workflow-streams, versioning, and worker-lifecycle (standard)',
     );
   }
   const directory =
@@ -153,10 +155,20 @@ if (command === 'verify') {
                 prefix,
               )
             : undefined,
-        approval:
+        heldUpdate:
+          (!scenario || scenario === 'held-update') &&
+          (profile === 'standard' || profile === 'smoke')
+            ? await verifyHeldUpdate({
+                environment,
+                namespace,
+                prefix,
+                workflowBundle,
+              })
+            : undefined,
+        approvalRequests:
           (!scenario || scenario === 'approval') &&
           (profile === 'standard' || profile === 'smoke')
-            ? await verifyApproval({
+            ? await verifyApprovalRequests({
                 environment,
                 namespace,
                 prefix,
