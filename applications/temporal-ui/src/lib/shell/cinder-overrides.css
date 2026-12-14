@@ -17,6 +17,15 @@
     }
   }
 
+  /* A breadcrumb trail clips what it cannot fit, and Cinder gives its clip room above and below
+     the crumbs but none at the sides, so the first crumb's focus ring lost its left edge. The
+     list is never scrolled, so it clips without being a scroll box and keeps a ring's width of
+     room on every side. */
+  .cinder-breadcrumbs__list {
+    overflow: clip;
+    overflow-clip-margin: var(--cinder-ring-width);
+  }
+
   /* A payload card's count sits on the label's line, so the header is one line tall. */
   .cinder-payload-inspector__title {
     flex-direction: row;

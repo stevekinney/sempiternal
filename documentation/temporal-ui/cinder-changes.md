@@ -149,12 +149,13 @@ The Deployments list and the deployment page (`packages/components/src/pages/dep
 
 ## Application overrides
 
-Every rule in `applications/temporal-ui/src/lib/shell/cinder-overrides.css` (inside `@layer app.overrides`, budget 6 in `cinder-overrides.budget.json`) has an entry here. The first four are the prototype's own global overrides (plan.md lists them); the stacked-row rule is retired (COR-2760); the payload summary rule is from M2-D, and the coarse-pointer rule is from the shared run-page rules (budget raised from 6 to 7, then lowered to 6 when the stacked-row rule went).
+Every rule in `applications/temporal-ui/src/lib/shell/cinder-overrides.css` (inside `@layer app.overrides`, budget 7 in `cinder-overrides.budget.json`) has an entry here. The first four are the prototype's own global overrides (plan.md lists them); the stacked-row rule is retired (COR-2760); the payload summary rule is from M2-D, and the coarse-pointer rule is from the shared run-page rules (budget raised from 6 to 7, then lowered to 6 when the stacked-row rule went).
 
 - `.cinder-copy-button[data-cinder-icon-only]`: an icon-only copy control that follows a value is quiet and inline (the text's own size, no frame, icon scaled with the text). Prototype v28 override.
 - `.cinder-payload-inspector__title`: a payload card's count sits on the label's line, so the header is one line tall. Prototype v28 override.
 - `.cinder-description-list__row[data-cinder-linked] dd`: a linked description row keeps its chevron beside a value that wraps. Prototype v28 override.
 - `.cinder-spotlight__value`: a spotlight's value is status text, not a link, so it takes the heading colour (`--cinder-text-default`) and the status tone stays on its dot and label. This is prototype v28's own global override (`src/app.svelte` in the design prototype, around line 182), not a defect in the application. Whether Cinder should offer this itself is Cinder's decision.
+- `.cinder-breadcrumbs__list`: a trail clips with `overflow: clip` and a ring's width of `overflow-clip-margin`, so the first crumb's focus ring keeps its left edge. Cinder pads the list above and below for its links' touch area but not at the sides, and its `overflow: hidden` cut the ring's left 2px at every width where the trail shows (COR to file). Budget raised from 6 to 7.
 - `.cinder-payload-inspector__inline`: a payload's one-line summary wraps (`white-space: normal`, `overflow-wrap: anywhere`) instead of cutting at an ellipsis. See the `PayloadInspector` gap above.
 - Stacked detail lists (workflow chain, standalone activity and Nexus rails): resolved by COR-2760. Cinder's default `DescriptionList` row has no inline padding, so the four per-page `.rail`/`.group` rules that took the 12px inset off are gone (measured: the rail's rows start on the heading's edge before and after, and the R2 left-edge check holds on every page).
 - The run page's "View the whole History" link: resolved by COR-2765. `explanation-panel.svelte` passes `more={{ label: 'View the whole History', href }}` to its `GroupedList`, and the trailing paragraph, its spacing rule and the touch-padding rule are gone.
@@ -198,6 +199,7 @@ The number of bridges is held, not only listed: `cinder-overrides.budget.json` c
 - COR-2794 (`segmented-control-option-padding`): `SegmentedControl` options have no compact padding, so six short run tabs do not fit one phone row.
 - COR-2795 (`breadcrumbs-form`): `Breadcrumbs` takes plain-string labels (no monospace identifiers) and its collapsed phone form reads as one string; see the `Breadcrumbs` gaps above.
 - [gap:breadcrumbs-back-baseline] (COR to file): `Breadcrumbs`' phone back link is a flex box that centres its chevron, and its first item is the chevron, so its baseline is the chevron's bottom edge. A trail that aligns its items on baseline sets the link's words about 4px above the current page's label. The run frame aligns the link by its words and centres the chevron on them.
+- [gap:page-header-title-fit] (COR to file): `PageHeader`'s title keeps a box as wide as the room it was given when it wraps, not as wide as its longest line, so an inline status stands at the room's far edge, up to 200px from the words; and it ends at two lines with an ellipsis, its rest in a tooltip a finger cannot open. The run frame measures the workflow type's lines, sets the title to the longest, and shows the type whole.
 - [gap:page-header-status-inline] (COR to file): `PageHeader` with `statusPlacement="inline"` gives the status block the full width of the title line below about 640px, so a short title and its badge take two lines on a phone. The run frame sets the status to its own width there.
 - COR-2802 (`dropdown-trigger-shrink`): A `Dropdown` trigger does not give way to an ellipsis when the room runs out, so the scope switcher shrinks it.
 - `button-row-layout`: Not a gap, resolved: a wrapper that sets `flex: none` holds a button in a row (`plan-review.svelte`, `inline-confirm-flow.svelte`); Cinder never wraps a label.
@@ -268,6 +270,7 @@ The number of bridges is held, not only listed: `cinder-overrides.budget.json` c
 - `.run-crumbs[data-cinder-phone-below] .cinder-breadcrumbs__current`: On a phone the run's label, the trail's last step, reads in the body weight and the muted colour (COR-2795)
 - `.run-title .cinder-page-header__title-line`: On a phone the run's status sits beside its title, centred on it (gap:page-header-status-inline)
 - `.run-title .cinder-page-header__status`: On a phone the run's status takes its own width beside the title, not a line of its own (gap:page-header-status-inline)
+- `.run-title .cinder-page-header__title`: The run's title is as wide as its longest line and shows the whole workflow type (gap:page-header-title-fit)
 - `.run-crumbs .cinder-breadcrumbs__back`: On a phone the back link sits on the trail's baseline by its words (gap:breadcrumbs-back-baseline)
 - `.run-crumbs .cinder-breadcrumbs__back-icon`: The back link's chevron is centred on the link's first line and takes no part in the baseline (gap:breadcrumbs-back-baseline)
 
