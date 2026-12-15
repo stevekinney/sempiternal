@@ -137,6 +137,10 @@ export async function verifyArtifactTransferParity(
         kind,
         sizeBytes: bytes.length,
         sha256: createHash('sha256').update(bytes).digest('hex'),
+        // The incident names the run it captured, so a run view can list it without reading it.
+        ...(kind === 'incident'
+          ? { workflowId: probe.workflowId, runId: probe.runId }
+          : {}),
       });
     const bytes = Buffer.from(JSON.stringify(incident));
     const upload = operations.begin.output.parse(
@@ -213,6 +217,25 @@ export async function verifyArtifactTransferParity(
     assert.deepEqual(await transport.execute(operations.list, { namespace }), {
       artifacts: [descriptor],
     });
+    // The run's own listing finds the incident by its descriptor, and carries no contents.
+    assert.equal(descriptor.workflowId, probe.workflowId);
+    assert.equal(descriptor.runId, probe.runId);
+    assert.deepEqual(
+      await transport.execute(operations.list, {
+        namespace,
+        workflowId: probe.workflowId,
+        runId: probe.runId,
+      }),
+      { artifacts: [descriptor] },
+    );
+    assert.deepEqual(
+      await transport.execute(operations.list, {
+        namespace,
+        workflowId: probe.workflowId,
+        runId: randomUUID(),
+      }),
+      { artifacts: [] },
+    );
     assert.equal(
       (await mcp.listResources()).resources[0]?.uri,
       descriptor.resourceUri,

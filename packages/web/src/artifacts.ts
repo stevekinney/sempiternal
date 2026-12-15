@@ -2,7 +2,11 @@ import { z } from 'zod';
 import { historyCompareOperation } from './history-comparison.js';
 import { defineOperation } from './operation.js';
 import { namespaceReference } from './operations/shared.js';
-import { identifierSchema, namespaceSchema } from './references.js';
+import {
+  identifierSchema,
+  namespaceSchema,
+  runIdSchema,
+} from './references.js';
 import { base64Schema } from './wire.js';
 
 export const maximumArtifactBytes = 32 * 1024 * 1024;
@@ -19,10 +23,17 @@ const target = { ...namespace, artifactId };
 const offset = z.int().min(0).max(maximumArtifactBytes);
 const limit = z.int().positive().max(artifactChunkBytes);
 const declaration = { kind, sizeBytes, sha256 };
+// A run an artifact names, so a run view can list the artifacts that belong to it. Both are optional
+// so that artifacts begun without a run, and manifests written before this field, stay valid.
+const runReference = {
+  workflowId: identifierSchema.optional(),
+  runId: runIdSchema.optional(),
+};
 
 export const artifactDescriptorSchema = z.strictObject({
   ...target,
   ...declaration,
+  ...runReference,
   connectionId: identifierSchema,
   mediaType: z.literal('application/json'),
   encoding: z.literal('utf-8'),
@@ -47,7 +58,7 @@ export const artifactOperations = {
     id: 'artifact.begin',
     family: 'artifact',
     behavior: 'command',
-    input: z.strictObject({ ...namespace, ...declaration }),
+    input: z.strictObject({ ...namespace, ...declaration, ...runReference }),
     output: progress,
     reference: namespaceReference,
   }),
@@ -75,7 +86,7 @@ export const artifactOperations = {
     id: 'artifact.list',
     family: 'artifact',
     behavior: 'read',
-    input: z.strictObject(namespace),
+    input: z.strictObject({ ...namespace, ...runReference }),
     output: z.strictObject({
       artifacts: z.array(artifactDescriptorSchema).max(64),
     }),

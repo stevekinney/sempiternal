@@ -358,22 +358,30 @@ export function installArtifactOperations(
         });
       },
     ),
-    installOperation(operations.list, async ({ namespace }, context) => {
-      const key = owner(namespace, context);
-      const now = Date.now();
-      const artifacts = (await entries()).flatMap(({ state }) =>
-        state.owner === key && state.finalized && state.artifact.expiresAt > now
-          ? [descriptor(state)]
-          : [],
-      );
-      return {
-        artifacts: artifacts.sort(
-          (left, right) =>
-            right.createdAt - left.createdAt ||
-            left.artifactId.localeCompare(right.artifactId),
-        ),
-      };
-    }),
+    installOperation(
+      operations.list,
+      async ({ namespace, workflowId, runId }, context) => {
+        const key = owner(namespace, context);
+        const now = Date.now();
+        const artifacts = (await entries()).flatMap(({ state }) =>
+          state.owner === key &&
+          state.finalized &&
+          state.artifact.expiresAt > now &&
+          (workflowId === undefined ||
+            state.artifact.workflowId === workflowId) &&
+          (runId === undefined || state.artifact.runId === runId)
+            ? [descriptor(state)]
+            : [],
+        );
+        return {
+          artifacts: artifacts.sort(
+            (left, right) =>
+              right.createdAt - left.createdAt ||
+              left.artifactId.localeCompare(right.artifactId),
+          ),
+        };
+      },
+    ),
     installOperation(
       operations.read,
       async ({ namespace, artifactId, offset, limit }, context) => {
