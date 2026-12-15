@@ -657,7 +657,7 @@ test('[executions] every column of a row sits inside the content column, on a ph
   expect(clipped.outside).toBe(0);
 });
 
-test.describe('on a phone', () => {
+test.describe('on a phone @own-device', () => {
   test.use({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
