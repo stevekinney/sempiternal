@@ -628,7 +628,7 @@ test('[connections] the doctor section spaces its lead-in line, its callout and 
   }).toPass();
 });
 
-test.describe('[connections] a phone with a touch screen', () => {
+test.describe('[connections] a phone with a touch screen @own-device', () => {
   test.use({
     viewport: { width: 390, height: 844 },
     hasTouch: true,

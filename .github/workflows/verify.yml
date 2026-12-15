@@ -23,30 +23,10 @@ jobs:
       - run: go test ./...
         working-directory: cli
       - run: pnpm --filter sempiternal-web exec tsx --test test/server-configuration.test.ts
-      - name: Verify embedded server with PostgreSQL
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes postgresql libpq-dev
-          pnpm test:postgresql
-      - run: pnpm test:parity
-      - run: pnpm test:compatibility
-      - run: pnpm test:sdk-extension
-      - name: Verify Temporal operator evaluation and report
-        shell: bash
-        run: |
-          pnpm --filter sempiternal... run build
-          pnpm --silent --filter @temporal-toolkit/temporal-fixture exec tsx agent-evaluation.ts \
-            | node -e 'const report = require("node:fs").readFileSync(0, "utf8"); JSON.parse(report); process.stdout.write(report);'
-      - run: pnpm test:doctor
-      - run: pnpm test:mtls
+      # Vitest runs the component and Temporal UI unit tests in Chromium.
       - run: pnpm exec playwright install --with-deps chromium
+      # The live-server, profile and browser suites run nightly in integration-nightly.yml.
       - run: pnpm verify
-      - run: pnpm test:preview
-      - run: pnpm test:stress
-      - name: Verify embedded JWT authentication and file archival
-        run: pnpm test:service-auth
-      - run: pnpm test:oidc
-      - run: pnpm test:codec
   installed-server:
     strategy:
       fail-fast: false

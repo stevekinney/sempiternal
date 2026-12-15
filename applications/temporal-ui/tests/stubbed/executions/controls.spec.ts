@@ -51,7 +51,7 @@ const popoverEdge = (page: Page) =>
     };
   });
 
-test.describe('on a wide screen', () => {
+test.describe('on a wide screen @own-device', () => {
   test.use({
     viewport: { width: 1280, height: 800 },
     hasTouch: false,
@@ -521,7 +521,7 @@ test.describe('on a wide screen', () => {
   });
 });
 
-test.describe('on a phone', () => {
+test.describe('on a phone @own-device', () => {
   test.use({
     viewport: { width: 390, height: 844 },
     hasTouch: true,

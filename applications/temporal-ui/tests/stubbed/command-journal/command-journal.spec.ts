@@ -510,7 +510,7 @@ async function timeArrangements(page: Page) {
   );
 }
 
-test.describe('[command-journal] a phone with a touch screen', () => {
+test.describe('[command-journal] a phone with a touch screen @own-device', () => {
   test.use({
     viewport: { width: 390, height: 844 },
     hasTouch: true,

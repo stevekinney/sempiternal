@@ -230,7 +230,7 @@ for (const [name, phone, scheme] of [
   ['390 px touch in dark', true, 'dark'],
   ['1280 px', false, 'light'],
 ] as const) {
-  test.describe(`first paint with JavaScript off at ${name}`, () => {
+  test.describe(`first paint with JavaScript off at ${name} @own-device`, () => {
     for (const path of paths) {
       test(`[shell] ${path} first paints the structure its width calls for${scheme === 'dark' ? ' in dark' : ''}`, async ({
         browser,

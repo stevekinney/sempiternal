@@ -1,0 +1,69 @@
+name: Integration nightly
+# The live-server, profile and browser suites run here instead of on every pull request: the
+# project is pre-1.0, so pull requests run static checks, unit and contract tests, and the build
+# (verify.yml). A red run here blocks a release until it is fixed.
+on:
+  schedule:
+    - cron: '43 6 * * *'
+  workflow_dispatch:
+  # A change to this workflow or to a Playwright configuration proves itself before it merges.
+  pull_request:
+    paths:
+      - .github/workflows/integration-nightly.yml
+      - tooling/playwright.config.ts
+      - tooling/playwright.temporal-ui.config.ts
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e
+        with:
+          runtime: node@26.13.1
+          cache: true
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: cli/go.sum
+      - name: Verify embedded server with PostgreSQL
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql libpq-dev
+          pnpm test:postgresql
+      - run: pnpm test:parity
+      - run: pnpm test:compatibility
+      - run: pnpm test:sdk-extension
+      - name: Verify Temporal operator evaluation and report
+        shell: bash
+        run: |
+          pnpm --filter sempiternal... run build
+          pnpm --silent --filter @temporal-toolkit/temporal-fixture exec tsx agent-evaluation.ts \
+            | node -e 'const report = require("node:fs").readFileSync(0, "utf8"); JSON.parse(report); process.stdout.write(report);'
+      - run: pnpm test:doctor
+      - run: pnpm test:mtls
+      - run: pnpm test:temporal
+      - run: pnpm test:fixtures:saved
+      - run: pnpm test:preview
+      - run: pnpm test:stress
+      - name: Verify embedded JWT authentication and file archival
+        run: pnpm test:service-auth
+      - run: pnpm test:oidc
+      - run: pnpm test:codec
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e
+        with:
+          runtime: node@26.13.1
+          cache: true
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: cli/go.sum
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:browser

@@ -53,9 +53,9 @@ test('starts and seeds the live Temporal server', async () => {
   // on how many runs came before it. Every run starts from an empty one.
   rmSync(liveDataDirectory, { recursive: true, force: true });
 
-  // The repository is built before the Playwright run (`pnpm test:browser` and `pnpm verify` build
-  // first). Seeding does not rebuild, because a rebuild rewrites `dist` while the stubbed and visual
-  // projects, which run in parallel, are importing it.
+  // The repository is built before the Playwright run (`pnpm test:browser` builds first). Seeding
+  // does not rebuild, because a rebuild rewrites `dist` while the stubbed and visual projects, which
+  // run in parallel, are importing it.
   for (const built of [
     'packages/web/dist/index.js',
     'packages/cli/dist/operator-host.js',

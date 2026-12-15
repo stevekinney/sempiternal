@@ -5,7 +5,7 @@ import { visit } from '../../support/navigation.ts';
 
 // The prototype's drawer is a titled "Pages" panel with a close button, 44 px rows and the list
 // scrolling inside it. The app's drawer is held to the same measurements on a phone.
-test.describe('390 px', () => {
+test.describe('390 px @own-device', () => {
   test.use({
     viewport: { width: 390, height: 844 },
     hasTouch: true,

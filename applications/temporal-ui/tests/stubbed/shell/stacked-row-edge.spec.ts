@@ -115,7 +115,7 @@ const pages: {
 ];
 
 for (const { name, path, handlers, kinds } of pages) {
-  test(`[shell] ${name}: every stacked row's left edge equals the content column's at 390`, async ({
+  test(`[shell] ${name}: every stacked row's left edge equals the content column's at 390 @own-device`, async ({
     page,
   }) => {
     await installGatewayStub(page, handlers);
