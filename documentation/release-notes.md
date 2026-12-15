@@ -17,6 +17,10 @@ Sempiternal `0.2.2` was the first stable release. The release workflow published
 
 Install the CLI with `npm install -g sempiternal@0.2.3`. The `sempiternal` command, bundled browser UI, and `sempiternal mcp` use the new npm package name. `sempiternal-mcp` and `sempiternal-web` are available separately. Existing installs can keep using `sempiternal-cli@0.2.2`.
 
+## 0.2.4
+
+`sempiternal-web@0.2.4` publishes the exact-action approval protocol, including the `sempiternal-web/approval/workflow` entry point. The `sempiternal`, `sempiternal-mcp`, and native server packages move to `0.2.4` with it.
+
 ## Verify a packaged install
 
 From a source checkout, `pnpm test:installed-server` packs the CLI and the Linux server binary, then installs them and the pinned Temporal Worker SDK into a fresh Node container. `pnpm test:installed-server --host` runs the same walkthrough in an isolated install on the host with Go removed from the test `PATH`. The walkthrough starts a Server, runs a Workflow on a real Worker, watches the exact Run through the CLI, inspects and signals it through STDIO MCP, and verifies it completed. It also starts and seeds a separate Server through the public TypeScript harness and verifies shutdown.
