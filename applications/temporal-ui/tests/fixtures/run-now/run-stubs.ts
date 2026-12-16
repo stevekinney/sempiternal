@@ -7,6 +7,7 @@
 
 import {
   namespaceListHandler,
+  runArtifactsHandler,
   type StubAnswer,
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
@@ -586,6 +587,7 @@ export function runHandlers(scenario: RunScenario): RunStub {
     };
   const handlers: StubHandlers = {
     ...namespaceListHandler([namespace]),
+    ...runArtifactsHandler(),
     'workflow.describe': record('workflow.describe', () =>
       scenario.describeFails === undefined
         ? { data: descriptionOf(scenario) }

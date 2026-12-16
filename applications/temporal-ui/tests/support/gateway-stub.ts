@@ -171,6 +171,16 @@ export function namespaceListHandler(names: readonly string[]): StubHandlers {
   };
 }
 
+/**
+ * An `artifact.list` handler for a run page: every run view asks which artifacts name the run, and
+ * these answer with the artifacts a test gives it, none by default.
+ */
+export function runArtifactsHandler(
+  artifacts: readonly unknown[] = [],
+): StubHandlers {
+  return { 'artifact.list': () => ({ data: { artifacts: [...artifacts] } }) };
+}
+
 /** The `connection.capabilities` answer for one call: allowed, with the dispatch the host reports. */
 export const capabilityHandler =
   (dispatch: 'direct' | 'review-plan-required'): StubHandlers[string] =>

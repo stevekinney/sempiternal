@@ -5,6 +5,7 @@
 
 import {
   namespaceListHandler,
+  runArtifactsHandler,
   type StubAnswer,
   type StubHandlers,
 } from '../../support/gateway-stub.ts';
@@ -176,6 +177,7 @@ export function chainHandlers(options: ChainOptions): StubHandlers {
   const newest = runs.at(-1) as StubRun;
   return {
     ...namespaceListHandler([namespace]),
+    ...runArtifactsHandler(),
     'workflow.describe': (input) => {
       const { selector } = input as {
         selector: { kind: string; runId?: string };
