@@ -54,6 +54,7 @@
     "test:contracts": "tsx --test 'test/*.contract.test.ts'"
   },
   "dependencies": {
+    "@lostgradient/backchannel": "0.2.0",
     "@lostgradient/environmentalist": "0.1.0",
     "@temporalio/client": "catalog:",
     "@temporalio/common": "catalog:",

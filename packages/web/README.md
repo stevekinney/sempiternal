@@ -442,6 +442,8 @@ Use `createNativeSemanticProducer` in a Node Worker or Activity host. Capture is
 
 Call `nativeSemanticActivityIdentity` with the configured connection ID and the SDK Activity context to correlate the Workflow execution, operation, and attempt. Activities without a Workflow execution return no identity. Call `observe` with a `NativeSemanticObservation` to report model, tool, approval, or artifact metadata. The callback receives a validated `SemanticEvent`. Check the `SemanticCaptureResult` for disabled capture, invalid metadata, or a dropped event.
 
+Use `nativeSemanticModelDispatchIdentity` to derive per-call operation and attempt IDs and a physical dispatch ID from the Activity context. Supply a stable opaque call key and a fresh key for each provider request. Reuse the recorded dispatch identity when redelivering an observation.
+
 ### Export native observations
 
 Create a Worker-side `createNativeSemanticTransport` with an HTTPS endpoint and a bearer credential issued for the producer. Pass its synchronous `accept` callback to the producer, then call `flush` from the Worker host to send one bounded batch. Keep the exporter and its credentials outside Workflow code. The receiver should acknowledge events only after durable acceptance.

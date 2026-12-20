@@ -60,3 +60,28 @@ The [sample Activity](examples/native-quickstart/run.ts) opts into metadata capt
 Treat an accepted approval as pending. Persist the connection, namespace, Workflow ID, Run ID, and Update ID before dispatch. After a disconnect or timeout, poll the **same Run and Update ID**. Read the completed outcome and verify application state before reporting success. The sample's `releaseApproval` Signal belongs to its own Workflow. Use the Update and recovery contract registered by your application. [Native command and recovery guide](native-temporal-adapter.md#execution-and-command-identity)
 
 This example uses the native Temporal TypeScript SDK. For a Corvidae integration, use the examples once its adapter and command contracts are verified for the target version. [Integration scope](integration.md)
+
+## Run a native model Activity with a Worker-local key
+
+This separate example uses a standard Temporal Worker and an ephemeral HTTP provider on loopback. The Workflow carries an opaque account reference, an operation ID, and the fixture input `hello`. The Activity selects an allowlisted account and resolves its key from Worker memory. The provider returns one bounded, opaque receipt. The runner enables the metadata producer with an in-memory sink.
+
+Use Node `26.13.1` and pnpm `12.21.0` for the checkout. Pack the updated web package, then install it in an isolated npm project alongside the pinned Temporal SDK packages.
+
+```sh
+source_dir="$PWD/documentation/examples/native-model-activity"
+demo=$(mktemp -d)
+pnpm --filter sempiternal-web build
+pnpm --dir packages/web pack --pack-destination "$demo"
+cp "$source_dir/"*.ts "$demo/"
+cd "$demo"
+npm init -y
+npm pkg set type=module
+npm install --ignore-scripts ./sempiternal-web-*.tgz \
+  @temporalio/activity@1.26.0 @temporalio/client@1.26.0 \
+  @temporalio/worker@1.26.0 @temporalio/workflow@1.26.0
+node run.ts
+```
+
+After installation the runner works offline. It generates its own disposable fixture key and starts both servers on random loopback ports. Expect a JSON object containing a `receipt_…` string, `"providerCalls":1`, and `"observations":1`. The Workflow allows one Activity attempt with a ten-second start-to-close timeout and a two-second heartbeat timeout. The Activity sends empty heartbeats for cancellation and aborts its HTTP request after five seconds or when Temporal cancels the Activity.
+
+To adapt the pattern to a real provider, configure the provider URL and account allowlist on the Worker, resolve credentials from a Worker-local secret store, and implement that provider's request and receipt contract. Model API requests can incur charges. The bundled runner uses the loopback provider.

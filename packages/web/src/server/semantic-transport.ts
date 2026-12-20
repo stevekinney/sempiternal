@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   SemanticEventSchema,
   type SemanticEvent,
-} from './semantic-event-schema.js';
+} from '@lostgradient/backchannel/semantic-events';
 
 const batchBytes = 256 * 1024;
 const eventBytes = 16 * 1024;
