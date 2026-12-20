@@ -210,6 +210,10 @@ for (const directoryName of packageDirectories) {
   }
   if (name === 'sempiternal-web') {
     assert.equal(packed.bin, undefined);
+    assert.equal(packed.dependencies?.['@lostgradient/backchannel'], '0.2.0');
+    assert.ok(
+      !contents.some((entry) => entry.includes('semantic-event-schema.')),
+    );
     assert.equal(packed.dependencies?.['@modelcontextprotocol/sdk'], undefined);
     for (const entry of ['operator-cli', 'operator-mcp', 'mcp-bootstrap'])
       assert.ok(!contents.includes(`package/dist/${entry}.js`));
@@ -330,7 +334,7 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
       const bundle = readFileSync(join(client, relative), 'utf8');
       assert.doesNotMatch(
         bundle,
-        /@temporalio\/(?:client|core-bridge|proto|worker)|@grpc\/grpc-js|node:fs|node:async_hooks/,
+        /@temporalio\/(?:client|core-bridge|proto|worker)|@grpc\/grpc-js|@lostgradient\/backchannel|node:fs|node:async_hooks/,
       );
       if (existsSync(join(client, `${relative}.map`))) {
         const { sources } = JSON.parse(
@@ -338,7 +342,7 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
         ) as { sources: string[] };
         assert.ok(
           !sources.some((source) =>
-            /@temporalio\/|grpc-js|fixture\.server|sempiternal-web[^\n]*\/server\//.test(
+            /@temporalio\/|grpc-js|backchannel|fixture\.server|sempiternal-web[^\n]*\/server\//.test(
               source,
             ),
           ),
@@ -363,6 +367,87 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
     }
     console.log(`Packed ${fixture} consumer verified`);
   }
+  const semantic = join(temporary, 'semantic');
+  mkdirSync(semantic);
+  writeFileSync(
+    join(semantic, 'package.json'),
+    JSON.stringify({
+      private: true,
+      type: 'module',
+      packageManager: `pnpm@${toolchain.pnpm}`,
+      dependencies: {
+        'sempiternal-web': `file:${tarballs.get('sempiternal-web')}`,
+      },
+      devDependencies: {
+        typescript: toolchain.typescript,
+        '@types/node': catalog['@types/node'],
+      },
+    }),
+  );
+  writeFileSync(
+    join(semantic, 'smoke.ts'),
+    `import assert from 'node:assert/strict';
+import {
+  createNativeSemanticProducer,
+  nativeSemanticModelDispatchIdentity,
+  type SemanticEvent,
+} from 'sempiternal-web/server';
+
+const dispatch = nativeSemanticModelDispatchIdentity('local', {
+  activityId: 'model',
+  activityType: 'invokeModel',
+  attempt: 1,
+  namespace: 'demo',
+  scheduledTimestampMs: 1_767_225_600_000,
+  workflowExecution: {
+    workflowId: 'model-workflow',
+    runId: '01a25560-1b7e-7ee0-a2c8-479b54d1e1d8',
+  },
+}, { callKey: 'call-1', dispatchKey: 'dispatch-1' });
+assert.ok(dispatch);
+// @ts-expect-error The v1 event type must reject other versions.
+const unsupportedVersion: SemanticEvent['version'] = 2;
+void unsupportedVersion;
+const events: SemanticEvent[] = [];
+const producer = createNativeSemanticProducer({
+  capture: 'metadata',
+  accept(event) {
+    events.push(event);
+    return true;
+  },
+});
+assert.equal(producer.observe({
+  identity: dispatch.identity,
+  observationId: dispatch.dispatchId,
+  kind: 'model',
+  observation: { provider: 'loopback', model: 'fixture', outcome: 'succeeded' },
+}), 'captured');
+assert.equal(events.length, 1);
+assert.equal(events[0]?.version, 1);
+assert.equal(events[0]?.observationId, dispatch.dispatchId);
+`,
+  );
+  // The semantic consumer has no Worker, native server, or provider dependency.
+  run('pnpm', ['install', '--no-optional', '--ignore-scripts'], semantic);
+  run(
+    'pnpm',
+    [
+      'exec',
+      'tsc',
+      '--ignoreConfig',
+      '--strict',
+      '--skipLibCheck',
+      '--noEmit',
+      '--module',
+      'NodeNext',
+      '--types',
+      'node',
+      'smoke.ts',
+    ],
+    semantic,
+  );
+  run('node', ['smoke.ts'], semantic);
+  console.log('Packed native semantic consumer emitted a v1 model event');
   console.log(`Tarballs are in ${resolve(artifacts)}`);
   const toolset = join(temporary, 'toolset');
   mkdirSync(toolset);

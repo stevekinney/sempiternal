@@ -91,3 +91,14 @@ One macOS ARM64 run on Node `26.13.1` used seven samples of 20,000 operations pe
 | Application operation with metadata capture | 7.86 µs | 6.39–8.35 µs |
 
 A repeat on the same platform and Node version measured 0.55 µs without capture (0.51–0.72 µs), 0.55 µs with capture disabled (0.50–0.73 µs), and 4.99 µs with metadata capture (4.95–5.11 µs). The disabled and uninstrumented ranges overlapped in both runs. Enabled capture added 4.4–7.2 µs to the median across the two runs. Use the same benchmark on your Worker host to measure its local capture cost.
+
+## Correlate model requests across Activity retries
+
+Use `nativeSemanticModelDispatchIdentity(connectionId, activityInfo(), keys)` in the Worker around the actual provider request. The connection ID identifies the configured Temporal connection. Resolve the model account independently on the Worker.
+
+- Choose an opaque `callKey` for each logical call within the Activity. Persist it before dispatch, for example as part of the Activity input recorded in History, and reuse it on retry. Parallel calls in the same Activity each need their own stable key. The helper scopes the operation to the exact connection, namespace, Workflow, Run, Activity, and call key. An Activity retry keeps the operation ID and changes the attempt ID.
+- Allocate a fresh opaque `dispatchKey` before every actual provider request, including any fresh request the same attempt makes. Record the returned `dispatchId` with the exact execution and attempt, and associate the provider receipt with that record when it arrives. Use the dispatch ID as the producer's `observationId`. When redelivering an observation, reuse the recorded dispatch identity and preserve the original event envelope for transport deduplication.
+- If the response is lost, reconcile against durable dispatch records and any provider receipt or provider-supported idempotency contract before treating the retry as a duplicate. The Temporal attempt number alone cannot establish whether the prior request reached the provider.
+- A new Run gets a new operation, attempt and dispatch identity. To group calls intentionally across Runs of the same Workflow, supply a persisted `crossRunCorrelationKey` for that business operation. Keep the returned `crossRunCorrelationId` alongside the dispatch record. The v1 event continues to identify the exact Run.
+
+The helper returns `undefined` when the SDK context has no Workflow execution. Pass opaque identifiers only. See the [native model Activity example](native-quickstart.md#run-a-native-model-activity-with-a-worker-local-key) for a loopback request and opt-in observation.

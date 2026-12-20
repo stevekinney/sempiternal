@@ -93,6 +93,7 @@ export type { WorkerFleetAdapter } from './worker-fleet.js';
 export {
   createNativeSemanticProducer,
   nativeSemanticActivityIdentity,
+  nativeSemanticModelDispatchIdentity,
   type NativeSemanticObservation,
   type SemanticCaptureResult,
   type SemanticEvent,

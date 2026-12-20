@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   createNativeSemanticProducer,
   nativeSemanticActivityIdentity,
+  nativeSemanticModelDispatchIdentity,
   type NativeSemanticObservation,
   type SemanticEvent,
 } from '../src/server/index.js';
@@ -145,5 +146,128 @@ test('reports sink refusal and restores capture without reusing a sequence', () 
   assert.deepEqual(
     events.map(({ phase, sequence }) => ({ phase, sequence })),
     [{ phase: 'provisional', sequence: 3 }],
+  );
+});
+
+test('preserves the released Activity operation and attempt IDs', () => {
+  const operationId =
+    '2d76513eeb535b97e3d0599b89b809a2470ed156ef75deb9ffca3d30daa4310a';
+  assert.equal(identity.operation?.id, operationId);
+  assert.equal(identity.attempt?.id, `${operationId}:1`);
+  const retry = nativeSemanticActivityIdentity('local', {
+    ...context,
+    attempt: 2,
+  });
+  assert.equal(retry?.operation?.id, operationId);
+  assert.equal(retry?.attempt?.id, `${operationId}:2`);
+});
+
+test('distinguishes concurrent calls, dispatches and Activity retries', () => {
+  const keys = { callKey: 'summarize', dispatchKey: 'request-1' };
+  const first = nativeSemanticModelDispatchIdentity('local', context, keys)!;
+  assert.deepEqual(
+    nativeSemanticModelDispatchIdentity('local', context, keys),
+    first,
+  );
+
+  const secondDispatch = nativeSemanticModelDispatchIdentity('local', context, {
+    ...keys,
+    dispatchKey: 'request-2',
+  })!;
+  assert.deepEqual(secondDispatch.identity, first.identity);
+  assert.notEqual(secondDispatch.dispatchId, first.dispatchId);
+
+  const concurrentCall = nativeSemanticModelDispatchIdentity('local', context, {
+    ...keys,
+    callKey: 'classify',
+  })!;
+  assert.notEqual(
+    concurrentCall.identity.operation.id,
+    first.identity.operation.id,
+  );
+  assert.notEqual(
+    concurrentCall.identity.attempt.id,
+    first.identity.attempt.id,
+  );
+  assert.notEqual(concurrentCall.dispatchId, first.dispatchId);
+
+  const retry = nativeSemanticModelDispatchIdentity(
+    'local',
+    { ...context, attempt: 2 },
+    keys,
+  )!;
+  assert.deepEqual(retry.identity.operation, first.identity.operation);
+  assert.deepEqual(retry.identity.execution, first.identity.execution);
+  assert.notEqual(retry.identity.attempt.id, first.identity.attempt.id);
+  assert.notEqual(retry.dispatchId, first.dispatchId);
+});
+
+test('scopes model dispatches to their exact Activity and supports explicit cross-Run correlation', () => {
+  const keys = {
+    callKey: 'summarize',
+    dispatchKey: 'request-1',
+    crossRunCorrelationKey: 'business-operation-1',
+  };
+  const first = nativeSemanticModelDispatchIdentity('local', context, keys)!;
+  const parallel = nativeSemanticModelDispatchIdentity(
+    'local',
+    { ...context, activityId: 'operation-2' },
+    keys,
+  )!;
+  const namespace = nativeSemanticModelDispatchIdentity(
+    'local',
+    { ...context, namespace: 'another-namespace' },
+    keys,
+  )!;
+  const connection = nativeSemanticModelDispatchIdentity(
+    'other',
+    context,
+    keys,
+  )!;
+  const successorContext = {
+    ...context,
+    workflowExecution: {
+      ...context.workflowExecution,
+      runId: '01a25560-21bf-74f5-a0e1-1c75c7cacd80',
+    },
+  };
+  const successor = nativeSemanticModelDispatchIdentity(
+    'local',
+    successorContext,
+    keys,
+  )!;
+  const identities = [first, parallel, namespace, connection, successor];
+  assert.equal(
+    new Set(identities.map((dispatch) => dispatch.dispatchId)).size,
+    identities.length,
+  );
+  assert.equal(
+    new Set(identities.map((dispatch) => dispatch.identity.operation.id)).size,
+    identities.length,
+  );
+
+  assert.ok(first.crossRunCorrelationId);
+  assert.equal(successor.crossRunCorrelationId, first.crossRunCorrelationId);
+  assert.notEqual(namespace.crossRunCorrelationId, first.crossRunCorrelationId);
+  assert.notEqual(
+    connection.crossRunCorrelationId,
+    first.crossRunCorrelationId,
+  );
+
+  const { callKey, dispatchKey } = keys;
+  assert.equal(
+    nativeSemanticModelDispatchIdentity('local', successorContext, {
+      callKey,
+      dispatchKey,
+    })?.crossRunCorrelationId,
+    undefined,
+  );
+  assert.equal(
+    nativeSemanticModelDispatchIdentity(
+      'local',
+      { ...context, workflowExecution: undefined },
+      keys,
+    ),
+    undefined,
   );
 });

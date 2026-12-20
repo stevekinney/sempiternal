@@ -1,7 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
+import {
+  SemanticEventSchema,
+  type SemanticEvent,
+} from '@lostgradient/backchannel/semantic-events';
 import type { WorkflowExecution } from '../references.js';
-import { SemanticEventSchema } from './semantic-event-schema.js';
-import type { SemanticEvent } from './semantic-event-schema.js';
 
 type EventKind = SemanticEvent['kind'];
 type Observation = {
@@ -14,6 +16,11 @@ type Observation = {
 type Identity = SemanticEvent['identity'];
 type NativeIdentity = Identity & {
   execution: NonNullable<Identity['execution']>;
+};
+
+type AttachedActivityIdentity = NativeIdentity & {
+  operation: NonNullable<Identity['operation']>;
+  attempt: NonNullable<Identity['attempt']>;
 };
 
 export type NativeSemanticObservation = Observation & {
@@ -30,6 +37,10 @@ type ActivityContext = {
   scheduledTimestampMs: number;
   workflowExecution?: Pick<WorkflowExecution, 'workflowId' | 'runId'>;
 };
+
+function stableId(parts: readonly (string | number)[]): string {
+  return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+}
 
 /** Build observation identity from an attached Temporal Activity's SDK context. */
 export function nativeSemanticActivityIdentity(
@@ -49,18 +60,14 @@ export function nativeSemanticActivityIdentity(
       runId,
     },
   } as const;
-  const operationId = createHash('sha256')
-    .update(
-      JSON.stringify([
-        connectionId,
-        context.namespace,
-        workflowId,
-        runId,
-        context.activityId,
-        context.scheduledTimestampMs,
-      ]),
-    )
-    .digest('hex');
+  const operationId = stableId([
+    connectionId,
+    context.namespace,
+    workflowId,
+    runId,
+    context.activityId,
+    context.scheduledTimestampMs,
+  ]);
   return {
     execution,
     operation: {
@@ -76,6 +83,51 @@ export function nativeSemanticActivityIdentity(
       id: `${operationId}:${context.attempt}`,
       execution,
     },
+  };
+}
+
+/**
+ * Correlate an opaque logical call key and a physical request key with an
+ * attached Activity. Use a fresh dispatch key for every actual provider request.
+ */
+export function nativeSemanticModelDispatchIdentity(
+  connectionId: string,
+  context: ActivityContext,
+  keys: {
+    callKey: string;
+    dispatchKey: string;
+    crossRunCorrelationKey?: string;
+  },
+):
+  | {
+      identity: AttachedActivityIdentity;
+      dispatchId: string;
+      crossRunCorrelationId?: string;
+    }
+  | undefined {
+  const activity = nativeSemanticActivityIdentity(connectionId, context);
+  if (!activity?.operation || !activity.attempt) return;
+  const { callKey, dispatchKey, crossRunCorrelationKey } = keys;
+  const operationId = stableId(['model-call', activity.operation.id, callKey]);
+  const attemptId = `${operationId}:${context.attempt}`;
+  return {
+    identity: {
+      ...activity,
+      operation: { ...activity.operation, id: operationId },
+      attempt: { ...activity.attempt, id: attemptId },
+    },
+    dispatchId: stableId(['model-dispatch', attemptId, dispatchKey]),
+    ...(crossRunCorrelationKey === undefined
+      ? {}
+      : {
+          crossRunCorrelationId: stableId([
+            'model-cross-run',
+            connectionId,
+            context.namespace,
+            activity.execution.reference.workflowId,
+            crossRunCorrelationKey,
+          ]),
+        }),
   };
 }
 
@@ -142,4 +194,4 @@ export function createNativeSemanticProducer(options?: {
   };
 }
 
-export type { SemanticEvent } from './semantic-event-schema.js';
+export type { SemanticEvent } from '@lostgradient/backchannel/semantic-events';
