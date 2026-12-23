@@ -424,7 +424,9 @@ function assertNoSecrets(
   const surfaces = {
     'collector bodies': requests.map(({ body }) => body).join('\n'),
     'collector headers': inspect(
-      requests.map(({ headers: { authorization, ...headers } }) => headers),
+      requests.map(
+        ({ headers: { authorization: _token, ...headers } }) => headers,
+      ),
       { depth: null },
     ),
     'SDK logs': inspect(sdkLogs, {

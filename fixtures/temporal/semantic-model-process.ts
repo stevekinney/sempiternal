@@ -75,4 +75,4 @@ try {
 } finally {
   await connection.close();
 }
-process.disconnect();
+process.disconnect?.();
