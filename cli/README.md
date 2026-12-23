@@ -335,7 +335,7 @@ On Windows, use a Linux distribution under WSL 2 and install the matching Linux 
 On macOS or Linux with an arm64 or x64 CPU, `sempiternal` resolves the matching native npm dependency automatically. Install the release tarballs in your project, substituting the package for your operating system and CPU:
 
 ```sh
-version=0.2.4
+version=0.2.5
 native="temporal-server-$(node -p process.platform)-$(node -p process.arch)"
 npm install "./sempiternal-$version.tgz" "./sempiternal-mcp-$version.tgz" \
   "./sempiternal-web-$version.tgz" "./$native-$version.tgz"
