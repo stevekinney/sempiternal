@@ -96,7 +96,13 @@ function accessError(
   });
 }
 
-function readGrpcCode(error: unknown) {
+/**
+ * A `DOMException` and an abort reason may carry a numeric `code` of their own,
+ * which is not a gRPC status.
+ */
+function readGrpcCode(error: unknown, signal: AbortSignal) {
+  if (error instanceof DOMException) return;
+  if (signal.aborted && error === signal.reason) return;
   if (
     error &&
     typeof error === 'object' &&
@@ -179,6 +185,7 @@ export function installOperation<
       };
       const command = descriptor.behavior === 'command';
       let dispatched = false;
+      let answered = false;
       let authFailure: TemporalOperationError | undefined;
       const authController = new AbortController();
       const timeoutMs = operationTimeout(options, hooks);
@@ -278,23 +285,27 @@ export function installOperation<
           checkAuthorization: (operation, resource, input) =>
             authorize({ operation, resource, input, signal }),
         });
+        answered = true;
         await authorize(check);
         const output = operation.output.safeParse(value);
         if (!output.success) throw new Error('Operation returned invalid data');
         audit('finish', 'success');
         return { version: protocolVersion, ok: true, data: output.data };
       } catch (cause) {
-        const grpcCode = readGrpcCode(cause);
+        const grpcCode = readGrpcCode(cause, signal);
         const grpc =
           grpcCode === undefined ? undefined : grpcCodes.get(grpcCode);
         const unavailable =
           grpcCode === undefined || [1, 2, 4, 13, 14].includes(grpcCode);
+        // Once the handler has its answer, the service took the command: no
+        // later refusal or abort can say that it was rejected or never sent.
         if (
           command &&
           dispatched &&
-          unavailable &&
-          (!(cause instanceof TemporalOperationError) ||
-            (signal.aborted && cause.detail.outcome === 'not-dispatched'))
+          (answered ||
+            (unavailable &&
+              (!(cause instanceof TemporalOperationError) ||
+                (signal.aborted && cause.detail.outcome === 'not-dispatched'))))
         ) {
           audit('indeterminate', 'UNKNOWN_OUTCOME');
           return failure({

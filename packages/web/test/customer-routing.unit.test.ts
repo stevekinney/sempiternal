@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inspect } from 'node:util';
 import { TemporalOperationError } from '../src/protocol.js';
-import type { OperationExecutor } from '../src/server/execute.js';
+import type { RequestContext } from '../src/server/authorization.js';
+import {
+  createOperationExecutor,
+  type OperationExecutor,
+} from '../src/server/execute.js';
+import { createWorkflowOperations } from '../src/server/workflow.js';
 import {
   createCustomerOperationRouter,
   type CustomerOperationBinding,
@@ -306,6 +311,101 @@ test('the caller cannot change a request after handing it over', async () => {
   mutable.arguments[0]!.amount = 500;
   await pending;
   assert.equal(calls[0]!.input.arguments.values[0].arguments[0].amount, 5);
+});
+
+/** The real executor and workflow operations, over a service that keeps one Run. */
+function service() {
+  let requestId: string | undefined;
+  const sent: string[] = [];
+  const executor = createOperationExecutor(
+    createWorkflowOperations(
+      {
+        workflowService: {
+          async startWorkflowExecution(input: { requestId: string }) {
+            sent.push('start');
+            requestId ??= input.requestId;
+            return { runId, firstExecutionRunId: runId };
+          },
+          async describeWorkflowExecution(input: {
+            execution: { workflowId: string };
+          }) {
+            sent.push('describe');
+            return {
+              workflowExecutionInfo: {
+                execution: { ...input.execution, runId },
+                type: { name: 'customerOperationWorkflow' },
+                status: 1,
+                firstRunId: runId,
+              },
+              workflowExtendedInfo: {
+                requestIdInfos: {
+                  [requestId!]: { eventType: 1, eventId: 1 },
+                },
+              },
+            };
+          },
+          async requestCancelWorkflowExecution() {
+            sent.push('cancel');
+            return {};
+          },
+        } as never,
+        connection: {
+          withDeadline: (_: unknown, call: () => unknown) => call(),
+          withAbortSignal: (_: unknown, call: () => unknown) => call(),
+        } as never,
+      },
+      { identity: 'test' },
+    ),
+  );
+  return { executor, sent };
+}
+
+/** A context whose nth authorization, the one after the RPC, is interfered with. */
+function interrupted(nth: number, interfere: () => 'allowed' | 'forbidden') {
+  let authorizations = 0;
+  return {
+    ...context,
+    authorize: () => (++authorizations === nth ? interfere() : 'allowed'),
+  } satisfies RequestContext;
+}
+
+test('a start Temporal accepted is never reported as not sent', async () => {
+  const { executor, sent } = service();
+  const routing = router(executor);
+  const controller = new AbortController();
+  const abandoned = await routing.start(
+    request,
+    binding,
+    interrupted(2, () => (controller.abort(), 'allowed')),
+    { signal: controller.signal },
+  );
+  // The same aborted signal cannot describe the Run, so nothing is claimed.
+  assert.deepEqual(abandoned, { status: 'unresolved' });
+  const repeated = await routing.start(request, binding, context);
+  assert.equal(repeated.status, 'started');
+
+  const withdrawn = await routing.start(
+    request,
+    binding,
+    interrupted(2, () => 'forbidden'),
+  );
+  assert.deepEqual(withdrawn, repeated);
+  assert.deepEqual(sent, ['start', 'start', 'start', 'describe']);
+});
+
+test('a cancellation Temporal accepted is never reported as not sent', async () => {
+  const { receipt } = await startedReceipt();
+  const { executor, sent } = service();
+  const controller = new AbortController();
+  assert.deepEqual(
+    await router(executor).cancel(
+      receipt,
+      interrupted(2, () => (controller.abort(), 'allowed')),
+      { signal: controller.signal },
+    ),
+    { status: 'unresolved' },
+  );
+  assert.deepEqual(sent, ['cancel']);
 });
 
 test('wait reports each way an exact Run can end', async () => {
