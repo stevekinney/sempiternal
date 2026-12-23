@@ -1,30 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { createServer } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import {
   liveDataDirectory,
   liveProfilePath,
   root,
 } from '../../../../../tooling/temporal-ui-live-state.ts';
+import { chooseLoopbackPort } from '../../../../../tooling/loopback-port.ts';
 import { reload, visit } from '../../support/navigation.ts';
 
 const sessionCookie = 'temporal-ui-session';
-
-async function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      server.close(() =>
-        typeof address === 'object' && address !== null
-          ? resolve(address.port)
-          : reject(new Error('No free port.')),
-      );
-    });
-  });
-}
 
 async function waitForServer(origin: string): Promise<void> {
   await expect
@@ -99,7 +84,7 @@ test('[command-journal] a workflow.start through the gateway appears as an accep
 
   // The receipt directory is on disk, so a second preview process over the same data directory,
   // which has none of the first one's memory, lists the same receipt.
-  const port = await freePort();
+  const port = await chooseLoopbackPort();
   const origin = `http://127.0.0.1:${port}`;
   let server: ChildProcess | undefined;
   try {

@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url';
 import { execFile, spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { test } from 'node:test';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 
 const project = process.cwd();
@@ -130,14 +130,31 @@ async function waitForRefused(address: string) {
   });
 }
 
+/**
+ * Choose a free port below the range the system hands out, so the server started next cannot be
+ * given it. `loopback-port.ts` does the same, but this file is copied alone into its test machines.
+ */
 async function freeLoopbackPort(): Promise<number> {
-  const server = net.createServer();
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address() as net.AddressInfo;
-  server.close();
-  await once(server, 'close');
-  return port;
+  const size = 12_768;
+  const start = randomInt(size);
+  for (let step = 0; step < size; step++) {
+    const port = 20_000 + ((start + step) % size);
+    const server = net.createServer();
+    try {
+      const listening = once(server, 'listening');
+      server.listen(port, '127.0.0.1');
+      await listening;
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code === 'EADDRINUSE' || code === 'EACCES') continue;
+      throw error;
+    }
+    const closed = once(server, 'close');
+    server.close();
+    await closed;
+    return port;
+  }
+  throw new Error('No free loopback port.');
 }
 
 async function waitForReady(

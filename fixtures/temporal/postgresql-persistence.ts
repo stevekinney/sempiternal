@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -10,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { Connection } from '@temporalio/client';
 import { startTemporalServer as startConfiguredTemporalServer } from 'sempiternal-web/testing/server';
+import { chooseLoopbackPort } from '../../tooling/loopback-port.ts';
 import {
   operatorEntry,
   toolkitExecutable,
@@ -20,20 +20,6 @@ const execute = promisify(execFile);
 const cli = fileURLToPath(new URL('../../cli', import.meta.url));
 const namespace = 'toolkit-development';
 const workflowId = 'postgres-persistence-probe';
-
-async function availablePort() {
-  const listener = createServer();
-  await new Promise<void>((resolve, reject) => {
-    listener.once('error', reject);
-    listener.listen(0, '127.0.0.1', resolve);
-  });
-  const address = listener.address();
-  assert.ok(address && typeof address !== 'string');
-  await new Promise<void>((resolve, reject) =>
-    listener.close((error) => (error ? reject(error) : resolve())),
-  );
-  return address.port;
-}
 
 async function runPostgreSQLFixture() {
   const executable = await toolkitExecutable();
@@ -47,7 +33,7 @@ async function runPostgreSQLFixture() {
     execute(join(binPath.trim(), name), args);
   const directory = await mkdtemp(join(tmpdir(), 'temporal-postgres-'));
   const datastore = join(directory, 'data');
-  const port = await availablePort();
+  const port = await chooseLoopbackPort();
   const address = `127.0.0.1:${port}`;
   const persistenceConfig = join(directory, 'persistence.yaml');
   let databaseStarted = false;

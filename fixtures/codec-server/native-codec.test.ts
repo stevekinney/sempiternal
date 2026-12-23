@@ -3,7 +3,6 @@ import { execFile, spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -16,6 +15,7 @@ import {
   createRemotePayloadCodec,
 } from 'sempiternal-web/server';
 import { z } from 'zod';
+import { chooseLoopbackPort } from '../../tooling/loopback-port.ts';
 import {
   operatorEntry,
   toolkitExecutable,
@@ -121,15 +121,7 @@ test('native Codec Server works alone and alongside a Temporal server without OI
     );
     assert.equal((await request('GET', '/encode')).status, 405);
 
-    const portReservation = createServer();
-    const listening = once(portReservation, 'listening');
-    portReservation.listen(0, '127.0.0.1');
-    await listening;
-    const reservation = portReservation.address();
-    assert.ok(reservation && typeof reservation !== 'string');
-    const released = once(portReservation, 'close');
-    portReservation.close();
-    await released;
+    const uiPort = await chooseLoopbackPort();
     let combinedCodec: string | undefined;
     {
       await using combined = await launch(binary, [
@@ -138,7 +130,7 @@ test('native Codec Server works alone and alongside a Temporal server without OI
         '--port',
         '0',
         '--ui-port',
-        String(reservation.port),
+        String(uiPort),
         '--codec-key-file',
         key,
         '--codec-port',
