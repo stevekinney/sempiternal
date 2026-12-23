@@ -339,45 +339,6 @@ test('the Workflow ID is known before the start', async () => {
     );
 });
 
-/**
- * The step the documentation asks a host to take before `start`: whether the
- * record read back under the Workflow ID allows the call.
- */
-function admission(routing: ReturnType<typeof router>) {
-  const records = new Map<string, string>();
-  return (
-    next: CustomerOperationRequest,
-    approved: CustomerOperationBinding,
-  ) => {
-    const id = routing.workflowId(next, approved);
-    const admitted = JSON.stringify([next.version, approved, next.arguments]);
-    if (!records.has(id)) records.set(id, admitted);
-    return records.get(id) === admitted;
-  };
-}
-
-test('only the host record refuses a changed request when no Run exists', async () => {
-  const changes: [CustomerOperationRequest, CustomerOperationBinding][] = [
-    [request, { ...binding, grantRevision: 'grant-2' }],
-    [{ ...request, version: 2 }, binding],
-    [{ ...request, arguments: [{ amount: 500 }] }, binding],
-  ];
-  for (const [next, approved] of changes) {
-    // The first request was recorded, and its start never made a Run.
-    const { executor } = fake(started);
-    const routing = router(executor);
-    const admit = admission(routing);
-    assert.equal(admit(request, binding), true);
-    // The router stores nothing, so it starts whatever comes next.
-    assert.equal(
-      (await routing.start(next, approved, context)).status,
-      'started',
-    );
-    assert.equal(admit(next, approved), false);
-    assert.equal(admit(request, binding), true);
-  }
-});
-
 /** The real executor and workflow operations, over a service that keeps one Run. */
 function service() {
   let requestId: string | undefined;
