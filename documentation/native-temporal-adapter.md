@@ -242,13 +242,15 @@ The Workflow receives one `CustomerOperationWorkflowInput`, holding the register
 
 ### Repeats, receipts and results
 
-The host chooses a UUID `key` once per operation and repeats it on every retry. The Workflow ID is derived from the operation, the binding's scope and that key. The request ID is derived from the Workflow ID, the registration version, the binding and the arguments. Nothing is stored.
+The host chooses a UUID `key` once per operation and repeats it on every retry. The Workflow ID is derived from the operation, the binding's scope and that key. The request ID is derived from the Workflow ID, the registration version, the binding and the arguments, and carries a fixed prefix that tells the router's starts from others. Nothing is stored by the router.
+
+A customer Worker can claim the Activity, and ask your [verifier](#authorize-each-provider-call) about it, before `start` returns. So record what you admitted before you start, under the Namespace and `router.workflowId(request, binding)`, which sends nothing. Write that record only if none exists: a repeat with a changed binding returns `conflict`, and must not replace the binding the first Run was admitted under. A verifier that has no record yet must throw, which is retried, and not answer with a refusal, which is final.
 
 | `start` status | Meaning |
 | --- | --- |
 | `started` | The receipt names the Run of this request, whether this call or an earlier one started it. A lost start response is recovered from Temporal. |
 | `conflict` | The key already names an operation with different arguments, binding or version. No second Run is created. |
-| `unresolved` | The start could not be confirmed, or the Workflow has moved to a later Run. Repeating the same call is safe. |
+| `unresolved` | The start could not be confirmed, the Workflow has moved to a later Run, or something other than the router started the Run that holds the Workflow ID. Repeating the same call is safe. |
 
 A `CustomerOperationReceipt` holds `operation`, `version`, `namespace`, `workflowId`, `runId` and `requestId`, and no argument or binding. The request ID is a digest of them, so treat a receipt as confidential if the arguments are easy to guess. `wait` and `cancel` use exactly the receipt's Run. The router does not authenticate a receipt: it acts on whatever Run a receipt names in a registered Namespace, so keep receipts on the host and do not accept one from a caller.
 

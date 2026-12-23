@@ -304,7 +304,9 @@ test(
 
         // AC1: A's operation reaches A alone.
         const first = request('charge');
+        const workflowId = router.workflowId(first, binding);
         const receipt = await start(first);
+        assert.equal(receipt.workflowId, workflowId);
         assert.deepEqual(
           await router.wait(receipt, context),
           completed('charged-a'),
@@ -418,6 +420,10 @@ test(
           await router.wait(receipt, context),
           completed('charged-a'),
         );
+        // Something else now holds the ID, so the first Run cannot be named.
+        assert.deepEqual(await router.start(first, binding, context), {
+          status: 'unresolved',
+        });
 
         // A Workflow that moved to a later Run settles nothing.
         const moving = request('continued');

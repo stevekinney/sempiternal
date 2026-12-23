@@ -56,6 +56,9 @@ const request: CustomerOperationRequest = {
   arguments: [{ amount: 5, note: canary }],
 };
 
+/** A request identity this router could have made for other input. */
+const otherRequestId = `customer-operation-request-${'0'.repeat(64)}`;
+
 type Call = { id: string; input: any };
 type Answer = { ok: unknown } | { error: string; grpcCode?: number };
 
@@ -248,8 +251,11 @@ test('an existing or uncertain start is settled by the request identity', async 
   for (const [first, then, status] of [
     [taken, 'ours', 'started'],
     [lost, 'ours', 'started'],
-    [taken, described('another'), 'conflict'],
-    [lost, described('another'), 'conflict'],
+    [taken, described(otherRequestId), 'conflict'],
+    [lost, described(otherRequestId), 'conflict'],
+    // Something other than the router started the Run that holds the ID.
+    [taken, described('6b0d5c0e-outside'), 'unresolved'],
+    [lost, described('6b0d5c0e-outside'), 'unresolved'],
     [taken, 'later', 'unresolved'],
     [lost, { error: 'NOT_FOUND', grpcCode: 5 }, 'unresolved'],
     [taken, { error: 'FORBIDDEN' }, 'unresolved'],
@@ -264,7 +270,7 @@ test('an existing or uncertain start is settled by the request identity', async 
         then === 'ours'
           ? described(requestId)
           : then === 'later'
-            ? described('another', laterRunId)
+            ? described(otherRequestId, laterRunId)
             : then,
     );
     const result = await router(executor).start(request, binding, context);
@@ -305,12 +311,32 @@ test('the caller cannot change a request after handing it over', async () => {
     arguments: { amount: number }[];
   } & CustomerOperationRequest;
   const { calls, executor } = fake({ error: 'CONFLICT', grpcCode: 6 }, () =>
-    described('another'),
+    described(otherRequestId),
   );
   const pending = router(executor).start(mutable, binding, context);
   mutable.arguments[0]!.amount = 500;
   await pending;
   assert.equal(calls[0]!.input.arguments.values[0].arguments[0].amount, 5);
+});
+
+test('the Workflow ID is known before the start', async () => {
+  const { calls, executor } = fake(started);
+  const routing = router(executor);
+  const workflowId = routing.workflowId(request, binding);
+  assert.equal(calls.length, 0);
+  const result = await routing.start(request, binding, context);
+  assert.equal(result.status, 'started');
+  assert.equal(calls[0]!.input.workflowId, workflowId);
+  for (const unknown of [
+    { ...request, operation: 'refund' },
+    { ...request, key: canary },
+  ])
+    assert.throws(
+      () => routing.workflowId(unknown, binding),
+      (error) =>
+        error instanceof TemporalOperationError &&
+        !inspect(error).includes(canary),
+    );
 });
 
 /** The real executor and workflow operations, over a service that keeps one Run. */

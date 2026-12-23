@@ -109,6 +109,14 @@ export type CustomerOperationCancellation = Readonly<{
 }>;
 
 export type CustomerOperationRouter = Readonly<{
+  /**
+   * The Workflow ID `start` will use, sending nothing. Record what you admitted
+   * under it first: the Activity can run before `start` returns.
+   */
+  workflowId(
+    request: CustomerOperationRequest,
+    binding: CustomerOperationBinding,
+  ): string;
   start(
     request: CustomerOperationRequest,
     binding: CustomerOperationBinding,
@@ -209,6 +217,9 @@ function canonical(value: unknown): string {
     .map(([key, entry]) => `${JSON.stringify(key)}:${canonical(entry)}`)
     .join(',')}}`;
 }
+
+/** Marks a start as this router's, whatever input it was for. */
+const requestIdPrefix = 'customer-operation-request-';
 
 const digest = (...parts: unknown[]) =>
   createHash('sha256').update(canonical(parts)).digest('hex');
@@ -321,23 +332,43 @@ export function createCustomerOperationRouter(options: {
     };
   }
 
+  /** Copy and check what a caller handed over, and name its Workflow. */
+  function admit(
+    operationId: string,
+    candidate: CustomerOperationRequest,
+    approved: CustomerOperationBinding,
+  ) {
+    const request = requestSchema.safeParse(candidate);
+    const binding = bindingSchema.safeParse(approved);
+    if (!request.success || !binding.success)
+      throw refuse(operationId, 'Invalid operation request.');
+    const registration = registrationFor(operationId, request.data);
+    const workflowId = `customer-operation-${digest(registration.operation, binding.data.scope, request.data.key)}`;
+    return {
+      registration,
+      workflowId,
+      request: request.data,
+      binding: binding.data,
+    };
+  }
+
   return {
+    workflowId: (candidate, approved) =>
+      admit(workflowOperations.start.descriptor.id, candidate, approved)
+        .workflowId,
+
     async start(candidate, approved, context, call) {
       const operationId = workflowOperations.start.descriptor.id;
       // Both are copied here, before the first await can let them change.
-      const request = requestSchema.safeParse(candidate);
-      const binding = bindingSchema.safeParse(approved);
-      if (!request.success || !binding.success)
-        throw refuse(operationId, 'Invalid operation request.');
-      const registration = registrationFor(operationId, request.data);
-      const { operation, version, namespace } = registration;
-      const workflowId = `customer-operation-${digest(operation, binding.data.scope, request.data.key)}`;
-      const requestId = digest(
-        workflowId,
-        version,
-        binding.data,
-        request.data.arguments,
+      const { registration, workflowId, request, binding } = admit(
+        operationId,
+        candidate,
+        approved,
       );
+      const { operation, version, namespace } = registration;
+      const requestId =
+        requestIdPrefix +
+        digest(workflowId, version, binding, request.arguments);
       const started = (runId: string): CustomerOperationStart => ({
         status: 'started',
         receipt: {
@@ -354,7 +385,7 @@ export function createCustomerOperationRouter(options: {
         activityTaskQueue: registration.activityTaskQueue,
         scheduleToStartTimeout: registration.scheduleToStartTimeout,
         scheduleToCloseTimeout: registration.scheduleToCloseTimeout,
-        arguments: request.data.arguments,
+        arguments: request.arguments,
       } satisfies CustomerOperationWorkflowInput;
       const result = await execute<{
         execution: { runId: string };
@@ -408,9 +439,18 @@ export function createCustomerOperationRouter(options: {
       if (observation.workflowExecutionInfo.firstRunId !== execution.runId)
         return { status: 'unresolved' };
       const { requestIdInfos } = observation.workflowExtendedInfo;
-      return startedEvent.safeParse(requestIdInfos[requestId]).success
-        ? started(execution.runId)
-        : { status: 'conflict' };
+      if (startedEvent.safeParse(requestIdInfos[requestId]).success)
+        return started(execution.runId);
+      // The router never starts a second Run under one Workflow ID, so a Run it
+      // started for other input is the key's first use. Anything else started
+      // this one, perhaps after this request's Run, and settles nothing.
+      return Object.entries(requestIdInfos).some(
+        ([id, info]) =>
+          id.startsWith(requestIdPrefix) &&
+          startedEvent.safeParse(info).success,
+      )
+        ? { status: 'conflict' }
+        : { status: 'unresolved' };
     },
 
     async wait(receipt, context, call) {
