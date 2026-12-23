@@ -4,6 +4,10 @@ import {
   SemanticEventSchema,
   type SemanticEvent,
 } from '@lostgradient/backchannel/semantic-events';
+import {
+  SemanticEventV2Schema,
+  type SemanticEventV2,
+} from '@lostgradient/backchannel/semantic-events-v2';
 
 const batchBytes = 256 * 1024;
 const eventBytes = 16 * 1024;
@@ -25,7 +29,12 @@ const acknowledgementSchema = z.strictObject({
 });
 const decoder = new TextDecoder();
 
-type PendingEvent = { eventId: string; json: string; bytes: number };
+type PendingEvent = {
+  eventId: string;
+  version: 1 | 2;
+  json: string;
+  bytes: number;
+};
 type PendingBatch = {
   events: PendingEvent[];
   body: string;
@@ -73,7 +82,7 @@ export function createNativeSemanticTransport(options: {
   retryDelayMs?: number;
   requestTimeoutMs?: number;
 }): {
-  accept(event: SemanticEvent): boolean;
+  accept(event: SemanticEvent | SemanticEventV2): boolean;
   flush(): Promise<FlushReport>;
 } {
   const endpoint = new URL(options.endpoint);
@@ -122,8 +131,10 @@ export function createNativeSemanticTransport(options: {
     }
   }
 
-  function accept(event: SemanticEvent) {
-    const checked = SemanticEventSchema.safeParse(event);
+  function accept(event: SemanticEvent | SemanticEventV2) {
+    const schema =
+      event?.version === 2 ? SemanticEventV2Schema : SemanticEventSchema;
+    const checked = schema.safeParse(event);
     if (!checked.success) {
       reportLoss('invalid-event', 1);
       return false;
@@ -145,7 +156,12 @@ export function createNativeSemanticTransport(options: {
       reportLoss('queue-full', 1);
       return false;
     }
-    pending.set(eventId, { eventId, json, bytes });
+    pending.set(eventId, {
+      eventId,
+      version: checked.data.version,
+      json,
+      bytes,
+    });
     pendingBytes += bytes;
     return true;
   }
@@ -154,6 +170,8 @@ export function createNativeSemanticTransport(options: {
     const events: PendingEvent[] = [];
     let bytes = prefix.length + suffix.length;
     for (const event of pending.values()) {
+      // A batch holds one event revision, so a receiver that refuses one keeps the other.
+      if (events[0] && event.version !== events[0].version) break;
       const nextSize = bytes + event.bytes + Number(events.length > 0);
       if (events.length === batchEvents || nextSize > batchBytes) break;
       events.push(event);

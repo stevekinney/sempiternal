@@ -195,3 +195,4 @@ export function createNativeSemanticProducer(options?: {
 }
 
 export type { SemanticEvent } from '@lostgradient/backchannel/semantic-events';
+export type { SemanticEventV2 } from '@lostgradient/backchannel/semantic-events-v2';

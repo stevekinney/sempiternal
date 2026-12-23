@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readSemanticEvent } from '@lostgradient/backchannel/semantic-events-v2';
 import {
   createNativeSemanticTransport,
   type SemanticEvent,
+  type SemanticEventV2,
   type SemanticTransportLoss,
 } from '../src/server/index.js';
 
@@ -217,4 +219,127 @@ test('retains the exact batch and retry budget across Retry-After delays', async
     remaining: 0,
   });
   assert.deepEqual(JSON.parse(bodies[3]!).events, [event(2)]);
+});
+
+function revisionTwoEvent(sequence: number): SemanticEventV2 {
+  return { ...event(sequence), version: 2 } as SemanticEventV2;
+}
+
+/** A receiver that uses the released reader of both revisions. */
+function collector(body: string, revisions: readonly number[]) {
+  const { version, events } = JSON.parse(body) as {
+    version: number;
+    events: unknown[];
+  };
+  assert.equal(version, 1);
+  const read = events.map((input) => readSemanticEvent(input));
+  if (!read.every((result) => result.ok && revisions.includes(result.revision)))
+    return new Response(null, { status: 422 });
+  return acknowledgement(body, 'accepted');
+}
+
+function revisions(body: string) {
+  return (JSON.parse(body) as { events: SemanticEvent[] }).events.map(
+    (item) => item.version,
+  );
+}
+
+test('keeps one event revision in each batch and preserves queue order', async () => {
+  const bodies: string[] = [];
+  const transport = createNativeSemanticTransport({
+    endpoint,
+    token,
+    onLoss: () => assert.fail('no telemetry loss expected'),
+    async fetch(_url, request) {
+      const body = String(request?.body);
+      bodies.push(body);
+      return collector(body, [1, 2]);
+    },
+  });
+  for (const item of [
+    revisionTwoEvent(1),
+    revisionTwoEvent(2),
+    event(3),
+    revisionTwoEvent(4),
+  ])
+    assert.equal(transport.accept(item), true);
+  while ((await transport.flush()).remaining > 0);
+  assert.deepEqual(bodies.map(revisions), [[2, 2], [1], [2]]);
+});
+
+test('retries the exact revision 2 batch after a response is lost', async () => {
+  const bodies: string[] = [];
+  const transport = createNativeSemanticTransport({
+    endpoint,
+    token,
+    retryDelayMs: 0,
+    onLoss: () => assert.fail('no telemetry loss expected'),
+    async fetch(_url, request) {
+      const body = String(request?.body);
+      bodies.push(body);
+      if (bodies.length === 1) throw new TypeError('response lost');
+      return collector(body, [1, 2]);
+    },
+  });
+  assert.equal(transport.accept(revisionTwoEvent(1)), true);
+  assert.equal((await transport.flush()).delivered, 1);
+  assert.equal(bodies.length, 2);
+  assert.equal(bodies[0], bodies[1]);
+});
+
+test('drops and counts a revision 2 batch a version 1 receiver refuses', async () => {
+  const losses: [SemanticTransportLoss, number][] = [];
+  const bodies: string[] = [];
+  const transport = createNativeSemanticTransport({
+    endpoint,
+    token,
+    onLoss: (reason, count) => losses.push([reason, count]),
+    async fetch(_url, request) {
+      const body = String(request?.body);
+      bodies.push(body);
+      return collector(body, [1]);
+    },
+  });
+  assert.equal(transport.accept(revisionTwoEvent(1)), true);
+  assert.equal(transport.accept(revisionTwoEvent(2)), true);
+  assert.equal(transport.accept(event(3)), true);
+  assert.deepEqual(await transport.flush(), {
+    delivered: 0,
+    dropped: 2,
+    remaining: 1,
+  });
+  assert.deepEqual(await transport.flush(), {
+    delivered: 1,
+    dropped: 0,
+    remaining: 0,
+  });
+  assert.equal(bodies.length, 2);
+  assert.deepEqual(losses, [['rejected-batch', 2]]);
+});
+
+test('bounds and counts invalid and oversize revision 2 events', () => {
+  const losses: [SemanticTransportLoss, number][] = [];
+  const transport = createNativeSemanticTransport({
+    endpoint,
+    token,
+    onLoss: (reason, count) => losses.push([reason, count]),
+  });
+  const extra = { ...revisionTwoEvent(1), note: 'fixture-sensitive' };
+  assert.equal(transport.accept(extra), false);
+  const unknown = { ...revisionTwoEvent(1), version: 3 };
+  assert.equal(transport.accept(unknown as unknown as SemanticEventV2), false);
+  const oversize = revisionTwoEvent(1);
+  const reference = oversize.identity.execution!.reference;
+  for (const field of ['connectionId', 'workflowId'] as const)
+    reference[field] = '\u0001'.repeat(2048);
+  assert.equal(transport.accept(oversize), false);
+  for (let index = 1; index <= 128; index++)
+    assert.equal(transport.accept(revisionTwoEvent(index)), true);
+  assert.equal(transport.accept(revisionTwoEvent(129)), false);
+  assert.deepEqual(losses, [
+    ['invalid-event', 1],
+    ['invalid-event', 1],
+    ['event-too-large', 1],
+    ['queue-full', 1],
+  ]);
 });

@@ -97,6 +97,7 @@ export {
   type NativeSemanticObservation,
   type SemanticCaptureResult,
   type SemanticEvent,
+  type SemanticEventV2,
 } from './semantic-producer.js';
 export {
   createNativeSemanticTransport,
