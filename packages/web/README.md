@@ -470,6 +470,20 @@ Pass the saved corpus and SDK replay options to `replayCorpus` to verify the art
 
 Call `replayHistories` with inputs and SDK options. It accepts an iterable or async iterable of `ReplayInput` records, each with a `name` and an encoded `history`. It runs one SDK replay Worker and returns a `ReplayReport`. Install the matching `@temporalio/worker` version. Supply the candidate Workflow bundle and any required Data Converter and interceptors through SDK replay options.
 
+## `sempiternal-web/server/worker`
+
+An opt-in Node entry that hosts approved Activities in your own process under version 1 of the [Worker contract](https://www.npmjs.com/package/@lostgradient/backchannel). Install the matching `@temporalio/worker` version, an optional peer dependency that no other entry except the replay helpers needs. Workflow and browser code must not import it. [Host customer-managed Activities](../../documentation/native-temporal-adapter.md#host-customer-managed-activities) describes the lifecycle.
+
+| Export | Contract |
+| --- | --- |
+| `createTemporalWorkerAdapter`, `TemporalWorkerAdapterOptions` | Build an adapter from a `NativeConnection` you own, one Namespace and Task Queue, a fixed principal and scope, opaque installation, binding and Worker identifiers, a deployment build, a concurrency claim, a required `shutdownGraceTime`, an enrollment and a local capability resolver. |
+| `TemporalWorkerAdapter` | The contract's `WorkerEngineAdapter` plus `startWorker`, `stopWorker`, `localPermission`, `status` and `untilStopped`. `start` runs only an Activity task this Worker polled. |
+| `TemporalWorkerEnrollment` | Your `register`, `heartbeat` and `readSnapshot` calls against the receiver. |
+| `TemporalWorkerCapabilities` | The resolver's result: local Activity functions, declared capabilities and public connection summaries. |
+| `currentWorkerAttempt`, `TemporalWorkerAttempt` | Inside an Activity, read the stable `operationId`, the cancellation `signal` and `currentAuthority`. Returns `undefined` outside an attempt this adapter started. |
+| `TemporalWorkerStatus`, `TemporalWorkerStopReason` | The Worker state, its running Activity count, its registration and why it stopped. |
+| `TemporalWorkerError`, `TemporalWorkerErrorCode` | A failure with a stable code. Its message never repeats an input value. |
+
 ## `sempiternal-web/testing`
 
 `createFakeTransport` creates a deterministic `OperationTransport` with an explicit scope and a scriptable handler. It records `FakeCall` entries containing the operation ID, validated input, and request options such as an abort signal or timeout.

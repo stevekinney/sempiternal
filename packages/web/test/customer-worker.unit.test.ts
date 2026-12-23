@@ -1,0 +1,903 @@
+import assert from 'node:assert/strict';
+import { test, type TestContext } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import {
+  applyWorkerHeartbeat,
+  parseWorkerSessionRecord,
+  planWorkerRegistration,
+  selectWorkerCandidate,
+  supersedeWorkerSession,
+  type WorkerActivityRequest,
+  type WorkerEligibilitySnapshot,
+  type WorkerHeartbeat,
+  type WorkerSessionRecord,
+} from '@lostgradient/backchannel/worker-contracts';
+import type { ActivityInterceptorsFactory } from '@temporalio/worker';
+import {
+  createCustomerWorkerAdapter,
+  currentWorkerAttempt,
+  TemporalWorkerError,
+  type CustomerWorkerRuntime,
+  type TemporalWorkerAdapter,
+  type TemporalWorkerAdapterOptions,
+  type TemporalWorkerCapabilities,
+} from '../src/server/customer-worker.js';
+
+async function until(description: string, accepted: () => boolean) {
+  for (let turn = 0; turn < 2_000; turn++) {
+    if (accepted()) return;
+    await delay(1);
+  }
+  assert.fail(`Never observed ${description}`);
+}
+
+function fakeWorkers() {
+  const workers: FakeWorker[] = [];
+  class FakeWorker {
+    polling = false;
+    runState = 'INITIALIZED';
+    inFlight = 0;
+    failure: Error | undefined;
+    readonly options: Parameters<CustomerWorkerRuntime['createWorker']>[0];
+    constructor(options: FakeWorker['options']) {
+      this.options = options;
+    }
+    async run() {
+      this.runState = 'RUNNING';
+      while (this.runState === 'RUNNING' || this.inFlight) {
+        if (this.failure) {
+          this.runState = 'FAILED';
+          throw this.failure;
+        }
+        await delay(1);
+      }
+      this.runState = 'STOPPED';
+    }
+    shutdown() {
+      assert.equal(this.runState, 'RUNNING');
+      this.runState = 'DRAINING';
+    }
+    getStatus() {
+      return {
+        runState: this.runState,
+        hasOutstandingActivityPoll: this.polling,
+      };
+    }
+    /** Deliver one polled task through the installed Activity interceptor. */
+    async deliver(
+      activityType: string,
+      input: {
+        args?: unknown[];
+        activityId?: string;
+        attempt?: number;
+        cancellationSignal?: AbortSignal;
+        standalone?: { activityRunId?: string };
+      } = {},
+    ) {
+      const activities = this.options.activities as Record<
+        string,
+        (...arguments_: unknown[]) => Promise<unknown>
+      >;
+      const factory = this.options.interceptors!
+        .activity![0] as ActivityInterceptorsFactory;
+      const context = {
+        info: {
+          activityType,
+          activityId: input.activityId ?? '1',
+          attempt: input.attempt ?? 1,
+          namespace: 'default',
+          ...(input.standalone ?? {
+            workflowExecution: { workflowId: 'order', runId: 'run-1' },
+          }),
+        },
+        cancellationSignal:
+          input.cancellationSignal ?? new AbortController().signal,
+      };
+      const interceptors = factory(context as never);
+      this.inFlight++;
+      try {
+        return await interceptors.inbound!.execute!(
+          { args: input.args ?? [], headers: {} },
+          async ({ args }) => activities[activityType]!(...args),
+        );
+      } finally {
+        this.inFlight--;
+      }
+    }
+  }
+  return {
+    workers,
+    createWorker: async (options: FakeWorker['options']) => {
+      const worker = new FakeWorker(options);
+      workers.push(worker);
+      return worker;
+    },
+  };
+}
+
+function enrollment(clock: { now: number }) {
+  const records: WorkerSessionRecord[] = [];
+  const heartbeats: WorkerHeartbeat[] = [];
+  const state = {
+    records,
+    heartbeats,
+    registrations: 0,
+    revoked: false,
+    lifecycle: undefined as WorkerSessionRecord['lifecycle'] | undefined,
+    localPermission: () => 'disabled' as 'enabled' | 'disabled',
+    hangHeartbeats: false,
+    rejectHeartbeats: false,
+  };
+  // Tests replace individual calls to model a misbehaving receiver.
+  const api: {
+    -readonly [
+      Name in keyof TemporalWorkerAdapterOptions['enrollment']
+    ]: TemporalWorkerAdapterOptions['enrollment'][Name];
+  } = {
+    async register(request) {
+      state.registrations++;
+      const current = records.at(-1);
+      const plan = planWorkerRegistration({
+        request,
+        ...(current && { current }),
+        highWaterGeneration: current?.generation ?? 0,
+      });
+      if (current)
+        records[records.length - 1] = supersedeWorkerSession(current);
+      const registrationId = `registration-${plan.generation}`;
+      const {
+        version: _version,
+        kind: _kind,
+        installationId,
+        bindingId,
+        workerId,
+        ...claims
+      } = request;
+      const parsed = parseWorkerSessionRecord({
+        version: 1,
+        kind: 'worker-session-record',
+        scope: 'scope-1',
+        installationId,
+        bindingId,
+        registrationId,
+        workerId,
+        generation: plan.generation,
+        lifecycle: 'active',
+        registeredAt: clock.now,
+        lastSeenAt: clock.now,
+        lastSequence: 0,
+        heartbeat: {
+          intervalMilliseconds: 1_000,
+          freshnessMilliseconds: 3_000,
+        },
+        grants: [],
+        accepted: {
+          activities: claims.activities,
+          concurrency: claims.concurrency,
+          verifiedConnections: [],
+        },
+        claims,
+      });
+      assert.ok(parsed.ok);
+      records.push(parsed.value);
+      return {
+        version: 1,
+        kind: 'worker-registration-response',
+        outcome: 'accepted',
+        registrationId,
+        scope: 'scope-1',
+        generation: plan.generation,
+        acceptedActivities: claims.activities,
+        concurrency: claims.concurrency,
+        verifiedConnections: [],
+        capabilityGrants: [],
+        heartbeat: parsed.value.heartbeat,
+        registeredAt: clock.now,
+      };
+    },
+    async heartbeat(heartbeat) {
+      heartbeats.push(heartbeat);
+      if (state.hangHeartbeats) return new Promise(() => {});
+      const applied = applyWorkerHeartbeat(
+        records.at(-1)!,
+        heartbeat,
+        clock.now,
+      );
+      if (!applied.ok || state.rejectHeartbeats)
+        return {
+          version: 1,
+          kind: 'worker-heartbeat-response',
+          outcome: 'rejected',
+          code: applied.ok ? 'not_active' : applied.code,
+        };
+      records[records.length - 1] = applied.record;
+      return {
+        version: 1,
+        kind: 'worker-heartbeat-response',
+        outcome: 'accepted',
+        sequence: heartbeat.sequence,
+        lastSeenAt: applied.record.lastSeenAt,
+      };
+    },
+    readSnapshot: (): WorkerEligibilitySnapshot => ({
+      now: clock.now,
+      connections: [],
+      grant: {
+        principal: 'owner',
+        scope: 'scope-1',
+        revoked: state.revoked,
+        activities: ['charge', 'hold', 'unaccepted'],
+        capabilities: [],
+        connections: [],
+        billingIntents: [],
+      },
+      candidates: records.map((record) => ({
+        record: state.lifecycle
+          ? { ...record, lifecycle: state.lifecycle }
+          : record,
+        localPermission: state.localPermission(),
+        inFlight: 0,
+      })),
+    }),
+  };
+  return { state, api };
+}
+
+function harness(
+  context: TestContext,
+  overrides: Partial<TemporalWorkerAdapterOptions> = {},
+  capabilities: () => TemporalWorkerCapabilities = () => ({
+    activities: { charge: async (amount: unknown) => amount },
+    capabilities: ['cancellation', 'graceful-drain'],
+  }),
+) {
+  const clock = { now: 1_700_000_000_000 };
+  const workers = fakeWorkers();
+  const control = enrollment(clock);
+  const adapter: TemporalWorkerAdapter = createCustomerWorkerAdapter(
+    {
+      connection: {} as TemporalWorkerAdapterOptions['connection'],
+      namespace: 'default',
+      taskQueue: 'payments',
+      principal: 'owner',
+      scope: 'scope-1',
+      installationId: 'installation-1',
+      bindingId: 'binding-1',
+      workerId: 'worker-1',
+      deployment: { name: 'payments', buildId: 'build-1' },
+      concurrency: 2,
+      shutdownGraceTime: '10s',
+      enrollment: control.api,
+      resolveCapabilities: capabilities,
+      ...overrides,
+    },
+    {
+      createWorker: workers.createWorker,
+      now: () => clock.now,
+      sdkVersion: '1.26.0',
+      pollMilliseconds: 1,
+    },
+  );
+  control.state.localPermission = () => adapter.localPermission();
+  context.after(async () => {
+    for (const worker of workers.workers) worker.failure = undefined;
+    await adapter.stopWorker();
+  });
+  return { adapter, clock, workers: workers.workers, ...control };
+}
+
+async function ready(value: ReturnType<typeof harness>) {
+  const started = value.adapter.startWorker();
+  await until('a Worker', () => value.workers.at(-1)?.runState === 'RUNNING');
+  value.workers.at(-1)!.polling = true;
+  await started;
+  return value.workers.at(-1)!;
+}
+
+function request(
+  value: ReturnType<typeof harness>,
+  activity = 'charge',
+): WorkerActivityRequest {
+  const record = value.state.records.at(-1)!;
+  return {
+    operationId: 'operation',
+    principal: 'owner',
+    scope: 'scope-1',
+    installationId: 'installation-1',
+    expectedGeneration: record.generation,
+    activity,
+    requiredCapabilities: [],
+  };
+}
+
+const refused = (reason: string) => (error: unknown) => {
+  const failure = error as { type?: string; nonRetryable?: boolean };
+  assert.equal(failure.type, 'WorkerAdmissionRefused');
+  assert.equal(failure.nonRetryable, false);
+  assert.match((error as Error).message, new RegExp(reason));
+  return true;
+};
+
+const failedWith = (code: string) => (error: unknown) =>
+  error instanceof TemporalWorkerError && error.code === code;
+
+test('a Worker becomes eligible only after its Activity poll is outstanding', async (context) => {
+  const value = harness(context);
+  const started = value.adapter.startWorker();
+  await until('a Worker', () => value.workers[0]?.runState === 'RUNNING');
+  assert.equal(value.adapter.status().state, 'starting');
+  assert.equal(value.adapter.localPermission(), 'disabled');
+  const before = selectWorkerCandidate(
+    request(value),
+    value.api.readSnapshot(),
+  );
+  assert.equal(!before.ok && before.reason, 'local_permission_disabled');
+  assert.equal(value.state.heartbeats.length, 0);
+  value.workers[0]!.polling = true;
+  await started;
+  assert.equal(value.adapter.status().state, 'ready');
+  assert.equal(
+    selectWorkerCandidate(request(value), value.api.readSnapshot()).ok,
+    true,
+  );
+  await until('a heartbeat', () => value.state.heartbeats.length === 1);
+  assert.deepEqual(value.state.heartbeats[0], {
+    version: 1,
+    kind: 'worker-heartbeat',
+    registrationId: 'registration-1',
+    generation: 1,
+    sequence: 1,
+    state: 'ready',
+    inFlight: 0,
+  });
+  assert.equal(value.workers[0]!.options.identity, 'worker-1');
+  assert.equal(value.workers[0]!.options.shutdownGraceTime, '10s');
+  assert.equal(
+    value.workers[0]!.options.maxConcurrentActivityTaskExecutions,
+    2,
+  );
+  assert.equal(await value.workers[0]!.deliver('charge', { args: [7] }), 7);
+});
+
+test('duplicate start and stop calls keep one active Worker', async (context) => {
+  const value = harness(context);
+  const first = value.adapter.startWorker();
+  const second = value.adapter.startWorker();
+  await until('a Worker', () => value.workers[0]?.runState === 'RUNNING');
+  value.workers[0]!.polling = true;
+  await Promise.all([first, second]);
+  await value.adapter.startWorker();
+  assert.equal(value.state.registrations, 1);
+  assert.equal(value.workers.length, 1);
+  await Promise.all([value.adapter.stopWorker(), value.adapter.stopWorker()]);
+  await value.adapter.stopWorker();
+  assert.equal(value.workers[0]!.runState, 'STOPPED');
+  assert.equal(value.adapter.status().state, 'stopped');
+  assert.equal(value.adapter.status().stopReason, 'requested');
+  await ready(value);
+  assert.equal(value.workers.length, 2);
+  assert.equal(value.state.registrations, 2);
+  assert.equal(value.adapter.status().registration?.generation, 2);
+});
+
+test('stopping during registration or before readiness leaves no poller', async (context) => {
+  const held = harness(context);
+  const register = held.api.register;
+  held.api.register = () => new Promise(() => {});
+  const started = assert.rejects(
+    held.adapter.startWorker(),
+    failedWith('stopped'),
+  );
+  await held.adapter.stopWorker();
+  await started;
+  assert.equal(held.workers.length, 0);
+  held.api.register = register;
+
+  const unready = assert.rejects(
+    held.adapter.startWorker(),
+    failedWith('stopped'),
+  );
+  await until('a Worker', () => held.workers[0]?.runState === 'RUNNING');
+  await held.adapter.stopWorker();
+  await unready;
+  assert.equal(held.workers[0]!.runState, 'STOPPED');
+});
+
+test('a stop cancels a start that is waiting for a drain', async (context) => {
+  const value = harness(context);
+  await ready(value);
+  const stopping = value.adapter.stopWorker();
+  const restart = assert.rejects(
+    value.adapter.startWorker(),
+    failedWith('stopped'),
+  );
+  await value.adapter.stopWorker();
+  await Promise.all([stopping, restart]);
+  assert.equal(value.workers.length, 1);
+});
+
+test('registration fails closed before any poll', async (context) => {
+  type Register = TemporalWorkerAdapterOptions['enrollment']['register'];
+  const cases: [string, string, (value: ReturnType<typeof harness>) => void][] =
+    [
+      [
+        'rejected',
+        'registration_rejected',
+        (value) => {
+          value.api.register = async () => ({
+            version: 1,
+            kind: 'worker-registration-response',
+            outcome: 'rejected',
+            code: 'binding_not_permitted',
+          });
+        },
+      ],
+      ...(
+        [
+          ['unsupported version', { version: 2 }],
+          ['foreign scope', { scope: 'scope-2' }],
+          ['unclaimed Activity', { acceptedActivities: ['charge', 'other'] }],
+          ['no accepted Activity', { acceptedActivities: [] }],
+          ['widened concurrency', { concurrency: 3 }],
+          [
+            'unclaimed connection',
+            { verifiedConnections: [{ scope: 'scope-1', id: 'model-1' }] },
+          ],
+        ] as const
+      ).map(
+        ([name, change]): [
+          string,
+          string,
+          (value: ReturnType<typeof harness>) => void,
+        ] => [
+          name,
+          'invalid_registration_response',
+          (value) => {
+            const register = value.api.register;
+            value.api.register = async (...arguments_: Parameters<Register>) =>
+              ({
+                ...(await register(...arguments_)),
+                ...change,
+              }) as Awaited<ReturnType<Register>>;
+          },
+        ],
+      ),
+      [
+        'revoked identity',
+        'authority_lost',
+        (value) => {
+          value.state.revoked = true;
+        },
+      ],
+      [
+        'expired session',
+        'authority_lost',
+        (value) => {
+          const register = value.api.register;
+          value.api.register = async (...arguments_: Parameters<Register>) => {
+            const response = await register(...arguments_);
+            value.clock.now += 3_001;
+            return response;
+          };
+        },
+      ],
+      [
+        'unreachable enrollment',
+        'registration_failed',
+        (value) => {
+          value.api.register = async () => {
+            throw new Error('token=enrollment-secret');
+          };
+        },
+      ],
+      [
+        'unreadable snapshot',
+        'authority_lost',
+        (value) => {
+          value.api.readSnapshot = () => {
+            throw new Error('token=enrollment-secret');
+          };
+        },
+      ],
+    ];
+  for (const [name, code, arrange] of cases)
+    await context.test(name, async (inner) => {
+      const value = harness(inner);
+      arrange(value);
+      await assert.rejects(value.adapter.startWorker(), (error) => {
+        assert.ok(error instanceof TemporalWorkerError);
+        assert.equal(error.code, code);
+        assert.doesNotMatch(
+          `${error.message} ${String(error.cause)}`,
+          /secret/,
+        );
+        return true;
+      });
+      assert.equal(value.workers.length, 0);
+      assert.equal(value.adapter.status().state, 'stopped');
+      assert.equal(value.adapter.localPermission(), 'disabled');
+    });
+});
+
+test('unsafe capabilities are refused before registration', async (context) => {
+  const implementation = async () => 1;
+  const connection = (label: string, extra: object = {}) => ({
+    activities: { charge: implementation },
+    connections: [
+      {
+        kind: 'model' as const,
+        reference: { scope: 'scope-1', id: 'model-1' },
+        summary: { label, availability: 'available' as const },
+        ...extra,
+      },
+    ],
+  });
+  const cases: [string, unknown][] = [
+    ['default Activity', { activities: { default: implementation } }],
+    ['no Activities', { activities: {} }],
+    ['non-function', { activities: { charge: 'remote' } }],
+    ['secret-shaped summary', connection('sk-live-enrollment-secret')],
+    ['machine path', connection('/srv/worker/keys')],
+    ['extra connection field', connection('Primary', { apiKey: 'value' })],
+  ];
+  for (const [name, resolved] of cases)
+    await context.test(name, async (inner) => {
+      const value = harness(
+        inner,
+        {},
+        () => resolved as TemporalWorkerCapabilities,
+      );
+      await assert.rejects(value.adapter.startWorker(), (error) => {
+        assert.ok(error instanceof TemporalWorkerError);
+        assert.equal(error.code, 'invalid_capabilities');
+        assert.doesNotMatch(error.message, /enrollment-secret|\/srv/);
+        return true;
+      });
+      assert.equal(value.state.registrations, 0);
+      assert.equal(value.workers.length, 0);
+    });
+});
+
+test('the advertised summary holds only public descriptors', async (context) => {
+  const value = harness(context, {}, () => ({
+    activities: { hold: async () => 1, charge: async () => 2 },
+    capabilities: ['graceful-drain'],
+    connections: [
+      {
+        kind: 'model',
+        reference: { scope: 'scope-1', id: 'model-1' },
+        summary: { label: 'Primary model', availability: 'available' },
+      },
+    ],
+  }));
+  const summary = await value.adapter.advertise({
+    signal: new AbortController().signal,
+    currentAuthority: () => ({ ok: true }),
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(summary)), {
+    version: 1,
+    kind: 'worker-registration-request',
+    installationId: 'installation-1',
+    bindingId: 'binding-1',
+    workerId: 'worker-1',
+    engine: { kind: 'temporal', namespace: 'default', taskQueue: 'payments' },
+    runtime: { name: 'node', version: process.versions.node },
+    sdkVersion: '1.26.0',
+    deployment: { name: 'payments', buildId: 'build-1' },
+    activities: ['charge', 'hold'],
+    concurrency: 2,
+    capabilities: ['graceful-drain'],
+    connections: [
+      {
+        kind: 'model',
+        reference: { scope: 'scope-1', id: 'model-1' },
+        summary: { label: 'Primary model', availability: 'available' },
+      },
+    ],
+  });
+});
+
+test('only accepted local Activities are registered and admitted', async (context) => {
+  const value = harness(context, {}, () => ({
+    activities: { charge: async () => 1, unaccepted: async () => 2 },
+  }));
+  const register = value.api.register;
+  value.api.register = async (registration, call) => {
+    const response = await register(registration, call);
+    return { ...response, acceptedActivities: ['charge'] } as typeof response;
+  };
+  const worker = await ready(value);
+  assert.deepEqual(Object.keys(worker.options.activities!), ['charge']);
+  const answer = await value.adapter.admit(request(value, 'unaccepted'), {
+    signal: new AbortController().signal,
+    currentAuthority: () => ({ ok: true }),
+  });
+  assert.deepEqual(answer, {
+    admitted: false,
+    outcome: 'unavailable',
+    reason: 'activity_not_accepted',
+  });
+});
+
+test('a retry keeps its operation and a task without an identity is refused', async (context) => {
+  const operations: string[] = [];
+  const value = harness(context, {}, () => ({
+    activities: {
+      charge: async () => {
+        operations.push(currentWorkerAttempt()!.operationId);
+      },
+    },
+  }));
+  const worker = await ready(value);
+  await worker.deliver('charge', { attempt: 1 });
+  await worker.deliver('charge', { attempt: 2 });
+  await worker.deliver('charge', { activityId: '2' });
+  await worker.deliver('charge', { standalone: { activityRunId: 'run-2' } });
+  assert.equal(operations[0], operations[1]);
+  assert.equal(new Set(operations).size, 3);
+  assert.match(operations[0]!, /^activity-[0-9a-f]{64}$/);
+  await assert.rejects(
+    worker.deliver('charge', { standalone: {} }),
+    refused('unsafe_request'),
+  );
+  assert.equal(currentWorkerAttempt(), undefined);
+});
+
+test('the adapter runs only a task its Worker polled', async (context) => {
+  const value = harness(context);
+  await ready(value);
+  await assert.rejects(
+    value.adapter.start(
+      request(value),
+      { engineActivityId: '1', attemptNumber: 1 },
+      {
+        signal: new AbortController().signal,
+        currentAuthority: () => ({ ok: true }),
+      },
+    ),
+    failedWith('not_polled'),
+  );
+});
+
+test('a revoked identity refuses received tasks and shuts the Worker down', async (context) => {
+  let calls = 0;
+  const value = harness(context, {}, () => ({
+    activities: { charge: async () => ++calls },
+  }));
+  const worker = await ready(value);
+  value.state.revoked = true;
+  await assert.rejects(worker.deliver('charge'), refused('grant_revoked'));
+  const status = await value.adapter.untilStopped();
+  assert.equal(status.stopReason, 'grant_revoked');
+  assert.equal(worker.runState, 'STOPPED');
+  assert.equal(calls, 0);
+  value.state.revoked = false;
+  await ready(value);
+  assert.equal(value.adapter.status().registration?.generation, 2);
+});
+
+test('lost authority stops an idle Worker', async (context) => {
+  const cases: [string, string, (value: ReturnType<typeof harness>) => void][] =
+    [
+      [
+        'superseded',
+        'generation_changed',
+        (value) => (value.state.lifecycle = 'superseded'),
+      ],
+      [
+        'removed',
+        'worker_not_active',
+        (value) => (value.state.lifecycle = 'removed'),
+      ],
+      [
+        'draining',
+        'worker_draining',
+        (value) => (value.state.lifecycle = 'draining'),
+      ],
+      [
+        'expired freshness',
+        'heartbeat_stale',
+        (value) => (value.clock.now += 3_001),
+      ],
+    ];
+  for (const [name, reason, lose] of cases)
+    await context.test(name, async (inner) => {
+      const value = harness(inner);
+      await ready(value);
+      await until('a heartbeat', () => value.state.heartbeats.length === 1);
+      lose(value);
+      assert.equal((await value.adapter.untilStopped()).stopReason, reason);
+      assert.equal(value.workers[0]!.runState, 'STOPPED');
+    });
+});
+
+test('a rejected or unanswered heartbeat ends the session', async (context) => {
+  await context.test('rejected', async (inner) => {
+    const value = harness(inner);
+    value.state.rejectHeartbeats = true;
+    await ready(value);
+    assert.equal(
+      (await value.adapter.untilStopped()).stopReason,
+      'heartbeat_rejected',
+    );
+  });
+  await context.test(
+    'unanswered beyond the freshness window',
+    async (inner) => {
+      const value = harness(inner);
+      value.state.hangHeartbeats = true;
+      await ready(value);
+      // The receiver's snapshot still calls the record fresh: only the Worker knows.
+      const snapshot = value.api.readSnapshot;
+      const registeredAt = value.clock.now;
+      value.api.readSnapshot = () => ({ ...snapshot(), now: registeredAt });
+      value.clock.now += 3_001;
+      assert.equal(
+        (await value.adapter.untilStopped()).stopReason,
+        'heartbeat_stale',
+      );
+    },
+  );
+  await context.test('unsupported response version', async (inner) => {
+    const value = harness(inner);
+    value.api.heartbeat = async () => ({ version: 2 }) as never;
+    await ready(value);
+    assert.equal(
+      (await value.adapter.untilStopped()).stopReason,
+      'invalid_heartbeat_response',
+    );
+  });
+});
+
+test('a drain finishes running work and takes no new request', async (context) => {
+  const release = Promise.withResolvers<void>();
+  let authority: unknown;
+  const value = harness(context, {}, () => ({
+    activities: {
+      charge: async () => 1,
+      hold: async () => {
+        await release.promise;
+        authority = currentWorkerAttempt()!.currentAuthority();
+        return 'done';
+      },
+    },
+  }));
+  const worker = await ready(value);
+  const running = worker.deliver('hold');
+  await until('the attempt', () => value.adapter.status().inFlight === 1);
+  let stopped = false;
+  const draining = value.adapter
+    .drain({
+      signal: new AbortController().signal,
+      currentAuthority: () => ({ ok: true }),
+    })
+    .then(() => (stopped = true));
+  assert.equal(value.adapter.status().state, 'draining');
+  assert.equal(value.adapter.localPermission(), 'disabled');
+  await until(
+    'a draining heartbeat',
+    () => value.state.heartbeats.at(-1)?.state === 'draining',
+  );
+  await assert.rejects(
+    worker.deliver('charge', { activityId: '2' }),
+    refused('worker_draining'),
+  );
+  assert.equal(stopped, false);
+  release.resolve();
+  assert.equal(await running, 'done');
+  await draining;
+  assert.deepEqual(authority, { ok: true });
+  assert.equal(worker.runState, 'STOPPED');
+});
+
+test('cancel and a drain deadline abort the running attempt', async (context) => {
+  let operationId = '';
+  const value = harness(context, {}, () => ({
+    activities: {
+      hold: async () => {
+        const attempt = currentWorkerAttempt()!;
+        operationId = attempt.operationId;
+        await new Promise((_resolve, reject) =>
+          attempt.signal.addEventListener('abort', () =>
+            reject(new Error('interrupted')),
+          ),
+        );
+      },
+    },
+  }));
+  const worker = await ready(value);
+  const adapterContext = {
+    signal: new AbortController().signal,
+    currentAuthority: () => ({ ok: true as const }),
+  };
+  const cancelled = assert.rejects(worker.deliver('hold'), (error) => {
+    assert.equal((error as { type?: string }).type, 'WorkerAttemptCancelled');
+    assert.equal((error as { nonRetryable?: boolean }).nonRetryable, false);
+    return true;
+  });
+  await until('the attempt', () => operationId !== '');
+  await value.adapter.cancel('unknown', adapterContext);
+  await value.adapter.cancel(operationId, adapterContext);
+  await cancelled;
+
+  operationId = '';
+  const temporal = new AbortController();
+  const temporalCancellation = assert.rejects(
+    worker.deliver('hold', { cancellationSignal: temporal.signal }),
+    /interrupted/,
+  );
+  await until('the attempt', () => operationId !== '');
+  temporal.abort();
+  await temporalCancellation;
+
+  operationId = '';
+  const overdue = assert.rejects(worker.deliver('hold'));
+  await until('the attempt', () => operationId !== '');
+  const deadline = new AbortController();
+  const drain = assert.rejects(
+    value.adapter.drain({ ...adapterContext, signal: deadline.signal }),
+  );
+  deadline.abort();
+  await Promise.all([drain, overdue]);
+});
+
+test('a failed Worker disables local permission', async (context) => {
+  const value = harness(context);
+  const worker = await ready(value);
+  worker.failure = new Error('poller lost');
+  assert.equal(
+    (await value.adapter.untilStopped()).stopReason,
+    'worker_failed',
+  );
+  assert.equal(value.adapter.localPermission(), 'disabled');
+});
+
+test('running work keeps authority through a receiver drain, not a rejection', async (context) => {
+  for (const [name, expected] of [
+    ['receiver drain', true],
+    ['rejected heartbeat during a drain', false],
+  ] as const)
+    await context.test(name, async (inner) => {
+      const release = Promise.withResolvers<void>();
+      let allowed: boolean | undefined;
+      const value = harness(inner, {}, () => ({
+        activities: {
+          hold: async () => {
+            await release.promise;
+            allowed = currentWorkerAttempt()!.currentAuthority().ok;
+          },
+        },
+      }));
+      const worker = await ready(value);
+      const running = worker.deliver('hold');
+      await until('the attempt', () => value.adapter.status().inFlight === 1);
+      if (expected) value.state.lifecycle = 'draining';
+      else {
+        value.state.rejectHeartbeats = true;
+        void value.adapter.stopWorker();
+        await until(
+          'a draining heartbeat',
+          () => value.state.heartbeats.at(-1)?.state === 'draining',
+        );
+      }
+      await until(
+        'the drain',
+        () => value.adapter.status().state === 'draining',
+      );
+      release.resolve();
+      await running;
+      assert.equal(allowed, expected);
+      await value.adapter.untilStopped();
+    });
+});
+
+test('a shutdown signal that stops the SDK Worker ends the session', async (context) => {
+  const value = harness(context);
+  const worker = await ready(value);
+  worker.shutdown();
+  assert.equal(
+    (await value.adapter.untilStopped()).stopReason,
+    'worker_stopped',
+  );
+  assert.equal(value.adapter.localPermission(), 'disabled');
+});

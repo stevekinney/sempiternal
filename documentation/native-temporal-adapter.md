@@ -4,6 +4,79 @@ Use the official Temporal TypeScript SDK 1.26.0 and the shared operations from `
 
 The application owns its Workflow code, Workers, Task Queue, and message schemas. The adapter supplies Temporal identity, workflow commands, and evidence about execution. Application concepts such as agent sessions, approvals and model calls need an explicit application contract.
 
+## Host customer-managed Activities
+
+`sempiternal-web/server/worker` lets a Node process run approved Activities against an existing Temporal Namespace and report to a receiver you choose. It needs no installed control plane. A receiver implements the registration, heartbeat and eligibility rules of the [Worker contract](https://www.npmjs.com/package/@lostgradient/backchannel). The adapter adds no transport, queue or database of its own.
+
+```ts
+import { NativeConnection } from '@temporalio/worker';
+import {
+  createTemporalWorkerAdapter,
+  currentWorkerAttempt,
+  type TemporalWorkerEnrollment,
+} from 'sempiternal-web/server/worker';
+
+export async function hostActivities(
+  enrollment: TemporalWorkerEnrollment,
+  chargeProvider: (amount: number, signal: AbortSignal) => Promise<string>,
+) {
+  const connection = await NativeConnection.connect({
+    address: 'localhost:7233',
+  });
+  const worker = createTemporalWorkerAdapter({
+    connection,
+    namespace: 'default',
+    taskQueue: 'payments',
+    principal: 'owner-1',
+    scope: 'workspace-1',
+    installationId: 'installation-1',
+    bindingId: 'binding-1',
+    workerId: 'worker-1',
+    deployment: { name: 'payments', buildId: '2026-12-23' },
+    concurrency: 4,
+    shutdownGraceTime: '30s',
+    enrollment,
+    resolveCapabilities: () => ({
+      activities: {
+        async charge(amount: number) {
+          const attempt = currentWorkerAttempt();
+          if (!attempt?.currentAuthority().ok)
+            throw new Error('authority lost');
+          return chargeProvider(amount, attempt.signal);
+        },
+      },
+      capabilities: ['cancellation', 'graceful-drain'],
+    }),
+  });
+  await worker.startWorker();
+  return worker;
+}
+```
+
+Enrollment secrets belong inside your `register`, `heartbeat` and `readSnapshot` functions, provider clients inside your Activity functions, and Temporal credentials on the connection you create. You close that connection after `stopWorker`.
+
+### Eligibility and authority
+
+`startWorker` resolves capabilities and registers before it creates the SDK Worker, so a refused Worker never polls. It refuses an invalid description, a rejected or unreadable registration response, another contract version, another scope, an accepted value you did not claim, a revoked grant and an expired record. It resolves once the SDK reports an outstanding Activity poll. Until then `localPermission()` returns `disabled`, and your receiver should record that value for the candidate.
+
+Only Activities that are both local and accepted are registered with the SDK. An Activity named `default` is refused, because the SDK would run it for any unknown name. A capability the receiver grants never adds an implementation.
+
+Every task is admitted and authorized from a fresh `readSnapshot` before its function runs. The principal and scope come from your options, never from Activity headers, which the caller controls. A refused task fails with a retryable `WorkerAdmissionRefused` failure that carries a fixed reason. The Worker requires no contract capability, connection or billing intent per Activity, so a receiver enforces those when it chooses the Task Queue.
+
+`operationId` is derived from the Namespace, Workflow ID, Run ID and Activity ID, or the Activity Run ID for a standalone Activity. It is the same across retries, so use it as a provider idempotency key where the provider supports one.
+
+### Stopping
+
+The Worker shuts down when the receiver revokes the grant, supersedes, removes or drains the registration, rejects a heartbeat, or goes unheard for longer than its freshness window. `status().stopReason` says which. `untilStopped()` resolves then. Calling `startWorker` again creates a new Worker and a new registration. Repeated calls to `startWorker` and `stopWorker` are safe.
+
+`stopWorker` and `drain` stop taking tasks and wait for running Activities. After `shutdownGraceTime`, the SDK cancels them. A drain keeps their authority. A revocation does not, so call `currentAuthority()` before each step that spends it. An Activity that ignores cancellation can delay shutdown indefinitely.
+
+Cancellation is cooperative. Temporal cancellation, `cancel(operationId)` and an aborted `drain` signal abort `attempt.signal`. Temporal delivers its own cancellation only to an Activity that sends Activity heartbeats. Those are separate from the adapter's Worker heartbeats, which only report liveness to your receiver.
+
+The SDK retries Temporal polls internally and does not report a lost server connection, so the adapter cannot observe one. A fatal Worker error stops the Worker with `worker_failed`.
+
+Namespace and Task Queue names must satisfy the contract: a run of 40 or more letters, digits, `-`, `_`, `+`, `/` or `=` is treated as a credential and refused. The [customer Worker fixture](../fixtures/temporal/customer-worker.test.ts) runs this adapter with an in-memory receiver against a local server.
+
 ## Execution and command identity
 
 Persist the configured connection, Namespace, Workflow ID and Run ID. A Workflow ID can be reused, and retries, Continue-as-New and reset can create different Run IDs. A current-run lookup can help a user find a Run. Persist the resolved exact identity before reading command state or dispatching a mutation. Observe and adopt an explicit successor only when the caller asks to follow the run chain.
