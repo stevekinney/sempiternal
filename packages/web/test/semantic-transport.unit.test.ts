@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { semanticModelCallKey } from '@lostgradient/backchannel/semantic-events';
 import { readSemanticEvent } from '@lostgradient/backchannel/semantic-events-v2';
 import {
   createNativeSemanticProducer,
@@ -409,4 +410,76 @@ test('can report retry exhaustion for events the receiver holds', async () => {
   });
   assert.deepEqual(losses, [['retry-exhausted', 1]]);
   assert.equal(held.size, 1);
+});
+
+// Each producer has its own stream, and the stream is part of the call's key.
+test('a replacement process resends a saved model event as the same call', async (context) => {
+  for (const revision of [1, 2] as const)
+    await context.test(`revision ${revision}`, async () => {
+      const observe = () => {
+        const events: (SemanticEvent | SemanticEventV2)[] = [];
+        const result = createNativeSemanticProducer({
+          capture: 'metadata',
+          receiverVersions: [revision],
+          onDowngrade: () => {},
+          onLoss: () => assert.fail('no telemetry loss expected'),
+          accept(accepted) {
+            events.push(accepted);
+            return true;
+          },
+        }).observe({
+          kind: 'model',
+          identity: { execution: event(1).identity.execution! },
+          observationId: 'dispatch-1',
+          observation: {
+            provider: 'fixture-provider',
+            model: 'fixture-model',
+            outcome: 'succeeded',
+            billing: 'api-key',
+            purpose: 'model-inference',
+            senderClaim: { runtime: 'local' },
+            usage: {
+              cachedInputTokens: { source: 'unknown' },
+              reasoningTokens: { source: 'unknown' },
+              inputTokens: { source: 'provider-reported', tokens: 12 },
+              outputTokens: { source: 'provider-reported', tokens: 3 },
+            },
+          },
+        });
+        assert.equal(result, 'captured');
+        assert.equal(events.length, 1);
+        assert.equal(events[0]!.version, revision);
+        return events[0]!;
+      };
+      const original = observe();
+      const saved = JSON.stringify(original);
+
+      const sent: string[] = [];
+      const replacement = createNativeSemanticTransport({
+        endpoint,
+        token,
+        onLoss: () => assert.fail('no telemetry loss expected'),
+        async fetch(_url, request) {
+          sent.push(String(request?.body));
+          return acknowledgement(sent.at(-1)!, 'duplicate');
+        },
+      });
+      assert.equal(replacement.accept(JSON.parse(saved)), true);
+      assert.deepEqual(await replacement.flush(), {
+        delivered: 1,
+        dropped: 0,
+        remaining: 0,
+      });
+      assert.equal(sent.length, 1);
+      const [resent] = JSON.parse(sent[0]!).events;
+      assert.deepEqual(resent, JSON.parse(saved));
+
+      const key = (from: SemanticEvent | SemanticEventV2) =>
+        semanticModelCallKey('fixture-environment', {
+          streamId: from.streamId,
+          observationId: from.observationId,
+        });
+      assert.equal(key(resent), key(original));
+      assert.notEqual(key(observe()), key(original));
+    });
 });
