@@ -488,8 +488,18 @@ export function createCustomerWorkerAdapter(
     session.stopReason = reason;
     session.stop.abort();
     session.announcement.abort();
-    if (session.worker?.getStatus().runState === 'RUNNING')
-      session.worker.shutdown();
+  }
+
+  /**
+   * `shutdown` throws unless the SDK Worker is running, and a plugin can delay
+   * that well past `run`, so a stop waits for it.
+   */
+  async function shutDownWhenRunning(session: Session) {
+    const { signal } = session.finished;
+    const worker = session.worker!;
+    while (!signal.aborted && worker.getStatus().runState === 'INITIALIZED')
+      await pause(runtime.pollMilliseconds, signal);
+    if (worker.getStatus().runState === 'RUNNING') worker.shutdown();
   }
 
   function finish(session: Session, reason: TemporalWorkerStopReason) {
@@ -784,8 +794,9 @@ export function createCustomerWorkerAdapter(
           finish(session, 'worker_failed');
         },
       );
-      if (signal.aborted && session.worker.getStatus().runState === 'RUNNING')
-        session.worker.shutdown();
+      const shutDown = () => void shutDownWhenRunning(session);
+      if (signal.aborted) shutDown();
+      else signal.addEventListener('abort', shutDown, { once: true });
       while (!session.ready && !signal.aborted) {
         if (session.worker.getStatus().hasOutstandingActivityPoll)
           markReady(session);

@@ -39,11 +39,14 @@ function fakeWorkers() {
     runState = 'INITIALIZED';
     inFlight = 0;
     failure: Error | undefined;
+    /** Set by a plugin that awaits before it lets the SDK Worker run. */
+    deferred: Promise<void> | undefined;
     readonly options: Parameters<CustomerWorkerRuntime['createWorker']>[0];
     constructor(options: FakeWorker['options']) {
       this.options = options;
     }
     async run() {
+      if (this.deferred) await this.deferred;
       this.runState = 'RUNNING';
       while (this.runState === 'RUNNING' || this.inFlight) {
         if (this.failure) {
@@ -1220,4 +1223,79 @@ test('a connection check that never answers counts as lost', async (context) => 
     'the reconnection',
     () => value.adapter.status().state === 'ready',
   );
+});
+
+test('a stop before the SDK Worker is running shuts it down once it is', async (context) => {
+  type Harness = ReturnType<typeof harness>;
+  const cases: [string, string, (value: Harness) => unknown][] = [
+    ['stopWorker', 'requested', (value) => void value.adapter.stopWorker()],
+    [
+      'a revoked grant',
+      'grant_revoked',
+      (value) => (value.state.revoked = true),
+    ],
+    [
+      'a rejected heartbeat',
+      'heartbeat_rejected',
+      (value) => (value.state.rejectHeartbeats = true),
+    ],
+  ];
+  for (const [name, reason, stop] of cases)
+    for (const timing of ['during creation', 'after run returned'] as const)
+      await context.test(`${name}, ${timing}`, async (inner) => {
+        const creation = Promise.withResolvers<void>();
+        const plugin = Promise.withResolvers<void>();
+        const workers = fakeWorkers();
+        // Registered first, so a Worker left running cannot hang the cleanup.
+        inner.after(async () => {
+          creation.resolve();
+          plugin.resolve();
+          await delay(5);
+          for (const worker of workers.workers)
+            if (worker.runState === 'RUNNING') worker.shutdown();
+        });
+        const value = harness(inner);
+        let creating = false;
+        let returned = false;
+        const adapter = createCustomerWorkerAdapter(value.options, {
+          createWorker: async (options) => {
+            creating = true;
+            if (timing === 'during creation') await creation.promise;
+            const worker = await workers.createWorker(options);
+            worker.deferred = plugin.promise;
+            const run = worker.run.bind(worker);
+            worker.run = () => {
+              returned = true;
+              return run();
+            };
+            return worker;
+          },
+          now: () => value.clock.now,
+          sdkVersion: '1.26.0',
+          pollMilliseconds: 1,
+          engineReachable: async () => true,
+          engineProbeMilliseconds: 1,
+        });
+        const started = adapter.startWorker();
+        started.catch(() => {});
+        await until('the start', () =>
+          timing === 'during creation' ? creating : returned,
+        );
+        stop({ ...value, adapter });
+        await until(
+          'the stop',
+          () => adapter.status().stopReason !== undefined,
+        );
+        creation.resolve();
+        await until('run', () => returned);
+        await delay(5);
+        assert.equal(workers.workers[0]!.runState, 'INITIALIZED');
+        plugin.resolve();
+        await until(
+          'the shutdown',
+          () => workers.workers[0]!.runState === 'STOPPED',
+        );
+        await assert.rejects(started, TemporalWorkerError);
+        assert.equal((await adapter.untilStopped()).stopReason, reason);
+      });
 });
