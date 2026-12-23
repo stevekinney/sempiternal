@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -39,10 +41,69 @@ Runtime.install({
   }),
 });
 
+/** A TCP relay to the server that the fixture can cut and restore. */
+async function startRelay(address: string) {
+  const { hostname, port } = new URL(`tcp://${address}`);
+  const sockets = new Set<Socket>();
+  let cut = false;
+  const relay = createServer((client) => {
+    if (cut) return void client.destroy();
+    const upstream = connect(Number(port), hostname);
+    for (const socket of [client, upstream]) {
+      sockets.add(socket);
+      socket.on('error', () => {});
+      socket.on('close', () => {
+        sockets.delete(socket);
+        client.destroy();
+        upstream.destroy();
+      });
+    }
+    client.pipe(upstream).pipe(client);
+  });
+  relay.listen(0, '127.0.0.1');
+  await once(relay, 'listening');
+  const drop = () => {
+    for (const socket of sockets) socket.destroy();
+  };
+  return {
+    address: `127.0.0.1:${(relay.address() as AddressInfo).port}`,
+    cut(value: boolean) {
+      cut = value;
+      if (value) drop();
+    },
+    close() {
+      drop();
+      relay.close();
+    },
+  };
+}
+
 test(
   'a customer Worker is eligible while it polls, drains, and fails closed',
   { timeout: 180_000 },
-  async () => {
+  async (context) => {
+    // Hold the first Activity Worker's `run`, so it exists and does not poll.
+    const created = Promise.withResolvers<void>();
+    const polling = Promise.withResolvers<void>();
+    const create = Worker.create.bind(Worker);
+    let holdRun = true;
+    context.mock.method(
+      Worker,
+      'create',
+      async (options: Parameters<typeof create>[0]) => {
+        const built = await create(options);
+        if (holdRun && options.taskQueue === activityQueue) {
+          holdRun = false;
+          const run = built.run.bind(built);
+          built.run = async () => {
+            await polling.promise;
+            return run();
+          };
+          created.resolve();
+        }
+        return built;
+      },
+    );
     const release = Promise.withResolvers<void>();
     const operations: string[] = [];
     const calls: string[] = [];
@@ -75,8 +136,9 @@ test(
     const connection = await Connection.connect({ address: server.address });
     const native = await NativeConnection.connect({ address: server.address });
     const client = new Client({ connection, namespace });
+    const relay = await startRelay(server.address);
     const activityConnection = await NativeConnection.connect({
-      address: server.address,
+      address: relay.address,
     });
     try {
       adapter = createTemporalWorkerAdapter({
@@ -100,8 +162,11 @@ test(
               return 'charged';
             },
             async hold() {
+              const attempt = currentWorkerAttempt()!;
               await release.promise;
-              assert.equal(currentWorkerAttempt()!.currentAuthority().ok, true);
+              // The shutdown grace time kept this attempt from cancellation.
+              assert.equal(attempt.signal.aborted, false);
+              assert.equal(attempt.currentAuthority().ok, true);
               return 'held';
             },
             async interrupted() {
@@ -159,8 +224,15 @@ test(
 
         assert.equal(eligible(), false);
         const starting = [worker.startWorker(), worker.startWorker()];
+        await created.promise;
+        // Registered and created, with several readiness checks gone by.
+        await setTimeout(1_000);
+        assert.equal(receiver.records.length, 1);
+        assert.equal(worker.status().state, 'starting');
         assert.equal(worker.localPermission(), 'disabled');
         assert.equal(eligible(), false);
+        assert.ok(!(await pollers()).includes('customer-worker-1'));
+        polling.resolve();
         await Promise.all(starting);
         await worker.startWorker();
         assert.equal(receiver.records.length, 1);
@@ -246,6 +318,14 @@ test(
 
         receiver.revoke(false);
         await worker.startWorker();
+        const state = async () => worker.status().state;
+        relay.cut(true);
+        await until('the lost connection', state, (x) => x === 'disconnected');
+        assert.equal(worker.localPermission(), 'disabled');
+        assert.equal(eligible(), false);
+        relay.cut(false);
+        await until('the restored connection', state, (x) => x === 'ready');
+        assert.equal(eligible(), true);
         receiver.expire();
         assert.equal(
           (await worker.untilStopped()).stopReason,
@@ -257,12 +337,17 @@ test(
       console.error(workerLogs.join('\n'));
       throw error;
     } finally {
+      polling.resolve();
       release.resolve();
+      // Let a held `run` start before it is stopped.
+      await setTimeout(0);
+      relay.cut(false);
       await adapter?.stopWorker();
       // The SDK refuses to close a connection that a live Worker still holds.
       await activityConnection.close();
       await native.close();
       await connection.close();
+      relay.close();
     }
   },
 );
