@@ -452,13 +452,13 @@ test('wait reports each way an exact Run can end', async () => {
       { status: 'completed', result: [] },
     ],
     [failed(unclaimed), { status: 'unavailable' }],
-    // An attempt ran before nobody claimed the retry.
+    // Also when an earlier attempt ran and nobody claimed the retry.
     [
       failed({
         ...unclaimed,
         cause: { ...unclaimed.cause, cause: { info: { type: 'application' } } },
       }),
-      { status: 'failed' },
+      { status: 'unavailable' },
     ],
     // Schedule-to-close is a different result.
     [

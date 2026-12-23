@@ -95,7 +95,10 @@ export type CustomerOperationStart =
 
 export type CustomerOperationResult =
   | Readonly<{ status: 'completed'; result: WirePayload[] }>
-  /** No Worker claimed the Activity in time. Final: none can run it later. */
+  /**
+   * No Worker claimed the pending attempt in time. Final: none can run it later.
+   * An earlier attempt may have run, so this does not prove nothing was sent.
+   */
   | Readonly<{ status: 'unavailable' }>
   | Readonly<{ status: 'failed' | 'canceled' | 'terminated' | 'timed-out' }>
   /** The wait ended first. Wait again. */
@@ -202,8 +205,6 @@ const unclaimed = z.object({
       type: z.literal('timeout'),
       attributes: z.object({ timeoutType: z.literal(scheduleToStart) }),
     }),
-    // A cause here is an earlier attempt that a Worker did claim.
-    cause: z.undefined().optional(),
   }),
 });
 

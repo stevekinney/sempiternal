@@ -467,7 +467,7 @@ test(
           status: 'unavailable',
         });
 
-        // A retry nobody claims is not `unavailable`: an attempt did run.
+        // A retry nobody claims is `unavailable` too, though an attempt ran.
         let attempts = 0;
         const stopOnce = await startWorker('customer-once', async () => {
           attempts++;
@@ -497,8 +497,9 @@ test(
           (seen) => seen > 0,
         );
         await stopOnce();
-        const failed = await router.wait(retried, context);
-        assert.deepEqual(failed, { status: 'failed' });
+        const lapsed = await router.wait(retried, context);
+        assert.deepEqual(lapsed, { status: 'unavailable' });
+        assert.equal(attempts, 1);
 
         // The receipt has these fields only, and the canaries stayed out.
         assert.deepEqual(Object.keys(unclaimed).sort(), [
@@ -509,7 +510,7 @@ test(
           'version',
           'workflowId',
         ]);
-        const said = inspect([unclaimed, unavailable, failed], { depth: 9 });
+        const said = inspect([unclaimed, unavailable, lapsed], { depth: 9 });
         assert.ok(!said.includes(canary) && !said.includes(bindingCanary));
         const [opening] = await events(unclaimed.workflowId, unclaimed.runId);
         const input = Buffer.from(

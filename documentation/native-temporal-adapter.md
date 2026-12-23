@@ -259,8 +259,8 @@ Protection against repeats ends with Temporal's retention. Once retention delete
 | `wait` status | Meaning |
 | --- | --- |
 | `completed` | The encoded Workflow result. |
-| `unavailable` | No Worker claimed the registered Activity within `scheduleToStartTimeout`. This is final: a Worker that returns later does not receive the job. |
-| `failed`, `canceled`, `terminated`, `timed-out` | How the Run closed. A failure's content is left in History, where `workflow.result` can read it. A retry that nobody claims after an attempt did run is `failed`, because the request may have been sent. |
+| `unavailable` | No Worker claimed the registered Activity's pending attempt within `scheduleToStartTimeout`. This is final: a Worker that returns later does not receive the job. It does not prove that nothing was sent, because the lapsed attempt may be a retry of one that ran. |
+| `failed`, `canceled`, `terminated`, `timed-out` | How the Run closed. A failure's content is left in History, where `workflow.result` can read it. |
 | `pending` | This wait ended first, by its own timeout, the host's operation timeout or your signal. Wait again. |
 | `unresolved` | The Run was continued as a new Run, or Temporal no longer has it. |
 
