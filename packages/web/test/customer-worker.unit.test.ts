@@ -1273,6 +1273,12 @@ test('a stop before the SDK Worker is running shuts it down once it is', async (
             if (worker.runState === 'RUNNING') worker.shutdown();
         });
         const value = harness(inner);
+        const answer = Promise.withResolvers<void>();
+        const heartbeat = value.api.heartbeat;
+        value.api.heartbeat = async (report, call) => {
+          await answer.promise;
+          return heartbeat(report, call);
+        };
         let creating = false;
         let returned = false;
         const adapter = createCustomerWorkerAdapter(value.options, {
@@ -1300,6 +1306,7 @@ test('a stop before the SDK Worker is running shuts it down once it is', async (
           timing === 'during creation' ? creating : returned,
         );
         stop({ ...value, adapter });
+        answer.resolve();
         await until(
           'the stop',
           () => adapter.status().stopReason !== undefined,
@@ -1320,10 +1327,11 @@ test('a stop before the SDK Worker is running shuts it down once it is', async (
 
 test('a heartbeat only ever answered as stale ends at the freshness window', async (context) => {
   const value = harness(context);
-  value.state.intervalMilliseconds = 1_000;
-  let answers = 0;
+  // No interval elapses: a change of connection sends the later heartbeat.
+  value.state.intervalMilliseconds = 60_000;
+  const sentAt: number[] = [];
   value.api.heartbeat = async () => {
-    answers++;
+    sentAt.push(value.clock.now);
     return {
       version: 1,
       kind: 'worker-heartbeat-response',
@@ -1337,10 +1345,10 @@ test('a heartbeat only ever answered as stale ends at the freshness window', asy
   value.api.readSnapshot = () => ({ ...snapshot(), now: registeredAt });
   await ready(value);
   value.clock.now += 2_000;
-  const before = answers;
-  // Two more answers, so one was sent after the clock moved.
-  await until('later stale answers', () => answers >= before + 2);
-  assert.equal(value.adapter.status().state, 'ready');
+  value.state.engineReachable = false;
+  await until('a later stale answer', () => sentAt.at(-1) === value.clock.now);
+  await delay(5);
+  assert.equal(value.adapter.status().stopReason, undefined);
   value.clock.now += 2_000;
   await until('the stop', () => value.adapter.status().state === 'stopped');
   assert.equal(value.adapter.status().stopReason, 'heartbeat_stale');
