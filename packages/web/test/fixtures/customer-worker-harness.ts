@@ -134,6 +134,9 @@ export function enrollment(clock: { now: number }) {
     activities: ['charge', 'hold', 'unaccepted'],
     connections: [] as WorkerConnectionState[],
     billingIntents: [] as string[],
+    /** Granted connections, when not the ones the receiver has a state for. */
+    grantedConnections: undefined as
+      WorkerConnectionState['reference'][] | undefined,
     /** Make the next snapshot reads throw. */
     unreadable: false,
   };
@@ -241,7 +244,9 @@ export function enrollment(clock: { now: number }) {
           revoked: state.revoked,
           activities: state.activities,
           capabilities: [],
-          connections: state.connections.map(({ reference }) => reference),
+          connections:
+            state.grantedConnections ??
+            state.connections.map(({ reference }) => reference),
           billingIntents: state.billingIntents,
         },
         candidates: records.map((record) => ({
