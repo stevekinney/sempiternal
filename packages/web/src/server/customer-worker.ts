@@ -48,8 +48,9 @@ export type TemporalWorkerEnrollment = Readonly<{
   /**
    * The receiver's current view, read before every Activity and while idle. A
    * read that throws grants nothing. Right after registration it refuses the
-   * start. Later it stops the Worker only once no read has succeeded for a whole
-   * freshness window.
+   * start. Later it stops the Worker as `authority_unreadable` only once no read
+   * has succeeded for a whole freshness window. Heartbeats unaccepted for that
+   * long stop it as `heartbeat_stale`, even when the latest read threw.
    */
   readSnapshot(): WorkerEligibilitySnapshot;
 }>;
@@ -104,7 +105,11 @@ export type TemporalWorkerAttempt = Readonly<{
   operationId: string;
   /** Aborts on Temporal cancellation, `cancel`, or an expired drain deadline. */
   signal: AbortSignal;
-  /** Re-reads authority. Call it before a step that spends authority. */
+  /**
+   * Re-reads authority. Call it before a step that spends authority. A snapshot
+   * that cannot be read answers `grant_revoked`, because the contract has no
+   * reason for it.
+   */
   currentAuthority(): WorkerAuthorityCheck;
 }>;
 
@@ -388,6 +393,7 @@ export function createCustomerWorkerAdapter(
     let snapshot: WorkerEligibilitySnapshot;
     try {
       snapshot = enrollment.readSnapshot();
+      session.readAt = runtime.now();
       return {
         ...snapshot,
         candidates: snapshot.candidates.map((candidate) => {
@@ -454,11 +460,9 @@ export function createCustomerWorkerAdapter(
   /** Why the Worker must stop now. One failed read of the snapshot is not why. */
   function stopCause(session: Session): TemporalWorkerStopReason | undefined {
     const reason = authorityLoss(session);
-    return reason !== 'authority_unreadable' ||
-      outsideWindow(session, session.readAt) ||
-      unheard(session)
-      ? reason
-      : undefined;
+    if (reason !== 'authority_unreadable') return reason;
+    if (outsideWindow(session, session.readAt)) return reason;
+    return unheard(session) ? 'heartbeat_stale' : undefined;
   }
 
   /**

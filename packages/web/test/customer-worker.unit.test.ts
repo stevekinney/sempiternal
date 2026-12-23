@@ -1157,6 +1157,88 @@ test('a snapshot unreadable beyond the freshness window stops the Worker', async
   );
 });
 
+test('one failed read after the heartbeat window ends is a stale heartbeat', async (context) => {
+  const value = harness(context);
+  value.state.hangHeartbeats = true;
+  // The receiver's snapshot still calls the record fresh: only the Worker knows.
+  const snapshot = value.api.readSnapshot;
+  const registeredAt = value.clock.now;
+  let reads = 0;
+  const readable = () => {
+    reads++;
+    return { ...snapshot(), now: registeredAt };
+  };
+  value.api.readSnapshot = readable;
+  await ready(value);
+  value.clock.now += 2_900;
+  const before = reads;
+  await until('a late successful read', () => reads > before);
+  value.api.readSnapshot = () => {
+    throw new Error('unreadable');
+  };
+  value.clock.now += 101;
+  assert.equal(
+    (await value.adapter.untilStopped()).stopReason,
+    'heartbeat_stale',
+  );
+});
+
+test('any successful read restarts the unreadable window', async (context) => {
+  const release = Promise.withResolvers<void>();
+  context.after(() => release.resolve());
+  let attempt: ReturnType<typeof currentWorkerAttempt>;
+  const value = harness(context, {}, () => ({
+    activities: {
+      hold: async () => {
+        attempt = currentWorkerAttempt();
+        await release.promise;
+      },
+    },
+  }));
+  // No interval elapses: a change of connection sends the later heartbeat.
+  value.state.intervalMilliseconds = 60_000;
+  const worker = await ready(value);
+  const running = worker.deliver('hold');
+  await until('the attempt', () => attempt !== undefined);
+  const snapshot = value.api.readSnapshot;
+  let failures = 0;
+  const unreadable = () => {
+    failures++;
+    throw new Error('unreadable');
+  };
+  value.api.readSnapshot = unreadable;
+  // The contract has no reason for an unreadable view, so none is granted.
+  assert.deepEqual(attempt!.currentAuthority(), {
+    ok: false,
+    outcome: 'revoked',
+    reason: 'grant_revoked',
+  });
+  value.clock.now += 2_900;
+  // Only the Activity's own read succeeds. It is synchronous, so no idle read
+  // can take its place.
+  value.api.readSnapshot = snapshot;
+  assert.equal(attempt!.currentAuthority().ok, true);
+  value.api.readSnapshot = unreadable;
+  const sent = value.state.heartbeats.length;
+  value.state.engineReachable = false;
+  await until('a later heartbeat', () => value.state.heartbeats.length > sent);
+  value.state.engineReachable = true;
+  await until(
+    'the reconnection',
+    () => value.adapter.status().state === 'ready',
+  );
+  value.clock.now += 101;
+  const before = failures;
+  await until(
+    'later failed reads or a stop',
+    () => failures > before + 3 || value.adapter.status().state !== 'ready',
+  );
+  assert.equal(value.adapter.status().stopReason, undefined);
+  value.api.readSnapshot = snapshot;
+  release.resolve();
+  await running;
+});
+
 test('a lost Temporal connection withdraws eligibility until it returns', async (context) => {
   const { value, release, observed } = holding(context);
   value.state.intervalMilliseconds = 60_000;
