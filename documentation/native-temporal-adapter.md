@@ -146,8 +146,39 @@ A revocation that the snapshot or the `dispatch` verification reports stops the 
 
 The guard keeps no record between attempts. A final failure stops Temporal retrying only when Temporal receives it. After a process crash, a start-to-close or heartbeat timeout, or a lost or unrecordable completion, Temporal starts another attempt that cannot know whether the last one sent. Only two things prevent a second send then:
 
-- **A durable claim**: the `dispatch` verification is where a host records that this `operationId` is about to be sent, and answers `already_dispatched` to later attempts. A claim followed by a refusal, an abort or a lost answer also blocks later attempts, although nothing was sent. Before `send` throws a retryable `CustomerProviderRejection`, release the claim, or the retry reports an unknown outcome.
+- **A durable claim**: record that this `operationId` is about to be sent, and send nothing from a later attempt that finds the record. There are two places to claim it.
 - **Provider idempotency**: pass `idempotencyKey`, which is the same on every retry, to a provider that honors it, for as long as that provider keeps it.
+
+Claim in the `dispatch` verification when a later attempt only needs to be refused: answer `already_dispatched` and the guard fails the attempt with `CustomerProviderOutcomeUnknown`. A verifier cannot return the earlier result, and a claim followed by a refusal, an abort or a lost answer also blocks later attempts, although nothing was sent. Claim as the first statement inside `send` when a later attempt should be able to return the stored receipt. Nothing runs between the guard's last check and `send`, so a guard refusal leaves no claim behind. In both places, release the claim before `send` throws a retryable `CustomerProviderRejection`, or the retry reports an unknown outcome.
+
+### Keep a receipt in a local store
+
+The [recovery example](examples/native-model-activity/recovery.ts) claims inside `send`, over `node:sqlite`. It is an example to copy and not part of any package. `createRecoverableSend` takes your store, your request and an optional read-only lookup, and returns the guard's `send`. Return the connection's `scope`, `id` and `revision` as `connection` on the credential your resolver returns.
+
+A record names the `operationId`, which is also the provider key, the Namespace, the scope, the Activity name, the connection at its revision and a digest of the input. An attempt whose identity differs in any of them is refused with a `CustomerProviderRejection` that is not retried, and the record does not change.
+
+| State | Set when | What a later attempt does |
+| --- | --- | --- |
+| No record | Nothing has claimed the request, or a provider rejection released the claim | Claims it and sends |
+| `claimed` | An attempt is about to send, is sending or was lost | Looks the request up if the provider offers a lookup, and never sends. With no receipt it marks the record `uncertain` and fails with `CustomerProviderOutcomeUnknown` |
+| `completed` | A receipt was stored | Returns that receipt and sends nothing, once the guard has allowed the attempt |
+| `uncertain` | The request may have reached the provider, and no receipt is known | Sends nothing and fails with `CustomerProviderOutcomeUnknown` |
+
+Any error from the request other than a `CustomerProviderRejection` leaves its outcome unknown. A lookup that finds nothing does too, because the request may still be in flight. A response that arrives after a record was settled does not change it. Only your own code can move `uncertain` to `completed`, with `reconcile`, after your own lookup finds the receipt. If the claim cannot be written, nothing is sent and the failure is retried. A grant revoked after a receipt was stored still refuses the retry, and the record stays for you to read.
+
+A completed Activity and a provider effect are separate facts. Temporal records whether the Activity's result reached it, and the store records what one host knows about the request. A `completed` record can belong to a Workflow that failed or was cancelled, and a failed Activity says nothing about whether the provider performed the request. Neither gives an exactly-once effect.
+
+The store protects only what can read it:
+
+- It covers processes on one host that share one file on a local disk. A Worker on another machine cannot see a claim, and can send the request again.
+- Network filesystems are unsupported.
+- Losing the file, or restoring an older copy, loses the protection.
+- A record must outlive every possible retry of its operation, so do not delete records while Temporal can still run the Activity.
+- It holds the identity and the provider receipt, never a credential or the input.
+
+To run a request again, start a new operation under a new Workflow ID, which gives it a new `operationId` and provider key. Leave the old record as it is. `assertRetryAllowed` refuses while the old record is `claimed` or `completed`, and allows an `uncertain` one only with `acceptDuplicatePayment`, because the first request may have been performed. It reads the `operationId` of the earlier attempt, so keep that with what you admitted, for example from your verifier. Make this check once the earlier Workflow has closed, since an operation that has claimed nothing has no record.
+
+The [recovery test](../fixtures/temporal/customer-recovery.test.ts) kills a Worker process at each of these points against a fake provider.
 
 ### Stopping
 
