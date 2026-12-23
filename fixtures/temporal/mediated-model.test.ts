@@ -413,6 +413,17 @@ test(
       );
 
       await suite.test(
+        'fails a denial that only a lookup reveals',
+        async () => {
+          gateway.script({ behavior: 'lose-denial' });
+          await failureType(await start(), 'ModelGatewayDenied');
+          assert.deepEqual(invocations(), none);
+          assert.equal(gateway.counts.lookups, 1);
+          assert.equal(committed().length, 1);
+        },
+      );
+
+      await suite.test(
         'fails a refused connection without sending anything',
         async () => {
           gateway.script({});
