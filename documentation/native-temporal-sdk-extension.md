@@ -195,12 +195,12 @@ The helper returns `undefined` when the SDK context has no Workflow execution. P
 
 ## Revision 2 capture cost
 
-The benchmark also measures a revision 2 model observation with a charge and evidence. It validates more fields than the tool observation in the other rows, so compare it with them only as the cost of that shape. One macOS ARM64 run on Node `26.13.1`, on a machine with a load average near 100, used seven samples of 20,000 operations per path.
+The benchmark also measures a revision 2 model observation with a charge and evidence. It validates more fields than the tool observation in the other rows, so compare it with them only as the cost of that shape. One macOS ARM64 run on Node `26.13.1`, on a machine whose one-minute load average was 112 before the run and 97 after it, used seven samples of 20,000 operations per path.
 
-| Path                                  | Median   | Middle 50%      |
-| ------------------------------------- | -------- | --------------- |
-| Application operation without capture | 1.33 µs  | 0.97–1.69 µs    |
-| Revision 1 tool metadata capture      | 14.37 µs | 10.79–20.83 µs  |
-| Revision 2 model metadata capture     | 84.12 µs | 70.21–100.27 µs |
+| Path                                  | Median   | Middle 50%     |
+| ------------------------------------- | -------- | -------------- |
+| Application operation without capture | 0.86 µs  | 0.72–1.00 µs   |
+| Revision 1 tool metadata capture      | 7.53 µs  | 6.62–8.34 µs   |
+| Revision 2 model metadata capture     | 45.65 µs | 41.14–52.83 µs |
 
 The load inflates every row. A revision 2 capture cost about six times as much as a revision 1 capture in the same run. Measure on your Worker host before relying on either number.
