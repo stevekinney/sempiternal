@@ -47,8 +47,9 @@ export type TemporalWorkerEnrollment = Readonly<{
   ): Promise<WorkerHeartbeatResponse>;
   /**
    * The receiver's current view, read before every Activity and while idle. A
-   * read that throws grants nothing, and stops the Worker only once no read has
-   * succeeded for a whole freshness window.
+   * read that throws grants nothing. Right after registration it refuses the
+   * start. Later it stops the Worker only once no read has succeeded for a whole
+   * freshness window.
    */
   readSnapshot(): WorkerEligibilitySnapshot;
 }>;

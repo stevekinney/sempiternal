@@ -1006,6 +1006,10 @@ test('an SDK shutdown with work in flight stops advertising at once', async (con
 
 test('an SDK shutdown is reported even when nothing asks', async (context) => {
   const { value, release } = holding(context);
+  // This receiver's view never calls back into the adapter, and no heartbeat is
+  // due, so only the adapter's own watch can notice.
+  value.state.localPermission = () => 'enabled';
+  value.state.intervalMilliseconds = 60_000;
   const worker = await ready(value);
   const running = worker.deliver('hold');
   await until('the attempt', () => value.adapter.status().inFlight === 1);
@@ -1017,6 +1021,20 @@ test('an SDK shutdown is reported even when nothing asks', async (context) => {
   release.resolve();
   await running;
   await value.adapter.untilStopped();
+});
+
+test('a heartbeat the host asks for reports an SDK shutdown', async (context) => {
+  const value = harness(context);
+  const worker = await ready(value);
+  const { registrationId, generation } = value.adapter.status().registration!;
+  worker.shutdown();
+  // Asked before the adapter's watch can have run.
+  const heartbeat = await value.adapter.heartbeat(
+    registrationId,
+    generation,
+    adapterContext,
+  );
+  assert.equal(heartbeat.state, 'draining');
 });
 
 test('a failure that follows an SDK shutdown is reported as a failure', async (context) => {
@@ -1298,4 +1316,82 @@ test('a stop before the SDK Worker is running shuts it down once it is', async (
         await assert.rejects(started, TemporalWorkerError);
         assert.equal((await adapter.untilStopped()).stopReason, reason);
       });
+});
+
+test('a heartbeat only ever answered as stale ends at the freshness window', async (context) => {
+  const value = harness(context);
+  value.state.intervalMilliseconds = 1_000;
+  let answers = 0;
+  value.api.heartbeat = async () => {
+    answers++;
+    return {
+      version: 1,
+      kind: 'worker-heartbeat-response',
+      outcome: 'rejected',
+      code: 'stale_sequence',
+    };
+  };
+  // The receiver's snapshot still calls the record fresh: only the Worker knows.
+  const snapshot = value.api.readSnapshot;
+  const registeredAt = value.clock.now;
+  value.api.readSnapshot = () => ({ ...snapshot(), now: registeredAt });
+  await ready(value);
+  value.clock.now += 2_000;
+  const before = answers;
+  // Two more answers, so one was sent after the clock moved.
+  await until('later stale answers', () => answers >= before + 2);
+  assert.equal(value.adapter.status().state, 'ready');
+  value.clock.now += 2_000;
+  await until('the stop', () => value.adapter.status().state === 'stopped');
+  assert.equal(value.adapter.status().stopReason, 'heartbeat_stale');
+});
+
+test('becoming ready and stopping are each reported at once', async (context) => {
+  const { value, release } = holding(context);
+  // No interval elapses, so each later heartbeat is one a change caused.
+  value.state.intervalMilliseconds = 60_000;
+  const reported = () => value.state.heartbeats.at(-1)?.state;
+  const started = value.adapter.startWorker();
+  await until('the first heartbeat', () => reported() === 'busy');
+  await until('a Worker', () => value.workers[0]?.runState === 'RUNNING');
+  value.workers[0]!.polling = true;
+  await started;
+  await until('a ready heartbeat', () => reported() === 'ready');
+  const running = value.workers[0]!.deliver('hold');
+  await until('the attempt', () => value.adapter.status().inFlight === 1);
+  const stopped = value.adapter.stopWorker();
+  await until('a draining heartbeat', () => reported() === 'draining');
+  release.resolve();
+  await Promise.all([running, stopped]);
+});
+
+test('a delivered task shows the connection has returned', async (context) => {
+  const value = harness(context);
+  const worker = await ready(value);
+  value.state.engineReachable = false;
+  await until(
+    'the disconnection',
+    () => value.adapter.status().state === 'disconnected',
+  );
+  // The service still does not answer the check, but it did deliver a task.
+  assert.equal(await worker.deliver('charge', { args: [7] }), 7);
+});
+
+test('a snapshot unreadable between registration and the first poll stops nothing', async (context) => {
+  const value = harness(context);
+  const snapshot = value.api.readSnapshot;
+  let reads = 0;
+  value.api.readSnapshot = () => {
+    // Only the read right after registration decides a start on its own.
+    if (reads++ === 0) return snapshot();
+    if (reads <= 5) throw new Error('unreadable');
+    return snapshot();
+  };
+  const started = value.adapter.startWorker();
+  await until('a Worker', () => value.workers[0]?.runState === 'RUNNING');
+  await until('later reads', () => reads > 6);
+  assert.equal(value.adapter.status().state, 'starting');
+  value.workers[0]!.polling = true;
+  await started;
+  assert.equal(value.adapter.status().state, 'ready');
 });

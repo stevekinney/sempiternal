@@ -81,7 +81,7 @@ Every task is admitted and authorized from a fresh `readSnapshot` before its fun
 | `heartbeat_stale` | No heartbeat was accepted, or the record was not seen, for longer than the freshness window | No |
 | `heartbeat_rejected` | The receiver rejected a heartbeat for any code but `stale_sequence`, which only marks a resent or overtaken report | No |
 | `invalid_heartbeat_response` | A heartbeat answer does not satisfy the contract, including another version | No |
-| `authority_unreadable` | `readSnapshot` threw and no read has succeeded for a whole freshness window, or it threw before the first poll | No |
+| `authority_unreadable` | `readSnapshot` threw and no read has succeeded for a whole freshness window, or it threw at the read made right after registration, before the SDK Worker exists | No |
 
 A `readSnapshot` that throws grants nothing: a task that arrives then fails with the retryable refusal, and `currentAuthority()` is refused. An unanswered heartbeat stops nothing until the freshness window ends.
 
