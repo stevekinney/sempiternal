@@ -32,6 +32,7 @@ import {
 } from '@temporalio/common';
 import { MockActivityEnvironment } from '@temporalio/testing';
 import {
+  bundleWorkflowCode,
   DefaultLogger,
   NativeConnection,
   Runtime,
@@ -226,13 +227,16 @@ test(
       address: server.address,
     });
     suite.after(() => workerConnection.close());
-    const workflowsPath = join(staged, 'mediated-workflow.ts');
+    // Bundled once: every Worker and the replay below run this same code.
+    const workflowBundle = await bundleWorkflowCode({
+      workflowsPath: join(staged, 'mediated-workflow.ts'),
+    });
     const worker = await Worker.create({
       connection: workerConnection,
       namespace,
       taskQueue,
       activities,
-      workflowsPath,
+      workflowBundle,
     });
     const client = new Client({ connection, namespace });
 
@@ -577,7 +581,7 @@ test(
           assert.deepEqual(invocations(), once);
           assert.ok(gateway.counts.lookups >= 2);
           await Worker.runReplayHistory(
-            { workflowsPath },
+            { workflowBundle },
             await handle.fetchHistory(),
           );
         },
@@ -603,7 +607,9 @@ test(
           namespace,
           taskQueue: idleQueue,
           activities: withActivities ? activities : undefined,
-          workflowsPath,
+          workflowBundle,
+          // No sticky queue, which the server would wait on after the Worker stopped.
+          maxCachedWorkflows: 0,
         });
       const assertNothingSent = () => {
         assert.deepEqual(invocations(), none);
