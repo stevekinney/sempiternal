@@ -740,25 +740,118 @@ test('rejects content placed in a listed or identity field without repeating it'
   );
 });
 
-test('sends a gateway claim that only the receiver can verify', () => {
+test('adds no gateway verification to what the Worker claims', () => {
   const gateway = { scope: 'fixture', id: 'gateway-1' };
-  const { producer, events } = revisionTwo([2]);
-  producer.observe({
-    ...model,
-    observation: {
-      ...modelObservation,
-      senderClaim: {
-        runtime: 'hosted',
-        enforcement: { boundary: 'gateway', gateway },
-      },
+  const claim = {
+    runtime: 'hosted',
+    enforcement: { boundary: 'gateway', gateway },
+  } as const;
+  const verification = { status: 'verified', gateway };
+  const observation = {
+    ...modelObservation,
+    verification,
+    senderClaim: {
+      ...claim,
+      verification,
+      verified: true,
+      enforcement: { ...claim.enforcement, verification, verified: true },
     },
-  });
+  };
+  const { producer, events, omitted } = revisionTwo([2]);
+  const reported = { ...model, observation, verification };
+  assert.equal(producer.observe(reported), 'captured');
   const [event] = events as SemanticEventV2[];
+  assert.deepEqual(event?.observation, {
+    ...modelObservation,
+    senderClaim: claim,
+  });
+  assert.deepEqual(Object.keys(event!).sort(), [
+    'eventId',
+    'identity',
+    'kind',
+    'observation',
+    'observationId',
+    'observedAt',
+    'phase',
+    'sequence',
+    'streamId',
+    'version',
+  ]);
   assert.equal(
     verifySemanticGatewayClaim(event!, undefined).status,
     'unverified',
   );
-  assert.equal(verifySemanticGatewayClaim(event!, gateway).status, 'verified');
+
+  const older = revisionTwo([1]);
+  assert.equal(older.producer.observe(reported), 'captured');
+  assert.ok(!JSON.stringify(older.events).includes('gateway'));
+  assert.ok(older.omitted[0]?.includes('senderClaim'));
+  assert.equal(omitted.length, 0);
+});
+
+/** Every object inside a value, as the keys that lead to it. */
+function objectPaths(value: unknown, path: string[] = []): string[][] {
+  if (typeof value !== 'object' || value === null) return [];
+  return [
+    path,
+    ...Object.entries(value).flatMap(([key, nested]) =>
+      objectPaths(nested, [...path, key]),
+    ),
+  ];
+}
+
+test('refuses an unlisted field at each level of the identity', (t) => {
+  const written = captureConsole(t);
+  const marker = 'fixture-sensitive';
+  const paths = objectPaths(identity);
+  assert.deepEqual(paths.map((path) => path.join('.')).sort(), [
+    '',
+    'attempt',
+    'attempt.execution',
+    'attempt.execution.reference',
+    'execution',
+    'execution.reference',
+    'operation',
+    'operation.target',
+    'operation.target.reference',
+  ]);
+  for (const path of paths) {
+    // A JSON copy separates the execution object the identity shares between branches.
+    const tainted = JSON.parse(JSON.stringify(identity)) as Record<
+      string,
+      unknown
+    >;
+    const level = path.reduce(
+      (value, key) => value[key] as Record<string, unknown>,
+      tainted,
+    );
+    level.email = marker;
+    const events: SemanticEvent[] = [];
+    const older = createNativeSemanticProducer({
+      capture: 'metadata',
+      accept(event) {
+        events.push(event);
+        return true;
+      },
+    });
+    const input = { ...tool, identity: tainted as typeof identity };
+    const results = [older.observe(input)];
+    for (const receiverVersions of [[2], [1]]) {
+      const newer = revisionTwo(receiverVersions);
+      results.push(newer.producer.observe(input));
+      assert.deepEqual(
+        [newer.events, newer.omitted, newer.losses],
+        [[], [], []],
+      );
+    }
+    assert.deepEqual(
+      results,
+      ['invalid', 'invalid', 'invalid'],
+      path.join('.'),
+    );
+    assert.deepEqual(events, []);
+  }
+  assert.deepEqual(written, []);
 });
 
 test('keeps a failing sink or callback away from the caller', () => {
