@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { inspect } from 'node:util';
 import {
@@ -421,10 +422,13 @@ test('a model call survives a lost response and a killed Worker without paying t
           second = {},
           barrier = (held: Running) =>
             held.message('holding') as Promise<unknown>,
+          resume,
         }: {
           first?: Partial<RecoveryProcessOptions>;
           second?: Partial<RecoveryProcessOptions>;
           barrier?: (held: Running) => Promise<unknown>;
+          /** Drive the replacement, when it holds too. */
+          resume?: (replacement: Running) => Promise<void>;
         },
       ) {
         await using held = await worker(first);
@@ -436,6 +440,7 @@ test('a model call survives a lost response and a killed Worker without paying t
         assert.deepEqual(await held.exited, [null, 'SIGKILL']);
         await using replacement = await worker(second);
         assert.notEqual(replacement.child.pid, held.child.pid);
+        await resume?.(replacement);
         const result = await outcome(handle);
         const facts = await observed(t, fault, handle, operationId);
         return { ...facts, atKill, result, handle, operationId };
@@ -575,10 +580,6 @@ test('a model call survives a lost response and a killed Worker without paying t
           'two processes claiming at once give one claim',
           subtest,
           async () => {
-            const operations = Array.from(
-              { length: 100 },
-              (_, index) => `raced-${index}`,
-            );
             const claimant = () =>
               startProcess({
                 address: server.address,
@@ -586,7 +587,7 @@ test('a model call survives a lost response and a killed Worker without paying t
                 taskQueue: activityQueue,
                 storePath,
                 providerUrl: `http://${provider.address}`,
-                claim: operations,
+                claim: ['raced'],
               });
             await using first = claimant();
             await using second = claimant();
@@ -594,19 +595,32 @@ test('a model call survives a lost response and a killed Worker without paying t
               first.message('ready'),
               second.message('ready'),
             ]);
-            first.child.send('go');
-            second.child.send('go');
+            // Both claims start while this holds the write lock, so they
+            // overlap. A claim that reads before it locks sees no row twice.
+            const lock = new DatabaseSync(storePath);
+            try {
+              lock.exec('BEGIN IMMEDIATE');
+              first.child.send('go');
+              second.child.send('go');
+              await Promise.all([
+                first.message('claiming'),
+                second.message('claiming'),
+              ]);
+              // Room to get from the report into `claim`, well inside the
+              // store's five second wait for the lock.
+              await setTimeout(1_000);
+              lock.exec('COMMIT');
+            } finally {
+              lock.close();
+            }
             const [one, two] = await Promise.all([
               first.message('claimed'),
               second.message('claimed'),
             ]);
-            operations.forEach((operationId, index) => {
-              assert.deepEqual(
-                [one.statuses[index], two.statuses[index]].sort(),
-                ['claimed', 'held'],
-                operationId,
-              );
-            });
+            assert.deepEqual([...one.statuses, ...two.statuses].sort(), [
+              'claimed',
+              'held',
+            ]);
           },
         );
 
@@ -616,6 +630,7 @@ test('a model call survives a lost response and a killed Worker without paying t
           {
             namespace: asNamespace = namespace,
             activityName = 'charge',
+            attemptNumber = 1,
             scope = 'workspace-1',
             connectionScope = 'workspace-1',
             connectionId = 'connection-1',
@@ -626,6 +641,7 @@ test('a model call survives a lost response and a killed Worker without paying t
           }: {
             namespace?: string;
             activityName?: string;
+            attemptNumber?: number;
             scope?: string;
             connectionScope?: string;
             connectionId?: string;
@@ -640,7 +656,11 @@ test('a model call survives a lost response and a killed Worker without paying t
             store,
             scope,
             Rejection: CustomerProviderRejection,
-            currentAttempt: () => ({ namespace: asNamespace, activityName }),
+            currentAttempt: () => ({
+              namespace: asNamespace,
+              activityName,
+              attemptNumber,
+            }),
             send,
             ...(lookup && { lookup }),
           });
@@ -660,6 +680,11 @@ test('a model call survives a lost response and a killed Worker without paying t
         const rejection = (retryable: boolean) => (error: unknown) =>
           error instanceof CustomerProviderRejection &&
           error.retryable === retryable;
+        // The guard reports any other error as `CustomerProviderOutcomeUnknown`.
+        const outcomeUnknown = (error: unknown) =>
+          !(error instanceof CustomerProviderRejection) &&
+          (error as Error).message ===
+            'The outcome of the provider request is unknown';
         let sends = 0;
         const counted = async () => {
           sends++;
@@ -675,11 +700,14 @@ test('a model call survives a lost response and a killed Worker without paying t
           async () => {
             await direct('identity-completed');
             await assert.rejects(direct('identity-uncertain', { send: lost }));
+            const answer = Promise.withResolvers<string>();
+            const inFlight = direct('identity-claimed', {
+              send: () => answer.promise,
+            });
             for (const operationId of [
+              'identity-claimed',
               'identity-completed',
               'identity-uncertain',
-              // Claimed by the race above, under the same identity otherwise.
-              'raced-0',
             ]) {
               const before = row(operationId);
               for (const changed of [
@@ -697,11 +725,14 @@ test('a model call survives a lost response and a killed Worker without paying t
                     send: counted,
                     lookup: counted,
                   }),
-                  rejection(false),
+                  outcomeUnknown,
                 );
               assert.deepEqual(row(operationId), before);
             }
             assert.equal(sends, 0);
+            // Each variant differed from a claim that could still complete.
+            answer.resolve('receipt-held');
+            assert.equal(await inFlight, 'receipt-held');
           },
         );
 
@@ -723,12 +754,13 @@ test('a model call survives a lost response and a killed Worker without paying t
             };
             {
               using store = openReceiptStore(storePath);
-              assert.deepEqual(store.claim(identity, 'first'), {
+              assert.deepEqual(store.claim(identity, 'first', 1), {
                 status: 'claimed',
               });
-              assert.deepEqual(store.claim(identity, 'second'), {
+              assert.deepEqual(store.claim(identity, 'second', 2), {
                 status: 'held',
                 owner: 'first',
+                attemptNumber: 1,
               });
               assert.equal(store.release('transitions', 'second'), false);
               assert.equal(
@@ -799,6 +831,112 @@ test('a model call survives a lost response and a killed Worker without paying t
         );
 
         await context.test(
+          'an attempt older than the claim leaves it to settle',
+          subtest,
+          async () => {
+            const answer = Promise.withResolvers<string>();
+            const live = direct('stale', {
+              attemptNumber: 2,
+              send: () => answer.promise,
+            });
+            for (const lookup of [undefined, async () => undefined])
+              await assert.rejects(
+                direct('stale', {
+                  attemptNumber: 1,
+                  send: counted,
+                  ...(lookup && { lookup }),
+                }),
+                outcomeUnknown,
+              );
+            assert.equal(state('stale'), 'claimed');
+            answer.resolve('receipt-live');
+            assert.equal(await live, 'receipt-live');
+            assert.equal(sends, 0);
+          },
+        );
+
+        await context.test(
+          'a retry check stops a claim that was not made yet',
+          subtest,
+          async () => {
+            {
+              using store = openReceiptStore(storePath);
+              // A host that stopped before it started the retry asks again.
+              assertRetryAllowed(store, 'superseded');
+              assertRetryAllowed(store, 'superseded');
+              assert.equal(store.reconcile('superseded', 'other'), false);
+              assert.equal(store.read('superseded'), undefined);
+            }
+            await assert.rejects(
+              direct('superseded', { send: counted }),
+              rejection(false),
+            );
+            assert.equal(sends, 0);
+            assert.equal(state('superseded'), 'none');
+          },
+        );
+
+        await context.test(
+          'the host can give up a claim that nothing will settle',
+          subtest,
+          async () => {
+            const answer = Promise.withResolvers<string>();
+            const live = direct('abandoned', { send: () => answer.promise });
+            {
+              using store = openReceiptStore(storePath);
+              assert.throws(() =>
+                assertRetryAllowed(store, 'abandoned', {
+                  acceptDuplicatePayment: true,
+                }),
+              );
+              assert.equal(store.abandon('abandoned'), true);
+              assert.equal(store.abandon('abandoned'), false);
+              assert.equal(store.abandon('never-abandoned'), false);
+              assertRetryAllowed(store, 'abandoned', {
+                acceptDuplicatePayment: true,
+              });
+            }
+            // A holder that was still running cannot undo it.
+            answer.resolve('receipt-late');
+            await assert.rejects(live, outcomeUnknown);
+            assert.equal(state('abandoned'), 'uncertain');
+          },
+        );
+
+        await context.test(
+          'a retry check refuses an attempt that had not claimed yet',
+          subtest,
+          async (t) => {
+            // It sends no heartbeat, so it never hears that it timed out.
+            await using running = await worker({
+              hold: 'before-claim',
+              silentFirstAttempt: true,
+            });
+            const handle = await start('superseded', 1);
+            await running.message('holding');
+            await outcome(handle);
+            const { operationId } = await running.message('attempt');
+            {
+              using store = openReceiptStore(storePath);
+              assertRetryAllowed(store, operationId);
+            }
+            running.child.send('release');
+            await running.message('settled');
+            const facts = await observed(
+              t,
+              'retry checked before claim',
+              handle,
+              operationId,
+            );
+            assert.deepEqual(facts, {
+              receipt: 'none',
+              attempts: 1,
+              posts: 0,
+            });
+          },
+        );
+
+        await context.test(
           'a registration that expires before the claim sends nothing',
           subtest,
           async (t) => {
@@ -825,7 +963,30 @@ test('a model call survives a lost response and a killed Worker without paying t
           'a grant revoked after the receipt is stored refuses the retry',
           subtest,
           async (t) => {
-            const found = await killed(t, 'revoked after receipt', 'revoked', {
+            const found = await killed(t, 'grant revoked', 'grant-revoked', {
+              first: { hold: 'after-receipt' },
+              second: { hold: 'before-claim' },
+              async resume(replacement) {
+                await replacement.message('holding');
+                replacement.child.send('revoke');
+              },
+            });
+            assert.equal(found.atKill, 'completed');
+            assert.deepEqual(found.result, {
+              type: 'CustomerActivityRefused',
+              reason: 'grant_revoked',
+            });
+            assert.equal(found.posts, 1);
+            assert.equal(found.attempts, 2);
+            assert.equal(found.receipt, 'completed');
+          },
+        );
+
+        await context.test(
+          'a connection revoked after the receipt is stored refuses the retry',
+          subtest,
+          async (t) => {
+            const found = await killed(t, 'connection revoked', 'revoked', {
               first: { hold: 'after-receipt' },
               second: { connectionRevoked: true },
             });

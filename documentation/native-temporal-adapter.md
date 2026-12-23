@@ -155,16 +155,18 @@ Claim in the `dispatch` verification when a later attempt only needs to be refus
 
 The [recovery example](examples/native-model-activity/recovery.ts) claims inside `send`, over `node:sqlite`. It is an example to copy and not part of any package. `createRecoverableSend` takes your store, your request and an optional read-only lookup, and returns the guard's `send`. Return the connection's `scope`, `id` and `revision` as `connection` on the credential your resolver returns.
 
-A record names the `operationId`, which is also the provider key, the Namespace, the scope, the Activity name, the connection at its revision and a digest of the input. An attempt whose identity differs in any of them is refused with a `CustomerProviderRejection` that is not retried, and the record does not change.
+A record names the `operationId`, which is also the provider key, the Namespace, the scope, the Activity name, the connection at its revision and a digest of the input. An attempt whose identity differs in any of them sends nothing and fails with `CustomerProviderOutcomeUnknown`, because the recorded request may have been sent, and the record does not change. The digest is over `JSON.stringify` of the parsed input, so a new build that orders or defaults its fields differently counts as a different input.
 
 | State | Set when | What a later attempt does |
 | --- | --- | --- |
-| No record | Nothing has claimed the request, or a provider rejection released the claim | Claims it and sends |
-| `claimed` | An attempt is about to send, is sending or was lost | Looks the request up if the provider offers a lookup, and never sends. With no receipt it marks the record `uncertain` and fails with `CustomerProviderOutcomeUnknown` |
+| No record | Nothing has claimed the request, or a provider rejection released the claim | Claims it and sends, unless a retry check has closed the `operationId`, when it sends nothing and fails with a `CustomerProviderRejection` that is not retried |
+| `claimed` | An attempt is about to send, is sending or was lost | Looks the request up if the provider offers a lookup, and never sends. With no receipt it fails with `CustomerProviderOutcomeUnknown`, and marks the record `uncertain` unless a later attempt number holds the claim, which can still store its own receipt |
 | `completed` | A receipt was stored | Returns that receipt and sends nothing, once the guard has allowed the attempt |
 | `uncertain` | The request may have reached the provider, and no receipt is known | Sends nothing and fails with `CustomerProviderOutcomeUnknown` |
 
-Any error from the request other than a `CustomerProviderRejection` leaves its outcome unknown. A lookup that finds nothing does too, because the request may still be in flight. A response that arrives after a record was settled does not change it. Only your own code can move `uncertain` to `completed`, with `reconcile`, after your own lookup finds the receipt. If the claim cannot be written, nothing is sent and the failure is retried. A connection revoked after a receipt was stored still refuses the retry, and the record stays for you to read.
+Any error from the request other than a `CustomerProviderRejection` leaves its outcome unknown. A lookup that finds nothing does too, because the request may still be in flight. A response that arrives after a record was settled does not change it. Only your own code can move `uncertain` to `completed`, with `reconcile`, after your own lookup finds the receipt. If the claim cannot be written, that attempt sends nothing and fails with a retryable `CustomerProviderRejection`, which says nothing about earlier attempts, so read the record. A grant or a connection revoked after a receipt was stored means a later attempt does not return it: the guard refuses the attempt, a revoked grant also stops the Worker, and the record stays for you to read.
+
+A record can stay `claimed` with no attempt left to settle it: the Worker was lost on the last attempt, the Workflow closed while the Worker was down, or the store could not be written after the provider answered. Once no attempt of that operation can still be running, call `abandon`, which moves it to `uncertain`. From there you can `reconcile` it or accept a duplicate payment. Abandoning a claim that is still in use discards its receipt.
 
 A completed Activity and a provider effect are separate facts. Temporal records whether the Activity's result reached it, and the store records what one host knows about the request. A `completed` record can belong to a Workflow that failed or was cancelled, and a failed Activity says nothing about whether the provider performed the request. Neither gives an exactly-once effect.
 
@@ -173,10 +175,11 @@ The store protects only what can read it:
 - It covers processes on one host that share one file on a local disk. A Worker on another machine cannot see a claim, and can send the request again.
 - Network filesystems are unsupported.
 - Losing the file, or restoring an older copy, loses the protection.
-- A record must outlive every possible retry of its operation, so do not delete records while Temporal can still run the Activity.
+- A record must outlive every possible retry of its operation, so do not delete records, including the closed `operationId`s in `superseded`, while Temporal can still run the Activity.
+- A record covers one Run, because the `operationId` includes the Run ID. A Workflow reset to before the Activity was scheduled, a Workflow retry policy and Continue-as-New each start a new Run that finds no record and sends again, without `assertRetryAllowed` or `acceptDuplicatePayment`. Give Workflows that pay no retry policy, and check the earlier record before you reset one.
 - It holds the identity and the provider receipt, never a credential or the input.
 
-To run a request again, start a new operation under a new Workflow ID, which gives it a new `operationId` and provider key. Leave the old record as it is. `assertRetryAllowed` refuses while the old record is `claimed` or `completed`, and allows an `uncertain` one only with `acceptDuplicatePayment`, because the first request may have been performed. It reads the `operationId` of the earlier attempt, so keep that with what you admitted, for example from your verifier. Make this check once the earlier Workflow has closed, since an operation that has claimed nothing has no record.
+To run a request again, start a new operation under a new Workflow ID, which gives it a new `operationId` and provider key. Leave the old record as it is. `assertRetryAllowed` refuses while the old record is `claimed` or `completed`, and allows an `uncertain` one only with `acceptDuplicatePayment`, because the first request may have been performed. It takes the `operationId` of the earlier attempt, so keep that with what you admitted, for example from your verifier. Make this check once the earlier Workflow has closed. A closed Workflow can still have an attempt running that has claimed nothing, so when there is no record the check also closes that `operationId` to later claims. Calling it again gives the same answer.
 
 The [recovery test](../fixtures/temporal/customer-recovery.test.ts) kills a Worker process at each of these points against a fake provider.
 

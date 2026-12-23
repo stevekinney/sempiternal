@@ -35,7 +35,7 @@ export type RecoveryProcessOptions = {
 
 /** What the process reports to the test. */
 export type RecoveryProcessMessage =
-  | { type: 'ready' | 'holding' | 'draining' }
+  | { type: 'ready' | 'holding' | 'draining' | 'claiming' }
   | { type: 'attempt'; operationId: string; workflowId: string }
   | { type: 'settled'; attemptNumber: number }
   | { type: 'claimed'; statuses: string[] };
@@ -60,6 +60,10 @@ async function claimOnly(operations: readonly string[]) {
   const go = command('go');
   report({ type: 'ready' });
   await go;
+  // Flushed before `claim`, which blocks the process while the file is locked.
+  await new Promise((resolve) =>
+    process.send!({ type: 'claiming' }, undefined, undefined, resolve),
+  );
   report({
     type: 'claimed',
     statuses: operations.map(
@@ -74,6 +78,7 @@ async function claimOnly(operations: readonly string[]) {
             inputDigest: 'digest',
           },
           `process-${process.pid}`,
+          1,
         ).status,
     ),
   });
@@ -122,6 +127,11 @@ async function serve() {
     // In one tick, so no heartbeat can renew the registration in between.
     if (message === 'expire') {
       receiver.expire();
+      release.resolve();
+    }
+    // In one tick, so the grant cannot stop the Worker before the retry runs.
+    if (message === 'revoke') {
+      receiver.revoke();
       release.resolve();
     }
   });
