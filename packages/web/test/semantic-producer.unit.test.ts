@@ -908,6 +908,48 @@ test('keeps a literal undefined receiver list on the version 1 producer', () => 
   );
 });
 
+test('honors an untyped receiver list that arrives without onDowngrade', () => {
+  for (const { receiverVersions, result, versions } of [
+    { receiverVersions: [3], result: 'unsupported-revision', versions: [] },
+    { receiverVersions: [], result: 'unsupported-revision', versions: [] },
+    { receiverVersions: [1], result: 'captured', versions: [1] },
+    { receiverVersions: [2], result: 'captured', versions: [2] },
+  ]) {
+    for (const reportsLoss of [true, false]) {
+      const events: (SemanticEvent | SemanticEventV2)[] = [];
+      const losses: [SemanticProducerLoss, number][] = [];
+      // Both overloads refuse these options, so only untyped callers pass them.
+      const producer = createNativeSemanticProducer({
+        capture: 'metadata',
+        receiverVersions,
+        accept(event: SemanticEvent | SemanticEventV2) {
+          events.push(event);
+          return true;
+        },
+        ...(reportsLoss && {
+          onLoss: (reason: SemanticProducerLoss, count: number) =>
+            losses.push([reason, count]),
+        }),
+      } as never);
+      assert.equal(producer.observe(model), result);
+      assert.deepEqual(
+        events.map(({ version }) => version),
+        versions,
+      );
+      assert.deepEqual(
+        losses,
+        reportsLoss && result === 'unsupported-revision'
+          ? [['unsupported-revision', 1]]
+          : [],
+      );
+      const [event] = events;
+      if (event?.version === 2) {
+        assert.deepEqual(event.observation, model.observation);
+      }
+    }
+  }
+});
+
 test('refuses a revision 2 observation at the version 1 producer when type-checked', () => {
   const events: SemanticEvent[] = [];
   const producer = createNativeSemanticProducer({

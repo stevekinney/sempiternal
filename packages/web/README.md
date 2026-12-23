@@ -446,7 +446,7 @@ Use `nativeSemanticModelDispatchIdentity` to derive per-call operation and attem
 
 #### Funding source and execution location
 
-A revision 2 producer also reports, for model calls, what funded the call, which account it used, where it says it ran, how each token count was measured, and any charge, modeled price, quota and evidence. Pass the revisions your receiver reads as `receiverVersions`, along with `onDowngrade` and `onLoss`. `observe` then takes a `NativeSemanticObservationV2`, and `accept` receives a `SemanticEvent` or a `SemanticEventV2`. A producer without `onDowngrade` is a revision 1 producer: its types refuse a revision 2 model observation, and untyped callers lose every revision 2 field without a report.
+A revision 2 producer also reports, for model calls, what funded the call, which account it used, where it says it ran, how each token count was measured, and any charge, modeled price, quota and evidence. Pass the revisions your receiver reads as `receiverVersions`, along with `onDowngrade` and `onLoss`. `observe` then takes a `NativeSemanticObservationV2`, and `accept` receives a `SemanticEvent` or a `SemanticEventV2`. A producer with neither a receiver list nor `onDowngrade` is a revision 1 producer: its types refuse a revision 2 model observation, and untyped callers lose every revision 2 field without a report.
 
 A receiver that reads only revision 1 still gets the provider, model, outcome and any provider-reported input and output counts. See [revision 2 observations](../../documentation/native-temporal-sdk-extension.md#report-funding-source-and-execution-location) for version selection, the fields a revision 1 receiver cannot learn, and what happens when a receiver rolls back.
 
