@@ -9,7 +9,6 @@ import {
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
 import {
   chmod,
   mkdir,
@@ -19,7 +18,6 @@ import {
   symlink,
   writeFile,
 } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +26,7 @@ import { Client, Connection } from '@temporalio/client';
 import { workflowOperations } from 'sempiternal-web';
 import { z } from 'zod';
 import { authorizationRedirect, startOidcFixture } from '../oidc/provider.ts';
+import { chooseLoopbackPort } from '../../tooling/loopback-port.ts';
 import {
   operatorEntry,
   toolkitExecutable,
@@ -39,25 +38,6 @@ import { fixtureTransport } from './workflow-assertions.ts';
 
 const execute = promisify(execFile);
 const ownedRoot = fileURLToPath(new URL('../../.toolkit/', import.meta.url));
-
-async function reservePorts() {
-  const listeners = [createServer(), createServer()];
-  try {
-    await Promise.all(
-      listeners.map(async (listener) => {
-        const listening = once(listener, 'listening');
-        listener.listen(0, '127.0.0.1');
-        await listening;
-      }),
-    );
-    const [first, second] = listeners.map((listener) => listener.address());
-    assert.ok(first && typeof first !== 'string');
-    assert.ok(second && typeof second !== 'string');
-    return { callbackPort: first.port, uiPort: second.port };
-  } finally {
-    for (const listener of listeners) if (listener.listening) listener.close();
-  }
-}
 
 const sessionSchema = z.looseObject({
   token: z.looseObject({
@@ -73,7 +53,8 @@ async function verifyOIDC() {
   await mkdir(ownedRoot, { recursive: true });
   const directory = await mkdtemp(join(ownedRoot, 'oidc-parity-'));
   const namespace = `fixture-oidc-${randomUUID()}`;
-  const { callbackPort, uiPort } = await reservePorts();
+  const callbackPort = await chooseLoopbackPort();
+  const uiPort = await chooseLoopbackPort();
   const callback = new URL(`http://127.0.0.1:${callbackPort}/oidc/callback`);
   const uiBase = new URL(`http://127.0.0.1:${uiPort}/`);
   const webCallback = new URL('/auth/sso/callback', uiBase);

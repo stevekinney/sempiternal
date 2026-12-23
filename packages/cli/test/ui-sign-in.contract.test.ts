@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -17,20 +16,11 @@ import {
   authorizationRedirect,
   startOidcFixture,
 } from '../../../fixtures/oidc/provider.js';
+import { chooseLoopbackPort } from '../../../tooling/loopback-port.js';
 
 const executable = fileURLToPath(
   new URL('../dist/operator-cli.js', import.meta.url),
 );
-
-async function freePort() {
-  const server = createServer();
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address() as { port: number };
-  server.close();
-  await once(server, 'close');
-  return port;
-}
 
 function startUi(
   port: number,
@@ -82,7 +72,7 @@ class CookieJar {
 
 test('a signed-out page goes to the provider, a forged state is refused, and a real sign-in reaches the gateway', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'temporal-ui-sign-in-'));
-  const port = await freePort();
+  const port = await chooseLoopbackPort();
   const base = new URL(`http://127.0.0.1:${port}/`);
   const callback = new URL('/auth/sso/callback', base);
   const fixture = await startOidcFixture({
@@ -215,7 +205,10 @@ test('an invalid OIDC file stops ui start before its ready line', async () => {
       configuration,
       'providerUrl: http://issuer.example\nclientId: ui\n',
     );
-    const { child, stderr } = startUi(await freePort(), configuration);
+    const { child, stderr } = startUi(
+      await chooseLoopbackPort(),
+      configuration,
+    );
     child.stdin.end();
     const lines: string[] = [];
     createInterface({ input: child.stdout }).on('line', (line) =>
@@ -244,7 +237,7 @@ function cookieAttributes(response: Response, name: string): string[] {
 
 test('behind https ingress, --public-origin puts the callback and secure cookies on the public origin', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'temporal-ui-public-origin-'));
-  const port = await freePort();
+  const port = await chooseLoopbackPort();
   const base = new URL(`http://127.0.0.1:${port}/`);
   const publicOrigin = new URL('https://temporal.example.test/');
   const callback = new URL('/auth/sso/callback', publicOrigin);
@@ -362,10 +355,11 @@ for (const [name, refused] of [
         configuration,
         'providerUrl: https://issuer.example\nclientId: ui\n',
       );
-      const { child, stderr } = startUi(await freePort(), configuration, [
-        '--public-origin',
-        refused,
-      ]);
+      const { child, stderr } = startUi(
+        await chooseLoopbackPort(),
+        configuration,
+        ['--public-origin', refused],
+      );
       child.stdin.end();
       const lines: string[] = [];
       createInterface({ input: child.stdout }).on('line', (line) =>

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
 import {
   copyFile,
   mkdir,
@@ -10,7 +9,6 @@ import {
   rm,
   writeFile,
 } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
@@ -19,6 +17,7 @@ import { Client, Connection, type ConnectionOptions } from '@temporalio/client';
 import Long from 'long';
 import { z } from 'zod';
 import { issueFixtureToken, startOidcFixture } from '../oidc/provider.ts';
+import { chooseLoopbackPort } from '../../tooling/loopback-port.ts';
 import { toolkitExecutable } from '../../tooling/temporal-server.ts';
 import toolchain from '../../tooling/toolchain.json' with { type: 'json' };
 import { verifyRemoteOidcAtFrontend } from './remote-oidc.ts';
@@ -32,16 +31,6 @@ const namespace = 'official-oidc';
 const audience = 'urn:temporal:fixture';
 const serverName = 'official-temporal.fixture.test';
 const internalName = 'internal-temporal.fixture.test';
-
-async function availablePort() {
-  const reservation = createServer().listen(0, '127.0.0.1');
-  await once(reservation, 'listening');
-  const address = reservation.address();
-  assert.ok(address && typeof address !== 'string');
-  reservation.close();
-  await once(reservation, 'close');
-  return address.port;
-}
 
 function service(port: number, membershipPort: number) {
   return { rpc: { grpcPort: port, membershipPort, bindOnIP: '0.0.0.0' } };
@@ -97,7 +86,7 @@ async function run() {
   let issuer: Awaited<ReturnType<typeof startOidcFixture>> | undefined;
   try {
     const [uiPort, server, internal, ui, gateway] = await Promise.all([
-      availablePort(),
+      chooseLoopbackPort(),
       createFixtureCertificate(directory, serverName),
       createFixtureCertificate(directory, internalName),
       createFixtureCertificate(directory, 'official-ui.fixture.test'),

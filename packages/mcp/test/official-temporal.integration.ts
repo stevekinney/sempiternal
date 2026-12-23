@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';
 import { setTimeout } from 'node:timers/promises';
 import { promisify } from 'node:util';
@@ -13,6 +12,7 @@ import { Client, Connection } from '@temporalio/client';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { failureSchema, successSchema } from 'sempiternal-web';
 import { startTemporalServer } from 'sempiternal-web/testing/server';
+import { chooseLoopbackPort } from '../../../tooling/loopback-port.js';
 import {
   operatorEntry,
   toolkitExecutable,
@@ -42,16 +42,6 @@ async function until<T>(label: string, read: () => Promise<T>) {
     }
   }
   throw new Error(`Timed out waiting for ${label}.`, { cause: lastError });
-}
-
-async function availablePort() {
-  const reservation = createServer().listen(0, '127.0.0.1');
-  await once(reservation, 'listening');
-  const address = reservation.address();
-  assert.ok(address && typeof address !== 'string');
-  reservation.close();
-  await once(reservation, 'close');
-  return address.port;
 }
 
 /** Reads a workflow through the official Temporal UI's HTTP API. */
@@ -113,7 +103,7 @@ async function assertGatewayUiRead(base: string, workflowId: string) {
 }
 
 async function assertStandaloneUi(address: string, workflowId: string) {
-  const port = await availablePort();
+  const port = await chooseLoopbackPort();
   const child = spawn(
     process.execPath,
     [

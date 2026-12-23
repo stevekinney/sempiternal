@@ -10,12 +10,12 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { chooseLoopbackPort } from '../../../tooling/loopback-port.js';
 import { uiFlags } from '../src/operator-flags.js';
 import {
   defaultUiEntries,
@@ -69,16 +69,6 @@ process.on('SIGTERM', () => {
 });
 `;
 
-async function freePort() {
-  const server = createServer();
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address() as { port: number };
-  server.close();
-  await once(server, 'close');
-  return port;
-}
-
 function fixtures() {
   const directory = mkdtempSync(join(tmpdir(), 'temporal-ui-launcher-'));
   const native = join(directory, 'temporal-server');
@@ -124,7 +114,7 @@ test('server start --ui hands the UI, its OIDC file and codec to the launcher, n
   using files = fixtures();
   const oidc = join(files.directory, 'oidc.yaml');
   writeFileSync(oidc, 'providerUrl: https://issuer.example\n');
-  const uiPort = await freePort();
+  const uiPort = await chooseLoopbackPort();
   const { child, ready } = await startCli(
     [
       'server',
@@ -183,7 +173,7 @@ test('an accompanying codec allows the UI origin and reaches the launcher as its
   using files = fixtures();
   const key = join(files.directory, 'codec.key');
   writeFileSync(key, randomBytes(32), { mode: 0o600 });
-  const uiPort = await freePort();
+  const uiPort = await chooseLoopbackPort();
   const { child, ready } = await startCli(
     [
       'server',
@@ -227,7 +217,7 @@ test('an accompanying codec allows the UI origin and reaches the launcher as its
 
 test('ui start passes address, namespace and TLS to the app as one profile and prints uiUrl', async () => {
   using files = fixtures();
-  const port = await freePort();
+  const port = await chooseLoopbackPort();
   const { child, ready } = await startCli(
     [
       'ui',
@@ -347,7 +337,7 @@ test(
 
 test('server start stops with a failure when its UI dies after the ready line', async () => {
   using files = fixtures();
-  const uiPort = await freePort();
+  const uiPort = await chooseLoopbackPort();
   const { child, ready } = await startCli(
     [
       'server',
@@ -374,7 +364,7 @@ test('server start stops with a failure when its UI dies after the ready line', 
 test('ui start exits with a failure when the app is killed', async () => {
   using files = fixtures();
   const { child } = await startCli(
-    ['ui', 'start', '--port', String(await freePort())],
+    ['ui', 'start', '--port', String(await chooseLoopbackPort())],
     {
       FAKE_UI_RECORD: files.uiRecord,
       FAKE_UI_DIE_AFTER_READY: '1',
