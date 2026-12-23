@@ -179,6 +179,93 @@ The SDK has no event for a lost connection, so a ready Worker asks the service f
 
 Namespace and Task Queue names must satisfy the contract: a run of 40 or more letters, digits, `-`, `_`, `+`, `/` or `=` is treated as a credential and refused. The [customer Worker fixture](../fixtures/temporal/customer-worker.test.ts) runs this adapter with an in-memory receiver against a local server.
 
+## Route operations to customer Workers
+
+`createCustomerOperationRouter` from `sempiternal-web/server` starts an operation the host has registered, on the Task Queues that registration names, and waits for or cancels that exact Run. It runs over an installed `OperationExecutor`, so your `RequestContext` authorizes each call, and it loads without `@temporalio/worker`.
+
+```ts
+import {
+  createCustomerOperationRouter,
+  type CustomerOperationBinding,
+  type OperationExecutor,
+  type RequestContext,
+} from 'sempiternal-web/server';
+
+export async function charge(
+  executor: OperationExecutor,
+  context: RequestContext,
+  binding: CustomerOperationBinding,
+  key: string,
+) {
+  const router = createCustomerOperationRouter({
+    executor,
+    registrations: [
+      {
+        operation: 'charge',
+        version: 1,
+        namespace: 'default',
+        workflowType: 'customerOperationWorkflow',
+        activityName: 'charge',
+        workflowTaskQueue: 'operations',
+        activityTaskQueue: 'payments',
+        scheduleToStartTimeout: 60_000,
+        scheduleToCloseTimeout: 300_000,
+        executionTimeout: 600_000,
+      },
+    ],
+  });
+  const started = await router.start(
+    {
+      operation: 'charge',
+      version: 1,
+      namespace: 'default',
+      key,
+      arguments: [{ amount: 5 }],
+    },
+    binding,
+    context,
+  );
+  if (started.status !== 'started') return started;
+  return router.wait(started.receipt, context);
+}
+```
+
+### What the host registers and binds
+
+A registration is trusted local configuration. It fixes the Namespace, the Workflow and Activity pair, the two queues (which may be the same) and three timeouts in milliseconds, where `scheduleToStartTimeout` is less than `scheduleToCloseTimeout`, which is less than `executionTimeout`. Raise `version` when you change a registration, keep every version of one operation in one Namespace, and keep a version registered while you still hold its receipts. A request can name only an operation, a version and a Namespace. It cannot name a queue, a Workflow or an Activity, and an unregistered or unexpected field is refused before anything is sent.
+
+**Choosing a queue grants no access.** Any process that can reach the Namespace can poll a queue, and Workers on one queue are interchangeable to Temporal. Restrict who can connect with your Temporal server's own authorization, and authorize the work where it runs, as [the guard before each provider request](#authorize-each-provider-call) does. The router never moves work to another queue or Namespace.
+
+The host passes the `CustomerOperationBinding` apart from the request: the principal, scope, installation or eligible group, provider connection reference and revision, billing intent and grant revision it approved. The binding takes part in the conflict check and never enters Workflow input or History. A Worker's session generation is not part of it, so a restarted Worker does not turn a repeat into a conflict. The router does not enforce the binding on the Worker.
+
+The Workflow receives one `CustomerOperationWorkflowInput`, holding the registered Activity name, queue and timeouts beside your business arguments. The [sample Workflow](../fixtures/temporal/customer-routing-workflow.ts) runs that Activity. Arguments are JSON values and are recorded in History, so encode them with a Payload Codec or pass references when they are sensitive. The customer adapter above hosts Activities only, so run the Workflow on your own Worker: it can then report `unavailable` while the customer's Worker is offline. The host's `authorize` must allow `workflow.start`, `workflow.describe`, `workflow.result` and `workflow.request-cancellation`.
+
+### Repeats, receipts and results
+
+The host chooses a UUID `key` once per operation and repeats it on every retry. The Workflow ID is derived from the operation, the binding's scope and that key. The request ID is derived from the Workflow ID, the registration version, the binding and the arguments. Nothing is stored.
+
+| `start` status | Meaning |
+| --- | --- |
+| `started` | The receipt names the Run of this request, whether this call or an earlier one started it. A lost start response is recovered from Temporal. |
+| `conflict` | The key already names an operation with different arguments, binding or version. No second Run is created. |
+| `unresolved` | The start could not be confirmed, or the Workflow has moved to a later Run. Repeating the same call is safe. |
+
+A `CustomerOperationReceipt` holds `operation`, `version`, `namespace`, `workflowId`, `runId` and `requestId`, and no argument or binding. The request ID is a digest of them, so treat a receipt as confidential if the arguments are easy to guess. `wait` and `cancel` use exactly the receipt's Run.
+
+**Protection against repeats ends with Temporal's retention.** Once retention deletes a closed Workflow, the same key starts a new Run. Keep your own record if a key can come back later than that.
+
+| `wait` status | Meaning |
+| --- | --- |
+| `completed` | The encoded Workflow result. |
+| `unavailable` | No Worker claimed the registered Activity within `scheduleToStartTimeout`. This is final: a Worker that returns later does not receive the job. |
+| `failed`, `canceled`, `terminated`, `timed-out` | How the Run closed. A failure's content is left in History, where `workflow.result` can read it. A retry that nobody claims after an attempt did run is `failed`, because the request may have been sent. |
+| `pending` | This wait ended first, by its own timeout, the host's operation timeout or your signal. Wait again. |
+| `unresolved` | The Run was continued as a new Run, or Temporal no longer has it. |
+
+`cancel` answers `requested` once Temporal acknowledges the request, which a closed Run ignores. Cancellation is cooperative, so `wait` for the close. `unresolved` means the acknowledgement was lost or Temporal no longer has the Run, and calling `cancel` again is safe. Authorization and invalid-input failures throw `TemporalOperationError`.
+
+The [routing test](../fixtures/temporal/customer-routing.test.ts) runs two Workers on separate queues against a real server.
+
 ## Execution and command identity
 
 Persist the configured connection, Namespace, Workflow ID and Run ID. A Workflow ID can be reused, and retries, Continue-as-New and reset can create different Run IDs. A current-run lookup can help a user find a Run. Persist the resolved exact identity before reading command state or dispatching a mutation. Observe and adopt an explicit successor only when the caller asks to follow the run chain.
