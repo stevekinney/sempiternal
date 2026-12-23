@@ -17,6 +17,18 @@ export {
 } from './execute.js';
 export { installWorkerDiagnosis } from './worker-presence.js';
 export {
+  createCustomerOperationRouter,
+  type CustomerOperationBinding,
+  type CustomerOperationCancellation,
+  type CustomerOperationReceipt,
+  type CustomerOperationRegistration,
+  type CustomerOperationRequest,
+  type CustomerOperationResult,
+  type CustomerOperationRouter,
+  type CustomerOperationStart,
+  type CustomerOperationWorkflowInput,
+} from './customer-routing.js';
+export {
   approvalAuditFromHistory,
   createApprovalPayloadDecoder,
   installApprovalOperations,

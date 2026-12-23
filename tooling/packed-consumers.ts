@@ -390,7 +390,9 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
     join(semantic, 'smoke.ts'),
     `import assert from 'node:assert/strict';
 import {
+  createCustomerOperationRouter,
   createNativeSemanticProducer,
+  createOperationExecutor,
   nativeSemanticModelDispatchIdentity,
   type SemanticEvent,
 } from 'sempiternal-web/server';
@@ -427,6 +429,11 @@ assert.equal(producer.observe({
 assert.equal(events.length, 1);
 assert.equal(events[0]?.version, 1);
 assert.equal(events[0]?.observationId, dispatch.dispatchId);
+// Routing to a customer Worker needs no Worker runtime of its own.
+assert.equal(typeof createCustomerOperationRouter({
+  registrations: [],
+  executor: createOperationExecutor([]),
+}).start, 'function');
 const { openApproval } = await import('sempiternal-web/approval/workflow');
 assert.equal(typeof openApproval, 'function');
 // Only the opt-in Worker entry needs the Worker runtime, which is absent here.
