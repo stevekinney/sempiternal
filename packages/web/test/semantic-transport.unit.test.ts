@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readSemanticEvent } from '@lostgradient/backchannel/semantic-events-v2';
 import {
+  createNativeSemanticProducer,
   createNativeSemanticTransport,
   type SemanticEvent,
   type SemanticEventV2,
@@ -346,4 +347,66 @@ test('bounds and counts invalid and oversize revision 2 events', () => {
     ['event-too-large', 1],
     ['queue-full', 1],
   ]);
+});
+
+test('reports each observation a full queue refuses from its producer', async () => {
+  const losses: [SemanticTransportLoss, number][] = [];
+  const transport = createNativeSemanticTransport({
+    endpoint,
+    token,
+    onLoss: (reason, count) => losses.push([reason, count]),
+    async fetch(_url, request) {
+      return acknowledgement(String(request?.body), 'accepted');
+    },
+  });
+  const producer = createNativeSemanticProducer({
+    capture: 'metadata',
+    accept: transport.accept,
+  });
+  const { identity, observationId, kind, observation } = event(1);
+  assert.equal(kind, 'tool');
+  const results = Array.from({ length: 130 }, () =>
+    producer.observe({
+      kind: 'tool',
+      identity: { ...identity, execution: identity.execution! },
+      observationId,
+      observation: observation as { name: string; outcome: 'succeeded' },
+    }),
+  );
+  assert.deepEqual(results.slice(127), ['captured', 'dropped', 'dropped']);
+  assert.deepEqual(losses, [
+    ['queue-full', 1],
+    ['queue-full', 1],
+  ]);
+  assert.deepEqual(await transport.flush(), {
+    delivered: 64,
+    dropped: 0,
+    remaining: 64,
+  });
+});
+
+test('can report retry exhaustion for events the receiver holds', async () => {
+  const held = new Set<string>();
+  const losses: [SemanticTransportLoss, number][] = [];
+  const transport = createNativeSemanticTransport({
+    endpoint,
+    token,
+    retryDelayMs: 0,
+    onLoss: (reason, count) => losses.push([reason, count]),
+    async fetch(_url, request) {
+      const { events } = JSON.parse(String(request?.body)) as {
+        events: SemanticEvent[];
+      };
+      for (const { eventId } of events) held.add(eventId);
+      throw new TypeError('connection closed after commit');
+    },
+  });
+  transport.accept(event(1));
+  assert.deepEqual(await transport.flush(), {
+    delivered: 0,
+    dropped: 1,
+    remaining: 0,
+  });
+  assert.deepEqual(losses, [['retry-exhausted', 1]]);
+  assert.equal(held.size, 1);
 });

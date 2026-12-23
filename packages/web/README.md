@@ -442,7 +442,7 @@ Use `createNativeSemanticProducer` in a Node Worker or Activity host. Capture is
 
 Call `nativeSemanticActivityIdentity` with the configured connection ID and the SDK Activity context to correlate the Workflow execution, operation, and attempt. Activities without a Workflow execution return no identity. Call `observe` with a `NativeSemanticObservation` to report model, tool, approval, or artifact metadata. The callback receives a validated `SemanticEvent`. Check the `SemanticCaptureResult` for disabled capture, invalid metadata, or a dropped event.
 
-Use `nativeSemanticModelDispatchIdentity` to derive per-call operation and attempt IDs and a physical dispatch ID from the Activity context. Supply a stable opaque call key and a fresh key for each provider request. Reuse the recorded dispatch identity when redelivering an observation.
+Use `nativeSemanticModelDispatchIdentity` to derive per-call operation and attempt IDs and a physical dispatch ID from the Activity context. Supply a stable opaque call key and a fresh key for each provider request. Reuse the recorded dispatch identity when reporting a dispatch again. That makes a new `eventId`, so a receiver totals usage once for each `observationId`.
 
 #### Funding source and execution location
 
@@ -456,7 +456,7 @@ Provider, model, operation and tool names are free text. Supply opaque, register
 
 Create a Worker-side `createNativeSemanticTransport` with an HTTPS endpoint and a bearer credential issued for the producer. Pass its synchronous `accept` callback to the producer, then call `flush` from the Worker host to send one bounded batch. Keep the exporter and its credentials outside Workflow code. The receiver should acknowledge events only after durable acceptance.
 
-Monitor the transport's `SemanticTransportLoss` notifications for invalid or oversize observations, a full queue, a rejected batch, or exhausted retries. One batch holds events of one revision, and a rejected batch is dropped rather than kept. The queue lives in Worker memory. The transport retries the same request body and event IDs if the acknowledgement is lost.
+Monitor the transport's `SemanticTransportLoss` notifications for invalid or oversize observations, a full queue, a rejected batch, or exhausted retries. One batch holds events of one revision, and a rejected batch is dropped rather than kept. The queue lives in Worker memory. The transport retries the same request body and event IDs if the acknowledgement is lost. Events still queued when the process is killed or exits are lost, and nothing can report that loss. See [what the queue can lose](../../documentation/native-temporal-sdk-extension.md#what-the-queue-can-lose).
 
 ### Optional capacity adapters
 

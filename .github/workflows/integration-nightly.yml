@@ -37,6 +37,9 @@ jobs:
       - run: pnpm test:parity
       - run: pnpm test:compatibility
       - run: pnpm test:sdk-extension
+      # Live model-observation attribution, retries and replay (SEM-183). Review on 2027-03-23
+      # and remove it if it has caught nothing by then.
+      - run: pnpm test:semantic-lifecycle
       - run: pnpm test:customer-worker
       - name: Verify Temporal operator evaluation and report
         shell: bash
