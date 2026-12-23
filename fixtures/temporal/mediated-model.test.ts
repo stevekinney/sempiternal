@@ -569,10 +569,11 @@ test(
           await handle.cancel();
           // The first lookup finds nothing: the provider is still working.
           await lookedUp;
-          // Cancellation ended the wait, not the request deadline.
-          assert.notEqual(dispatchAbortReason(), 'TimeoutError');
           gateway.releaseProvider();
           assertVerified(await collect(handle));
+          // Cancellation ended the wait, not the request deadline. Read once the Workflow
+          // has closed, so that a failure here leaves nothing running into the next case.
+          assert.notEqual(dispatchAbortReason(), 'TimeoutError');
           assert.deepEqual(invocations(), once);
           assert.ok(gateway.counts.lookups >= 2);
           await Worker.runReplayHistory(
