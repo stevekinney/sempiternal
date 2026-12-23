@@ -1000,3 +1000,41 @@ test('refuses a revision 2 observation at the version 1 producer when type-check
     outcome: 'succeeded',
   });
 });
+
+test('keeps only the observation ID when a dispatch is observed again', () => {
+  const dispatch = nativeSemanticModelDispatchIdentity('local', context, {
+    callKey: 'summarize',
+    dispatchKey: 'request-1',
+  })!;
+  const events: SemanticEvent[] = [];
+  const options = {
+    capture: 'metadata',
+    accept(event: SemanticEvent) {
+      events.push(event);
+      return true;
+    },
+  } as const;
+  const observation = {
+    kind: 'model',
+    identity: dispatch.identity,
+    observationId: dispatch.dispatchId,
+    observation: {
+      provider: 'fixture-provider',
+      model: 'fixture-model',
+      outcome: 'succeeded',
+    },
+  } as const;
+  const producer = createNativeSemanticProducer(options);
+  producer.observe(observation);
+  producer.observe(observation);
+  // A replacement process has its own producer.
+  createNativeSemanticProducer(options).observe(observation);
+
+  assert.equal(
+    new Set(events.map(({ observationId }) => observationId)).size,
+    1,
+  );
+  assert.equal(new Set(events.map(({ eventId }) => eventId)).size, 3);
+  assert.equal(events[0]?.streamId, events[1]?.streamId);
+  assert.notEqual(events[0]?.streamId, events[2]?.streamId);
+});
