@@ -236,6 +236,15 @@ test(
               handle.workflowId,
             );
             assert.match(event.identity.attempt?.id ?? '', /:1$/);
+            // Without this, a provider that sent no body would pass the leak check.
+            const response = await fetch(`http://${providerAddress}/model`, {
+              method: 'POST',
+              headers: { authorization: `Bearer ${canary}` },
+            });
+            assert.ok(
+              (await response.text()) === responseCanary,
+              'canary body not sent',
+            );
             evidence.push(decoded, receipt, observations);
             if (failAfterVerification) throw simulatedCallbackFailure;
           },

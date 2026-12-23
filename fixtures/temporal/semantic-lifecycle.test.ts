@@ -422,14 +422,25 @@ function createSecrets() {
 
 /**
  * Neither content nor credentials may reach the receiver, the SDK log or the process output. An
- * empty surface would hold no secret, so each one must also show something it has to have captured.
+ * empty surface would hold no secret, so each one must also show something it has to have captured,
+ * and the provider must show that it sends the output, which callers read and discard.
  */
-function assertNoSecrets(
+async function assertNoSecrets(
   secrets: ReturnType<typeof createSecrets>,
+  provider: Awaited<ReturnType<typeof startModelProvider>>,
   requests: Awaited<ReturnType<typeof startCollector>>['requests'],
   taskQueue: string,
   childOutput: Record<string, string[]> = {},
 ) {
+  const answer = await fetch(provider.url, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${secrets.apiKey}` },
+    body: JSON.stringify({ call: 'a', prompt: secrets.prompt }),
+  });
+  assert.ok(
+    (await answer.text()).includes(secrets.output),
+    'the provider sent no output canary',
+  );
   const control = `capture control ${randomUUID()}`;
   console.log(control);
   const surfaces: Record<string, { text: string; captured: boolean }> = {
@@ -720,7 +731,7 @@ for (const schema of [1, 2] as const) {
           );
         }
       });
-      assertNoSecrets(secrets, collector.requests, taskQueue);
+      await assertNoSecrets(secrets, provider, collector.requests, taskQueue);
     },
   );
 }
@@ -847,7 +858,7 @@ test(
         await otherConnection.close();
       }
     });
-    assertNoSecrets(secrets, collector.requests, taskQueue);
+    await assertNoSecrets(secrets, provider, collector.requests, taskQueue);
   },
 );
 
@@ -990,7 +1001,13 @@ test(
         );
       });
     });
-    assertNoSecrets(secrets, collector.requests, taskQueue, childOutput);
+    await assertNoSecrets(
+      secrets,
+      provider,
+      collector.requests,
+      taskQueue,
+      childOutput,
+    );
   },
 );
 
@@ -1090,6 +1107,6 @@ test(
         assert.equal(provider.requests.length, 3);
       });
     });
-    assertNoSecrets(secrets, collector.requests, taskQueue);
+    await assertNoSecrets(secrets, provider, collector.requests, taskQueue);
   },
 );
