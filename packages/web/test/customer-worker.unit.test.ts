@@ -10,7 +10,6 @@ import {
   createCustomerWorkerAdapter,
   currentWorkerAttempt,
   TemporalWorkerError,
-  type TemporalWorkerAdapter,
   type TemporalWorkerAdapterOptions,
   type TemporalWorkerCapabilities,
 } from '../src/server/customer-worker.js';

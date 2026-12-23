@@ -55,7 +55,7 @@ async function guarded(context: TestContext) {
       _request: CustomerActivityVerification,
     ): Promise<CustomerActivityVerdict> => ({
       ok: true,
-      binding: { ...approved, ...{ note: canary.verifier } },
+      binding: Object.assign({ note: canary.verifier }, approved),
     }),
     resolve: async (
       _request: CustomerConnectionRequest,
