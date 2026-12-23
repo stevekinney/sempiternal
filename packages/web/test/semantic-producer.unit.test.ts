@@ -782,3 +782,54 @@ test('keeps a failing sink or callback away from the caller', () => {
   options.accept = () => false;
   assert.equal(producer.observe(model), 'dropped');
 });
+
+test('keeps a literal undefined receiver list on the version 1 producer', () => {
+  const events: SemanticEvent[] = [];
+  const producer = createNativeSemanticProducer({
+    capture: 'metadata',
+    receiverVersions: undefined,
+    accept(event) {
+      events.push(event);
+      return true;
+    },
+  });
+  const counted = {
+    ...base,
+    kind: 'model',
+    observation: {
+      provider: 'fixture-provider',
+      model: 'fixture-model',
+      outcome: 'succeeded',
+      inputTokens: 2,
+      outputTokens: 3,
+    },
+  } as const satisfies NativeSemanticObservation;
+  assert.equal(producer.observe(counted), 'captured');
+  assert.equal(producer.observe(tool), 'captured');
+  assert.deepEqual(
+    events.map(({ version, observation }) => ({ version, observation })),
+    [
+      { version: 1, observation: counted.observation },
+      { version: 1, observation: tool.observation },
+    ],
+  );
+});
+
+test('refuses a revision 2 observation at the version 1 producer when type-checked', () => {
+  const events: SemanticEvent[] = [];
+  const producer = createNativeSemanticProducer({
+    capture: 'metadata',
+    accept(event) {
+      events.push(event);
+      return true;
+    },
+  });
+  // Untyped callers still have the extra fields stripped, as any unlisted field is.
+  // @ts-expect-error A revision 2 observation would silently lose its fields here.
+  assert.equal(producer.observe(model), 'captured');
+  assert.deepEqual(JSON.parse(JSON.stringify(events[0]?.observation)), {
+    provider: 'fixture-provider',
+    model: 'fixture-model',
+    outcome: 'succeeded',
+  });
+});

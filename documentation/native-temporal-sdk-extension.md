@@ -160,6 +160,8 @@ The producer chooses the revision when it builds each event. It reads `receiverV
 | Includes `1` but not `2`, or no list | Revision 1, downgraded | `captured`, and `onDowngrade` names the omitted fields |
 | A list with neither, including an empty list | Nothing | `unsupported-revision`, and `onLoss` counts it |
 
+"No list" means `receiverVersions: undefined` on a producer that also has `onDowngrade` and `onLoss`. The `onDowngrade` callback is what selects this form. Without it, `createNativeSemanticProducer` is a revision 1 producer: its types refuse a revision 2 model observation and report nothing as downgraded, and untyped callers lose every revision 2 field without a report.
+
 A revision 1 receiver cannot learn the funding source (`billing`), the purpose, the model account (`connection`), the execution location and enforcement claim (`senderClaim`), the charge, the modeled retail value, the quota, the evidence, or cached input and reasoning counts. It gets an input or output count only when a provider reported it for a committed event, with no statement of its source. An estimated, unknown or provisional count is omitted and named as `usage.inputTokens` or `usage.outputTokens`.
 
 The batch and acknowledgement envelopes stay at version 1, and one batch holds events of one revision, in queue order. A receiver must accept revision 2 events inside the version 1 envelope before its host advertises `2`.

@@ -29,11 +29,20 @@ type AttachedActivityIdentity = NativeIdentity & {
   attempt: NonNullable<Identity['attempt']>;
 };
 
-export type NativeSemanticObservation = Observation & {
-  identity: NativeIdentity;
-  observationId: string;
-  phase?: SemanticEvent['phase'];
+/**
+ * Fields every revision 2 model observation carries. Refusing them in the type keeps a
+ * revision 2 observation away from the producer that would drop them without reporting it.
+ */
+type NotRevisionTwo = {
+  observation: { billing?: never; senderClaim?: never };
 };
+
+export type NativeSemanticObservation = Observation &
+  NotRevisionTwo & {
+    identity: NativeIdentity;
+    observationId: string;
+    phase?: SemanticEvent['phase'];
+  };
 
 type ObservationV2 = {
   [Kind in EventKind]: Pick<
@@ -292,6 +301,7 @@ export type SemanticProducerLoss = 'unsupported-revision';
 type ProducerOptions = {
   capture: 'metadata';
   receiverVersions?: never;
+  onDowngrade?: never;
   accept(event: SemanticEvent): boolean;
 };
 
@@ -427,7 +437,9 @@ export function createNativeSemanticProducer(
   if (options?.capture !== 'metadata') {
     return { observe: (): SemanticCaptureResult => 'disabled' };
   }
-  if ('receiverVersions' in options) {
+  // A literal `receiverVersions: undefined` type-checks as either form, so the key cannot tell.
+  const { onDowngrade } = options as Partial<RevisionTwoProducerOptions>;
+  if (typeof onDowngrade === 'function') {
     return revisionTwoProducer(options as RevisionTwoProducerOptions);
   }
   const stream = eventStream();
