@@ -4,6 +4,7 @@ import {
   parseWorkerSessionRecord,
   planWorkerRegistration,
   supersedeWorkerSession,
+  type WorkerConnectionState,
   type WorkerSessionRecord,
 } from '@lostgradient/backchannel/worker-contracts';
 import type { TemporalWorkerEnrollment } from 'sempiternal-web/server/worker';
@@ -17,11 +18,14 @@ export function createInMemoryEnrollment({
   scope,
   approved,
   localPermission,
+  connections = [],
 }: {
   principal: string;
   scope: string;
   approved: readonly string[];
   localPermission: () => 'enabled' | 'disabled';
+  /** Read on every call, so a test can change a connection in place. */
+  connections?: WorkerConnectionState[];
 }) {
   const records: WorkerSessionRecord[] = [];
   let revoked = false;
@@ -74,7 +78,9 @@ export function createInMemoryEnrollment({
             approved.includes(name),
           ),
           concurrency: claims.concurrency,
-          verifiedConnections: [],
+          verifiedConnections: claims.connections.map(
+            ({ reference }) => reference,
+          ),
         },
         claims,
       });
@@ -92,7 +98,7 @@ export function createInMemoryEnrollment({
         }),
         acceptedActivities: parsed.value.accepted.activities,
         concurrency: parsed.value.accepted.concurrency,
-        verifiedConnections: [],
+        verifiedConnections: parsed.value.accepted.verifiedConnections,
         capabilityGrants: parsed.value.grants,
         heartbeat,
         registeredAt,
@@ -124,14 +130,14 @@ export function createInMemoryEnrollment({
     },
     readSnapshot: () => ({
       now: now(),
-      connections: [],
+      connections,
       grant: {
         principal,
         scope,
         revoked,
         activities: approved,
         capabilities: ['cancellation', 'graceful-drain'],
-        connections: [],
+        connections: connections.map(({ reference }) => reference),
         billingIntents: [],
       },
       candidates: records.map((record) => ({

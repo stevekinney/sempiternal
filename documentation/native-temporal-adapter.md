@@ -61,9 +61,93 @@ Enrollment secrets belong inside your `register`, `heartbeat` and `readSnapshot`
 
 Only Activities that are both local and accepted are registered with the SDK. An Activity named `default` is refused, because the SDK would run it for any unknown name. A capability the receiver grants never adds an implementation.
 
-Every task is admitted and authorized from a fresh `readSnapshot` before its function runs. The principal and scope come from your options, never from Activity headers, which the caller controls. A refused task fails with a retryable `WorkerAdmissionRefused` failure that carries a fixed reason. The Worker requires no contract capability, connection or billing intent per Activity, so a receiver enforces those when it chooses the Task Queue.
+Every task is admitted and authorized from a fresh `readSnapshot` before its function runs. The principal and scope come from your options, never from Activity headers, which the caller controls. A refused task fails with a retryable `WorkerAdmissionRefused` failure that carries a fixed reason. The Worker requires no contract capability, connection or billing intent per Activity. A receiver enforces those when it chooses the Task Queue, and an Activity that calls a provider can [authorize each call](#authorize-each-provider-call).
 
 `operationId` is derived from the Namespace, Workflow ID, Run ID and Activity ID, or the Activity Run ID for a standalone Activity. It is the same across retries, so use it as a provider idempotency key where the provider supports one.
+
+### Authorize each provider call
+
+Admission covers the Worker. It does not say that this operation may use this provider connection now. `createCustomerActivityGuard` asks that inside the Activity, on every attempt, and hands your provider code a credential only after the answer is yes.
+
+```ts
+import {
+  createCustomerActivityGuard,
+  CustomerProviderRejection,
+  type CustomerActivityVerifier,
+  type CustomerConnectionResolver,
+} from 'sempiternal-web/server/worker';
+
+export function chargeActivity(
+  verify: CustomerActivityVerifier,
+  resolveConnection: CustomerConnectionResolver<string>,
+  chargeProvider: (
+    amount: number,
+    apiKey: string,
+    idempotencyKey: string,
+    signal: AbortSignal,
+  ) => Promise<{ receipt: string } | { rateLimited: true }>,
+) {
+  const guard = createCustomerActivityGuard({ verify, resolveConnection });
+  return async function charge(input: unknown) {
+    return guard.dispatch({
+      input,
+      parseInput(value) {
+        const { amount, ...unknownKeys } = value as { amount: unknown };
+        if (typeof amount !== 'number' || Object.keys(unknownKeys).length)
+          throw new Error('unexpected input');
+        return { amount };
+      },
+      async send({ input, credential, idempotencyKey, signal }) {
+        const answer = await chargeProvider(
+          input.amount,
+          credential,
+          idempotencyKey,
+          signal,
+        );
+        if ('rateLimited' in answer)
+          throw new CustomerProviderRejection({ retryable: true });
+        return answer.receipt;
+      },
+    });
+  };
+}
+```
+
+The guard runs these steps in order, and any refusal means `send` never runs:
+
+- It refuses a call outside an adapter attempt. An attempt ends when your Activity function settles, so a call you leave running past that sends nothing. If the attempt had already sent, a later call reports that send instead.
+- It allows one provider call in an attempt, whichever guard makes it. A call that overlaps one still being authorized waits for it. If that one reaches its send, the other fails with `CustomerProviderOutcomeUnknown` and the reason `already_dispatched`, as does any later call. If it ends before its send, the overlapping call fails the same way it did and sends nothing, and a later call may try again. A call made from inside `parseInput`, `verify` or `resolveConnection` before the send cannot wait, so it fails at once with `CustomerActivityRefused` and no reason. That failure speaks only for the inner call: the outer one may still send, so do not rethrow it as the Activity's outcome. A call that one of those functions leaves running past the send fails like any other later call.
+- It runs `parseInput`, which must throw for anything it does not expect, unknown keys included. The guard takes no command, provider URL or authorization flag from the payload, and it does not scan prompt text.
+- It calls your verifier with the Namespace, Workflow ID, Run ID, Activity name, attempt number, `operationId`, the phase `authorization` and the abort signal. A standalone Activity has no Workflow ID. The verifier returns the approved binding or a fixed refusal reason.
+- It compares the binding's Namespace and Activity name with the attempt, and its principal, `scope` (organization and environment) and `installationId` (execution location) with the adapter's options. It then re-checks the grant, the registration and the bound connection at its revision, with any billing intent, against `readSnapshot`.
+- It asks your resolver for the local credential at that revision. `undefined` means there is no entry for the connection.
+- It calls the verifier again with the phase `dispatch`, repeats the checks and refuses if the connection, revision or billing intent changed. Nothing is awaited between the last check and `send`.
+
+Because the binding names a connection, `resolveCapabilities` must declare it, the receiver must verify it, and the snapshot's grant and connections must list it. Call the provider once per Activity execution. Every call in it would carry the same `idempotencyKey`, so a provider could answer a second request with the first one's result, and a claim keyed by `operationId` would refuse it. Put each provider request in its own Activity. After a `CustomerProviderRejection`, let the failure propagate and let Temporal retry, not the same attempt.
+
+Your verifier must answer with the binding recorded when you admitted the operation, keyed by something it receives, such as the Workflow ID. Never answer with the current connection, revision, billing intent or principal. The guard keeps nothing between attempts, so it compares whatever you return with current authority: a verifier that returns the current binding lets an operation queued or refused before a new consent run under it. With the admitted binding, an operation admitted under the old revision stays refused after a new consent raises it, so admit it again.
+
+A `readSnapshot` that throws is where the guard and the attempt differ: `currentAuthority()` answers `grant_revoked`, while the guard refuses with the retryable reason `authority_unreadable`.
+
+| Failure type | Retried | Meaning |
+| --- | --- | --- |
+| `CustomerActivityUnavailable` | Yes | Refused for now: the verifier, resolver or snapshot could not answer, the session is stale, or the connection is offline or exhausted. Nothing was sent. |
+| `CustomerActivityRefused` | No | Refused for good: for example a revoked grant, a changed revision, a wrong principal, scope or Namespace, an unknown connection or invalid input. Nothing was sent. |
+| `CustomerProviderRejection` | As thrown | `send` threw `CustomerProviderRejection`, so the provider did not perform the request. |
+| `CustomerProviderOutcomeUnknown` | No | The request may have been sent. It covers any other throw from `send`, including an abort, a verifier answering `already_dispatched` and a second provider call after one was sent. |
+
+`customerActivityFailureTypes` holds those names, and a refusal carries its fixed reason as the only entry of the failure's `details`, except for a call made from inside another. Failures carry no cause and no text from your input, verifier, resolver or provider, so log what you need inside your own functions. Your Activity input and result are still recorded in History. Adapter refusals that happen before the Activity runs stay `WorkerAdmissionRefused`.
+
+`send` receives the signal that Temporal cancellation, `cancel` and an aborted `drain` abort. An abort ends the attempt at once with an unknown outcome, and whatever `send` answers afterwards is discarded. Stop the request when the signal aborts, or it keeps running after the attempt has ended. Temporal cancellation reaches only an Activity that sends Activity heartbeats. An abort before the send cancels the attempt as usual.
+
+### What revocation and a lost process guarantee for provider calls
+
+A revocation that the snapshot or the `dispatch` verification reports stops the send. It does not recall a request already sent. Losing the grant stops the Worker, which asks running attempts to stop only after `shutdownGraceTime`, and an aborted request then reports an unknown outcome. The provider may still complete it.
+
+The guard keeps no record between attempts. A final failure stops Temporal retrying only when Temporal receives it. After a process crash, a start-to-close or heartbeat timeout, or a lost or unrecordable completion, Temporal starts another attempt that cannot know whether the last one sent. Only two things prevent a second send then:
+
+- **A durable claim**: the `dispatch` verification is where a host records that this `operationId` is about to be sent, and answers `already_dispatched` to later attempts. A claim followed by a refusal, an abort or a lost answer also blocks later attempts, although nothing was sent. Before `send` throws a retryable `CustomerProviderRejection`, release the claim, or the retry reports an unknown outcome.
+- **Provider idempotency**: pass `idempotencyKey`, which is the same on every retry, to a provider that honors it, for as long as that provider keeps it.
 
 ### Stopping
 
