@@ -358,10 +358,11 @@ function evidence(
 
 function ingest() {
   const revisions: number[] = [];
+  const losses: string[] = [];
   const transport = createNativeSemanticTransport({
     endpoint: 'https://fixture.invalid/ingest',
     token: 'fixture-token',
-    onLoss: () => assert.fail('no telemetry loss expected'),
+    onLoss: (reason) => losses.push(reason),
     async fetch(_url, request) {
       const { events } = JSON.parse(String(request?.body)) as {
         events: { eventId: string }[];
@@ -380,7 +381,7 @@ function ingest() {
       });
     },
   });
-  return { transport, revisions };
+  return { transport, revisions, losses };
 }
 
 const releasedV2 = released<SemanticEventV2[]>('semantic-events-v2');
@@ -408,7 +409,7 @@ test('passes the released revision 2 fixtures to a revision 2 receiver unchanged
   );
   assert.deepEqual(omitted, []);
 
-  const { transport, revisions } = ingest();
+  const { transport, revisions, losses } = ingest();
   for (const item of [...releasedV2, ...events]) {
     assert.ok(readSemanticEvent(item).ok);
   }
@@ -418,6 +419,7 @@ test('passes the released revision 2 fixtures to a revision 2 receiver unchanged
     revisions,
     releasedV2.map(() => 2),
   );
+  assert.deepEqual(losses, []);
 });
 
 test('keeps released revision 1 fixtures and outcomes unchanged', async () => {
@@ -456,13 +458,14 @@ test('keeps released revision 1 fixtures and outcomes unchanged', async () => {
   );
   assert.ok(events.every(({ version }) => version === 1));
 
-  const { transport, revisions } = ingest();
+  const { transport, revisions, losses } = ingest();
   for (const item of fixtures) assert.equal(transport.accept(item), true);
   await transport.flush();
   assert.deepEqual(
     revisions,
     fixtures.map(() => 1),
   );
+  assert.deepEqual(losses, []);
 });
 
 test('distinguishes an unknown cost, a measured zero and a modeled value', () => {
@@ -612,11 +615,15 @@ test('downgrades for a version 1 receiver and names each omitted field', () => {
 });
 
 test('downgrades every released revision 2 fixture to a valid version 1 event', () => {
-  const { producer, events } = revisionTwo([1]);
+  const { producer, events, omitted } = revisionTwo([1]);
   for (const fixture of releasedV2) {
     assert.equal(producer.observe(asObservation(fixture)), 'captured');
   }
   assert.equal(events.length, releasedV2.length);
+  assert.equal(
+    omitted.length,
+    releasedV2.filter(({ kind }) => kind === 'model').length,
+  );
   for (const event of events) SemanticEventSchema.parse(event);
 });
 

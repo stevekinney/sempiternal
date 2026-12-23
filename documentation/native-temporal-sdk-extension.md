@@ -94,18 +94,23 @@ export function reportModelCall(
   transport: ReturnType<typeof createNativeSemanticTransport>,
   receiverVersions: readonly number[] | undefined,
 ) {
-  const producer = createNativeSemanticProducer({
-    capture: 'metadata',
+  const options = {
+    capture: 'metadata' as const,
     receiverVersions,
     accept: transport.accept,
-    onDowngrade: (omittedFields) => {
+    onDowngrade: (omittedFields: readonly string[]) => {
       console.warn('Semantic fields omitted', { omittedFields });
     },
-    onLoss: (reason, count) => {
+    onLoss: (reason: string, count: number) => {
       console.warn('Semantic telemetry dropped', { reason, count });
     },
-  });
-  return (inputTokens: number, outputTokens: number) => {
+  };
+  const producer = createNativeSemanticProducer(options);
+  // Call this when your host learns that the receiver reads different revisions.
+  function advertise(next: readonly number[] | undefined) {
+    options.receiverVersions = next;
+  }
+  function report(inputTokens: number, outputTokens: number) {
     const dispatch = nativeSemanticModelDispatchIdentity(
       'primary',
       activityInfo(),
@@ -132,7 +137,8 @@ export function reportModelCall(
         },
       },
     });
-  };
+  }
+  return { advertise, report };
 }
 ```
 
@@ -146,7 +152,7 @@ export function reportModelCall(
 
 ### Receivers that read different revisions
 
-The producer chooses the revision when it builds each event, using the list as it is at that moment.
+The producer chooses the revision when it builds each event. It reads `receiverVersions` from the options object you passed, so assigning a new list to that property changes later events.
 
 | Advertised list | Sent | Result of `observe` |
 | --- | --- | --- |
@@ -158,7 +164,7 @@ A revision 1 receiver cannot learn the funding source (`billing`), the purpose, 
 
 The batch and acknowledgement envelopes stay at version 1, and one batch holds events of one revision, in queue order. A receiver must accept revision 2 events inside the version 1 envelope before its host advertises `2`.
 
-A receiver that rolls back refuses a revision 2 batch. The transport drops that batch and counts it as `rejected-batch` for a permanent HTTP error, or `retry-exhausted` otherwise. The shared contract advises keeping refused revision 2 events until the receiver advertises revision 2 again. This transport deliberately does not, because held events would fill its bounded in-memory queue and block revision 1 delivery. Update the advertised list when a receiver rolls back so later events are built as revision 1. Events already queued as revision 2 are not rebuilt.
+A receiver that rolls back refuses a revision 2 batch. The transport drops that batch and counts it as `rejected-batch` for a permanent HTTP error, or `retry-exhausted` otherwise. The shared contract advises keeping refused revision 2 events until the receiver advertises revision 2 again. This transport deliberately does not, because held events would fill its bounded in-memory queue and block revision 1 delivery. When a receiver rolls back, assign its new list to `receiverVersions`, as `advertise` does above, so later events are built as revision 1. Events already queued as revision 2 are not rebuilt.
 
 ## Measure capture overhead
 

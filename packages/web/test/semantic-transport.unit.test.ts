@@ -246,10 +246,11 @@ function revisions(body: string) {
 
 test('keeps one event revision in each batch and preserves queue order', async () => {
   const bodies: string[] = [];
+  const losses: SemanticTransportLoss[] = [];
   const transport = createNativeSemanticTransport({
     endpoint,
     token,
-    onLoss: () => assert.fail('no telemetry loss expected'),
+    onLoss: (reason) => losses.push(reason),
     async fetch(_url, request) {
       const body = String(request?.body);
       bodies.push(body);
@@ -265,15 +266,17 @@ test('keeps one event revision in each batch and preserves queue order', async (
     assert.equal(transport.accept(item), true);
   while ((await transport.flush()).remaining > 0);
   assert.deepEqual(bodies.map(revisions), [[2, 2], [1], [2]]);
+  assert.deepEqual(losses, []);
 });
 
 test('retries the exact revision 2 batch after a response is lost', async () => {
   const bodies: string[] = [];
+  const losses: SemanticTransportLoss[] = [];
   const transport = createNativeSemanticTransport({
     endpoint,
     token,
     retryDelayMs: 0,
-    onLoss: () => assert.fail('no telemetry loss expected'),
+    onLoss: (reason) => losses.push(reason),
     async fetch(_url, request) {
       const body = String(request?.body);
       bodies.push(body);
@@ -285,6 +288,7 @@ test('retries the exact revision 2 batch after a response is lost', async () => 
   assert.equal((await transport.flush()).delivered, 1);
   assert.equal(bodies.length, 2);
   assert.equal(bodies[0], bodies[1]);
+  assert.deepEqual(losses, []);
 });
 
 test('drops and counts a revision 2 batch a version 1 receiver refuses', async () => {

@@ -13,6 +13,7 @@ import {
   nativeSemanticModelDispatchIdentity,
   type SemanticEvent,
   type SemanticEventV2,
+  type SemanticProducerLoss,
   type SemanticTransportLoss,
 } from 'sempiternal-web/server';
 import { startTemporalServer } from './environment.ts';
@@ -224,6 +225,7 @@ test(
     const taskQueue = 'semantic-revision-two';
     const reportedLoss: [SemanticTransportLoss, number][] = [];
     const omitted: (readonly string[])[] = [];
+    const unsupported: string[] = [];
     const stored: unknown[] = [];
     let readable: number[] = [1];
     let sinkFails = false;
@@ -262,7 +264,7 @@ test(
         return transport.accept(event);
       },
       onDowngrade: (fields: readonly string[]) => omitted.push(fields),
-      onLoss: () => assert.fail('every list here holds a readable revision'),
+      onLoss: (reason: SemanticProducerLoss) => unsupported.push(reason),
     };
     const producer = createNativeSemanticProducer(options);
     const captures: string[] = [];
@@ -337,6 +339,7 @@ test(
           'captured',
         ]);
         assert.equal(omitted.length, 1);
+        assert.deepEqual(unsupported, []);
         const read = stored.map((event) => readSemanticEvent(event));
         assert.deepEqual(
           read.map((result) => result.ok && result.revision),
