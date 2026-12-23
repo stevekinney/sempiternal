@@ -59,6 +59,7 @@ async function guarded(context: TestContext) {
     connection: { reference, revision: 3 },
   };
   const hooks = {
+    parse: parseInput as (input: unknown) => Input | Promise<Input>,
     verify: async (
       _request: CustomerActivityVerification,
     ): Promise<CustomerActivityVerdict> => ({
@@ -86,7 +87,7 @@ async function guarded(context: TestContext) {
   });
   const operation = (input: unknown) => ({
     input,
-    parseInput,
+    parseInput: (value: unknown) => hooks.parse(value),
     send: (request: CustomerProviderSend<Input, string>) => {
       calls.sends.push(request);
       return hooks.send(request);
@@ -656,7 +657,12 @@ test('an abort after the send does not wait for the provider', async (context) =
 });
 
 test('an abort before the send cancels the attempt and sends nothing', async (context) => {
-  for (const stage of ['authorization', 'resolver', 'dispatch'] as const)
+  for (const stage of [
+    'parser',
+    'authorization',
+    'resolver',
+    'dispatch',
+  ] as const)
     await context.test(stage, async (inner) => {
       const value = await guarded(inner);
       const temporal = new AbortController();
@@ -667,7 +673,8 @@ test('an abort before the send cancels the attempt and sends nothing', async (co
         return new Promise<never>(() => {});
       };
       const approve = value.hooks.verify;
-      if (stage === 'resolver') value.hooks.resolve = stall;
+      if (stage === 'parser') value.hooks.parse = stall;
+      else if (stage === 'resolver') value.hooks.resolve = stall;
       else
         value.hooks.verify = (request) =>
           request.phase === stage ? stall() : approve(request);

@@ -259,13 +259,13 @@ function readVerdict(verdict: CustomerActivityVerdict) {
 async function ask<Value>(
   work: () => Promise<Value>,
   signal: AbortSignal,
-  unavailable: 'verifier_unavailable' | 'resolver_unavailable',
+  failed: 'invalid_input' | 'verifier_unavailable' | 'resolver_unavailable',
 ): Promise<Value> {
   try {
     return await abortable(work, signal);
   } catch {
     signal.throwIfAborted();
-    throw refusal(unavailable);
+    throw refusal(failed);
   }
 }
 
@@ -345,13 +345,12 @@ export function createCustomerActivityGuard<Credential>({
       const claim: Claim = { answer: promise, sent: false };
       claims.set(attempt, claim);
       try {
-        let parsed: Awaited<ReturnType<typeof parseInput>>;
-        try {
-          parsed = await holding.run(claim, async () => parseInput(input));
-        } catch {
-          throw refusal('invalid_input');
-        }
         const { operationId, signal, workflowId } = attempt;
+        const parsed = await ask(
+          () => holding.run(claim, async () => parseInput(input)),
+          signal,
+          'invalid_input',
+        );
 
         async function approve(phase: CustomerActivityVerification['phase']) {
           signal.throwIfAborted();
