@@ -3,6 +3,7 @@ import {
   createNativeSemanticProducer,
   nativeSemanticActivityIdentity,
   type NativeSemanticObservation,
+  type NativeSemanticObservationV2,
 } from 'sempiternal-web/server';
 
 const identity = nativeSemanticActivityIdentity('fixture', {
@@ -31,12 +32,53 @@ const enabled = createNativeSemanticProducer({
     return true;
   },
 });
+const measured = { source: 'provider-reported', tokens: 1 } as const;
+const modelObservation = {
+  kind: 'model',
+  identity,
+  observationId: 'fixture-observation',
+  observation: {
+    provider: 'fixture',
+    model: 'fixture-model',
+    outcome: 'succeeded',
+    billing: 'api-key',
+    purpose: 'model-inference',
+    connection: { scope: 'fixture', id: 'account-1' },
+    senderClaim: { runtime: 'local', enforcement: { boundary: 'host' } },
+    usage: {
+      inputTokens: measured,
+      outputTokens: measured,
+      cachedInputTokens: measured,
+      reasoningTokens: measured,
+    },
+    charge: { basis: 'authoritative', amount: '0.01', currency: 'USD' },
+    evidence: [
+      {
+        kind: 'provider-response',
+        reference: { scope: 'fixture', id: 'response-1' },
+      },
+    ],
+  },
+} as const satisfies NativeSemanticObservationV2;
+const revisionTwo = createNativeSemanticProducer({
+  capture: 'metadata',
+  receiverVersions: [2],
+  accept() {
+    accepted++;
+    return true;
+  },
+  onDowngrade: () => {},
+  onLoss: () => {
+    throw new Error('Fixture receiver reads revision 2.');
+  },
+});
 const iterations = 20_000;
 const samples = 7;
 const scenarios = {
   application: () => {},
   disabled: () => disabled.observe(observation),
   metadata: () => enabled.observe(observation),
+  revisionTwoModel: () => revisionTwo.observe(modelObservation),
 };
 function measure(observe: () => unknown) {
   const start = process.hrtime.bigint();
@@ -52,6 +94,7 @@ const values: Record<keyof typeof scenarios, number[]> = {
   application: [],
   disabled: [],
   metadata: [],
+  revisionTwoModel: [],
 };
 const entries = Object.entries(scenarios) as Array<
   [keyof typeof scenarios, () => unknown]
@@ -59,8 +102,8 @@ const entries = Object.entries(scenarios) as Array<
 for (const [, observe] of entries) measure(observe);
 for (let sample = 0; sample < samples; sample++) {
   const ordered = [
-    ...entries.slice(sample % 3),
-    ...entries.slice(0, sample % 3),
+    ...entries.slice(sample % entries.length),
+    ...entries.slice(0, sample % entries.length),
   ];
   for (const [name, observe] of ordered) values[name].push(measure(observe));
 }
