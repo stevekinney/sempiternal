@@ -183,7 +183,8 @@ function revisionTwo(
     remaining: 0,
   });
   assert.deepEqual([current.downgrades, current.losses, transportLosses], [[], [], []]);
-  assert.equal(collector.requests.length, 1);
+  // A retried request repeats its body, and the collector stores each event once.
+  assert.equal(collector.events().length, 1);
   const [received] = (
     JSON.parse(collector.requests[0]!.body) as { events: unknown[] }
   ).events;
