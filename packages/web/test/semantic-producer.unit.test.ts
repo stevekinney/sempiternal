@@ -835,7 +835,7 @@ test('refuses an unlisted field at each level of the identity', (t) => {
       },
     });
     const input = { ...tool, identity: tainted as typeof identity };
-    const results = [older.observe(input)];
+    const results: string[] = [older.observe(input)];
     for (const receiverVersions of [[2], [1]]) {
       const newer = revisionTwo(receiverVersions);
       results.push(newer.producer.observe(input));
