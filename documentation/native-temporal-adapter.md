@@ -187,6 +187,7 @@ Namespace and Task Queue names must satisfy the contract: a run of 40 or more le
 import {
   createCustomerOperationRouter,
   type CustomerOperationBinding,
+  type CustomerOperationRequest,
   type OperationExecutor,
   type RequestContext,
 } from 'sempiternal-web/server';
@@ -196,6 +197,16 @@ export async function charge(
   context: RequestContext,
   binding: CustomerOperationBinding,
   key: string,
+  // Your durable store: insert this under the Namespace and Workflow ID only if
+  // nothing is there, read it back, and say whether it holds exactly this.
+  admit: (
+    namespace: string,
+    workflowId: string,
+    admitted: Readonly<{
+      request: CustomerOperationRequest;
+      binding: CustomerOperationBinding;
+    }>,
+  ) => Promise<boolean>,
 ) {
   const router = createCustomerOperationRouter({
     executor,
@@ -214,17 +225,17 @@ export async function charge(
       },
     ],
   });
-  const started = await router.start(
-    {
-      operation: 'charge',
-      version: 1,
-      namespace: 'default',
-      key,
-      arguments: [{ amount: 5 }],
-    },
-    binding,
-    context,
-  );
+  const request: CustomerOperationRequest = {
+    operation: 'charge',
+    version: 1,
+    namespace: 'default',
+    key,
+    arguments: [{ amount: 5 }],
+  };
+  const workflowId = router.workflowId(request, binding);
+  if (!(await admit(request.namespace, workflowId, { request, binding })))
+    return { status: 'conflict' } as const;
+  const started = await router.start(request, binding, context);
   if (started.status !== 'started') return started;
   return router.wait(started.receipt, context);
 }
@@ -244,13 +255,17 @@ The Workflow receives one `CustomerOperationWorkflowInput`, holding the register
 
 The host chooses a UUID `key` once per operation and repeats it on every retry. The Workflow ID is derived from the operation, the binding's scope and that key. The request ID is derived from the Workflow ID, the registration version, the binding and the arguments, and carries a fixed prefix that tells the router's starts from others. Nothing is stored by the router.
 
-A customer Worker can claim the Activity, and ask your [verifier](#authorize-each-provider-call) about it, before `start` returns. So record what you admitted before you start, under the Namespace and `router.workflowId(request, binding)`, which sends nothing. Write that record only if none exists: a repeat with a changed binding returns `conflict`, and must not replace the binding the first Run was admitted under. A verifier that has no record yet must throw, which is retried, and not answer with a refusal, which is final.
+A customer Worker can claim the Activity, and ask your [verifier](#authorize-each-provider-call) about it, before `start` returns. So record what you admit before you start: the registration version, the binding and the arguments, or a digest of the three, under the Namespace and `router.workflowId(request, binding)`, which sends nothing. Insert the record only if none exists, never replace it while you or Temporal still hold the Workflow, then read it back and call `start` only if it holds exactly what you are about to pass. Otherwise treat the request as a conflict.
+
+The router cannot make this check for you. It stores nothing, so it answers `conflict` only once a Run exists. When the first attempt left none, after a crash or a refused start, it would start a changed request while your verifier still answered with the recorded binding, and two concurrent requests under one key can do the same. Retry with what the record holds. To run changed work, admit it as a new operation under a new key, once you know the first did not run.
+
+A verifier that has no record must throw, which the guard reports as `verifier_unavailable` and Temporal retries. Do not answer with a refusal: no reason means "not recorded yet", and one that is not retried ends the operation.
 
 | `start` status | Meaning |
 | --- | --- |
 | `started` | The receipt names the Run of this request, whether this call or an earlier one started it. A lost start response is recovered from Temporal. |
-| `conflict` | The key already names an operation with different arguments, binding or version. No second Run is created. |
-| `unresolved` | The start could not be confirmed, the Workflow has moved to a later Run, or something other than the router started the Run that holds the Workflow ID. Repeating the same call is safe. |
+| `conflict` | The Run under this key was started for different arguments, binding or version. No second Run is created. |
+| `unresolved` | The start could not be confirmed, the Workflow has moved to a later Run, or something other than the router started the Run that holds the Workflow ID. Repeating the same call is safe, but only an unconfirmed start can clear. The other two answer `unresolved` every time for as long as Temporal retains the Run, so bound your retries and inspect the Workflow. |
 
 A `CustomerOperationReceipt` holds `operation`, `version`, `namespace`, `workflowId`, `runId` and `requestId`, and no argument or binding. The request ID is a digest of them, so treat a receipt as confidential if the arguments are easy to guess. `wait` and `cancel` use exactly the receipt's Run. The router does not authenticate a receipt: it acts on whatever Run a receipt names in a registered Namespace, so keep receipts on the host and do not accept one from a caller.
 
@@ -264,7 +279,7 @@ Protection against repeats ends with Temporal's retention. Once retention delete
 | `pending` | This wait ended first, by its own timeout, the host's operation timeout or your signal. Wait again. |
 | `unresolved` | The Run was continued as a new Run, or Temporal no longer has it. |
 
-`cancel` answers `requested` once Temporal acknowledges the request, which a closed Run ignores. Cancellation is cooperative, so `wait` for the close. `unresolved` means the acknowledgement was lost or Temporal no longer has the Run, and calling `cancel` again is safe. Authorization and invalid-input failures throw `TemporalOperationError`.
+`cancel` answers `requested` once Temporal acknowledges the request, which a closed Run ignores. Cancellation is cooperative, so `wait` for the close. `unresolved` means the acknowledgement was lost or Temporal no longer has the Run. Calling `cancel` again is safe, but cannot find a Run Temporal no longer has. Authorization and invalid-input failures throw `TemporalOperationError`.
 
 The [routing test](../fixtures/temporal/customer-routing.test.ts) runs two Workers on separate queues against a real server.
 

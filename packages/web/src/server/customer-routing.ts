@@ -88,9 +88,9 @@ export type CustomerOperationReceipt = Readonly<{
 
 export type CustomerOperationStart =
   | Readonly<{ status: 'started'; receipt: CustomerOperationReceipt }>
-  /** The key already names an operation with different input. */
+  /** The Run under this key was started for different input. */
   | Readonly<{ status: 'conflict' }>
-  /** Nothing can say which Run is this request's. Repeating it is safe. */
+  /** Nothing can say which Run is this request's. A repeat is safe, not sure to settle. */
   | Readonly<{ status: 'unresolved' }>;
 
 export type CustomerOperationResult =
@@ -113,8 +113,9 @@ export type CustomerOperationCancellation = Readonly<{
 
 export type CustomerOperationRouter = Readonly<{
   /**
-   * The Workflow ID `start` will use, sending nothing. Record what you admitted
-   * under it first: the Activity can run before `start` returns.
+   * The Workflow ID `start` will use, sending nothing. The Activity can run
+   * before `start` returns, so first record the version, binding and arguments
+   * under it, and call `start` only if the record holds exactly those.
    */
   workflowId(
     request: CustomerOperationRequest,
