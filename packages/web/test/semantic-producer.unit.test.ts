@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test, type TestContext } from 'node:test';
-import { SemanticEventSchema } from '@lostgradient/backchannel/semantic-events';
+import {
+  SemanticEventSchema,
+  semanticModelCallKey,
+} from '@lostgradient/backchannel/semantic-events';
 import {
   readSemanticEvent,
   verifySemanticGatewayClaim,
@@ -1037,4 +1040,42 @@ test('keeps only the observation ID when a dispatch is observed again', () => {
   assert.equal(new Set(events.map(({ eventId }) => eventId)).size, 3);
   assert.equal(events[0]?.streamId, events[1]?.streamId);
   assert.notEqual(events[0]?.streamId, events[2]?.streamId);
+  // The contract's call key includes the stream, so it matches within one producer only.
+  const [first, again, replacement] = events.map((event) =>
+    semanticModelCallKey('fixture-scope', {
+      streamId: event.streamId,
+      observationId: event.observationId,
+    }),
+  );
+  assert.equal(first, again);
+  assert.notEqual(first, replacement);
+});
+
+test('keeps the counts a caller passes on a provisional revision 1 event', () => {
+  const events: SemanticEvent[] = [];
+  createNativeSemanticProducer({
+    capture: 'metadata',
+    accept(event) {
+      events.push(event);
+      return true;
+    },
+  }).observe({
+    ...base,
+    kind: 'model',
+    phase: 'provisional',
+    observation: {
+      provider: 'fixture-provider',
+      model: 'fixture-model',
+      outcome: 'started',
+      inputTokens: 2,
+      outputTokens: 1,
+    },
+  });
+  assert.deepEqual(events[0]?.observation, {
+    provider: 'fixture-provider',
+    model: 'fixture-model',
+    outcome: 'started',
+    inputTokens: 2,
+    outputTokens: 1,
+  });
 });

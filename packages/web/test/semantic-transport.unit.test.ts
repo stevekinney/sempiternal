@@ -384,3 +384,29 @@ test('reports each observation a full queue refuses from its producer', async ()
     remaining: 64,
   });
 });
+
+test('can report retry exhaustion for events the receiver holds', async () => {
+  const held = new Set<string>();
+  const losses: [SemanticTransportLoss, number][] = [];
+  const transport = createNativeSemanticTransport({
+    endpoint,
+    token,
+    retryDelayMs: 0,
+    onLoss: (reason, count) => losses.push([reason, count]),
+    async fetch(_url, request) {
+      const { events } = JSON.parse(String(request?.body)) as {
+        events: SemanticEvent[];
+      };
+      for (const { eventId } of events) held.add(eventId);
+      throw new TypeError('connection closed after commit');
+    },
+  });
+  transport.accept(event(1));
+  assert.deepEqual(await transport.flush(), {
+    delivered: 0,
+    dropped: 1,
+    remaining: 0,
+  });
+  assert.deepEqual(losses, [['retry-exhausted', 1]]);
+  assert.equal(held.size, 1);
+});
