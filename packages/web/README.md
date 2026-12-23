@@ -483,11 +483,11 @@ An opt-in Node entry that hosts approved Activities in your own process under ve
 | `currentWorkerAttempt`, `TemporalWorkerAttempt` | Inside an Activity, read the stable `operationId`, the Namespace, Workflow ID, Run ID, Activity name and attempt number, the cancellation `signal` and `currentAuthority`. Returns `undefined` outside an attempt this adapter started. |
 | `TemporalWorkerStatus`, `TemporalWorkerStopReason` | The Worker state, its running Activity count, its registration and why it stopped. |
 | `TemporalWorkerError`, `TemporalWorkerErrorCode` | A failure with a stable code. Its message never repeats an input value. |
-| `createCustomerActivityGuard`, `CustomerActivityGuard`, `CustomerProviderSend` | Inside an attempt, [authorize each provider call](../../documentation/native-temporal-adapter.md#authorize-each-provider-call) before resolving its credential, and report an unknown outcome once a request may have been sent. |
-| `CustomerActivityVerifier`, `CustomerActivityVerification`, `CustomerActivityVerdict`, `CustomerActivityBinding`, `CustomerActivityVerifierRefusal` | Your policy check: what it is asked, and the binding or fixed refusal it answers. |
+| `createCustomerActivityGuard` | Inside an attempt, [authorize each provider call](../../documentation/native-temporal-adapter.md#authorize-each-provider-call) before resolving its credential, make at most one per attempt, and report an unknown outcome once a request may have been sent. |
+| `CustomerActivityVerifier`, `CustomerActivityVerification`, `CustomerActivityVerdict`, `CustomerActivityBinding`, `CustomerActivityVerifierRefusal` | Your policy check: what it is asked, and the binding recorded at admission or the fixed refusal it answers. |
 | `CustomerConnectionResolver`, `CustomerConnectionRequest` | Your lookup of the local credential for a connection at one revision. |
 | `CustomerProviderRejection` | Throw it from `send` when the provider did not perform the request. It carries only a `retryable` flag. |
-| `customerActivityFailureTypes`, `CustomerActivityRefusalReason` | The guard's `ApplicationFailure` types, and the fixed reason a refusal carries. |
+| `customerActivityFailureTypes` | The guard's `ApplicationFailure` types. A refusal carries its fixed reason in `details`. |
 
 ## `sempiternal-web/testing`
 

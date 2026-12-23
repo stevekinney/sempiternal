@@ -23,7 +23,10 @@ export const customerActivityFailureTypes = Object.freeze({
   outcomeUnknown: 'CustomerProviderOutcomeUnknown',
 });
 
-/** Why a verifier can refuse. `already_dispatched` means a send was claimed. */
+/**
+ * Why a verifier can refuse. `already_dispatched` means a send was claimed, and
+ * the guard also answers it to a second provider call in one attempt.
+ */
 export type CustomerActivityVerifierRefusal =
   WorkerRefusalReason | 'already_dispatched';
 
@@ -77,7 +80,10 @@ const retryable: Record<CustomerActivityRefusalReason, boolean> = {
   capability_unavailable: false,
 };
 
-/** What the host approved for one operation. Nothing in a payload supplies it. */
+/**
+ * What the host approved for one operation when it admitted it. Nothing in a
+ * payload supplies it.
+ */
 export type CustomerActivityBinding = Readonly<{
   namespace: string;
   activityName: string;
@@ -111,7 +117,12 @@ export type CustomerActivityVerdict =
   | Readonly<{ ok: true; binding: CustomerActivityBinding }>
   | Readonly<{ ok: false; reason: CustomerActivityVerifierRefusal }>;
 
-/** The host's policy check. A throw means it could not answer. */
+/**
+ * The host's policy check. A throw means it could not answer. Answer with the
+ * binding recorded when the operation was admitted, never the current one: the
+ * guard keeps nothing between attempts, so it cannot tell that the owner has
+ * since consented again, and would send an old operation under the new consent.
+ */
 export type CustomerActivityVerifier = (
   verification: CustomerActivityVerification,
 ) => Promise<CustomerActivityVerdict>;
@@ -157,7 +168,8 @@ export type CustomerActivityGuard<Credential> = Readonly<{
   /**
    * Authorize, resolve the credential and send, inside an adapter attempt.
    * `parseInput` must throw for anything it does not expect, unknown keys
-   * included.
+   * included. One attempt makes at most one provider call, because every call
+   * in it would carry the same idempotency key.
    */
   dispatch<Input, Result>(
     operation: Readonly<{
@@ -280,6 +292,10 @@ function allow(
   if (!check.ok) throw refusal(check.reason);
 }
 
+// Attempts whose one provider call is under way or made. Every guard in the
+// process shares it, because the idempotency key belongs to the attempt.
+const dispatching = new WeakSet<TemporalWorkerAttempt>();
+
 /** Guard provider calls made by Activities the customer Worker adapter hosts. */
 export function createCustomerActivityGuard<Credential>({
   verify,
@@ -293,91 +309,101 @@ export function createCustomerActivityGuard<Credential>({
       const attempt = currentWorkerAttempt();
       const authority = attempt && customerAttemptAuthority(attempt);
       if (!attempt || !authority) throw refusal('outside_attempt');
-      let parsed: Awaited<ReturnType<typeof parseInput>>;
+      // Taken before the first await, so two calls cannot both pass.
+      if (dispatching.has(attempt)) throw refusal('already_dispatched');
+      dispatching.add(attempt);
+      let sent = false;
       try {
-        parsed = await parseInput(input);
-      } catch {
-        throw refusal('invalid_input');
-      }
-      const { operationId, signal, workflowId } = attempt;
+        let parsed: Awaited<ReturnType<typeof parseInput>>;
+        try {
+          parsed = await parseInput(input);
+        } catch {
+          throw refusal('invalid_input');
+        }
+        const { operationId, signal, workflowId } = attempt;
 
-      async function approve(phase: CustomerActivityVerification['phase']) {
-        signal.throwIfAborted();
-        const verdict = await ask(
-          async () =>
-            readVerdict(
-              await verify({
-                namespace: attempt!.namespace,
-                ...(workflowId !== undefined && { workflowId }),
-                runId: attempt!.runId,
-                activityName: attempt!.activityName,
-                attemptNumber: attempt!.attemptNumber,
-                operationId,
-                phase,
-                signal,
-              }),
-            ),
-          signal,
-          'verifier_unavailable',
-        );
-        if (!verdict.ok) throw refusal(verdict.reason);
-        return verdict.binding;
-      }
-
-      const approved = await approve('authorization');
-      allow(approved, attempt, authority);
-      const { reference, revision } = approved.connection;
-      const credential = await ask(
-        () =>
-          resolveConnection({
-            reference: { ...reference },
-            revision,
-            ...(approved.billingIntent !== undefined && {
-              billingIntent: approved.billingIntent,
-            }),
-            operationId,
+        async function approve(phase: CustomerActivityVerification['phase']) {
+          signal.throwIfAborted();
+          const verdict = await ask(
+            async () =>
+              readVerdict(
+                await verify({
+                  namespace: attempt!.namespace,
+                  ...(workflowId !== undefined && { workflowId }),
+                  runId: attempt!.runId,
+                  activityName: attempt!.activityName,
+                  attemptNumber: attempt!.attemptNumber,
+                  operationId,
+                  phase,
+                  signal,
+                }),
+              ),
             signal,
-          }),
-        signal,
-        'resolver_unavailable',
-      );
-      if (credential === undefined) throw refusal('connection_unknown');
+            'verifier_unavailable',
+          );
+          if (!verdict.ok) throw refusal(verdict.reason);
+          return verdict.binding;
+        }
 
-      const current = await approve('dispatch');
-      // Nothing from here to the send may await, so no check can go stale.
-      signal.throwIfAborted();
-      allow(current, attempt, authority);
-      if (
-        current.connection.reference.scope !== reference.scope ||
-        current.connection.reference.id !== reference.id ||
-        current.connection.revision !== revision
-      )
-        throw refusal('connection_revision_changed');
-      if (current.billingIntent !== approved.billingIntent)
-        throw refusal('binding_changed');
-
-      try {
-        // An abort settles this at once, whether or not `send` honors it.
-        return await abortable(
+        const approved = await approve('authorization');
+        allow(approved, attempt, authority);
+        const { reference, revision } = approved.connection;
+        const credential = await ask(
           () =>
-            send({
-              input: parsed,
-              credential,
-              idempotencyKey: operationId,
+            resolveConnection({
+              reference: { ...reference },
+              revision,
+              ...(approved.billingIntent !== undefined && {
+                billingIntent: approved.billingIntent,
+              }),
+              operationId,
               signal,
             }),
           signal,
+          'resolver_unavailable',
         );
-      } catch (error) {
-        if (error instanceof CustomerProviderRejection) {
-          const canRetry = error.retryable === true;
-          throw failure(
-            customerActivityFailureTypes.providerRejection,
-            'The provider rejected the request',
-            canRetry,
+        if (credential === undefined) throw refusal('connection_unknown');
+
+        const current = await approve('dispatch');
+        // Nothing from here to the send may await, so no check can go stale.
+        signal.throwIfAborted();
+        allow(current, attempt, authority);
+        if (
+          current.connection.reference.scope !== reference.scope ||
+          current.connection.reference.id !== reference.id ||
+          current.connection.revision !== revision
+        )
+          throw refusal('connection_revision_changed');
+        if (current.billingIntent !== approved.billingIntent)
+          throw refusal('binding_changed');
+
+        sent = true;
+        try {
+          // An abort settles this at once, whether or not `send` honors it.
+          return await abortable(
+            () =>
+              send({
+                input: parsed,
+                credential,
+                idempotencyKey: operationId,
+                signal,
+              }),
+            signal,
           );
+        } catch (error) {
+          if (error instanceof CustomerProviderRejection) {
+            const canRetry = error.retryable === true;
+            throw failure(
+              customerActivityFailureTypes.providerRejection,
+              'The provider rejected the request',
+              canRetry,
+            );
+          }
+          throw outcomeUnknown();
         }
-        throw outcomeUnknown();
+      } finally {
+        // A call that ended before its send leaves the attempt unused.
+        if (!sent) dispatching.delete(attempt);
       }
     },
   };

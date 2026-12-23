@@ -25,7 +25,6 @@ import {
   customerActivityFailureTypes,
   CustomerProviderRejection,
   type CustomerActivityVerification,
-  type CustomerProviderSend,
   type TemporalWorkerAdapter,
 } from 'sempiternal-web/server/worker';
 import { createInMemoryEnrollment } from './customer-worker-enrollment.ts';
@@ -71,7 +70,13 @@ const everything = (value: unknown) =>
   });
 
 type Input = { amount: number; note: string };
-type Behaviour = (send: CustomerProviderSend<Input, string>) => Promise<string>;
+/** What `send` is handed, read from the guard because the type is not public. */
+type ProviderSend = Parameters<
+  Parameters<
+    ReturnType<typeof createCustomerActivityGuard<string>>['dispatch']
+  >[0]['send']
+>[0] & { input: Input };
+type Behaviour = (send: ProviderSend) => Promise<string>;
 
 function parseInput(input: unknown): Input {
   const { amount, note, ...extra } = input as Record<string, unknown>;
@@ -85,10 +90,13 @@ function parseInput(input: unknown): Input {
 }
 
 const succeed: Behaviour = async () => 'charged';
-const hang: Behaviour = ({ signal }) =>
+/** A careless provider error, which repeats the credential it was given. */
+const providerError = (credential: string, cause?: unknown) =>
+  new Error(`${canary.provider} ${credential}`, { cause });
+const hang: Behaviour = ({ credential, signal }) =>
   new Promise((_, reject) =>
     signal.addEventListener('abort', () =>
-      reject(new Error(canary.provider, { cause: signal.reason })),
+      reject(providerError(credential, signal.reason)),
     ),
   );
 
@@ -104,7 +112,7 @@ test(
       [2, `${canary.credential}-renewed`],
     ]);
     const verifications: CustomerActivityVerification[] = [];
-    const sends: CustomerProviderSend<Input, string>[] = [];
+    const sends: ProviderSend[] = [];
     const events: SemanticEvent[] = [];
     const failures: unknown[] = [];
     let resolutions = 0;
@@ -149,13 +157,25 @@ test(
         'fixture',
         activity.info,
       )!;
-      const report = (outcome: 'succeeded' | 'failed') =>
-        producer.observe({
-          kind: 'tool',
-          identity,
-          observationId: identity.attempt!.id,
-          observation: { name: 'charge', outcome },
-        });
+      // The producer is handed every canary and the guard's own failure, so
+      // the events scan fails if it ever carries more than the listed fields.
+      const report = (outcome: 'succeeded' | 'failed', error?: unknown) => {
+        const observation = {
+          name: 'charge',
+          outcome,
+          error,
+          ...canary,
+        };
+        assert.equal(
+          producer.observe({
+            kind: 'tool',
+            identity,
+            observationId: identity.attempt!.id,
+            observation,
+          }),
+          'captured',
+        );
+      };
       // Temporal delivers cancellation only to an Activity that heartbeats.
       const beating = setInterval(() => activity.heartbeat(), 200);
       try {
@@ -171,7 +191,7 @@ test(
         return result;
       } catch (error) {
         failures.push(error);
-        report('failed');
+        report('failed', error);
         throw error;
       } finally {
         clearInterval(beating);
@@ -311,8 +331,8 @@ test(
 
         assert.deepEqual(
           await counted('a lost provider response', async () => {
-            behaviour = async () => {
-              throw new Error(canary.provider);
+            behaviour = async ({ credential }) => {
+              throw providerError(credential);
             };
             assert.deepEqual(await failed(await start('lost')), {
               type: customerActivityFailureTypes.outcomeUnknown,

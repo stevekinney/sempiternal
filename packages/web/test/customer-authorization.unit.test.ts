@@ -13,6 +13,14 @@ import {
   type CustomerProviderSend,
 } from '../src/server/customer-authorization.js';
 import { currentWorkerAttempt } from '../src/server/customer-worker.js';
+import type {
+  // @ts-expect-error not exported
+  CustomerActivityGuard as UnexportedGuard,
+  // @ts-expect-error not exported
+  CustomerActivityRefusalReason as UnexportedReason,
+  // @ts-expect-error not exported
+  CustomerProviderSend as UnexportedSend,
+} from '../src/server/worker.js';
 import { harness, ready, until } from './fixtures/customer-worker-harness.js';
 
 const reference = { scope: 'scope-1', id: 'connection-1' };
@@ -63,6 +71,8 @@ async function guarded(context: TestContext) {
     send: (async ({ input }) => `charged ${input.amount}`) as Send,
     /** Runs inside the attempt, before the guard does. */
     before: () => {},
+    /** The Activity body. `dispatch` is one guarded provider call. */
+    body: (dispatch: () => Promise<string>): Promise<string> => dispatch(),
   };
   const guard = createCustomerActivityGuard<string>({
     verify: (request) => {
@@ -74,16 +84,17 @@ async function guarded(context: TestContext) {
       return hooks.resolve(request);
     },
   });
+  const operation = (input: unknown) => ({
+    input,
+    parseInput,
+    send: (request: CustomerProviderSend<Input, string>) => {
+      calls.sends.push(request);
+      return hooks.send(request);
+    },
+  });
   const charge = async (input: unknown) => {
     hooks.before();
-    return guard.dispatch({
-      input,
-      parseInput,
-      send: (request: CustomerProviderSend<Input, string>) => {
-        calls.sends.push(request);
-        return hooks.send(request);
-      },
-    });
+    return hooks.body(() => guard.dispatch(operation(input)));
   };
   const value = harness(context, {}, () => ({
     activities: { charge },
@@ -110,7 +121,7 @@ async function guarded(context: TestContext) {
   const deliver = (
     input: Parameters<typeof worker.deliver>[1] = { args: [{ amount: 7 }] },
   ) => worker.deliver('charge', input);
-  return { ...value, approved, hooks, calls, guard, worker, deliver };
+  return { ...value, approved, hooks, calls, operation, worker, deliver };
 }
 
 type Guarded = Awaited<ReturnType<typeof guarded>>;
@@ -687,3 +698,82 @@ test('a provider rejection keeps only its retry flag', async (context) => {
       assert.ok(!inspect(failure).includes(canary.provider));
     });
 });
+
+/** How many verifications, resolutions and sends the Activity has made. */
+const made = ({ calls }: Guarded) => [
+  calls.verifications.length,
+  calls.resolutions.length,
+  calls.sends.length,
+];
+
+test('one attempt makes at most one provider call', async (context) => {
+  const rows: [string, (value: Guarded) => Guarded['hooks']['body']][] = [
+    [
+      'a second call after the first answered',
+      () => async (dispatch) => {
+        await dispatch();
+        return dispatch();
+      },
+    ],
+    [
+      'two calls at once',
+      () => async (dispatch) => {
+        const [first, second] = await Promise.allSettled([
+          dispatch(),
+          dispatch(),
+        ]);
+        assert.equal(first.status, 'fulfilled');
+        assert.equal(second.status, 'rejected');
+        throw second.reason;
+      },
+    ],
+    [
+      'a second call through another guard',
+      (value) => async (dispatch) => {
+        await dispatch();
+        return createCustomerActivityGuard<string>({
+          verify: async () => assert.fail('verified'),
+          resolveConnection: async () => assert.fail('resolved'),
+        }).dispatch(value.operation({ amount: 9 }));
+      },
+    ],
+    [
+      'a second call after the provider rejected the first',
+      (value) => {
+        value.hooks.send = async () => {
+          throw new CustomerProviderRejection({ retryable: true });
+        };
+        return async (dispatch) => {
+          await dispatch().catch(() => {});
+          return dispatch();
+        };
+      },
+    ],
+  ];
+  for (const [name, body] of rows)
+    await context.test(name, async (inner) => {
+      const value = await guarded(inner);
+      value.hooks.body = body(value);
+      const failure = await failureOf(value.deliver());
+      assert.equal(failure.type, outcomeUnknown);
+      assert.equal(failure.nonRetryable, true);
+      assert.deepEqual(failure.details, ['already_dispatched']);
+      assert.deepEqual(made(value), [2, 1, 1]);
+    });
+});
+
+test('a call refused before the send does not use up the attempt', async (context) => {
+  const value = await guarded(context);
+  value.hooks.body = async (dispatch) => {
+    value.approved.principal = 'someone-else';
+    await assert.rejects(dispatch());
+    value.approved.principal = 'owner';
+    return dispatch();
+  };
+  assert.equal(await value.deliver(), 'charged 7');
+  assert.equal(value.calls.sends.length, 1);
+});
+
+// The entry exports only the verifier and resolver types beside the guard. A
+// directive here goes unused, failing the type check, if its name turns public.
+export type { UnexportedGuard, UnexportedReason, UnexportedSend };

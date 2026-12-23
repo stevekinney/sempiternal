@@ -26,15 +26,12 @@ export {
   customerActivityFailureTypes,
   CustomerProviderRejection,
   type CustomerActivityBinding,
-  type CustomerActivityGuard,
-  type CustomerActivityRefusalReason,
   type CustomerActivityVerdict,
   type CustomerActivityVerification,
   type CustomerActivityVerifier,
   type CustomerActivityVerifierRefusal,
   type CustomerConnectionRequest,
   type CustomerConnectionResolver,
-  type CustomerProviderSend,
 } from './customer-authorization.js';
 
 const { version: sdkVersion } = createRequire(import.meta.url)(

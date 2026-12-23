@@ -116,20 +116,25 @@ export function chargeActivity(
 The guard runs these steps in order, and any refusal means `send` never runs:
 
 - It refuses a call outside an adapter attempt.
+- It refuses a second provider call in one attempt, with `CustomerProviderOutcomeUnknown` and the reason `already_dispatched`, whichever guard makes it. A call refused before its send does not count.
 - It runs `parseInput`, which must throw for anything it does not expect, unknown keys included. The guard takes no command, provider URL or authorization flag from the payload, and it does not scan prompt text.
 - It calls your verifier with the Namespace, Workflow ID, Run ID, Activity name, attempt number, `operationId`, the phase `authorization` and the abort signal. A standalone Activity has no Workflow ID. The verifier returns the approved binding or a fixed refusal reason.
 - It compares the binding's Namespace and Activity name with the attempt, and its principal, `scope` (organization and environment) and `installationId` (execution location) with the adapter's options. It then re-checks the grant, the registration and the bound connection at its revision, with any billing intent, against `readSnapshot`.
 - It asks your resolver for the local credential at that revision. `undefined` means there is no entry for the connection.
 - It calls the verifier again with the phase `dispatch`, repeats the checks and refuses if the connection, revision or billing intent changed. Nothing is awaited between the last check and `send`.
 
-Because the binding names a connection, `resolveCapabilities` must declare it, the receiver must verify it, and the snapshot's grant and connections must list it. After a new consent raises the revision, an operation admitted under the old one stays refused, so admit it again.
+Because the binding names a connection, `resolveCapabilities` must declare it, the receiver must verify it, and the snapshot's grant and connections must list it. Call the provider once per Activity execution. Every call in it would carry the same `idempotencyKey`, so a provider could answer a second request with the first one's result, and a claim keyed by `operationId` would refuse it. Put each provider request in its own Activity. After a `CustomerProviderRejection`, let the failure propagate and let Temporal retry, not the same attempt.
+
+Your verifier must answer with the binding recorded when you admitted the operation, keyed by something it receives, such as the Workflow ID. Never answer with the current connection, revision, billing intent or principal. The guard keeps nothing between attempts, so it compares whatever you return with current authority: a verifier that returns the current binding lets an operation queued or refused before a new consent run under it. With the admitted binding, an operation admitted under the old revision stays refused after a new consent raises it, so admit it again.
+
+A `readSnapshot` that throws is where the guard and the attempt differ: `currentAuthority()` answers `grant_revoked`, while the guard refuses with the retryable reason `authority_unreadable`.
 
 | Failure type | Retried | Meaning |
 | --- | --- | --- |
 | `CustomerActivityUnavailable` | Yes | Refused for now: the verifier, resolver or snapshot could not answer, the session is stale, or the connection is offline or exhausted. Nothing was sent. |
 | `CustomerActivityRefused` | No | Refused for good: for example a revoked grant, a changed revision, a wrong principal, scope or Namespace, an unknown connection or invalid input. Nothing was sent. |
 | `CustomerProviderRejection` | As thrown | `send` threw `CustomerProviderRejection`, so the provider did not perform the request. |
-| `CustomerProviderOutcomeUnknown` | No | The request may have been sent. It covers any other throw from `send`, including an abort, and a verifier answering `already_dispatched`. |
+| `CustomerProviderOutcomeUnknown` | No | The request may have been sent. It covers any other throw from `send`, including an abort, a verifier answering `already_dispatched` and a second provider call in one attempt. |
 
 `customerActivityFailureTypes` holds those names, and a refusal carries its fixed reason as the only entry of the failure's `details`. Failures carry no cause and no text from your input, verifier, resolver or provider, so log what you need inside your own functions. Your Activity input and result are still recorded in History. Adapter refusals that happen before the Activity runs stay `WorkerAdmissionRefused`.
 
