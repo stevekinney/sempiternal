@@ -15,6 +15,7 @@ import {
 import { Client, Connection } from '@temporalio/client';
 import {
   DefaultLogger,
+  type LogEntry,
   NativeConnection,
   Runtime,
   Worker,
@@ -52,12 +53,16 @@ import {
 import { modelUsage, startModelProvider } from './semantic-model-provider.ts';
 
 // Everything this process logs or prints is kept, so the model scenarios can search it.
-const sdkLogs: unknown[] = [];
-const processOutput: string[] = [];
-for (const stream of [process.stdout, process.stderr]) {
+const sdkLogs: LogEntry[] = [];
+const processOutput = { stdout: [] as string[], stderr: [] as string[] };
+for (const name of ['stdout', 'stderr'] as const) {
+  const stream = process[name];
   const write = stream.write.bind(stream) as (...args: unknown[]) => boolean;
   stream.write = ((...args: unknown[]) => {
-    processOutput.push(String(args[0]));
+    const chunk = args[0] as string | Uint8Array;
+    processOutput[name].push(
+      typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString(),
+    );
     return write(...args);
   }) as typeof stream.write;
 }
@@ -415,29 +420,67 @@ function createSecrets() {
   };
 }
 
-/** Neither content nor credentials may reach the receiver, the SDK log or the process output. */
+/**
+ * Neither content nor credentials may reach the receiver, the SDK log or the process output. An
+ * empty surface would hold no secret, so each one must also show something it has to have captured.
+ */
 function assertNoSecrets(
   secrets: ReturnType<typeof createSecrets>,
   requests: Awaited<ReturnType<typeof startCollector>>['requests'],
-  childOutput: readonly string[] = [],
+  taskQueue: string,
+  childOutput: Record<string, string[]> = {},
 ) {
-  const surfaces = {
-    'collector bodies': requests.map(({ body }) => body).join('\n'),
-    'collector headers': inspect(
-      requests.map(
-        ({ headers: { authorization: _token, ...headers } }) => headers,
+  const control = `capture control ${randomUUID()}`;
+  console.log(control);
+  const surfaces: Record<string, { text: string; captured: boolean }> = {
+    'collector bodies': {
+      text: requests.map(({ body }) => body).join('\n'),
+      captured: requests.length > 0,
+    },
+    'collector headers': {
+      text: inspect(
+        requests.map(
+          ({ headers: { authorization: _token, ...headers } }) => headers,
+        ),
+        { depth: null },
       ),
-      { depth: null },
-    ),
-    'SDK logs': inspect(sdkLogs, {
-      depth: null,
-      maxArrayLength: null,
-      maxStringLength: null,
-    }),
-    'process output': processOutput.join(''),
-    'child process output': childOutput.join(''),
+      captured: requests.length > 0,
+    },
+    'SDK logs': {
+      text: inspect(sdkLogs, {
+        depth: null,
+        maxArrayLength: null,
+        maxStringLength: null,
+      }),
+      captured: sdkLogs.some(
+        ({ meta }) => meta?.taskQueue === taskQueue && meta.state === 'STOPPED',
+      ),
+    },
   };
-  for (const [surface, text] of Object.entries(surfaces)) {
+  const stdout = processOutput.stdout.join('');
+  surfaces['process stdout'] = {
+    text: stdout,
+    captured: stdout.includes(control),
+  };
+  // The SDK logger above prints to standard error, with the task queue of each Worker.
+  const stderr = processOutput.stderr.join('');
+  surfaces['process stderr'] = {
+    text: stderr,
+    captured: stderr.includes(taskQueue),
+  };
+  for (const [surface, chunks] of Object.entries(childOutput)) {
+    const text = chunks.join('');
+    surfaces[surface] = {
+      text,
+      captured: text.includes('semantic-model-process output'),
+    };
+  }
+  assert.deepEqual(
+    Object.keys(surfaces).filter((surface) => !surfaces[surface]?.captured),
+    [],
+    'the canary check captured nothing from these surfaces',
+  );
+  for (const [surface, { text }] of Object.entries(surfaces)) {
     for (const [name, secret] of Object.entries(secrets)) {
       assert.equal(text.includes(secret), false, `${surface} holds ${name}`);
     }
@@ -677,7 +720,7 @@ for (const schema of [1, 2] as const) {
           );
         }
       });
-      assertNoSecrets(secrets, collector.requests);
+      assertNoSecrets(secrets, collector.requests, taskQueue);
     },
   );
 }
@@ -804,7 +847,7 @@ test(
         await otherConnection.close();
       }
     });
-    assertNoSecrets(secrets, collector.requests);
+    assertNoSecrets(secrets, collector.requests, taskQueue);
   },
 );
 
@@ -816,7 +859,8 @@ test(
     const secrets = createSecrets();
     await using provider = await startModelProvider(secrets);
     await using collector = await startCollector();
-    const childOutput: string[] = [];
+    // Kept by process and pipe, so interleaved chunks cannot split a secret.
+    const childOutput: Record<string, string[]> = {};
 
     type Message = {
       type: 'ready' | 'observed' | 'flushed';
@@ -849,9 +893,11 @@ test(
           stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
         },
       );
-      for (const stream of [child.stdout, child.stderr]) {
-        stream?.setEncoding('utf8').on('data', (chunk: string) => {
-          childOutput.push(chunk);
+      for (const name of ['stdout', 'stderr'] as const) {
+        const chunks: string[] = [];
+        childOutput[`${mode} process ${name}`] = chunks;
+        child[name]?.setEncoding('utf8').on('data', (chunk: string) => {
+          chunks.push(chunk);
         });
       }
       let closed = false;
@@ -868,7 +914,11 @@ test(
           // A process can exit before its last message is read, so look first.
           await waitUntilReady(async () => {
             if (find()) return true;
-            assert.equal(closed, false, childOutput.join(''));
+            assert.equal(
+              closed,
+              false,
+              Object.values(childOutput).flat().join(''),
+            );
             return false;
           });
           return find()!;
@@ -940,7 +990,7 @@ test(
         );
       });
     });
-    assertNoSecrets(secrets, collector.requests, childOutput);
+    assertNoSecrets(secrets, collector.requests, taskQueue, childOutput);
   },
 );
 
@@ -1040,6 +1090,6 @@ test(
         assert.equal(provider.requests.length, 3);
       });
     });
-    assertNoSecrets(secrets, collector.requests);
+    assertNoSecrets(secrets, collector.requests, taskQueue);
   },
 );

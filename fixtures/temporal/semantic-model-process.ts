@@ -30,6 +30,10 @@ if (
   throw new Error('Expected the owned fixture addresses, credentials and mode');
 }
 const send = process.send.bind(process);
+// The test requires this line from both pipes before it searches them for secrets.
+for (const stream of [process.stdout, process.stderr]) {
+  stream.write('semantic-model-process output\n');
+}
 
 const losses: [string, number][] = [];
 const observed: (SemanticEvent | SemanticEventV2)[] = [];
