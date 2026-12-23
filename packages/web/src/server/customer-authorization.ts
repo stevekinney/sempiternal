@@ -326,7 +326,12 @@ export function createCustomerActivityGuard<Credential>({
       // Read and taken before the first await, so two calls cannot both pass.
       const holder = claims.get(attempt);
       if (holder) {
-        if (holding.getStore() === holder) throw refusal('already_dispatched');
+        if (holding.getStore() === holder)
+          throw failure(
+            customerActivityFailureTypes.refused,
+            'Refused a provider call made from inside another before its send',
+            false,
+          );
         throw await holder.answer;
       }
       const { promise, resolve: answerOthers } =

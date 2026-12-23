@@ -891,45 +891,58 @@ test('an abort before the send cancels every overlapping call', async (context) 
 // Waiting for the call that holds the attempt, from inside it, would never end.
 test('a call made from a host callback before the send does not wait', async (context) => {
   for (const stage of ['parser', 'verifier', 'resolver'] as const)
-    await context.test(stage, async (inner) => {
-      const value = await guarded(inner);
-      let nested: unknown;
-      let dispatch: () => Promise<string>;
-      const call = async () => {
-        if (nested !== undefined) return;
-        nested = await dispatch().catch((error: unknown) => error);
-      };
-      const { verify, resolve } = value.hooks;
-      if (stage === 'verifier')
+    for (const sends of [true, false])
+      await context.test(`${stage}, sends=${sends}`, async (inner) => {
+        const value = await guarded(inner);
+        let nested: unknown;
+        let dispatch: () => Promise<string>;
+        const call = async () => {
+          if (nested !== undefined) return;
+          nested = 'calling';
+          // One turn of the event loop: a refusal at once beats it.
+          nested = await Promise.race([
+            dispatch().catch((error: unknown) => error),
+            new Promise((resolve) => setImmediate(resolve, 'waited')),
+          ]);
+        };
+        const { verify, resolve } = value.hooks;
         value.hooks.verify = async (request) => {
-          await call();
-          return verify(request);
+          if (stage === 'verifier') await call();
+          return !sends && request.phase === 'dispatch'
+            ? { ok: false, reason: 'grant_revoked' }
+            : verify(request);
         };
-      if (stage === 'resolver')
-        value.hooks.resolve = async (request) => {
-          await call();
-          return resolve(request);
-        };
-      value.hooks.body = (outer) => {
-        dispatch = outer;
-        if (stage !== 'parser') return outer();
-        const guard = createCustomerActivityGuard<string>({
-          verify: value.hooks.verify,
-          resolveConnection: value.hooks.resolve,
-        });
-        return guard.dispatch({
-          ...value.operation({ amount: 7 }),
-          parseInput: async (input) => {
+        if (stage === 'resolver')
+          value.hooks.resolve = async (request) => {
             await call();
-            return parseInput(input);
-          },
-        });
-      };
-      assert.equal(await value.deliver(), 'charged 7');
-      assert.ok(nested instanceof ApplicationFailure, inspect(nested));
-      assert.deepEqual(nested.details, ['already_dispatched']);
-      assert.equal(value.calls.sends.length, 1);
-    });
+            return resolve(request);
+          };
+        value.hooks.body = (outer) => {
+          dispatch = outer;
+          if (stage !== 'parser') return outer();
+          const guard = createCustomerActivityGuard<string>({
+            verify: value.hooks.verify,
+            resolveConnection: value.hooks.resolve,
+          });
+          return guard.dispatch({
+            ...value.operation({ amount: 7 }),
+            parseInput: async (input) => {
+              await call();
+              return parseInput(input);
+            },
+          });
+        };
+        if (sends) assert.equal(await value.deliver(), 'charged 7');
+        else {
+          const failure = await failureOf(value.deliver());
+          assert.deepEqual(failure.details, ['grant_revoked']);
+        }
+        assert.ok(nested instanceof ApplicationFailure, inspect(nested));
+        assert.equal(nested.type, refused);
+        assert.equal(nested.nonRetryable, true);
+        assert.deepEqual(nested.details ?? [], []);
+        assert.equal(value.calls.sends.length, sends ? 1 : 0);
+      });
 });
 
 // The entry exports only the verifier and resolver types beside the guard. A
