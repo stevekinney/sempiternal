@@ -95,8 +95,11 @@ export {
   nativeSemanticActivityIdentity,
   nativeSemanticModelDispatchIdentity,
   type NativeSemanticObservation,
+  type NativeSemanticObservationV2,
   type SemanticCaptureResult,
+  type SemanticProducerLoss,
   type SemanticEvent,
+  type SemanticEventV2,
 } from './semantic-producer.js';
 export {
   createNativeSemanticTransport,

@@ -76,7 +76,97 @@ export function makeActivities(ingest?: { endpoint: string; token: string }) {
 }
 ```
 
-Omit the ingest configuration to keep capture disabled. The producer uses registered names and opaque identifiers supplied by the application. The wrapper passes only approved metadata to the producer. The transport keeps queued events in Worker memory, with room for at most 128 events and 512 KiB of serialized event data. Each request carries at most 64 events and 256 KiB. Use a v1 ingest receiver that acknowledges a batch only after durable acceptance.
+Omit the ingest configuration to keep capture disabled. The producer uses registered names and opaque identifiers supplied by the application. The wrapper passes only approved metadata to the producer. The transport keeps queued events in Worker memory, with room for at most 128 events and 512 KiB of serialized event data. Each request carries at most 64 events and 256 KiB. Use an ingest receiver with the version 1 batch envelope that acknowledges a batch only after durable acceptance.
+
+## Report funding source and execution location
+
+Revision 2 of the [shared semantic event contract](https://www.npmjs.com/package/@lostgradient/backchannel), imported from `@lostgradient/backchannel/semantic-events-v2`, adds metadata to model observations. Tool, approval and artifact observations are the same in both revisions. To opt in, pass the revisions your receiver reads. The contract defines no message that carries that list, so your host supplies it from its own authenticated configuration.
+
+```ts
+import { activityInfo } from '@temporalio/activity';
+import {
+  createNativeSemanticProducer,
+  createNativeSemanticTransport,
+  nativeSemanticModelDispatchIdentity,
+} from 'sempiternal-web/server';
+
+export function reportModelCall(
+  transport: ReturnType<typeof createNativeSemanticTransport>,
+  receiverVersions: readonly number[] | undefined,
+) {
+  const options = {
+    capture: 'metadata' as const,
+    receiverVersions,
+    accept: transport.accept,
+    onDowngrade: (omittedFields: readonly string[]) => {
+      console.warn('Semantic fields omitted', { omittedFields });
+    },
+    onLoss: (reason: string, count: number) => {
+      console.warn('Semantic telemetry dropped', { reason, count });
+    },
+  };
+  const producer = createNativeSemanticProducer(options);
+  // Call this when your host learns that the receiver reads different revisions.
+  function advertise(next: readonly number[] | undefined) {
+    options.receiverVersions = next;
+  }
+  function report(inputTokens: number, outputTokens: number) {
+    const dispatch = nativeSemanticModelDispatchIdentity(
+      'primary',
+      activityInfo(),
+      { callKey: 'summarize', dispatchKey: crypto.randomUUID() },
+    );
+    if (!dispatch) return;
+    producer.observe({
+      kind: 'model',
+      identity: dispatch.identity,
+      observationId: dispatch.dispatchId,
+      observation: {
+        provider: 'registered-provider',
+        model: 'registered-model',
+        outcome: 'succeeded',
+        billing: 'api-key',
+        purpose: 'model-inference',
+        connection: { scope: 'workspace', id: 'account-1' },
+        senderClaim: { runtime: 'customer-managed' },
+        usage: {
+          inputTokens: { source: 'provider-reported', tokens: inputTokens },
+          outputTokens: { source: 'provider-reported', tokens: outputTokens },
+          cachedInputTokens: { source: 'unknown' },
+          reasoningTokens: { source: 'unknown' },
+        },
+      },
+    });
+  }
+  return { advertise, report };
+}
+```
+
+- `connection` is the model account that paid for the call. It is separate from `identity`, which names the Temporal execution. `billing` is `plan` for a subscription, `api-key` for a metered key, `platform` for a managed gateway or other platform billing, and `none` for a local model.
+- `senderClaim` says where the call ran, which boundary enforced policy, and which Worker or gateway was involved. These are the sender's statements. The producer never marks a gateway as verified. A receiver compares the claim with the gateway identity its own authentication established, using `verifySemanticGatewayClaim`.
+- Each token count is `provider-reported`, `estimated` or `unknown`.
+- An absent `charge`, `modeledRetailValue` or `quota` is unknown, not zero. A measured zero is `'0'`. An estimated retail price belongs in `modeledRetailValue`.
+- The producer refuses a `charge` as `invalid` unless `evidence` includes `provider-response`, `provider-usage-report` or `gateway-record`. A host meter or price catalog alone cannot support a charge.
+- References in `connection`, `worker`, `gateway` and `evidence` are short opaque identifiers. The contract refuses anything shaped like a secret, including any run of 40 or more letters and digits, so the hashed operation and dispatch IDs from the identity helpers cannot be used there.
+- The producer copies only the contract's fields, at every level of the observation, and drops the rest. Provider, model, operation and tool names are free text, so callers must supply opaque labels.
+
+### Receivers that read different revisions
+
+The producer chooses the revision when it builds each event. It reads `receiverVersions` from the options object you passed, so assigning a new list to that property changes later events.
+
+| Advertised list | Sent | Result of `observe` |
+| --- | --- | --- |
+| Includes `2` | Revision 2 | `captured` |
+| Includes `1` but not `2`, or no list | Revision 1, downgraded | `captured`, and `onDowngrade` names the omitted fields |
+| A list with neither, including an empty list | Nothing | `unsupported-revision`, and `onLoss` counts it |
+
+"No list" means `receiverVersions: undefined` on a producer that also has `onDowngrade` and `onLoss`. A receiver list or an `onDowngrade` callback, present when the producer is created, selects this form. With neither, `createNativeSemanticProducer` is a revision 1 producer: its types refuse a revision 2 model observation and report nothing as downgraded, and untyped callers lose every revision 2 field without a report. The types require both callbacks with a list. An untyped caller who passes a list without them still gets the revision the list selects, but no downgrade or loss notification.
+
+A revision 1 receiver cannot learn the funding source (`billing`), the purpose, the model account (`connection`), the execution location and enforcement claim (`senderClaim`), the charge, the modeled retail value, the quota, the evidence, or cached input and reasoning counts. It gets an input or output count only when a provider reported it for a committed event, with no statement of its source. An estimated, unknown or provisional count is omitted and named as `usage.inputTokens` or `usage.outputTokens`.
+
+The batch and acknowledgement envelopes stay at version 1, and one batch holds events of one revision, in queue order. A receiver must accept revision 2 events inside the version 1 envelope before its host advertises `2`.
+
+A receiver that rolls back refuses a revision 2 batch. The transport drops that batch and counts it as `rejected-batch` for a permanent HTTP error, or `retry-exhausted` otherwise. The shared contract advises keeping refused revision 2 events until the receiver advertises revision 2 again. This transport deliberately does not, because held events would fill its bounded in-memory queue and block revision 1 delivery. When a receiver rolls back, assign its new list to `receiverVersions`, as `advertise` does above, so later events are built as revision 1. Events already queued as revision 2 are not rebuilt.
 
 ## Measure capture overhead
 
@@ -102,3 +192,15 @@ Use `nativeSemanticModelDispatchIdentity(connectionId, activityInfo(), keys)` in
 - A new Run gets a new operation, attempt and dispatch identity. To group calls intentionally across Runs of the same Workflow, supply a persisted `crossRunCorrelationKey` for that business operation. Keep the returned `crossRunCorrelationId` alongside the dispatch record. The v1 event continues to identify the exact Run.
 
 The helper returns `undefined` when the SDK context has no Workflow execution. Pass opaque identifiers only. See the [native model Activity example](native-quickstart.md#run-a-native-model-activity-with-a-worker-local-key) for a loopback request and opt-in observation.
+
+## Revision 2 capture cost
+
+The benchmark also measures a revision 2 model observation with a charge and evidence. It validates more fields than the tool observation in the other rows, so compare it with them only as the cost of that shape. One macOS ARM64 run on Node `26.13.1`, on a machine whose one-minute load average was 112 before the run and 97 after it, used seven samples of 20,000 operations per path.
+
+| Path                                  | Median   | Middle 50%     |
+| ------------------------------------- | -------- | -------------- |
+| Application operation without capture | 0.86 µs  | 0.72–1.00 µs   |
+| Revision 1 tool metadata capture      | 7.53 µs  | 6.62–8.34 µs   |
+| Revision 2 model metadata capture     | 45.65 µs | 41.14–52.83 µs |
+
+The load inflates every row. A revision 2 capture cost about six times as much as a revision 1 capture in the same run. Measure on your Worker host before relying on either number.

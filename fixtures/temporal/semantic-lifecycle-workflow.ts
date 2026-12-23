@@ -40,3 +40,12 @@ export async function semanticLifecycle(
   await condition(() => advance);
   return continueAsNew<typeof semanticLifecycle>('successor');
 }
+
+const { invoke } = proxyActivities<{ invoke(): Promise<string> }>({
+  startToCloseTimeout: '10 seconds',
+  retry: { maximumAttempts: 1 },
+});
+
+export async function semanticRevisionTwo(): Promise<string> {
+  return invoke();
+}

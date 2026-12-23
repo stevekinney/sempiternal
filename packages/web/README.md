@@ -444,11 +444,19 @@ Call `nativeSemanticActivityIdentity` with the configured connection ID and the 
 
 Use `nativeSemanticModelDispatchIdentity` to derive per-call operation and attempt IDs and a physical dispatch ID from the Activity context. Supply a stable opaque call key and a fresh key for each provider request. Reuse the recorded dispatch identity when redelivering an observation.
 
+#### Funding source and execution location
+
+A revision 2 producer also reports, for model calls, what funded the call, which account it used, where it says it ran, how each token count was measured, and any charge, modeled price, quota and evidence. Pass the revisions your receiver reads as `receiverVersions`, along with `onDowngrade` and `onLoss`. `observe` then takes a `NativeSemanticObservationV2`, and `accept` receives a `SemanticEvent` or a `SemanticEventV2`. When the receiver reads neither revision, nothing is sent: `observe` returns the `SemanticProducerLoss` reason, and `onLoss` receives it with a count. A producer with neither a receiver list nor `onDowngrade` is a revision 1 producer: its types refuse a revision 2 model observation, and untyped callers lose every revision 2 field without a report.
+
+A receiver that reads only revision 1 still gets the provider, model, outcome and any provider-reported input and output counts. See [revision 2 observations](../../documentation/native-temporal-sdk-extension.md#report-funding-source-and-execution-location) for version selection, the fields a revision 1 receiver cannot learn, and what happens when a receiver rolls back.
+
+Provider, model, operation and tool names are free text. Supply opaque, registered labels, never account email addresses or application content.
+
 ### Export native observations
 
 Create a Worker-side `createNativeSemanticTransport` with an HTTPS endpoint and a bearer credential issued for the producer. Pass its synchronous `accept` callback to the producer, then call `flush` from the Worker host to send one bounded batch. Keep the exporter and its credentials outside Workflow code. The receiver should acknowledge events only after durable acceptance.
 
-Monitor the transport's `SemanticTransportLoss` notifications for invalid or oversize observations, a full queue, a rejected batch, or exhausted retries. The queue lives in Worker memory. The transport retries the same request body and event IDs if the acknowledgement is lost.
+Monitor the transport's `SemanticTransportLoss` notifications for invalid or oversize observations, a full queue, a rejected batch, or exhausted retries. One batch holds events of one revision, and a rejected batch is dropped rather than kept. The queue lives in Worker memory. The transport retries the same request body and event IDs if the acknowledgement is lost.
 
 ### Optional capacity adapters
 
