@@ -357,12 +357,17 @@ export function createCustomerActivityGuard<Credential>({
         throw refusal('binding_changed');
 
       try {
-        return await send({
-          input: parsed,
-          credential,
-          idempotencyKey: operationId,
+        // An abort settles this at once, whether or not `send` honors it.
+        return await abortable(
+          () =>
+            send({
+              input: parsed,
+              credential,
+              idempotencyKey: operationId,
+              signal,
+            }),
           signal,
-        });
+        );
       } catch (error) {
         if (error instanceof CustomerProviderRejection) {
           const canRetry = error.retryable === true;

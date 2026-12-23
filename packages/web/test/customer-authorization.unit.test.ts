@@ -352,7 +352,7 @@ test('refusal table: a failure type, a retry rule and no provider call', async (
     });
 });
 
-test('a call outside an adapter attempt is refused', async () => {
+test('a call outside an adapter attempt is refused', async (context) => {
   let calls = 0;
   const guard = createCustomerActivityGuard({
     verify: async () => assert.fail('verified'),
@@ -365,6 +365,9 @@ test('a call outside an adapter attempt is refused', async () => {
   assert.equal(failure.nonRetryable, true);
   assert.deepEqual(failure.details, ['outside_attempt']);
   assert.equal(calls, 0);
+  context.diagnostic(
+    `a call outside an adapter attempt: ${failure.type} outside_attempt retryable=false resolver=0 provider=${calls}`,
+  );
 });
 
 test('a valid operation is verified twice and sent once', async (context) => {
@@ -616,20 +619,29 @@ test('an abort or a lost response after the send is a final unknown outcome', as
   });
 });
 
-test('a provider that answers after the abort still reports its answer', async (context) => {
-  const value = await guarded(context);
-  const temporal = new AbortController();
-  value.hooks.send = async () => {
-    temporal.abort(new CancelledFailure('CANCEL_REQUESTED'));
-    return 'charged anyway';
-  };
-  assert.equal(
-    await value.deliver({
-      args: [{ amount: 7 }],
-      cancellationSignal: temporal.signal,
-    }),
-    'charged anyway',
-  );
+test('an abort after the send does not wait for the provider', async (context) => {
+  const rows: [string, Send][] = [
+    ['never settles', () => new Promise<never>(() => {})],
+    ['answers late', async () => 'charged anyway'],
+  ];
+  for (const [name, answer] of rows)
+    await context.test(name, async (inner) => {
+      const value = await guarded(inner);
+      const temporal = new AbortController();
+      value.hooks.send = (request) => {
+        temporal.abort(new CancelledFailure('CANCEL_REQUESTED'));
+        return answer(request);
+      };
+      const failure = await failureOf(
+        value.deliver({
+          args: [{ amount: 7 }],
+          cancellationSignal: temporal.signal,
+        }),
+      );
+      assert.equal(failure.type, outcomeUnknown);
+      assert.equal(failure.nonRetryable, true);
+      assert.equal(value.calls.sends.length, 1);
+    });
 });
 
 test('an abort before the send cancels the attempt and sends nothing', async (context) => {

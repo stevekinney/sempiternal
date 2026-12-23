@@ -133,16 +133,16 @@ Because the binding names a connection, `resolveCapabilities` must declare it, t
 
 `customerActivityFailureTypes` holds those names, and a refusal carries its fixed reason as the only entry of the failure's `details`. Failures carry no cause and no text from your input, verifier, resolver or provider, so log what you need inside your own functions. Your Activity input and result are still recorded in History. Adapter refusals that happen before the Activity runs stay `WorkerAdmissionRefused`.
 
-`send` receives the signal that Temporal cancellation, `cancel` and an aborted `drain` abort, and it must stop when that signal aborts, because the guard waits for it to settle. If the provider answers anyway, that answer is the result. Temporal cancellation reaches only an Activity that sends Activity heartbeats. An abort before the send cancels the attempt as usual.
+`send` receives the signal that Temporal cancellation, `cancel` and an aborted `drain` abort. An abort ends the attempt at once with an unknown outcome, and whatever `send` answers afterwards is discarded. Stop the request when the signal aborts, or it keeps running after the attempt has ended. Temporal cancellation reaches only an Activity that sends Activity heartbeats. An abort before the send cancels the attempt as usual.
 
-#### What revocation and a lost process guarantee
+### What revocation and a lost process guarantee for provider calls
 
 A revocation that the snapshot or the `dispatch` verification reports stops the send. It does not recall a request already sent. Losing the grant stops the Worker, which asks running attempts to stop only after `shutdownGraceTime`, and an aborted request then reports an unknown outcome. The provider may still complete it.
 
 The guard keeps no record between attempts. A final failure stops Temporal retrying only when Temporal receives it. After a process crash, a start-to-close or heartbeat timeout, or a lost or unrecordable completion, Temporal starts another attempt that cannot know whether the last one sent. Only two things prevent a second send then:
 
-- **A durable claim:** the `dispatch` verification is where a host records that this `operationId` is about to be sent, and answers `already_dispatched` to later attempts. A claim followed by a refusal, an abort or a lost answer also blocks later attempts, although nothing was sent. Before `send` throws a retryable `CustomerProviderRejection`, release the claim, or the retry reports an unknown outcome.
-- **Provider idempotency:** pass `idempotencyKey`, which is the same on every retry, to a provider that honors it, for as long as that provider keeps it.
+- **A durable claim**: the `dispatch` verification is where a host records that this `operationId` is about to be sent, and answers `already_dispatched` to later attempts. A claim followed by a refusal, an abort or a lost answer also blocks later attempts, although nothing was sent. Before `send` throws a retryable `CustomerProviderRejection`, release the claim, or the retry reports an unknown outcome.
+- **Provider idempotency**: pass `idempotencyKey`, which is the same on every retry, to a provider that honors it, for as long as that provider keeps it.
 
 ### Stopping
 
