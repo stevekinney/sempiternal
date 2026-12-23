@@ -235,6 +235,11 @@ export type CustomerAttemptAuthority = Readonly<{
   principal: string;
   scope: string;
   installationId: string;
+  /**
+   * Whether the Activity function has yet to settle. The attempt stays in the
+   * async context of anything it left running, so that alone does not say.
+   */
+  running(): boolean;
   /** The running re-check, for the one connection an operation is bound to. */
   check(binding: {
     connection: Readonly<{
@@ -979,10 +984,12 @@ export function createCustomerWorkerAdapter(
             snapshotFor(session, 'running'),
           ),
       });
+      let settled = false;
       attemptAuthorities.set(running, {
         principal,
         scope,
         installationId,
+        running: () => !settled,
         check({ connection, billingIntent }) {
           let unreadable = false;
           const authority = recheckRunningWorkerCandidate(
@@ -1019,6 +1026,7 @@ export function createCustomerWorkerAdapter(
           });
         throw error;
       } finally {
+        settled = true;
         session.inFlight--;
         controllers.delete(controller);
         if (!controllers.size) session.attempts.delete(operationId);

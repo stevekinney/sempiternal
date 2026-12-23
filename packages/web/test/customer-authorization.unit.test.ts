@@ -1001,6 +1001,54 @@ test('a call a host callback leaves running past the send reports it', async (co
       });
 });
 
+test('a call that outlives its attempt sends nothing', async (context) => {
+  const rows = ['started after it', 'under way across it'] as const;
+  for (const name of rows)
+    for (const settles of ['returns', 'throws'] as const)
+      await context.test(`${name}, the Activity ${settles}`, async (inner) => {
+        const value = await guarded(inner);
+        const released = Promise.withResolvers<void>();
+        const resolve = value.hooks.resolve;
+        value.hooks.resolve = async (request) => {
+          await released.promise;
+          return resolve(request);
+        };
+        let late: Promise<ApplicationFailure> | undefined;
+        value.hooks.body = async (dispatch) => {
+          late = failureOf(
+            name === 'under way across it'
+              ? dispatch()
+              : released.promise.then(dispatch),
+          );
+          if (settles === 'throws') throw new Error('Activity failure');
+          return 'returned';
+        };
+        await value.deliver().catch(() => {});
+        released.resolve();
+        const failure = await late!;
+        assert.equal(failure.type, refused);
+        assert.deepEqual(failure.details, ['outside_attempt']);
+        assert.equal(value.calls.sends.length, 0);
+      });
+});
+
+test('a call made after an attempt that sent reports the send', async (context) => {
+  const value = await guarded(context);
+  const released = Promise.withResolvers<void>();
+  let late: Promise<ApplicationFailure> | undefined;
+  value.hooks.body = async (dispatch) => {
+    const result = await dispatch();
+    late = failureOf(released.promise.then(dispatch));
+    return result;
+  };
+  assert.equal(await value.deliver(), 'charged 7');
+  released.resolve();
+  const failure = await late!;
+  assert.equal(failure.type, outcomeUnknown);
+  assert.deepEqual(failure.details, ['already_dispatched']);
+  assert.equal(value.calls.sends.length, 1);
+});
+
 // The entry exports only the verifier and resolver types beside the guard. A
 // directive here goes unused, failing the type check, if its name turns public.
 export type { UnexportedGuard, UnexportedReason, UnexportedSend };

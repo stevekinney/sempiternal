@@ -338,6 +338,8 @@ export function createCustomerActivityGuard<Credential>({
           );
         throw await holder.answer;
       }
+      // After the claim, so an attempt that sent still reports it.
+      if (!authority.running()) throw refusal('outside_attempt');
       const { promise, resolve: answerOthers } =
         Promise.withResolvers<unknown>();
       const claim: Claim = { answer: promise, sent: false };
@@ -396,6 +398,7 @@ export function createCustomerActivityGuard<Credential>({
         const current = await approve('dispatch');
         // Nothing from here to the send may await, so no check can go stale.
         signal.throwIfAborted();
+        if (!authority.running()) throw refusal('outside_attempt');
         allow(current, attempt, authority);
         if (
           current.connection.reference.scope !== reference.scope ||
