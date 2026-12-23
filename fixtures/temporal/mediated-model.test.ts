@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { inspect } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
@@ -26,6 +27,7 @@ import {
 import {
   ActivityFailure,
   ApplicationFailure,
+  CancelledFailure,
   defaultPayloadConverter,
 } from '@temporalio/common';
 import { MockActivityEnvironment } from '@temporalio/testing';
@@ -172,6 +174,14 @@ test(
       billing: 'platform',
     });
     let leak = false;
+    const requestKeys: string[] = [];
+    const dispatchSignals: AbortSignal[] = [];
+    /** Why the latest dispatch stopped waiting for the gateway. */
+    const dispatchAbortReason = () => {
+      const signal = dispatchSignals.at(-1);
+      assert.equal(signal?.aborted, true);
+      return (signal?.reason as Error).name;
+    };
     const leaked = () =>
       new Error(
         `${canaries.credential} ${canaries.authorizationCanary} ${canaries.input} ${canaries.output}`,
@@ -180,14 +190,18 @@ test(
       temporalConnectionId: 'local-demo',
       accounts: new Map([
         [account, configured(gateway.endpoint)],
+        ['account-other', configured(gateway.endpoint)],
         ['account-refused', configured(refusedEndpoint)],
       ]),
       requester: {
         dispatch(request: Parameters<typeof gateway.requester.dispatch>[0]) {
+          requestKeys.push(request.requestKey);
+          dispatchSignals.push(request.signal);
           if (leak) throw leaked();
           return gateway.requester.dispatch(request);
         },
         lookUp(request: Parameters<typeof gateway.requester.lookUp>[0]) {
+          requestKeys.push(request.requestKey);
           if (leak) throw leaked();
           return gateway.requester.lookUp(request);
         },
@@ -255,6 +269,27 @@ test(
         return true;
       });
       await history(handle);
+    };
+    const canceled = async (handle: WorkflowHandle) => {
+      await assert.rejects(handle.result(), (error) => {
+        surfaces.push(error, [...events]);
+        assert.ok(error instanceof WorkflowFailedError);
+        assert.ok(error.cause instanceof CancelledFailure);
+        return true;
+      });
+      assert.equal((await handle.describe()).status.name, 'CANCELLED');
+      await history(handle);
+    };
+    const historyShows = async (
+      handle: WorkflowHandle,
+      attribute:
+        | 'activityTaskScheduledEventAttributes'
+        | 'activityTaskCanceledEventAttributes',
+    ) => {
+      while (
+        !(await handle.fetchHistory()).events?.some((event) => event[attribute])
+      )
+        await delay(50);
     };
     const invocations = () => {
       const { admissions, providerCalls, directProviderCalls } = gateway.counts;
@@ -375,6 +410,64 @@ test(
         },
       );
 
+      await suite.test(
+        'derives the request key from the account, Namespace, Workflow, Run and operation',
+        async () => {
+          gateway.script({ lookupsAnswer: false });
+          const base = {
+            accountRef: account,
+            namespace,
+            workflowId: 'key-workflow',
+            runId: randomUUID(),
+            operationId: 'operation-one',
+          };
+          const environment = (scope: typeof base, activityId: string) =>
+            new MockActivityEnvironment({
+              activityId,
+              namespace: scope.namespace,
+              workflowNamespace: scope.namespace,
+              workflowExecution: {
+                workflowId: scope.workflowId,
+                runId: scope.runId,
+              },
+            });
+          const lookUpKey = async (scope: typeof base) => {
+            await assert.rejects(
+              environment(scope, 'lookup').run(
+                activities.lookUpMediatedReceipt,
+                scope.accountRef,
+                scope.operationId,
+              ),
+              { type: 'ModelReceiptNotFound' },
+            );
+            return requestKeys.at(-1);
+          };
+          await environment(base, 'dispatch').run(
+            activities.dispatchMediatedModel,
+            base.accountRef,
+            base.operationId,
+            'input-one',
+          );
+          // Both Activities arrive at one key, whatever their own Activity IDs are.
+          const key = await lookUpKey(base);
+          assert.equal(requestKeys.at(-2), key);
+          const variants = {
+            accountRef: 'account-other',
+            namespace: 'other-namespace',
+            workflowId: 'other-workflow',
+            runId: randomUUID(),
+            operationId: 'operation-two',
+          };
+          for (const [field, value] of Object.entries(variants)) {
+            assert.notEqual(
+              await lookUpKey({ ...base, [field]: value }),
+              key,
+              `the request key ignores ${field}`,
+            );
+          }
+        },
+      );
+
       for (const forgery of [
         'request-key',
         'connection',
@@ -459,6 +552,9 @@ test(
           assertVerified(await collect(await start()));
           assert.deepEqual(invocations(), once);
           assert.equal(gateway.counts.lookups, 1);
+          // Only the request deadline ends the wait for a gateway that never answers.
+          if (behavior === 'no-response')
+            assert.equal(dispatchAbortReason(), 'TimeoutError');
         });
       }
 
@@ -473,6 +569,8 @@ test(
           await handle.cancel();
           // The first lookup finds nothing: the provider is still working.
           await lookedUp;
+          // Cancellation ended the wait, not the request deadline.
+          assert.notEqual(dispatchAbortReason(), 'TimeoutError');
           gateway.releaseProvider();
           assertVerified(await collect(handle));
           assert.deepEqual(invocations(), once);
@@ -481,6 +579,86 @@ test(
             { workflowsPath },
             await handle.fetchHistory(),
           );
+        },
+      );
+
+      // A queue of its own, so that each case decides when a Worker first sees it.
+      const idleQueue = `${taskQueue}-idle`;
+      const startIdle = () => {
+        events.length = 0;
+        return client.workflow.start<MediatedWorkflow>(
+          'mediatedModelWorkflow',
+          {
+            workflowId: `mediated-${randomUUID()}`,
+            taskQueue: idleQueue,
+            workflowExecutionTimeout: '90 seconds',
+            args: [account, 'operation-one', 'input-one'],
+          },
+        );
+      };
+      const idleWorker = (withActivities: boolean) =>
+        Worker.create({
+          connection: workerConnection,
+          namespace,
+          taskQueue: idleQueue,
+          activities: withActivities ? activities : undefined,
+          workflowsPath,
+        });
+      const assertNothingSent = () => {
+        assert.deepEqual(invocations(), none);
+        assert.equal(gateway.counts.lookups, 0);
+        assert.equal(events.length, 0);
+      };
+
+      await suite.test(
+        'cancels a Workflow canceled before it scheduled the dispatch',
+        async () => {
+          gateway.script({});
+          const handle = await startIdle();
+          await handle.cancel();
+          await (await idleWorker(true)).runUntil(() => canceled(handle));
+          assertNothingSent();
+        },
+      );
+
+      await suite.test(
+        'cancels a Workflow canceled before a Worker took the dispatch',
+        async () => {
+          gateway.script({});
+          const handle = await startIdle();
+          await (
+            await idleWorker(false)
+          ).runUntil(async () => {
+            await historyShows(handle, 'activityTaskScheduledEventAttributes');
+            await handle.cancel();
+            await historyShows(handle, 'activityTaskCanceledEventAttributes');
+          });
+          await (await idleWorker(true)).runUntil(() => canceled(handle));
+          assertNothingSent();
+        },
+      );
+
+      await suite.test(
+        'reports cancellation when the Activity has not dispatched',
+        async () => {
+          gateway.script({});
+          events.length = 0;
+          const environment = new MockActivityEnvironment({
+            workflowNamespace: namespace,
+            namespace,
+            workflowExecution: { workflowId: 'canceled', runId: randomUUID() },
+          });
+          environment.cancel();
+          await assert.rejects(
+            environment.run(
+              activities.dispatchMediatedModel,
+              account,
+              'operation-one',
+              'input-one',
+            ),
+            CancelledFailure,
+          );
+          assertNothingSent();
         },
       );
 

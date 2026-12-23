@@ -114,6 +114,7 @@ The request key is a hash of the account reference, Namespace, Workflow ID, Run 
 | A verified receipt reports a denial | Fails with `ModelGatewayDenied` |
 | A verified receipt reports success or failure | Returns it with `verdict: 'verified'` |
 | Lost, cut, late or unverifiable response | Looks the key up, up to three times |
+| Cancellation before dispatch | Ends as Canceled: nothing was sent, so there is no lookup and no event |
 | Cancellation after dispatch | Stops waiting, looks the key up and returns the outcome |
 | No verified receipt after the lookups | Returns `status: 'unresolved'` and commits no event |
 

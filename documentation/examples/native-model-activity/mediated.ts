@@ -162,7 +162,6 @@ export function createMediatedModelActivities(options: {
     const requestKey = createHash('sha256')
       .update(
         JSON.stringify([
-          'mediated-model',
           accountRef,
           info.namespace,
           workflowId,
@@ -274,6 +273,10 @@ export function createMediatedModelActivities(options: {
   }
 
   return {
+    /**
+     * It reports cancellation only while nothing has been sent. From the dispatch on it
+     * answers `unresolved` instead, so the Workflow knows to look the call up.
+     */
     async dispatchMediatedModel(
       accountRef: string,
       operationId: string,
@@ -302,7 +305,6 @@ export function createMediatedModelActivities(options: {
           });
         } catch {
           // The gateway may have admitted the request. Only a lookup can tell.
-          throwIfCanceled();
           return unresolved;
         }
         if (!response.sent) {
@@ -313,9 +315,7 @@ export function createMediatedModelActivities(options: {
           );
         }
         const receipt = await verify(binding, response.receipt);
-        if (receipt) return settle(binding, receipt);
-        throwIfCanceled();
-        return unresolved;
+        return receipt ? settle(binding, receipt) : unresolved;
       } finally {
         clearInterval(heartbeatTimer);
       }

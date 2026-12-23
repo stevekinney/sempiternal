@@ -3,6 +3,7 @@ import {
   ActivityFailure,
   ApplicationFailure,
   CancellationScope,
+  isCancellation,
   proxyActivities,
 } from '@temporalio/workflow';
 import type {
@@ -58,6 +59,9 @@ export async function mediatedModelWorkflow(
     );
     if (result.status !== 'unresolved') return result;
   } catch (error) {
+    // The Activity reports cancellation only when nothing was sent: there is no call to
+    // look up, and the Workflow ends as canceled.
+    if (isCancellation(error)) throw error;
     if (finalFailures.has(failureType(error) ?? '')) throw error;
   }
   try {
