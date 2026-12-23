@@ -19,6 +19,7 @@ export const demoAccountRef = 'account-demo';
 export async function withNativeModelExample<T>(
   options: {
     demoKey?: string;
+    demoResponse?: string;
     resolveKey?(secretRef: string): string | undefined;
     serverExecutable?: TemporalServerOptions['serverExecutable'];
     captureMetadata?: boolean;
@@ -34,6 +35,8 @@ export async function withNativeModelExample<T>(
 ): Promise<T> {
   // A generated fixture value stands in for a secret stored on the Worker.
   const demoKey = options.demoKey ?? randomUUID();
+  // Stands in for model output, which the Activity never reads or records.
+  const demoResponse = options.demoResponse ?? randomUUID();
   let calls = 0;
   const provider = createServer((request, response) => {
     calls++;
@@ -47,10 +50,10 @@ export async function withNativeModelExample<T>(
       return;
     }
     response
-      .writeHead(204, {
+      .writeHead(200, {
         'x-fixture-receipt': `receipt_${randomUUID().replaceAll('-', '')}`,
       })
-      .end();
+      .end(demoResponse);
   });
   // Declare the async disposer before binding so startup errors also clean up.
   await using providerLifetime = provider;
