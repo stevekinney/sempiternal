@@ -210,7 +210,7 @@ for (const directoryName of packageDirectories) {
   }
   if (name === 'sempiternal-web') {
     assert.equal(packed.bin, undefined);
-    assert.equal(packed.dependencies?.['@lostgradient/backchannel'], '0.2.0');
+    assert.equal(packed.dependencies?.['@lostgradient/backchannel'], '0.5.0');
     assert.ok(
       !contents.some((entry) => entry.includes('semantic-event-schema.')),
     );

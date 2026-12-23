@@ -53,3 +53,4 @@ minimumReleaseAgeExclude:
   - '@sveltejs/adapter-server@0.1.0'
   - armorer@2.5.0
   - '@lostgradient/cinder@0.32.2'
+  - '@lostgradient/backchannel@0.5.0'
