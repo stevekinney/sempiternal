@@ -950,6 +950,38 @@ test('honors an untyped receiver list that arrives without onDowngrade', () => {
   }
 });
 
+test('treats an untyped receiver list that is not an array as no list', () => {
+  const events: SemanticEvent[] = [];
+  // Only untyped callers can pass this. The released selector reads arrays alone.
+  const producer = createNativeSemanticProducer({
+    capture: 'metadata',
+    receiverVersions: null,
+    accept(event: SemanticEvent) {
+      events.push(event);
+      return true;
+    },
+  } as never);
+  assert.equal(producer.observe(tool as never), 'captured');
+  assert.equal(
+    producer.observe({
+      ...base,
+      kind: 'model',
+      observation: {
+        provider: 'fixture-provider',
+        model: 'fixture-model',
+        outcome: 'succeeded',
+        inputTokens: 2,
+        outputTokens: 3,
+      },
+    } as never),
+    'captured',
+  );
+  assert.deepEqual(
+    events.map(({ version }) => version),
+    [1, 1],
+  );
+});
+
 test('refuses a revision 2 observation at the version 1 producer when type-checked', () => {
   const events: SemanticEvent[] = [];
   const producer = createNativeSemanticProducer({

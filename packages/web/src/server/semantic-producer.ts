@@ -441,7 +441,7 @@ export function createNativeSemanticProducer(
   // A list is honored even without `onDowngrade`, which only untyped callers can leave out.
   const { receiverVersions, onDowngrade } =
     options as Partial<RevisionTwoProducerOptions>;
-  if (receiverVersions !== undefined || typeof onDowngrade === 'function') {
+  if (Array.isArray(receiverVersions) || typeof onDowngrade === 'function') {
     return revisionTwoProducer(options as RevisionTwoProducerOptions);
   }
   const stream = eventStream();
