@@ -180,7 +180,7 @@ test(
     const dispatchAbortReason = () => {
       const signal = dispatchSignals.at(-1);
       assert.equal(signal?.aborted, true);
-      return (signal?.reason as Error).name;
+      return (signal!.reason as Error).name;
     };
     const leaked = () =>
       new Error(
