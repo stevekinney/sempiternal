@@ -1150,6 +1150,7 @@ test('a snapshot unreadable beyond the freshness window stops the Worker', async
   };
   await until('failed reads', () => reads > 3);
   assert.equal(value.adapter.status().state, 'ready');
+  // One jump ends both windows, reads and heartbeats. The unread view is named.
   value.clock.now += 3_001;
   assert.equal(
     (await value.adapter.untilStopped()).stopReason,

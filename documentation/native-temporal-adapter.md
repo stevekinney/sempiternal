@@ -83,7 +83,7 @@ Every task is admitted and authorized from a fresh `readSnapshot` before its fun
 | `invalid_heartbeat_response` | A heartbeat answer does not satisfy the contract, including another version | No |
 | `authority_unreadable` | `readSnapshot` threw and no read has succeeded for a whole freshness window, or it threw at the read made right after registration, before the SDK Worker exists | No |
 
-A `readSnapshot` that throws grants nothing: a task that arrives then fails with the retryable refusal, and `currentAuthority()` is refused with `grant_revoked`, because the contract has no reason for an unreadable snapshot. An unanswered heartbeat stops nothing until the freshness window ends, and then the stop reason is `heartbeat_stale` even if the latest read threw.
+A `readSnapshot` that throws grants nothing: a task that arrives then fails with the retryable refusal, and `currentAuthority()` is refused with `grant_revoked`, because the contract has no reason for an unreadable snapshot. An unanswered heartbeat stops nothing until the freshness window ends, and then it stops the Worker even if the latest read threw. The reason is `authority_unreadable` when no read has succeeded for a whole window either, as when the whole receiver is unreachable, and `heartbeat_stale` when a read succeeded within it.
 
 `stopWorker`, `drain` and an SDK shutdown stop taking tasks, withdraw eligibility at once and wait for running Activities. After `shutdownGraceTime`, the SDK cancels them. A revocation removes their authority, so call `currentAuthority()` before each step that spends it. An Activity that ignores cancellation can delay shutdown indefinitely.
 

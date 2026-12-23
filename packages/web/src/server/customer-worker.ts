@@ -48,9 +48,9 @@ export type TemporalWorkerEnrollment = Readonly<{
   /**
    * The receiver's current view, read before every Activity and while idle. A
    * read that throws grants nothing. Right after registration it refuses the
-   * start. Later it stops the Worker as `authority_unreadable` only once no read
-   * has succeeded for a whole freshness window. Heartbeats unaccepted for that
-   * long stop it as `heartbeat_stale`, even when the latest read threw.
+   * start. Later, once no read has succeeded for a whole freshness window, it
+   * stops the Worker as `authority_unreadable`, whatever the heartbeats did.
+   * Before then, a throwing read does not delay a `heartbeat_stale` stop.
    */
   readSnapshot(): WorkerEligibilitySnapshot;
 }>;
