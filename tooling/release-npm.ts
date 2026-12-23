@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { assertResolvedSpecifiers } from './unresolved-specifiers.ts';
 
 const { values } = parseArgs({
   options: {
@@ -45,6 +46,7 @@ for (const { name, path } of archives) {
   );
   assert.equal(manifest.name, name, `Package name in ${path}`);
   assert.equal(manifest.version, version, `Package version in ${path}`);
+  assertResolvedSpecifiers(manifest);
   console.log(`Verified tarball ${name}@${version}`);
 }
 
