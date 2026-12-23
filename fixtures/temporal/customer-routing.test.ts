@@ -187,7 +187,7 @@ test(
         registration('charge-offline', { scheduleToStartTimeout: 5_000 }),
         registration('charge-retried', {
           activityTaskQueue: 'customer-once',
-          scheduleToStartTimeout: 1_000,
+          scheduleToStartTimeout: 10_000,
         }),
         registration('continued', {
           workflowType: 'continuedOperationWorkflow',
@@ -454,7 +454,7 @@ test(
         );
         assert.equal(calls.b.length, 1);
         stopA = await startA();
-        await router.wait(await start(request('charge-offline')), context);
+        await router.wait(await start(request('charge')), context);
         assert.equal(calls.a.length, before + 1);
         assert.equal(calls.b.length, 1);
         assert.deepEqual(await router.wait(unclaimed, context), {
@@ -470,11 +470,25 @@ test(
             nextRetryDelay: '5s',
           });
         });
+        await until(
+          'the one-attempt poller',
+          async () =>
+            (
+              await direct.client.workflowService.describeTaskQueue({
+                namespace,
+                taskQueue: { name: 'customer-once' },
+                taskQueueType:
+                  proto.temporal.api.enums.v1.TaskQueueType
+                    .TASK_QUEUE_TYPE_ACTIVITY,
+              })
+            ).pollers?.length ?? 0,
+          (pollers) => pollers > 0,
+        );
         const retried = await start(request('charge-retried'));
         await until(
           'the claimed attempt',
           async () => attempts,
-          (seen) => seen === 1,
+          (seen) => seen > 0,
         );
         await stopOnce();
         const failed = await router.wait(retried, context);

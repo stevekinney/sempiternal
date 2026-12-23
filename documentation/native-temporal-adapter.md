@@ -234,7 +234,7 @@ export async function charge(
 
 A registration is trusted local configuration. It fixes the Namespace, the Workflow and Activity pair, the two queues (which may be the same) and three timeouts in milliseconds, where `scheduleToStartTimeout` is less than `scheduleToCloseTimeout`, which is less than `executionTimeout`. Raise `version` when you change a registration, keep every version of one operation in one Namespace, and keep a version registered while you still hold its receipts. A request can name only an operation, a version and a Namespace. It cannot name a queue, a Workflow or an Activity, and an unregistered or unexpected field is refused before anything is sent.
 
-**Choosing a queue grants no access.** Any process that can reach the Namespace can poll a queue, and Workers on one queue are interchangeable to Temporal. Restrict who can connect with your Temporal server's own authorization, and authorize the work where it runs, as [the guard before each provider request](#authorize-each-provider-call) does. The router never moves work to another queue or Namespace.
+Choosing a queue grants no access. Any process that can reach the Namespace can poll a queue, and Workers on one queue are interchangeable to Temporal. Restrict who can connect with your Temporal server's own authorization, and authorize the work where it runs, as [the guard before each provider request](#authorize-each-provider-call) does. The router never moves work to another queue or Namespace.
 
 The host passes the `CustomerOperationBinding` apart from the request: the principal, scope, installation or eligible group, provider connection reference and revision, billing intent and grant revision it approved. The binding takes part in the conflict check and never enters Workflow input or History. A Worker's session generation is not part of it, so a restarted Worker does not turn a repeat into a conflict. The router does not enforce the binding on the Worker.
 
@@ -250,9 +250,9 @@ The host chooses a UUID `key` once per operation and repeats it on every retry. 
 | `conflict` | The key already names an operation with different arguments, binding or version. No second Run is created. |
 | `unresolved` | The start could not be confirmed, or the Workflow has moved to a later Run. Repeating the same call is safe. |
 
-A `CustomerOperationReceipt` holds `operation`, `version`, `namespace`, `workflowId`, `runId` and `requestId`, and no argument or binding. The request ID is a digest of them, so treat a receipt as confidential if the arguments are easy to guess. `wait` and `cancel` use exactly the receipt's Run.
+A `CustomerOperationReceipt` holds `operation`, `version`, `namespace`, `workflowId`, `runId` and `requestId`, and no argument or binding. The request ID is a digest of them, so treat a receipt as confidential if the arguments are easy to guess. `wait` and `cancel` use exactly the receipt's Run. The router does not authenticate a receipt: it acts on whatever Run a receipt names in a registered Namespace, so keep receipts on the host and do not accept one from a caller.
 
-**Protection against repeats ends with Temporal's retention.** Once retention deletes a closed Workflow, the same key starts a new Run. Keep your own record if a key can come back later than that.
+Protection against repeats ends with Temporal's retention. Once retention deletes a closed Workflow, the same key starts a new Run. Keep your own record if a key can come back later than that.
 
 | `wait` status | Meaning |
 | --- | --- |
