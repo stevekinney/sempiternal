@@ -3,6 +3,7 @@ import type {
   WorkerRefusalReason,
 } from '@lostgradient/backchannel/worker-contracts';
 import { ApplicationFailure } from '@temporalio/common';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   abortable,
   currentWorkerAttempt,
@@ -25,7 +26,7 @@ export const customerActivityFailureTypes = Object.freeze({
 
 /**
  * Why a verifier can refuse. `already_dispatched` means a send was claimed, and
- * the guard also answers it to a second provider call in one attempt.
+ * the guard also answers it to a second provider call once one has been sent.
  */
 export type CustomerActivityVerifierRefusal =
   WorkerRefusalReason | 'already_dispatched';
@@ -292,9 +293,22 @@ function allow(
   if (!check.ok) throw refusal(check.reason);
 }
 
+/** The one call that holds an attempt. */
+type Claim = {
+  /**
+   * What any other call in the attempt throws. It settles once the holder
+   * reaches its send or ends before it, so nothing is reported as maybe sent
+   * before something is.
+   */
+  answer: Promise<unknown>;
+};
+
 // Attempts whose one provider call is under way or made. Every guard in the
 // process shares it, because the idempotency key belongs to the attempt.
-const dispatching = new WeakSet<TemporalWorkerAttempt>();
+const claims = new WeakMap<TemporalWorkerAttempt, Claim>();
+// Set inside the holder's host callbacks. A call made from one cannot wait for
+// the holder, which is waiting for it.
+const holding = new AsyncLocalStorage<Claim>();
 
 /** Guard provider calls made by Activities the customer Worker adapter hosts. */
 export function createCustomerActivityGuard<Credential>({
@@ -309,14 +323,21 @@ export function createCustomerActivityGuard<Credential>({
       const attempt = currentWorkerAttempt();
       const authority = attempt && customerAttemptAuthority(attempt);
       if (!attempt || !authority) throw refusal('outside_attempt');
-      // Taken before the first await, so two calls cannot both pass.
-      if (dispatching.has(attempt)) throw refusal('already_dispatched');
-      dispatching.add(attempt);
+      // Read and taken before the first await, so two calls cannot both pass.
+      const holder = claims.get(attempt);
+      if (holder) {
+        if (holding.getStore() === holder) throw refusal('already_dispatched');
+        throw await holder.answer;
+      }
+      const { promise, resolve: answerOthers } =
+        Promise.withResolvers<unknown>();
+      const claim: Claim = { answer: promise };
+      claims.set(attempt, claim);
       let sent = false;
       try {
         let parsed: Awaited<ReturnType<typeof parseInput>>;
         try {
-          parsed = await parseInput(input);
+          parsed = await holding.run(claim, async () => parseInput(input));
         } catch {
           throw refusal('invalid_input');
         }
@@ -327,7 +348,7 @@ export function createCustomerActivityGuard<Credential>({
           const verdict = await ask(
             async () =>
               readVerdict(
-                await verify({
+                await holding.run(claim, verify, {
                   namespace: attempt!.namespace,
                   ...(workflowId !== undefined && { workflowId }),
                   runId: attempt!.runId,
@@ -350,7 +371,7 @@ export function createCustomerActivityGuard<Credential>({
         const { reference, revision } = approved.connection;
         const credential = await ask(
           () =>
-            resolveConnection({
+            holding.run(claim, resolveConnection, {
               reference: { ...reference },
               revision,
               ...(approved.billingIntent !== undefined && {
@@ -378,6 +399,7 @@ export function createCustomerActivityGuard<Credential>({
           throw refusal('binding_changed');
 
         sent = true;
+        answerOthers(refusal('already_dispatched'));
         try {
           // An abort settles this at once, whether or not `send` honors it.
           return await abortable(
@@ -401,9 +423,14 @@ export function createCustomerActivityGuard<Credential>({
           }
           throw outcomeUnknown();
         }
-      } finally {
-        // A call that ended before its send leaves the attempt unused.
-        if (!sent) dispatching.delete(attempt);
+      } catch (error) {
+        // A call that ended before its send leaves the attempt unused, and
+        // one that overlapped it gets the same answer rather than a turn.
+        if (!sent) {
+          claims.delete(attempt);
+          answerOthers(error);
+        }
+        throw error;
       }
     },
   };

@@ -774,6 +774,164 @@ test('a call refused before the send does not use up the attempt', async (contex
   assert.equal(value.calls.sends.length, 1);
 });
 
+test('a call that overlaps one that sends nothing shares its answer', async (context) => {
+  type Row = {
+    name: string;
+    type: string;
+    retryable: boolean;
+    reason: string;
+    /** Make every call fail before its send, and return the repair. */
+    breaks(value: Guarded): () => void;
+  };
+  const verifying =
+    (answer: () => Promise<CustomerActivityVerdict>) => (value: Guarded) => {
+      const approve = value.hooks.verify;
+      value.hooks.verify = answer;
+      return () => void (value.hooks.verify = approve);
+    };
+  const rows: Row[] = [
+    {
+      name: 'an unavailable verifier',
+      type: unavailable,
+      retryable: true,
+      reason: 'verifier_unavailable',
+      breaks: verifying(async () => {
+        throw new Error(canary.verifier);
+      }),
+    },
+    {
+      name: 'an offline connection',
+      type: unavailable,
+      retryable: true,
+      reason: 'connection_offline',
+      breaks: verifying(async () => ({
+        ok: false,
+        reason: 'connection_offline',
+      })),
+    },
+    {
+      name: 'a changed principal',
+      type: refused,
+      retryable: false,
+      reason: 'grant_principal_mismatch',
+      breaks: (value) => {
+        value.approved.principal = 'someone-else';
+        return () => void (value.approved.principal = 'owner');
+      },
+    },
+    {
+      name: 'no resolver entry',
+      type: refused,
+      retryable: false,
+      reason: 'connection_unknown',
+      breaks: (value) => {
+        const resolve = value.hooks.resolve;
+        value.hooks.resolve = async () => undefined;
+        return () => void (value.hooks.resolve = resolve);
+      },
+    },
+  ];
+  for (const row of rows)
+    await context.test(row.name, async (inner) => {
+      const value = await guarded(inner);
+      const mend = row.breaks(value);
+      // A second guard shares the attempt, and never asks its own host.
+      const other = createCustomerActivityGuard<string>({
+        verify: async () => assert.fail('verified'),
+        resolveConnection: async () => assert.fail('resolved'),
+      });
+      value.hooks.body = async (dispatch) => {
+        const answers = await Promise.allSettled([
+          dispatch(),
+          dispatch(),
+          other.dispatch(value.operation({ amount: 9 })),
+        ]);
+        for (const answer of answers) {
+          assert.equal(answer.status, 'rejected');
+          const failure = (answer as PromiseRejectedResult).reason;
+          assert.equal(failure.type, row.type);
+          assert.equal(failure.nonRetryable, !row.retryable);
+          assert.deepEqual(failure.details, [row.reason]);
+        }
+        assert.equal(value.calls.sends.length, 0);
+        mend();
+        return dispatch();
+      };
+      assert.equal(await value.deliver(), 'charged 7');
+      assert.equal(value.calls.sends.length, 1);
+    });
+});
+
+test('an abort before the send cancels every overlapping call', async (context) => {
+  const value = await guarded(context);
+  const temporal = new AbortController();
+  const reason = new CancelledFailure('CANCEL_REQUESTED');
+  value.hooks.resolve = () => {
+    temporal.abort(reason);
+    return new Promise<never>(() => {});
+  };
+  value.hooks.body = async (dispatch) => {
+    const answers = await Promise.allSettled([dispatch(), dispatch()]);
+    assert.deepEqual(answers, [
+      { status: 'rejected', reason },
+      { status: 'rejected', reason },
+    ]);
+    throw reason;
+  };
+  await assert.rejects(
+    value.deliver({
+      args: [{ amount: 7 }],
+      cancellationSignal: temporal.signal,
+    }),
+    (error) => error === reason,
+  );
+  assert.equal(value.calls.sends.length, 0);
+});
+
+// Waiting for the call that holds the attempt, from inside it, would never end.
+test('a call made from a host callback before the send does not wait', async (context) => {
+  for (const stage of ['parser', 'verifier', 'resolver'] as const)
+    await context.test(stage, async (inner) => {
+      const value = await guarded(inner);
+      let nested: unknown;
+      let dispatch: () => Promise<string>;
+      const call = async () => {
+        if (nested !== undefined) return;
+        nested = await dispatch().catch((error: unknown) => error);
+      };
+      const { verify, resolve } = value.hooks;
+      if (stage === 'verifier')
+        value.hooks.verify = async (request) => {
+          await call();
+          return verify(request);
+        };
+      if (stage === 'resolver')
+        value.hooks.resolve = async (request) => {
+          await call();
+          return resolve(request);
+        };
+      value.hooks.body = (outer) => {
+        dispatch = outer;
+        if (stage !== 'parser') return outer();
+        const guard = createCustomerActivityGuard<string>({
+          verify: value.hooks.verify,
+          resolveConnection: value.hooks.resolve,
+        });
+        return guard.dispatch({
+          ...value.operation({ amount: 7 }),
+          parseInput: async (input) => {
+            await call();
+            return parseInput(input);
+          },
+        });
+      };
+      assert.equal(await value.deliver(), 'charged 7');
+      assert.ok(nested instanceof ApplicationFailure, inspect(nested));
+      assert.deepEqual(nested.details, ['already_dispatched']);
+      assert.equal(value.calls.sends.length, 1);
+    });
+});
+
 // The entry exports only the verifier and resolver types beside the guard. A
 // directive here goes unused, failing the type check, if its name turns public.
 export type { UnexportedGuard, UnexportedReason, UnexportedSend };

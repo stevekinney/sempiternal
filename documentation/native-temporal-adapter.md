@@ -116,7 +116,7 @@ export function chargeActivity(
 The guard runs these steps in order, and any refusal means `send` never runs:
 
 - It refuses a call outside an adapter attempt.
-- It refuses a second provider call in one attempt, with `CustomerProviderOutcomeUnknown` and the reason `already_dispatched`, whichever guard makes it. A call refused before its send does not count.
+- It allows one provider call in an attempt, whichever guard makes it. A call that overlaps one still being authorized waits for it. If that one reaches its send, the other fails with `CustomerProviderOutcomeUnknown` and the reason `already_dispatched`, as does any later call. If it ends before its send, the overlapping call fails the same way it did and sends nothing, and a later call may try again. A call made from inside `parseInput`, `verify` or `resolveConnection` is refused at once.
 - It runs `parseInput`, which must throw for anything it does not expect, unknown keys included. The guard takes no command, provider URL or authorization flag from the payload, and it does not scan prompt text.
 - It calls your verifier with the Namespace, Workflow ID, Run ID, Activity name, attempt number, `operationId`, the phase `authorization` and the abort signal. A standalone Activity has no Workflow ID. The verifier returns the approved binding or a fixed refusal reason.
 - It compares the binding's Namespace and Activity name with the attempt, and its principal, `scope` (organization and environment) and `installationId` (execution location) with the adapter's options. It then re-checks the grant, the registration and the bound connection at its revision, with any billing intent, against `readSnapshot`.
@@ -134,7 +134,7 @@ A `readSnapshot` that throws is where the guard and the attempt differ: `current
 | `CustomerActivityUnavailable` | Yes | Refused for now: the verifier, resolver or snapshot could not answer, the session is stale, or the connection is offline or exhausted. Nothing was sent. |
 | `CustomerActivityRefused` | No | Refused for good: for example a revoked grant, a changed revision, a wrong principal, scope or Namespace, an unknown connection or invalid input. Nothing was sent. |
 | `CustomerProviderRejection` | As thrown | `send` threw `CustomerProviderRejection`, so the provider did not perform the request. |
-| `CustomerProviderOutcomeUnknown` | No | The request may have been sent. It covers any other throw from `send`, including an abort, a verifier answering `already_dispatched` and a second provider call in one attempt. |
+| `CustomerProviderOutcomeUnknown` | No | The request may have been sent. It covers any other throw from `send`, including an abort, a verifier answering `already_dispatched` and a second provider call after one was sent. |
 
 `customerActivityFailureTypes` holds those names, and a refusal carries its fixed reason as the only entry of the failure's `details`. Failures carry no cause and no text from your input, verifier, resolver or provider, so log what you need inside your own functions. Your Activity input and result are still recorded in History. Adapter refusals that happen before the Activity runs stay `WorkerAdmissionRefused`.
 
