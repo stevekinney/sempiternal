@@ -945,6 +945,62 @@ test('a call made from a host callback before the send does not wait', async (co
       });
 });
 
+// The async context outlives the callback, so it cannot alone mark a nested call.
+test('a call a host callback leaves running past the send reports it', async (context) => {
+  const stages = ['parser', 'authorization', 'resolver', 'dispatch'] as const;
+  for (const stage of stages)
+    for (const answered of [false, true])
+      await context.test(`${stage}, answered=${answered}`, async (inner) => {
+        const value = await guarded(inner);
+        const released = Promise.withResolvers<void>();
+        let detached: Promise<ApplicationFailure> | undefined;
+        let dispatch: () => Promise<string>;
+        const leave = (at: (typeof stages)[number]) => {
+          if (at !== stage) return;
+          detached ??= released.promise.then(() => failureOf(dispatch()));
+        };
+        const { verify, resolve } = value.hooks;
+        value.hooks.verify = async (request) => {
+          leave(request.phase);
+          return verify(request);
+        };
+        value.hooks.resolve = async (request) => {
+          leave('resolver');
+          return resolve(request);
+        };
+        // The later call runs while the provider answers, or after it has.
+        value.hooks.send = async () => {
+          if (!answered) {
+            released.resolve();
+            await detached;
+          }
+          return 'charged';
+        };
+        value.hooks.body = async (outer) => {
+          dispatch = outer;
+          const guard = createCustomerActivityGuard<string>({
+            verify: value.hooks.verify,
+            resolveConnection: value.hooks.resolve,
+          });
+          const result = await guard.dispatch({
+            ...value.operation({ amount: 7 }),
+            parseInput: (input) => {
+              leave('parser');
+              return parseInput(input);
+            },
+          });
+          released.resolve();
+          const failure = await detached!;
+          assert.equal(failure.type, outcomeUnknown);
+          assert.equal(failure.nonRetryable, true);
+          assert.deepEqual(failure.details, ['already_dispatched']);
+          return result;
+        };
+        assert.equal(await value.deliver(), 'charged');
+        assert.equal(value.calls.sends.length, 1);
+      });
+});
+
 // The entry exports only the verifier and resolver types beside the guard. A
 // directive here goes unused, failing the type check, if its name turns public.
 export type { UnexportedGuard, UnexportedReason, UnexportedSend };

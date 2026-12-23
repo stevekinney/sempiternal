@@ -301,13 +301,16 @@ type Claim = {
    * before something is.
    */
   answer: Promise<unknown>;
+  /** The holder has reached its send, so nothing is waiting on a callback. */
+  sent: boolean;
 };
 
 // Attempts whose one provider call is under way or made. Every guard in the
 // process shares it, because the idempotency key belongs to the attempt.
 const claims = new WeakMap<TemporalWorkerAttempt, Claim>();
-// Set inside the holder's host callbacks. A call made from one cannot wait for
-// the holder, which is waiting for it.
+// Set inside the holder's host callbacks, and in whatever they start. A call
+// made from one before the send cannot wait for the holder, which may be waiting
+// for it.
 const holding = new AsyncLocalStorage<Claim>();
 
 /** Guard provider calls made by Activities the customer Worker adapter hosts. */
@@ -326,7 +329,8 @@ export function createCustomerActivityGuard<Credential>({
       // Read and taken before the first await, so two calls cannot both pass.
       const holder = claims.get(attempt);
       if (holder) {
-        if (holding.getStore() === holder)
+        // The context outlives the callback, so this holds only until the send.
+        if (!holder.sent && holding.getStore() === holder)
           throw failure(
             customerActivityFailureTypes.refused,
             'Refused a provider call made from inside another before its send',
@@ -336,9 +340,8 @@ export function createCustomerActivityGuard<Credential>({
       }
       const { promise, resolve: answerOthers } =
         Promise.withResolvers<unknown>();
-      const claim: Claim = { answer: promise };
+      const claim: Claim = { answer: promise, sent: false };
       claims.set(attempt, claim);
-      let sent = false;
       try {
         let parsed: Awaited<ReturnType<typeof parseInput>>;
         try {
@@ -403,7 +406,7 @@ export function createCustomerActivityGuard<Credential>({
         if (current.billingIntent !== approved.billingIntent)
           throw refusal('binding_changed');
 
-        sent = true;
+        claim.sent = true;
         answerOthers(refusal('already_dispatched'));
         try {
           // An abort settles this at once, whether or not `send` honors it.
@@ -431,7 +434,7 @@ export function createCustomerActivityGuard<Credential>({
       } catch (error) {
         // A call that ended before its send leaves the attempt unused, and
         // one that overlapped it gets the same answer rather than a turn.
-        if (!sent) {
+        if (!claim.sent) {
           claims.delete(attempt);
           answerOthers(error);
         }
