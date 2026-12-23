@@ -15,6 +15,7 @@ import {
   type WorkerAuthorityCheck,
   type WorkerCandidateIdentity,
   type WorkerCapability,
+  type WorkerConnectionReference,
   type WorkerEligibilitySnapshot,
   type WorkerEngineAdapter,
   type WorkerHeartbeat,
@@ -103,6 +104,14 @@ export type TemporalWorkerStatus = Readonly<{
 export type TemporalWorkerAttempt = Readonly<{
   /** Stable across retries of one Activity execution. */
   operationId: string;
+  namespace: string;
+  /** Absent for a standalone Activity. */
+  workflowId?: string;
+  /** The Workflow Run, or the Activity Run of a standalone Activity. */
+  runId: string;
+  activityName: string;
+  /** Temporal's attempt number, starting at 1. */
+  attemptNumber: number;
   /** Aborts on Temporal cancellation, `cancel`, or an expired drain deadline. */
   signal: AbortSignal;
   /**
@@ -207,12 +216,49 @@ type Session = {
 
 type PolledTask = {
   session: Session;
+  execution: Pick<
+    TemporalWorkerAttempt,
+    'namespace' | 'workflowId' | 'runId' | 'activityName' | 'attemptNumber'
+  >;
   controller: AbortController;
   temporalSignal: AbortSignal;
   run(): Promise<void>;
 };
 
 const attemptStorage = new AsyncLocalStorage<TemporalWorkerAttempt>();
+
+/**
+ * What this package's guard needs from an attempt beyond its public fields. The
+ * owner is what the adapter was configured with, never something a task carried.
+ */
+export type CustomerAttemptAuthority = Readonly<{
+  principal: string;
+  scope: string;
+  installationId: string;
+  /**
+   * Whether the Activity function has yet to settle. The attempt stays in the
+   * async context of anything it left running, so that alone does not say.
+   */
+  running(): boolean;
+  /** The running re-check, for the one connection an operation is bound to. */
+  check(binding: {
+    connection: Readonly<{
+      reference: WorkerConnectionReference;
+      revision: number;
+    }>;
+    billingIntent?: string;
+  }):
+    | WorkerAuthorityCheck
+    | Readonly<{ ok: false; reason: 'authority_unreadable' }>;
+}>;
+
+const attemptAuthorities = new WeakMap<
+  TemporalWorkerAttempt,
+  CustomerAttemptAuthority
+>();
+
+export const customerAttemptAuthority = (attempt: TemporalWorkerAttempt) =>
+  attemptAuthorities.get(attempt);
 
 /** The attempt the calling Activity runs in, when this adapter started it. */
 export function currentWorkerAttempt(): TemporalWorkerAttempt | undefined {
@@ -234,7 +280,7 @@ const refusalFailure = ({
   );
 
 /** Settle with `work`, or reject as soon as the signal aborts. */
-function abortable<Value>(
+export function abortable<Value>(
   work: () => Value | Promise<Value>,
   signal: AbortSignal,
 ): Promise<Value> {
@@ -701,6 +747,13 @@ export function createCustomerWorkerAdapter(
           let result: unknown;
           polled.set(attempt, {
             session,
+            execution: {
+              namespace: info.namespace,
+              ...(execution && { workflowId: execution.workflowId }),
+              runId,
+              activityName: info.activityType,
+              attemptNumber: info.attempt,
+            },
             controller,
             temporalSignal: context.cancellationSignal,
             async run() {
@@ -920,20 +973,43 @@ export function createCustomerWorkerAdapter(
       const controllers = session.attempts.get(operationId) ?? new Set();
       session.attempts.set(operationId, controllers.add(controller));
       session.inFlight++;
+      const running: TemporalWorkerAttempt = Object.freeze({
+        ...task.execution,
+        operationId,
+        signal: context.signal,
+        currentAuthority: () =>
+          recheckRunningWorkerCandidate(
+            request,
+            selected,
+            snapshotFor(session, 'running'),
+          ),
+      });
+      let settled = false;
+      attemptAuthorities.set(running, {
+        principal,
+        scope,
+        installationId,
+        running: () => !settled,
+        check({ connection, billingIntent }) {
+          let unreadable = false;
+          const authority = recheckRunningWorkerCandidate(
+            {
+              ...request,
+              connection,
+              ...(billingIntent !== undefined && { billingIntent }),
+            },
+            selected,
+            snapshotFor(session, 'running', () => {
+              unreadable = true;
+            }),
+          );
+          return unreadable
+            ? { ok: false, reason: 'authority_unreadable' }
+            : authority;
+        },
+      });
       try {
-        await attemptStorage.run(
-          {
-            operationId,
-            signal: context.signal,
-            currentAuthority: () =>
-              recheckRunningWorkerCandidate(
-                request,
-                selected,
-                snapshotFor(session, 'running'),
-              ),
-          },
-          () => task.run(),
-        );
+        await attemptStorage.run(running, () => task.run());
       } catch (error) {
         // Only the abort itself is relabelled. A failure the Activity chose
         // keeps its type, so its retry policy still applies.
@@ -950,6 +1026,7 @@ export function createCustomerWorkerAdapter(
           });
         throw error;
       } finally {
+        settled = true;
         session.inFlight--;
         controllers.delete(controller);
         if (!controllers.size) session.attempts.delete(operationId);
