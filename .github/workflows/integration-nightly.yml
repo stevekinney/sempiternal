@@ -37,6 +37,7 @@ jobs:
       - run: pnpm test:parity
       - run: pnpm test:compatibility
       - run: pnpm test:sdk-extension
+      - run: pnpm test:customer-worker
       - name: Verify Temporal operator evaluation and report
         shell: bash
         run: |

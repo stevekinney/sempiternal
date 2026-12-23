@@ -381,6 +381,8 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
       devDependencies: {
         typescript: toolchain.typescript,
         '@types/node': catalog['@types/node'],
+        // Workflow imports need their own SDK, never the Worker runtime.
+        '@temporalio/workflow': catalog['@temporalio/workflow'],
       },
     }),
   );
@@ -425,6 +427,14 @@ assert.equal(producer.observe({
 assert.equal(events.length, 1);
 assert.equal(events[0]?.version, 1);
 assert.equal(events[0]?.observationId, dispatch.dispatchId);
+const { openApproval } = await import('sempiternal-web/approval/workflow');
+assert.equal(typeof openApproval, 'function');
+// Only the opt-in Worker entry needs the Worker runtime, which is absent here.
+const workerEntry: string = 'sempiternal-web/server/worker';
+await assert.rejects(import(workerEntry), {
+  code: 'ERR_MODULE_NOT_FOUND',
+  message: /@temporalio\\/worker/,
+});
 `,
   );
   // The semantic consumer has no Worker, native server, or provider dependency.
