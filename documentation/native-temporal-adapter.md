@@ -73,7 +73,7 @@ The Worker shuts down when the receiver revokes the grant, supersedes, removes o
 
 Cancellation is cooperative. Temporal cancellation, `cancel(operationId)` and an aborted `drain` signal abort `attempt.signal`. Temporal delivers its own cancellation only to an Activity that sends Activity heartbeats. Those are separate from the adapter's Worker heartbeats, which only report liveness to your receiver.
 
-The SDK retries Temporal polls internally and does not report a lost server connection, so the adapter cannot observe one. A fatal Worker error stops the Worker with `worker_failed`.
+The adapter does not detect a lost Temporal connection, and the SDK's Worker status has no field for one. A fatal Worker error stops the Worker with `worker_failed`.
 
 Namespace and Task Queue names must satisfy the contract: a run of 40 or more letters, digits, `-`, `_`, `+`, `/` or `=` is treated as a credential and refused. The [customer Worker fixture](../fixtures/temporal/customer-worker.test.ts) runs this adapter with an in-memory receiver against a local server.
 

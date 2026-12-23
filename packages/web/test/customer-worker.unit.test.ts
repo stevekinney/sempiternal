@@ -254,36 +254,34 @@ function harness(
   const clock = { now: 1_700_000_000_000 };
   const workers = fakeWorkers();
   const control = enrollment(clock);
-  const adapter: TemporalWorkerAdapter = createCustomerWorkerAdapter(
-    {
-      connection: {} as TemporalWorkerAdapterOptions['connection'],
-      namespace: 'default',
-      taskQueue: 'payments',
-      principal: 'owner',
-      scope: 'scope-1',
-      installationId: 'installation-1',
-      bindingId: 'binding-1',
-      workerId: 'worker-1',
-      deployment: { name: 'payments', buildId: 'build-1' },
-      concurrency: 2,
-      shutdownGraceTime: '10s',
-      enrollment: control.api,
-      resolveCapabilities: capabilities,
-      ...overrides,
-    },
-    {
-      createWorker: workers.createWorker,
-      now: () => clock.now,
-      sdkVersion: '1.26.0',
-      pollMilliseconds: 1,
-    },
-  );
+  const options: TemporalWorkerAdapterOptions = {
+    connection: {} as TemporalWorkerAdapterOptions['connection'],
+    namespace: 'default',
+    taskQueue: 'payments',
+    principal: 'owner',
+    scope: 'scope-1',
+    installationId: 'installation-1',
+    bindingId: 'binding-1',
+    workerId: 'worker-1',
+    deployment: { name: 'payments', buildId: 'build-1' },
+    concurrency: 2,
+    shutdownGraceTime: '10s',
+    enrollment: control.api,
+    resolveCapabilities: capabilities,
+    ...overrides,
+  };
+  const adapter: TemporalWorkerAdapter = createCustomerWorkerAdapter(options, {
+    createWorker: workers.createWorker,
+    now: () => clock.now,
+    sdkVersion: '1.26.0',
+    pollMilliseconds: 1,
+  });
   control.state.localPermission = () => adapter.localPermission();
   context.after(async () => {
     for (const worker of workers.workers) worker.failure = undefined;
     await adapter.stopWorker();
   });
-  return { adapter, clock, workers: workers.workers, ...control };
+  return { adapter, options, clock, workers: workers.workers, ...control };
 }
 
 async function ready(value: ReturnType<typeof harness>) {
@@ -900,4 +898,29 @@ test('a shutdown signal that stops the SDK Worker ends the session', async (cont
     'worker_stopped',
   );
   assert.equal(value.adapter.localPermission(), 'disabled');
+});
+
+test('stopping while the SDK Worker is being created releases it', async (context) => {
+  const created = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  const workers = fakeWorkers();
+  const value = harness(context);
+  const adapter = createCustomerWorkerAdapter(value.options, {
+    createWorker: async (options) => {
+      created.resolve();
+      await gate.promise;
+      return workers.createWorker(options);
+    },
+    now: () => value.clock.now,
+    sdkVersion: '1.26.0',
+    pollMilliseconds: 1,
+  });
+  const started = assert.rejects(adapter.startWorker(), failedWith('stopped'));
+  await created.promise;
+  const stopped = adapter.stopWorker();
+  gate.resolve();
+  await Promise.all([started, stopped]);
+  assert.equal(workers.workers.length, 1);
+  assert.equal(workers.workers[0]!.runState, 'STOPPED');
+  assert.equal(adapter.status().state, 'stopped');
 });

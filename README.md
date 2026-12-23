@@ -113,6 +113,7 @@ This excerpt shows the probe record from a smoke seed. The full manifest include
 | `sempiternal-web/codecs` | Codec transport and explicit payload projections |
 | `sempiternal-web/server` | Official SDK connection, allowlisted operation adapters, and application authorization |
 | `sempiternal-web/server/replay` | Host-owned SDK replay against saved exact-run History |
+| `sempiternal-web/server/worker` | Opt-in host for approved Activities in your own Worker under the Worker contract |
 | `sempiternal` | Node CLI for operator commands, local server startup, and Codec Server hosting. Includes `sempiternal mcp`. |
 | `sempiternal-mcp` | Standalone STDIO server and hosted Streamable HTTP gateway using the shared operator contracts |
 | `temporal-toolset` | In-process Armorer tools for the installed operator catalog |
