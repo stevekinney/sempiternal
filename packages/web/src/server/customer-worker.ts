@@ -24,7 +24,11 @@ import {
   type WorkerRegistrationRequest,
   type WorkerRegistrationResponse,
 } from '@lostgradient/backchannel/worker-contracts';
-import { ApplicationFailure, type Duration } from '@temporalio/common';
+import {
+  ApplicationFailure,
+  CancelledFailure,
+  type Duration,
+} from '@temporalio/common';
 import type {
   ActivityInterceptorsFactory,
   NativeConnection,
@@ -41,7 +45,11 @@ export type TemporalWorkerEnrollment = Readonly<{
     heartbeat: WorkerHeartbeat,
     context: Readonly<{ signal: AbortSignal }>,
   ): Promise<WorkerHeartbeatResponse>;
-  /** The receiver's current view. It is read before every Activity and while idle. */
+  /**
+   * The receiver's current view, read before every Activity and while idle. A
+   * read that throws grants nothing, and stops the Worker only once no read has
+   * succeeded for a whole freshness window.
+   */
   readSnapshot(): WorkerEligibilitySnapshot;
 }>;
 
@@ -83,7 +91,8 @@ export type TemporalWorkerStopReason =
   | WorkerRefusalReason;
 
 export type TemporalWorkerStatus = Readonly<{
-  state: 'stopped' | 'starting' | 'ready' | 'draining';
+  /** `disconnected` takes no new task until Temporal answers again. */
+  state: 'stopped' | 'starting' | 'ready' | 'disconnected' | 'draining';
   inFlight: number;
   stopReason?: TemporalWorkerStopReason;
   registration?: WorkerCandidateIdentity;
@@ -147,6 +156,13 @@ export type CustomerWorkerRuntime = Readonly<{
   sdkVersion: string;
   /** How often readiness and authority are checked. */
   pollMilliseconds: number;
+  /** Whether the Temporal service answers on the Worker's connection. */
+  engineReachable(
+    connection: NativeConnection,
+    signal: AbortSignal,
+  ): Promise<boolean>;
+  /** How long to wait between those checks, and for each answer. */
+  engineProbeMilliseconds: number;
 }>;
 
 type ActivityFunction = (...arguments_: unknown[]) => unknown;
@@ -164,6 +180,10 @@ type Session = {
   started?: Promise<void>;
   stopReason?: TemporalWorkerStopReason;
   ready: boolean;
+  /** The last check of the Temporal connection was answered. */
+  connected: boolean;
+  /** Aborted to send a heartbeat without waiting for the interval. */
+  announcement: AbortController;
   registration?: Registration;
   identity?: WorkerCandidateIdentity;
   functions: Map<string, ActivityFunction>;
@@ -172,6 +192,8 @@ type Session = {
   sequence: number;
   /** When the last accepted registration or heartbeat was sent. */
   acceptedAt: number;
+  /** When the receiver's snapshot was last read, or registration answered. */
+  readAt: number;
   /** The receiver rejected a heartbeat, even if the snapshot has not caught up. */
   disowned: boolean;
   attempts: Map<string, Set<AbortController>>;
@@ -191,27 +213,15 @@ export function currentWorkerAttempt(): TemporalWorkerAttempt | undefined {
   return attemptStorage.getStore();
 }
 
-/** Refusals that mean the registration itself no longer holds. */
-const lostAuthority = new Set<WorkerRefusalReason>([
-  'grant_revoked',
-  'grant_principal_mismatch',
-  'grant_scope_mismatch',
-  'registration_missing',
-  'scope_changed',
-  'installation_changed',
-  'generation_changed',
-  'worker_not_active',
-  'worker_draining',
-  'heartbeat_stale',
-]);
-
 const drainReasons = new Set<TemporalWorkerStopReason>([
   'requested',
   'worker_stopped',
   'worker_draining',
 ]);
 
-const refusalFailure = ({ reason }: WorkerRefusal) =>
+const refusalFailure = ({
+  reason,
+}: WorkerRefusal | Readonly<{ reason: 'authority_unreadable' }>) =>
   ApplicationFailure.retryable(
     `Worker refused the Activity: ${reason}`,
     'WorkerAdmissionRefused',
@@ -231,6 +241,11 @@ function abortable<Value>(
       .finally(() => signal.removeEventListener('abort', abort));
   });
 }
+
+/** An error that only reports the abort, not an outcome of the Activity's. */
+const isAbort = (error: unknown) =>
+  error instanceof CancelledFailure ||
+  (error instanceof Error && error.name === 'AbortError');
 
 const pause = (milliseconds: number, signal: AbortSignal) =>
   delay(milliseconds, undefined, { signal }).catch(() => {});
@@ -349,11 +364,13 @@ export function createCustomerWorkerAdapter(
     record.registrationId === session.identity.registrationId &&
     record.generation === session.identity.generation;
 
+  const outsideWindow = (session: Session, since: number) =>
+    runtime.now() - since >
+    session.registration!.heartbeat.freshnessMilliseconds;
+
   /** No heartbeat was accepted within the window, by this process's clock. */
   const unheard = (session: Session) =>
-    session.ready &&
-    runtime.now() - session.acceptedAt >
-      session.registration!.heartbeat.freshnessMilliseconds;
+    !!session.registration && outsideWindow(session, session.acceptedAt);
 
   /** A drain lets running work finish. Losing the registration does not. */
   const mayFinish = (session: Session) =>
@@ -365,6 +382,7 @@ export function createCustomerWorkerAdapter(
   function snapshotFor(
     session: Session,
     phase: 'admission' | 'running',
+    unreadable?: () => void,
   ): WorkerEligibilitySnapshot {
     let snapshot: WorkerEligibilitySnapshot;
     try {
@@ -387,6 +405,7 @@ export function createCustomerWorkerAdapter(
       };
     } catch {
       // An unreadable view grants nothing, and its error stays in this process.
+      unreadable?.();
       return {
         now: 0,
         connections: [],
@@ -409,6 +428,7 @@ export function createCustomerWorkerAdapter(
   ): TemporalWorkerStopReason | undefined {
     try {
       const { grant, candidates, now } = enrollment.readSnapshot();
+      session.readAt = runtime.now();
       if (grant.revoked) return 'grant_revoked';
       if (grant.principal !== principal) return 'grant_principal_mismatch';
       if (grant.scope !== scope) return 'grant_scope_mismatch';
@@ -430,21 +450,55 @@ export function createCustomerWorkerAdapter(
     }
   }
 
-  const permission = (session: Session | undefined) =>
-    session?.ready && !session.stopReason && !session.finished.signal.aborted
+  /** Why the Worker must stop now. One failed read of the snapshot is not why. */
+  function stopCause(session: Session): TemporalWorkerStopReason | undefined {
+    const reason = authorityLoss(session);
+    return reason !== 'authority_unreadable' ||
+      outsideWindow(session, session.readAt) ||
+      unheard(session)
+      ? reason
+      : undefined;
+  }
+
+  /**
+   * The SDK shuts its Worker down itself, on a process signal or an unexpected
+   * error, and `run` settles only after running Activities do.
+   */
+  function observeWorker(session: Session) {
+    const state = session.worker?.getStatus().runState;
+    if (!state || state === 'INITIALIZED' || state === 'RUNNING') return;
+    requestStop(
+      session,
+      state === 'FAILED' ? 'worker_failed' : 'worker_stopped',
+    );
+  }
+
+  function permission(session: Session | undefined) {
+    if (session) observeWorker(session);
+    return session?.ready &&
+      session.connected &&
+      !session.stopReason &&
+      !session.finished.signal.aborted
       ? ('enabled' as const)
       : ('disabled' as const);
+  }
 
   function requestStop(session: Session, reason: TemporalWorkerStopReason) {
     if (session.stopReason || session.finished.signal.aborted) return;
     session.stopReason = reason;
     session.stop.abort();
+    session.announcement.abort();
     if (session.worker?.getStatus().runState === 'RUNNING')
       session.worker.shutdown();
   }
 
   function finish(session: Session, reason: TemporalWorkerStopReason) {
-    session.stopReason ??= reason;
+    // A failure can follow the SDK's own shutdown, and it is the better reason.
+    if (
+      !session.stopReason ||
+      (reason === 'worker_failed' && session.stopReason === 'worker_stopped')
+    )
+      session.stopReason = reason;
     session.stop.abort();
     session.finished.abort();
     session.done.resolve();
@@ -466,13 +520,44 @@ export function createCustomerWorkerAdapter(
 
   async function watchAuthority(session: Session) {
     while (!session.stop.signal.aborted) {
-      const reason = authorityLoss(session);
+      observeWorker(session);
+      const reason = stopCause(session);
       if (reason) return requestStop(session, reason);
       await pause(runtime.pollMilliseconds, session.stop.signal);
     }
   }
 
+  function setConnected(session: Session, connected: boolean) {
+    if (session.connected === connected) return;
+    session.connected = connected;
+    session.announcement.abort();
+  }
+
+  /** The SDK has no event for a lost connection, so this asks the service. */
+  async function watchConnection(session: Session) {
+    const { signal } = session.stop;
+    while (!signal.aborted) {
+      await pause(runtime.engineProbeMilliseconds, signal);
+      if (signal.aborted) return;
+      let reachable = false;
+      try {
+        const bounded = AbortSignal.any([
+          signal,
+          AbortSignal.timeout(runtime.engineProbeMilliseconds),
+        ]);
+        reachable = await abortable(
+          () => runtime.engineReachable(options.connection, bounded),
+          bounded,
+        );
+      } catch {
+        // A check that cannot answer is an unreachable service.
+      }
+      if (!signal.aborted) setConnected(session, reachable);
+    }
+  }
+
   function nextHeartbeat(session: Session): WorkerHeartbeat {
+    observeWorker(session);
     return {
       version: 1,
       kind: 'worker-heartbeat',
@@ -480,9 +565,12 @@ export function createCustomerWorkerAdapter(
       generation: session.identity!.generation,
       // Never reused, so a heartbeat whose response was lost cannot block the next.
       sequence: ++session.sequence,
+      // `busy` also covers a Worker that cannot take a task yet, or for now.
       state: session.stopReason
         ? 'draining'
-        : session.inFlight >= session.registration!.concurrency
+        : !session.ready ||
+            !session.connected ||
+            session.inFlight >= session.registration!.concurrency
           ? 'busy'
           : 'ready',
       inFlight: session.inFlight,
@@ -494,6 +582,8 @@ export function createCustomerWorkerAdapter(
     const interval = session.registration!.heartbeat.intervalMilliseconds;
     while (!signal.aborted) {
       const sentAt = runtime.now();
+      session.announcement = new AbortController();
+      const announced = session.announcement.signal;
       try {
         const response = await abortable(
           () => enrollment.heartbeat(nextHeartbeat(session), { signal }),
@@ -502,34 +592,33 @@ export function createCustomerWorkerAdapter(
         const parsed = parseWorkerHeartbeatResponse(response);
         if (!parsed.ok)
           return requestStop(session, 'invalid_heartbeat_response');
-        if (parsed.value.outcome === 'rejected') {
+        if (parsed.value.outcome === 'accepted') session.acceptedAt = sentAt;
+        // A stale sequence is a resent or overtaken report, not a refusal of
+        // the registration. Every other code is.
+        else if (parsed.value.code !== 'stale_sequence') {
           session.disowned = true;
           return requestStop(session, 'heartbeat_rejected');
         }
-        session.acceptedAt = sentAt;
       } catch {
         // Unreachable is not refused. The freshness window decides.
       }
-      // A stop wakes the loop once, so the receiver learns of the drain.
-      await pause(
-        interval,
-        session.stop.signal.aborted
-          ? signal
-          : AbortSignal.any([signal, session.stop.signal]),
-      );
+      // A change of state is reported at once.
+      await pause(interval, AbortSignal.any([signal, announced]));
     }
   }
 
   function markReady(session: Session) {
     if (session.ready || session.stopReason) return;
     session.ready = true;
-    void reportLiveness(session);
+    session.announcement.abort();
+    void watchConnection(session);
   }
 
   function refuseAdmission(
     session: Session | undefined,
     activity: string,
   ): WorkerRefusal | undefined {
+    if (session) observeWorker(session);
     if (session?.stopReason)
       return { outcome: 'unavailable', reason: 'worker_draining' };
     if (!session || permission(session) !== 'enabled')
@@ -546,8 +635,9 @@ export function createCustomerWorkerAdapter(
     (context) => ({
       inbound: {
         async execute(input, next) {
-          // A delivered task proves a poll was outstanding.
+          // A delivered task proves a poll was outstanding and answered.
           markReady(session);
+          setConnected(session, true);
           const { info } = context;
           const execution = info.workflowExecution;
           const runId = execution?.runId ?? info.activityRunId;
@@ -602,18 +692,30 @@ export function createCustomerWorkerAdapter(
               result = await next(input);
             },
           });
-          const dispatched = await dispatchWorkerActivity({
-            adapter,
-            request,
-            attempt,
-            selected: session.identity!,
-            readSnapshot: () => snapshotFor(session, 'admission'),
-            signal,
-          });
+          // Either read before the start can fail, and then nothing has run.
+          let unreadable = false;
+          const refusedUnread = () =>
+            refusalFailure({ reason: 'authority_unreadable' });
+          let dispatched: Awaited<ReturnType<typeof dispatchWorkerActivity>>;
+          try {
+            dispatched = await dispatchWorkerActivity({
+              adapter,
+              request,
+              attempt,
+              selected: session.identity!,
+              readSnapshot: () =>
+                snapshotFor(session, 'admission', () => {
+                  unreadable = true;
+                }),
+              signal,
+            });
+          } catch (error) {
+            throw unreadable ? refusedUnread() : error;
+          }
           if (!dispatched.dispatched) {
-            if (lostAuthority.has(dispatched.reason))
-              requestStop(session, dispatched.reason);
-            throw refusalFailure(dispatched);
+            const reason = stopCause(session);
+            if (reason) requestStop(session, reason);
+            throw unreadable ? refusedUnread() : refusalFailure(dispatched);
           }
           return result;
         },
@@ -640,6 +742,7 @@ export function createCustomerWorkerAdapter(
       }
       const registration = checkRegistration(response, request);
       session.registration = registration;
+      session.acceptedAt = session.readAt = runtime.now();
       session.identity = {
         workerId,
         registrationId: registration.registrationId,
@@ -651,6 +754,8 @@ export function createCustomerWorkerAdapter(
       const refused = authorityLoss(session);
       if (refused) requestStop(session, refused);
       if (signal.aborted) throw halted(session);
+      // Liveness starts here, so a slow start stays inside the freshness window.
+      void reportLiveness(session);
       void watchAuthority(session);
       try {
         session.worker = await runtime.createWorker({
@@ -679,7 +784,8 @@ export function createCustomerWorkerAdapter(
           finish(session, 'worker_failed');
         },
       );
-      if (signal.aborted) session.worker.shutdown();
+      if (signal.aborted && session.worker.getStatus().runState === 'RUNNING')
+        session.worker.shutdown();
       while (!session.ready && !signal.aborted) {
         if (session.worker.getStatus().hasOutstandingActivityPoll)
           markReady(session);
@@ -688,23 +794,22 @@ export function createCustomerWorkerAdapter(
       if (session.ready) return;
       throw halted(session);
     } catch (error) {
-      const failure =
-        signal.aborted && session.stopReason ? halted(session) : error;
+      const stopped = signal.aborted;
       if (running) await running;
       else
         finish(
           session,
-          failure instanceof TemporalWorkerError &&
-            failure.code === 'worker_failed'
+          error instanceof TemporalWorkerError && error.code === 'worker_failed'
             ? 'worker_failed'
             : 'start_failed',
         );
-      throw failure;
+      throw stopped && session.stopReason ? halted(session) : error;
     }
   }
 
   function startWorker(): Promise<void> {
     const session = current;
+    if (session) observeWorker(session);
     if (session && !session.finished.signal.aborted) {
       if (!session.stopReason) return session.started!;
       const requested = stops;
@@ -719,10 +824,13 @@ export function createCustomerWorkerAdapter(
       finished: new AbortController(),
       done: Promise.withResolvers(),
       ready: false,
+      connected: true,
+      announcement: new AbortController(),
       functions: new Map(),
       inFlight: 0,
       sequence: 0,
       acceptedAt: 0,
+      readAt: 0,
       disowned: false,
       attempts: new Map(),
     };
@@ -741,14 +849,17 @@ export function createCustomerWorkerAdapter(
   function status(): TemporalWorkerStatus {
     const session = current;
     if (!session) return { state: 'stopped', inFlight: 0 };
+    observeWorker(session);
     return {
       state: session.finished.signal.aborted
         ? 'stopped'
         : session.stopReason
           ? 'draining'
-          : session.ready
-            ? 'ready'
-            : 'starting',
+          : !session.ready
+            ? 'starting'
+            : session.connected
+              ? 'ready'
+              : 'disconnected',
       inFlight: session.inFlight,
       ...(session.stopReason && { stopReason: session.stopReason }),
       ...(session.identity && { registration: session.identity }),
@@ -807,11 +918,19 @@ export function createCustomerWorkerAdapter(
           () => task.run(),
         );
       } catch (error) {
-        if (controller.signal.aborted && !task.temporalSignal.aborted)
-          throw ApplicationFailure.retryable(
-            'The Worker cancelled this attempt',
-            'WorkerAttemptCancelled',
-          );
+        // Only the abort itself is relabelled. A failure the Activity chose
+        // keeps its type, so its retry policy still applies.
+        if (
+          controller.signal.aborted &&
+          !task.temporalSignal.aborted &&
+          isAbort(error)
+        )
+          throw ApplicationFailure.create({
+            message: 'The Worker cancelled this attempt',
+            type: 'WorkerAttemptCancelled',
+            nonRetryable: false,
+            cause: error as Error,
+          });
         throw error;
       } finally {
         session.inFlight--;

@@ -57,7 +57,7 @@ Enrollment secrets belong inside your `register`, `heartbeat` and `readSnapshot`
 
 ### Eligibility and authority
 
-`startWorker` resolves capabilities and registers before it creates the SDK Worker, so a refused Worker never polls. It refuses an invalid description, a rejected or unreadable registration response, another contract version, another scope, an accepted value you did not claim, a revoked grant and an expired record. It resolves once the SDK reports an outstanding Activity poll. Until then `localPermission()` returns `disabled`, and your receiver should record that value for the candidate.
+`startWorker` resolves capabilities and registers before it creates the SDK Worker, so a refused Worker never polls. It refuses an invalid description, a rejected or unreadable registration response, another contract version, another scope, an accepted value you did not claim, a revoked grant and an expired record. It resolves once the SDK reports an outstanding Activity poll. Until then `localPermission()` returns `disabled`, and your receiver should record that value for the candidate. Heartbeats start as soon as registration is accepted and report `busy` until the Worker is ready, so a slow start stays inside the freshness window.
 
 Only Activities that are both local and accepted are registered with the SDK. An Activity named `default` is refused, because the SDK would run it for any unknown name. A capability the receiver grants never adds an implementation.
 
@@ -67,13 +67,31 @@ Every task is admitted and authorized from a fresh `readSnapshot` before its fun
 
 ### Stopping
 
-The Worker shuts down when the receiver revokes the grant, supersedes, removes or drains the registration, rejects a heartbeat, or goes unheard for longer than its freshness window. `status().stopReason` says which. `untilStopped()` resolves then. Calling `startWorker` again creates a new Worker and a new registration. Repeated calls to `startWorker` and `stopWorker` are safe.
+`status().stopReason` says why a Worker stopped, and `untilStopped()` resolves then. Calling `startWorker` again creates a new Worker and a new registration. Repeated calls to `startWorker` and `stopWorker` are safe.
 
-`stopWorker` and `drain` stop taking tasks and wait for running Activities. After `shutdownGraceTime`, the SDK cancels them. A drain keeps their authority. A revocation does not, so call `currentAuthority()` before each step that spends it. An Activity that ignores cancellation can delay shutdown indefinitely.
+| Stop reason | Cause | Running Activities keep authority |
+| --- | --- | --- |
+| `requested` | `stopWorker` or `drain` | Yes |
+| `worker_stopped` | The SDK shut the Worker down, for example on `SIGTERM` | Yes |
+| `worker_draining` | The receiver is draining the registration | Yes |
+| `worker_failed` | The SDK Worker failed or could not be created | No |
+| `start_failed` | Capability resolution or registration failed | None are running |
+| `grant_revoked`, `grant_principal_mismatch`, `grant_scope_mismatch` | The grant no longer covers this Worker | No |
+| `registration_missing`, `worker_not_active`, `generation_changed`, `scope_changed`, `installation_changed` | The registration was removed, superseded or changed | No |
+| `heartbeat_stale` | No heartbeat was accepted, or the record was not seen, for longer than the freshness window | No |
+| `heartbeat_rejected` | The receiver rejected a heartbeat for any code but `stale_sequence`, which only marks a resent or overtaken report | No |
+| `invalid_heartbeat_response` | A heartbeat answer does not satisfy the contract, including another version | No |
+| `authority_unreadable` | `readSnapshot` threw and no read has succeeded for a whole freshness window, or it threw before the first poll | No |
 
-Cancellation is cooperative. Temporal cancellation, `cancel(operationId)` and an aborted `drain` signal abort `attempt.signal`. Temporal delivers its own cancellation only to an Activity that sends Activity heartbeats. Those are separate from the adapter's Worker heartbeats, which only report liveness to your receiver.
+A `readSnapshot` that throws grants nothing: a task that arrives then fails with the retryable refusal, and `currentAuthority()` is refused. An unanswered heartbeat stops nothing until the freshness window ends.
 
-The adapter does not detect a lost Temporal connection, and the SDK's Worker status has no field for one. A fatal Worker error stops the Worker with `worker_failed`.
+`stopWorker`, `drain` and an SDK shutdown stop taking tasks, withdraw eligibility at once and wait for running Activities. After `shutdownGraceTime`, the SDK cancels them. A revocation removes their authority, so call `currentAuthority()` before each step that spends it. An Activity that ignores cancellation can delay shutdown indefinitely.
+
+Cancellation is cooperative. Temporal cancellation, `cancel(operationId)` and an aborted `drain` signal abort `attempt.signal`. An attempt that ends with that abort after `cancel` or `drain` fails with a retryable `WorkerAttemptCancelled`. Any other failure the Activity throws passes through, so its retry policy still applies. Temporal delivers its own cancellation only to an Activity that sends Activity heartbeats. Those are separate from the adapter's Worker heartbeats, which only report liveness to your receiver.
+
+### Losing the Temporal connection
+
+The SDK has no event for a lost connection, so a ready Worker asks the service for its system information every five seconds, and gives up on a request after five more. While it goes unanswered, `status().state` is `disconnected`, `localPermission()` returns `disabled` and heartbeats report `busy`. The Worker keeps running, and running Activities keep their authority. It becomes `ready` again when the service answers. A heartbeat has no field for local permission, so a receiver stops selecting this Worker only when it records the new `localPermission()`. A fatal Worker error stops the Worker with `worker_failed`.
 
 Namespace and Task Queue names must satisfy the contract: a run of 40 or more letters, digits, `-`, `_`, `+`, `/` or `=` is treated as a credential and refused. The [customer Worker fixture](../fixtures/temporal/customer-worker.test.ts) runs this adapter with an in-memory receiver against a local server.
 

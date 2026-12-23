@@ -12,6 +12,7 @@ import {
   type WorkerHeartbeat,
   type WorkerSessionRecord,
 } from '@lostgradient/backchannel/worker-contracts';
+import { ApplicationFailure } from '@temporalio/common';
 import type { ActivityInterceptorsFactory } from '@temporalio/worker';
 import {
   createCustomerWorkerAdapter,
@@ -127,6 +128,9 @@ function enrollment(clock: { now: number }) {
     localPermission: () => 'disabled' as 'enabled' | 'disabled',
     hangHeartbeats: false,
     rejectHeartbeats: false,
+    engineReachable: true,
+    hangEngineProbe: false,
+    intervalMilliseconds: 1_000,
   };
   // Tests replace individual calls to model a misbehaving receiver.
   const api: {
@@ -167,7 +171,7 @@ function enrollment(clock: { now: number }) {
         lastSeenAt: clock.now,
         lastSequence: 0,
         heartbeat: {
-          intervalMilliseconds: 1_000,
+          intervalMilliseconds: state.intervalMilliseconds,
           freshnessMilliseconds: 3_000,
         },
         grants: [],
@@ -275,6 +279,11 @@ function harness(
     now: () => clock.now,
     sdkVersion: '1.26.0',
     pollMilliseconds: 1,
+    engineReachable: () =>
+      control.state.hangEngineProbe
+        ? new Promise<boolean>(() => {})
+        : Promise.resolve(control.state.engineReachable),
+    engineProbeMilliseconds: 1,
   });
   control.state.localPermission = () => adapter.localPermission();
   context.after(async () => {
@@ -330,7 +339,9 @@ test('a Worker becomes eligible only after its Activity poll is outstanding', as
     value.api.readSnapshot(),
   );
   assert.equal(!before.ok && before.reason, 'local_permission_disabled');
-  assert.equal(value.state.heartbeats.length, 0);
+  // Liveness is reported from registration, as a Worker taking no work yet.
+  await until('a heartbeat', () => value.state.heartbeats.length === 1);
+  assert.equal(value.state.heartbeats[0]!.state, 'busy');
   value.workers[0]!.polling = true;
   await started;
   assert.equal(value.adapter.status().state, 'ready');
@@ -338,13 +349,13 @@ test('a Worker becomes eligible only after its Activity poll is outstanding', as
     selectWorkerCandidate(request(value), value.api.readSnapshot()).ok,
     true,
   );
-  await until('a heartbeat', () => value.state.heartbeats.length === 1);
-  assert.deepEqual(value.state.heartbeats[0], {
+  await until('a second heartbeat', () => value.state.heartbeats.length === 2);
+  assert.deepEqual(value.state.heartbeats[1], {
     version: 1,
     kind: 'worker-heartbeat',
     registrationId: 'registration-1',
     generation: 1,
-    sequence: 1,
+    sequence: 2,
     state: 'ready',
     inFlight: 0,
   });
@@ -702,7 +713,10 @@ test('lost authority stops an idle Worker', async (context) => {
     await context.test(name, async (inner) => {
       const value = harness(inner);
       await ready(value);
-      await until('a heartbeat', () => value.state.heartbeats.length === 1);
+      await until(
+        'a ready heartbeat',
+        () => value.state.heartbeats.at(-1)?.state === 'ready',
+      );
       lose(value);
       assert.equal((await value.adapter.untilStopped()).stopReason, reason);
       assert.equal(value.workers[0]!.runState, 'STOPPED');
@@ -710,10 +724,19 @@ test('lost authority stops an idle Worker', async (context) => {
 });
 
 test('a rejected or unanswered heartbeat ends the session', async (context) => {
-  await context.test('rejected', async (inner) => {
+  await context.test('rejected before readiness', async (inner) => {
     const value = harness(inner);
     value.state.rejectHeartbeats = true;
+    await assert.rejects(
+      value.adapter.startWorker(),
+      failedWith('authority_lost'),
+    );
+    assert.equal(value.adapter.status().stopReason, 'heartbeat_rejected');
+  });
+  await context.test('rejected', async (inner) => {
+    const value = harness(inner);
     await ready(value);
+    value.state.rejectHeartbeats = true;
     assert.equal(
       (await value.adapter.untilStopped()).stopReason,
       'heartbeat_rejected',
@@ -738,8 +761,8 @@ test('a rejected or unanswered heartbeat ends the session', async (context) => {
   );
   await context.test('unsupported response version', async (inner) => {
     const value = harness(inner);
-    value.api.heartbeat = async () => ({ version: 2 }) as never;
     await ready(value);
+    value.api.heartbeat = async () => ({ version: 2 }) as never;
     assert.equal(
       (await value.adapter.untilStopped()).stopReason,
       'invalid_heartbeat_response',
@@ -797,7 +820,7 @@ test('cancel and a drain deadline abort the running attempt', async (context) =>
         operationId = attempt.operationId;
         await new Promise((_resolve, reject) =>
           attempt.signal.addEventListener('abort', () =>
-            reject(new Error('interrupted')),
+            reject(attempt.signal.reason),
           ),
         );
       },
@@ -822,7 +845,7 @@ test('cancel and a drain deadline abort the running attempt', async (context) =>
   const temporal = new AbortController();
   const temporalCancellation = assert.rejects(
     worker.deliver('hold', { cancellationSignal: temporal.signal }),
-    /interrupted/,
+    { name: 'AbortError' },
   );
   await until('the attempt', () => operationId !== '');
   temporal.abort();
@@ -914,6 +937,8 @@ test('stopping while the SDK Worker is being created releases it', async (contex
     now: () => value.clock.now,
     sdkVersion: '1.26.0',
     pollMilliseconds: 1,
+    engineReachable: async () => true,
+    engineProbeMilliseconds: 1,
   });
   const started = assert.rejects(adapter.startWorker(), failedWith('stopped'));
   await created.promise;
@@ -923,4 +948,276 @@ test('stopping while the SDK Worker is being created releases it', async (contex
   assert.equal(workers.workers.length, 1);
   assert.equal(workers.workers[0]!.runState, 'STOPPED');
   assert.equal(adapter.status().state, 'stopped');
+});
+
+const adapterContext = {
+  signal: new AbortController().signal,
+  currentAuthority: () => ({ ok: true as const }),
+};
+
+/** An Activity held until `release`, recording its authority at that point. */
+function holding(context: TestContext) {
+  const release = Promise.withResolvers<void>();
+  const observed: { authority?: boolean } = {};
+  // Registered first, so a failed assertion cannot leave the stop waiting.
+  context.after(() => release.resolve());
+  const value = harness(context, {}, () => ({
+    activities: {
+      charge: async () => 1,
+      hold: async () => {
+        await release.promise;
+        observed.authority = currentWorkerAttempt()!.currentAuthority().ok;
+      },
+    },
+  }));
+  return { value, release, observed };
+}
+
+test('an SDK shutdown with work in flight stops advertising at once', async (context) => {
+  const { value, release, observed } = holding(context);
+  const worker = await ready(value);
+  const running = worker.deliver('hold');
+  await until('the attempt', () => value.adapter.status().inFlight === 1);
+  // What the SDK does on SIGTERM and on an unexpected error.
+  worker.shutdown();
+  assert.equal(value.adapter.localPermission(), 'disabled');
+  assert.equal(value.adapter.status().state, 'draining');
+  assert.equal(value.adapter.status().stopReason, 'worker_stopped');
+  assert.equal(
+    (await value.adapter.admit(request(value), adapterContext)).admitted,
+    false,
+  );
+  assert.equal(
+    selectWorkerCandidate(request(value), value.api.readSnapshot()).ok,
+    false,
+  );
+  await until(
+    'a draining heartbeat',
+    () => value.state.heartbeats.at(-1)?.state === 'draining',
+  );
+  release.resolve();
+  await running;
+  assert.equal(observed.authority, true);
+  await value.adapter.untilStopped();
+});
+
+test('an SDK shutdown is reported even when nothing asks', async (context) => {
+  const { value, release } = holding(context);
+  const worker = await ready(value);
+  const running = worker.deliver('hold');
+  await until('the attempt', () => value.adapter.status().inFlight === 1);
+  worker.shutdown();
+  await until(
+    'a draining heartbeat',
+    () => value.state.heartbeats.at(-1)?.state === 'draining',
+  );
+  release.resolve();
+  await running;
+  await value.adapter.untilStopped();
+});
+
+test('a failure that follows an SDK shutdown is reported as a failure', async (context) => {
+  const { value, release } = holding(context);
+  const worker = await ready(value);
+  const running = worker.deliver('hold');
+  await until('the attempt', () => value.adapter.status().inFlight === 1);
+  worker.shutdown();
+  assert.equal(value.adapter.status().stopReason, 'worker_stopped');
+  worker.failure = new Error('core failed');
+  assert.equal(
+    (await value.adapter.untilStopped()).stopReason,
+    'worker_failed',
+  );
+  release.resolve();
+  await running;
+});
+
+test('heartbeats keep a slow start inside the freshness window', async (context) => {
+  const value = harness(context);
+  const started = value.adapter.startWorker();
+  for (const count of [1, 2]) {
+    await until('a heartbeat', () => value.state.heartbeats.length === count);
+    // Each step is inside the 3 second window. Both together are not.
+    await delay(5);
+    value.clock.now += 2_000;
+  }
+  assert.equal(value.adapter.status().state, 'starting');
+  value.workers[0]!.polling = true;
+  await started;
+  assert.equal(value.adapter.status().state, 'ready');
+});
+
+test('a resent heartbeat answered as stale keeps the registration', async (context) => {
+  const value = harness(context);
+  const heartbeat = value.api.heartbeat;
+  let answers = 0;
+  value.api.heartbeat = async (report, call) => {
+    await heartbeat(report, call);
+    // The transport resends: the receiver already applied the first copy.
+    const resent = await heartbeat(report, call);
+    answers++;
+    return resent;
+  };
+  await ready(value);
+  await until('two answers', () => answers === 2);
+  assert.equal(value.adapter.status().state, 'ready');
+});
+
+test('a heartbeat overtaken by one the host delivered keeps the registration', async (context) => {
+  const value = harness(context);
+  const gate = Promise.withResolvers<void>();
+  const heartbeat = value.api.heartbeat;
+  let answered = false;
+  value.api.heartbeat = async (report, call) => {
+    await gate.promise;
+    const response = await heartbeat(report, call);
+    answered = true;
+    return response;
+  };
+  await ready(value);
+  const { registrationId, generation } = value.adapter.status().registration!;
+  const later = await value.adapter.heartbeat(
+    registrationId,
+    generation,
+    adapterContext,
+  );
+  await heartbeat(later, { signal: adapterContext.signal });
+  gate.resolve();
+  await until('the overtaken answer', () => answered);
+  await delay(5);
+  assert.equal(value.adapter.status().state, 'ready');
+});
+
+test('a snapshot that cannot be read once stops nothing', async (context) => {
+  let calls = 0;
+  const value = harness(context, {}, () => ({
+    activities: { charge: async () => ++calls },
+  }));
+  const worker = await ready(value);
+  const snapshot = value.api.readSnapshot;
+  let failures = 0;
+  const failOnce = () => {
+    failures = 0;
+    value.api.readSnapshot = () => {
+      if (failures++) return snapshot();
+      throw new Error('token=enrollment-secret');
+    };
+  };
+  // While idle.
+  failOnce();
+  await until('later reads', () => failures > 3);
+  assert.equal(value.adapter.status().state, 'ready');
+  // At admission: the task is refused for this attempt only.
+  failOnce();
+  await assert.rejects(
+    worker.deliver('charge'),
+    refused('authority_unreadable'),
+  );
+  assert.equal(value.adapter.status().state, 'ready');
+  assert.equal(calls, 0);
+  await worker.deliver('charge');
+  assert.equal(calls, 1);
+});
+
+test('a snapshot unreadable beyond the freshness window stops the Worker', async (context) => {
+  const value = harness(context);
+  await ready(value);
+  let reads = 0;
+  value.api.readSnapshot = () => {
+    reads++;
+    throw new Error('unreadable');
+  };
+  await until('failed reads', () => reads > 3);
+  assert.equal(value.adapter.status().state, 'ready');
+  value.clock.now += 3_001;
+  assert.equal(
+    (await value.adapter.untilStopped()).stopReason,
+    'authority_unreadable',
+  );
+});
+
+test('a lost Temporal connection withdraws eligibility until it returns', async (context) => {
+  const { value, release, observed } = holding(context);
+  value.state.intervalMilliseconds = 60_000;
+  const worker = await ready(value);
+  const running = worker.deliver('hold');
+  await until('the attempt', () => value.adapter.status().inFlight === 1);
+  value.state.engineReachable = false;
+  await until(
+    'the disconnection',
+    () => value.adapter.status().state === 'disconnected',
+  );
+  assert.equal(value.adapter.localPermission(), 'disabled');
+  assert.equal(
+    selectWorkerCandidate(request(value), value.api.readSnapshot()).ok,
+    false,
+  );
+  await until(
+    'a heartbeat that takes no work',
+    () => value.state.heartbeats.at(-1)?.state === 'busy',
+  );
+  release.resolve();
+  await running;
+  // The outcome of running work is still the Activity's to report.
+  assert.equal(observed.authority, true);
+  value.state.engineReachable = true;
+  await until(
+    'the reconnection',
+    () => value.adapter.status().state === 'ready',
+  );
+  assert.equal(value.adapter.localPermission(), 'enabled');
+  await until(
+    'a ready heartbeat',
+    () => value.state.heartbeats.at(-1)?.state === 'ready',
+  );
+  assert.equal(value.workers.length, 1);
+});
+
+test('cancellation never changes whether a failure may be retried', async (context) => {
+  const declined = ApplicationFailure.nonRetryable('card declined', 'Declined');
+  class CardDeclinedError extends Error {
+    override name = 'CardDeclinedError';
+  }
+  for (const failure of [declined, new CardDeclinedError('card declined')])
+    await context.test(failure.name, async (inner) => {
+      const release = Promise.withResolvers<void>();
+      inner.after(() => release.resolve());
+      const value = harness(inner, {}, () => ({
+        activities: {
+          hold: async () => {
+            await release.promise;
+            throw failure;
+          },
+        },
+      }));
+      const worker = await ready(value);
+      const running = assert.rejects(
+        worker.deliver('hold'),
+        (error) => error === failure,
+      );
+      await until('the attempt', () => value.adapter.status().inFlight === 1);
+      const drain = assert.rejects(
+        value.adapter.drain({
+          ...adapterContext,
+          signal: AbortSignal.abort(),
+        }),
+      );
+      release.resolve();
+      await Promise.all([drain, running]);
+    });
+});
+
+test('a connection check that never answers counts as lost', async (context) => {
+  const value = harness(context);
+  await ready(value);
+  value.state.hangEngineProbe = true;
+  await until(
+    'the disconnection',
+    () => value.adapter.status().state === 'disconnected',
+  );
+  value.state.hangEngineProbe = false;
+  await until(
+    'the reconnection',
+    () => value.adapter.status().state === 'ready',
+  );
 });
