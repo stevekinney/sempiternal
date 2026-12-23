@@ -34,6 +34,10 @@
       "types": "./dist/server/index.d.ts",
       "node": "./dist/server/index.js"
     },
+    "./server/worker": {
+      "types": "./dist/server/worker.d.ts",
+      "node": "./dist/server/worker.js"
+    },
     "./server/replay": {
       "types": "./dist/server/replay.d.ts",
       "node": "./dist/server/replay.js"
