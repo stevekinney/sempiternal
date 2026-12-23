@@ -21,9 +21,19 @@ Install the CLI with `npm install -g sempiternal@0.2.3`. The `sempiternal` comma
 
 `sempiternal-web@0.2.4` publishes the exact-action approval protocol, including the `sempiternal-web/approval/workflow` entry point. The `sempiternal`, `sempiternal-mcp`, and native server packages move to `0.2.4` with it.
 
+## 0.2.5
+
+The `sempiternal`, `sempiternal-mcp`, `sempiternal-web`, and native server packages move to `0.2.5` together.
+
+- `createNativeSemanticProducer` can capture revision 2 model observations: what funded a call, where it says it ran, how each token count was measured, and any charge, quota, and evidence. Pass the revisions your receiver reads as `receiverVersions`, with `onDowngrade` and `onLoss`. A receiver that reads only revision 1 gets a revision 1 event, and `onDowngrade` names the fields it could not carry. Producers without these options still emit revision 1. `nativeSemanticModelDispatchIdentity` correlates each provider request with its Activity attempt. Events now follow the schema in `@lostgradient/backchannel`. [Capture model, tool, approval and artifact metadata](../packages/web/README.md#sempiternal-webserver)
+- The opt-in `sempiternal-web/server/worker` entry hosts approved Activities on a Worker you manage and authorizes each provider call. It needs `@temporalio/worker`, which stays an optional peer dependency. Nothing else imports the entry. [Host customer-managed Activities](native-temporal-adapter.md#host-customer-managed-activities)
+- `createCustomerOperationRouter`, exported from `sempiternal-web/server`, starts, waits for, and cancels registered operations on a customer's Task Queues. It needs no Worker runtime. [Route operations to customer Workers](native-temporal-adapter.md#route-operations-to-customer-workers)
+- A command that Temporal accepted now reports `UNKNOWN_OUTCOME` when access is withdrawn or the deadline passes before the result returns. It no longer reports that the command was rejected or never sent. Reconcile it before sending it again.
+- Artifacts can name the Workflow and Run they belong to, and `artifact.list` can filter by them.
+
 ## Verify a packaged install
 
-From a source checkout, `pnpm test:installed-server` packs the CLI and the Linux server binary, then installs them and the pinned Temporal Worker SDK into a fresh Node container. `pnpm test:installed-server --host` runs the same walkthrough in an isolated install on the host with Go removed from the test `PATH`. The walkthrough starts a Server, runs a Workflow on a real Worker, watches the exact Run through the CLI, inspects and signals it through STDIO MCP, and verifies it completed. It also starts and seeds a separate Server through the public TypeScript harness and verifies shutdown.
+From a source checkout, `pnpm test:installed-server` packs the CLI and the Linux server binary, then installs them and the pinned Temporal Worker SDK into a fresh Node container. `pnpm test:installed-server --host` runs the same walkthrough in an isolated install on the host with Go removed from the test `PATH`. The walkthrough starts a Server, runs a Workflow on a real Worker, watches the exact Run through the CLI, inspects and signals it through STDIO MCP, and verifies it completed. It also starts and seeds a separate Server through the public TypeScript harness and verifies shutdown. A CLI install without `@temporalio/worker` runs `sempiternal help` and serves the UI health check, and the native model Activity example runs from the installed archives without its provider key or response body reaching an observation or process output.
 
 ### Windows development with WSL 2
 
@@ -59,6 +69,8 @@ See the [coverage report](release-coverage.md) for verification commands and sup
 Open **npm release** in GitHub Actions and select **Run workflow**. Leave `publish` off to build and inspect seven tarballs. The CLI needs `sempiternal-web` and `sempiternal-mcp`, so the release includes both along with the four Linux and macOS server packages. Each platform job installs the tarballs on the matching OS and architecture, starts the embedded server, and completes a real Workflow before handing off its artifact. Download the `npm-javascript` and four platform artifacts from the run. [Release workflow](../.github/workflows/npm-release.yml)
 
 Verification checks each archive manifest and reports versions that already exist. It runs `npm publish --dry-run` for available versions. Registry writes require a separate dispatch from the default branch with `publish` enabled. That job checks the whole release set for version conflicts before publishing server packages first, followed by Web, MCP, and CLI.
+
+After publishing, run `node tooling/packed-consumers.ts --registry-version <version>` from a checkout with dependencies installed. It installs that `sempiternal-web` from npm without the Worker runtime and checks revision 1 and revision 2 capture. It builds and packs nothing from the checkout.
 
 Prereleases use the `next` dist-tag in both verification and publishing. Install a published candidate by exact version for a reproducible check, or use `sempiternal@next` for the current candidate.
 

@@ -26,6 +26,7 @@ type StagedExample = {
   withNativeModelExample(
     options: {
       demoKey: string;
+      demoResponse: string;
       resolveKey(secretRef: string): string | undefined;
       serverExecutable: string;
       captureMetadata: boolean;
@@ -110,6 +111,7 @@ test(
       )) as StagedExample;
       const serverExecutable = await toolkitExecutable();
       const canary = `worker-only-${randomUUID()}`;
+      const responseCanary = `model-output-${randomUUID()}`;
       const simulatedCallbackFailure = new Error(
         'simulated example callback failure',
       );
@@ -123,6 +125,7 @@ test(
             serverExecutable,
             captureMetadata: true,
             demoKey: canary,
+            demoResponse: responseCanary,
             resolveKey(secretRef) {
               assert.equal(secretRef, 'loopback-key');
               if (resolution === 'failed') throw new Error(canary);
@@ -233,6 +236,15 @@ test(
               handle.workflowId,
             );
             assert.match(event.identity.attempt?.id ?? '', /:1$/);
+            // Without this, a provider that sent no body would pass the leak check.
+            const response = await fetch(`http://${providerAddress}/model`, {
+              method: 'POST',
+              headers: { authorization: `Bearer ${canary}` },
+            });
+            assert.ok(
+              (await response.text()) === responseCanary,
+              'canary body not sent',
+            );
             evidence.push(decoded, receipt, observations);
             if (failAfterVerification) throw simulatedCallbackFailure;
           },
@@ -250,14 +262,16 @@ test(
         const runLogs = logs.slice(entryCount);
         assert.ok(runLogs.some(({ meta }) => meta?.state === 'STOPPED'));
 
-        assert.ok(
-          !inspect([evidence, runLogs], {
-            depth: null,
-            maxArrayLength: null,
-            maxStringLength: null,
-          }).includes(canary),
-          'decoded History, errors, results, observations and logs omit the canary',
-        );
+        const surfaces = inspect([evidence, runLogs], {
+          depth: null,
+          maxArrayLength: null,
+          maxStringLength: null,
+        });
+        for (const secret of [canary, responseCanary])
+          assert.ok(
+            !surfaces.includes(secret),
+            'decoded History, errors, results, observations and logs omit the canaries',
+          );
       }
 
       const { createModelActivities } = (await import(

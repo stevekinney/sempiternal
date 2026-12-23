@@ -14,6 +14,9 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('./release-npm.ts', import.meta.url));
+const specifierCheck = fileURLToPath(
+  new URL('./unresolved-specifiers.ts', import.meta.url),
+);
 const { version } = JSON.parse(
   readFileSync(
     new URL('../packages/web/package.json', import.meta.url),
@@ -37,6 +40,7 @@ function runRelease(
     wrongPackage?: boolean;
     version?: string;
     allAvailable?: boolean;
+    webManifest?: Record<string, Record<string, string>>;
   } = {},
 ) {
   const directory = mkdtempSync(join(tmpdir(), 'release-npm-test-'));
@@ -56,12 +60,14 @@ function runRelease(
     );
     const release = join(tooling, 'release-npm.ts');
     copyFileSync(script, release);
+    copyFileSync(specifierCheck, join(tooling, 'unresolved-specifiers.ts'));
     for (const name of packages) {
       writeFileSync(
         manifest,
         JSON.stringify({
           name: options.wrongPackage && name === packages[0] ? 'wrong' : name,
           version: releaseVersion,
+          ...(name === 'sempiternal-web' ? options.webManifest : {}),
         }),
       );
       execFileSync(
@@ -146,6 +152,27 @@ test('a mislabeled tarball fails before invoking npm', () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Package name in .*temporal-server-linux-x64-/);
   assert.deepEqual(result.calls, []);
+});
+
+test('a tarball with an unresolved dependency specifier fails before invoking npm', () => {
+  for (const [field, specifier] of [
+    ['dependencies', 'workspace:*'],
+    ['devDependencies', 'catalog:'],
+    ['optionalDependencies', 'file:../server'],
+    ['peerDependencies', 'link:../server'],
+  ] as const) {
+    const result = runRelease({
+      webManifest: { [field]: { example: specifier } },
+    });
+    assert.equal(result.status, 1, `${field} ${specifier}`);
+    assert.ok(
+      result.stderr.includes(
+        `sempiternal-web ${field} example is unresolved: ${specifier}`,
+      ),
+      result.stderr,
+    );
+    assert.deepEqual(result.calls, []);
+  }
 });
 
 test('a prerelease uses next for verification and publishing', () => {

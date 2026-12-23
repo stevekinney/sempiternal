@@ -13,10 +13,16 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import ts from 'typescript';
 import { svelteVersionsIn } from './check-single-svelte.ts';
+import {
+  baselineVersion,
+  verifySemanticConsumer,
+} from './packed-semantic-consumer.ts';
 import { toolkitExecutable } from './temporal-server.ts';
 import toolchain from './toolchain.json' with { type: 'json' };
+import { assertResolvedSpecifiers } from './unresolved-specifiers.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const artifacts = join(root, 'artifacts');
@@ -135,6 +141,35 @@ function checkPublicApiReadme(
   }
 }
 
+function readCatalog() {
+  return JSON.parse(
+    run('pnpm', ['config', 'get', 'catalog', '--json'], root),
+  ) as Record<string, string>;
+}
+
+const { values } = parseArgs({
+  options: { 'registry-version': { type: 'string' } },
+});
+const registryVersion = values['registry-version'];
+if (registryVersion !== undefined) {
+  // Only the published package: nothing is built or packed from this workspace.
+  assert.match(registryVersion, /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
+  const directory = mkdtempSync(join(tmpdir(), 'temporal-registry-'));
+  try {
+    verifySemanticConsumer({
+      directory: join(directory, 'semantic'),
+      web: registryVersion,
+      sources: 'candidate',
+      catalog: readCatalog(),
+      run,
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+  console.log(`Registry semantic consumer verified ${registryVersion}`);
+  process.exit(0);
+}
+
 const packageDirectories = [
   'web',
   'mcp',
@@ -164,13 +199,7 @@ for (const directoryName of packageDirectories) {
     packed,
     run('tar', ['-xOzf', file, 'package/README.md'], directory),
   );
-  assert.ok(
-    !Object.values({ ...packed.dependencies, ...packed.devDependencies }).some(
-      (dependency) =>
-        dependency.startsWith('workspace:') ||
-        dependency.startsWith('catalog:'),
-    ),
-  );
+  assertResolvedSpecifiers(packed);
   for (const [entry, conditions] of Object.entries(packed.exports ?? {})) {
     for (const target of Object.values(conditions)) {
       assert.ok(
@@ -248,9 +277,7 @@ for (const directoryName of packageDirectories) {
 const temporary = mkdtempSync(join(tmpdir(), 'temporal-packed-'));
 try {
   const workspace = readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8');
-  const catalog = JSON.parse(
-    run('pnpm', ['config', 'get', 'catalog', '--json'], root),
-  ) as Record<string, string>;
+  const catalog = readCatalog();
   for (const fixture of ['svelte', 'sveltekit']) {
     const original = join(root, 'fixtures', fixture);
     const directory = join(temporary, fixture);
@@ -367,104 +394,23 @@ ${workspace.slice(workspace.indexOf('allowBuilds:'))}`,
     }
     console.log(`Packed ${fixture} consumer verified`);
   }
-  const semantic = join(temporary, 'semantic');
-  mkdirSync(semantic);
-  writeFileSync(
-    join(semantic, 'package.json'),
-    JSON.stringify({
-      private: true,
-      type: 'module',
-      packageManager: `pnpm@${toolchain.pnpm}`,
-      dependencies: {
-        'sempiternal-web': `file:${tarballs.get('sempiternal-web')}`,
-      },
-      devDependencies: {
-        typescript: toolchain.typescript,
-        '@types/node': catalog['@types/node'],
-        // Workflow imports need their own SDK, never the Worker runtime.
-        '@temporalio/workflow': catalog['@temporalio/workflow'],
-      },
-    }),
+  verifySemanticConsumer({
+    directory: join(temporary, 'semantic-baseline'),
+    web: baselineVersion,
+    sources: 'baseline',
+    catalog,
+    run,
+  });
+  verifySemanticConsumer({
+    directory: join(temporary, 'semantic'),
+    web: `file:${tarballs.get('sempiternal-web')}`,
+    sources: 'candidate',
+    catalog,
+    run,
+  });
+  console.log(
+    `Packed native semantic consumer captured revisions 1 and 2; its ${baselineVersion} source also runs against npm`,
   );
-  writeFileSync(
-    join(semantic, 'smoke.ts'),
-    `import assert from 'node:assert/strict';
-import {
-  createCustomerOperationRouter,
-  createNativeSemanticProducer,
-  createOperationExecutor,
-  nativeSemanticModelDispatchIdentity,
-  type SemanticEvent,
-} from 'sempiternal-web/server';
-
-const dispatch = nativeSemanticModelDispatchIdentity('local', {
-  activityId: 'model',
-  activityType: 'invokeModel',
-  attempt: 1,
-  namespace: 'demo',
-  scheduledTimestampMs: 1_767_225_600_000,
-  workflowExecution: {
-    workflowId: 'model-workflow',
-    runId: '01a25560-1b7e-7ee0-a2c8-479b54d1e1d8',
-  },
-}, { callKey: 'call-1', dispatchKey: 'dispatch-1' });
-assert.ok(dispatch);
-// @ts-expect-error The v1 event type must reject other versions.
-const unsupportedVersion: SemanticEvent['version'] = 2;
-void unsupportedVersion;
-const events: SemanticEvent[] = [];
-const producer = createNativeSemanticProducer({
-  capture: 'metadata',
-  accept(event) {
-    events.push(event);
-    return true;
-  },
-});
-assert.equal(producer.observe({
-  identity: dispatch.identity,
-  observationId: dispatch.dispatchId,
-  kind: 'model',
-  observation: { provider: 'loopback', model: 'fixture', outcome: 'succeeded' },
-}), 'captured');
-assert.equal(events.length, 1);
-assert.equal(events[0]?.version, 1);
-assert.equal(events[0]?.observationId, dispatch.dispatchId);
-// Routing to a customer Worker needs no Worker runtime of its own.
-assert.equal(typeof createCustomerOperationRouter({
-  registrations: [],
-  executor: createOperationExecutor([]),
-}).start, 'function');
-const { openApproval } = await import('sempiternal-web/approval/workflow');
-assert.equal(typeof openApproval, 'function');
-// Only the opt-in Worker entry needs the Worker runtime, which is absent here.
-const workerEntry: string = 'sempiternal-web/server/worker';
-await assert.rejects(import(workerEntry), {
-  code: 'ERR_MODULE_NOT_FOUND',
-  message: /@temporalio\\/worker/,
-});
-`,
-  );
-  // The semantic consumer has no Worker, native server, or provider dependency.
-  run('pnpm', ['install', '--no-optional', '--ignore-scripts'], semantic);
-  run(
-    'pnpm',
-    [
-      'exec',
-      'tsc',
-      '--ignoreConfig',
-      '--strict',
-      '--skipLibCheck',
-      '--noEmit',
-      '--module',
-      'NodeNext',
-      '--types',
-      'node',
-      'smoke.ts',
-    ],
-    semantic,
-  );
-  run('node', ['smoke.ts'], semantic);
-  console.log('Packed native semantic consumer emitted a v1 model event');
   console.log(`Tarballs are in ${resolve(artifacts)}`);
   const toolset = join(temporary, 'toolset');
   mkdirSync(toolset);
@@ -561,14 +507,7 @@ await assert.rejects(import(workerEntry), {
   );
   assert.ok(kitContents.includes('package/route-manifest.json'));
   assert.ok(kitContents.includes('package/dist/page-layout.css'));
-  for (const specifier of Object.values({
-    ...packedKit.dependencies,
-    ...packedKit.peerDependencies,
-  }))
-    assert.ok(
-      !specifier.startsWith('workspace:') && !specifier.startsWith('catalog:'),
-      `kit ships an unresolved specifier ${specifier}`,
-    );
+  assertResolvedSpecifiers(packedKit);
   const routeManifest = JSON.parse(
     readFileSync(join(kitDirectory, 'route-manifest.json'), 'utf8'),
   ) as { routes: { id: string; kitPage: boolean }[] };

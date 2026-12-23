@@ -453,6 +453,139 @@ test('packed CLI runs the documented native quickstart', async () => {
   }
 });
 
+test('packed CLI runs the documented model Activity without leaking its key or response', async () => {
+  const sample = mkdtempSync(join(project, 'native-model-activity-'));
+  const execute = promisify(execFile);
+  try {
+    for (const file of ['activities.ts', 'run.ts', 'workflow.ts']) {
+      copyFileSync(
+        new URL(
+          `../documentation/examples/native-model-activity/${file}`,
+          import.meta.url,
+        ),
+        join(sample, file),
+      );
+    }
+    writeFileSync(join(sample, 'package.json'), '{"type":"module"}');
+    const counts = (stdout: string) =>
+      JSON.parse(stdout.trim().split('\n').at(-1)!) as {
+        providerCalls: number;
+        observations: unknown;
+      };
+    const direct = counts(
+      (
+        await execute(process.execPath, [join(sample, 'run.ts')], {
+          cwd: sample,
+        })
+      ).stdout,
+    );
+    assert.equal(direct.providerCalls, 1);
+    assert.equal(direct.observations, 1);
+
+    writeFileSync(
+      join(sample, 'canary.ts'),
+      `
+import assert from 'node:assert/strict';
+import { demoAccountRef, withNativeModelExample } from './run.ts';
+
+const demoKey = process.env.CANARY_KEY;
+const demoResponse = process.env.CANARY_RESPONSE;
+await withNativeModelExample(
+  { demoKey, demoResponse, captureMetadata: true },
+  async (demo) => {
+    await demo.client.workflow.execute('nativeModelWorkflow', {
+      taskQueue: demo.taskQueue,
+      workflowId: 'native-model-canary',
+      workflowExecutionTimeout: '30 seconds',
+      args: [demoAccountRef, 'demo-operation', 'hello'],
+    });
+    console.log(
+      JSON.stringify({
+        providerCalls: demo.providerCalls(),
+        observations: demo.observations,
+      }),
+    );
+    // Without this, a provider that sent no body would pass the leak check.
+    const response = await fetch('http://' + demo.providerAddress + '/model', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + demoKey },
+    });
+    assert.ok((await response.text()) === demoResponse, 'canary body not sent');
+  },
+);
+`,
+    );
+    const key = `canary-key-${randomUUID()}`;
+    const body = `canary-response-${randomUUID()}`;
+    const { stdout, stderr } = await execute(
+      process.execPath,
+      [join(sample, 'canary.ts')],
+      {
+        cwd: sample,
+        env: { ...process.env, CANARY_KEY: key, CANARY_RESPONSE: body },
+      },
+    );
+    const captured = counts(stdout);
+    assert.equal(captured.providerCalls, 1);
+    assert.ok(Array.isArray(captured.observations));
+    assert.equal(captured.observations.length, 1);
+    for (const canary of [key, body])
+      assert.ok(!(stdout + stderr).includes(canary), 'a canary reached output');
+  } finally {
+    rmSync(sample, { recursive: true, force: true });
+  }
+});
+
+test('installed CLI without the Worker runtime serves help and the UI health check', async () => {
+  assertNoGoOverride();
+  assert.throws(() => requireFromProject.resolve('@temporalio/worker'), {
+    code: 'MODULE_NOT_FOUND',
+  });
+  const help = await promisify(execFile)(temporalCli, ['help'], {
+    cwd: project,
+  });
+  assert.match(help.stdout, /^Usage: sempiternal <command>[\s\S]*\bserver\b/);
+  const uiPort = await freeLoopbackPort();
+  const child = spawn(
+    temporalCli,
+    [
+      'server',
+      'start',
+      '--port',
+      '0',
+      '--ui-port',
+      String(uiPort),
+      '--shutdown-on-stdin-close',
+    ],
+    {
+      cwd: project,
+      env: { ...process.env, TEMPORAL_NATIVE_EXECUTABLE: undefined },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  );
+  const closed = once(child, 'close');
+  void closed.catch(() => {});
+  const diagnostics: string[] = [];
+  child.stderr
+    ?.setEncoding('utf8')
+    .on('data', (chunk: string) => diagnostics.push(chunk));
+  try {
+    const ready = await waitForReady(child, diagnostics);
+    assert.equal(ready.uiUrl, `http://127.0.0.1:${uiPort}`);
+    assert.equal((await fetch(`${ready.uiUrl}/healthz`)).status, 200);
+    child.stdin.end();
+    const [code] = (await closed) as [number | null];
+    assert.equal(code, 0, diagnostics.join(''));
+    await waitForRefused(ready.address);
+    await waitForRefused(`127.0.0.1:${uiPort}`);
+  } finally {
+    child.stdin.destroy();
+    if (child.exitCode === null && child.signalCode === null)
+      child.kill('SIGTERM');
+    await closed;
+  }
+});
+
 test('packed CLI, SDK Worker, and MCP complete an exact Workflow Run', async () => {
   assertNoGoOverride();
   assert.ok(existsSync(temporalCli), `missing installed CLI: ${temporalCli}`);
