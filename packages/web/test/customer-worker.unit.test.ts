@@ -671,6 +671,23 @@ test('the adapter runs only a task its Worker polled', async (context) => {
   );
 });
 
+test('a wait for a stop reports the Worker that stopped, not its replacement', async (context) => {
+  const value = harness(context);
+  await ready(value);
+  const stopping = value.adapter.stopWorker();
+  // Queued before the wait, so the replacement starts first.
+  const restarted = value.adapter.startWorker();
+  const stopped = await value.adapter.untilStopped();
+  assert.equal(stopped.state, 'stopped');
+  assert.equal(stopped.stopReason, 'requested');
+  assert.equal(stopped.registration?.generation, 1);
+  await stopping;
+  await until('a Worker', () => value.workers[1]?.runState === 'RUNNING');
+  value.workers[1]!.polling = true;
+  await restarted;
+  assert.equal(value.adapter.status().registration?.generation, 2);
+});
+
 test('a revoked identity refuses received tasks and shuts the Worker down', async (context) => {
   let calls = 0;
   const value = harness(context, {}, () => ({

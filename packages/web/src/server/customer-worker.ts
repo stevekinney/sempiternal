@@ -862,8 +862,7 @@ export function createCustomerWorkerAdapter(
     return current.done.promise;
   }
 
-  function status(): TemporalWorkerStatus {
-    const session = current;
+  function statusOf(session: Session | undefined): TemporalWorkerStatus {
     if (!session) return { state: 'stopped', inFlight: 0 };
     observeWorker(session);
     return {
@@ -890,11 +889,13 @@ export function createCustomerWorkerAdapter(
   const adapter: TemporalWorkerAdapter = {
     startWorker,
     stopWorker,
-    status,
+    status: () => statusOf(current),
     localPermission: () => permission(current),
     async untilStopped() {
-      await current?.done.promise;
-      return status();
+      // A queued restart can replace the current session before this resumes.
+      const session = current;
+      await session?.done.promise;
+      return statusOf(session);
     },
     async advertise() {
       return (await describeWorker()).request;
