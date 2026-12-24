@@ -143,12 +143,16 @@ async function startProvider(output: string, meteredKey: string) {
   let behavior: Behavior = 'complete';
   let metered = 0;
   let responses = 0;
+  let requests = 0;
+  let outputs = 0;
   const events = (response: ServerResponse, ...list: object[]) =>
     response
       .writeHead(200, { 'content-type': 'text/event-stream' })
       .end(list.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''));
-  const complete = (response: ServerResponse) =>
-    events(
+  const complete = (response: ServerResponse) => {
+    // Counted so that the leak scan can show the output really was sent.
+    outputs++;
+    return events(
       response,
       { type: 'response.output_text.delta', delta: output },
       {
@@ -156,6 +160,7 @@ async function startProvider(output: string, meteredKey: string) {
         response: { id: `resp_${++responses}`, output_text: output },
       },
     );
+  };
   const refuse = (response: ServerResponse, status: number, code?: string) =>
     response
       .writeHead(status, { 'content-type': 'application/json' })
@@ -182,6 +187,7 @@ async function startProvider(output: string, meteredKey: string) {
     }
     assert.equal(request.method, 'POST');
     assert.equal(request.url, '/v1/responses');
+    requests++;
     received.push({
       authorization: request.headers.authorization ?? '',
       body: JSON.parse(Buffer.concat(chunks).toString()),
@@ -229,6 +235,10 @@ async function startProvider(output: string, meteredKey: string) {
     received,
     get metered() {
       return metered;
+    },
+    /** Over the whole suite, unlike `received`. */
+    get totals() {
+      return { planRequests: requests, completedWithOutput: outputs };
     },
     script(next: Behavior) {
       behavior = next;
@@ -932,9 +942,12 @@ test(
 
     await suite.test(
       'never touches the metered key while on the plan',
-      async () => {
+      async (t) => {
         assert.equal(meteredResolutions, 0);
         assert.equal(provider.metered, 0);
+        t.diagnostic(
+          `SIMULATED totals: ${JSON.stringify({ ...provider.totals, meteredRequests: provider.metered })}`,
+        );
         // The key the Worker also held does work.
         await new MockActivityEnvironment({
           workflowExecution: { workflowId: 'metered', runId: randomUUID() },
@@ -953,6 +966,7 @@ test(
       );
       // Each value was really in play, or the search below would prove nothing.
       assert.ok(issued.size > 0 && verifiers.length > 0);
+      assert.ok(provider.totals.completedWithOutput > 0);
       for (const token of issued)
         assert.ok(delivered.has(token), 'an issued token never arrived');
       const spent = hosts.flatMap((host) =>

@@ -149,7 +149,7 @@ It prints one line with the response ID, one plan request and zero metered reque
 
 ### Supported context
 
-OpenAI offers [plan usage in open-source and locally hosted apps](https://developers.openai.com/siwc/token-sharing-open-source). Paid or remotely hosted apps must ask OpenAI first. The pages, read in December 2026, do not say whether an unattended process may use a plan, so the example declares only a user's own installation with a person present. Check OpenAI's [current terms](https://developers.openai.com/siwc/quickstart) before you rely on anything else. [Sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) asks for the scopes `offline_access resource.invoke chatgpt.tokens.use.direct` with the resource `https://api.openai.com/v1`.
+OpenAI offers [plan usage in open-source and locally hosted apps](https://developers.openai.com/siwc/token-sharing-open-source). Paid or remotely hosted apps must ask OpenAI first. The pages, read in December 2026, do not say whether an unattended process may use a plan, so the example declares only a user's own installation with a person present. Check OpenAI's terms and its [current overview of Sign in with ChatGPT](https://developers.openai.com/siwc/quickstart) before you rely on anything else. [Sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) asks for the scopes `offline_access resource.invoke chatgpt.tokens.use.direct` with the resource `https://api.openai.com/v1`.
 
 ### Outcomes
 
@@ -181,7 +181,7 @@ await handle.executeUpdate('resumeModelCall', { args: [reference] });
 
 The Update is refused when the Workflow is not paused, when the reference names another connection, and when its `selectionId` was already used. The Workflow never looks for another connection or selection on its own.
 
-**Sign in again only while no call is in flight on that connection**, and await the bridge's `settled()` before you resume. Version 0.1.0 of the sign-in package has a known race when a renewal overlaps a new sign-in. For the same reason, and because renewal is shared only within one process, one Worker process owns each connection.
+Sign in again only while no call is in flight on that connection, and await the bridge's `settled()` before you resume. Version 0.1.0 of the sign-in package has a known race when a renewal overlaps a new sign-in. For the same reason, and because renewal is shared only within one process, one Worker process owns each connection.
 
 ### Use a real account
 

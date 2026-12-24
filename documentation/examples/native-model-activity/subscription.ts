@@ -57,7 +57,7 @@ const operation = 'model-inference';
 const capability: ProviderCapability = {
   provider: 'openai',
   provenance:
-    'OpenAI, ChatGPT plan usage in open-source and locally hosted apps',
+    'OpenAI developer documentation, ChatGPT plan usage in your open-source app',
   deployments: ['user-installation'],
   workloads: ['interactive'],
   grants: [],
