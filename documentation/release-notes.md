@@ -92,6 +92,6 @@ Run **npm release** on the default branch with `publish` enabled. The publish jo
 
 ## Recovering a release
 
-If publishing stops partway through, inspect the exact version and dist-tags of all seven packages. Use a fresh shared version for the replacement run. Repeat the matching-platform installs and the real Workflow smoke test before moving the release tag.
+If publishing stops partway through, inspect the exact version and dist-tags of all seven packages. Once the cause is fixed, run **npm release** with `publish` enabled again. It skips a package whose published archive is identical to the new build, and refuses to publish anything if one differs. If it refuses, use a fresh shared version for the replacement run. Repeat the matching-platform installs and the real Workflow smoke test before moving the release tag.
 
 For a bad prerelease, point `next` back to the last verified candidate for each package. Remove `next` from an affected package if it has no previous candidate. Users can pin the last verified CLI, MCP, or Web version by installing with `--save-exact`. Leave already-published versions available to pinned installs and deprecate affected versions with a message identifying the replacement. Use private vulnerability reporting for dependency incidents. [Security policy](../SECURITY.md)

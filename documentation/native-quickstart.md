@@ -4,7 +4,7 @@ Install Sempiternal into a clean npm project. Run a TypeScript Workflow on a dis
 
 ## Install from npm
 
-Use Node `26.13.1` on macOS or Linux, x64 or ARM64. The example installs Sempiternal `0.2.4` and Temporal TypeScript SDK `1.26.0`. npm installs the native server package for your platform. For WSL, run the commands inside your Linux distribution. [WSL setup](release-notes.md#windows-development-with-wsl-2)
+Use Node `26.13.1` on macOS or Linux, x64 or ARM64. The example installs Sempiternal `0.2.5` and Temporal TypeScript SDK `1.26.0`. npm installs the native server package for your platform. For WSL, run the commands inside your Linux distribution. [WSL setup](release-notes.md#windows-development-with-wsl-2)
 
 Run these commands in a shell with the Sempiternal checkout open.
 
@@ -16,7 +16,7 @@ cd "$demo"
 npm init -y
 npm pkg set type=module
 npm install --ignore-scripts \
-  sempiternal@0.2.4 sempiternal-mcp@0.2.4 sempiternal-web@0.2.4 \
+  sempiternal@0.2.5 sempiternal-mcp@0.2.5 sempiternal-web@0.2.5 \
   @temporalio/activity@1.26.0 @temporalio/client@1.26.0 \
   @temporalio/worker@1.26.0 @temporalio/workflow@1.26.0
 ./node_modules/.bin/sempiternal help workflow describe

@@ -40,6 +40,7 @@ function runRelease(
     wrongPackage?: boolean;
     version?: string;
     allAvailable?: boolean;
+    publishedContents?: 'same' | 'different';
     webManifest?: Record<string, Record<string, string>>;
   } = {},
 ) {
@@ -79,9 +80,18 @@ function runRelease(
     writeFileSync(
       registry,
       `
-      globalThis.fetch = async (url) => new Response(null, {
-        status: !${Boolean(options.allAvailable)} && new URL(url).pathname.startsWith('/sempiternal-mcp/') ? 200 : 404,
-      });
+      import { createHash } from 'node:crypto';
+      import { readFileSync } from 'node:fs';
+      globalThis.fetch = async (url) => {
+        if (${Boolean(options.allAvailable)} || !new URL(url).pathname.startsWith('/sempiternal-mcp/')) {
+          return new Response(null, { status: 404 });
+        }
+        const archive = ${options.publishedContents === 'same'}
+          ? readFileSync(${JSON.stringify(join(directory, `sempiternal-mcp-${releaseVersion}.tgz`))})
+          : 'other contents';
+        const integrity = 'sha512-' + createHash('sha512').update(archive).digest('base64');
+        return Response.json({ dist: { integrity } });
+      };
     `,
     );
     writeFileSync(log, '');
@@ -140,11 +150,28 @@ test('dry run verifies every manifest and only simulates available versions', ()
   );
 });
 
-test('publish mode refuses an occupied version before invoking npm', () => {
-  const result = runRelease({ publish: true });
+test('publish mode refuses an occupied version with other contents before invoking npm', () => {
+  const result = runRelease({ publish: true, publishedContents: 'different' });
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /Versions already on npm: sempiternal-mcp@/);
+  assert.match(
+    result.stderr,
+    /Versions already on npm with different contents: sempiternal-mcp@/,
+  );
   assert.deepEqual(result.calls, []);
+});
+
+test('publish mode finishes a release by skipping an identical published archive', () => {
+  const result = runRelease({ publish: true, publishedContents: 'same' });
+  assert.equal(result.status, 0, result.stderr);
+  const published = result.calls
+    .filter((args) => !args.includes('--dry-run'))
+    .map((args) => args[1]?.split('/').at(-1));
+  assert.deepEqual(
+    published,
+    packages
+      .filter((name) => name !== 'sempiternal-mcp')
+      .map((name) => `${name}-${version}.tgz`),
+  );
 });
 
 test('a mislabeled tarball fails before invoking npm', () => {
