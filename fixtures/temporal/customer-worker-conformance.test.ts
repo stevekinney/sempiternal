@@ -50,6 +50,9 @@ import { createInMemoryEnrollment } from './customer-worker-enrollment.ts';
 import type { customerActivityWorkflow } from './customer-worker-workflow.ts';
 
 const namespace = 'default';
+// Queues and Worker names are counted, not random, because the contract refuses
+// an identifier shaped like a secret.
+let nextSubject = 1;
 const workflowQueue = 'conformance-workflows';
 const serverExecutable = process.env.TEMPORAL_SERVER_EXECUTABLE!;
 const archive = process.env.SEMPITERNAL_WEB_ARCHIVE!;
@@ -163,8 +166,9 @@ function createSubject(
   faults: ConformanceReceiverFaults,
   started: Started[],
 ) {
-  const taskQueue = `conformance-activities-${randomUUID()}`;
-  const workerId = `conformance-worker-${randomUUID()}`;
+  const number = nextSubject++;
+  const taskQueue = `conformance-activities-${number}`;
+  const workerId = `conformance-worker-${number}`;
   const counted: WorkerConformanceEnvironment = {
     ...environment,
     adapterFor(installationId) {
@@ -421,7 +425,7 @@ async function startInstallation(
     connections,
     localPermission: () => adapter?.localPermission() ?? 'disabled',
   });
-  const taskQueue = `activities-${installationId}-${randomUUID()}`;
+  const taskQueue = `activities-${installationId}`;
   adapter = createTemporalWorkerAdapter({
     connection: host.native,
     namespace,
