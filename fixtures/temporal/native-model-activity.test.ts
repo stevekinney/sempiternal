@@ -5,7 +5,7 @@ import { cp, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import { inspect } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -95,7 +95,11 @@ test(
           import.meta.url,
         ),
         staged,
-        { recursive: true },
+        {
+          recursive: true,
+          // The direct example runs without the opt-in mediated one.
+          filter: (source) => !basename(source).startsWith('mediated'),
+        },
       );
       await writeFile(
         join(staged, 'package.json'),

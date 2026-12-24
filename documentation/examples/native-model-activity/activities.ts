@@ -10,6 +10,7 @@ import {
   createNativeSemanticProducer,
   nativeSemanticModelDispatchIdentity,
   type SemanticEvent,
+  type SemanticEventV2,
 } from 'sempiternal-web/server';
 
 type ModelAccount = { endpoint: string; secretRef: string };
@@ -18,12 +19,24 @@ export function createModelActivities(options: {
   accounts: ReadonlyMap<string, ModelAccount>;
   resolveKey(secretRef: string): string | undefined;
   acceptObservation?(event: SemanticEvent): boolean;
+  /** For a receiver that reads revision 2, which states what boundary the call met. */
+  acceptRevisionTwo?(event: SemanticEventV2): boolean;
 }) {
   const producer = createNativeSemanticProducer(
     options.acceptObservation
       ? { capture: 'metadata', accept: options.acceptObservation }
       : undefined,
   );
+  const { acceptRevisionTwo } = options;
+  const revisionTwo = acceptRevisionTwo
+    ? createNativeSemanticProducer({
+        capture: 'metadata',
+        receiverVersions: [2],
+        accept: (event) => acceptRevisionTwo(event as SemanticEventV2),
+        onDowngrade() {},
+        onLoss() {},
+      })
+    : undefined;
 
   return {
     async invokeModel(
@@ -64,12 +77,13 @@ export function createModelActivities(options: {
       if (cancellation.aborted)
         throw new CancelledFailure('Model Activity canceled.');
       const timeout = AbortSignal.timeout(5_000);
-      const dispatch = options.acceptObservation
-        ? nativeSemanticModelDispatchIdentity('local-demo', activityInfo(), {
-            callKey: operationId,
-            dispatchKey: randomUUID(),
-          })
-        : undefined;
+      const dispatch =
+        options.acceptObservation || acceptRevisionTwo
+          ? nativeSemanticModelDispatchIdentity('local-demo', activityInfo(), {
+              callKey: operationId,
+              dispatchKey: randomUUID(),
+            })
+          : undefined;
 
       heartbeat();
       const heartbeatTimer = setInterval(() => heartbeat(), 250);
@@ -94,14 +108,32 @@ export function createModelActivities(options: {
           throw new Error('Invalid fixture response.');
         }
         if (dispatch) {
-          producer.observe({
+          const event = {
             kind: 'model',
             identity: dispatch.identity,
             observationId: dispatch.dispatchId,
+          } as const;
+          const observation = {
+            provider: 'loopback',
+            model: 'fixture-model',
+            outcome: 'succeeded',
+          } as const;
+          producer.observe({ ...event, observation });
+          // No gateway claim: this Activity called the provider with its own key.
+          const unknown = { source: 'unknown' } as const;
+          revisionTwo?.observe({
+            ...event,
             observation: {
-              provider: 'loopback',
-              model: 'fixture-model',
-              outcome: 'succeeded',
+              ...observation,
+              billing: 'api-key',
+              purpose: 'model-inference',
+              senderClaim: { runtime: 'customer-managed' },
+              usage: {
+                inputTokens: unknown,
+                outputTokens: unknown,
+                cachedInputTokens: unknown,
+                reasoningTokens: unknown,
+              },
             },
           });
         }
