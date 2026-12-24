@@ -97,8 +97,9 @@ test(
         staged,
         {
           recursive: true,
-          // The direct example runs without the opt-in mediated one.
-          filter: (source) => !basename(source).startsWith('mediated'),
+          // The direct example runs without the opt-in mediated and plan ones.
+          filter: (source) =>
+            !/^(mediated|subscription)/.test(basename(source)),
         },
       );
       await writeFile(

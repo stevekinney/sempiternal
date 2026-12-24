@@ -35,6 +35,8 @@
   },
   "devDependencies": {
     "@lostgradient/backchannel": "0.5.0",
+    "@lostgradient/chatgpt-sign-in": "0.1.0",
+    "@lostgradient/model-connections": "0.1.0",
     "@types/node": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:"

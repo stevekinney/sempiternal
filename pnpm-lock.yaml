@@ -620,6 +620,12 @@ importers:
       '@lostgradient/backchannel':
         specifier: 0.5.0
         version: 0.5.0(zod@4.6.7)
+      '@lostgradient/chatgpt-sign-in':
+        specifier: 0.1.0
+        version: 0.1.0
+      '@lostgradient/model-connections':
+        specifier: 0.1.0
+        version: 0.1.0
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -1244,6 +1250,10 @@ packages:
     peerDependencies:
       zod: ^4.6.6
 
+  '@lostgradient/chatgpt-sign-in@0.1.0':
+    resolution: {integrity: sha512-gEMMMMTYjvu2aTswEuYnlspgumeJ3IrUdJilJHgiB4nobBUKxgqjyanaNTfrWaXTdIpWQ7StyIL1rcg+sj09tg==}
+    engines: {bun: '>=1.4.0', node: '>=22'}
+
   '@lostgradient/cinder@0.32.2':
     resolution: {integrity: sha512-Db4VsfVlQXmotvadrXUKCCeohxwdkTEDyIBFJ/FiiBMAxYjROzfsv1kd39XOAhIoMrn7sMKr6czLIUJDASNePg==}
     peerDependencies:
@@ -1269,6 +1279,10 @@ packages:
 
   '@lostgradient/markdown@0.8.0':
     resolution: {integrity: sha512-D94EdWEKOpU+1wrAZ5kMdTOHdhBFZdDzBXFtVeKVTbccNsxpzU8aYQ1is2uRAmePr9BmVTAjkdt/mhOl+xj7Vw==}
+
+  '@lostgradient/model-connections@0.1.0':
+    resolution: {integrity: sha512-xnD7HozzNIEthFYtAkHg+D1SgNnOM4IR37Tgm2eXifj1CuROBbbXbzyKw2Ibj+6UW0BCnoGpHkFXArOFOxiovg==}
+    engines: {bun: '>=1.4.0', node: '>=22.3'}
 
   '@lostgradient/storage@0.1.0':
     resolution: {integrity: sha512-MboU64wUdUxgxmqP2kiubpw2W4tqIjpSlPS6s5jJamAtckJrunpexUb7kJ/6RZ4D4F8emzKWeoJvgCSvjpp7DA==}
@@ -4159,6 +4173,8 @@ snapshots:
       '@lostgradient/credentials': 0.3.0
       zod: 4.6.7
 
+  '@lostgradient/chatgpt-sign-in@0.1.0': {}
+
   '@lostgradient/cinder@0.32.2(supports-color@8.1.1)(svelte@5.58.0)':
     dependencies:
       '@codemirror/autocomplete': 6.20.3
@@ -4231,6 +4247,8 @@ snapshots:
       unist-util-visit: 5.2.0
     transitivePeerDependencies:
       - supports-color
+
+  '@lostgradient/model-connections@0.1.0': {}
 
   '@lostgradient/storage@0.1.0': {}
 
