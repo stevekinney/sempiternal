@@ -227,15 +227,24 @@ The connection comes from `createOpenAIResponsesConnection` in `@lostgradient/op
 
 ### Where it differs from the plan example
 
-The Activity returns Operative's agent run ID, because Operative does not expose the provider's response ID. Do not use it to look a response up at the provider. Failures carry the same types and fixed text, and no Operative error is rethrown, because one can hold model text. Operative decides what a provider response means, so some of the [outcomes](#outcomes) differ:
+The Activity returns Operative's agent run ID, because Operative does not expose the provider's response ID. Do not use it to look a response up at the provider. Failures carry the same types and fixed text, and no Operative error is rethrown, because one can hold model text. Operative decides what a provider response means, so some of the [outcomes](#outcomes) differ. Below, a plan code is one of the error codes Operative knows for plan usage: `subscription_sharing_usage_limit_exceeded` (the quota code), `subscription_sharing_usage_unavailable`, `subscription_sharing_user_unavailable`, `subscription_sharing_user_not_eligible`, `subscription_sharing_unsupported_capability`, `subscription_sharing_route_not_supported`, `subscription_sharing_invalid_user`, `chatpass_v2_scope_not_authorized` and `chatpass_v2_invalid_authorization_context`. Any other code counts as none. The reason in `details` can differ where the type does not.
 
 | Provider response | Plan example | Operative example |
 | --- | --- | --- |
-| HTTP 403 without a plan error code | `ModelRequestFailed`, failed | `ModelReauthorizationRequired`, paused: Operative treats it as needing a new sign-in |
-| HTTP 429 without the quota code | `ModelRequestFailed`, failed | `ModelQuotaExhausted`, paused |
+| HTTP 403 without a plan code | `ModelRequestFailed`, failed | `ModelReauthorizationRequired`, paused |
+| HTTP 429 without a plan code | `ModelRequestFailed`, failed | `ModelQuotaExhausted`, paused |
+| Any other error status without a plan code, except 401 and 500 or above, such as 400, 404 or 422 | `ModelRequestFailed`, failed | `ModelOutcomeUnknown`, failed, although the provider answered |
+| HTTP error with a `chatpass_v2_` plan code | `ModelReauthorizationRequired`, paused, for HTTP 401, and otherwise `ModelRequestFailed`, failed | `ModelReauthorizationRequired`, paused |
+| HTTP error with the quota code | `ModelQuotaExhausted`, paused, for HTTP 429, `ModelReauthorizationRequired`, paused, for HTTP 401, and otherwise `ModelRequestFailed`, failed | `ModelQuotaExhausted`, paused |
+| HTTP 401 with any other plan code | `ModelReauthorizationRequired`, paused | `ModelRequestFailed`, failed |
+| A streamed `error` event with a `chatpass_v2_` plan code | `ModelRequestFailed`, failed | `ModelReauthorizationRequired`, paused |
+| A streamed `error` event without a plan code, or a `response.failed` with any code but the quota code and `subscription_sharing_usage_unavailable` | `ModelRequestFailed`, failed | `ModelOutcomeUnknown`, failed |
 | The quota code in an incomplete response | `ModelQuotaExhausted`, paused | `ModelOutcomeUnknown`, failed |
-| A streamed `error` event or `response.failed` with no plan code, or an incomplete response with no reason | `ModelRequestFailed`, failed | `ModelOutcomeUnknown`, failed |
 | An incomplete response for an output limit or a content filter | `ModelRequestFailed`, failed, and the selection is spent | `ModelRequestFailed`, failed, and the selection is not spent |
-| The model declines to answer | Succeeds | `ModelRequestFailed`, failed, and the selection is not spent |
+| An incomplete response for any other reason, or none | `ModelRequestFailed`, failed | `ModelOutcomeUnknown`, failed |
+| The model declines to answer, or calls a tool with arguments that do not parse | Succeeds | `ModelRequestFailed`, failed, and the selection is not spent |
+| A completed response with a tool call that has no `call_id`, or an output item Operative does not support, such as a `web_search_call` | Succeeds | `ModelOutcomeUnknown`, failed |
 
-The plan example's 1,000,000 byte limit and `resp_` ID check do not apply. If the host's state changes between Operative's two admissions, nothing is sent and no event is emitted, but the failure is recorded: the selection is spent, and the Workflow reports the recorded code, not the reason's own name. For example, a permission suspended in that window fails the Workflow with `ModelRequestFailed` instead of pausing it. The 20-second request abort and cancellation behave as in the plan example: a call canceled in flight spends the selection.
+As in the plan example, `ModelOutcomeUnknown` commits no event. The plan example's 1,000,000 byte limit and `resp_` ID check do not apply.
+
+If the host's state changes between Operative's two admissions, nothing is sent and no event is emitted. The Workflow gets the same type and reason as for a change before the first, so a permission suspended in that window pauses it. Unlike there, Operative records a failure, so the selection is spent, and other references made before then are refused. The 20-second request abort and cancellation behave as in the plan example: a call canceled in flight spends the selection.

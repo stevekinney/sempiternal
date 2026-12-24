@@ -125,9 +125,23 @@ export function createOperativeSubscriptionActivities(options: {
       };
       cancellation.addEventListener('abort', abandon);
 
+      // Operative records a denial by the second admission as a provider failure and drops its
+      // reason, so the reason is kept here.
+      let denial: AdmissionReason | 'admitted' | 'provider-failure' | undefined;
+
       // Operative admits the call, and admits it again just before each request.
       const provider = createOpenAIResponsesConnection({
-        admission: connection.admission,
+        admission: {
+          ...connection.admission,
+          async admit(supplied, request) {
+            const admitted = await connection.admission.admit(
+              supplied,
+              request,
+            );
+            if (!admitted.ok) denial = admitted.record.reason;
+            return admitted;
+          },
+        },
         // The reference's revision replaces the stored one, so admission judges whether it is stale.
         connection: { ...descriptor, revision: reference.revision },
         request: {
@@ -185,6 +199,8 @@ export function createOperativeSubscriptionActivities(options: {
         throwIfCanceled();
         // The provider exposes no response ID, so this is the agent run's ID.
         if (completed) return run.id;
+        // A change between the two admissions fails as the same change before them does.
+        if (denial) throw await admissionFailure(connection, denial);
         if (refusal?.failure) throw dispatchFailure(refusal.failure);
         if (refusal) {
           throw await admissionFailure(
