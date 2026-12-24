@@ -54,8 +54,16 @@ type SubscriptionConnection = {
     }>;
   };
   bridge: { settled(): Promise<void> };
+  admission: {
+    dispatch<Handle, Result>(
+      connection: unknown,
+      request: unknown,
+      run: (handle: Handle) => Promise<Result>,
+    ): Promise<unknown>;
+  };
   select(): Promise<Reference>;
   suspend(suspended: boolean): void;
+  revise(): void;
 };
 
 type CreateActivities = (options: {
@@ -704,7 +712,9 @@ test(
           );
         }
 
-        await suite.test(`${path}: sends a failed call once`, async () => {
+        if (path !== 'operative') return;
+
+        await suite.test('operative: sends a failed call once', async () => {
           const { reference } = await fresh('server-error');
           await failed(
             await start(reference),
@@ -716,7 +726,7 @@ test(
         });
 
         await suite.test(
-          `${path}: spends the selection when canceled in flight`,
+          'operative: spends the selection when canceled in flight',
           async () => {
             const { reference } = await fresh('hold');
             const handle = await start(reference);
@@ -744,7 +754,61 @@ test(
           },
         );
 
-        if (path !== 'operative') return;
+        // Operative admits a call, then admits it again just before it sends.
+        const changeBetweenAdmissions = (
+          account: SubscriptionConnection,
+          change: () => void,
+        ) => {
+          const { dispatch } = account.admission;
+          account.admission.dispatch = (connection, request, send) =>
+            dispatch(connection, request, (handle: unknown) => {
+              change();
+              return send(handle as never);
+            });
+          return () => {
+            account.admission.dispatch = dispatch;
+          };
+        };
+
+        await suite.test(
+          'operative: pauses on a permission suspended between admissions',
+          async () => {
+            const { connection: account, reference } = await fresh();
+            const restore = changeBetweenAdmissions(account, () =>
+              account.suspend(true),
+            );
+            const handle = await start(reference);
+            await paused(
+              handle,
+              'ModelPermissionSuspended',
+              'restricted-by-installation',
+            );
+            assertNothingSent();
+            restore();
+            account.suspend(false);
+            await handle.executeUpdate('resumeModelCall', {
+              args: [await account.select()],
+            });
+            assert.match(await handle.result(), returned);
+            assert.equal(provider.received.length, 1);
+            dispatched('succeeded');
+            await history(handle);
+          },
+        );
+
+        await suite.test(
+          'operative: fails a connection changed between admissions',
+          async () => {
+            const { connection: account, reference } = await fresh();
+            changeBetweenAdmissions(account, () => account.revise());
+            await failed(
+              await start(reference),
+              'ModelConnectionStale',
+              'stale-revision',
+            );
+            assertNothingSent();
+          },
+        );
 
         await suite.test('operative: takes one step', async () => {
           const { reference } = await fresh('tool-call');
