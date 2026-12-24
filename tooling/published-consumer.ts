@@ -1,0 +1,44 @@
+/** The checks `test-packed-customer-worker.ts` makes on a release installed from npm. */
+import assert from 'node:assert/strict';
+import { parseArgs } from 'node:util';
+
+/** The exact version `--published` names, or nothing when the option is absent. */
+export function publishedVersion(arguments_: string[]) {
+  const { published } = parseArgs({
+    args: arguments_,
+    options: { published: { type: 'string' } },
+  }).values;
+  if (published !== undefined)
+    assert.match(
+      published,
+      /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/,
+      '--published takes an exact version',
+    );
+  return published;
+}
+
+/** Fail unless the pnpm lockfile records `integrity` for this exact release. */
+export function assertLockedIntegrity(
+  lockfile: string,
+  name: string,
+  version: string,
+  integrity: string,
+) {
+  const lines = lockfile.split('\n');
+  const key = `${name}@${version}`;
+  const locked = lines.flatMap((line, index) => {
+    if (line !== `  ${key}:` && line !== `  '${key}':`) return [];
+    const resolution = /^ {4}resolution: \{integrity: ([^,}]+)/.exec(
+      lines[index + 1] ?? '',
+    );
+    return resolution ? [String(resolution[1])] : [];
+  });
+  assert.ok(locked.length, `no lockfile integrity for ${key}`);
+  assert.deepEqual(locked, [integrity], `lockfile integrity of ${key}`);
+}
+
+/** Fail if the consumer could have taken anything from a checkout or a file. */
+export function assertRegistryOnly(manifest: string, lockfile: string) {
+  for (const text of [manifest, lockfile])
+    assert.doesNotMatch(text, /\b(file|link|workspace):/);
+}

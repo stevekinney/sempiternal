@@ -6,8 +6,8 @@ import toolchain from './toolchain.json' with { type: 'json' };
 
 /** The newest release without revision 2. Code written for it must keep working. */
 export const baselineVersion = '0.2.4';
-const registry = 'https://registry.npmjs.org/';
-const releasePackages = [
+export const registry = 'https://registry.npmjs.org/';
+export const releasePackages = [
   'sempiternal-web',
   'temporal-server-linux-x64',
   'temporal-server-linux-arm64',
