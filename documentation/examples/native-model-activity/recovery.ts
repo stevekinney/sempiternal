@@ -29,18 +29,14 @@ export type ReceiptClaim =
   /** This owner may send, once. */
   | Readonly<{ status: 'claimed' }>
   /** Another attempt claimed it and has not settled it. */
-  | Readonly<{ status: 'held'; owner: string; attemptNumber: number }>
+  | Readonly<{ status: 'held'; owner: string }>
   | Readonly<{ status: 'completed'; receipt: string }>
   /** `superseded`: a retry check closed this operation before it claimed. */
   | Readonly<{ status: 'uncertain' | 'conflict' | 'superseded' }>;
 
 export type ReceiptStore = Disposable &
   Readonly<{
-    claim(
-      identity: ReceiptIdentity,
-      owner: string,
-      attemptNumber: number,
-    ): ReceiptClaim;
+    claim(identity: ReceiptIdentity, owner: string): ReceiptClaim;
     /** `claimed` to `completed`, only while `owner` still holds the claim. */
     complete(operationId: string, owner: string, receipt: string): boolean;
     /** `claimed` to `uncertain`, only while `owner` still holds the claim. */
@@ -74,7 +70,6 @@ export function openReceiptStore(path: string): ReceiptStore {
       identity TEXT NOT NULL,
       state TEXT NOT NULL CHECK (state IN ('claimed', 'completed', 'uncertain')),
       owner TEXT NOT NULL,
-      attempt INTEGER NOT NULL,
       receipt TEXT
     ) STRICT;
     CREATE TABLE IF NOT EXISTS superseded (
@@ -82,12 +77,12 @@ export function openReceiptStore(path: string): ReceiptStore {
     ) STRICT
   `);
   const insert = database.prepare(`
-    INSERT INTO receipts (operation_id, identity, state, owner, attempt)
-    VALUES (?, ?, 'claimed', ?, ?)
+    INSERT INTO receipts (operation_id, identity, state, owner)
+    VALUES (?, ?, 'claimed', ?)
     ON CONFLICT (operation_id) DO NOTHING
   `);
   const select = database.prepare(
-    'SELECT identity, state, owner, attempt, receipt FROM receipts WHERE operation_id = ?',
+    'SELECT identity, state, owner, receipt FROM receipts WHERE operation_id = ?',
   );
   const close = database.prepare(`
     INSERT INTO superseded (operation_id) VALUES (?)
@@ -142,7 +137,7 @@ export function openReceiptStore(path: string): ReceiptStore {
   }
 
   return {
-    claim(identity, owner, attemptNumber) {
+    claim(identity, owner) {
       const { operationId, namespace, scope, activityName } = identity;
       const { connection, inputDigest } = identity;
       // Written field by field, so the same identity always reads the same.
@@ -157,18 +152,14 @@ export function openReceiptStore(path: string): ReceiptStore {
       ]);
       return locked((): ReceiptClaim => {
         if (closed.get(operationId)) return { status: 'superseded' };
-        if (changed(insert.run(operationId, written, owner, attemptNumber)))
+        if (changed(insert.run(operationId, written, owner)))
           return { status: 'claimed' };
         const row = select.get(operationId)!;
         if (row.identity !== written) return { status: 'conflict' };
         if (row.state === 'completed')
           return { status: 'completed', receipt: String(row.receipt) };
         return row.state === 'claimed'
-          ? {
-              status: 'held',
-              owner: String(row.owner),
-              attemptNumber: Number(row.attempt),
-            }
+          ? { status: 'held', owner: String(row.owner) }
           : { status: 'uncertain' };
       });
     },
@@ -209,12 +200,7 @@ export type RecoverableSendOptions<Input, Credential> = Readonly<{
   Rejection: new (options: { retryable: boolean }) => Error;
   /** `currentWorkerAttempt` from `sempiternal-web/server/worker`. */
   currentAttempt():
-    | Readonly<{
-        namespace: string;
-        activityName: string;
-        attemptNumber: number;
-      }>
-    | undefined;
+    Readonly<{ namespace: string; activityName: string }> | undefined;
   /**
    * Make the one request. Throw `Rejection` only when the provider answered
    * that it did not perform it.
@@ -271,7 +257,6 @@ export function createRecoverableSend<
             .digest('hex'),
         },
         owner,
-        attempt.attemptNumber,
       );
     } catch {
       // Nothing was sent, so a later attempt may try.
@@ -280,18 +265,17 @@ export function createRecoverableSend<
 
     /**
      * Settle a claim whose request may have been sent, without sending. With no
-     * receipt the request may still be in flight, so the row is `uncertain`,
-     * unless a newer attempt holds it and may yet store its own.
+     * receipt the request may still be in flight, so the row is `uncertain`.
      */
-    async function recover(holder: string, newer = false) {
+    async function recover(holder: string) {
       let found: string | undefined;
       try {
         found = await lookup?.(request);
       } catch {
         // A lookup that cannot answer is no receipt.
       }
-      if (found !== undefined) store.complete(operationId, holder, found);
-      else if (!newer) store.markUncertain(operationId, holder);
+      if (found === undefined) store.markUncertain(operationId, holder);
+      else store.complete(operationId, holder, found);
       const record = store.read(operationId);
       if (record?.state === 'completed') return record.receipt;
       throw unknownOutcome();
@@ -304,8 +288,7 @@ export function createRecoverableSend<
     // A record for another identity may stand for a request that was sent.
     if (claim.status === 'conflict' || claim.status === 'uncertain')
       throw unknownOutcome();
-    if (claim.status === 'held')
-      return recover(claim.owner, claim.attemptNumber > attempt.attemptNumber);
+    if (claim.status === 'held') return recover(claim.owner);
 
     let receipt: string;
     try {

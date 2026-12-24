@@ -754,13 +754,12 @@ test('a model call survives a lost response and a killed Worker without paying t
             };
             {
               using store = openReceiptStore(storePath);
-              assert.deepEqual(store.claim(identity, 'first', 1), {
+              assert.deepEqual(store.claim(identity, 'first'), {
                 status: 'claimed',
               });
-              assert.deepEqual(store.claim(identity, 'second', 2), {
+              assert.deepEqual(store.claim(identity, 'second'), {
                 status: 'held',
                 owner: 'first',
-                attemptNumber: 1,
               });
               assert.equal(store.release('transitions', 'second'), false);
               assert.equal(
@@ -1168,7 +1167,7 @@ test('a model call survives a lost response and a killed Worker without paying t
           'a Workflow reset while the Activity is pending sends again',
           subtest,
           async (t) => {
-            await using running = await worker();
+            await using _worker = await worker();
             const posts = provider.posts.length;
             const held = provider.holdNext();
             const handle = await start('reset');

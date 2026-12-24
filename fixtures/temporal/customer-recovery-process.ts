@@ -78,7 +78,6 @@ async function claimOnly(operations: readonly string[]) {
             inputDigest: 'digest',
           },
           `process-${process.pid}`,
-          1,
         ).status,
     ),
   });
