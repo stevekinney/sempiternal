@@ -29,7 +29,7 @@ import {
 } from 'sempiternal-web/server/worker';
 import { createInMemoryEnrollment } from './customer-worker-enrollment.ts';
 import type { customerActivityWorkflow } from './customer-worker-workflow.ts';
-import { startTemporalServer, until } from './environment.ts';
+import { startTemporalServer, unlessAbandoned, until } from './environment.ts';
 
 const namespace = 'default';
 const activityQueue = 'authorized-activities';
@@ -212,6 +212,7 @@ test(
     });
 
     await using server = await startTemporalServer([namespace]);
+    context.signal.throwIfAborted();
     const connection = await Connection.connect({ address: server.address });
     const native = await NativeConnection.connect({ address: server.address });
     const client = new Client({ connection, namespace });
@@ -242,13 +243,18 @@ test(
         }),
       });
       const worker = adapter;
+      // An abandoned test must not start a Worker after its cleanup.
+      const startWorker = () => {
+        context.signal.throwIfAborted();
+        return worker.startWorker();
+      };
       const workflows = await Worker.create({
         connection: native,
         namespace,
         taskQueue: workflowQueue,
         workflowBundle,
       });
-      await workflows.runUntil(async () => {
+      const scenarios = async () => {
         const handles: WorkflowHandle[] = [];
         const chains: unknown[] = [];
         async function start(
@@ -307,7 +313,7 @@ test(
             (seen) => seen === count,
           );
 
-        await worker.startWorker();
+        await startWorker();
 
         assert.deepEqual(
           await counted('a valid operation', async () => {
@@ -418,7 +424,7 @@ test(
           await worker.stopWorker();
           const before = verifications.length;
           verifierDown = false;
-          await worker.startWorker();
+          await startWorker();
           assert.equal(await handle.result(), 'charged');
           assert.equal(verifications.length, before + 2);
           assert.ok(verifications.at(-1)!.attemptNumber > 1);
@@ -449,7 +455,7 @@ test(
         );
         // Anything Temporal would still retry has had time to arrive.
         const settled = sends.length;
-        await worker.startWorker();
+        await startWorker();
         await setTimeout(2_000);
         assert.equal(sends.length, settled);
 
@@ -483,7 +489,10 @@ test(
           );
         }
         assert.ok(events.length >= handles.length);
-      });
+      };
+      await workflows.runUntil(() =>
+        unlessAbandoned(context.signal, scenarios),
+      );
     } finally {
       await adapter?.stopWorker();
       await native.close();

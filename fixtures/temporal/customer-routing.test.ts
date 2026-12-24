@@ -32,7 +32,7 @@ import {
   type CustomerOperationRequest,
   type CustomerOperationStart,
 } from 'sempiternal-web/server';
-import { startTemporalServer, until } from './environment.ts';
+import { startTemporalServer, unlessAbandoned, until } from './environment.ts';
 
 const namespace = 'default';
 const otherNamespace = 'other';
@@ -163,8 +163,9 @@ const binding: CustomerOperationBinding = {
 test(
   'registered operations reach only their own Worker and keep their Run',
   { timeout: 180_000 },
-  async () => {
+  async (context) => {
     await using server = await startTemporalServer([namespace, otherNamespace]);
+    context.signal.throwIfAborted();
     const native = await NativeConnection.connect({ address: server.address });
     const direct = await connectTemporal({ address: server.address });
     const proxy = await startProxy(server.address);
@@ -194,13 +195,15 @@ test(
         }),
       ],
     });
-    const context = {
+    const host = {
       principal: 'host-1',
       scope: { connectionId: 'local', authorizationKey: 'session-1' },
       authorize: () => 'allowed' as const,
     };
     const calls = { a: [] as unknown[], b: [] as unknown[] };
     const hold = Promise.withResolvers<void>();
+    // Every Activity Worker, so that cleanup stops the ones the test still has.
+    const stops = new Set<() => Promise<void>>();
     const startWorker = async (
       taskQueue: string,
       charge: (input: { amount: number; hold?: boolean }) => Promise<string>,
@@ -212,10 +215,17 @@ test(
         activities: { charge },
       });
       const running = worker.run();
-      return async () => {
-        worker.shutdown();
-        await running;
-      };
+      let stopped: Promise<void> | undefined;
+      const stop = () =>
+        (stopped ??= (async () => {
+          worker.shutdown();
+          await running;
+        })());
+      stops.add(stop);
+      // The test can be abandoned while the Worker is being created.
+      if (context.signal.aborted) await stop();
+      context.signal.throwIfAborted();
+      return stop;
     };
     const startA = () =>
       startWorker('customer-a', async (input) => {
@@ -240,7 +250,7 @@ test(
       return (result as { receipt: CustomerOperationReceipt }).receipt;
     };
     const start = async (value: CustomerOperationRequest, bound = binding) =>
-      receiptOf(await router.start(value, bound, context));
+      receiptOf(await router.start(value, bound, host));
     const count = (method: string) =>
       proxy.calls.filter((called) => called === method).length;
     const events = async (
@@ -293,11 +303,10 @@ test(
       }),
     });
     let stopA: (() => Promise<void>) | undefined;
-    let stopB: (() => Promise<void>) | undefined;
     try {
-      await workflows.runUntil(async () => {
+      const scenarios = async () => {
         stopA = await startA();
-        stopB = await startWorker('customer-b', async (input) => {
+        await startWorker('customer-b', async (input) => {
           calls.b.push(input);
           return 'charged-b';
         });
@@ -308,13 +317,13 @@ test(
         const receipt = await start(first);
         assert.equal(receipt.workflowId, workflowId);
         assert.deepEqual(
-          await router.wait(receipt, context),
+          await router.wait(receipt, host),
           completed('charged-a'),
         );
         assert.deepEqual([calls.a.length, calls.b.length], [1, 0]);
         // B is polling its own queue, so its zero above means something.
         assert.deepEqual(
-          await router.wait(await start(request('charge-b')), context),
+          await router.wait(await start(request('charge-b')), host),
           completed('charged-b'),
         );
         assert.deepEqual([calls.a.length, calls.b.length], [1, 1]);
@@ -327,7 +336,7 @@ test(
           { ...first, activityTaskQueue: 'customer-b' },
         ])
           await assert.rejects(
-            router.start(unknown, binding, context),
+            router.start(unknown, binding, host),
             (error) => !inspect(error).includes(canary),
           );
         assert.equal(count('StartWorkflowExecution'), starts);
@@ -337,7 +346,7 @@ test(
           [first, { ...binding, grantRevision: 'grant-2' }],
           [{ ...first, version: 2 }, binding],
         ] as const) {
-          const result = await router.start(changed, bound, context);
+          const result = await router.start(changed, bound, host);
           assert.deepEqual(result, { status: 'conflict' });
         }
         assert.equal(await latestRun(receipt.workflowId), receipt.runId);
@@ -350,7 +359,7 @@ test(
           start(repeated),
         ]);
         assert.deepEqual(one, two);
-        await router.wait(one, context);
+        await router.wait(one, host);
         assert.deepEqual(await start(repeated), one);
         assert.equal(await latestRun(one.workflowId), one.runId);
         assert.equal(calls.a.length, 2);
@@ -360,7 +369,7 @@ test(
         const lost = await start(request('charge'));
         assert.deepEqual(proxy.withheld, [lost.runId]);
         assert.equal(count('DescribeWorkflowExecution'), describes + 1);
-        await router.wait(lost, context);
+        await router.wait(lost, host);
         assert.equal(calls.a.length, 3);
 
         // Cancelling a running Run reaches that Run.
@@ -372,10 +381,10 @@ test(
           async () => calls.a.length,
           (length) => length === 4,
         );
-        assert.deepEqual(await router.cancel(held, context), {
+        assert.deepEqual(await router.cancel(held, host), {
           status: 'requested',
         });
-        assert.deepEqual(await router.wait(held, context), {
+        assert.deepEqual(await router.wait(held, host), {
           status: 'canceled',
         });
         assert.ok(
@@ -404,7 +413,7 @@ test(
           ),
         );
         assert.notEqual(successor, receipt.runId);
-        assert.deepEqual(await router.cancel(receipt, context), {
+        assert.deepEqual(await router.cancel(receipt, host), {
           status: 'requested',
         });
         for (const [runId, space] of [
@@ -417,35 +426,34 @@ test(
             ),
           );
         assert.deepEqual(
-          await router.wait(receipt, context),
+          await router.wait(receipt, host),
           completed('charged-a'),
         );
         // Something else now holds the ID, so the first Run cannot be named.
-        assert.deepEqual(await router.start(first, binding, context), {
+        assert.deepEqual(await router.start(first, binding, host), {
           status: 'unresolved',
         });
 
         // A Workflow that moved to a later Run settles nothing.
         const moving = request('continued');
         const moved = await start(moving);
-        assert.deepEqual(await router.wait(moved, context), {
+        assert.deepEqual(await router.wait(moved, host), {
           status: 'unresolved',
         });
-        assert.deepEqual(await router.start(moving, binding, context), {
+        assert.deepEqual(await router.start(moving, binding, host), {
           status: 'unresolved',
         });
 
         // AC3: with A stopped the operation is unavailable, and stays so.
         await stopA!();
-        stopA = undefined;
         const before = calls.a.length;
         const offline = request('charge-offline');
         const unclaimed = await start(offline);
         assert.deepEqual(
-          await router.wait(unclaimed, context, { timeoutMs: 500 }),
+          await router.wait(unclaimed, host, { timeoutMs: 500 }),
           { status: 'pending' },
         );
-        const unavailable = await router.wait(unclaimed, context);
+        const unavailable = await router.wait(unclaimed, host);
         assert.deepEqual(unavailable, { status: 'unavailable' });
         const history = await events(unclaimed.workflowId, unclaimed.runId);
         const scheduled = history.find(
@@ -460,10 +468,10 @@ test(
         );
         assert.equal(calls.b.length, 1);
         stopA = await startA();
-        await router.wait(await start(request('charge')), context);
+        await router.wait(await start(request('charge')), host);
         assert.equal(calls.a.length, before + 1);
         assert.equal(calls.b.length, 1);
-        assert.deepEqual(await router.wait(unclaimed, context), {
+        assert.deepEqual(await router.wait(unclaimed, host), {
           status: 'unavailable',
         });
 
@@ -497,7 +505,7 @@ test(
           (seen) => seen > 0,
         );
         await stopOnce();
-        const lapsed = await router.wait(retried, context);
+        const lapsed = await router.wait(retried, host);
         assert.deepEqual(lapsed, { status: 'unavailable' });
         assert.equal(attempts, 1);
 
@@ -534,11 +542,13 @@ test(
             },
           }),
         );
-      });
+      };
+      await workflows.runUntil(() =>
+        unlessAbandoned(context.signal, scenarios),
+      );
     } finally {
       hold.resolve();
-      await stopA?.();
-      await stopB?.();
+      for (const stop of stops) await stop();
       await routed.close();
       await direct.close();
       proxy.close();
