@@ -830,27 +830,35 @@ test('a model call survives a lost response and a killed Worker without paying t
           },
         );
 
+        // A stale attempt, or attempt numbers restarted by an Activity reset.
         await context.test(
-          'an attempt older than the claim leaves it to settle',
+          'an attempt that finds another claim marks it uncertain',
           subtest,
           async () => {
-            const answer = Promise.withResolvers<string>();
-            const live = direct('stale', {
-              attemptNumber: 2,
-              send: () => answer.promise,
-            });
-            for (const lookup of [undefined, async () => undefined])
+            for (const [operationId, attemptNumber, lookup] of [
+              ['stale', 1, undefined],
+              ['stale-unfound', 1, async () => undefined],
+              ['newer', 3, undefined],
+            ] as const) {
+              const answer = Promise.withResolvers<string>();
+              const live = direct(operationId, {
+                attemptNumber: 2,
+                send: () => answer.promise,
+              });
               await assert.rejects(
-                direct('stale', {
-                  attemptNumber: 1,
+                direct(operationId, {
+                  attemptNumber,
                   send: counted,
                   ...(lookup && { lookup }),
                 }),
                 outcomeUnknown,
               );
-            assert.equal(state('stale'), 'claimed');
-            answer.resolve('receipt-live');
-            assert.equal(await live, 'receipt-live');
+              assert.equal(state(operationId), 'uncertain');
+              // The holder's receipt arrives after the row was settled.
+              answer.resolve('receipt-live');
+              await assert.rejects(live, outcomeUnknown);
+              assert.equal(state(operationId), 'uncertain');
+            }
             assert.equal(sends, 0);
           },
         );
@@ -1153,6 +1161,55 @@ test('a model call survives a lost response and a killed Worker without paying t
               [operationId],
             );
             assert.deepEqual(row(uncertain.operationId), before);
+          },
+        );
+
+        await context.test(
+          'a Workflow reset while the Activity is pending sends again',
+          subtest,
+          async (t) => {
+            await using running = await worker();
+            const posts = provider.posts.length;
+            const held = provider.holdNext();
+            const handle = await start('reset');
+            await held.received;
+            // A Workflow Task that completes after the Activity was scheduled.
+            await handle.signal('wake');
+            const { events } = await until(
+              'a Workflow Task after the Activity was scheduled',
+              () => handle.fetchHistory(),
+              (history) => {
+                const scheduled = history.events!.findIndex(
+                  (event) => event.activityTaskScheduledEventAttributes,
+                );
+                return history
+                  .events!.slice(scheduled)
+                  .some((event) => event.workflowTaskCompletedEventAttributes);
+              },
+            );
+            const { runId } =
+              await connection.workflowService.resetWorkflowExecution({
+                namespace,
+                workflowExecution: {
+                  workflowId: handle.workflowId,
+                  runId: handle.firstExecutionRunId,
+                },
+                workflowTaskFinishEventId: events!.findLast(
+                  (event) => event.workflowTaskCompletedEventAttributes,
+                )!.eventId,
+                requestId: randomUUID(),
+              });
+            const reset = client.workflow.getHandle<
+              typeof customerActivityWorkflow
+            >(handle.workflowId, runId);
+            handles.push(reset);
+            assert.ok('receipt' in (await outcome(reset)));
+            held.release();
+            // The new Run has its own `operationId`, so it finds no record.
+            const keys = provider.posts.slice(posts).map(({ key }) => key);
+            t.diagnostic(`fault="reset while pending" posts=${keys.length}`);
+            assert.equal(keys.length, 2);
+            assert.equal(new Set(keys).size, 2);
           },
         );
 
