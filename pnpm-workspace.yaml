@@ -54,3 +54,5 @@ minimumReleaseAgeExclude:
   - armorer@2.5.0
   - '@lostgradient/cinder@0.32.2'
   - '@lostgradient/backchannel@0.5.0'
+  - '@lostgradient/chatgpt-sign-in@0.1.0'
+  - '@lostgradient/model-connections@0.1.0'

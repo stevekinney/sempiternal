@@ -48,6 +48,8 @@ function installationManifest(
     version: '0.0.0',
     private: true,
     dependencies: {
+      '@lostgradient/chatgpt-sign-in': '0.1.0',
+      '@lostgradient/model-connections': '0.1.0',
       '@temporalio/worker': toolchain.temporalSdk,
       sempiternal: `file:${packages.temporalCli}`,
       'sempiternal-mcp': `file:${packages.temporalMcp}`,
