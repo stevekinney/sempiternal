@@ -121,3 +121,78 @@ The request key is a hash of the account reference, Namespace, Workflow ID, Run 
 ### Gateway enforcement and Worker reports
 
 A gateway enforces a policy because the provider credential stays with it: a request it refuses never reaches the provider. The Worker's event enforces nothing. It is telemetry from the process that made the request, sent after the fact, and it can be wrong, late or missing. The Worker names a gateway in `senderClaim` only after a receipt verifies, and a receiver still reads that name as unverified, because `verifySemanticGatewayClaim` compares it with the identity the receiver authenticated for the event's producer, which is the Worker. Mediation also binds nothing a Worker does outside it: a Worker that holds its own provider key can still call the provider directly.
+
+## Run a native model Activity on a ChatGPT plan
+
+This opt-in example calls OpenAI's Responses API from a native Temporal Activity and bills a person's ChatGPT plan. Sign-in, renewal and account selection stay on a Worker you control. A call that cannot use the plan stops visibly and never moves to a paid key. [`subscription.ts`](examples/native-model-activity/subscription.ts) holds the Activity and its host policy, [`subscription-workflow.ts`](examples/native-model-activity/subscription-workflow.ts) the Workflow, and [`subscription-run.ts`](examples/native-model-activity/subscription-run.ts) a runner.
+
+The issuer and the provider in the runner are **simulated**. The issuer is `createExampleHost` from `@lostgradient/chatgpt-sign-in/testing`, and the provider is a loopback server. No ChatGPT account or live authorization is involved, and there is no live-account mode.
+
+Run these commands in a shell with the Sempiternal checkout open. The two sign-in packages are pinned exactly.
+
+```sh
+source_dir="$PWD/documentation/examples/native-model-activity"
+demo=$(mktemp -d)
+cp "$source_dir"/subscription*.ts "$demo/"
+cd "$demo"
+npm init -y
+npm pkg set type=module
+npm install --ignore-scripts \
+  sempiternal-web@0.2.5 \
+  @lostgradient/chatgpt-sign-in@0.1.0 @lostgradient/model-connections@0.1.0 \
+  @temporalio/activity@1.26.0 @temporalio/client@1.26.0 \
+  @temporalio/worker@1.26.0 @temporalio/workflow@1.26.0
+node subscription-run.ts
+```
+
+It prints one line with the response ID, one plan request and zero metered requests. The Workflow carries only `{ connectionId, revision, selectionId }`, an operation ID and the fixed input. The Worker maps that reference to its stored connection and the person's billing selection, so the account subject, email, client ID, endpoint and tokens never enter History. The example discards the model's output and returns the provider's response ID. The Activity emits revision 2 metadata events only when the host passes `acceptObservation`, a receiver's intake, to `createSubscriptionActivities`. The runner passes none, so following these commands emits no event. With a receiver, the Activity emits a provisional `started` event before the request, then `succeeded` or `failed` under the same observation ID. An unknown outcome commits nothing, and a refusal before the request emits nothing.
+
+### Supported context
+
+OpenAI offers [plan usage in open-source and locally hosted apps](https://developers.openai.com/siwc/token-sharing-open-source). Paid or remotely hosted apps must ask OpenAI first. The pages, read in December 2026, do not say whether an unattended process may use a plan, so the example declares only a user's own installation with a person present. Check OpenAI's terms and its [current overview of Sign in with ChatGPT](https://developers.openai.com/siwc/quickstart) before you rely on anything else. [Sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) asks for the scopes `offline_access resource.invoke chatgpt.tokens.use.direct` with the resource `https://api.openai.com/v1`.
+
+### Outcomes
+
+The Activity has one attempt, with a 30-second start-to-close timeout and a two-second heartbeat timeout. Every failure it reports is a non-retryable `ApplicationFailure` with fixed text, no cause and one fixed reason in `details`.
+
+| Condition | Failure type | Workflow |
+| --- | --- | --- |
+| Signed out, expired login, plan not granted, or HTTP 401 | `ModelReauthorizationRequired` | Paused |
+| Permission suspended by the host | `ModelPermissionSuspended` | Paused |
+| Quota exhausted | `ModelQuotaExhausted` | Paused |
+| The connection changed since the reference was made | `ModelConnectionStale` | Failed |
+| A different account is signed in | `ModelAccountChanged` | Failed |
+| Renewal failed but the account is still signed in | `ModelAuthorizationUnavailable` | Failed |
+| The connection ID is not configured | `UnknownModelAccount` | Failed |
+| An input other than `hello`, or any other refusal before the request | `ModelAdmissionRefused` | Failed |
+| Lost or malformed response | `ModelOutcomeUnknown` | Failed |
+| Any other provider failure, including an incomplete response or a streamed `error` event | `ModelRequestFailed` | Failed |
+
+The reason for a refusal that only the account can explain, such as a signed-out account or an unreadable credential store, is the account's state. A response counts as lost or malformed when it ends without a terminal event, has no usable `resp_` ID, passes 1,000,000 bytes or has not finished when the Activity aborts its request after 20 seconds. Quota is exhausted when an HTTP 429, or a `response.failed`, `response.incomplete` or `error` stream event, states the code `subscription_sharing_usage_limit_exceeded`. A 429 or stream event without it fails as `ModelRequestFailed`.
+
+Any failed request, including one you cancel while it is in flight, spends the selections that existed then, on every connection that shares the ledger. An earlier reference is refused until the person makes a new one. A Worker that dies during a call leaves a Temporal timeout instead of one of these failures: the Workflow fails, and whether the provider received the request is unknown.
+
+### Pause and resume
+
+A paused Workflow stays open and answers the Query `subscriptionCallStatus` with `paused` and the reason. The only way to resume it is the Update `resumeModelCall` with a new reference. Fix the cause first, then record a new selection on the Worker with `select()`, then send the Update:
+
+```ts
+const reference = await connection.select();
+await handle.executeUpdate('resumeModelCall', { args: [reference] });
+```
+
+The Update is refused when the Workflow is not paused, when the reference names another connection, when it is malformed, and when its `selectionId` was already used. The Workflow never looks for another connection or selection on its own.
+
+A connection has one current selection, which serves every Workflow on it. `executeUpdate` returns before the resumed call is admitted, and a call whose reference has been superseded or spent does not pause: its Workflow fails with `ModelAdmissionRefused`, with the reason `selection-mismatch` or `selection-blocked`. So after fixing the cause, call `select()` once and send that one reference to each paused Workflow on the connection, one at a time. Wait until a Workflow completes before you resume the next. If it pauses again, stop, fix the cause and make a new selection. Do not call `select()` while a resumed or newly started call may still be waiting for admission.
+
+Sign in again only while no call is in flight on that connection, and await the bridge's `settled()` before you resume. Version 0.1.0 of the sign-in package has a known race when a renewal overlaps a new sign-in. For the same reason, and because renewal is shared only within one process, one Worker process owns each connection.
+
+### Use a real account
+
+The example keeps everything in memory. A host replaces these before it can use a real account:
+
+- **Issuer transport**: pass `fetch` in place of the simulated issuer's `fetch`.
+- **Loopback listener**: use `startLoopbackListener` from `@lostgradient/chatgpt-sign-in/loopback-listener`, and open the authorization URL in the system browser. Never log that URL.
+- **Credential store**: supply durable, protected storage for tokens and pending sign-ins.
+- **Host policy**: keep the connection, its revision, the selection and the suspension durably, and one generation counter and blocked generation for the principal and workspace, shared by every connection (the example's `createSelectionLedger`). A lost blocked generation readmits a spent selection.
+- **Base URL and model**: point at `https://api.openai.com/v1` and a model your plan offers.

@@ -536,6 +536,41 @@ await withNativeModelExample(
   }
 });
 
+test('packed CLI runs the documented plan Activity on a simulated sign-in', async () => {
+  const sample = mkdtempSync(join(project, 'native-subscription-'));
+  try {
+    for (const file of [
+      'subscription.ts',
+      'subscription-run.ts',
+      'subscription-workflow.ts',
+    ]) {
+      copyFileSync(
+        new URL(
+          `../documentation/examples/native-model-activity/${file}`,
+          import.meta.url,
+        ),
+        join(sample, file),
+      );
+    }
+    writeFileSync(join(sample, 'package.json'), '{"type":"module"}');
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [join(sample, 'subscription-run.ts')],
+      { cwd: sample, timeout: 90_000 },
+    );
+    const answer = JSON.parse(stdout.trim().split('\n').at(-1)!) as {
+      responseId: string;
+      planRequests: number;
+      meteredRequests: number;
+    };
+    assert.match(answer.responseId, /^resp_/);
+    assert.equal(answer.planRequests, 1);
+    assert.equal(answer.meteredRequests, 0);
+  } finally {
+    rmSync(sample, { recursive: true, force: true });
+  }
+});
+
 test('installed CLI without the Worker runtime serves help and the UI health check', async () => {
   assertNoGoOverride();
   assert.throws(() => requireFromProject.resolve('@temporalio/worker'), {
