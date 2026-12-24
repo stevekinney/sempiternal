@@ -213,6 +213,29 @@ The SDK has no event for a lost connection, so a ready Worker asks the service f
 
 Namespace and Task Queue names must satisfy the contract: a run of 40 or more letters, digits, `-`, `_`, `+`, `/` or `=` is treated as a credential and refused. The [customer Worker fixture](../fixtures/temporal/customer-worker.test.ts) runs this adapter with an in-memory receiver against a local server.
 
+### Worker conformance
+
+The [Worker contract](https://www.npmjs.com/package/@lostgradient/backchannel) publishes a conformance kit, `@lostgradient/backchannel/worker-testing`, with 12 scenarios. The kit tests a receiver against its own fake engine, so a plain run says nothing about Temporal. `pnpm test:customer-worker` runs it bridged instead: it installs the packed `sempiternal-web` archive outside the workspace, and each dispatch the receiver accepts starts a Workflow whose Activity the packed adapter polls. That Activity calls the kit's `start`. The [test](../fixtures/temporal/customer-worker-conformance.test.ts) and its [receiver double](../fixtures/temporal/customer-conformance-receiver.ts) run nightly against release 0.5.0 of the contract.
+
+Read the result with that split in mind. Pairing, resume and registration ownership come from the receiver double: the adapter has no pairing and never resumes a generation. A pass does not show that the receiver you write has them. The kit also registers and reports heartbeats itself, so the adapter enrolls in a second in-memory receiver, and a kit-side revocation revokes that grant too. The adapter's own enrollment is covered by the [customer Worker test](../fixtures/temporal/customer-worker.test.ts).
+
+| Scenario | The adapter performs | The receiver performs | How Temporal differs |
+| --- | --- | --- | --- |
+| `pairing-once` | The one accepted dispatch. | Pairing, and refusal of a repeated claim or start. | Temporal has no pairing. |
+| `simultaneous-claims` | The winner's dispatch. | One admitted identity, and refusal of the other's status read and registration. | Temporal has no pairing. |
+| `session-replacement` | The current generation's dispatch. Its own session stops when the receiver supersedes it. | Supersession, and refusal of old heartbeats and old-generation dispatch. | A Temporal Task carries no generation, so refuse an old one before you schedule. |
+| `stale-heartbeat` | The dispatch after the late heartbeat. | Refusal of replayed and reordered heartbeats, and of dispatch past the freshness window. | An adapter whose own record goes stale stops. It needs a restart, not a late heartbeat. |
+| `lost-response` | The current generation's dispatch. | The committed claim, a new generation for a repeated registration and refusal of a retransmitted heartbeat. | The adapter never reuses a heartbeat sequence. |
+| `transient-disconnection` | The dispatch after the resume. | Resume, keeping the generation and sequence. | The adapter never sends `resumeGeneration`. |
+| `exact-reconnection-identity` | The dispatch after the exact resume. | Resume for only the same Worker echoing the live generation. | The adapter never sends `resumeGeneration`, so a restart takes a new generation. |
+| `engine-refuses-admission` | The later, admitted dispatch. | Asking the engine before it schedules anything. Here the kit's engine answers. | A refusal by the adapter's own admission is a retryable `WorkerAdmissionRefused` failure, which Temporal redelivers under the retry policy. |
+| `revocation-during-admission` | Nothing: no dispatch reaches it. | Reading authority again after admission, and refusal of dispatch, registration and heartbeat. | The adapter also reads authority again before each Activity starts. |
+| `revocation-during-execution` | The running attempt's `currentAuthority()` refuses, and the adapter stops taking tasks. | The revocation, and refusal of the next heartbeat. | Revocation does not cancel the running Activity at once. It has to ask. |
+| `cross-principal-refusal` | The owner's dispatch, under the principal in its options. | Registration, heartbeat and revocation ownership, and refusal of a foreign principal or scope before it schedules. | A Task carries no principal the adapter trusts. Without the receiver's check, foreign work runs. |
+| `redaction` | It runs the failing Activity and records the failure that Activity throws. | Refusal of malformed and secret-shaped input, and summaries without credential handles. | The adapter passes an Activity's own error through to History, so your Activity must replace it. |
+
+Two controls switch off one receiver check each, registration ownership and the dispatch principal, and require `cross-principal-refusal` to fail. The same file also shows that an operation bound to one installation is refused on another's queue before any credential lookup, and that a server restart after a provider accepts a request leads to no second request.
+
 ## Route operations to customer Workers
 
 `createCustomerOperationRouter` from `sempiternal-web/server` starts an operation the host has registered, on the Task Queues that registration names, and waits for or cancels that exact Run. It runs over an installed `OperationExecutor`, so your `RequestContext` authorizes each call, and it loads without `@temporalio/worker`.
