@@ -119,6 +119,7 @@ type Behavior =
   | 'oversized'
   | 'unusable-id'
   | 'incomplete'
+  | 'quota-incomplete'
   | 'lose-response'
   | 'malformed'
   | 'hold';
@@ -244,6 +245,14 @@ async function startProvider(output: string, meteredKey: string) {
         return events(response, {
           type: 'response.incomplete',
           response: { id: 'resp_incomplete' },
+        });
+      case 'quota-incomplete':
+        return events(response, {
+          type: 'response.incomplete',
+          response: {
+            id: 'resp_incomplete',
+            error: { code: quotaCode, message: output },
+          },
         });
       case 'lose-response':
         return response.destroy();
@@ -951,6 +960,7 @@ test(
         'quota-status',
         'quota-stream',
         'quota-error-event',
+        'quota-incomplete',
       ] as const) {
         await suite.test(
           `pauses on ${behavior} and resumes with a new selection`,

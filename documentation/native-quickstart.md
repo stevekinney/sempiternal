@@ -168,7 +168,7 @@ The Activity has one attempt. Every failure it reports is a non-retryable `Appli
 | Lost or malformed response | `ModelOutcomeUnknown` | Failed |
 | Any other provider failure, including an incomplete response or a streamed `error` event | `ModelRequestFailed` | Failed |
 
-The reason for a refusal that only the account can explain, such as a signed-out account or an unreadable credential store, is the account's state. A response counts as lost or malformed when it ends without a terminal event, has no usable `resp_` ID or passes 1,000,000 bytes.
+The reason for a refusal that only the account can explain, such as a signed-out account or an unreadable credential store, is the account's state. A response counts as lost or malformed when it ends without a terminal event, has no usable `resp_` ID or passes 1,000,000 bytes. Quota exhaustion is recognized from an HTTP 429, and from a `response.failed`, `response.incomplete` or `error` stream event that states the quota code.
 
 Any failed request, including one you cancel while it is in flight, spends the selections that existed then, on every connection that shares the ledger. An earlier reference is refused until the person makes a new one. A Worker that dies during a call leaves a Temporal timeout instead of one of these failures: the Workflow fails, and whether the provider received the request is unknown.
 
