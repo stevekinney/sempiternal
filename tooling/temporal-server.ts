@@ -47,7 +47,7 @@ export function toolkitExecutable() {
 /**
  * Run a shell command with one built server in `TEMPORAL_NATIVE_EXECUTABLE`, so
  * no test spends its time limit on the build. The build is removed when this
- * process exits, so no interrupt may remove it while the command can still use it.
+ * process exits, so this waits for the command.
  */
 async function runWithExecutable(command: string) {
   const executable =
@@ -57,18 +57,11 @@ async function runWithExecutable(command: string) {
     stdio: 'inherit',
     env: { ...process.env, TEMPORAL_NATIVE_EXECUTABLE: executable },
   });
-  // A signal to this process alone leaves the command running, so keep waiting.
-  // A signal to the process group reaches the command without any forwarding.
-  const wait = () => console.error('Interrupted. Waiting for the command.');
-  process.on('SIGINT', wait);
-  process.on('SIGTERM', wait);
-  const [code, signal] = await once(child, 'exit');
-  // What a killed command started may still be stopping. Ending by the same
-  // signal skips the exit handler, which leaves the build in place for it.
-  if (signal) {
-    process.removeListener(signal as NodeJS.Signals, wait);
-    process.kill(process.pid, signal as NodeJS.Signals);
-  }
+  // Pass an interrupt to the command's shell and wait for it, so the build is
+  // still removed. Ctrl-C reaches the whole process group without this.
+  for (const signal of ['SIGINT', 'SIGTERM'] as const)
+    process.on(signal, () => child.kill(signal));
+  const [code] = await once(child, 'exit');
   return (code as number | null) ?? 1;
 }
 
