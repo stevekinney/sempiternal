@@ -28,7 +28,7 @@
     "test:official-temporal": "pnpm --filter sempiternal... --filter temporal-ui... run build && pnpm --filter sempiternal-mcp exec tsx test/official-temporal.integration.ts",
     "test:sdk-extension": "pnpm --filter sempiternal... run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx --test sdk-extension.test.ts",
     "test:customer-worker": "pnpm --filter sempiternal... run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx --test customer-worker.test.ts customer-authorization.test.ts customer-routing.test.ts && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx --test customer-recovery.test.ts",
-    "test:semantic-lifecycle": "pnpm --filter sempiternal... run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx --test --test-concurrency=1 semantic-lifecycle.test.ts native-model-activity.test.ts",
+    "test:semantic-lifecycle": "pnpm --filter sempiternal... run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx --test --test-concurrency=1 semantic-lifecycle.test.ts native-model-activity.test.ts mediated-model.test.ts",
     "bench:semantic-capture": "pnpm --filter sempiternal-web run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx semantic-overhead.ts",
     "test:postgresql": "pnpm --filter sempiternal... run build && pnpm --filter @temporal-toolkit/temporal-fixture exec tsx postgresql-persistence.ts",
     "test:service-auth": "pnpm --filter sempiternal... run build && pnpm --filter @temporal-toolkit/temporal-fixture run test:service-auth",

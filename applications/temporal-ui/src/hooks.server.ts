@@ -43,7 +43,10 @@ export const handle: Handle = async ({ event, resolve }) => {
       303,
       `/auth/sso?returnUrl=${encodeURIComponent(event.url.pathname + event.url.search)}`,
     );
-  return resolve(event);
+  const response = await resolve(event);
+  // An operator console is private, so a publicly reachable one should stay out of search results.
+  response.headers.set('x-robots-tag', 'noindex');
+  return response;
 };
 
 registerShutdown(process, closeConnectionRegistry);

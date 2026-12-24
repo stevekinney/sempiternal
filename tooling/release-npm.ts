@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { assertResolvedSpecifiers } from './unresolved-specifiers.ts';
 
 const { values } = parseArgs({
   options: {
@@ -45,10 +47,12 @@ for (const { name, path } of archives) {
   );
   assert.equal(manifest.name, name, `Package name in ${path}`);
   assert.equal(manifest.version, version, `Package version in ${path}`);
+  assertResolvedSpecifiers(manifest);
   console.log(`Verified tarball ${name}@${version}`);
 }
 
-const published = new Set(
+// The integrity npm holds for each package already published at this version.
+const published = new Map(
   (
     await Promise.all(
       packages.map(async (name) => {
@@ -59,18 +63,34 @@ const published = new Set(
           response.ok || response.status === 404,
           `Registry returned HTTP ${response.status} for ${name}@${version}.`,
         );
-        await response.body?.cancel();
-        return response.ok ? name : undefined;
+        if (!response.ok) {
+          await response.body?.cancel();
+          return undefined;
+        }
+        const manifest = (await response.json()) as {
+          dist?: { integrity?: string };
+        };
+        return [name, manifest.dist?.integrity] as const;
       }),
     )
-  ).filter((name) => name !== undefined),
+  ).filter((entry) => entry !== undefined),
 );
 
 if (published.size) {
-  const occupied = [...published].map((name) => `${name}@${version}`);
-  const message = `Versions already on npm: ${occupied.join(', ')}.`;
-  if (values.publish) throw new Error(message);
-  console.warn(message);
+  const occupied = [...published.keys()].map((name) => `${name}@${version}`);
+  console.warn(`Versions already on npm: ${occupied.join(', ')}.`);
+  // A release that stopped partway can finish only with the same archives.
+  const different = archives
+    .filter(({ name, path }) => {
+      const integrity = `sha512-${createHash('sha512').update(readFileSync(path)).digest('base64')}`;
+      return published.has(name) && published.get(name) !== integrity;
+    })
+    .map(({ name }) => `${name}@${version}`);
+  if (different.length) {
+    const message = `Versions already on npm with different contents: ${different.join(', ')}.`;
+    if (values.publish) throw new Error(message);
+    console.warn(message);
+  }
 }
 
 for (const { name, path } of archives) {
@@ -89,7 +109,8 @@ if (values.publish) {
   const release = values['bootstrap-cli']
     ? archives.filter(({ name }) => name !== 'sempiternal')
     : archives;
-  for (const { path } of release) {
+  for (const { name, path } of release) {
+    if (published.has(name)) continue;
     execFileSync('npm', ['publish', path, ...publishOptions], {
       stdio: 'inherit',
     });

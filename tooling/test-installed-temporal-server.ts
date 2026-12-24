@@ -57,6 +57,23 @@ function installationManifest(
   });
 }
 
+function cliOnlyManifest(
+  nativePath: string,
+  packages: { temporalCli: string; temporalMcp: string; temporalWeb: string },
+) {
+  return JSON.stringify({
+    name: 'installed-temporal-cli-test',
+    version: '0.0.0',
+    private: true,
+    dependencies: {
+      sempiternal: `file:${packages.temporalCli}`,
+      'sempiternal-mcp': `file:${packages.temporalMcp}`,
+      'sempiternal-web': `file:${packages.temporalWeb}`,
+    },
+    overrides: { [nativePackage]: `file:${nativePath}` },
+  });
+}
+
 function webOnlyManifest(webPath: string, nativePath: string) {
   return JSON.stringify({
     name: 'installed-temporal-web-test',
@@ -141,6 +158,34 @@ if (values.host) {
     } finally {
       rmSync(webOnly, { recursive: true, force: true });
     }
+    const cliOnly = mkdtempSync(join(tmpdir(), 'installed-temporal-cli-'));
+    try {
+      writeFileSync(
+        join(cliOnly, 'package.json'),
+        cliOnlyManifest(nativeArchive, {
+          temporalCli: cliArchive,
+          temporalMcp: mcpArchive,
+          temporalWeb: webArchive,
+        }),
+      );
+      const cliOptions = {
+        cwd: cliOnly,
+        env: environment,
+        stdio: 'inherit' as const,
+      };
+      execFileSync(
+        'npm',
+        ['install', '--ignore-scripts', '--no-audit', '--no-fund'],
+        cliOptions,
+      );
+      execFileSync(
+        process.execPath,
+        ['--test', '--test-name-pattern=^installed CLI', testFile],
+        cliOptions,
+      );
+    } finally {
+      rmSync(cliOnly, { recursive: true, force: true });
+    }
     writeFileSync(
       join(directory, 'package.json'),
       installationManifest(nativeArchive, {
@@ -212,6 +257,8 @@ if (values.host) {
       `type=bind,source=${testFile},target=/acceptance.test.ts,readonly`,
       '--mount',
       `type=bind,source=${join(root, 'documentation/examples/native-quickstart')},target=/documentation/examples/native-quickstart,readonly`,
+      '--mount',
+      `type=bind,source=${join(root, 'documentation/examples/native-model-activity')},target=/documentation/examples/native-model-activity,readonly`,
       '--workdir',
       '/clean',
       'node:26.13.1-bookworm-slim',
@@ -233,6 +280,11 @@ if (values.host) {
         cd /mcp-only
         npm install --ignore-scripts --no-audit --no-fund
         node --test --test-name-pattern='^standalone MCP' /acceptance.test.ts
+        mkdir /cli-only
+        printf '%s\\n' "$4" > /cli-only/package.json
+        cd /cli-only
+        npm install --ignore-scripts --no-audit --no-fund
+        node --test --test-name-pattern='^installed CLI' /acceptance.test.ts
       `,
       'test-installed-temporal-server',
       webOnlyManifest('/sempiternal-web.tgz', '/native.tgz'),
@@ -246,6 +298,11 @@ if (values.host) {
         '/sempiternal-mcp.tgz',
         '/native.tgz',
       ),
+      cliOnlyManifest('/native.tgz', {
+        temporalCli: '/sempiternal.tgz',
+        temporalMcp: '/sempiternal-mcp.tgz',
+        temporalWeb: '/sempiternal-web.tgz',
+      }),
     ],
     { stdio: 'inherit' },
   );
