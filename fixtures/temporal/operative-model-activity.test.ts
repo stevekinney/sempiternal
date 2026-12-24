@@ -129,7 +129,7 @@ async function installConsumer(directory: string) {
     JSON.stringify({ private: true, type: 'module' }),
   );
   const types = await readJson(
-    new URL('../node_modules/@types/node/package.json', import.meta.url),
+    new URL('node_modules/@types/node/package.json', import.meta.url),
   );
   const packages = Object.entries({
     ...published,
