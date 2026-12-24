@@ -229,12 +229,13 @@ The connection comes from `createOpenAIResponsesConnection` in `@lostgradient/op
 
 The Activity returns Operative's agent run ID, because Operative does not expose the provider's response ID. Do not use it to look a response up at the provider. Failures carry the same types and fixed text, and no Operative error is rethrown, because one can hold model text. Operative decides what a provider response means, so some of the [outcomes](#outcomes) differ:
 
-| Provider response | Plan example | Operative |
+| Provider response | Plan example | Operative example |
 | --- | --- | --- |
-| HTTP 403 | `ModelRequestFailed`, failed | `ModelReauthorizationRequired`, paused: Operative treats it as needing a new sign-in |
+| HTTP 403 without a plan error code | `ModelRequestFailed`, failed | `ModelReauthorizationRequired`, paused: Operative treats it as needing a new sign-in |
 | HTTP 429 without the quota code | `ModelRequestFailed`, failed | `ModelQuotaExhausted`, paused |
-| The quota code in a streamed `error` event or an incomplete response | `ModelQuotaExhausted`, paused | `ModelOutcomeUnknown`, failed |
-| A streamed `error` event, a `response.failed` with no plan code, or an incomplete response other than an output limit or a content filter | `ModelRequestFailed`, failed | `ModelOutcomeUnknown`, failed |
+| The quota code in an incomplete response | `ModelQuotaExhausted`, paused | `ModelOutcomeUnknown`, failed |
+| A streamed `error` event or `response.failed` with no plan code, or an incomplete response with no reason | `ModelRequestFailed`, failed | `ModelOutcomeUnknown`, failed |
+| An incomplete response for an output limit or a content filter | `ModelRequestFailed`, failed, and the selection is spent | `ModelRequestFailed`, failed, and the selection is not spent |
 | The model declines to answer | Succeeds | `ModelRequestFailed`, failed, and the selection is not spent |
 
 The plan example's 1,000,000 byte limit and `resp_` ID check do not apply. If the host's state changes between Operative's two admissions, nothing is sent and no event is emitted, but the failure is recorded: the selection is spent, and the Workflow reports the recorded code, not the reason's own name. For example, a permission suspended in that window fails the Workflow with `ModelRequestFailed` instead of pausing it. The 20-second request abort and cancellation behave as in the plan example: a call canceled in flight spends the selection.
