@@ -473,7 +473,7 @@ Call `replayHistories` with inputs and SDK options. It accepts an iterable or as
 
 ## `sempiternal-web/server/worker`
 
-An opt-in Node entry that hosts approved Activities in your own process under version 1 of the [Worker contract](https://www.npmjs.com/package/@lostgradient/backchannel). Install the matching `@temporalio/worker` version, an optional peer dependency. This entry loads it on import, while the replay and worktree development helpers load it only when called. Workflow and browser code must not import it. [Host customer-managed Activities](../../documentation/native-temporal-adapter.md#host-customer-managed-activities) describes the lifecycle.
+An opt-in Node entry that hosts approved Activities in your own process under version 1 of the [Worker contract](https://www.npmjs.com/package/@lostgradient/backchannel). Install the matching `@temporalio/worker` version, an optional peer dependency. This entry loads it on import, while the replay and worktree development helpers load it only when called. Workflow and browser code must not import it. [Host customer-managed Activities](../../documentation/native-temporal-adapter.md#host-customer-managed-activities) describes the lifecycle. [Worker conformance](../../documentation/native-temporal-adapter.md#worker-conformance) says which guarantees come from this entry and which from your receiver.
 
 | Export | Contract |
 | --- | --- |
