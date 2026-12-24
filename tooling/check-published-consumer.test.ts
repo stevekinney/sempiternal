@@ -84,6 +84,8 @@ test('refuses a consumer with a local or workspace dependency', () => {
     dependencies: { 'sempiternal-web': '1.2.3' },
   });
   assertRegistryOnly(manifest, lockfile);
+  // A package whose name ends in one of the protocols is not a specifier.
+  assertRegistryOnly(manifest, `${lockfile}      get-caller-file: 2.0.5\n`);
   for (const specifier of [
     'file:/tmp/sempiternal-web-1.2.3.tgz',
     'link:../web',

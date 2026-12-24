@@ -39,6 +39,10 @@ export function assertLockedIntegrity(
 
 /** Fail if the consumer could have taken anything from a checkout or a file. */
 export function assertRegistryOnly(manifest: string, lockfile: string) {
-  for (const text of [manifest, lockfile])
-    assert.doesNotMatch(text, /\b(file|link|workspace):/);
+  // A specifier has its target right after the colon. A YAML key, such as the
+  // `get-caller-file` dependency, has a space or the end of the line there.
+  const local = `${manifest}\n${lockfile}`
+    .split('\n')
+    .filter((line) => /\b(file|link|workspace):\S/.test(line));
+  assert.deepEqual(local, [], 'local or workspace specifiers');
 }
