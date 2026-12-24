@@ -305,7 +305,7 @@ async function requestResponse(request: {
 }
 
 /** Every failure is final, carries fixed text and one fixed reason, and has no cause. */
-function failure(type: string, message: string, reason: string) {
+export function failure(type: string, message: string, reason: string) {
   return ApplicationFailure.create({
     type,
     message,
@@ -314,7 +314,7 @@ function failure(type: string, message: string, reason: string) {
   });
 }
 
-function dispatchFailure(code: ProviderFailureCode) {
+export function dispatchFailure(code: ProviderFailureCode) {
   switch (code) {
     case 'reauthorize':
       return failure(
@@ -343,7 +343,7 @@ function dispatchFailure(code: ProviderFailureCode) {
   }
 }
 
-async function admissionFailure(
+export async function admissionFailure(
   { account }: SubscriptionConnection,
   reason: AdmissionReason | 'admitted' | 'provider-failure',
 ) {
