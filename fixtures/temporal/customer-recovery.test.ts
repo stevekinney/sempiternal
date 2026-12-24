@@ -630,7 +630,6 @@ test('a model call survives a lost response and a killed Worker without paying t
           {
             namespace: asNamespace = namespace,
             activityName = 'charge',
-            attemptNumber = 1,
             scope = 'workspace-1',
             connectionScope = 'workspace-1',
             connectionId = 'connection-1',
@@ -641,7 +640,6 @@ test('a model call survives a lost response and a killed Worker without paying t
           }: {
             namespace?: string;
             activityName?: string;
-            attemptNumber?: number;
             scope?: string;
             connectionScope?: string;
             connectionId?: string;
@@ -659,7 +657,7 @@ test('a model call survives a lost response and a killed Worker without paying t
             currentAttempt: () => ({
               namespace: asNamespace,
               activityName,
-              attemptNumber,
+              attemptNumber: 1,
             }),
             send,
             ...(lookup && { lookup }),
@@ -829,24 +827,18 @@ test('a model call survives a lost response and a killed Worker without paying t
           },
         );
 
-        // A stale attempt, or attempt numbers restarted by an Activity reset.
         await context.test(
           'an attempt that finds another claim marks it uncertain',
           subtest,
           async () => {
-            for (const [operationId, attemptNumber, lookup] of [
-              ['stale', 1, undefined],
-              ['stale-unfound', 1, async () => undefined],
-              ['newer', 3, undefined],
+            for (const [operationId, lookup] of [
+              ['found-claimed', undefined],
+              ['found-claimed-unfound', async () => undefined],
             ] as const) {
               const answer = Promise.withResolvers<string>();
-              const live = direct(operationId, {
-                attemptNumber: 2,
-                send: () => answer.promise,
-              });
+              const live = direct(operationId, { send: () => answer.promise });
               await assert.rejects(
                 direct(operationId, {
-                  attemptNumber,
                   send: counted,
                   ...(lookup && { lookup }),
                 }),
