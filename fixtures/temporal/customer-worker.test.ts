@@ -24,7 +24,7 @@ import {
 } from 'sempiternal-web/server/worker';
 import { createInMemoryEnrollment } from './customer-worker-enrollment.ts';
 import type { customerActivityWorkflow } from './customer-worker-workflow.ts';
-import { startTemporalServer, until } from './environment.ts';
+import { startTemporalServer, unlessAbandoned, until } from './environment.ts';
 
 const namespace = 'default';
 const activityQueue = 'customer-activities';
@@ -133,6 +133,7 @@ test(
     );
 
     await using server = await startTemporalServer([namespace]);
+    context.signal.throwIfAborted();
     const connection = await Connection.connect({ address: server.address });
     const native = await NativeConnection.connect({ address: server.address });
     const client = new Client({ connection, namespace });
@@ -185,6 +186,11 @@ test(
         }),
       });
       const worker = adapter;
+      // An abandoned test must not start a Worker after its cleanup.
+      const startWorker = () => {
+        context.signal.throwIfAborted();
+        return worker.startWorker();
+      };
       const request = (): WorkerActivityRequest => ({
         operationId: 'selection',
         principal: 'owner-1',
@@ -211,7 +217,7 @@ test(
         taskQueue: workflowQueue,
         workflowBundle,
       });
-      await workflows.runUntil(async () => {
+      const scenarios = async () => {
         const start = (activity: string, id = activity, attempts = 1) =>
           client.workflow.start<typeof customerActivityWorkflow>(
             'customerActivityWorkflow',
@@ -223,7 +229,7 @@ test(
           );
 
         assert.equal(eligible(), false);
-        const starting = [worker.startWorker(), worker.startWorker()];
+        const starting = [startWorker(), startWorker()];
         await created.promise;
         // Registered and created, with several readiness checks gone by.
         await setTimeout(1_000);
@@ -234,7 +240,7 @@ test(
         assert.ok(!(await pollers()).includes('customer-worker-1'));
         polling.resolve();
         await Promise.all(starting);
-        await worker.startWorker();
+        await startWorker();
         assert.equal(receiver.records.length, 1);
         assert.equal(eligible(), true);
         await until('the Activity poller', pollers, (identities) =>
@@ -304,7 +310,7 @@ test(
         );
         assert.deepEqual(calls, ['charge']);
 
-        await worker.startWorker();
+        await startWorker();
         assert.equal(worker.status().registration?.generation, 2);
         assert.equal(await waiting.result(), 'charged');
 
@@ -313,11 +319,11 @@ test(
         const authorityLost = (error: unknown) =>
           error instanceof TemporalWorkerError &&
           error.code === 'authority_lost';
-        await assert.rejects(worker.startWorker(), authorityLost);
+        await assert.rejects(startWorker(), authorityLost);
         assert.equal(worker.localPermission(), 'disabled');
 
         receiver.revoke(false);
-        await worker.startWorker();
+        await startWorker();
         const state = async () => worker.status().state;
         relay.cut(true);
         await until('the lost connection', state, (x) => x === 'disconnected');
@@ -332,7 +338,10 @@ test(
           'heartbeat_stale',
         );
         assert.deepEqual(calls, ['charge', 'charge']);
-      });
+      };
+      await workflows.runUntil(() =>
+        unlessAbandoned(context.signal, scenarios),
+      );
     } catch (error) {
       console.error(workerLogs.join('\n'));
       throw error;

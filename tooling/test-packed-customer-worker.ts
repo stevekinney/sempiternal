@@ -50,7 +50,9 @@ const catalog = JSON.parse(
 ) as Record<string, string>;
 const published = publishedVersion(process.argv.slice(2));
 // Only the packed run builds the server, so a published run needs no Go.
-const built = published ? undefined : await toolkitExecutable();
+const built = published
+  ? undefined
+  : (process.env.TEMPORAL_NATIVE_EXECUTABLE ?? (await toolkitExecutable()));
 const contract = { name: '@lostgradient/backchannel', version: '0.5.0' };
 const fromRegistry = published ? [`--registry=${registry}`] : [];
 const directory = mkdtempSync(join(tmpdir(), 'customer-conformance-'));

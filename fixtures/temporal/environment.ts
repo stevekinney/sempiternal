@@ -53,6 +53,25 @@ export async function until<T>(
   throw new Error(`Timed out observing ${description}`);
 }
 
+/**
+ * Run `work` until the test is abandoned. A test that times out keeps running, so
+ * reject then, and let the caller's `finally` blocks stop what holds the process open.
+ */
+export async function unlessAbandoned<T>(
+  signal: AbortSignal,
+  work: () => Promise<T>,
+): Promise<T> {
+  signal.throwIfAborted();
+  const abandoned = Promise.withResolvers<never>();
+  const abandon = () => abandoned.reject(signal.reason);
+  signal.addEventListener('abort', abandon, { once: true });
+  try {
+    return await Promise.race([work(), abandoned.promise]);
+  } finally {
+    signal.removeEventListener('abort', abandon);
+  }
+}
+
 export const operationErrorMatches =
   (
     code: TemporalOperationError['detail']['code'],
@@ -72,7 +91,10 @@ export async function startTemporalServer(
 ) {
   return startPublicTemporalServer(namespaces, {
     ...options,
-    serverExecutable: options.serverExecutable ?? (await toolkitExecutable()),
+    serverExecutable:
+      options.serverExecutable ??
+      process.env.TEMPORAL_NATIVE_EXECUTABLE ??
+      (await toolkitExecutable()),
   });
 }
 
