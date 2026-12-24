@@ -85,6 +85,8 @@ export async function startGatewayDouble(secrets: {
   let forgery: ReceiptForgery | undefined;
   let lookupsAnswer = true;
   const admitted = new Map<string, unknown>();
+  /** Reserved before the provider is called, so an overlapping repeat cannot call it again. */
+  const settling = new Map<string, Promise<unknown>>();
   const heldProviderResponses: (() => void)[] = [];
   let holdProvider = false;
   const waiting = {
@@ -173,9 +175,9 @@ export async function startGatewayDouble(secrets: {
   async function dispatch(request: IncomingMessage, response: ServerResponse) {
     const { requestKey, connection, input } = await readBody(request);
     received.inputs.push(input);
-    // One dispatch per key: a repeat answers with the first receipt.
-    const earlier = admitted.get(requestKey);
-    if (earlier) return send(response, 200, earlier);
+    // One dispatch per key: a repeat answers with the first receipt, once it exists.
+    const earlier = admitted.get(requestKey) ?? settling.get(requestKey);
+    if (earlier) return send(response, 200, await earlier);
     const scripted = behavior;
     if (scripted === 'deny' || scripted === 'lose-denial') {
       const denial = receipt(requestKey, connection, 'denied');
@@ -190,6 +192,7 @@ export async function startGatewayDouble(secrets: {
       admitted.set(requestKey, approved);
       return approved;
     });
+    settling.set(requestKey, settled);
     if (scripted === 'slow-provider') {
       // The provider answers only when the test releases it, so lookups find nothing yet.
       announce('admission');
