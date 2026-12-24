@@ -1,6 +1,6 @@
 # Native Temporal adapter guide
 
-Use the official Temporal TypeScript SDK 1.26.0 and the shared operations from `sempiternal-web`. The initial self-hosted server floor is 1.31.5. The embedded reference server is 1.32.2. The floor applies to the operations exercised by the compatibility suite. Consult the [feature prerequisites](compatibility.md#feature-prerequisites) before enabling an operation that depends on server flags, namespace settings, or Worker support.
+Use the official Temporal TypeScript SDK 1.26.0 and the shared operations from `sempiternal-web`. The initial self-hosted server floor is 1.31.5. The embedded reference server is 1.32.3. The floor applies to the operations exercised by the compatibility suite. Consult the [feature prerequisites](compatibility.md#feature-prerequisites) before enabling an operation that depends on server flags, namespace settings, or Worker support.
 
 The application owns its Workflow code, Workers, Task Queue, and message schemas. The adapter supplies Temporal identity, workflow commands, and evidence about execution. Application concepts such as agent sessions, approvals and model calls need an explicit application contract.
 
@@ -235,6 +235,28 @@ Read the result with that split in mind. Pairing, resume and registration owners
 | `redaction` | It runs the failing Activity and records the failure that Activity throws. | Refusal of malformed and secret-shaped input, and summaries without credential handles. | The adapter passes an Activity's own error through to History, so your Activity must replace it. |
 
 Two controls switch off one receiver check each, registration ownership and the dispatch principal, and require `cross-principal-refusal` to fail. The same file also shows that an operation bound to one installation is refused on another's queue before any credential lookup, and that a retry after a server restart, while the provider has accepted a request and not answered, sends no second request. The [recovery example](examples/native-model-activity/recovery.ts) provides that, not the adapter: the retry records the outcome as `uncertain`.
+
+### Versions, turning off and rolling back
+
+The adapter in `sempiternal-web@0.2.5` works with Worker contract version 1 from `@lostgradient/backchannel` 0.5.0 and Temporal TypeScript SDK 1.26.0, including `@temporalio/worker` and `@temporalio/workflow`. Pin those exact versions. A registration or heartbeat answer with another contract version is refused.
+
+The adapter is opt-in, so turning it off is a change to your own process. Call `stopWorker`, stop calling `createTemporalWorkerAdapter` and remove the `sempiternal-web/server/worker` import. To keep running the Activities without a receiver, register them on an ordinary SDK Worker. Take `createCustomerActivityGuard` out of them first, because it refuses a call outside an adapter attempt. Nothing admits or authorizes a task on that Worker, including tasks already waiting on the queue.
+
+Drain before you upgrade the adapter, the SDK or your Activity code. Call `stopWorker` and wait for it to resolve before you end the process, or call `drain` with an abort signal that bounds the wait and aborts running attempts when it fires. An aborted provider call reports an unknown outcome, so reconcile it before you send it again. Tasks scheduled while no Worker polls stay queued until one does or their Temporal timeout expires. See [Stopping](#stopping).
+
+To roll back, drain, remove the imports listed below, then install the previous release:
+
+```sh
+npm install --save-exact sempiternal-web@0.2.4
+```
+
+Release 0.2.4 has no `sempiternal-web/server/worker` entry. Rolling back loses:
+
+- The Worker adapter, `currentWorkerAttempt` and the provider-call guard. An import of the entry fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`.
+- `createCustomerOperationRouter` from `sempiternal-web/server`, so you cannot start, wait for or cancel an operation through it. Workflows it already started stay in Temporal and run your Workflow code.
+- Revision 2 semantic capture, including `receiverVersions` and `nativeSemanticModelDispatchIdentity`. Producers emit revision 1.
+- The `UNKNOWN_OUTCOME` report for a command Temporal had accepted when access was withdrawn or the deadline passed. 0.2.4 can report such a command as rejected or never sent, so reconcile before you send it again.
+- The `@lostgradient/backchannel` dependency. Declare it yourself if your code imports it, as a receiver does.
 
 ## Route operations to customer Workers
 
