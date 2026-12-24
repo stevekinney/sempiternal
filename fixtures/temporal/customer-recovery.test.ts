@@ -390,6 +390,17 @@ test('a model call survives a lost response and a killed Worker without paying t
         }
       }
 
+      /** The one writer of a fault line, so none can leave a field out. */
+      function print(
+        t: TestContext,
+        fault: string,
+        facts: { receipt: string; attempts: number; posts: number },
+      ) {
+        t.diagnostic(
+          `fault="${fault}" receipt=${facts.receipt} attempts=${facts.attempts} posts=${facts.posts}`,
+        );
+      }
+
       /** Print what one fault left behind, and return it. */
       async function observed(
         t: TestContext,
@@ -406,9 +417,7 @@ test('a model call survives a lost response and a killed Worker without paying t
           attempts: started?.activityTaskStartedEventAttributes?.attempt ?? 0,
           posts: postsFor(operationId).length,
         };
-        t.diagnostic(
-          `fault="${fault}" receipt=${facts.receipt} attempts=${facts.attempts} posts=${facts.posts}`,
-        );
+        print(t, fault, facts);
         return facts;
       }
 
@@ -1159,11 +1168,16 @@ test('a model call survives a lost response and a killed Worker without paying t
           'a Workflow reset while the Activity is pending sends again',
           subtest,
           async (t) => {
-            await using _worker = await worker();
+            await using running = await worker();
             const posts = provider.posts.length;
             const held = provider.holdNext();
             const handle = await start('reset');
             await held.received;
+            const { operationId } = await running.message('attempt');
+            // History has no started event while a retryable attempt is
+            // pending, and a reset drops it, so read its number now.
+            const { raw } = await handle.describe();
+            const pending = raw.pendingActivities![0]!.attempt!;
             // A Workflow Task that completes after the Activity was scheduled.
             await handle.signal('wake');
             const { events } = await until(
@@ -1195,12 +1209,38 @@ test('a model call survives a lost response and a killed Worker without paying t
             >(handle.workflowId, runId);
             handles.push(reset);
             assert.ok('receipt' in (await outcome(reset)));
+            // The reset cancels the first Run's attempt, which settles its row.
+            await until(
+              'the uncertain row',
+              async () => state(operationId),
+              (found) => found === 'uncertain',
+            );
             held.release();
             // The new Run has its own `operationId`, so it finds no record.
             const keys = provider.posts.slice(posts).map(({ key }) => key);
-            t.diagnostic(`fault="reset while pending" posts=${keys.length}`);
             assert.equal(keys.length, 2);
-            assert.equal(new Set(keys).size, 2);
+            assert.equal(keys[0], operationId);
+            assert.notEqual(keys[1], operationId);
+            const first = {
+              receipt: state(operationId),
+              attempts: pending,
+              posts: postsFor(operationId).length,
+            };
+            print(t, 'reset while pending, first Run', first);
+            assert.deepEqual(first, {
+              receipt: 'uncertain',
+              attempts: 1,
+              posts: 1,
+            });
+            assert.deepEqual(
+              await observed(
+                t,
+                'reset while pending, new Run',
+                reset,
+                keys[1]!,
+              ),
+              { receipt: 'completed', attempts: 1, posts: 1 },
+            );
           },
         );
 
