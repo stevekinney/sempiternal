@@ -242,7 +242,7 @@ The adapter in `sempiternal-web@0.2.5` works with Worker contract version 1 from
 
 The adapter is opt-in, so turning it off is a change to your own process. Call `stopWorker`, stop calling `createTemporalWorkerAdapter` and remove the `sempiternal-web/server/worker` import. To keep running the Activities without a receiver, register them on an ordinary SDK Worker. Take `createCustomerActivityGuard` out of them first, because it refuses a call outside an adapter attempt. Nothing admits or authorizes a task on that Worker, including tasks already waiting on the queue.
 
-Drain before you upgrade the adapter, the SDK or your Activity code. Call `stopWorker` and wait for it to resolve before you end the process, or call `drain` with an abort signal that bounds the wait and aborts running attempts when it fires. An aborted provider call reports an unknown outcome, so reconcile it before you send it again. Tasks scheduled while no Worker polls stay queued until one does or their Temporal timeout expires. See [Stopping](#stopping).
+Drain before you upgrade the adapter, the SDK or your Activity code. Call `stopWorker` and wait for it to resolve before you end the process, or call `drain` with a context whose `signal` bounds the wait and aborts running attempts when it fires. An aborted provider call reports an unknown outcome, so reconcile it before you send it again. Tasks scheduled while no Worker polls stay queued until one does or their Temporal timeout expires. See [Stopping](#stopping).
 
 To roll back, drain, remove the imports listed below, then install the previous release:
 
