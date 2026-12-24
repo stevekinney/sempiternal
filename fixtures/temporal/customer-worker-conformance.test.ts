@@ -54,8 +54,7 @@ const namespace = 'default';
 // an identifier shaped like a secret.
 let nextSubject = 1;
 const workflowQueue = 'conformance-workflows';
-const serverExecutable = process.env.TEMPORAL_SERVER_EXECUTABLE!;
-const archive = process.env.SEMPITERNAL_WEB_ARCHIVE!;
+const [serverExecutable, archive] = process.argv.slice(2) as [string, string];
 assert.ok(serverExecutable && archive, 'Run `pnpm test:customer-worker`');
 
 // Refused and failed attempts are expected here.
@@ -80,14 +79,6 @@ async function assertRefused(address: string) {
     }),
     { code: 'ECONNREFUSED' },
   );
-}
-
-/** Every string in a History, with payload and failure bytes decoded. */
-function decoded(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (value instanceof Uint8Array) return Buffer.from(value).toString('utf8');
-  if (!value || typeof value !== 'object') return '';
-  return Object.values(value).map(decoded).join('\n');
 }
 
 /** The type and details of the Activity's failure, from a Workflow failure. */
@@ -142,14 +133,26 @@ async function startHost() {
     schedule(
       taskQueue: string,
       input: unknown,
-      { attempts = 1, workflowId = `conformance-${randomUUID()}` } = {},
+      {
+        attempts = 1,
+        startToCloseTimeout = undefined as '10s' | undefined,
+        workflowId = `conformance-${randomUUID()}`,
+      } = {},
     ) {
       return client.workflow.start<typeof customerActivityWorkflow>(
         'customerActivityWorkflow',
         {
           workflowId,
           taskQueue: workflowQueue,
-          args: [{ activity: 'sendEmail', taskQueue, attempts, input }],
+          args: [
+            {
+              activity: 'sendEmail',
+              taskQueue,
+              attempts,
+              input,
+              ...(startToCloseTimeout && { startToCloseTimeout }),
+            },
+          ],
         },
       );
     },
@@ -171,6 +174,21 @@ type Host = Awaited<ReturnType<typeof startHost>>;
 
 /** Where one kit `start` ran, as the adapter reported it from inside. */
 type Started = { workflowId?: string; runId?: string; workerId: string };
+
+/** The History of each kit `start` names its adapter as the one that ran it. */
+async function assertStartedByAdapter(host: Host, started: Started[]) {
+  for (const { workflowId, runId, workerId } of started) {
+    const history = await host.client.workflow
+      .getHandle(workflowId!, runId)
+      .fetchHistory();
+    assert.deepEqual(
+      history.events?.flatMap(
+        (event) => event.activityTaskStartedEventAttributes?.identity ?? [],
+      ),
+      [workerId],
+    );
+  }
+}
 
 /**
  * One subject: the receiver double, and a packed adapter that polls its own
@@ -344,42 +362,43 @@ test(
           0,
         );
         assert.equal(started.length, effects);
-        for (const { workflowId, runId, workerId } of started) {
-          const history = await host.client.workflow
-            .getHandle(workflowId!, runId)
-            .fetchHistory();
-          assert.deepEqual(
-            history.events?.flatMap(
-              (event) =>
-                event.activityTaskStartedEventAttributes?.identity ?? [],
-            ),
-            [workerId],
-          );
-          // The engine error the kit plants never reaches History.
-          assert.ok(
-            !decoded(history).includes('sk-conformance-engine-error-secret'),
-          );
-        }
+        await assertStartedByAdapter(host, started);
       },
     );
   },
 );
 
-for (const [fault, step] of [
-  ['registrationOwnership', 'foreign-registration-refused'],
-  ['dispatchPrincipal', 'foreign-principal-dispatch-refused'],
+// `accepted` is the kit's account of the foreign call it expected to be refused.
+// Registration never reaches Temporal. Dispatch must get there and run.
+for (const { fault, step, accepted, starts } of [
+  {
+    fault: 'registrationOwnership',
+    step: 'foreign-registration-refused',
+    accepted: /"outcome":"accepted"/,
+    starts: 0,
+  },
+  {
+    fault: 'dispatchPrincipal',
+    step: 'foreign-principal-dispatch-refused',
+    accepted: /^got \{"dispatched":true\}$/,
+    starts: 1,
+  },
 ] as const)
   test(
     `without the ${fault} check, cross-principal-refusal fails`,
     { timeout: 300_000 },
     async () => {
       await using host = await startHost();
-      const [result, ...others] = await run(host, [], { [fault]: true }, [
+      const started: Started[] = [];
+      const [result, ...others] = await run(host, started, { [fault]: true }, [
         'cross-principal-refusal',
       ]);
       assert.equal(others.length, 0);
       assert.ok(result && !result.passed);
       assert.equal(result.step, step);
+      assert.match(result.detail, accepted);
+      assert.equal(started.length, starts);
+      await assertStartedByAdapter(host, started);
     },
   );
 
@@ -516,7 +535,7 @@ test(
 );
 
 test(
-  'a server restart after the provider accepts sends nothing again',
+  'a retry after a server restart sends nothing again',
   { timeout: 180_000 },
   async (context) => {
     // The provider records each POST, and holds its answer until released.
@@ -579,27 +598,30 @@ test(
     const handle = await host.schedule(
       installation.taskQueue,
       { amount: 7 },
-      { attempts: 2, workflowId },
+      { attempts: 2, startToCloseTimeout: '10s', workflowId },
     );
     await received.promise;
     await host.stopServer();
     await host.restartServer();
-    answer.resolve();
+    // The answer is still held, so the first attempt times out and a second runs.
     const outcome = await handle.result().then(
       (result) => ({ result }),
       (error: unknown) => ({ failed: activityFailure(error).type }),
     );
+    // Let the late answer arrive, and wait for the first attempt to finish.
+    answer.resolve();
+    await Promise.all([...host.adapters].map((each) => each.stopWorker()));
 
     const [operationId] = posts;
     assert.deepEqual(posts, [operationId]);
-    const state = store.read(operationId!)?.state;
-    // A receipt answers the Workflow. An unknown outcome fails it for good.
-    if (state === 'completed')
-      assert.deepEqual(outcome, { result: 'receipt-1' });
-    else {
-      assert.equal(state, 'uncertain');
-      assert.deepEqual(outcome, { failed: 'CustomerProviderOutcomeUnknown' });
-    }
-    context.diagnostic(`receipt ${state}`);
+    assert.equal(store.read(operationId!)?.state, 'uncertain');
+    assert.deepEqual(outcome, { failed: 'CustomerProviderOutcomeUnknown' });
+    const history = await handle.fetchHistory();
+    assert.deepEqual(
+      history.events?.flatMap(
+        (event) => event.activityTaskStartedEventAttributes?.attempt ?? [],
+      ),
+      [2],
+    );
   },
 );

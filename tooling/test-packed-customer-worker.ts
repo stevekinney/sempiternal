@@ -73,14 +73,10 @@ try {
     workspace.slice(workspace.indexOf('allowBuilds:')),
   );
   execFileSync('pnpm', ['install'], { cwd: directory, stdio: 'inherit' });
-  const { status } = spawnSync(process.execPath, ['--test', test], {
+  // Run directly, because `node --test` reads arguments as more test files.
+  const { status } = spawnSync(process.execPath, [test, executable, tarball], {
     cwd: directory,
     stdio: 'inherit',
-    env: {
-      ...process.env,
-      TEMPORAL_SERVER_EXECUTABLE: executable,
-      SEMPITERNAL_WEB_ARCHIVE: tarball,
-    },
   });
   process.exitCode = status ?? 1;
 } finally {

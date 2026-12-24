@@ -234,7 +234,7 @@ Read the result with that split in mind. Pairing, resume and registration owners
 | `cross-principal-refusal` | The owner's dispatch, under the principal in its options. | Registration, heartbeat and revocation ownership, and refusal of a foreign principal or scope before it schedules. | A Task carries no principal the adapter trusts. Without the receiver's check, foreign work runs. |
 | `redaction` | It runs the failing Activity and records the failure that Activity throws. | Refusal of malformed and secret-shaped input, and summaries without credential handles. | The adapter passes an Activity's own error through to History, so your Activity must replace it. |
 
-Two controls switch off one receiver check each, registration ownership and the dispatch principal, and require `cross-principal-refusal` to fail. The same file also shows that an operation bound to one installation is refused on another's queue before any credential lookup, and that a server restart after a provider accepts a request leads to no second request.
+Two controls switch off one receiver check each, registration ownership and the dispatch principal, and require `cross-principal-refusal` to fail. The same file also shows that an operation bound to one installation is refused on another's queue before any credential lookup, and that a retry after a server restart, while the provider has accepted a request and not answered, sends no second request. The [recovery example](examples/native-model-activity/recovery.ts) provides that, not the adapter: the retry records the outcome as `uncertain`.
 
 ## Route operations to customer Workers
 
