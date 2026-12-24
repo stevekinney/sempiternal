@@ -2,6 +2,7 @@ import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -45,22 +46,60 @@ export function toolkitExecutable() {
 }
 
 /**
+ * Signal every running member of `members` and their descendants, and return once
+ * they have all ended. Descendants found on the way are added to `members`, so one
+ * whose parent exits first is still waited for.
+ */
+async function stopProcesses(members: Set<number>, signal: NodeJS.Signals) {
+  const signaled = new Set<number>();
+  for (;;) {
+    const { stdout } = await execute('ps', ['-A', '-o', 'pid=,ppid=,stat=']);
+    const running = new Map<number, number>();
+    for (const line of stdout.trim().split('\n')) {
+      const [pid, parent, state = ''] = line.trim().split(/\s+/);
+      // A zombie has ended and only waits to be collected.
+      if (!state.startsWith('Z')) running.set(Number(pid), Number(parent));
+    }
+    for (const member of members)
+      for (const [pid, parent] of running)
+        if (parent === member) members.add(pid);
+    const left = [...members].filter((member) => running.has(member));
+    if (left.length === 0) return;
+    for (const pid of left) {
+      if (signaled.has(pid)) continue;
+      signaled.add(pid);
+      try {
+        process.kill(pid, signal);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+      }
+    }
+    await setTimeout(100);
+  }
+}
+
+/**
  * Run a shell command with one built server in `TEMPORAL_NATIVE_EXECUTABLE`, so
  * no test spends its time limit on the build. The build is removed when this
- * process exits, so this waits for the command.
+ * process exits, so an interrupt stops everything the command started and waits
+ * for it to end.
  */
 async function runWithExecutable(command: string) {
   const executable =
     process.env.TEMPORAL_NATIVE_EXECUTABLE ?? (await toolkitExecutable());
-  const child = spawn(command, {
+  // The trap makes the shell wait for its running command before it exits, so an
+  // interrupt to the whole process group leaves the process tree intact to wait on.
+  const child = spawn(`trap 'exit 1' INT TERM\n${command}`, {
     shell: true,
     stdio: 'inherit',
     env: { ...process.env, TEMPORAL_NATIVE_EXECUTABLE: executable },
   });
-  // Outlive the command when interrupted, so the build is still removed.
+  const members = new Set(child.pid === undefined ? [] : [child.pid]);
+  const stops: Promise<void>[] = [];
   for (const signal of ['SIGINT', 'SIGTERM'] as const)
-    process.on(signal, () => child.kill(signal));
+    process.on(signal, () => stops.push(stopProcesses(members, signal)));
   const [code] = await once(child, 'exit');
+  await Promise.all(stops);
   return (code as number | null) ?? 1;
 }
 
