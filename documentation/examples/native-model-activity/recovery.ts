@@ -59,7 +59,24 @@ export type ReceiptStore = Disposable &
      */
     supersede(operationId: string): ReceiptRecord | undefined;
     read(operationId: string): ReceiptRecord | undefined;
+    /**
+     * The receipt of this exact request. A released record can be claimed again
+     * under another identity, whose receipt answers another request.
+     */
+    receiptOf(identity: ReceiptIdentity): string | undefined;
   }>;
+
+/** Written field by field, so the same identity always reads the same. */
+const writeIdentity = (identity: ReceiptIdentity) =>
+  JSON.stringify([
+    identity.namespace,
+    identity.scope,
+    identity.activityName,
+    identity.connection.scope,
+    identity.connection.id,
+    identity.connection.revision,
+    identity.inputDigest,
+  ]);
 
 export function openReceiptStore(path: string): ReceiptStore {
   // Another process on this file can hold its write lock for a moment.
@@ -138,18 +155,8 @@ export function openReceiptStore(path: string): ReceiptStore {
 
   return {
     claim(identity, owner) {
-      const { operationId, namespace, scope, activityName } = identity;
-      const { connection, inputDigest } = identity;
-      // Written field by field, so the same identity always reads the same.
-      const written = JSON.stringify([
-        namespace,
-        scope,
-        activityName,
-        connection.scope,
-        connection.id,
-        connection.revision,
-        inputDigest,
-      ]);
+      const { operationId } = identity;
+      const written = writeIdentity(identity);
       return locked((): ReceiptClaim => {
         if (closed.get(operationId)) return { status: 'superseded' };
         if (changed(insert.run(operationId, written, owner)))
@@ -178,6 +185,13 @@ export function openReceiptStore(path: string): ReceiptStore {
         return record;
       }),
     read,
+    receiptOf(identity) {
+      const row = select.get(identity.operationId);
+      return row?.state === 'completed' &&
+        row.identity === writeIdentity(identity)
+        ? String(row.receipt)
+        : undefined;
+    },
     [Symbol.dispose]() {
       database.close();
     },
@@ -243,24 +257,29 @@ export function createRecoverableSend<
     if (!attempt) throw new Rejection({ retryable: false });
     const operationId = request.idempotencyKey;
     const owner = randomUUID();
+    const identity: ReceiptIdentity = {
+      operationId,
+      namespace: attempt.namespace,
+      scope,
+      activityName: attempt.activityName,
+      connection: request.credential.connection,
+      inputDigest: createHash('sha256')
+        .update(JSON.stringify(request.input))
+        .digest('hex'),
+    };
     let claim: ReceiptClaim;
     try {
-      claim = store.claim(
-        {
-          operationId,
-          namespace: attempt.namespace,
-          scope,
-          activityName: attempt.activityName,
-          connection: request.credential.connection,
-          inputDigest: createHash('sha256')
-            .update(JSON.stringify(request.input))
-            .digest('hex'),
-        },
-        owner,
-      );
+      claim = store.claim(identity, owner);
     } catch {
       // Nothing was sent, so a later attempt may try.
       throw new Rejection({ retryable: true });
+    }
+
+    /** Another attempt can have settled or replaced the record meanwhile. */
+    function settled() {
+      const receipt = store.receiptOf(identity);
+      if (receipt === undefined) throw unknownOutcome();
+      return receipt;
     }
 
     /**
@@ -276,9 +295,7 @@ export function createRecoverableSend<
       }
       if (found === undefined) store.markUncertain(operationId, holder);
       else store.complete(operationId, holder, found);
-      const record = store.read(operationId);
-      if (record?.state === 'completed') return record.receipt;
-      throw unknownOutcome();
+      return settled();
     }
 
     // Nothing was ever sent under a superseded operation, and nothing will be.
@@ -300,9 +317,7 @@ export function createRecoverableSend<
     }
     if (store.complete(operationId, owner, receipt)) return receipt;
     // Another attempt settled the row first, and a late response cannot.
-    const record = store.read(operationId);
-    if (record?.state === 'completed') return record.receipt;
-    throw unknownOutcome();
+    return settled();
   };
 }
 
