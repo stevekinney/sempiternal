@@ -153,7 +153,7 @@ OpenAI offers [plan usage in open-source and locally hosted apps](https://develo
 
 ### Outcomes
 
-The Activity has one attempt. Every failure it reports is a non-retryable `ApplicationFailure` with fixed text, no cause and one fixed reason in `details`.
+The Activity has one attempt, with a 30-second start-to-close timeout and a two-second heartbeat timeout. Every failure it reports is a non-retryable `ApplicationFailure` with fixed text, no cause and one fixed reason in `details`.
 
 | Condition | Failure type | Workflow |
 | --- | --- | --- |
@@ -168,7 +168,7 @@ The Activity has one attempt. Every failure it reports is a non-retryable `Appli
 | Lost or malformed response | `ModelOutcomeUnknown` | Failed |
 | Any other provider failure, including an incomplete response or a streamed `error` event | `ModelRequestFailed` | Failed |
 
-The reason for a refusal that only the account can explain, such as a signed-out account or an unreadable credential store, is the account's state. A response counts as lost or malformed when it ends without a terminal event, has no usable `resp_` ID or passes 1,000,000 bytes. Quota is exhausted when an HTTP 429, or a `response.failed`, `response.incomplete` or `error` stream event, states the code `subscription_sharing_usage_limit_exceeded`. A 429 or stream event without it fails as `ModelRequestFailed`.
+The reason for a refusal that only the account can explain, such as a signed-out account or an unreadable credential store, is the account's state. A response counts as lost or malformed when it ends without a terminal event, has no usable `resp_` ID, passes 1,000,000 bytes or has not finished when the Activity aborts its request after 20 seconds. Quota is exhausted when an HTTP 429, or a `response.failed`, `response.incomplete` or `error` stream event, states the code `subscription_sharing_usage_limit_exceeded`. A 429 or stream event without it fails as `ModelRequestFailed`.
 
 Any failed request, including one you cancel while it is in flight, spends the selections that existed then, on every connection that shares the ledger. An earlier reference is refused until the person makes a new one. A Worker that dies during a call leaves a Temporal timeout instead of one of these failures: the Workflow fails, and whether the provider received the request is unknown.
 
