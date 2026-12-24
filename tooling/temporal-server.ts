@@ -1,4 +1,5 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +44,29 @@ export function toolkitExecutable() {
   })());
 }
 
-if (import.meta.main) {
+/**
+ * Run a shell command with one built server in `TEMPORAL_NATIVE_EXECUTABLE`, so
+ * no test spends its time limit on the build. The build is removed when this
+ * process exits, so this waits for the command.
+ */
+async function runWithExecutable(command: string) {
+  const executable =
+    process.env.TEMPORAL_NATIVE_EXECUTABLE ?? (await toolkitExecutable());
+  const child = spawn(command, {
+    shell: true,
+    stdio: 'inherit',
+    env: { ...process.env, TEMPORAL_NATIVE_EXECUTABLE: executable },
+  });
+  // Outlive the command when interrupted, so the build is still removed.
+  for (const signal of ['SIGINT', 'SIGTERM'] as const)
+    process.on(signal, () => child.kill(signal));
+  const [code] = await once(child, 'exit');
+  return (code as number | null) ?? 1;
+}
+
+if (import.meta.main && process.argv[2] === 'run-with-executable') {
+  process.exitCode = await runWithExecutable(process.argv.slice(3).join(' '));
+} else if (import.meta.main) {
   const { runOperatorHost } =
     await import('../packages/cli/dist/operator-host.js');
   const dataDirectory = join(ownedDirectory, 'development');

@@ -72,7 +72,10 @@ export async function startTemporalServer(
 ) {
   return startPublicTemporalServer(namespaces, {
     ...options,
-    serverExecutable: options.serverExecutable ?? (await toolkitExecutable()),
+    serverExecutable:
+      options.serverExecutable ??
+      process.env.TEMPORAL_NATIVE_EXECUTABLE ??
+      (await toolkitExecutable()),
   });
 }
 
