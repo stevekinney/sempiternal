@@ -66,6 +66,7 @@ type SubscriptionConnection = {
       completion: Promise<{ status: string; reason?: string }>;
     }>;
     accessToken(): Promise<string>;
+    active(): Promise<{ state: string; reason?: string; pending: boolean }>;
     signOut(): Promise<unknown>;
     settleRevocations(): Promise<unknown>;
   };
@@ -76,7 +77,9 @@ type SubscriptionConnection = {
 };
 
 type StagedSubscription = {
+  createSelectionLedger(): object;
   createSubscriptionConnection(options: {
+    ledger: object;
     connectionId: string;
     baseURL: string;
     model: string;
@@ -111,6 +114,10 @@ type Behavior =
   | 'forbidden'
   | 'server-error'
   | 'unavailable-stream'
+  | 'error-event'
+  | 'quota-error-event'
+  | 'oversized'
+  | 'unusable-id'
   | 'incomplete'
   | 'lose-response'
   | 'malformed'
@@ -209,6 +216,30 @@ async function startProvider(output: string, meteredKey: string) {
         return refuse(response, 500);
       case 'unavailable-stream':
         return failed(response, 'subscription_sharing_usage_unavailable');
+      case 'error-event':
+        return events(response, {
+          type: 'error',
+          code: 'server_error',
+          message: output,
+        });
+      case 'quota-error-event':
+        return events(response, {
+          type: 'error',
+          code: quotaCode,
+          message: output,
+        });
+      case 'oversized':
+        // Completes, but only after more than the example is willing to read.
+        return events(
+          response,
+          { type: 'response.output_text.delta', delta: 'x'.repeat(1_100_000) },
+          { type: 'response.completed', response: { id: 'resp_oversized' } },
+        );
+      case 'unusable-id':
+        return events(response, {
+          type: 'response.completed',
+          response: { id: output },
+        });
       case 'incomplete':
         return events(response, {
           type: 'response.incomplete',
@@ -295,8 +326,11 @@ test(
     );
     const load = (file: string) =>
       import(pathToFileURL(join(staged, file)).href);
-    const { createSubscriptionConnection, createSubscriptionActivities } =
-      (await load('subscription.ts')) as StagedSubscription;
+    const {
+      createSelectionLedger,
+      createSubscriptionConnection,
+      createSubscriptionActivities,
+    } = (await load('subscription.ts')) as StagedSubscription;
     const { createModelActivities } = (await load(
       'activities.ts',
     )) as StagedDirect;
@@ -337,9 +371,9 @@ test(
       },
     });
 
-    async function signIn(subject?: string) {
+    async function signIn(subject?: string, id = connectionId) {
       const host = hosts.at(-1)!;
-      const { account, bridge } = connections.get(connectionId)!;
+      const { account, bridge } = connections.get(id)!;
       const begun = await account.begin();
       authorizationUrls.push(begun.authorizationUrl);
       host.listeners
@@ -354,10 +388,20 @@ test(
 
     /** A fresh issuer and connection, signed in and selected, so that no case leaks into another. */
     async function fresh(behavior: Behavior = 'complete') {
+      const ledger = createSelectionLedger();
+      const signedIn = await connect(connectionId, ledger);
+      provider.script(behavior);
+      events.length = 0;
+      return { ...signedIn, ledger };
+    }
+
+    /** Another connection for the same Worker, signed in at an issuer of its own. */
+    async function connect(id: string, ledger: object) {
       const host = await createExampleHost();
       hosts.push(host);
       const connection = createSubscriptionConnection({
-        connectionId,
+        ledger,
+        connectionId: id,
         baseURL: provider.baseURL,
         model,
         signIn: {
@@ -379,11 +423,9 @@ test(
           wait: () => Promise.resolve(),
         },
       });
-      connections.set(connectionId, connection);
-      assert.deepEqual(await signIn(), { status: 'completed' });
+      connections.set(id, connection);
+      assert.deepEqual(await signIn(undefined, id), { status: 'completed' });
       const reference = await connection.select();
-      provider.script(behavior);
-      events.length = 0;
       return { host, connection, reference, issuer: host.issuer };
     }
 
@@ -428,12 +470,12 @@ test(
     });
     const client = new Client({ connection, namespace });
 
-    const start = (reference: Reference) =>
+    const start = (reference: Reference, input = 'hello') =>
       client.workflow.start<SubscriptionWorkflow>('subscriptionModelWorkflow', {
         workflowId: `subscription-${randomUUID()}`,
         taskQueue,
         workflowExecutionTimeout: '90 seconds',
-        args: [reference, 'operation-one', 'hello'],
+        args: [reference, 'operation-one', input as 'hello'],
       });
     const history = async (handle: WorkflowHandle) => {
       const fetched = await handle.fetchHistory();
@@ -769,7 +811,147 @@ test(
         },
       );
 
-      for (const behavior of ['quota-status', 'quota-stream'] as const) {
+      // Admission and the failure mapping both ask the account, so a case can
+      // script what each read answers. `undefined` passes the read through.
+      const scriptAccount = (
+        connection: SubscriptionConnection,
+        ...answers: ('epoch_changed' | undefined)[]
+      ) => {
+        const active = connection.account.active;
+        const reads = { count: 0 };
+        connection.account.active = async () =>
+          answers[reads.count++] === 'epoch_changed'
+            ? { state: 'unavailable', reason: 'epoch_changed', pending: false }
+            : active();
+        return reads;
+      };
+
+      await suite.test('names an unreadable account state', async () => {
+        const { host, connection, reference } = await fresh();
+        const accessToken = connection.account.accessToken;
+        connection.account.accessToken = () => {
+          host.store.read = () =>
+            Promise.reject(new Error('The store is unreadable.'));
+          return accessToken();
+        };
+        await failed(
+          await start(reference),
+          'ModelAdmissionRefused',
+          'unavailable',
+        );
+        assertNothingSent();
+      });
+
+      await suite.test('names a signed-in account it refused', async () => {
+        const { connection, reference } = await fresh();
+        scriptAccount(connection, 'epoch_changed');
+        await failed(
+          await start(reference),
+          'ModelAdmissionRefused',
+          'signed-in',
+        );
+        assertNothingSent();
+      });
+
+      await suite.test('reads a changed epoch once more', async () => {
+        const { connection, reference } = await fresh();
+        await connection.account.signOut();
+        const reads = scriptAccount(connection, undefined, 'epoch_changed');
+        const handle = await start(reference);
+        await paused(handle, 'ModelReauthorizationRequired', 'signed-out');
+        assert.equal(reads.count, 3);
+        assertNothingSent();
+        await handle.terminate();
+      });
+
+      await suite.test('reads a changed epoch only once more', async () => {
+        const { connection, reference } = await fresh();
+        await connection.account.signOut();
+        const reads = scriptAccount(
+          connection,
+          undefined,
+          'epoch_changed',
+          'epoch_changed',
+        );
+        await failed(
+          await start(reference),
+          'ModelAdmissionRefused',
+          'unavailable',
+        );
+        assert.equal(reads.count, 3);
+        assertNothingSent();
+      });
+
+      await suite.test(
+        'spends the selections of every connection on a failure',
+        async () => {
+          const { reference, ledger } = await fresh('server-error');
+          const second = await connect('chatgpt-second', ledger);
+          await failed(
+            await start(reference),
+            'ModelRequestFailed',
+            'transient',
+          );
+          provider.script('complete');
+          events.length = 0;
+          await failed(
+            await start(second.reference),
+            'ModelAdmissionRefused',
+            'selection-blocked',
+          );
+          assertNothingSent();
+          await succeeded(await start(await second.connection.select()));
+        },
+      );
+
+      /** Two Workflows paused on one suspended connection, then the cause fixed. */
+      async function pausedPair() {
+        const { connection } = await fresh();
+        connection.suspend(true);
+        const reference = await connection.select();
+        const pair = [await start(reference), await start(reference)] as const;
+        for (const handle of pair)
+          await paused(
+            handle,
+            'ModelPermissionSuspended',
+            'restricted-by-installation',
+          );
+        connection.suspend(false);
+        return { connection, pair };
+      }
+
+      await suite.test(
+        'resumes paused Workflows with one selection',
+        async () => {
+          const { connection, pair } = await pausedPair();
+          const reference = await connection.select();
+          for (const handle of pair) {
+            await resume(handle, reference);
+            await succeeded(handle);
+          }
+          assert.equal(provider.received.length, 2);
+        },
+      );
+
+      await suite.test(
+        'fails a resume with a superseded selection',
+        async () => {
+          const { connection, pair } = await pausedPair();
+          const superseded = await connection.select();
+          const current = await connection.select();
+          await resume(pair[0], superseded);
+          await failed(pair[0], 'ModelAdmissionRefused', 'selection-mismatch');
+          assertNothingSent();
+          await resume(pair[1], current);
+          await succeeded(pair[1]);
+        },
+      );
+
+      for (const behavior of [
+        'quota-status',
+        'quota-stream',
+        'quota-error-event',
+      ] as const) {
         await suite.test(
           `pauses on ${behavior} and resumes with a new selection`,
           async () => {
@@ -810,6 +992,7 @@ test(
         ['server-error', 'transient'],
         ['throttled', 'transient'],
         ['unavailable-stream', 'transient'],
+        ['error-event', 'transient'],
         ['incomplete', 'transient'],
       ] as const) {
         await suite.test(`fails the request on ${behavior}`, async () => {
@@ -820,7 +1003,12 @@ test(
         });
       }
 
-      for (const behavior of ['lose-response', 'malformed'] as const) {
+      for (const behavior of [
+        'lose-response',
+        'malformed',
+        'oversized',
+        'unusable-id',
+      ] as const) {
         await suite.test(`leaves ${behavior} unknown`, async () => {
           const { reference } = await fresh(behavior);
           await failed(
@@ -861,6 +1049,16 @@ test(
         assertNothingSent();
       });
 
+      await suite.test('refuses an input it was not written for', async () => {
+        const { reference } = await fresh();
+        await failed(
+          await start(reference, 'goodbye'),
+          'ModelAdmissionRefused',
+          'invalid-input',
+        );
+        assertNothingSent();
+      });
+
       await suite.test('accepts a resume only while paused', async () => {
         const { connection, reference } = await fresh('hold');
         const handle = await start(reference);
@@ -884,6 +1082,11 @@ test(
           /another connection/,
         );
         await resumeRefused(waiting, second, /already used/);
+        for (const malformed of [
+          { ...second, selectionId: 7 as unknown as string },
+          { ...second, selectionId: 'unused', revision: 1.5 },
+        ])
+          await resumeRefused(waiting, malformed, /malformed/);
         // Still suspended, so the Workflow pauses again, and neither selection can return.
         const third = await connection.select();
         await resume(waiting, third);

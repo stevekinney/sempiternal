@@ -66,6 +66,15 @@ const capability: ProviderCapability = {
 };
 
 /**
+ * The host's ordering of selections and its failure record. Both belong to the principal and
+ * workspace, not to one connection, so every connection of a Worker shares one ledger. A real
+ * host keeps it durably.
+ */
+export function createSelectionLedger() {
+  return { generation: 0, blockedThroughGeneration: 0 };
+}
+
+/**
  * One person's ChatGPT account, the connection that uses it and the host policy over both. A
  * real host supplies the sign-in ports and keeps the policy in durable storage.
  */
