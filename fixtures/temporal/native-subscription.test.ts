@@ -436,7 +436,7 @@ test(
       ((await history(handle)).events ?? []).flatMap((event) => {
         const failure = event.activityTaskFailedEventAttributes?.failure;
         if (!failure) return [];
-        assert.equal(failure.cause, null);
+        assert.ok(!failure.cause);
         const info = failure.applicationFailureInfo;
         assert.equal(info?.nonRetryable, true);
         return [
