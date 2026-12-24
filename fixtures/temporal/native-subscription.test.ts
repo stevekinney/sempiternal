@@ -655,14 +655,9 @@ test(
         const handle = await start(reference);
         await until(() => refreshes(host).length === 1);
         const signedOut = connection.account.signOut();
-        await until(
-          () =>
-            (
-              host.entries.get('chatgpt-account')?.value as {
-                signedOut?: boolean;
-              }
-            ).signedOut === true,
-        );
+        const pointer = () =>
+          host.entries.get('chatgpt-account')!.value as { signedOut?: boolean };
+        await until(() => pointer().signedOut === true);
         release();
         await signedOut;
         await paused(handle, 'ModelReauthorizationRequired', 'signed-out');
