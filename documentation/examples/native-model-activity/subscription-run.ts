@@ -11,6 +11,7 @@ import { Client, Connection } from '@temporalio/client';
 import { NativeConnection, Worker } from '@temporalio/worker';
 import { startTemporalServer } from 'sempiternal-web/testing/server';
 import {
+  createSelectionLedger,
   createSubscriptionActivities,
   createSubscriptionConnection,
 } from './subscription.ts';
@@ -51,6 +52,7 @@ export async function runSubscriptionExample() {
     throw new Error('Missing loopback address.');
 
   const connection = createSubscriptionConnection({
+    ledger: createSelectionLedger(),
     connectionId,
     baseURL: `http://127.0.0.1:${address.port}/v1`,
     model: 'fixture-model',

@@ -133,7 +133,6 @@ See the [Kit integration guide](documentation/integration.md#resource-ownership)
 | I want to… | Start here |
 | --- | --- |
 | Run a local TypeScript Workflow, instrument an Activity, and recover an approval | [Native OSS quickstart](documentation/native-quickstart.md) |
-| Call a model from a native Activity on a ChatGPT plan, shown with a simulated sign-in | [Plan usage example](documentation/native-quickstart.md#run-a-native-model-activity-on-a-chatgpt-plan) |
 | Install the CLI, choose a profile, or run a local server | [CLI package](packages/cli/README.md) and [operator guide](cli/README.md) |
 | Look up a command, CLI flag, or MCP tool name | [Generated operator reference](documentation/operator-reference.md) |
 | Connect an MCP client over STDIO or deploy an HTTPS MCP resource | [MCP package](packages/mcp/README.md) |

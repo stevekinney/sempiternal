@@ -145,7 +145,7 @@ npm install --ignore-scripts \
 node subscription-run.ts
 ```
 
-It prints one line with the response ID, one plan request and zero metered requests. The Workflow carries only `{ connectionId, revision, selectionId }`, an operation ID and the fixed input. The Worker maps that reference to its stored connection and the person's billing selection, so the account subject, email, client ID, endpoint and tokens never enter History. The example discards the model's output and returns the provider's response ID. It emits revision 2 metadata events: a provisional `started` event before the request, then `succeeded` or `failed` under the same observation ID. An unknown outcome commits nothing, and a refusal before the request emits nothing.
+It prints one line with the response ID, one plan request and zero metered requests. The Workflow carries only `{ connectionId, revision, selectionId }`, an operation ID and the fixed input. The Worker maps that reference to its stored connection and the person's billing selection, so the account subject, email, client ID, endpoint and tokens never enter History. The example discards the model's output and returns the provider's response ID. The Activity emits revision 2 metadata events only when the host passes `acceptObservation`, a receiver's intake, to `createSubscriptionActivities`. The runner passes none, so following these commands emits no event. With a receiver, the Activity emits a provisional `started` event before the request, then `succeeded` or `failed` under the same observation ID. An unknown outcome commits nothing, and a refusal before the request emits nothing.
 
 ### Supported context
 
@@ -164,11 +164,13 @@ The Activity has one attempt. Every failure it reports is a non-retryable `Appli
 | A different account is signed in | `ModelAccountChanged` | Failed |
 | Renewal failed but the account is still signed in | `ModelAuthorizationUnavailable` | Failed |
 | The connection ID is not configured | `UnknownModelAccount` | Failed |
-| Any other refusal before the request | `ModelAdmissionRefused` | Failed |
+| An input other than `hello`, or any other refusal before the request | `ModelAdmissionRefused` | Failed |
 | Lost or malformed response | `ModelOutcomeUnknown` | Failed |
-| Any other provider failure, including an incomplete response | `ModelRequestFailed` | Failed |
+| Any other provider failure, including an incomplete response or a streamed `error` event | `ModelRequestFailed` | Failed |
 
-Any failed request, including one you cancel while it is in flight, spends the selections that existed then. An earlier reference is refused until the person makes a new one. A Worker that dies during a call leaves a Temporal timeout instead of one of these failures: the Workflow fails, and whether the provider received the request is unknown.
+The reason for a refusal that only the account can explain, such as a signed-out account or an unreadable credential store, is the account's state. A response counts as lost or malformed when it ends without a terminal event, has no usable `resp_` ID or passes 1,000,000 bytes.
+
+Any failed request, including one you cancel while it is in flight, spends the selections that existed then, on every connection that shares the ledger. An earlier reference is refused until the person makes a new one. A Worker that dies during a call leaves a Temporal timeout instead of one of these failures: the Workflow fails, and whether the provider received the request is unknown.
 
 ### Pause and resume
 
@@ -179,7 +181,9 @@ const reference = await connection.select();
 await handle.executeUpdate('resumeModelCall', { args: [reference] });
 ```
 
-The Update is refused when the Workflow is not paused, when the reference names another connection, and when its `selectionId` was already used. The Workflow never looks for another connection or selection on its own.
+The Update is refused when the Workflow is not paused, when the reference names another connection, when it is malformed, and when its `selectionId` was already used. The Workflow never looks for another connection or selection on its own.
+
+A connection has one current selection, which serves every Workflow on it. `executeUpdate` returns before the resumed call is admitted, and a call whose reference has been superseded or spent does not pause: its Workflow fails with `ModelAdmissionRefused`, with the reason `selection-mismatch` or `selection-blocked`. So after fixing the cause, call `select()` once and send that one reference to each paused Workflow on the connection, one at a time. Wait until a Workflow completes before you resume the next. If it pauses again, stop, fix the cause and make a new selection. Do not call `select()` while a resumed or newly started call may still be waiting for admission.
 
 Sign in again only while no call is in flight on that connection, and await the bridge's `settled()` before you resume. Version 0.1.0 of the sign-in package has a known race when a renewal overlaps a new sign-in. For the same reason, and because renewal is shared only within one process, one Worker process owns each connection.
 
@@ -190,5 +194,5 @@ The example keeps everything in memory. A host replaces these before it can use 
 - **Issuer transport**: pass `fetch` in place of the simulated issuer's `fetch`.
 - **Loopback listener**: use `startLoopbackListener` from `@lostgradient/chatgpt-sign-in/loopback-listener`, and open the authorization URL in the system browser. Never log that URL.
 - **Credential store**: supply durable, protected storage for tokens and pending sign-ins.
-- **Host policy**: keep the connection, its revision, the selection, the generation counter, the suspension and the blocked generation durably. A lost blocked generation readmits a spent selection.
+- **Host policy**: keep the connection, its revision, the selection and the suspension durably, and one generation counter and blocked generation for the principal and workspace, shared by every connection (the example's `createSelectionLedger`). A lost blocked generation readmits a spent selection.
 - **Base URL and model**: point at `https://api.openai.com/v1` and a model your plan offers.

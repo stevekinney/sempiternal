@@ -79,6 +79,8 @@ export function createSelectionLedger() {
  * real host supplies the sign-in ports and keeps the policy in durable storage.
  */
 export function createSubscriptionConnection(options: {
+  /** Shared by every connection of this Worker. */
+  ledger: ReturnType<typeof createSelectionLedger>;
   /** Short and configured. An event reference refuses 40 or more identifier characters. */
   connectionId: string;
   baseURL: string;
@@ -89,7 +91,7 @@ export function createSubscriptionConnection(options: {
     'store' | 'fetch' | 'listen' | 'now' | 'wait'
   >;
 }) {
-  const { connectionId, baseURL, model } = options;
+  const { ledger, connectionId, baseURL, model } = options;
   const scope = { owner: principal, installation };
   let descriptor: ModelConnection = {
     version: 1,
@@ -122,10 +124,8 @@ export function createSubscriptionConnection(options: {
     notify: bridge.notify,
   });
 
-  // The host's records. A real host keeps all four durably.
+  // This connection's records. A real host keeps them durably too.
   let selection: BillingSelection | null = null;
-  let generation = 0;
-  let blockedThroughGeneration = 0;
   let suspended = false;
 
   const admission = createProviderAdmission({
@@ -141,14 +141,15 @@ export function createSubscriptionConnection(options: {
         // The bridge lays the signed-in account over this.
         accountId: '',
         workload: 'interactive',
-        generation,
-        blockedThroughGeneration,
+        generation: ledger.generation,
+        blockedThroughGeneration: ledger.blockedThroughGeneration,
       }),
     }),
     failures: {
-      // Spends every selection that exists now, so only a new one is admitted.
+      // Spends every selection that exists now, on every connection, so only a
+      // new one is admitted.
       async recordFailure() {
-        blockedThroughGeneration = generation;
+        ledger.blockedThroughGeneration = ledger.generation;
       },
     },
     readCredential: async (reference) =>
@@ -175,7 +176,7 @@ export function createSubscriptionConnection(options: {
         mode: 'plan',
         billing: 'plan',
         accountId,
-        generation: ++generation,
+        generation: ++ledger.generation,
       };
       return { connectionId, revision: descriptor.revision, selectionId };
     },
@@ -346,11 +347,11 @@ async function admissionFailure(
   { account }: SubscriptionConnection,
   reason: AdmissionReason | 'admitted' | 'provider-failure',
 ) {
-  const refused = () =>
+  const refused = (detail: string = reason) =>
     failure(
       'ModelAdmissionRefused',
       'The call was refused before any request.',
-      reason,
+      detail,
     );
   switch (reason) {
     case 'stale-revision':
@@ -383,9 +384,9 @@ async function admissionFailure(
               'The sign-in could not be renewed.',
               view.state,
             )
-          : refused();
+          : refused(view.state);
       }
-      if (view.state === 'unavailable') return refused();
+      if (view.state === 'unavailable') return refused(view.state);
       return failure(
         'ModelReauthorizationRequired',
         'Sign in again to use the plan.',
