@@ -82,6 +82,22 @@ async function assertRefused(address: string) {
   );
 }
 
+/** Every string in a History, with payload and failure bytes decoded. */
+function decoded(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value instanceof Uint8Array) return Buffer.from(value).toString('utf8');
+  if (!value || typeof value !== 'object') return '';
+  return Object.values(value).map(decoded).join('\n');
+}
+
+/** The type and details of the Activity's failure, from a Workflow failure. */
+function activityFailure(error: unknown) {
+  type Link = { type?: string; details?: unknown[]; cause?: Link };
+  let link: Link | undefined = error as Link;
+  while (link && !link.type) link = link.cause;
+  return { type: link?.type, details: link?.details };
+}
+
 /**
  * A server with its database in a new directory, and the Workflow Worker that
  * schedules Activities. Closing it proves the port and the directory are gone.
@@ -340,12 +356,9 @@ test(
             [workerId],
           );
           // The engine error the kit plants never reaches History.
-          const recorded = JSON.stringify(history, (_key, value: unknown) =>
-            value instanceof Uint8Array
-              ? Buffer.from(value).toString('utf8')
-              : value,
+          assert.ok(
+            !decoded(history).includes('sk-conformance-engine-error-secret'),
           );
-          assert.ok(!recorded.includes('sk-conformance-engine-error-secret'));
         }
       },
     );
@@ -486,11 +499,10 @@ test(
     }
 
     await assert.rejects(operate(second.taskQueue), (error) => {
-      type Link = { type?: string; details?: unknown[]; cause?: Link };
-      let link: Link | undefined = error as Link;
-      while (link && !link.type) link = link.cause;
-      assert.equal(link?.type, 'CustomerActivityRefused');
-      assert.deepEqual(link.details, ['installation_changed']);
+      assert.deepEqual(activityFailure(error), {
+        type: 'CustomerActivityRefused',
+        details: ['installation_changed'],
+      });
       return true;
     });
     assert.deepEqual(first.counts, { lookups: 0, calls: 0 });
@@ -573,12 +585,21 @@ test(
     await host.stopServer();
     await host.restartServer();
     answer.resolve();
-    assert.equal(await handle.result(), 'receipt-1');
+    const outcome = await handle.result().then(
+      (result) => ({ result }),
+      (error: unknown) => ({ failed: activityFailure(error).type }),
+    );
 
     const [operationId] = posts;
     assert.deepEqual(posts, [operationId]);
     const state = store.read(operationId!)?.state;
-    assert.ok(state === 'completed' || state === 'uncertain', String(state));
+    // A receipt answers the Workflow. An unknown outcome fails it for good.
+    if (state === 'completed')
+      assert.deepEqual(outcome, { result: 'receipt-1' });
+    else {
+      assert.equal(state, 'uncertain');
+      assert.deepEqual(outcome, { failed: 'CustomerProviderOutcomeUnknown' });
+    }
     context.diagnostic(`receipt ${state}`);
   },
 );
