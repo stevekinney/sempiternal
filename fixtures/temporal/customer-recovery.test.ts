@@ -837,6 +837,36 @@ test('a model call survives a lost response and a killed Worker without paying t
         );
 
         await context.test(
+          'a lookup that outlives its claim never returns the receipt of another request',
+          subtest,
+          async () => {
+            for (const [operationId, amount] of [
+              ['replaced-other', 8],
+              ['replaced-same', 7],
+            ] as const) {
+              const answer = Promise.withResolvers<string>();
+              const first = direct(operationId, { send: () => answer.promise });
+              const found = Promise.withResolvers<undefined>();
+              const recovering = direct(operationId, {
+                send: counted,
+                lookup: () => found.promise,
+              });
+              // The provider refuses the first request, which frees the record,
+              // and another attempt claims it before the lookup answers.
+              answer.reject(new CustomerProviderRejection({ retryable: true }));
+              await assert.rejects(first, rejection(true));
+              await direct(operationId, { amount });
+              found.resolve(undefined);
+              if (amount === 7)
+                assert.equal(await recovering, 'receipt-direct');
+              else await assert.rejects(recovering, outcomeUnknown);
+              assert.equal(state(operationId), 'completed');
+            }
+            assert.equal(sends, 0);
+          },
+        );
+
+        await context.test(
           'an attempt that finds another claim marks it uncertain',
           subtest,
           async () => {
