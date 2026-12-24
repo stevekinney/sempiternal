@@ -214,8 +214,9 @@ function verifyPublished(directory: string, version: string, tarball: string) {
   execFileSync(process.execPath, check, { cwd: directory, stdio: 'inherit' });
   console.log('The conformance test type-checks.');
 
-  // Those options skip declaration files, because Temporal SDK 1.26.0's do not
-  // type-check. Check them in a second pass, and fail on the release's own.
+  // Those options skip declaration files. Without the skip, the one error with
+  // release 0.2.5 is in the declarations of `@temporalio/worker` 1.26.0, so a
+  // second pass reads them all and fails only on the release's own.
   const full = [...check, '--skipLibCheck', 'false', '--pretty', 'false'];
   console.log(full.join(' '));
   const { status, stdout } = spawnSync(process.execPath, full, {
