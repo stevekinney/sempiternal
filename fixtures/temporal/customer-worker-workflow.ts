@@ -8,6 +8,8 @@ export async function customerActivityWorkflow(input: {
   activity: string;
   taskQueue: string;
   attempts: number;
+  /** Shortened to have an unanswered attempt retried. */
+  startToCloseTimeout?: '10s';
   /** The Activity's one argument, when it takes one. */
   input?: unknown;
   /** Lets cancellation reach the Activity, and waits for its outcome. */
@@ -17,7 +19,7 @@ export async function customerActivityWorkflow(input: {
     Record<string, (...arguments_: unknown[]) => Promise<string>>
   >({
     taskQueue: input.taskQueue,
-    startToCloseTimeout: '1 minute',
+    startToCloseTimeout: input.startToCloseTimeout ?? '1 minute',
     retry: {
       initialInterval: '100ms',
       maximumInterval: '1s',
