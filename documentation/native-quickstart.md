@@ -196,3 +196,45 @@ The example keeps everything in memory. A host replaces these before it can use 
 - **Credential store**: supply durable, protected storage for tokens and pending sign-ins.
 - **Host policy**: keep the connection, its revision, the selection and the suspension durably, and one generation counter and blocked generation for the principal and workspace, shared by every connection (the example's `createSelectionLedger`). A lost blocked generation readmits a spent selection.
 - **Base URL and model**: point at `https://api.openai.com/v1` and a model your plan offers.
+
+## Use a Corvidae Operative agent on the same plan connection
+
+The model call in the plan example can be a [Corvidae Operative](https://github.com/stevekinney/corvidae) agent. The Workflow, the ChatGPT account, the billing selection and the pause and resume contract stay those of the [plan example](#run-a-native-model-activity-on-a-chatgpt-plan). [`activities.ts`](examples/operative-model-activity/activities.ts) registers the same Activity name, `invokeSubscriptionModel`, so [`subscription-workflow.ts`](examples/native-model-activity/subscription-workflow.ts) runs unchanged, and [`run.ts`](examples/operative-model-activity/run.ts) is a runner. The plan example does not need Operative.
+
+As there, the issuer and the provider are **simulated**. No ChatGPT account, live authorization or live-account mode is involved. Everything installs from npm. Run these commands in a shell with the Sempiternal checkout open. The two folders stay side by side, because the Operative Activity imports the plan example's connection.
+
+```sh
+source_dir="$PWD/documentation/examples"
+demo=$(mktemp -d)
+mkdir "$demo/native-model-activity" "$demo/operative-model-activity"
+cp "$source_dir"/native-model-activity/subscription*.ts "$demo/native-model-activity/"
+cp "$source_dir"/operative-model-activity/*.ts "$demo/operative-model-activity/"
+cd "$demo"
+npm init -y
+npm pkg set type=module
+npm install --ignore-scripts \
+  sempiternal-web@0.2.5 \
+  @lostgradient/operative@0.20.0 @lostgradient/operative-openai@0.20.0 \
+  @lostgradient/chatgpt-sign-in@0.1.0 @lostgradient/model-connections@0.1.0 \
+  @temporalio/activity@1.26.0 @temporalio/client@1.26.0 \
+  @temporalio/worker@1.26.0 @temporalio/workflow@1.26.0
+node operative-model-activity/run.ts
+```
+
+It prints one line with the agent run ID, one plan request and zero metered requests. npm also installs Weft, because Operative depends on it. The example imports neither Weft nor Bureau, and no Sempiternal package depends on either or on Operative.
+
+The connection comes from `createOpenAIResponsesConnection` in `@lostgradient/operative-openai/connection`, and the agent from `createAgent` with `maximumSteps: 1` and no tools, `retry` or `semanticEvents`. A call that cannot use the plan stops visibly and never falls back to a paid key: the connection holds only the plan token and reads no key or endpoint from the environment. Operative admits each call, and admits it again just before sending, so the Activity adds no admission of its own. The one observation producer is the Activity's, as in the plan example: it emits `started` from the `fetch` it gives Operative, which runs only after the last admission. Operative's own events identify an agent run, not a Temporal Run, so they stay off.
+
+### Where it differs from the plan example
+
+The Activity returns Operative's agent run ID, because Operative does not expose the provider's response ID. Do not use it to look a response up at the provider. Failures carry the same types and fixed text, and no Operative error is rethrown, because one can hold model text. Operative decides what a provider response means, so some of the [outcomes](#outcomes) differ:
+
+| Provider response | Plan example | Operative |
+| --- | --- | --- |
+| HTTP 403 | `ModelRequestFailed`, failed | `ModelReauthorizationRequired`, paused: Operative treats it as needing a new sign-in |
+| HTTP 429 without the quota code | `ModelRequestFailed`, failed | `ModelQuotaExhausted`, paused |
+| The quota code in a streamed `error` event or an incomplete response | `ModelQuotaExhausted`, paused | `ModelOutcomeUnknown`, failed |
+| A streamed `error` event, a `response.failed` with no plan code, or an incomplete response other than an output limit or a content filter | `ModelRequestFailed`, failed | `ModelOutcomeUnknown`, failed |
+| The model declines to answer | Succeeds | `ModelRequestFailed`, failed, and the selection is not spent |
+
+The plan example's 1,000,000 byte limit and `resp_` ID check do not apply. If the host's state changes between Operative's two admissions, nothing is sent and no event is emitted, but the failure is recorded: the selection is spent, and the Workflow reports the recorded code, not the reason's own name. For example, a permission suspended in that window fails the Workflow with `ModelRequestFailed` instead of pausing it. The 20-second request abort and cancellation behave as in the plan example: a call canceled in flight spends the selection.

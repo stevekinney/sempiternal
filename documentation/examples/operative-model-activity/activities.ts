@@ -167,7 +167,10 @@ export function createOperativeSubscriptionActivities(options: {
       const heartbeatTimer = setInterval(() => heartbeat(), 250);
       try {
         const run = agent.run(fixtureInput, { signal: beforeSend.signal });
-        const result = await run.result();
+        // A rejected run says nothing about the request, and its error stays here.
+        const result = await run.result().catch(() => {
+          throw dispatchFailure('uncertain-completion');
+        });
         const completed =
           result.finishReason !== 'error' && result.finishReason !== 'aborted';
         // Operative's errors can carry model text: read codes from them and rethrow none.
