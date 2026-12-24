@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  assertDeclarationsCheck,
   assertLockedIntegrity,
   assertRegistryOnly,
   publishedVersion,
@@ -104,4 +105,28 @@ test('refuses a consumer with a local or workspace dependency', () => {
       ),
     );
   }
+});
+
+test('fails on a type error in a release declaration, not in another', () => {
+  const releases = ['sempiternal-web', '@lostgradient/backchannel'];
+  const diagnostic = (file: string) =>
+    `${file}(3,5): error TS2416: Property is not assignable.\n  Types differ.\n`;
+  const other = diagnostic(
+    'node_modules/.pnpm/@temporalio+worker@1.26.0/node_modules/@temporalio/worker/lib/worker.d.ts',
+  );
+  assertDeclarationsCheck(0, '', releases);
+  assertDeclarationsCheck(2, other, releases);
+  for (const file of [
+    'node_modules/sempiternal-web/dist/server/worker.d.ts',
+    'node_modules/.pnpm/sempiternal-web@1.2.3/node_modules/sempiternal-web/dist/index.d.ts',
+    'node_modules/.pnpm/@lostgradient+backchannel@0.5.0/node_modules/@lostgradient/backchannel/dist/index.d.ts',
+  ])
+    assert.throws(
+      () => assertDeclarationsCheck(2, other + diagnostic(file), releases),
+      /declarations of the release/,
+      file,
+    );
+  // A compiler that failed without saying where has checked nothing.
+  assert.throws(() => assertDeclarationsCheck(2, '', releases));
+  assert.throws(() => assertDeclarationsCheck(null, other, releases));
 });

@@ -46,3 +46,28 @@ export function assertRegistryOnly(manifest: string, lockfile: string) {
     .filter((line) => /\b(file|link|workspace):\S/.test(line));
   assert.deepEqual(local, [], 'local or workspace specifiers');
 }
+
+/**
+ * Read a `tsc --pretty false` run made without `skipLibCheck`. Fail on any error
+ * in a declaration file of `releases`, and report no one else's.
+ */
+export function assertDeclarationsCheck(
+  status: number | null,
+  output: string,
+  releases: string[],
+) {
+  if (status === 0) return;
+  const errors = output.split('\n').filter((line) => /error TS\d+:/.test(line));
+  assert.ok(
+    (status === 1 || status === 2) && errors.length,
+    `tsc exited ${status} without a diagnostic:\n${output}`,
+  );
+  assert.deepEqual(
+    errors.filter((line) => {
+      const file = `/${line.slice(0, line.indexOf('('))}`;
+      return releases.some((name) => file.includes(`/node_modules/${name}/`));
+    }),
+    [],
+    'type errors in the declarations of the release',
+  );
+}

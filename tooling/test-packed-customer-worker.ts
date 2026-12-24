@@ -24,6 +24,7 @@ import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { registry, releasePackages } from './packed-semantic-consumer.ts';
 import {
+  assertDeclarationsCheck,
   assertLockedIntegrity,
   assertRegistryOnly,
   publishedVersion,
@@ -193,25 +194,36 @@ function verifyPublished(directory: string, version: string, tarball: string) {
   }
   console.log(`server binary ${binary}`);
 
+  // The repository's compiler options, so the two cannot drift apart.
+  writeFileSync(
+    join(directory, 'tsconfig.json'),
+    JSON.stringify({
+      extends: join(root, 'tsconfig.base.json'),
+      compilerOptions: { types: ['node'], allowImportingTsExtensions: true },
+      files: [test],
+    }),
+  );
   const check = [
     'node_modules/typescript/bin/tsc',
-    '--ignoreConfig',
     '--noEmit',
     '--strict',
-    '--skipLibCheck',
-    '--allowImportingTsExtensions',
-    '--target',
-    'ES2024',
-    '--lib',
-    'ES2024,DOM,DOM.Iterable',
-    '--module',
-    'NodeNext',
-    '--types',
-    'node',
-    test,
+    '--project',
+    'tsconfig.json',
   ];
   console.log(check.join(' '));
   execFileSync(process.execPath, check, { cwd: directory, stdio: 'inherit' });
   console.log('The conformance test type-checks.');
+
+  // Those options skip declaration files, because Temporal SDK 1.26.0's do not
+  // type-check. Check them in a second pass, and fail on the release's own.
+  const full = [...check, '--skipLibCheck', 'false', '--pretty', 'false'];
+  console.log(full.join(' '));
+  const { status, stdout } = spawnSync(process.execPath, full, {
+    cwd: directory,
+    encoding: 'utf8',
+  });
+  console.log(stdout);
+  assertDeclarationsCheck(status, stdout, ['sempiternal-web', contract.name]);
+  console.log('The release declarations type-check.');
   return binary;
 }
