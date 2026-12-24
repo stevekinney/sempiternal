@@ -723,3 +723,36 @@ test(
       assert.ok(!searched.includes(canary), `${name} canary leaked`);
   },
 );
+
+test('the simulated gateway calls the provider once for overlapping requests with one key', async () => {
+  await using gateway = await startGatewayDouble({
+    credential: 'credential',
+    authorizationCanary: 'authorization',
+    output: 'output',
+  });
+  gateway.script({ behavior: 'slow-provider' });
+  const stop = new AbortController();
+  const request = {
+    endpoint: gateway.endpoint,
+    credential: 'credential',
+    requestKey: 'one-key',
+    connection: connectionReference,
+    input: 'hello',
+    signal: stop.signal,
+  };
+  const admission = gateway.nextAdmission();
+  const first = gateway.requester.dispatch(request);
+  await admission;
+  const second = gateway.requester.dispatch(request);
+  // The gateway records an input before it looks for an earlier request with the same key.
+  while (gateway.received.inputs.length < 2) await delay(5);
+  assert.equal(gateway.counts.admissions, 1);
+  gateway.releaseProvider();
+  const answer = await second;
+  assert.ok(answer.sent);
+  assert.ok(gateway.verifyReceipt(answer.receipt));
+  assert.equal(gateway.counts.providerCalls, 1);
+  // This double never answers the first request in this mode.
+  stop.abort();
+  await assert.rejects(first, { name: 'AbortError' });
+});
